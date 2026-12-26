@@ -1,0 +1,424 @@
+title: Execute_Should_ReturnOwnerOfEachMedia_When_OneTypeNeedsTwoLookups
+request:
+  document: |
+    {
+      items {
+        id
+        media {
+          owner {
+            name
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "media": {
+              "owner": {
+                "name": "Owner of photo-1"
+              }
+            }
+          },
+          {
+            "id": "i2",
+            "media": {
+              "owner": {
+                "name": "Owner of audio-2"
+              }
+            }
+          },
+          {
+            "id": "i3",
+            "media": {
+              "owner": {
+                "name": "Owner of video-3"
+              }
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        photoById(id: String!): Photo @lookup @internal
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String @shareable
+      }
+
+      type Photo @key(fields: "id") {
+        owner: Owner
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cc82ab4f_2($__fusion_1_id: String!) {
+              photoById(id: $__fusion_1_id) {
+                owner {
+                  name
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "photo-1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "photoById": {
+                    "owner": {
+                      "name": "Owner of photo-1"
+                    }
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Audio implements Media @key(fields: "id") {
+        id: String!
+        owner: Owner @external
+      }
+
+      type Item {
+        id: String!
+        media: Media
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String @shareable
+      }
+
+      type Photo implements Media @key(fields: "id") {
+        id: String!
+        owner: Owner @external
+      }
+
+      type Video implements Media {
+        id: String!
+        owner: Owner
+      }
+
+      interface Media {
+        id: String!
+        owner: Owner
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cc82ab4f_1 {
+              items {
+                id
+                media {
+                  __typename
+                  ... on Audio {
+                    id
+                  }
+                  ... on Photo {
+                    id
+                  }
+                  ... on Video {
+                    owner {
+                      name
+                    }
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "media": {
+                        "__typename": "Photo",
+                        "id": "photo-1"
+                      }
+                    },
+                    {
+                      "id": "i2",
+                      "media": {
+                        "__typename": "Audio",
+                        "id": "audio-2"
+                      }
+                    },
+                    {
+                      "id": "i3",
+                      "media": {
+                        "__typename": "Video",
+                        "owner": {
+                          "name": "Owner of video-3"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: d
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        audioById(id: String!): Audio @lookup @internal
+      }
+
+      type Audio @key(fields: "id") {
+        owner: Owner
+        id: String!
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cc82ab4f_3($__fusion_2_id: String!) {
+              audioById(id: $__fusion_2_id) {
+                owner {
+                  id
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_2_id": "audio-2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "audioById": {
+                    "owner": {
+                      "id": "owner-audio-2"
+                    }
+                  }
+                }
+              }
+  - name: e
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        ownerById(id: String!): Owner @lookup @internal
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cc82ab4f_4($__fusion_3_id: String!) {
+              ownerById(id: $__fusion_3_id) {
+                name
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "owner-audio-2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Owner of audio-2"
+                  }
+                }
+              }
+operationPlan:
+  id: b62748399d3142ebdb764a04317afffda25a5f468f58d00681cc290809aedc50
+  operation:
+    - document: |
+        {
+          items {
+            id
+            media {
+              __typename @fusion__requirement
+              ... on Audio {
+                owner {
+                  name
+                  id @fusion__requirement
+                }
+                id @fusion__requirement
+              }
+              ... on Photo {
+                owner {
+                  name
+                }
+                id @fusion__requirement
+              }
+              ... on Video {
+                owner {
+                  name
+                }
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 8bb65ae86b81b5d53dbf5a0abb07efd9
+      hash: cc82ab4fa04f5b6d5cc21e19cddad381
+      shortHash: cc82ab4f
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_cc82ab4f_1
+        kind: Query
+        document: |
+          query Op_cc82ab4f_1 {
+            items {
+              id
+              media {
+                __typename
+                ... on Audio {
+                  id
+                }
+                ... on Photo {
+                  id
+                }
+                ... on Video {
+                  owner {
+                    name
+                  }
+                }
+              }
+            }
+          }
+        hash: b117d460d2c90880c8c851046c168afce23a01438bc7de2dfa01ef27f72ce945
+        shortHash: b117d460
+        xxHash: 922928629910919968
+      resultSelectionSet: >-
+        { items }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_cc82ab4f_2
+        kind: Query
+        document: |
+          query Op_cc82ab4f_2($__fusion_1_id: String!) {
+            photoById(id: $__fusion_1_id) {
+              owner {
+                name
+              }
+            }
+          }
+        hash: 759af01bcda159c277cce8ad0f2bbabf213569eae5f117d1bb60e949ff291378
+        shortHash: 759af01b
+        xxHash: 14333875804292889187
+      lookupTypeName: Photo
+      resultSelectionSet: >-
+        { owner }
+      source: $.photoById
+      target: $.items.media<Photo>
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.items.media<Photo>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: d
+      operation:
+        name: Op_cc82ab4f_3
+        kind: Query
+        document: |
+          query Op_cc82ab4f_3($__fusion_2_id: String!) {
+            audioById(id: $__fusion_2_id) {
+              owner {
+                id
+              }
+            }
+          }
+        hash: 2d6486b764ba21a885891929b471f578536ec6e80ba1fd78d3b2ec7b0ace80d5
+        shortHash: 2d6486b7
+        xxHash: 417888023644575965
+      lookupTypeName: Audio
+      resultSelectionSet: >-
+        { owner }
+      source: $.audioById
+      target: $.items.media<Audio>
+      requirements:
+        - name: __fusion_2_id
+          type: String!
+          path: $.items.media<Audio>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: e
+      operation:
+        name: Op_cc82ab4f_4
+        kind: Query
+        document: |
+          query Op_cc82ab4f_4($__fusion_3_id: String!) {
+            ownerById(id: $__fusion_3_id) {
+              name
+            }
+          }
+        hash: 50dae62cc0acb22d42b94d8ed2aa72a8b389ffea45d67511b0022659df4b7871
+        shortHash: 50dae62c
+        xxHash: 3024068436194548930
+      lookupTypeName: Owner
+      resultSelectionSet: >-
+        { name }
+      source: $.ownerById
+      target: $.items.media<Audio>.owner
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.items.media<Audio>.owner
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 3
