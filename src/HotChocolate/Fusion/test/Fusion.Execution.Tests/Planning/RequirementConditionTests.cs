@@ -1,3 +1,5 @@
+using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Execution.Nodes.Serialization;
 using HotChocolate.Fusion.Types;
 
@@ -402,6 +404,47 @@ public sealed class RequirementConditionTests : FusionTestBase
 
         // assert
         MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchItemsOnce_When_FieldIsSelectedTwiceNextToDeferredFragment()
+    {
+        // arrange
+        var schema = CreateMediaSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!, $b: Boolean!) {
+              items {
+                i: id
+                ... @skip(if: $a) {
+                  w: ownerStamp
+                }
+                x: coverLabel
+                ... @skip(if: $b) {
+                  w: ownerStamp
+                }
+                ... @defer {
+                  title
+                }
+                price
+              }
+            }
+            """);
+
+        // assert
+        // root operations of one source schema can be grouped into a batch node
+        var targets = plan.AllNodes.SelectMany<ExecutionNode, SelectionPath>(
+            node => node switch
+            {
+                OperationExecutionNode operation => [operation.Target],
+                OperationBatchExecutionNode batch
+                    => batch.Operations.ToArray().OfType<SingleOperationDefinition>().Select(t => t.Target),
+                _ => []
+            });
+        Assert.Equal(1, targets.Count(target => target.IsRoot));
     }
 
     [Fact]
@@ -1059,6 +1102,108 @@ public sealed class RequirementConditionTests : FusionTestBase
               id: String!
               fee(discount: Int @require(field: "customer.discount")): Int
               bfee(discount: Int @require(field: "buyer.discount")): Int
+            }
+            """);
+
+    private static FusionSchemaDefinition CreateMediaSchema()
+        => ComposeSchema(
+            """
+            # name: b
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+              photoById(id: String!): Photo @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              price: Int
+            }
+
+            type Photo @key(fields: "id") {
+              id: String!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: String!
+              name: String @shareable
+            }
+            """,
+            """
+            # name: c
+            type Query {
+              items: [Item]!
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              title: String! @shareable
+              media: Media
+              cover: Cover!
+            }
+
+            interface Media {
+              id: String!
+              owner: Owner
+            }
+
+            type Photo implements Media @key(fields: "id") {
+              id: String!
+              owner: Owner @external
+            }
+
+            type Video implements Media {
+              id: String!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: String!
+              name: String @shareable
+            }
+
+            type Cover @key(fields: "id") {
+              id: String!
+            }
+            """,
+            """
+            # name: d
+            type Query {
+              coverById(id: String!): Cover @lookup @internal
+            }
+
+            type Cover @key(fields: "id") {
+              id: String!
+              artist: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: String!
+            }
+            """,
+            """
+            # name: e
+            type Query {
+              ownerById(id: String!): Owner @lookup @internal
+            }
+
+            type Owner @key(fields: "id") {
+              id: String!
+              name: String @shareable
+            }
+            """,
+            """
+            # name: r
+            type Query {
+              itemById(id: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: String!
+              title: String! @shareable
+              ownerStamp(name: String @require(field: "media.owner.name")): String!
+              coverLabel(name: String @require(field: "cover.artist.name")): String
             }
             """);
 

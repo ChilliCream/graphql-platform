@@ -2314,7 +2314,8 @@ public sealed partial class OperationPlanner
 
         // The step cannot select the field a second time, because each selection reads its
         // requirements from variables of its own.
-        if (FindSelectionSet(currentStep.Definition.SelectionSet, index, workItem.Selection.SelectionSetId)
+        if (!current.HasDeferredFragments
+            && FindSelectionSet(currentStep.Definition.SelectionSet, index, workItem.Selection.SelectionSetId)
                 is { } existingSelectionSet
             && HasArgumentConflict(workItem.Selection.Node, existingSelectionSet.Selections, inlineFragments: true))
         {
