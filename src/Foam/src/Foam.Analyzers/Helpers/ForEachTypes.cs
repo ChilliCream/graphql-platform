@@ -9,6 +9,7 @@ internal static class ForEachTypes
     public const string ArrayPrefix = "global::System.Collections.Immutable.ImmutableArray<";
     public const string ItemSuffix = ".item";
     public const string MissingItem = "unresolved ForEach item";
+    public const string DynamicItem = "dynamic ForEach item";
 
     /// <summary>The authored limit of a ParallelForEach call, or null if it has none.</summary>
     public static ExpressionSyntax? FindLimit(InvocationExpressionSyntax loop)

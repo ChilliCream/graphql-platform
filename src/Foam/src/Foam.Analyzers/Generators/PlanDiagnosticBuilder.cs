@@ -78,6 +78,13 @@ internal static class PlanDiagnosticBuilder
                 .What($"'{owner}' cannot compose '{expression}'.")
                 .Found($"The generator cannot infer the {rejection.Detail} item type.")
                 .Guide("Write the item type: '(Line line) => ...'."),
+            ForEachTypes.DynamicItem => FoamDiagnosticBuilder
+                .Create(Errors.UnrecognizedPlanConstruct, location)
+                .What($"'{owner}' cannot compose '{expression}'.")
+                .Found($"'{rejection.Detail}' does not support 'dynamic' items.")
+                .Guide(
+                    "Convert the items to a static type before the loop, for example with "
+                        + "'items.Select(item => (Line)item)', and do not declare the item as 'dynamic'."),
             "unresolved Ok argument" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
                 .What($"'{owner}' cannot compose '{expression}'.")

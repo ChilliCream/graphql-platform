@@ -476,7 +476,7 @@ internal partial class ComputedPlanTypes(
                 cancellationToken);
             if (inferred is null)
             {
-                RejectItem(node, source, scope);
+                RejectItem(node, call, source, scope);
                 return (known, false);
             }
 
@@ -547,14 +547,15 @@ internal partial class ComputedPlanTypes(
         return type is not null && type != known ? SaveResult(node, type) : (known, false);
 
         static bool InfersItem(InvocationExpressionSyntax call)
-            => FindGenericName(call.Expression) is null
-            && SymbolExtensions
-                .ArgumentFor(call.ArgumentList.Arguments, 1, "body")
-                .DescendantNodesAndSelf()
-                .OfType<ParameterSyntax>()
-                .FirstOrDefault()
-                is { Type: null };
+            => FindGenericName(call.Expression) is null && FindItem(call) is { Type: null };
     }
+
+    private static ParameterSyntax? FindItem(InvocationExpressionSyntax loop)
+        => SymbolExtensions
+            .ArgumentFor(loop.ArgumentList.Arguments, 1, "body")
+            .DescendantNodesAndSelf()
+            .OfType<ParameterSyntax>()
+            .FirstOrDefault();
 
     private (string? Type, bool IsRebound) ReadOk(
         PlanOperationInfo node,
@@ -1480,20 +1481,31 @@ internal partial class ComputedPlanTypes(
         }
     }
 
-    private void RejectItem(PlanOperationInfo loop, ExpressionSyntax source, IReadOnlyList<Slot> scope)
+    private void RejectItem(
+        PlanOperationInfo loop,
+        InvocationExpressionSyntax call,
+        ExpressionSyntax source,
+        IReadOnlyList<Slot> scope)
     {
         var type =
             ForEachSourceBinding.Bind(model, source, name => FindVariableType(name, scope), cancellationToken)
             ?? model.GetTypeInfo(source, cancellationToken).Type;
-        if (ForEachTypes.ElementType(model.Compilation, type) is { } item
-            && _names.FindUnavailable(item) is { } unavailable)
+        var item = ForEachTypes.ElementType(model.Compilation, type);
+        if (item is not null && _names.FindUnavailable(item) is { } unavailable)
         {
             AddTypeRejection(loop, source, TypeNameDiagnostic.Reason(unavailable), unavailable.TypeName());
             return;
         }
 
-        var operation = loop.FlowKind == ParallelForEach ? "ParallelForEach" : "ForEach";
-        AddTypeRejection(loop, source, ForEachTypes.MissingItem, operation);
+        var isDynamic =
+            item is { TypeKind: TypeKind.Dynamic }
+            || FindItem(call) is { } parameter
+                && model.GetDeclaredSymbol(parameter, cancellationToken) is { Type.TypeKind: TypeKind.Dynamic };
+        AddTypeRejection(
+            loop,
+            source,
+            isDynamic ? ForEachTypes.DynamicItem : ForEachTypes.MissingItem,
+            loop.FlowKind == ParallelForEach ? "ParallelForEach" : "ForEach");
     }
 
     private void AddTypeRejection(PlanOperationInfo node, SyntaxNode expression, string reason, string detail)

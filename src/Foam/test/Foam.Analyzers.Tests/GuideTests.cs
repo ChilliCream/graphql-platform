@@ -205,6 +205,7 @@ public partial class GuideTests
     [InlineData("FOAM201", "public sealed partial record Validate(string Name, string City)")]
     [InlineData("FOAM201", "public sealed partial record FindTask(string Key)")]
     [InlineData("FOAM201", "private static IStep<string> GetName(int id)", "FOAM206")]
+    [InlineData("FOAM201", "public sealed partial record ReserveAll(List<dynamic> Quantities)")]
     [InlineData("FOAM204", "public sealed partial record Validate(string Order)")]
     [InlineData("FOAM204", "public sealed partial record FindTaskCount(int Id)")]
     [InlineData("FOAM206", "public static double Total(this Box box)")]
@@ -228,6 +229,11 @@ public partial class GuideTests
         Assert.Equal(2, snippets.Length);
         var wrong = new CompilationTest(snippets[0], withMocha: true);
         var correct = new CompilationTest(snippets[1], withMocha: true);
+        // C# marks a type that contains 'dynamic' with this attribute.
+        var dynamic = MetadataReference.CreateFromFile(
+            typeof(System.Runtime.CompilerServices.DynamicAttribute).Assembly.Location);
+        wrong.AddReference(dynamic);
+        correct.AddReference(dynamic);
 
         // act
         var diagnostics = await wrong.Run(allowAuthoredErrors: true).AnalyzeAsync();

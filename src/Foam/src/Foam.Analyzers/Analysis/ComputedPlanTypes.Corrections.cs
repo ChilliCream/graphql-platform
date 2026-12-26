@@ -358,40 +358,47 @@ internal partial class ComputedPlanTypes
         return IsCorrected(source) ? SaveResult(node, _types!.Find(type => type.Address == source.Address).Type) : null;
     }
 
-    // C# takes a condition through 'operator true' when its type has no conversion to bool.
+    // C# takes a condition through 'operator true' when its type has no conversion to bool. The operator can also be an
+    // extension, and the type can come from an overload that C# selects only once a step has its interface.
     private void CheckCondition(PlanOperationInfo node)
     {
-        if (node.Site is not { } site
-            || FindSite(site) is not ConditionalExpressionSyntax { Condition: var condition })
-        {
-            return;
-        }
-
-        var type = model.GetTypeInfo(condition, cancellationToken).Type;
-        if (ValueExpressionInspector.IsUnbound(type) || UnboundValues.DecideType(model, condition, cancellationToken))
-        {
-            type =
-                ReadSlots(condition) is { } slots
-                && Infer(condition, slots, out _, out _, text: LeaveOutPatterns(condition)) is { } linked
-                    ? ReadLinkedType(linked, condition.SpanStart)
-                    : null;
-        }
-
-        if (type is not null
-            && DeclaresTrueOperator(type)
-            && !model
-                .Compilation.ClassifyCommonConversion(
-                    type,
-                    model.Compilation.GetSpecialType(SpecialType.System_Boolean))
-                .IsImplicit)
+        if (node.Site is { } site
+            && FindSite(site) is ConditionalExpressionSyntax { Condition: var condition }
+            && (ReadConditionType(condition) is not { } type
+                || !model
+                    .Compilation.ClassifyCommonConversion(
+                        type,
+                        model.Compilation.GetSpecialType(SpecialType.System_Boolean))
+                    .IsImplicit))
         {
             (_types ??= []).Add(new(node.Address + PlanSemanticAttachment.ConditionSuffix, "bool", null));
         }
     }
 
+    // The type of the condition, or null when C# can still give it another one.
+    private ITypeSymbol? ReadConditionType(ExpressionSyntax condition)
+    {
+        var type = model.GetTypeInfo(condition, cancellationToken).Type;
+        if (!ValueExpressionInspector.IsUnbound(type)
+            && !UnboundValues.IsUncertain(model, condition, cancellationToken))
+        {
+            return type;
+        }
+
+        var tested = LeaveOutPatterns(condition);
+        return
+            ReadSlots(condition) is { Count: > 0 } slots
+            // Infer gives no type for a pattern that Roslyn cannot bind.
+            && Infer(condition, slots, out _, out _, text: tested.ToString()) is not null
+            && LinkCode(slots, tested, condition.SpanStart) is var (linked, code)
+            && !UnboundValues.IsUncertain(linked, code, cancellationToken)
+            ? linked.GetTypeInfo(code, cancellationToken).Type
+            : null;
+    }
+
     // An 'is' pattern gives a bool whatever it tests, and Roslyn can fail when it binds one again. The condition keeps a
     // pattern only when another part of it reads a variable of the pattern.
-    private string LeaveOutPatterns(ExpressionSyntax condition)
+    private ExpressionSyntax LeaveOutPatterns(ExpressionSyntax condition)
     {
         var patterns = condition
             .DescendantNodesAndSelf(static node => node is not IsPatternExpressionSyntax)
@@ -406,17 +413,11 @@ internal partial class ComputedPlanTypes
                         && pattern.Span.Contains(reference.Declaration)
                     )
             );
-        return condition
-            .ReplaceNodes(
-                patterns,
-                static (pattern, _) =>
-                    SyntaxFactory.LiteralExpression(SyntaxKind.TrueLiteralExpression).WithTriviaFrom(pattern))
-            .ToString();
+        return condition.ReplaceNodes(
+            patterns,
+            static (pattern, _) =>
+                SyntaxFactory.LiteralExpression(SyntaxKind.TrueLiteralExpression).WithTriviaFrom(pattern));
     }
-
-    private static bool DeclaresTrueOperator(ITypeSymbol type)
-        => type.GetMembers(WellKnownMemberNames.TrueOperatorName).Length != 0
-        || type.BaseType is { } parent && DeclaresTrueOperator(parent);
 
     private static GenericNameSyntax? FindGenericName(ExpressionSyntax callee)
         => (callee is MemberAccessExpressionSyntax member ? member.Name : callee) as GenericNameSyntax;

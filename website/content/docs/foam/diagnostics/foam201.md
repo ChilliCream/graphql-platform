@@ -78,6 +78,65 @@ Some values have no type of their own in C#, such as a collection expression, `n
 
 Put the type argument on `Flow.Ok`, not on the enclosing step factory: `Steps.Echo(Flow.Ok<int[]>([y, 1]))`.
 
+## A loop runs over `dynamic` items
+
+`ForEach` and `ParallelForEach` need items of a static type. Here each quantity is `dynamic`:
+
+```csharp
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Foam;
+using static Foam.Flow;
+using static Orders.Steps;
+
+namespace Orders;
+
+[Step]
+public sealed partial record Reserve(int Quantity)
+{
+    private int Execute() => Quantity;
+}
+
+[Step]
+public sealed partial record ReserveAll(List<dynamic> Quantities)
+{
+    private IStep<ImmutableArray<int>> Execute() => ForEach(Quantities, quantity => Reserve((int)quantity));
+}
+```
+
+```text wrap
+'Orders.ReserveAll' cannot compose 'Quantities'. 'ForEach' does not support 'dynamic' items. Convert the items to a static type before the loop, for example with 'items.Select(item => (Line)item)', and do not declare the item as 'dynamic'. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+```
+
+Convert the items in the collection that you pass to the loop. A type on the lambda parameter alone, such as `(int quantity) => ...`, is a C# error, because C# does not convert a `List<dynamic>` to a collection of `int`.
+
+```csharp
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Foam;
+using static Foam.Flow;
+using static Orders.Steps;
+
+namespace Orders;
+
+[Step]
+public sealed partial record Reserve(int Quantity)
+{
+    private int Execute() => Quantity;
+}
+
+[Step]
+public sealed partial record ReserveAll(List<dynamic> Quantities)
+{
+    private IStep<ImmutableArray<int>> Execute()
+        => ForEach(Quantities.Select(quantity => (int)quantity), quantity => Reserve(quantity));
+}
+```
+
+You see the same error when the items have a static type, but the lambda declares its parameter as `dynamic`. Remove that type. Items that only contain a `dynamic` value, such as the entries of a `Dictionary<string, dynamic>`, need no conversion.
+
 ## An extension method hides the type of an error or a resource
 
 The value of a step has no C# type until its factory is generated. If an extension method has the same name as a method of that value, C# picks the extension until then. Foam corrects the type in most places. It cannot do so for the argument of `Error`, the result of a `MapError` handler and the resource of `Provide`, because the plan needs these types first. Here the type of `b` has a method `Fault` that returns `Missing`, and an extension method `Fault` returns another type:
