@@ -22,6 +22,10 @@ namespace Foam.Analyzers.Models;
 /// <param name="IsNodeResolver">
 /// Whether the fields <c>node</c> and <c>nodes</c> call the resolver. In an object type it is no field of its own.
 /// </param>
+/// <param name="NeedsNullability">
+/// Whether generated code has to state the nullability of <paramref name="Value"/>. The compiler leaves it out of the
+/// metadata of that code, and Hot Chocolate would know it from an ordinary resolver.
+/// </param>
 internal sealed record HotChocolateResolverInfo(
     HotChocolateResolverKind Kind,
     string Namespace,
@@ -33,4 +37,5 @@ internal sealed record HotChocolateResolverInfo(
     EquatableArray<ErrorTypeInfo> Errors,
     bool HasPostProcessor,
     bool HasMutationConventions,
-    bool IsNodeResolver);
+    bool IsNodeResolver,
+    bool NeedsNullability);

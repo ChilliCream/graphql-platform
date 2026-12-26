@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
@@ -164,7 +165,36 @@ internal static class HotChocolateResolverInspector
             value is null ? default : ReadImportedErrors(step, symbols, compilation),
             HasPostProcessor: HasPostProcessor(method, types),
             HasMutationConventions: types.HasMutationConventions,
-            IsNodeResolver: HasAttribute(method, types.NodeResolver));
+            IsNodeResolver: HasAttribute(method, types.NodeResolver),
+            NeedsNullability: NeedsNullability(method, kind));
+    }
+
+    // With the feature 'nullablePublicOnly' the compiler writes nullable metadata only for members that other
+    // assemblies can use, and generated code has none. Hot Chocolate's generator reads the source of a type member,
+    // but at run time Hot Chocolate reads the metadata of an operation method.
+    private static bool NeedsNullability(IMethodSymbol method, HotChocolateResolverKind kind)
+        => method.DeclaringSyntaxReferences[0].SyntaxTree.Options.Features.ContainsKey("nullablePublicOnly")
+        && (kind is not (HotChocolateResolverKind.QueryMethod or HotChocolateResolverKind.MutationMethod)
+            || IsUsableOutside(method));
+
+    private static bool IsUsableOutside(IMethodSymbol method)
+    {
+        for (ISymbol symbol = method; symbol is IMethodSymbol or INamedTypeSymbol; symbol = symbol.ContainingSymbol)
+        {
+            var isUsable = symbol.DeclaredAccessibility switch
+            {
+                Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal => true,
+                Accessibility.Internal or Accessibility.ProtectedAndInternal =>
+                    method.ContainingAssembly.GetAttributes().Any(static attribute =>
+                        attribute.AttributeClass?.Name == nameof(InternalsVisibleToAttribute)),
+                _ => false
+            };
+            if (!isUsable)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     // Follows SymbolExtensions.HasPostProcessorAttribute of Hot Chocolate's generator.

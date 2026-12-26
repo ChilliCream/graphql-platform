@@ -83,7 +83,8 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.IncreaseIndent();
         WriteDescribeFunction(field.Errors);
         var isMutation = HotChocolateMutationWriter.IsMutation(field);
-        var end = isMutation ? ","
+        var end = field.NeedsNullability ? $", nullable: [{GetNullability(field.Value!)}]" : "";
+        end += isMutation ? ","
             : field.IsNodeResolver ? ", isNodeResolver: true);"
             : ");";
         if (!field.HasPostProcessor && FindItemOfQuery(field.Value!) is { } item)
@@ -186,18 +187,28 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
 
     private void WriteStepField()
     {
+        var hasNullability = fields.Any(static field => field.NeedsNullability);
         Writer.Line();
         BeginNamespace("Foam.Generated");
         BeginType("file static class StepField");
 
         Writer.Line("// The value is never requested. Hot Chocolate reads its nullability from the attributes that the");
         Writer.Line("// compiler writes on the method, as it does for a resolver that returns the value.");
+        if (hasNullability)
+        {
+            Writer.Line("// The project sets the compiler feature 'nullablePublicOnly', which leaves these attributes");
+            Writer.Line("// out here. The flags in 'nullable' replace them.");
+        }
         Writer.Line("internal static void Configure<TStep, T>(");
         Writer.IncreaseIndent();
         Writer.Line($"{Describer} describe,");
         Writer.Line($"{Field} field,");
         Writer.Line("global::System.Func<T> value,");
         Writer.Line("global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null,");
+        if (hasNullability)
+        {
+            Writer.Line("bool?[]? nullable = null,");
+        }
         if (Mutations.HasMutations)
         {
             Writer.Line("StepMutation? mutation = null,");
@@ -228,6 +239,12 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.Line("value.Method,");
         Writer.Line("global::HotChocolate.Types.TypeContext.Output);");
         Writer.DecreaseIndent();
+        if (hasNullability)
+        {
+            Writer.Open("if (nullable is not null)");
+            Writer.Line("configuration.Type = GetTypeReference(field.Context.TypeInspector, typeof(T), nullable);");
+            Writer.Close();
+        }
         Writer.Close();
         Writer.Line();
         Writer.Line("configuration.ResultType = typeof(T);");
@@ -297,6 +314,11 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         WriteExecuteMethod("ExecuteAsync", returnsError: false);
         Writer.Line();
         WriteNodeMethods();
+        if (hasNullability)
+        {
+            Writer.Line();
+            WriteGetTypeReference();
+        }
 
         EndType();
         if (Mutations.HasMutations)

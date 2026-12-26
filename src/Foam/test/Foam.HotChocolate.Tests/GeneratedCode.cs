@@ -32,7 +32,7 @@ internal sealed class GeneratedCode
                 new GraphQLServerGenerator().AsSourceGenerator(),
                 new ResolverReadGenerator().AsSourceGenerator()
             ],
-            parseOptions: s_options,
+            parseOptions: (CSharpParseOptions)input.SyntaxTrees[0].Options,
             driverOptions: new(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
         _output = Run();
     }
@@ -96,7 +96,10 @@ internal sealed class GeneratedCode
         var tree = _input.SyntaxTrees.Single(tree => tree.ToString().Contains(before, StringComparison.Ordinal));
         _input = _input.ReplaceSyntaxTree(
             tree,
-            Parse(tree.ToString().Replace(before, after, StringComparison.Ordinal), tree.FilePath));
+            Parse(
+                tree.ToString().Replace(before, after, StringComparison.Ordinal),
+                tree.FilePath,
+                (CSharpParseOptions)tree.Options));
         _output = Run();
     }
 
@@ -134,7 +137,7 @@ internal sealed class GeneratedCode
     /// Compiles a library without the generators, for a step whose contract is written by hand.
     /// </summary>
     public static byte[] EmitHandwritten(string assemblyName, string source)
-        => Emit(CreateCompilation(assemblyName, [], source));
+        => Emit(CreateCompilation(assemblyName, [], s_options, source));
 
     private static byte[] Emit(CSharpCompilation compilation)
     {
@@ -155,10 +158,10 @@ internal sealed class GeneratedCode
         return (CSharpCompilation)output;
     }
 
-    private static SyntaxTree Parse(string source, string path)
+    private static SyntaxTree Parse(string source, string path, CSharpParseOptions options)
         => CSharpSyntaxTree.ParseText(
             source,
-            s_options,
+            options,
             path,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -172,14 +175,20 @@ internal sealed class GeneratedCode
     public static GeneratedCode Create(params string[] sources) => Create("Acme.Board", [], sources);
 
     public static GeneratedCode Create(string assemblyName, MetadataReference[] references, params string[] sources)
-        => new(CreateCompilation(assemblyName, references, sources));
+        => new(CreateCompilation(assemblyName, references, s_options, sources));
+
+    /// <summary>
+    /// Runs the generators in a project that sets the compiler feature.
+    /// </summary>
+    public static GeneratedCode CreateWithFeature(string feature, params string[] sources)
+        => new(CreateCompilation("Acme.Board", [], s_options.WithFeatures([new(feature, "true")]), sources));
 
     /// <summary>
     /// Runs the generators in a project that does not reference the given assemblies.
     /// </summary>
     public static GeneratedCode CreateWithout(string[] assemblyNames, params string[] sources)
     {
-        var compilation = CreateCompilation("Acme.Board", [], sources);
+        var compilation = CreateCompilation("Acme.Board", [], s_options, sources);
         var references = compilation.References
             .Where(reference => assemblyNames.Contains(Path.GetFileNameWithoutExtension(reference.Display)))
             .ToArray();
@@ -190,11 +199,12 @@ internal sealed class GeneratedCode
     private static CSharpCompilation CreateCompilation(
         string assemblyName,
         MetadataReference[] references,
+        CSharpParseOptions options,
         params string[] sources)
         => CSharpCompilation.Create(
             assemblyName,
             // C# allows a file-local type only in a file with a unique path.
-            sources.Select(static (source, index) => Parse(source, $"Source{index}.cs")),
+            sources.Select((source, index) => Parse(source, $"Source{index}.cs", options)),
             [.. s_references, .. references],
             new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary,

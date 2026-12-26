@@ -262,7 +262,7 @@ Give the resolver and the step different names. In the query, `GetProject` calls
 | Services            | By default, each query field has its own service scope.                                                                                                        |
 | DataLoader          | Add `using GreenDonut;` in a file that uses a DataLoader. The Foam package turns off that global import to avoid a conflict over `Result<T>`.                  |
 | Assembly references | A type available only through an `extern alias` in a type class fails to compile in Hot Chocolate's generated file, whether it's a step or an ordinary record. |
-| Nullability         | Leave the compiler feature `nullablePublicOnly` off. Otherwise reference types in a step's result can become nullable in the schema.                           |
+| Nullability         | With the compiler feature `nullablePublicOnly`, a dictionary nested in a dictionary's value keeps a nullable inner key and value.                              |
 | Native AOT          | A step resolver has not been tested under Native AOT.                                                                                                          |
 
 <!-- spell-checker:ignore Jvam -->
