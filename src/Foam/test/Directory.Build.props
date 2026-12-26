@@ -1,0 +1,21 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <IsTestProject Condition="$(MSBuildProjectName.EndsWith('.Tests'))">true</IsTestProject>
+    <OutputType Condition="'$(IsTestProject)' == 'true'">Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <Using Include="Xunit" />
+    <Compile Include="$(MSBuildThisFileDirectory)GeneratedPlanCensusTests.cs" Link="GeneratedPlanCensusTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TestExecutor.cs" Link="TestExecutor.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Foam.Tests'">
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Foam/Foam.csproj" />
+  </ItemGroup>
+</Project>

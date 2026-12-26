@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Both generators run on this project, and the tests of the generated code create them. -->
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" OutputItemType="Analyzer" />
+    <ProjectReference Include="../../../HotChocolate/Core/src/Types.Analyzers/HotChocolate.Types.Analyzers.csproj"
+                      OutputItemType="Analyzer" />
+    <ProjectReference Include="../../../HotChocolate/Core/src/Core/HotChocolate.Core.csproj" />
+    <ProjectReference Include="../../../HotChocolate/Data/src/Data/HotChocolate.Data.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble/CookieCrumble.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble.HotChocolate/CookieCrumble.HotChocolate.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble.Xunit3/CookieCrumble.Xunit3.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble.Analyzers/CookieCrumble.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <!-- Declares steps and does not reference Hot Chocolate. -->
+    <ProjectReference Include="../Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.12.0" />
+  </ItemGroup>
+</Project>

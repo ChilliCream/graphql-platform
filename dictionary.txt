@@ -10,6 +10,8 @@ agnoster
 agrc
 Alderaan
 alives
+analysed
+analysing
 Andi
 annotatable
 anthropics
@@ -19,6 +21,7 @@ apollographql
 apphost
 Arda
 ardatan
+arities
 artola
 ASPIREINTERACTION
 ASPIRETERMINAL
@@ -44,6 +47,7 @@ Bdna
 beamline
 beamlines
 Bedok
+behaviour
 Benjie
 bento
 Beyable
@@ -66,6 +70,8 @@ BYOC
 bytearray
 cacache
 cadastre
+callasync
+callees
 callsite
 Carmmunity
 CBID
@@ -119,6 +125,7 @@ Diagnoser
 diagnosers
 Dispatchable
 docfx
+dont
 Dotan
 dotansimha
 dotmemory
@@ -149,6 +156,7 @@ fiducials
 firebender
 Firestore
 fixpoint
+FOAMSPR
 foos
 forgecode
 fricking
@@ -168,6 +176,7 @@ gilgardosh
 Giroux
 gitdir
 githubcli
+globalconfig
 Goldshtein
 googlebot
 grafbase
@@ -239,7 +248,9 @@ lookback
 LPUTF
 lscache
 ltrimstr
+makeref
 managedcode
+maperror
 Marek
 markable
 marocchino
@@ -264,6 +275,7 @@ michaelstaib
 minidump
 Minkowski
 misaligning
+misbound
 miscategorizes
 Misordered
 mkfifo
@@ -297,6 +309,8 @@ Noda
 nodesep
 nofile
 nologo
+nonmatching
+nonnull
 nopush
 Normen
 notarytool
@@ -309,6 +323,7 @@ ntouches
 NUGETAPIKEY
 nullabilities
 nwithin
+ocation
 oncall
 openclaw
 opencode
@@ -321,6 +336,7 @@ opensgid
 OPTOUT
 Orderin
 ordinally
+orelse
 Othamar
 overcounts
 overfetch
@@ -338,6 +354,7 @@ permset
 pgdn
 pgup
 pids
+pinnable
 pkey
 plannable
 pochi
@@ -345,6 +362,7 @@ poimandres
 POKEUSER
 poolable
 pooler
+postconditions
 Postgraphile
 pread
 precomputes
@@ -380,6 +398,8 @@ refetched
 regs
 relativization
 relayjs
+relinker
+renamer
 renderable
 renderables
 reparsed
@@ -395,6 +415,7 @@ resharper
 resheader
 resmimetype
 resx
+retargets
 retraversal
 retraversals
 Retval
@@ -405,6 +426,7 @@ rollups
 Roslynator
 rovo
 rovodev
+RSEXPERIMENTAL
 Ruckstuhl
 rustc
 rustup
@@ -424,6 +446,7 @@ Silmarillion
 Simha
 simplifiable
 skillz
+skus
 skybridge
 Skywalker
 slideware
@@ -452,8 +475,11 @@ strawberryshake
 Strawman
 streamable
 strerror
+subchain
 subclassing
 sublicensable
+subpattern
+subpatterns
 Subsecond
 subselections
 subtab
@@ -488,7 +514,9 @@ TRACEVFORK
 trae
 transactionality
 transactionally
+travelling
 Trimmable
+ttile
 tupled
 typeflag
 Tzdb
@@ -502,19 +530,24 @@ undefer
 undeferred
 undelete
 unflushed
+ungenerated
 ungroup
 unifiedjs
 Unindexed
+uninferred
 unioned
 unittests
 unmaterialized
 unmetered
 unpadded
 unparseable
+unprojectable
 unprojected
 unpromoted
 unpublishing
+unrecognised
 unregistration
+unrewritten
 unroots
 unroutable
 unrouted
@@ -522,6 +555,7 @@ unserialized
 Unstored
 Unsubscriber
 unsupplied
+untargeted
 untextured
 untimed
 unvalidated
@@ -531,6 +565,7 @@ urigo
 URQL
 Usercentrics
 ustar
+vararg
 venti
 viewbox
 vnext
@@ -542,6 +577,7 @@ Wayback
 webapps
 WEXITSTATUS
 wght
+whenall
 WIFEXITED
 WIFSIGNALED
 WIFSTOPPED

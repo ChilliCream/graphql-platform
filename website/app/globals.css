@@ -458,6 +458,17 @@ html[data-smooth-scroll="true"]:has(:target) {
   padding: 0 1rem;
 }
 
+.shiki-wrapper.wrap-lines code {
+  width: auto;
+}
+
+/* The right padding keeps the text clear of the copy button. */
+.shiki-wrapper.wrap-lines .line {
+  padding-right: 3rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .shiki-wrapper .line.line-highlighted {
   background: rgba(255, 255, 255, 0.08);
   box-shadow: inset 3px 0 0 var(--color-cc-accent);
@@ -553,6 +564,21 @@ svg[role="graphics-document"][id^="mermaid-"] {
   [data-docs-layout] .fixed {
     display: none !important;
   }
+}
+
+/* Fades the right edge of a scroller until its end is in view. Without scroll
+   timelines, or when everything fits, nothing fades. */
+@keyframes scroll-fade {
+  from {
+    mask-size: 100%;
+  }
+}
+
+.scroll-fade {
+  mask: linear-gradient(to right, #000 calc(100% - 3rem), transparent) no-repeat;
+  mask-size: calc(100% + 3rem);
+  animation: scroll-fade linear;
+  animation-timeline: scroll(self inline);
 }
 
 @keyframes ellipsis-blink {

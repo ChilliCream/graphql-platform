@@ -1,0 +1,8 @@
+title: Resources
+items:
+  - path: index
+    title: Overview
+  - path: transactions
+    title: Transactions
+  - path: entity-framework-core
+    title: Entity Framework Core

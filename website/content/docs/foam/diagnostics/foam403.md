@@ -1,0 +1,201 @@
+---
+title: "FOAM403"
+metaTitle: "FOAM403: Condition without an establishing step - Foam"
+description: "Condition without an establishing step: what this Foam build error means and how to fix it."
+---
+
+**Condition without an establishing step.** This is a build error.
+
+# What you saw
+
+```text wrap
+'Save(project)' requires 'Writable' on input 'Project' with value 'project'. No visible step establishes it on 'Project'. Add a leaf check with '[Proves<Writable>] Project Project' that fails when the check fails. Start with '[Step] partial record CheckWritable([Proves<Writable>] Project Project)'. Compose it before 'Save(project)'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.
+```
+
+# Why it fires
+
+A composition reaches a call without the fact required by `[Pre<T>]`, and Foam finds no visible step that establishes the fact on a compatible value. Without such a check, Foam has no step it can use as proof that the value meets the precondition. If a compatible check exists but the composition does not run it on that value before the call, Foam reports [FOAM401](./foam401.md) instead.
+
+For a precondition declared in source, Foam reports once at `Pre<T>` and links to the first failing argument. If the precondition comes from a referenced assembly, Foam reports at each failing argument instead. For an omitted argument, the call itself marks the missing value.
+
+# How to fix it
+
+Use these declarations for the first two examples:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+namespace Projects;
+
+public sealed record Project(bool IsWritable);
+public sealed class Writable;
+public sealed record AccessDenied;
+
+[Step]
+public sealed partial record Save([Pre<Writable>] Project Project)
+{
+    private Result<Project> Execute() => Ok(Project);
+}
+```
+
+## No step declares the fact
+
+`Save` requires `Writable`, but there is no step that checks it.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record SaveProject(Project Project)
+{
+    private IStep<Project> Execute() => Ok(Project).Then(project => Save(project));
+}
+```
+
+Add a leaf with `[Proves<Writable>]` on its input. Return a failure when the project is not writable. Run the check with `Do` so that `Then` receives the same project, and the save does not run if the check fails.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record CheckWritable([Proves<Writable>] Project Project)
+{
+    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied());
+}
+
+[Step]
+public sealed partial record SaveProject(Project Project)
+{
+    private IStep<Project> Execute()
+        => Ok(Project).Do(project => CheckWritable(project)).Then(project => Save(project));
+}
+```
+
+## A step declares the fact on a different type
+
+`CheckFolderWritable` can establish `Writable` on a `Folder`. That does not establish it on the `Project` passed to `Save`.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Folder(bool IsWritable);
+
+[Step]
+public sealed partial record CheckFolderWritable([Proves<Writable>] Folder Folder)
+{
+    private Result<Unit> Execute() => Folder.IsWritable ? Ok() : Error(new AccessDenied());
+}
+
+[Step]
+public sealed partial record SaveProject(Project Project)
+{
+    private IStep<Project> Execute() => Ok(Project).Then(project => Save(project));
+}
+```
+
+If the check was meant for projects, change its input and check the project's permission before saving. If the folder check is needed elsewhere, keep it and add the project check separately.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record CheckProjectWritable([Proves<Writable>] Project Project)
+{
+    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied());
+}
+
+[Step]
+public sealed partial record SaveProject(Project Project)
+{
+    private IStep<Project> Execute()
+        => Ok(Project).Do(project => CheckProjectWritable(project)).Then(project => Save(project));
+}
+```
+
+## The call uses an unchecked default
+
+Use these declarations for both versions of `ReserveDefault`:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+namespace Orders;
+
+public sealed class Positive;
+public sealed record InvalidQuantity(int Quantity);
+
+[Step]
+public sealed partial record Reserve([Pre<Positive>] int Quantity = 1)
+{
+    private Result<int> Execute() => Ok(Quantity);
+}
+```
+
+Omitting the quantity supplies `1`, but it does not establish `Positive`. No step can check that fact yet.
+
+```csharp
+using Foam;
+using static Orders.Steps;
+
+namespace Orders;
+
+[Step]
+public sealed partial record ReserveDefault
+{
+    private IStep<int> Execute() => Reserve();
+}
+```
+
+Add the check, bind `1` to a name, and pass the checked quantity explicitly to `Reserve`.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Orders.Steps;
+
+namespace Orders;
+
+[Step]
+public sealed partial record CheckPositive([Proves<Positive>] int Quantity)
+{
+    private Result<Unit> Execute() => Quantity > 0 ? Ok() : Error(new InvalidQuantity(Quantity));
+}
+
+[Step]
+public sealed partial record ReserveDefault
+{
+    private IStep<int> Execute() => Ok(1).Do(quantity => CheckPositive(quantity)).Then(quantity => Reserve(quantity));
+}
+```
+
+# What not to do
+
+Do not add `[Proves<T>]` to a leaf that succeeds without checking. Foam trusts `Proves` on a leaf, so the build can pass even when the value does not meet the condition. Keep `[Pre<T>]` on the step that needs the fact.
+
+Do not try to switch this error off. If the condition holds for a reason that no check can test, put that reason in a leaf with `[Proves<T>]`, where a reviewer sees it.
+
+# Related
+
+- [FOAM401: Missing input condition](./foam401.md): a compatible check exists, but the composition has not established the fact on the value it passes.
+- [FOAM402: Unproven postcondition](./foam402.md): a composition guarantees a fact without establishing it on every successful path.
+- [FOAM404: Unnamed postcondition argument](./foam404.md): a check has no named value to attach its fact to.
+- [FOAM405: Attribute for the other kind of step](./foam405.md): a leaf declares `Post`, or a composition declares `Proves`.
+- [Conditions](../conditions/index.md): keep a check with the value it protects.

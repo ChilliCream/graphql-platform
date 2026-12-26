@@ -1,0 +1,1903 @@
+using Foam.Analyzers.Analysis;
+using Foam.Analyzers.Analyzers;
+using Foam.Analyzers.Binding;
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
+using static Foam.Analyzers.Analysis.ValueExpressionInspector;
+using static Foam.Analyzers.Models.PlanOperationKind;
+
+namespace Foam.Analyzers.Inspectors;
+
+/// <summary>
+/// Normalizes the authoring forms before local generated factories exist in the compilation.
+/// </summary>
+internal sealed partial class PlanInspector(
+    InspectionContext context,
+    FactoryUsingResolver usingResolver,
+    OverloadBinder overloads) : ISyntaxInspector
+{
+    private SemanticModel Model => context.SemanticModel;
+    private KnownTypeSymbols Symbols => context.Symbols;
+    private CancellationToken CancellationToken => context.CancellationToken;
+    private INamedTypeSymbol Owner => context.Type;
+    private readonly ImportedStepContracts _imports = ImportedStepContracts.For(context.SemanticModel.Compilation);
+    private readonly FactoryNameResolver _factories = new(
+        context.SemanticModel,
+        context.Type,
+        usingResolver,
+        context.Symbols,
+        context.CancellationToken);
+    private ValueExpressionInspector _values;
+    private ExtensionCallResolver? _extensions;
+    private int _depth;
+    private int _calls;
+    private bool _hasUnresolvedForEach;
+    private bool _hasUnresolvedValues;
+    private int _methodStart;
+
+    public bool TryHandle(
+        KnownTypeSymbols symbols,
+        SyntaxNode node,
+        SemanticModel model,
+        CancellationToken cancellationToken,
+        out SyntaxInfo? info)
+    {
+        if (node is not MethodDeclarationSyntax method)
+        {
+            info = null;
+            return false;
+        }
+
+        _methodStart = method.SpanStart;
+        _values = new(model, symbols, _methodStart, IsUncertain, cancellationToken);
+        _factories.ReadDirectives(method);
+        var expression =
+            method.ExpressionBody?.Expression
+            ?? (
+                method.Body is { Statements.Count: 1 } block && block.Statements[0] is ReturnStatementSyntax statement
+                    ? statement.Expression
+                    : null);
+        // The emitter reports the unsupported body at its first statement.
+        var root = expression is null ? new SequenceOperationInfo(At(method)) : Read(expression);
+        var writes = expression is null ? default : ReadWrites(method, expression);
+        info = new PlanBodyInfo(context.Site, _factories.BuildImports(), root, _calls)
+        {
+            Writes = writes,
+            HasUnresolvedForEach = _hasUnresolvedForEach,
+            HasUnresolvedValues = _hasUnresolvedValues
+        };
+        return true;
+    }
+
+    private PlanOperationInfo Read(ExpressionSyntax expression) => Read(expression, orElseResult: false);
+
+    private PlanOperationInfo Read(ExpressionSyntax expression, bool orElseResult)
+    {
+        CancellationToken.ThrowIfCancellationRequested();
+        if (_depth >= 128)
+        {
+            return Unsupported(expression, Errors.NestingLimit.Id, "128", Source(expression));
+        }
+        _depth++;
+        var result = ReadCore(SymbolExtensions.Unwrap(expression), orElseResult);
+        _depth--;
+        return result;
+    }
+
+    private PlanOperationInfo ReadCore(ExpressionSyntax expression, bool orElseResult)
+    {
+        var site = At(expression);
+        if ((orElseResult ? ReadReturnedError(expression) : FailureBinding(expression)) is { } failure)
+        {
+            return new FailureReadOperationInfo(site, failure);
+        }
+
+        if (Model.GetTypeInfo(expression, CancellationToken).Type is { } type)
+        {
+            if (type.TypeKind == TypeKind.Dynamic)
+            {
+                return Unsupported(expression, Errors.DynamicallyBuiltStep.Id, Source(expression)) with
+                {
+                    Syntax = new() { Form = PlanForm.DynamicallyBuiltStep }
+                };
+            }
+            if (orElseResult
+                && expression is not (SwitchExpressionSyntax or ConditionalExpressionSyntax)
+                && type.TypeKind != TypeKind.Error
+                && !HandlerRules.IsOrElseResult(type, value: null, Symbols, Model.Compilation))
+            {
+                return Unsupported(expression, Errors.ErrorFromOrElse.Id, Source(expression));
+            }
+            if (expression is IdentifierNameSyntax or MemberAccessExpressionSyntax or ElementAccessExpressionSyntax
+                || expression.IsKind(SyntaxKind.SuppressNullableWarningExpression))
+            {
+                var step = type.IsDefinition(Symbols.Step)
+                    ? type as INamedTypeSymbol
+                    : type.AllInterfaces.FirstOrDefault(candidate => candidate.IsDefinition(Symbols.Step));
+                if (step is not null && !CanNameChild(expression))
+                {
+                    if (expression is PostfixUnaryExpressionSyntax suppression
+                        && suppression.Parent
+                            is LambdaExpressionSyntax
+                        {
+                            Parent: ArgumentSyntax
+                            {
+                                Parent.Parent: InvocationExpressionSyntax
+                                {
+                                    Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Do" }
+                                }
+                            }
+                        }
+                        && SymbolExtensions.Unwrap(suppression.Operand) is InvocationExpressionSyntax invocation
+                        && SymbolExtensions.HasOpenType(step.TypeArguments[0])
+                        && !PlanNodeSemanticInspector.CanNameHere(Model, step.TypeArguments[0], expression.SpanStart))
+                    {
+                        // Inspect the call instead of copying an out-of-scope callback result type.
+                        return Read(invocation);
+                    }
+
+                    return new HandwrittenCallOperationInfo(
+                        site,
+                        _values.FindReference(expression)?.Name,
+                        GeneratedTypeNames.For(Model.Compilation).Format(step.TypeArguments[0]))
+                    {
+                        Syntax = new() { Form = PlanForm.Handwritten },
+                        ExpressionOperands = ReadOperands(expression)
+                    };
+                }
+            }
+        }
+        switch (expression)
+        {
+            case CastExpressionSyntax cast
+                when Model.GetTypeInfo(cast.Type, CancellationToken).Type.IsDefinition(Symbols.Step):
+                return Read(cast.Expression);
+            case CastExpressionSyntax { Expression: InvocationExpressionSyntax fail } result
+                when _failureParameters is { Count: > 0 }
+                    && (
+                        Model.GetTypeInfo(result.Type, CancellationToken).Type.IsDefinition(Symbols.Result)
+                        || result.Type.ToString().StartsWith("Result<", StringComparison.Ordinal))
+                    && SymbolExtensions.NameOf(fail.Expression) == "Error"
+                    && _factories.IsFlowCall(fail):
+                return Read(fail);
+            case IdentifierNameSyntax:
+            case MemberAccessExpressionSyntax:
+                return new VariableOperationInfo(site, _values.FindReference(expression) ?? new(expression.ToString()))
+                {
+                    ExpressionOperands = ReadOperands(expression)
+                };
+            case ObjectCreationExpressionSyntax creation:
+                return ReadConstructor(creation);
+            case InvocationExpressionSyntax call:
+                return ReadInvocation(call);
+            case ConditionalExpressionSyntax conditional:
+                return ReadConditional(conditional, orElseResult ? ReadOrElseResult : null);
+            case SwitchExpressionSyntax match:
+                return ReadSwitch(match, orElseResult ? ReadOrElseResult : null);
+            case QueryExpressionSyntax query:
+                return ReadQuery(query);
+            default:
+                return Unsupported(expression);
+        }
+    }
+
+    private bool CanNameChild(ExpressionSyntax expression)
+    {
+        var symbol = Model.GetSymbolInfo(expression, CancellationToken).Symbol;
+        if (symbol is ILocalSymbol)
+        {
+            return true;
+        }
+        if (symbol is IPropertySymbol property
+            && Owner.InstanceConstructors.Any(constructor =>
+                constructor.Parameters.Any(parameter =>
+                    parameter.Name == property.Name && parameter.Type.IsDefinition(Symbols.Step)
+                )
+            ))
+        {
+            for (var type = Owner; type is not null; type = type.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(property.ContainingType, type))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private PlanOperationInfo ReadConditional(
+        ConditionalExpressionSyntax conditional,
+        Func<ExpressionSyntax, PlanOperationInfo>? read = null)
+    {
+        read ??= Read;
+        var condition = SymbolExtensions.Unwrap(conditional.Condition);
+        var syntax = new PlanSyntaxInfo { Form = PlanForm.Conditional };
+        var operands = OperandInspector.ReadConditional(conditional, _methodStart) with
+        {
+            Constant = Model.GetConstantValue(conditional.Condition, CancellationToken).Value as bool?
+        };
+        if (!condition
+                .DescendantNodesAndSelf(static node => node is not AnonymousFunctionExpressionSyntax)
+                .Any(static node => node is SingleVariableDesignationSyntax))
+        {
+            return new ChoiceOperationInfo(
+                At(conditional),
+                new([read(conditional.WhenTrue), read(conditional.WhenFalse)]))
+            {
+                Test = ReadTest(condition),
+                ConditionalOperands = operands,
+                Syntax = syntax
+            };
+        }
+
+        var bindings = ReadPatternTests(condition, null);
+        var whenTrue = CompleteBranch(conditional.WhenTrue, TakenBy(conditional.WhenTrue), read);
+        var whenFalse = CompleteBranch(conditional.WhenFalse, TakenBy(conditional.WhenFalse), read);
+        return new ChoiceOperationInfo(At(conditional), new([whenTrue, whenFalse]))
+        {
+            ConditionalOperands = operands,
+            ConditionVariables = bindings is null ? default : new(bindings.OfType<ProjectionOperationInfo>()),
+            Syntax = syntax
+        };
+
+        // A branch takes the condition variables that it reads or writes, and those that anything after the
+        // conditional does, because the rest of the composition runs inside the branch. The generated condition
+        // reads them where it selects that branch, so the compiler checks their assignment as C# does here.
+        // A written one is rejected as a write to a composed value. A name can also belong to another
+        // variable of the condition, such as one that a query declares, so match the declarations.
+        List<PlanOperationInfo>? TakenBy(ExpressionSyntax branch)
+        {
+            if (bindings is null)
+            {
+                return null;
+            }
+
+            var names = new HashSet<string>(
+                bindings.OfType<ProjectionOperationInfo>().Select(static binding => binding.Binding!),
+                StringComparer.Ordinal);
+            var used = new HashSet<int>();
+            foreach (
+                var identifier in conditional
+                    .FirstAncestorOrSelf<MethodDeclarationSyntax>()!
+                    .DescendantNodes()
+                    .OfType<IdentifierNameSyntax>())
+            {
+                if (names.Contains(identifier.Identifier.ValueText)
+                    && (branch.Span.Contains(identifier.Span) || !conditional.Span.Contains(identifier.Span))
+                    && VariableReferences.Find(Model, identifier, CancellationToken) is { IsRequired: true } reference)
+                {
+                    used.Add(reference.Declaration);
+                }
+            }
+            var taken = bindings.Where(binding => used.Contains(binding.Location.Span.Start)).ToList();
+            return taken.Count > 0 ? taken : null;
+        }
+    }
+
+    private (ValueReference Name, bool IsNegated)? ReadTest(ExpressionSyntax condition)
+    {
+        var isNegated = condition.IsKind(SyntaxKind.LogicalNotExpression);
+        var tested = isNegated
+            ? SymbolExtensions.Unwrap(((PrefixUnaryExpressionSyntax)condition).Operand)
+            : condition;
+        return tested is IdentifierNameSyntax && _values.FindReference(tested) is { } name ? (name, isNegated) : null;
+    }
+
+    private List<PlanOperationInfo>? ReadPatternTests(ExpressionSyntax test, List<PlanOperationInfo>? bindings)
+    {
+        switch (SymbolExtensions.Unwrap(test))
+        {
+            case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalAndExpression):
+                return ReadPatternTests(binary.Right, ReadPatternTests(binary.Left, bindings));
+            case IsPatternExpressionSyntax pattern:
+                return BindPatterns(
+                    pattern.Pattern,
+                    pattern.Expression,
+                    null,
+                    ReadPatternTests(pattern.Expression, bindings)).Bindings;
+            default:
+                return BindPatterns(test, null, null, bindings).Bindings;
+        }
+    }
+
+    private PlanOperationInfo ReadSwitch(
+        SwitchExpressionSyntax match,
+        Func<ExpressionSyntax, PlanOperationInfo>? read = null)
+    {
+        read ??= Read;
+        var selector = Declare(match.SwitchKeyword, "$match", PlanRole.Selector);
+        var failure = FailureBinding(match.GoverningExpression);
+        var branches = new List<PlanOperationInfo>(match.Arms.Count);
+        var hasSelectorBinding = false;
+        foreach (var arm in match.Arms)
+        {
+            var aliases = failure is null
+                ? []
+                : HandlerRules.ReadErrorAliases(arm.Pattern, Model, CancellationToken).ToArray();
+            foreach (var designation in aliases)
+            {
+                (_failureAliases ??= []).Add(
+                    (
+                        designation.Identifier.ValueText,
+                        Model.GetDeclaredSymbol(designation, CancellationToken),
+                        failure!,
+                        designation.Parent is not VarPatternSyntax));
+            }
+
+            try
+            {
+                // A typed alias keeps the pattern bindings: the arm may read the error's data.
+                if (aliases is { Length: 1 }
+                    && aliases[0] is { Parent: VarPatternSyntax } alias)
+                {
+                    var unsupported = arm.DescendantNodes()
+                        .OfType<IdentifierNameSyntax>()
+                        .FirstOrDefault(identifier =>
+                            identifier.Identifier.ValueText == alias.Identifier.ValueText
+                            && FailureBinding(identifier) == failure
+                            && !IsFailurePosition(identifier)
+                        );
+                    branches.Add(
+                        unsupported is null
+                            ? CompleteBranch(
+                                arm.Expression,
+                                arm.WhenClause is { } clause ? ReadPatternTests(clause.Condition, null) : null,
+                                read)
+                            : Unsupported(
+                                unsupported,
+                                Errors.DirectErrorValue.Id,
+                                Source(unsupported),
+                                alias.Identifier.ValueText));
+                    continue;
+                }
+
+                var (bindings, sharesSelector) = BindPatterns(
+                    arm.Pattern,
+                    match.GoverningExpression,
+                    selector.Reference,
+                    null);
+                hasSelectorBinding |= sharesSelector;
+                if (arm.WhenClause is { } guard)
+                {
+                    bindings = ReadPatternTests(guard.Condition, bindings);
+                }
+
+                branches.Add(CompleteBranch(arm.Expression, bindings, read));
+            }
+            finally
+            {
+                _failureAliases?.RemoveRange(_failureAliases.Count - aliases.Length, aliases.Length);
+            }
+        }
+
+        var patterns = failure is null
+            ? default
+            : new EquatableArray<ErrorPatternInfo>(match.Arms.Select(ReadErrorPattern));
+        return new ChoiceOperationInfo(
+            At(match),
+            new(branches),
+            Name: hasSelectorBinding ? _values.FindReference(match.GoverningExpression) : null,
+            Binding: hasSelectorBinding ? selector.Name : null,
+            Projection: hasSelectorBinding
+                ? _values.Read(match.GoverningExpression, mode: TypeRead.InferBinding)
+                : null)
+        {
+            FailureBinding = failure,
+            ErrorPatterns = patterns,
+            SwitchOperands = OperandInspector.ReadSwitch(match, failure is not null, _methodStart),
+            NonExhaustiveErrorSwitch =
+                failure is not null && !IsExhaustiveErrorSwitch(match, patterns)
+                    ? LocationInfo.At(match.SwitchKeyword.GetLocation())
+                    : null,
+            Syntax = new()
+            {
+                Form = failure is null ? PlanForm.Switch : PlanForm.ErrorSwitch,
+                Locals = hasSelectorBinding ? new([selector]) : default
+            }
+        };
+    }
+
+    private PlanOperationInfo ReadConstructor(ObjectCreationExpressionSyntax creation)
+    {
+        bool hasContract;
+        if (Model.GetTypeInfo(creation, CancellationToken).Type is INamedTypeSymbol type
+            && !type.HasAttribute(Symbols.StepAttribute)
+            && (
+                !(hasContract = type.HasAttribute(Symbols.StepContractAttribute))
+                || SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, Model.Compilation.Assembly))
+            && type.AllInterfaces.FirstOrDefault(item => item.IsDefinition(Symbols.Step)) is { } step)
+        {
+            if (hasContract)
+            {
+                var owner = Owner.GetStepIdentity().DisplayName;
+                context.Diagnostics.Add(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.HandwrittenContractNotUsed, creation.GetLocation())
+                        .Step(owner)
+                        .BuildWithOptionalFixArgument(type.Name, owner));
+            }
+
+            return new HandwrittenCallOperationInfo(
+                At(creation),
+                type.Name,
+                GeneratedTypeNames.For(Model.Compilation).Format(step.TypeArguments[0]))
+            {
+                Syntax = new() { Form = PlanForm.Handwritten },
+                ExpressionOperands = ReadOperands(creation)
+            };
+        }
+        if (StepConstructorInspector.Inspect(creation, Model, Symbols, CancellationToken) is not { } binding)
+        {
+            if (Model.GetTypeInfo(creation.Type, CancellationToken).Type is INamedTypeSymbol targetType
+                && targetType.HasAttribute(Symbols.StepAttribute))
+            {
+                if (creation.Initializer is { } initializer)
+                {
+                    return Unsupported(
+                        creation,
+                        Errors.StepObjectInitializer.Id,
+                        targetType.ToDisplayString(),
+                        Source(initializer),
+                        Source(creation));
+                }
+                var expected = SymbolEqualityComparer.Default.Equals(
+                    targetType.ContainingAssembly,
+                    Model.Compilation.Assembly)
+                    ? StepConstructorInspector.FindSourceConstructor(targetType, CancellationToken)
+                    : _imports.ReadPositionalConstructor(targetType)?.Constructor;
+                if (expected is not null
+                    && Model.GetSymbolInfo(creation, CancellationToken).Symbol is IMethodSymbol actual
+                    && !StepConstructorInspector.IsSameConstructor(expected, actual))
+                {
+                    return Unsupported(
+                        creation,
+                        Errors.NonPositionalConstructor.Id,
+                        Source(creation),
+                        actual.ToDisplayString(),
+                        expected.ToDisplayString());
+                }
+            }
+            return Unsupported(creation);
+        }
+
+        var target = binding.Type.GetStepIdentity();
+        var types = binding.Imported is null
+            ? ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, binding.Type, CancellationToken)
+            : null;
+        return ReadCall(
+            creation,
+            target.DisplayName,
+            creation.ArgumentList?.Arguments ?? default,
+            new()
+            {
+                ImportedConstructor = binding.Imported,
+                Constructor = target,
+                ConstructorTypes = types
+            });
+    }
+
+    private (List<PlanOperationInfo>? Bindings, bool SharesSelector) BindPatterns(
+        SyntaxNode test,
+        ExpressionSyntax? matched,
+        ValueReference? selector,
+        List<PlanOperationInfo>? bindings)
+    {
+        var sharesSelector = false;
+        foreach (
+            var binding in test.DescendantNodesAndSelf(static node => node is not AnonymousFunctionExpressionSyntax)
+                .OfType<SingleVariableDesignationSyntax>())
+        {
+            var wholeValue = NamesWholeValue(binding, test) ? matched : null;
+            sharesSelector |= wholeValue is not null;
+            (bindings ??= []).Add(
+                LinkPattern(
+                    new ProjectionOperationInfo(
+                        Let,
+                        At(binding),
+                        Name: null,
+                        Binding: binding.Identifier.ValueText,
+                        Projection: _values.ReadPattern(binding, wholeValue, selector))
+                    {
+                        Syntax = new()
+                        {
+                            NamesPart = NamesPart(binding, test),
+                            Locals = new([Declare(binding.Identifier, binding.Identifier.ValueText, PlanRole.Pattern)])
+                        }
+                    },
+                    binding));
+        }
+        return (bindings, sharesSelector);
+    }
+
+    // A pattern variable takes its type from the matched value. One that names a whole variable has the type of that
+    // variable, which the plan knows.
+    private ProjectionOperationInfo LinkPattern(
+        ProjectionOperationInfo projection,
+        SingleVariableDesignationSyntax variable)
+        => ForEachSourceBinding.FindMatch(variable) is { } match
+        && (
+            projection.Projection is null
+            || projection.Projection.Type is null && _values.FindReference(match.Value) is null)
+            ? LinkType(projection, match.Value, variable)
+            : projection;
+
+    // A designation names the whole matched value when it is the pattern itself, or when every pattern around
+    // it is parenthesized or combined with 'and'.
+    private static bool NamesWholeValue(SingleVariableDesignationSyntax designation, SyntaxNode test)
+    {
+        var node = designation.Parent;
+        while (node != test)
+        {
+            if (node is null
+                || node.Parent
+                    is not (ParenthesizedPatternSyntax or BinaryPatternSyntax { RawKind: (int)SyntaxKind.AndPattern }))
+            {
+                return false;
+            }
+            node = node.Parent;
+        }
+        return true;
+    }
+
+    // Below 'not', a designation still names the whole value, although NamesWholeValue does not accept it.
+    private static bool NamesPart(SingleVariableDesignationSyntax designation, SyntaxNode test)
+        => designation
+            .Ancestors()
+            .TakeWhile(node => node != test.Parent)
+            .Any(static node =>
+                node is SubpatternSyntax or ListPatternSyntax or ParenthesizedVariableDesignationSyntax
+            );
+
+    private PlanOperationInfo CompleteBranch(
+        ExpressionSyntax expression,
+        List<PlanOperationInfo>? bindings,
+        Func<ExpressionSyntax, PlanOperationInfo> read)
+    {
+        var branch = read(expression);
+        if (bindings is null)
+        {
+            return branch;
+        }
+        var body = FindOperationSyntax(expression, branch);
+        bindings.Add(branch);
+        return new SequenceOperationInfo(At(expression), new(bindings))
+        {
+            Syntax = new()
+            {
+                Form = PlanForm.Pattern,
+                HasSuppressedSelect = HasSuppressedSelect(expression),
+                BranchBody = body is null ? null : new TextSpan(body.SpanStart - _methodStart, body.Span.Length)
+            }
+        };
+    }
+
+    // The operation read from an expression can stand for an inner one, for example the operand of a cast.
+    // A rejected query body is no expression, and a missing one has none to find.
+    private static ExpressionSyntax? FindOperationSyntax(ExpressionSyntax expression, PlanOperationInfo operation)
+    {
+        var span = operation.Location.Span;
+        if (span.IsEmpty)
+        {
+            return null;
+        }
+
+        return expression.Span == span
+            ? expression
+            : expression
+                .FindNode(span, getInnermostNodeForTie: true)
+                .AncestorsAndSelf()
+                .OfType<ExpressionSyntax>()
+                .FirstOrDefault(node => node.Span == span);
+    }
+
+    private ProjectionOperationInfo ReadProjection(
+        PlanOperationKind kind,
+        ExpressionSyntax expression,
+        TypeSyntax? target = null,
+        SyntaxNode? site = null)
+        => LinkType(
+            new(
+                kind,
+                At(site ?? expression),
+                _values.FindReference(expression),
+                Binding: null,
+                _values.Read(
+                    expression,
+                    target,
+                    kind == Ok ? TypeRead.OpenShape : TypeRead.Default)),
+            expression);
+
+    private PlanOperationInfo ReadLet(LetClauseSyntax let)
+    {
+        var binding = let.Identifier.ValueText;
+        return LinkType(
+            new(
+                Let,
+                At(let),
+                _values.FindReference(let.Expression),
+                binding,
+                _values.Read(let.Expression, mode: TypeRead.InferBinding))
+            {
+                ValueOperand = OperandInspector.ReadProjection(let.Expression, _methodStart),
+                Syntax = new()
+                {
+                    RangeVariable = let.Identifier.Text,
+                    Locals = new([Declare(let.Identifier, binding, PlanRole.Let)])
+                }
+            },
+            let.Expression);
+    }
+
+    // Reports whether C# can give the value another type once the steps are generated.
+    private bool IsUncertain(SyntaxNode value)
+        => context.IsGuess(value) || UnboundValues.IsUncertain(Model, value, CancellationToken, isStepKnown: true);
+
+    // A value such as a member of a step's result has no certain type before the plan is linked.
+    private ProjectionOperationInfo LinkType(ProjectionOperationInfo projection, ExpressionSyntax expression)
+        => projection is { Name: null, Projection: null } ? LinkType(projection, expression, expression) : projection;
+
+    private ProjectionOperationInfo LinkType(
+        ProjectionOperationInfo projection,
+        ExpressionSyntax expression,
+        SyntaxNode source)
+    {
+        if (!ForEachSourceBinding.ReadsSlot(Model, expression, CancellationToken))
+        {
+            return projection;
+        }
+
+        _hasUnresolvedValues = true;
+        return projection with { LinkedSource = new(source.SpanStart - _methodStart, source.Span.Length) };
+    }
+
+    private PlanOperationInfo ReadInvocation(InvocationExpressionSyntax call)
+    {
+        var site = At(call);
+        var args = call.ArgumentList.Arguments;
+        var name = SymbolExtensions.NameOf(call.Expression);
+        if (name == "ForEach" && ReadCollectionForEach(call) is { } collectionForEach)
+        {
+            return collectionForEach;
+        }
+        if (_factories.HasFactoryQualifier(call, out var factory))
+        {
+            return ReadCall(
+                call,
+                call.Expression.ToString(),
+                args,
+                new() { FactoryName = factory is null ? null : name, Factory = factory });
+        }
+        var isOperation = FactoryNameResolver.IsOperationName(name);
+        var flowOperation = isOperation && _factories.IsFlowCall(call);
+        if (flowOperation
+            && call.Expression is SimpleNameSyntax simple
+            && HasVisibleFactory(call, simple))
+        {
+            return ReadCall(
+                call,
+                call.Expression.ToString(),
+                args,
+                new()
+                {
+                    FactoryName = name,
+                    HiddenOperation = name,
+                    IsRejectedByHidingStep = IsRejectedByHidingStep(call, simple),
+                    CanFallBackToFlow = CanFallBackToFlow(call, simple)
+                });
+        }
+        if (flowOperation && ReadFlowCall(call, site, name) is { } flow)
+        {
+            return flow;
+        }
+        if (call.Expression is MemberAccessExpressionSyntax member
+            && args.Count == 1
+            && ReadFluentCall(call, site, name, member) is { } fluent)
+        {
+            return fluent;
+        }
+
+        if (call.Expression is MemberAccessExpressionSyntax extension
+            && (
+                extension.Expression is not (IdentifierNameSyntax or MemberAccessExpressionSyntax)
+                || Model.GetSymbolInfo(extension.Expression, CancellationToken).Symbol is { } receiver
+                    && receiver is not (INamedTypeSymbol or INamespaceSymbol)))
+        {
+            return ReadCall(call, name, args, new() { Receiver = extension.Expression, FactoryName = name });
+        }
+
+        var factoryName = call.Expression is SimpleNameSyntax ? name : null;
+        var bare = isOperation ? call.Expression as SimpleNameSyntax : null;
+        var hiddenByMember = bare is not null && _factories.BindsToMember(bare);
+        // A referenced factory is a real candidate next to Flow's, so IsFlowCall rejects the call earlier.
+        var hiddenByStep = bare is not null && !hiddenByMember && HasVisibleFactory(call, bare);
+        return ReadCall(
+            call,
+            call.Expression.ToString(),
+            args,
+            new()
+            {
+                FactoryName = factoryName,
+                HiddenOperation = hiddenByMember || hiddenByStep ? name : null,
+                IsHiddenByMember = hiddenByMember,
+                CanStepBehindMemberTakeCall = hiddenByMember && CanStepBehindMemberTake(call, bare!),
+                IsRejectedByHidingStep = hiddenByStep && IsRejectedByHidingStep(call, bare!),
+                CanFallBackToFlow = hiddenByStep && CanFallBackToFlow(call, bare!)
+            });
+    }
+
+    private PlanOperationInfo? ReadFlowCall(InvocationExpressionSyntax call, LocationInfo site, string? name)
+    {
+        var args = call.ArgumentList.Arguments;
+        switch (name)
+        {
+            case "Ok":
+                var value =
+                    args.Count == 1
+                        ? ReadProjection(
+                            Ok,
+                            args[0].Expression,
+                            target: FindTypeArgument(call.Expression, 0),
+                            site: call)
+                        : new ProjectionOperationInfo(Ok, site, Name: null, Binding: null, _values.ReadUnit());
+                return value with { ExpressionOperands = OperandInspector.ReadOk(call, _methodStart) };
+            case "Error":
+                var explicitError = FindTypeArgument(call.Expression, 0);
+                var payload = args.Count == 1 ? args[0].Expression : null;
+                var type =
+                    explicitError is null && payload is not null && context.IsGuess(payload)
+                        ? null
+                        : SymbolExtensions.FindFailureType(Model, call, CancellationToken);
+                var error = FindContractErrorName(type);
+                return new FailOperationInfo(site, error)
+                {
+                    ErrorType =
+                        error is not null && type is not null ? ErrorTypeInfo.From(type, Model.Compilation) : null,
+                    Source = error is null ? Source(call) : null,
+                    ObservedErrorType =
+                        error is null && (SyntaxNode?)explicitError is { } tag
+                            ? Model.GetTypeInfo(tag, CancellationToken).Type?.ToDisplayString()
+                        : error is null && payload is not null ? context.ReadType(payload)?.ToDisplayString() : null,
+                    ExpressionOperands = ReadOperands(call) with { IsInvocation = true }
+                };
+            case "Provide" when args.Count == 3:
+                return ReadCancellationProvider(site, args);
+            case "Provide" when args.Count == 2:
+                return ReadProvider(call, site, args);
+            case "Using" when args.Count is 2 or 3:
+                return ReadUsing(call, site, args);
+            case "ForEach" when args.Count == 2:
+                return ReadForEach(call, site, args, isParallel: false);
+            case "ParallelForEach" when args.Count is 2 or 3:
+                return ReadForEach(call, site, args, isParallel: true);
+            case "WhenAll" when args.Count is >= 2 and <= 4:
+                return ReadWhenAll(call, site, args);
+            case "Validate" when args.Count is >= 2 and <= 8:
+                return ReadValidate(call, site, args);
+        }
+        return null;
+    }
+
+    private PlanOperationInfo ReadCancellationProvider(LocationInfo site, SeparatedSyntaxList<ArgumentSyntax> args)
+    {
+        var handler = SymbolExtensions.ArgumentFor(args, 2, "onCancellation");
+        if (SymbolExtensions.Unwrap(handler)
+                is not ParenthesizedLambdaExpressionSyntax
+                {
+                    ParameterList.Parameters.Count: 0,
+                    Body: InvocationExpressionSyntax failure
+                }
+            || SymbolExtensions.NameOf(failure.Expression) != "Error"
+            || !_factories.IsFlowCall(failure))
+        {
+            return Unsupported(handler, Errors.UnsupportedCancellationHandler.Id, Source(handler));
+        }
+        var token = SymbolExtensions.ArgumentFor(args, 1, "resource");
+        var child = SymbolExtensions.ArgumentFor(args, 0, "child");
+        var tokenFirst = token.SpanStart < child.SpanStart;
+        var protectedChild = Read(child);
+        var translation = Read(failure);
+        // Lowering copies the handler also when it is not read as a call, for example with a dynamic argument.
+        if (translation.ExpressionOperands is null)
+        {
+            translation = translation with { ExpressionOperands = ReadOperands(failure) with { IsInvocation = true } };
+        }
+        return new ProvideOperationInfo(
+            site,
+            Name: null,
+            Type: "global::System.Threading.CancellationToken",
+            new([protectedChild, translation]))
+        {
+            Syntax = ResourceSyntax(tokenFirst ? PlanForm.ResourceFirst : PlanForm.ChildFirst),
+            ResourceOperand = ReadResourceOperand(args)
+        };
+    }
+
+    private PlanOperationInfo ReadProvider(
+        InvocationExpressionSyntax call,
+        LocationInfo site,
+        SeparatedSyntaxList<ArgumentSyntax> args)
+    {
+        var resource = SymbolExtensions.ArgumentFor(args, 1, "resource");
+        var suppliedChild = SymbolExtensions.ArgumentFor(args, 0, "child");
+        var resourceFirst = resource.SpanStart < suppliedChild.SpanStart;
+        return new ProvideOperationInfo(
+            site,
+            _values.FindReference(resource),
+            FindResourceType(call, resource),
+            new([Read(suppliedChild)]))
+        {
+            Syntax = ResourceSyntax(resourceFirst ? PlanForm.ResourceFirst : PlanForm.ChildFirst),
+            Source = Source(call),
+            ResourceOperand = ReadResourceOperand(args)
+        };
+    }
+
+    // The argument the plan copies: the one named resource, else the second. ArgumentFor differs
+    // from this only in a call C# rejects.
+    private OperandInfo ReadResourceOperand(SeparatedSyntaxList<ArgumentSyntax> args)
+        => OperandInspector.ReadExpression(
+            args.FirstOrDefault(static argument =>
+                argument.NameColon?.Name.Identifier.ValueText == "resource"
+            )?.Expression
+                ?? args[1].Expression,
+            _methodStart);
+
+    private PlanOperationInfo ReadUsing(
+        InvocationExpressionSyntax call,
+        LocationInfo site,
+        SeparatedSyntaxList<ArgumentSyntax> args)
+    {
+        var bodyArgument = SymbolExtensions.ArgumentFor(args, 1, "body");
+        if (ReadLambda(bodyArgument) is not { } body)
+        {
+            return Unsupported(call, Errors.UnsupportedUsingCallback.Id, "body", Source(bodyArgument));
+        }
+        var acquire = Read(SymbolExtensions.ArgumentFor(args, 0, "acquire"));
+        var binding = body.Input.Identifier.ValueText;
+        if (args.Count == 2)
+        {
+            return new UsingOperationInfo(site, new([acquire, Read(body.Body)]), binding)
+            {
+                Syntax = new() { Locals = new([Declare(body.Input.Identifier, binding, PlanRole.Body, 1)]) }
+            };
+        }
+        var releaseArgument = SymbolExtensions.ArgumentFor(args, 2, "release");
+        if (ReadLambda(releaseArgument) is not { } release)
+        {
+            return Unsupported(call, Errors.UnsupportedUsingCallback.Id, "release", Source(releaseArgument));
+        }
+        return new UsingOperationInfo(
+            site,
+            new([acquire, Read(body.Body), Read(release.Body)]),
+            binding,
+            release.Input.Identifier.ValueText)
+        {
+            Syntax = new()
+            {
+                Locals = new([
+                    Declare(body.Input.Identifier, binding, PlanRole.Body, 1),
+                    Declare(release.Input.Identifier, release.Input.Identifier.ValueText, PlanRole.Release, 2)
+                ])
+            }
+        };
+    }
+
+    private PlanOperationInfo? ReadFluentCall(
+        InvocationExpressionSyntax call,
+        LocationInfo site,
+        string? name,
+        MemberAccessExpressionSyntax member)
+    {
+        var source = member.Expression;
+        var arg = call.ArgumentList.Arguments[0].Expression;
+        switch (name)
+        {
+            case "Then":
+            case "Do":
+                return ReadContinuation(name == "Then" ? Bind : Do, site, member, arg);
+            case "OrElse":
+                return ReadWholeRecovery(call, member, arg, map: false);
+            case "MapError":
+                return ReadWholeRecovery(call, member, arg, map: true);
+            case "Map"
+                when SymbolExtensions.Unwrap(arg)
+                    is AnonymousFunctionExpressionSyntax { AsyncKeyword.RawKind: not 0 } asyncProjection:
+                return Unsupported(asyncProjection);
+            case "Map"
+                when SymbolExtensions.Unwrap(arg) is LambdaExpressionSyntax map && MapParameters(map) is { } parameters:
+                var outputType =
+                    FindTypeArgument(member.Name, parameters.Count)
+                    ?? (SymbolExtensions.Unwrap(arg) as ParenthesizedLambdaExpressionSyntax)?.ReturnType;
+                return new ContinuationOperationInfo(
+                    Bind,
+                    site,
+                    new([
+                        Read(source),
+                        map.Body is ExpressionSyntax expression
+                            ? ReadProjection(Select, expression, target: outputType)
+                            : new ProjectionOperationInfo(
+                                Select,
+                                At(map.Body),
+                                Name: null,
+                                Binding: null,
+                                outputType is not null
+                                && FlowTypeInspector.Read(
+                                    Model.Compilation,
+                                    Model.GetTypeInfo(outputType, CancellationToken).Type)
+                                    is { } target
+                                    ? new(null, target, false)
+                                    : null)
+                    ]),
+                    parameters.Count == 1 ? parameters[0].Identifier.ValueText : null)
+                {
+                    IsTupleBinding = parameters.Count > 1,
+                    Syntax = TupleOrSingleSyntax(parameters, PlanForm.Map),
+                    AuthoredOperands = new(OperandInspector.ReadSource(source, _methodStart))
+                    {
+                        Body = OperandInspector.ReadProjection(map.Body, _methodStart),
+                        ReturnType = ReadReturnType(map)
+                    }
+                };
+            case "When":
+                return new WhenOperationInfo(site, new([Read(source)]))
+                {
+                    ConditionOperand = OperandInspector.ReadExpression(arg, _methodStart)
+                };
+            case "Finally":
+                return new FinallyOperationInfo(site, new([Read(source), Read(arg)]));
+        }
+        return null;
+    }
+
+    private PlanOperationInfo ReadContinuation(
+        PlanOperationKind kind,
+        LocationInfo site,
+        MemberAccessExpressionSyntax member,
+        ExpressionSyntax right)
+    {
+        var source = member.Expression;
+        var first = Read(source);
+        var expression = SymbolExtensions.Unwrap(right);
+        var operands = new ContinuationOperandsInfo(OperandInspector.ReadSource(source, _methodStart))
+        {
+            ActionType = kind == Do ? ReadActionType(member, right) : null
+        };
+        if (ReadLambda(expression) is { } lambda)
+        {
+            return new ContinuationOperationInfo(
+                kind,
+                site,
+                new([first, ReadLinkedCollectionForEach(source, first, lambda) ?? Read(lambda.Body)]),
+                lambda.Input.Identifier.ValueText)
+            {
+                Syntax = ContinuationSyntax(lambda.Input, PlanForm.Lambda, PlanRole.Source),
+                AuthoredOperands = operands with
+                {
+                    Body = OperandInspector.Read(lambda.Body, _methodStart),
+                    ReturnType = ReadReturnType(expression)
+                }
+            };
+        }
+
+        if (expression is ParenthesizedLambdaExpressionSyntax
+            {
+                ParameterList.Parameters: { Count: >= 2 and <= 8 } parameters,
+                Body: ExpressionSyntax body
+            })
+        {
+            return new ContinuationOperationInfo(kind, site, new([first, Read(body)]))
+            {
+                IsTupleBinding = true,
+                Syntax = TupleOrSingleSyntax(parameters, PlanForm.Lambda),
+                AuthoredOperands = operands with
+                {
+                    Body = OperandInspector.Read(body, _methodStart),
+                    ReturnType = ReadReturnType(expression)
+                }
+            };
+        }
+
+        if (expression is IdentifierNameSyntax or MemberAccessExpressionSyntax)
+        {
+            if (_values.FindReference(expression) is not null
+                && Model.GetTypeInfo(expression, CancellationToken).Type.IsDefinition(Symbols.Step))
+            {
+                return new ContinuationOperationInfo(kind, site, new([first, Read(expression)]))
+                {
+                    AuthoredOperands = operands
+                };
+            }
+            var name = SymbolExtensions.NameOf(expression);
+            var qualified = _factories.HasFactoryQualifier(expression, out var receiver);
+            var canBindFactory = qualified ? receiver is not null : expression is SimpleNameSyntax;
+            var arity = FindFactoryArity(expression);
+            var (imported, ambiguous, _, inaccessibleError, overload) = canBindFactory
+                ? ReadFactory(expression, receiver, name, arity, readChildValue: null)
+                : default;
+            var otherTarget =
+                overload is null && ambiguous.Count == 0 ? ReadOtherTarget(expression, imported) : null;
+            // A method group of a wrapper is rewritten around its child like a call.
+            var factoryOperands = OperandInspector.ReadCall(expression, _methodStart);
+            var input = Declare(expression.GetFirstToken(), "$input", PlanRole.Source, 1);
+            var argument = new CallArgumentInfo(At(expression), null, input.Reference, null)
+            {
+                Operand = factoryOperands.Expression
+            };
+            var factory = new CallOperationInfo(At(expression), expression.ToString(), new([argument]), _calls++)
+            {
+                ExpressionOperands = factoryOperands,
+                Imported = imported,
+                FactoryName = canBindFactory ? name : null,
+                FactoryReceiver = receiver,
+                FactoryArity = arity,
+                IsFactoryMethodGroup = true,
+                AmbiguousFactories = ambiguous,
+                Overload = otherTarget is null ? overload : OverloadInfo.Other,
+                BindingDiagnostic =
+                    otherTarget
+                    ?? (
+                        inaccessibleError is null
+                            ? null
+                            : InaccessibleErrorDiagnostic(expression, inaccessibleError))
+            };
+            return new ContinuationOperationInfo(kind, site, new([first, factory]), input.Name)
+            {
+                Syntax = new() { Form = PlanForm.MethodGroup, Locals = new([input]) },
+                AuthoredOperands = operands
+            };
+        }
+
+        return new ContinuationOperationInfo(kind, site, new([first, Read(expression)]))
+        {
+            AuthoredOperands = operands
+        };
+    }
+
+    private static string? ReadReturnType(ExpressionSyntax lambda)
+        => (SymbolExtensions.Unwrap(lambda) as ParenthesizedLambdaExpressionSyntax)?.ReturnType?.ToString();
+
+    // The authored overload can select a different IStep<T> implemented by the same record.
+    private static string? ReadActionType(MemberAccessExpressionSyntax member, ExpressionSyntax argument)
+    {
+        if (member.Name is GenericNameSyntax { TypeArgumentList.Arguments.Count: 2 } generic)
+        {
+            return generic.TypeArgumentList.Arguments[1].ToString();
+        }
+
+        if (argument is CastExpressionSyntax cast
+            && (cast.Type is QualifiedNameSyntax qualified ? qualified.Right : cast.Type)
+                is GenericNameSyntax { Identifier.ValueText: "IStep", TypeArgumentList.Arguments.Count: 1 } step)
+        {
+            return step.TypeArgumentList.Arguments[0].ToString();
+        }
+
+        return null;
+    }
+
+    private static string RecoveryErrorParameter(ExpressionSyntax fallback)
+    {
+        var scope = (SyntaxNode?)fallback.FirstAncestorOrSelf<MethodDeclarationSyntax>() ?? fallback;
+        var names = new HashSet<string>(
+            scope
+                .DescendantTokens()
+                .Where(static token => token.IsKind(SyntaxKind.IdentifierToken))
+                .Select(static token => token.ValueText),
+            StringComparer.Ordinal);
+        var name = "error";
+        for (var suffix = 1; names.Contains(name); suffix++)
+        {
+            name = "error" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        return name;
+    }
+
+    private string? FindContractErrorName(ITypeSymbol? type)
+    {
+        if (type is null || !SymbolExtensions.IsConcreteErrorType(type))
+        {
+            return null;
+        }
+
+        var names = GeneratedTypeNames.For(Model.Compilation);
+        return _imports.CanNameErrorType(type, Owner) || names.WriteAlias(type, out _) is not null
+            ? names.Format(type, runtime: true)
+            : null;
+    }
+
+    private PlanOperationInfo ReadCall(
+        ExpressionSyntax call,
+        string name,
+        SeparatedSyntaxList<ArgumentSyntax> args,
+        CallTarget binding)
+    {
+        var receiver = binding.Receiver;
+        var factoryName = binding.FactoryName;
+        var factory = binding.Factory;
+        var constructor = binding.Constructor;
+        var constructorTypes = binding.ConstructorTypes;
+        var target = call is InvocationExpressionSyntax invocation ? invocation.Expression : call;
+        var arity = FindFactoryArity(target);
+        var arguments = new List<CallArgumentInfo>(args.Count + (receiver is null ? 0 : 1));
+        ExtensionBindingInfo? extensionBinding = null;
+        var imported = binding.ImportedConstructor;
+        EquatableArray<StepIdentityInfo> ambiguous = default;
+        if (receiver is not null)
+        {
+            var source = Read(receiver);
+            arguments.Add(new(At(receiver), null, _values.FindReference(receiver), source));
+            _extensions ??= new(context, _factories, usingResolver, IsStableInferenceSource);
+            (extensionBinding, imported, ambiguous) = _extensions.Resolve((InvocationExpressionSyntax)call, source);
+            extensionBinding ??= ExtensionBindingInfo.Unresolved;
+        }
+        var operands = OperandInspector.ReadCall(call, _methodStart);
+        for (var i = 0; i < args.Count; i++)
+        {
+            var arg = args[i];
+            var variable = _values.FindReference(arg.Expression);
+            var possiblePlan =
+                variable is not null || arg.Expression is LiteralExpressionSyntax ? null : Read(arg.Expression);
+            arguments.Add(
+                new(
+                    At(arg.Expression),
+                    arg.NameColon?.Name.Identifier.ValueText,
+                    variable,
+                    possiblePlan,
+                    Value: _values.Read(arg.Expression, mode: TypeRead.OmitType))
+                {
+                    Source = FoamMessage.SingleLine(arg.Expression.ToString()),
+                    Operand = operands.Arguments[i]
+                });
+        }
+        INamedTypeSymbol? inaccessibleError = null;
+        OverloadInfo? overload = null;
+        if (receiver is null && constructor is null && factoryName is not null)
+        {
+            ITypeSymbol? value;
+            (imported, ambiguous, value, inaccessibleError, overload) = ReadFactory(
+                call,
+                factory,
+                factoryName,
+                arity,
+                ReadChildValue);
+            if (value is not null)
+            {
+                _extensions ??= new(context, _factories, usingResolver, IsStableInferenceSource);
+                _extensions.RecordValue(call, value);
+            }
+        }
+        if (imported is { HasChild: true }
+            && factoryName is not null
+            && arity is null
+            && imported.Inputs.Any(static input => input.HasConditions)
+            && !HasCertainChild(imported))
+        {
+            imported = imported.WithoutChildTypes();
+        }
+        // The diagnostic for a member with the name of an operation also names the operation.
+        var otherTarget =
+            overload is null && ambiguous.Count == 0 && !binding.IsHiddenByMember
+                ? ReadOtherTarget(call, imported)
+                : null;
+        var constructed =
+            constructorTypes is not null ? new EquatableArray<ConstructedCallInfo>([constructorTypes])
+            : receiver is null && factoryName is not null && call is InvocationExpressionSyntax factoryCall
+                ? ReadConstructedFactoryTypes(factoryCall, factory, factoryName, arity, ReadChildValue) : default;
+        var method = Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
+        var isStepHelper =
+            method?.HasAttribute(Symbols.StepFactoryAttribute) == false
+            && (
+                method.ReturnType.IsDefinition(Symbols.Step)
+                || method.ReturnType.AllInterfaces.Any(item => item.IsDefinition(Symbols.Step)));
+        return new CallOperationInfo(At(call), name, new(arguments), _calls++)
+        {
+            Imported = imported,
+            Constructor = constructor,
+            FactoryName = factoryName,
+            FactoryReceiver = factory,
+            Extension = extensionBinding,
+            FactoryArity = arity,
+            ConstructedTypes = constructed,
+            AmbiguousFactories = ambiguous,
+            Overload = otherTarget is null ? overload : OverloadInfo.Other,
+            HiddenOperation = binding.HiddenOperation,
+            IsHiddenByMember = binding.IsHiddenByMember,
+            CanStepBehindMemberTakeCall = binding.CanStepBehindMemberTakeCall,
+            IsRejectedByHidingStep = binding.IsRejectedByHidingStep,
+            CanFallBackToFlow = binding.CanFallBackToFlow,
+            BindingDiagnostic =
+                otherTarget
+                ?? (
+                    imported is null && ambiguous.Count == 0
+                        ? ReadUnboundCallDiagnostic(call, method, extensionBinding, factory, inaccessibleError)
+                        : null),
+            BoundStepHelper = isStepHelper ? method!.Name : null,
+            HelperResultType = isStepHelper ? method!.ReturnType.ToDisplayString() : null,
+            Source = Source(call),
+            ExpressionOperands = operands
+        };
+
+        ITypeSymbol? ReadChildValue(int index)
+        {
+            if (arguments[index].Computation is not { } child)
+            {
+                return null;
+            }
+
+            _extensions ??= new(context, _factories, usingResolver, IsStableInferenceSource);
+            return _extensions.ReadStepValue(args[index].Expression, child);
+        }
+
+        bool HasCertainChild(StepContract wrapper)
+        {
+            if (receiver is not null)
+            {
+                return _extensions!.HasCertainValue(receiver);
+            }
+
+            for (var i = 0; i < arguments.Count; i++)
+            {
+                if (wrapper.FindInput(arguments[i], i) is { IsChild: true } && ReadChildValue(i) is not null)
+                {
+                    return _extensions!.HasCertainValue(args[i].Expression);
+                }
+            }
+            return true;
+        }
+    }
+
+    private DiagnosticInfo? ReadUnboundCallDiagnostic(
+        ExpressionSyntax call,
+        IMethodSymbol? method,
+        ExtensionBindingInfo? extension,
+        FactoryReceiverInfo? factory,
+        INamedTypeSymbol? inaccessibleError)
+    {
+        if (inaccessibleError is null
+            && method is { ReturnType: INamedTypeSymbol returned }
+            && method.HasAttribute(Symbols.StepFactoryAttribute))
+        {
+            inaccessibleError = _imports.FindInaccessibleError(returned);
+        }
+        if (inaccessibleError is not null)
+        {
+            return InaccessibleErrorDiagnostic(call, inaccessibleError);
+        }
+
+        return extension is null && call is InvocationExpressionSyntax invocation
+            ? ReadUnknownStep(invocation, factory)
+            : null;
+    }
+
+    private DiagnosticInfo InaccessibleErrorDiagnostic(ExpressionSyntax call, INamedTypeSymbol error)
+        => TypeNameDiagnostic
+            .Build(
+                call.GetLocation(),
+                Owner.GetStepIdentity().DisplayName,
+                TypeNameDiagnostic.Inaccessible,
+                GeneratedTypeNames.For(Model.Compilation).Format(error))
+            .Build();
+
+    private DiagnosticInfo? ReadUnknownStep(InvocationExpressionSyntax call, FactoryReceiverInfo? factory)
+    {
+        var name = call.Expression switch
+        {
+            SimpleNameSyntax simple => simple,
+            MemberAccessExpressionSyntax member when factory is not null => member.Name,
+            _ => null
+        };
+        if (name is null
+            || name.Identifier.IsMissing
+            || call.ContainsDiagnostics
+            || HasVisibleSourceFactory(name, factory)
+            || Model.GetSymbolInfo(call, CancellationToken) is not { Symbol: null, CandidateSymbols.IsEmpty: true }
+            || Model.GetSymbolInfo(name, CancellationToken) is not { Symbol: null, CandidateSymbols.IsEmpty: true })
+        {
+            return null;
+        }
+
+        return UnknownStepSuggestions
+            .For(Model.Compilation, Symbols, CancellationToken)
+            .Build(name.Identifier, Owner, _factories.GetImportNamespaces(factory), call.Expression, CancellationToken);
+    }
+
+    private bool HasVisibleFactory(ExpressionSyntax call, SimpleNameSyntax name)
+        => HasVisibleSourceFactory(name, factory: null)
+        || ReadImportedFactory(call, null, name.Identifier.ValueText, FindFactoryArity(name))
+            is { Contract: not null }
+                or { Ambiguous.Count: > 0 };
+
+    private bool HasVisibleSourceFactory(SimpleNameSyntax name, FactoryReceiverInfo? factory)
+        => FindSourceSteps(name, factory).Any();
+
+    private IEnumerable<INamedTypeSymbol> FindSourceSteps(SimpleNameSyntax name, FactoryReceiverInfo? factory)
+        => FindSourceSteps(name.Identifier.ValueText, FindFactoryArity(name), factory);
+
+    private IEnumerable<INamedTypeSymbol> FindSourceSteps(string name, int? arity, FactoryReceiverInfo? factory)
+    {
+        // A file-level and a global directive can import the same namespace.
+        foreach (var ns in _factories.GetFactoryNamespaces(factory).Distinct())
+        {
+            if (usingResolver.FindSourceNamespace(ns) is not { } scope)
+            {
+                continue;
+            }
+            foreach (var record in scope.GetTypeMembers(name))
+            {
+                if (record.IsRecord
+                    && (arity is null || record.Arity == arity)
+                    && record.HasAttribute(Symbols.StepAttribute))
+                {
+                    yield return record;
+                }
+            }
+        }
+    }
+
+    private (
+        StepContract? Imported,
+        EquatableArray<StepIdentityInfo> Ambiguous,
+        ITypeSymbol? ChildWrapperValue,
+        INamedTypeSymbol? InaccessibleError,
+        OverloadInfo? Overload) ReadFactory(
+        ExpressionSyntax expression,
+        FactoryReceiverInfo? receiver,
+        string name,
+        int? arity,
+        Func<int, ITypeSymbol?>? readChildValue)
+    {
+        var (imported, ambiguous, value, inaccessibleError) = ReadImportedFactory(
+            expression,
+            receiver,
+            name,
+            arity,
+            readChildValue);
+        var importedCount = imported is null && inaccessibleError is null ? 0 : 1;
+        // Without a second candidate there is nothing to choose, and the call costs no binding.
+        if (ambiguous.Count == 0
+            && FindSourceSteps(name, arity, receiver).Take(2).Count() + importedCount < 2)
+        {
+            return (imported, ambiguous, value, inaccessibleError, null);
+        }
+
+        var (selected, tied) = overloads.Bind(expression, CancellationToken);
+        if (selected is null)
+        {
+            return (imported, ambiguous, value, inaccessibleError, tied.Count == 0 ? null : new(null, tied));
+        }
+
+        var step = ((INamedTypeSymbol)selected.ReturnType).GetStepIdentity();
+        ITypeSymbol? selectedValue = null;
+        if (FindOtherValue(expression, selected, step) is { } conflict)
+        {
+            selectedValue = conflict.Helper is null ? ReadSelectedValue(expression, selected) : null;
+            if (selectedValue is null)
+            {
+                return (null, default, null, null, conflict);
+            }
+            context.AddGuess(expression);
+        }
+        var overload = new OverloadInfo(step, default);
+        if (overloads.IsLocal(selected))
+        {
+            return (null, default, selectedValue, null, overload);
+        }
+        (imported, _, value, inaccessibleError) = ReadImportedFactory(
+            expression,
+            receiver,
+            name,
+            arity,
+            readChildValue,
+            selected);
+        return (imported, default, value ?? selectedValue, inaccessibleError, overload);
+    }
+
+    // C# finds a member of the composition before an imported factory, and an imported helper method can fit better.
+    private DiagnosticInfo? ReadOtherTarget(ExpressionSyntax call, StepContract? imported)
+    {
+        var invocation = call as InvocationExpressionSyntax;
+        if ((invocation?.Expression ?? call) is not SimpleNameSyntax name)
+        {
+            return null;
+        }
+
+        var info = Model.GetSymbolInfo(call, CancellationToken);
+        // A delegate from a step whose factory is not generated yet has no type, so C# knows only its variable.
+        var candidates =
+            (info.Symbol ?? Model.GetSymbolInfo(name, CancellationToken).Symbol) is { } bound
+                ? [bound]
+                : info.CandidateSymbols;
+        if (candidates.All(symbol => symbol is INamedTypeSymbol || symbol.HasAttribute(Symbols.StepFactoryAttribute))
+            || (imported?.Identity ?? FindSourceSteps(name, factory: null).FirstOrDefault()?.GetStepIdentity())
+                is not { } step
+            || overloads.BindOther(call, CancellationToken) is not { } other)
+        {
+            return null;
+        }
+
+        // A step with the name of a Foam operation has a diagnostic of its own. The generated code can call a method
+        // that returns the step itself, and FOAM206 reports that call. A generic step stays here, because the method can
+        // return it with other type arguments than the plan uses.
+        if (other.ContainingType.IsDefinition(Symbols.Flow)
+            || step.Arity == 0
+                && other is IMethodSymbol { ReturnType: INamedTypeSymbol returned }
+                && returned.GetStepIdentity() == step)
+        {
+            return null;
+        }
+
+        var owner = Owner.GetStepIdentity().DisplayName;
+        var factory = DiagnosticChoices.Factory(step) + (invocation is null ? "" : "(...)");
+        return FoamDiagnosticBuilder
+            .Create(Errors.UnrecognizedPlanConstruct, call.GetLocation())
+            .Step(owner)
+            .What($"'{owner}' cannot compose '{FoamMessage.SingleLine(call.ToString())}'.")
+            .Found($"C# finds '{other.ToDisplayString()}' before the step '{DiagnosticChoices.Identity(step)}'.")
+            .Guide($"Write '{factory}' for the step, or rename the other member.")
+            .PlanRejection(ConditionAnalysis.HiddenStepRejection, owner)
+            .Build();
+    }
+
+    // Without the generated factories C# can bind the call to a referenced step or to a helper method. The types of the
+    // expressions that use the value then belong to that method.
+    private OverloadInfo? FindOtherValue(ExpressionSyntax expression, IMethodSymbol selected, StepIdentityInfo step)
+    {
+        var info = Model.GetSymbolInfo(expression, CancellationToken);
+        var bound = info.Symbol as IMethodSymbol;
+        if ((bound?.ReturnType ?? Model.GetTypeInfo(expression, CancellationToken).Type) is not INamedTypeSymbol other
+            || other.GetStepIdentity() == step
+            || ReadValue(other) is not { } value
+            || value.TypeName() == ReadValue((INamedTypeSymbol)selected.ReturnType)?.TypeName())
+        {
+            return null;
+        }
+
+        // C# also gives the call a type when the arguments do not fit the only method it knows.
+        bound ??= info.CandidateSymbols.FirstOrDefault() as IMethodSymbol;
+        return bound?.HasAttribute(Symbols.StepFactoryAttribute) == false
+            ? new(null, new([step])) { Helper = bound.ContainingType.ToDisplayString() + "." + bound.Name }
+            : new(null, new([step, other.GetStepIdentity()]));
+    }
+
+    // The value type that the call has once the factories exist, as a type of this compilation. None when the composition
+    // cannot name it, or when nothing says the types of a method group.
+    private ITypeSymbol? ReadSelectedValue(ExpressionSyntax expression, IMethodSymbol selected)
+    {
+        if (expression is not InvocationExpressionSyntax && (selected.Arity != 0 || !overloads.IsLocal(selected))
+            || ReadValue((INamedTypeSymbol)selected.ReturnType) is not { } value)
+        {
+            return null;
+        }
+
+        var type = Model
+            .GetSpeculativeTypeInfo(
+                expression.SpanStart,
+                SyntaxFactory.ParseTypeName(value.TypeName()),
+                SpeculativeBindingOption.BindAsTypeOrNamespace)
+            .Type;
+        return type is null || ValueExpressionInspector.IsUnbound(type) || ValueExpressionInspector.HasUnboundPart(type)
+            ? null
+            : type.WithNullableAnnotation(value.NullableAnnotation);
+    }
+
+    // A helper can return IStep<T> itself, which is not one of its own interfaces.
+    private ITypeSymbol? ReadValue(INamedTypeSymbol type)
+        => (
+            type.IsDefinition(Symbols.Step)
+                ? type
+                : type.AllInterfaces.FirstOrDefault(item => item.IsDefinition(Symbols.Step)))?.TypeArguments[0];
+
+    private (
+        StepContract? Contract,
+        EquatableArray<StepIdentityInfo> Ambiguous,
+        ITypeSymbol? ChildWrapperValue,
+        INamedTypeSymbol? InaccessibleError) ReadImportedFactory(
+        ExpressionSyntax expression,
+        FactoryReceiverInfo? receiver,
+        string name,
+        int? arity,
+        Func<int, ITypeSymbol?>? readChildValue = null,
+        IMethodSymbol? chosen = null)
+        => _imports.ReadFactory(
+            context,
+            expression,
+            _factories.GetImportNamespaces(receiver),
+            name,
+            arity,
+            readChildValue,
+            chosen);
+
+    private EquatableArray<ConstructedCallInfo> ReadConstructedFactoryTypes(
+        InvocationExpressionSyntax call,
+        FactoryReceiverInfo? factory,
+        string name,
+        int? arity,
+        Func<int, ITypeSymbol?> readChildValue)
+    {
+        if (arity == 0)
+        {
+            return default;
+        }
+        List<ConstructedCallInfo>? types = null;
+        foreach (var ns in _factories.GetFactoryNamespaces(factory))
+        {
+            if (usingResolver.FindSourceNamespace(ns) is not { } scope)
+            {
+                continue;
+            }
+            foreach (var record in scope.GetTypeMembers(name))
+            {
+                if (record.Arity != 0
+                    && (arity is null || record.Arity == arity)
+                    && record.IsRecord
+                    && record.HasAttribute(Symbols.StepAttribute)
+                    && StepConstructorInspector.FindSourceConstructor(record, CancellationToken) is { } constructor
+                    && ReadConstructedFactory(
+                        new(call, record, constructor) { ReadChildValue = readChildValue }
+                    )
+                        is { } concrete)
+                {
+                    (types ??= []).Add(concrete);
+                }
+            }
+        }
+        return types is null ? default : new(types);
+    }
+
+    private ConstructedCallInfo? ReadConstructedFactory(LocalExtensionInference.CallInput input)
+    {
+        // Only a condition needs the certain type of the child.
+        var hasCondition = input.Constructor.Parameters.Any(parameter =>
+            ConstructedCallTypeInspector.HasCondition(parameter, Symbols)
+        );
+        var proven = LocalExtensionInference.ReadConditionTypes(
+            context,
+            hasCondition ? input : input with { ReadChildValue = null },
+            LocalExtensionInference.InferenceEvidence.ForFactory(
+                IsStableInferenceSource,
+                expression => _extensions!.HasCertainValue(expression)),
+            selected: null);
+        // The emitted step type trusts every argument type the input compilation has, so the result
+        // type must too. Otherwise the plan names the step's own type parameter. A fluent call such
+        // as Retry on a step that is not generated yet has an open type argument, which the plan
+        // cannot name, so such a construction is not used.
+        if (proven?.Result is null
+            && LocalExtensionInference.TryConstruct(context, input, out var constructed)
+            && constructed.TypeArguments.All(argument =>
+                PlanNodeSemanticInspector.CanNameHere(Model, argument, input.Call.SpanStart)
+                && !GuessedLoopTypes.Contains(Model, Symbols, input.Call, argument, CancellationToken)
+            )
+            && ConstructedCallTypeInspector.Read(Model.Compilation, Symbols, constructed, CancellationToken)
+                is { Result: { } result })
+        {
+            return (proven ?? new(constructed.GetStepIdentity(), default)) with { Result = result };
+        }
+        return proven;
+    }
+
+    private bool IsStableInferenceSource(ExpressionSyntax expression) => IsStableInferenceSource(expression, 8);
+
+    private bool IsStableInferenceSource(ExpressionSyntax expression, int remaining)
+    {
+        if (remaining == 0)
+        {
+            return false;
+        }
+        expression = SymbolExtensions.Unwrap(expression);
+        return expression switch
+        {
+            LiteralExpressionSyntax or CastExpressionSyntax or ObjectCreationExpressionSyntax => true,
+            PostfixUnaryExpressionSyntax suppressed
+                when suppressed.IsKind(SyntaxKind.SuppressNullableWarningExpression) => IsStableInferenceSource(
+                suppressed.Operand,
+                remaining - 1),
+            IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax } => Model
+                .GetSymbolInfo(expression, CancellationToken)
+                .Symbol switch
+            {
+                IFieldSymbol
+                or IPropertySymbol
+                or IParameterSymbol
+                {
+                    ContainingSymbol: IMethodSymbol { MethodKind: not MethodKind.AnonymousFunction }
+                } => true,
+                IParameterSymbol parameter => HasStableParameterType(parameter, remaining - 1),
+                ILocalSymbol local => local
+                    .DeclaringSyntaxReferences.FirstOrDefault()
+                    ?.GetSyntax(CancellationToken) switch
+                {
+                    VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax { Type.IsVar: false } }
+                    or SingleVariableDesignationSyntax => true,
+                    VariableDeclaratorSyntax { Initializer.Value: { } initializer } => IsStableInferenceSource(
+                        initializer,
+                        remaining - 1),
+                    _ => false
+                },
+                _ => false
+            },
+            InvocationExpressionSyntax invocation
+                when SymbolExtensions.NameOf(invocation.Expression) == "Ok" && _factories.IsFlowCall(invocation) =>
+                invocation.ArgumentList.Arguments.Count == 0
+                    || FindFactoryArity(invocation.Expression) is not null
+                    || invocation.ArgumentList.Arguments.All(argument =>
+                        IsStableInferenceSource(argument.Expression, remaining - 1)
+                    ),
+            _ => false
+        };
+    }
+
+    private bool HasStableParameterType(IParameterSymbol parameter, int remaining)
+    {
+        if (parameter.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(CancellationToken)
+            is not ParameterSyntax syntax)
+        {
+            return false;
+        }
+        if (syntax.Type is not null)
+        {
+            return true;
+        }
+
+        var lambda = syntax.Parent is ParameterListSyntax list ? list.Parent : syntax.Parent;
+        if (lambda?.Parent
+                is not ArgumentSyntax
+                {
+                    Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member }
+                }
+            || !CompositionOperationTable.Has(member.Name.Identifier.ValueText, CompositionOperationFlags.Projection)
+            || !IsStableInferenceSource(member.Expression, remaining))
+        {
+            return false;
+        }
+
+        var methods = Model.GetMemberGroup(member, CancellationToken);
+        return !methods.IsEmpty && methods.All(method => method.ContainingType.IsDefinition(Symbols.StepExtensions));
+    }
+
+    private static int? FindFactoryArity(ExpressionSyntax expression)
+        => (expression is MemberAccessExpressionSyntax member ? member.Name : expression) is GenericNameSyntax generic
+            ? generic.Arity
+            : null;
+
+    private static TypeSyntax? FindTypeArgument(ExpressionSyntax expression, int index)
+        => (expression is MemberAccessExpressionSyntax member ? member.Name : expression) is GenericNameSyntax generic
+        && index < generic.Arity
+            ? generic.TypeArgumentList.Arguments[index]
+            : null;
+
+    private PlanOperationInfo ReadQuery(QueryExpressionSyntax query)
+    {
+        var nodes = new List<PlanOperationInfo> { ReadFromClause(query.FromClause) };
+        foreach (var clause in query.Body.Clauses)
+        {
+            nodes.Add(
+                clause switch
+                {
+                    FromClauseSyntax from => ReadFromClause(from),
+                    LetClauseSyntax let => ReadLet(let),
+                    WhereClauseSyntax where => new QueryClauseOperationInfo(
+                        Where,
+                        At(where),
+                        new([Read(where.Condition)])),
+                    _ => Unsupported(clause, Errors.UnsupportedQueryClause.Id, Source(clause), clause.Kind().ToString())
+                });
+        }
+        if (query.Body is not { SelectOrGroup: SelectClauseSyntax select, Continuation: null })
+        {
+            var clause = (SyntaxNode?)query.Body.Continuation ?? query.Body.SelectOrGroup;
+            return Unsupported(query.Body, Errors.UnsupportedQueryClause.Id, Source(clause), clause.Kind().ToString());
+        }
+
+        var selectsLastLet =
+            select.Expression is IdentifierNameSyntax selected
+            && query.Body.Clauses.LastOrDefault() is LetClauseSyntax last
+            && selected.Identifier.ValueText == last.Identifier.ValueText;
+        nodes.Add(
+            ReadProjection(Select, select.Expression, site: select) with
+            {
+                ValueOperand = OperandInspector.ReadProjection(select.Expression, _methodStart),
+                Syntax = selectsLastLet ? new() { Form = PlanForm.SelectsLastLet } : null
+            });
+        return new SequenceOperationInfo(At(query), new(nodes))
+        {
+            Syntax = new() { Form = PlanForm.Query, HasSuppressedSelect = HasSuppressedSelect(query) }
+        };
+    }
+
+    private PlanOperationInfo ReadFromClause(FromClauseSyntax clause)
+        => new QueryClauseOperationInfo(From, At(clause), new([Read(clause.Expression)]), clause.Identifier.ValueText)
+        {
+            Syntax = new()
+            {
+                Form = clause.Type is not null ? PlanForm.Typed : null,
+                RangeVariable = clause.Identifier.Text,
+                Locals = new([Declare(clause.Identifier, clause.Identifier.ValueText, PlanRole.Range)])
+            }
+        };
+
+    private string? FindResourceType(InvocationExpressionSyntax call, ExpressionSyntax expression)
+    {
+        var method = call.Expression is MemberAccessExpressionSyntax access ? access.Name : call.Expression;
+        if (method is GenericNameSyntax { TypeArgumentList.Arguments.Count: 2 } generic)
+        {
+            expression = generic.TypeArgumentList.Arguments[1];
+        }
+        var type = context.ReadType(expression);
+        // During binding of a missing generated receiver, the compiler can
+        // expose an unsubstituted type parameter. Let linking supply the type.
+        return
+            type is null or { TypeKind: TypeKind.Error or TypeKind.Dynamic }
+            || type.IsAnonymousType
+            || SymbolExtensions.HasOpenType(type)
+            ? null
+            : GeneratedTypeNames.For(Model.Compilation).Format(type, runtime: true);
+    }
+
+    private static (ParameterSyntax Input, ExpressionSyntax Body)? ReadLambda(ExpressionSyntax expression)
+        => SymbolExtensions.Unwrap(expression) switch
+        {
+            SimpleLambdaExpressionSyntax { Body: ExpressionSyntax body } lambda => (lambda.Parameter, body),
+            ParenthesizedLambdaExpressionSyntax
+            {
+                Body: ExpressionSyntax body,
+                ParameterList.Parameters.Count: 1
+            } lambda => (lambda.ParameterList.Parameters[0], body),
+            _ => null
+        };
+
+    private EquatableArray<ValueWrite> ReadWrites(MethodDeclarationSyntax method, ExpressionSyntax expression)
+    {
+        var writes = new VariableWrites(Model, method, CancellationToken);
+        HashSet<ValueWrite>? values = null;
+        foreach (var node in expression.DescendantNodesAndSelf())
+        {
+            CancellationToken.ThrowIfCancellationRequested();
+            switch (node)
+            {
+                case IdentifierNameSyntax name when VariableReferences.IsVariableName(name):
+                case MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax }:
+                    Add((ExpressionSyntax)node);
+                    break;
+                case SingleVariableDesignationSyntax variable when VariableUse.IsAssigned(variable):
+                    (values ??= []).Add(
+                        new(new(variable.Identifier.ValueText, variable.Identifier.SpanStart - _methodStart)));
+                    break;
+            }
+        }
+        return values is null
+            ? default
+            : new(
+                values
+                    .OrderBy(static write => write.Value.Name, StringComparer.Ordinal)
+                    .ThenBy(static write => write.Value.Declaration)
+                    .ThenBy(static write => write.Member, StringComparer.Ordinal));
+
+        void Add(ExpressionSyntax variable)
+        {
+            // The search with the types of the plan reports a write that a guessed type hides here.
+            if (VariableUse.Read(variable, Model, includeGuesses: false, CancellationToken) is not { } uses)
+            {
+                return;
+            }
+
+            var type = Model.GetTypeInfo(variable, CancellationToken).Type;
+            if (IsUnbound(type) || context.IsGuess(variable))
+            {
+                type = null;
+            }
+            // Only an assignment can change a reference, also one through a reference to the variable.
+            if (type is { IsReferenceType: true }
+                && uses.All(static use => use.Path.Length > 0 && use.Member != VariableUse.Reference))
+            {
+                return;
+            }
+
+            var reference = variable is IdentifierNameSyntax name
+                ? VariableReferences.Find(Model, name, CancellationToken)
+                : null;
+            var symbol = reference is null ? Model.GetSymbolInfo(variable, CancellationToken).Symbol : null;
+            var text = variable is IdentifierNameSyntax identifier
+                ? identifier.Identifier.ValueText
+                : ((MemberAccessExpressionSyntax)variable).Name.Identifier.ValueText;
+            var value =
+                symbol is IFieldSymbol or IPropertySymbol || variable is MemberAccessExpressionSyntax
+                    ? new ValueReference("this." + text)
+                    : new(text, reference?.Declaration - _methodStart);
+            foreach (var use in uses)
+            {
+                if (use.Path.Length == 0)
+                {
+                    (values ??= []).Add(new(value));
+                }
+                // A property gives a copy, and code that never runs uses no member.
+                else if (symbol is not IPropertySymbol
+                    && (use.IsAssignment || reference is not { IsRequired: false }))
+                {
+                    if (type is null)
+                    {
+                        (values ??= []).UnionWith(writes.Defer(value, use));
+                    }
+                    else if (writes.IsWrite(use, type))
+                    {
+                        (values ??= []).Add(new(value));
+                    }
+                }
+            }
+        }
+    }
+
+    // The operands of an expression lowering copies as it is.
+    private ExpressionOperandsInfo ReadOperands(ExpressionSyntax expression)
+        => new(OperandInspector.ReadExpression(expression, _methodStart));
+
+    private static bool HasSuppressedSelect(ExpressionSyntax expression)
+        => expression
+            is QueryExpressionSyntax
+        {
+            Body.SelectOrGroup: SelectClauseSyntax { Expression: PostfixUnaryExpressionSyntax selected }
+        }
+        && selected.IsKind(SyntaxKind.SuppressNullableWarningExpression);
+
+    private static PlanSyntaxInfo ResourceSyntax(PlanForm form) => new() { Form = form };
+
+    private PlanSyntaxInfo ContinuationSyntax(ParameterSyntax parameter, PlanForm form, PlanRole role)
+        => new()
+        {
+            Form = form,
+            Locals = new([Declare(parameter.Identifier, parameter.Identifier.ValueText, role, 1)])
+        };
+
+    // VariableReferences reports a variable at the position of the token that declares it.
+    private PlanLocalDeclarationInfo Declare(SyntaxToken token, string name, PlanRole role, int child = -1)
+        => new(name, token.SpanStart - _methodStart, role, child)
+        {
+            ParameterType = token.Parent is ParameterSyntax parameter ? ReadParameterType(parameter) : null
+        };
+
+    private ParameterTypeInfo? ReadParameterType(ParameterSyntax parameter)
+    {
+        if (Model.GetDeclaredSymbol(parameter, CancellationToken) is not { Type: { TypeKind: not TypeKind.Error } type }
+            || context.IsGuess(parameter))
+        {
+            return null;
+        }
+
+        var flow = FlowTypeInspector.Read(Model.Compilation, type);
+        var containsDynamic = SymbolExtensions.ContainsDynamic(type);
+        return containsDynamic || flow is { ContainsObject: true }
+            ? new(GeneratedTypeNames.For(Model.Compilation).Format(type), flow) { ContainsDynamic = containsDynamic }
+            : null;
+    }
+
+    private static LocationInfo At(SyntaxNode node) => LocationInfo.AtPlanSite(node.GetLocation());
+
+    public static PlanOperationInfo Reject(PatternSyntax failing)
+        => Unsupported(failing) with { HasFailingPattern = true };
+
+    private static UnknownOperationInfo Unsupported(SyntaxNode node)
+        => Unsupported(node, Errors.UnrecognizedPlanConstruct.Id, Source(node), node.Kind().ToString());
+
+    private static UnknownOperationInfo Unsupported(SyntaxNode node, string descriptorId, params string[] arguments)
+        => new(At(node), descriptorId, new(arguments));
+
+    private static string Source(SyntaxNode node) => FoamMessage.SingleLine(node.ToString());
+
+    private readonly record struct CallTarget
+    {
+        public StepContract? ImportedConstructor { get; init; }
+        public StepIdentityInfo? Constructor { get; init; }
+        public ConstructedCallInfo? ConstructorTypes { get; init; }
+        public ExpressionSyntax? Receiver { get; init; }
+        public string? FactoryName { get; init; }
+        public FactoryReceiverInfo? Factory { get; init; }
+        public string? HiddenOperation { get; init; }
+        public bool IsHiddenByMember { get; init; }
+        public bool CanStepBehindMemberTakeCall { get; init; }
+        public bool IsRejectedByHidingStep { get; init; }
+        public bool CanFallBackToFlow { get; init; }
+    }
+}

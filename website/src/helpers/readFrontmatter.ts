@@ -10,6 +10,11 @@ export type DocFrontmatter = {
    */
   metaTitle?: string;
   description?: string;
+  /**
+   * `wide` gives a docs page the full width next to the sidebar. Its sections
+   * move from the rail on the right to a bar at the top.
+   */
+  layout?: "wide";
   [key: string]: unknown;
 };
 

@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>Composable C# steps with compile-time checks for errors and preconditions.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\DiagnosticDocs.cs" Link="DiagnosticDocs.cs" />
+    <Compile Include="..\Shared\FoamMessage.cs" Link="FoamMessage.cs" />
+    <!-- Keep the explicit package dependency; .NET 11 supplies the assembly in its shared framework. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="10.0.0" NoWarn="NU1510" />
+    <ProjectReference
+      Include="../Foam.Analyzers/Foam.Analyzers.csproj"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+    <ProjectReference
+      Include="../Foam.CodeFixes/Foam.CodeFixes.csproj"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+    <None Update="README.md" Pack="true" PackagePath="/" />
+    <None Update="llms.txt" Pack="true" PackagePath="docs/" />
+    <None Update="skill/*.md" Pack="true" PackagePath="docs/agents/%(Filename)%(Extension)" />
+    <!-- PackDocs.targets converts these pages and packs them in docs/. -->
+    <FoamDocsPage Include="../../../../website/content/docs/foam/**/*.md" />
+    <FoamDocsPage Include="../../../../docs/foam/*.md" />
+    <!-- NuGet would add the source folder of the default items to their package path. -->
+    <None Remove="buildTransitive/**" />
+    <!-- buildTransitive/ reaches a host that gets Foam through a project reference. NuGet then ignores build/ for
+         direct consumers too, so both folders hold the same files. -->
+    <None Include="buildTransitive/*.props;buildTransitive/*.targets" Pack="true" PackagePath="build/;buildTransitive/" />
+    <None
+      Include="../Foam.Analyzers/bin/$(Configuration)/netstandard2.0/Foam.Analyzers.dll"
+      Pack="true"
+      PackagePath="analyzers/dotnet/cs"
+      Visible="false"
+    />
+    <None
+      Include="../Foam.CodeFixes/bin/$(Configuration)/netstandard2.0/Foam.CodeFixes.dll"
+      Pack="true"
+      PackagePath="analyzers/dotnet/cs"
+      Visible="false"
+    />
+  </ItemGroup>
+  <Import Project="PackDocs.targets" />
+</Project>

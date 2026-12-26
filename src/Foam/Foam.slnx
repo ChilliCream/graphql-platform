@@ -1,0 +1,39 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Foam/Foam.csproj" />
+    <Project Path="src/Foam.Resilience/Foam.Resilience.csproj" />
+    <Project Path="src/Foam.Testing/Foam.Testing.csproj" />
+    <Project Path="src/Foam.Analyzers/Foam.Analyzers.csproj" />
+    <Project Path="src/Foam.CodeFixes/Foam.CodeFixes.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Foam.Tests/Foam.Tests.csproj" />
+    <Project Path="test/Foam.Hosting.Tests/Foam.Hosting.Tests.csproj" />
+    <Project Path="test/Foam.Mocha.Tests/Foam.Mocha.Tests.csproj" />
+    <Project Path="test/Foam.Resilience.Tests/Foam.Resilience.Tests.csproj" />
+    <Project Path="test/Foam.ForwardingFixtures/Foam.ForwardingFixtures.csproj" />
+    <Project Path="test/Foam.WrapperFixtures/Foam.WrapperFixtures.csproj" />
+    <Project Path="test/Foam.HostingFixtures/Foam.HostingFixtures.csproj" />
+    <Project Path="test/Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />
+    <Project Path="test/Foam.HotChocolate.Tests/Foam.HotChocolate.Tests.csproj" />
+    <Project Path="test/Foam.Testing.Tests/Foam.Testing.Tests.csproj" />
+    <Project Path="test/Foam.Analyzers.Tests/Foam.Analyzers.Tests.csproj" />
+    <Project Path="test/Foam.Analyzers.Binding.Tests/Foam.Analyzers.Binding.Tests.csproj" />
+    <Project Path="test/Foam.Analyzers.Values.Tests/Foam.Analyzers.Values.Tests.csproj" />
+    <Project Path="test/Foam.CodeFixes.Tests/Foam.CodeFixes.Tests.csproj" />
+    <Project Path="test/Foam.ScaleTests/Foam.ScaleTests.csproj" />
+    <Project Path="test/Foam.AotTests/Foam.AotTests.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Foam.Benchmarks/Foam.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/examples/">
+    <Project Path="examples/Catalog/Catalog.csproj" />
+    <Project Path="examples/HotChocolate/Projects.GraphQL.csproj" />
+    <Project Path="examples/Inspection/Inspection.csproj" />
+    <Project Path="examples/Projects/Projects.csproj" />
+    <Project Path="examples/Mocha/Features/Features.csproj" />
+    <Project Path="examples/Mocha/Host/Host.csproj" />
+    <Project Path="examples/Transactions/Transactions.csproj" />
+  </Folder>
+</Solution>

@@ -2,6 +2,9 @@ namespace HotChocolate.Types.Analyzers;
 
 public static class WellKnownAttributes
 {
+    // Marks the steps of the Foam library. When a resolver returns a step, the source generator of Foam
+    // completes the field.
+    public const string StepAttribute = "Foam.StepAttribute";
     public const string ModuleAttribute = "HotChocolate.ModuleAttribute";
     public const string ExtendObjectTypeAttribute = "HotChocolate.Types.ExtendObjectTypeAttribute";
     public const string ObjectTypeAttribute = "HotChocolate.Types.ObjectTypeAttribute";

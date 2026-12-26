@@ -1,0 +1,204 @@
+---
+title: "FOAM222"
+metaTitle: "FOAM222: Type cannot be named in generated code - Foam"
+description: "Type cannot be named in generated code: what this Foam build error means and how to fix it."
+---
+
+**Type cannot be named in generated code.** This is a build error.
+
+Foam needs to write a type from the author's step into a separate generated file. The diagnostic marks the declaration or expression that uses the type.
+
+If the type occurs in the step’s declared value, inputs, errors, services, conditions, or constraints, Foam emits no declaration or factory for the step. Callers using `Steps.Read()` can also get `CS0117` until the type is fixed. If only a value inside a composition is affected, Foam keeps its declaration and factory, but emits a throwing placeholder instead of an executable plan, just as for [FOAM201](./foam201.md).
+
+# File-local type
+
+```csharp
+using Foam;
+
+file record Row;
+
+[Step]
+internal partial record Read
+{
+    private Row Execute() => new();
+}
+```
+
+```text wrap
+Generated code cannot name the file-local type 'global::Row' used in 'Read'. Use a named type visible outside this file. See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/foam222.md in the Foam package.
+```
+
+The C# compiler also reports an error on the authored signature:
+
+```text wrap
+CS9051: File-local type 'Row' cannot be used in a member signature in non-file-local type 'Read'.
+```
+
+Declare `Row` without `file` so Foam can name it from a separate file:
+
+```csharp
+using Foam;
+
+internal record Row;
+
+[Step]
+internal partial record Read
+{
+    private Row Execute() => new();
+}
+```
+
+A copied expression can also need a file-local type without returning one, for example `.Map(x => new Row(x).Value)` or `.Map(x => FileHelper.Increment(x))`. The diagnostic marks the reference inside the expression. Make the type or helper `internal`, or move the work into a leaf whose signature uses only types visible outside the file.
+
+An alias does not make a file-local type visible to generated code, even when the type is nested inside a generic argument. For example, a composition that uses `new Rows()` with these declarations gets FOAM222 at `Rows`:
+
+```csharp
+using Rows = System.Collections.Generic.List<Row>;
+
+file record Row(int Value);
+```
+
+Keep the alias and declare `Row` as `internal record Row(int Value);` to make the same expression usable. Foam omits copied `using` directives whose target contains a file-local type, even if the directive names that type through an alias in an enclosing scope. Compositions that do not use the file-local type can still compile.
+
+Foam uses a reference's extern alias when a type is only available through that reference. The authored use can also come from a `global using` in another file; it does not require a second extern alias declaration. Rename a `using` alias if it has the same name as an extern alias of a referenced assembly.
+
+# Anonymous type
+
+```csharp
+using Foam;
+using static Steps;
+
+[Step]
+public partial record A(int Value)
+{
+    private int Execute() => Value;
+}
+
+[Step]
+public partial record Read
+{
+    private IStep<int> Execute() => (from x in A(1) let row = new { Value = x } select row).Map(row => row.Value);
+}
+```
+
+```text wrap
+Generated code cannot name the anonymous type used in 'Read'. Use a named type or tuple for the computed value. See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/foam222.md in the Foam package.
+```
+
+Use a tuple or a named type for the slot:
+
+```csharp
+using Foam;
+using static Steps;
+
+[Step]
+public partial record A(int Value)
+{
+    private int Execute() => Value;
+}
+
+[Step]
+public partial record Read
+{
+    private IStep<int> Execute() => (from x in A(1) let row = (Value: x, Offset: 0) select row).Map(row => row.Value);
+}
+```
+
+# Dynamic value
+
+```csharp
+using Foam;
+using static Steps;
+
+[Step]
+public partial record A(int Value)
+{
+    private int Execute() => Value;
+}
+
+[Step]
+public partial record Read
+{
+    private IStep<int> Execute() => from x in A(1) let d = (dynamic)x from y in A((int)d) select y;
+}
+```
+
+```text wrap
+Generated code cannot use 'dynamic' for the value in 'Read'. Use a static type for the value. See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/foam222.md in the Foam package.
+```
+
+Keep the static `int` type in the slot:
+
+```csharp
+using Foam;
+using static Steps;
+
+[Step]
+public partial record A(int Value)
+{
+    private int Execute() => Value;
+}
+
+[Step]
+public partial record Read
+{
+    private IStep<int> Execute() => from x in A(1) let d = x from y in A(d) select y;
+}
+```
+
+# Inaccessible type
+
+A step's result type and every error type it can return must be at least as visible as the step. A public step needs public types; an internal step can also use internal types. A type's effective visibility includes its containing types, generic type arguments, and array element types.
+
+```csharp
+using Foam;
+
+[Step]
+public partial record Read
+{
+    private sealed record Row;
+
+    private Row Execute() => new();
+}
+```
+
+```text wrap
+Generated code cannot expose the inaccessible type 'global::Read.Row' used in 'Read'. Make the type accessible to generated code: use a public type for a public step, or an internal type for an internal step. See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/foam222.md in the Foam package.
+```
+
+Make the type public so the public generated step can expose it:
+
+```csharp
+using Foam;
+
+[Step]
+public partial record Read
+{
+    public sealed record Row;
+
+    private Row Execute() => new();
+}
+```
+
+## Error less visible than its step
+
+`Load` reports FOAM222 at `Error(new Missing())` because callers cannot name its private error. Making `Missing` public fixes the public step. To keep the error internal, make both `Load` and `Missing` internal:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+[Step]
+internal partial record Load
+{
+    internal sealed record Missing;
+
+    private Result<int> Execute() => Error(new Missing());
+}
+```
+
+If a public composition calls this internal `Load` and lets `Missing` escape, FOAM222 marks the call to `Load()`. The composition gets no error union or typed error contract. It can remain public if it handles the error with `OrElse` or replaces it with a public error using `MapError`.
+
+## Internal error from another assembly
+
+If the imported step uses an `internal` error type, the consuming assembly cannot name it unless the defining assembly grants access. Make the error type `public`, or add `[assembly: InternalsVisibleTo("ConsumerAssembly")]` in the defining assembly, using the consuming assembly's name.

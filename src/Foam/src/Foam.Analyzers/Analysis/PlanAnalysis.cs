@@ -1,0 +1,849 @@
+using Foam.Analyzers.Analyzers;
+using Foam.Analyzers.Binding;
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
+using static Foam.Analyzers.Models.PlanOperationKind;
+
+namespace Foam.Analyzers.Analysis;
+
+/// <summary>
+/// Checks a single body against already linked callee contracts.
+/// </summary>
+internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, FlowResult>
+{
+    private readonly PlanAnalysisState _state;
+    private readonly ConditionAnalysis _conditions;
+    private readonly ResourceAnalysis _resources;
+    private readonly RecoveryAnalysis _recovery;
+    private readonly CallAnalysis _calls;
+    private readonly ForEachSourceBinding? _linkedTypes;
+    private bool _hasInvalidRecovery;
+
+    public PlanAnalysis(
+        BoundPlan plan,
+        CancellationToken cancellationToken,
+        RecursiveAnalysisContext? recursion = null,
+        bool childCannotSucceed = false,
+        ForEachSourceBinding? linkedTypes = null)
+    {
+        _linkedTypes = linkedTypes;
+        _state = recursion is null
+            ? new PlanAnalysisState(plan, cancellationToken)
+            : new RecursivePlanAnalysisState(plan, cancellationToken, recursion, childCannotSucceed);
+        _conditions = new(_state);
+        _resources = new(_state, this);
+        _recovery = new(_state, this);
+        _calls = new(_state, this, _conditions, _resources, _recovery);
+    }
+
+    public PlanAnalysisInfo Analyze() => Analyze(out _);
+
+    public PlanAnalysisInfo Analyze(out bool canSucceed)
+    {
+        var owner = _state.Plan.Owner;
+        var contract = owner.Contract;
+        var body = owner.Body!;
+        var state = new FlowState(body.Writes);
+        var inputs = BindInputs(contract, state);
+        var result = Analyze(body.Root, state, new Region(null, contract.Requires, default));
+        canSucceed = result.CanSucceed;
+        var hasReservedError = ValidateBody(contract, body, state, result);
+
+        var conditions = _conditions.CheckPostconditions(contract, inputs, state, result);
+        _state.IncludeDiagnostics(conditions.Diagnostics);
+        var hasInaccessibleErrors = ReportInaccessibleErrors(contract, result);
+        var hasRejectedPlan = _recovery.HasNonExhaustiveErrorSwitch || _hasInvalidRecovery || hasInaccessibleErrors;
+        var tree =
+            hasRejectedPlan || hasReservedError ? null : PlanBuilder.Build(PlanNormalizer.Normalize(result.Node));
+        var linked = CompleteContract(contract, body, result, conditions) with { HasRejectedPlan = hasRejectedPlan };
+        if (hasInaccessibleErrors || hasReservedError)
+        {
+            linked = linked with { IsInvalid = true, Errors = default, ErrorTypes = default };
+        }
+
+        MessageContractValidator.Validate(
+            owner.Shape,
+            linked,
+            body.Location,
+            _state.Diagnostics,
+            result.UnknownErrorCall);
+        ValueErrorCollision.Validate(linked, owner.Shape.ValueWithoutNullable, body.ValueLocation, _state.Diagnostics);
+        var shape = owner.Shape;
+        SortedSet<string>? aliases = null;
+        foreach (var error in linked.Errors)
+        {
+            GeneratedAliasMap.Collect(error, ref aliases);
+        }
+        foreach (var service in linked.Services)
+        {
+            GeneratedAliasMap.Collect(service, ref aliases);
+        }
+        ReadAliases(linked.Ensures);
+        ReadAliases(linked.Resources);
+        ReadAliases(linked.Supplies);
+        if (aliases is not null)
+        {
+            aliases.UnionWith(shape.ExternAliases);
+            shape = shape with { ExternAliases = new(aliases) };
+        }
+        var output = new RecordGenerationInfo(shape, linked, tree) { Authored = body.Authored };
+        return new(output, new(_state.Diagnostics));
+
+        void ReadAliases(EquatableArray<string> types)
+        {
+            foreach (var type in types)
+            {
+                GeneratedAliasMap.Collect(type, ref aliases);
+            }
+        }
+    }
+
+    internal HashSet<string>? AnalyzeWrapperErrors()
+    {
+        var owner = _state.Plan.Owner;
+        var contract = owner.Contract;
+        var body = owner.Body!;
+        var state = new FlowState(body.Writes);
+        BindInputs(contract, state);
+        var result = Analyze(body.Root, state, new Region(null, contract.Requires, default));
+        ValidateBody(contract, body, state, result);
+        return
+            !result.CanSucceed
+            && _state.Diagnostics.Count == 0
+            && !result.HasOpenErrorContract
+            && !result.HasUnknownCalleeErrors
+            ? result.Errors
+            : null;
+    }
+
+    private FlowValue[] BindInputs(StepContract contract, FlowState state)
+    {
+        var inputs = new FlowValue[contract.Inputs.Count];
+        for (var i = 0; i < inputs.Length; i++)
+        {
+            var input = contract.Inputs[i];
+            if (input.ChildValue is { } childValue)
+            {
+                _state.ChildResult = new FlowValue(childValue, valueType: input.ChildResultType)
+                {
+                    HasDeclaredType = true
+                };
+            }
+            inputs[i] = new FlowValue(input.Type, input.IsChild, input.StaticType);
+            state.AddInput(input.Name, inputs[i]);
+            if (!state.IsWrittenInput(input.Name, inputs[i]))
+            {
+                state.Establish(inputs[i], input.Requires);
+            }
+        }
+        return inputs;
+    }
+
+    private bool ValidateBody(StepContract contract, PlanBodyInfo body, FlowState state, FlowResult result)
+    {
+        var site = body.Location;
+        contract = contract with { HandledChildErrors = result.HandledChildErrors };
+        var hasOpenErrors =
+            result.HasOpenErrorContract || (result.MessageErrorSource & MessageErrorSource.UnknownCall) != 0;
+        var hasReservedError =
+            body.ErrorNameTaken && (result.Errors.Count > 0 || hasOpenErrors || contract.HasFailureCase);
+        if (hasReservedError)
+        {
+            _state.Diagnostics.Add(
+                FoamDiagnosticBuilder
+                    .Create(Errors.ReservedStepMember, site)
+                    .Step(contract.DisplayName)
+                    .What($"'{contract.Name}' declares reserved member 'Error'.")
+                    .Found("Foam reserves 'Error' on this step.")
+                    .Guide("Rename 'Error' to a non-reserved name and update its uses.")
+                    .PlanRejection("reserved error name", contract.DisplayName)
+                    .Build());
+        }
+        if (contract.HasChild
+            && state.ChildCalls != ChildCallCount.Unknown
+            && (state.ChildCalls != ChildCallCount.Once || !result.HasOpenErrors && !contract.HandlesAllChildErrors))
+        {
+            var child = contract.Inputs.First(static input => input.IsChild).Name;
+            var diagnostic = FoamDiagnosticBuilder
+                .Create(Errors.IncorrectChildExecution, site.ToLocation())
+                .What($"Wrapper '{contract.Name}' does not run child '{child}' exactly once on every successful path.")
+                .Step(contract.DisplayName)
+                .Input(child);
+            if (_state.RecoversMoreThanChild)
+            {
+                diagnostic
+                    .Found(
+                        $"It handles an error that does not come from '{child}', "
+                            + $"so Foam cannot tell whether '{child}' ran.")
+                    .Guide(
+                        $"Handle only the errors of '{child}'. Move the other step or operator into a wrapper of its "
+                            + $"own, and pass that wrapper to '{contract.Name}'.");
+            }
+            else
+            {
+                diagnostic
+                    .Guide($"Run the original child '{child}' once on each successful path.")
+                    .Avoid("Do not replace the child with a synthetic Ok.");
+                if (result.CanSucceed && state.ChildCalls == ChildCallCount.None)
+                {
+                    diagnostic.Found("A successful path runs it '0' times.");
+                }
+            }
+            _state.Diagnostics.Add(diagnostic.Build());
+        }
+        return hasReservedError;
+    }
+
+    private bool ReportInaccessibleErrors(StepContract contract, FlowResult result)
+    {
+        var rejected = false;
+        if (result.ErrorTypes is { } types)
+        {
+            foreach (var name in result.Errors.OrderBy(static name => name, StringComparer.Ordinal))
+            {
+                if (types.TryGetValue(name, out var type) && type.InaccessibleSite is { } site)
+                {
+                    _state.Diagnostics.Add(
+                        TypeNameDiagnostic
+                            .Build(site.ToLocation(), contract.DisplayName, TypeNameDiagnostic.Inaccessible, name)
+                            .Build());
+                    rejected = true;
+                }
+            }
+        }
+        return rejected;
+    }
+
+    private StepContract CompleteContract(
+        StepContract contract,
+        PlanBodyInfo body,
+        FlowResult result,
+        ConditionAnalysis.PostconditionResult conditions)
+    {
+        var hasEscapingUnknownCall = (result.MessageErrorSource & MessageErrorSource.UnknownCall) != 0;
+
+        return contract with
+        {
+            HasUnreliableErrors = _state.HasUnreliableErrors,
+            IsSynchronous =
+                _state is not RecursivePlanAnalysisState
+                && !contract.HasChild
+                && body.Authored is not null
+                && CanRunSynchronously(result.Node),
+            Inputs = new(conditions.Inputs),
+            Errors = PlanAnalysisState.Sorted(result.Errors),
+            ErrorTypes = result.ErrorTypes is { } types
+                ? new(
+                    types
+                        .Values.Where(type => result.Errors.Contains(type.Name))
+                        .OrderBy(static type => type.Name, StringComparer.Ordinal))
+                : default,
+            HasUnknownCalleeErrors = result.HasUnknownCalleeErrors || hasEscapingUnknownCall,
+            HasOpenErrorContract = result.HasOpenErrorContract || hasEscapingUnknownCall,
+            MessageErrorSource = result.MessageErrorSource,
+            HasUnknownResultFacts = result.Value.HasUnknownFacts,
+            Ensures = conditions.Returns,
+            Resources = new(_state.Resources),
+            Services = _state.Services is null ? default : new(_state.Services),
+            OptionalResources = _state.OptionalResources is null ? default : new(_state.OptionalResources),
+            HasUnknownServices = _state.HasUnknownServices,
+            Supplies = _state.Supplied is null ? default : PlanAnalysisState.Sorted(_state.Supplied),
+            PreservesChildValue = result.Value.Identity == _state.ChildResult,
+            HandledChildErrors = result.HandledChildErrors,
+            RecoversChild = _state.RecoversChild
+        };
+    }
+
+    private bool CanRunSynchronously(PlanOperationInfo node)
+    {
+        switch (node.FlowKind)
+        {
+            case Call
+                when node.FlowChildren.Count == 0
+                    && node
+                        is CallOperationInfo
+                    {
+                        CallIndex: >= 0,
+                        Target: { Arity: 0, HasAuthoredStepInterface: false } target
+                    } call:
+                if (_state.Plan.GetBinding(call).Imported)
+                {
+                    return false;
+                }
+                return target.IsSynchronous;
+            case Bind or Do or From or Where or Sequence or ForEach or Validate:
+                foreach (var child in node.FlowChildren)
+                {
+                    if (!CanRunSynchronously(child))
+                    {
+                        return false;
+                    }
+                }
+                return node.FlowChildren.Count > 0;
+            case Select or Let or Ok or Fail:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    internal FlowResult Analyze(PlanOperationInfo operation, FlowState state, Region region)
+    {
+        if (_linkedTypes is not null
+            && operation is ForEachOperationInfo { LinkedSource: { } source } loop
+            && _linkedTypes.ReadItem(source, state) is { } item)
+        {
+            operation = loop with { ItemType = item.Name ?? loop.ItemType, ItemStaticType = item.Type };
+        }
+
+        var result = AnalyzeCore(operation, state, region);
+        result.SuccessEnd ??= operation.Location;
+        var target =
+            operation is CallOperationInfo call
+                ? OpenConditions.Close(call, _state.Plan.GetBinding(call), out _)
+                : null;
+        return RecordSite(operation, result, target);
+    }
+
+    internal FlowResult AnalyzeContinuation(
+        PlanOperationInfo operation,
+        FlowState state,
+        Region region,
+        FlowResult source)
+    {
+        if (source.CanSucceed || _state.IsUnreachableContinuation)
+        {
+            return Analyze(operation, state, region);
+        }
+
+        // Keep the syntax and binding diagnostics for lowering. Flow checks on a continuation
+        // that cannot run must not use provisional contracts or require unreachable facts.
+        var firstDiagnostic = _state.Diagnostics.Count;
+        _state.IsUnreachableContinuation = true;
+        try
+        {
+            var result = Analyze(operation, state, region);
+            if (_state is RecursivePlanAnalysisState)
+            {
+                for (var i = _state.Diagnostics.Count - 1; i >= firstDiagnostic; i--)
+                {
+                    var id = _state.Diagnostics[i].DescriptorId;
+                    if (!Errors.IsPlanBindingError(id) && id != Errors.UnknownErrorType.Id)
+                    {
+                        _state.Diagnostics.RemoveAt(i);
+                    }
+                }
+            }
+            return result;
+        }
+        finally
+        {
+            _state.IsUnreachableContinuation = false;
+        }
+    }
+
+    private FlowResult AnalyzeCore(PlanOperationInfo operation, FlowState state, Region region)
+    {
+        _state.CancellationToken.ThrowIfCancellationRequested();
+        return operation.Accept(this, new(state, region));
+    }
+
+    private FlowResult AnalyzeFail(FailOperationInfo fail)
+    {
+        var failure = FlowResult.Leaf(Fail, fail.Type);
+        if (fail.Syntax?.Form == PlanForm.MappedErrorThrow)
+        {
+            failure.CanSucceed = false;
+            return failure;
+        }
+        var isMapped = fail.Syntax?.Form is PlanForm.MappedError or PlanForm.ConvertedMappedErrorArm;
+        var canUnwrapFailure = isMapped && fail.ErrorType?.CanContainBoxedFailure == true;
+        if (isMapped && (fail.Type is null || canUnwrapFailure))
+        {
+            RecoveryAnalysis.OpenMappedContract(failure);
+        }
+        if (fail.Type is null && !isMapped)
+        {
+            _state.Diagnostics.Add(
+                ErrorTypeDiagnostic
+                    .At(
+                        fail.Location.ToLocation(),
+                        _state.Plan.Owner.Contract.DisplayName,
+                        fail.Source ?? "error expression",
+                        fail.ObservedErrorType,
+                        null)
+                    .Build());
+        }
+        else if (fail.Type is { } name)
+        {
+            failure.Errors.Add(name);
+            if (fail.ErrorType is { } type)
+            {
+                failure.AddErrorType(type.AtExposure(_state.Plan.Owner.Shape.Visibility, fail.Location));
+            }
+        }
+        _recovery.IncludeAliasedFailures(failure, fail.MappedSourceBinding, canUnwrapFailure ? null : fail.ErrorType);
+        failure.CanSucceed = false;
+        return failure;
+    }
+
+    internal static FlowValue? ReadValue(ValueExpressionInfo? expression, ValueReference? variable, FlowState state)
+    {
+        if (expression is null)
+        {
+            return state.Lookup(variable);
+        }
+
+        var original = state.Lookup(expression.Binding);
+        if (expression.Type is not { } type)
+        {
+            return expression.ExcludesNull ? original?.WithoutNull() : original;
+        }
+        if (original is null)
+        {
+            return new FlowValue(type.DisplayName, valueType: type);
+        }
+
+        // An upcast or a downcast is a reference conversion, so both keep the value. A cast from dynamic can run
+        // a conversion that a type declares.
+        var preservesIdentity =
+            expression.PreservesIdentity
+            ?? original.StaticType is { } source
+                && (source.CanPassTo(type) || !source.IsDynamic && type.CanPassTo(source));
+        return original.WithType(type, preservesIdentity);
+    }
+
+    private FlowResult AnalyzeForEach(ForEachOperationInfo operation, FlowState state, Region region)
+    {
+        var iteration = state.Fork();
+        iteration.Bind(
+            operation,
+            new FlowValue(operation.ItemType, valueType: operation.ItemStaticType)
+            {
+                CertainType = operation.ItemStaticType?.DisplayName
+            });
+        SortedSet<string>? resources = null;
+        var body = operation.IsParallel
+            ? _resources.AnalyzeConcurrentBranch(operation.Children[0], iteration, region, out resources)
+            : Analyze(operation.Children[0], iteration, region);
+        if (operation.IsParallel)
+        {
+            CheckParallelLoop(operation, body.Node, resources);
+        }
+        if (iteration.ChildCalls != state.ChildCalls)
+        {
+            state.InvalidateChildCalls();
+        }
+
+        var result = new FlowResult(
+            new FlowValue(ReadType(body.Value.Type)) { CertainType = ReadType(body.Value.CertainType) },
+            FlowOperationInfo.Create(operation.Kind, operation.Binding, new([body.Node])));
+        result.Include(body);
+        return result;
+
+        string? ReadType(string? value)
+            => operation.Syntax?.Form == PlanForm.ForEachUnit
+                ? ForEachTypes.Unit
+                : ForEachTypes.Result(
+                    operation.BodyType
+                        ?? value
+                        ?? (!body.CanSucceed && body.Value.Type is null ? ForEachTypes.Unit : null),
+                    operation.Syntax?.Form == PlanForm.ForEachArray);
+    }
+
+    private void CheckParallelLoop(ForEachOperationInfo loop, PlanOperationInfo body, SortedSet<string>? resources)
+    {
+        var call = $"ParallelForEach({loop.SourceText}, ...)";
+        if (CanRunSynchronously(body))
+        {
+            var step = _state.Plan.Owner.Contract.DisplayName;
+            _state.Diagnostics.Add(
+                FoamDiagnosticBuilder
+                    .Create(Errors.ParallelForEachWithoutAsynchronousWork, loop.Location)
+                    .What($"'{call}' in '{step}' runs one item at a time.")
+                    .Found(
+                        $"'{_state.AuthoredText(loop.Children[0].Location)}' never suspends, and ParallelForEach does not use extra threads.")
+                    .Guide("Use 'ForEach', or make the step asynchronous if it does I/O.")
+                    .Step(step)
+                    .Build());
+        }
+        // Items that never suspend do not overlap, so only an asynchronous body can share a resource.
+        else if (resources is not null)
+        {
+            _resources.ReportSharedResources(loop, call, resources);
+        }
+    }
+
+    private FlowResult AnalyzeWhen(WhenOperationInfo operation, FlowState state, Region region)
+    {
+        var skipped = state.Fork();
+        skipped.PathStart = operation.Location;
+        var conditional = state.Fork();
+        conditional.PathStart = operation.Children[0].Location;
+        var work = Analyze(operation.Children[0], conditional, region);
+        state.Intersect(conditional);
+        var skip = FlowResult.Leaf(When);
+        skip.SuccessEnd = operation.Location;
+        state.RecordPaths([(skipped, skip), (conditional, work)], skip.Value);
+        work.CanSucceed = true;
+        work.Value = new(ForEachTypes.Unit) { CertainType = ForEachTypes.Unit };
+        work.Node = FlowOperationInfo.Create(When, null, new([work.Node]));
+        return work;
+    }
+
+    private FlowResult AnalyzeSequence(SequenceOperationInfo operation, FlowState state, Region region)
+    {
+        using var scope = state.EnterScope();
+        var result = FlowResult.Leaf(Sequence);
+        var nodes = new List<PlanOperationInfo>(operation.Children.Count);
+        foreach (var child in operation.Children)
+        {
+            var part = AnalyzeContinuation(child, state, region, result);
+            if (result.CanSucceed)
+            {
+                result.Include(part);
+                result.CanSucceed = part.CanSucceed;
+                result.Value = part.Value;
+                result.SuccessEnd = part.SuccessEnd;
+            }
+            nodes.Add(part.Node);
+        }
+        result.Node = FlowOperationInfo.Create(Sequence, null, new(nodes));
+        return result;
+    }
+
+    private FlowResult AnalyzeBind(ContinuationOperationInfo operation, FlowState state, Region region)
+    {
+        var source = Analyze(operation.Children[0], state, region);
+        using var scope = state.EnterScope();
+        if (operation.IsTupleBinding && operation.Syntax is { } syntax)
+        {
+            BindTuple(state, source.Value, syntax);
+        }
+        else
+        {
+            state.Bind(operation, source.Value);
+        }
+        var next = AnalyzeContinuation(operation.Children[1], state, region, source);
+        if (source.CanSucceed)
+        {
+            source.Include(next);
+            source.CanSucceed = next.CanSucceed;
+            source.SuccessEnd = next.SuccessEnd;
+        }
+        if (operation.Kind == Bind)
+        {
+            source.Value = next.Value;
+        }
+        source.Node = FlowOperationInfo.Create(operation.Kind, operation.Binding, new([source.Node, next.Node]));
+        return source;
+    }
+
+    private FlowResult AnalyzeRecovery(RecoveryOperationInfo operation, FlowState state, Region region)
+    {
+        var flow = _recovery.Analyze(operation, state, region);
+        if (operation is { Handler.Name: "OrElse", Binding: not null }
+            && flow.Node.FlowChildren is { Count: 2 } children)
+        {
+            ValidateResult(children[1], children[0]);
+        }
+        // The answer after OrElse is not the one that the leaf gave. This also holds where the handler cannot run, so
+        // that a proof does not come and go with the errors of the leaf.
+        if (operation.Handler.Name == "OrElse" && flow.Value.HasAnswerProofs)
+        {
+            flow.Value = flow.Value.Replace();
+        }
+        return flow;
+    }
+
+    private void ValidateResult(PlanOperationInfo node, PlanOperationInfo source)
+    {
+        if (node.FlowKind == Choice)
+        {
+            foreach (var child in node.FlowChildren)
+            {
+                ValidateResult(child, source);
+            }
+            return;
+        }
+        if (node.Syntax?.Form == PlanForm.Pattern)
+        {
+            ValidateResult(node.FlowChildren[node.FlowChildren.Count - 1], source);
+            return;
+        }
+        if (node is FlowOperationInfo)
+        {
+            return;
+        }
+
+        var unsupported = node as UnknownOperationInfo;
+        var bareError = unsupported?.DescriptorId == Errors.ErrorFromOrElse.Id;
+        var expected = source.StaticValueType;
+        if (!bareError
+            && (
+                expected is not { HasIncompleteIdentity: false, ContainsTypeParameter: false }
+                || node.StaticValueType is not { HasIncompleteIdentity: false, ContainsTypeParameter: false } actual
+                || actual.IsSameType(expected)))
+        {
+            return;
+        }
+
+        _hasInvalidRecovery = true;
+        var value = expected?.AuthoredName ?? source.ValueType?.Replace("global::", "") ?? "the source result type";
+        _state.Diagnostics.Add(
+            HandlerRules
+                .InvalidOrElse(
+                    node.Location.ToLocation(),
+                    bareError ? unsupported!.Arguments[0] : _state.AuthoredText(node.Location) ?? node.Kind.ToString(),
+                    _state.Plan.Owner.Contract.DisplayName,
+                    value)
+                .Build());
+    }
+
+    private FlowResult AnalyzeBranches(ChoiceOperationInfo operation, FlowState state, Region region)
+    {
+        foreach (var variable in operation.ConditionVariables)
+        {
+            state.BindConditionVariable(variable.Syntax!.Locals[0], ReadProjectedValue(variable, state));
+        }
+
+        using var scope = state.EnterScope();
+        if (operation.Binding is not null)
+        {
+            var selector = ReadValue(operation.Projection, operation.Name, state) ?? new FlowValue(null);
+            state.Bind(operation, selector);
+        }
+        var branches = new List<(FlowState, FlowResult)>(operation.Children.Count);
+        var possible = _recovery.GetFailure(operation.FailureBinding);
+        var sourceFailures = possible;
+        for (var i = 0; i < operation.Children.Count; i++)
+        {
+            var child = operation.Children[i];
+            var branch = state.Fork();
+            branch.PathStart = child.Location;
+            if (operation.Test is { } test && state.Lookup(test.Name)?.AnswerProofs is { } proofs)
+            {
+                // The first branch runs when the condition is true.
+                var answer = i == 0 != test.IsNegated;
+                foreach (var proof in proofs)
+                {
+                    if (proof.When == answer)
+                    {
+                        branch.Establish(proof.Subject, new([proof.Fact]));
+                    }
+                }
+            }
+            if (operation.FailureBinding is not { } binding || possible is null)
+            {
+                branches.Add((branch, Analyze(child, branch, region)));
+                continue;
+            }
+
+            var pattern = operation.ErrorPatterns[i];
+            var matches = possible with
+            {
+                Errors = possible.Errors.Where(error => error.Type is null || pattern.CanMatch(error.Type)).ToArray()
+            };
+            branches.Add((branch, _recovery.AnalyzeHandler(child, branch, region, binding, matches)));
+            possible = possible with
+            {
+                Errors = possible
+                    .Errors.Where(error =>
+                        error.Type is null ? !pattern.CoversAll || pattern.HasGuard : !pattern.Covers(error.Type)
+                    )
+                    .ToArray()
+            };
+        }
+        if (possible is not null && operation.NonExhaustiveErrorSwitch is { } site)
+        {
+            _recovery.ReportNonExhaustiveSwitch(site, possible);
+            if (sourceFailures is
+                {
+                    HasOpenErrors: false,
+                    HasUnknownErrors: false,
+                    HasOpenErrorContract: false,
+                    MessageErrorSource: MessageErrorSource.None
+                })
+            {
+                foreach (var error in sourceFailures.Errors)
+                {
+                    if (error.Type is { } type
+                        && !operation.ErrorPatterns.Any(pattern => pattern.CanMatchDeclaredCase(type)))
+                    {
+                        _hasInvalidRecovery = true;
+                        _state.Diagnostics.Add(
+                            HandlerRules
+                                .IncompleteSwitch(
+                                    site.ToLocation(),
+                                    _state.Plan.Owner.Contract.DisplayName,
+                                    sourceFailures.Handler,
+                                    _state.AuthoredText(sourceFailures.Source) ?? "the source",
+                                    error.Name.Replace("global::", ""))
+                                .Build());
+                    }
+                }
+            }
+        }
+        var joined = Join(Choice, name: null, state, branches);
+        if (possible is not null
+            && (possible.MessageErrorSource & MessageErrorSource.UnknownCall) != 0
+            && !operation.ErrorPatterns.Any(static pattern => pattern.CoversAll && !pattern.HasGuard))
+        {
+            // Typed and guarded arms alone cannot close an unknown source contract.
+            joined.MessageErrorSource |= MessageErrorSource.UnknownCall;
+            joined.UnknownErrorCall ??= possible.UnknownErrorCall;
+        }
+        return joined;
+    }
+
+    internal static FlowResult Join(
+        PlanOperationKind kind,
+        string? name,
+        FlowState state,
+        List<(FlowState State, FlowResult Result)> branches)
+    {
+        var combined = FlowResult.Leaf(kind, name);
+        var nodes = new List<PlanOperationInfo>(branches.Count);
+        combined.CanSucceed = false;
+        HashSet<string>? common = null;
+        var differentValues = false;
+        foreach (var (path, part) in branches)
+        {
+            nodes.Add(part.Node);
+            combined.Include(part);
+            if (!part.CanSucceed)
+            {
+                continue;
+            }
+
+            var facts = part.Value.HasUnknownFacts ? (EquatableArray<string>?)null : path.Facts(part.Value);
+            if (!combined.CanSucceed)
+            {
+                combined.CanSucceed = true;
+                combined.Value = part.Value;
+                common = facts is { } established ? new(established, StringComparer.Ordinal) : null;
+                state.Adopt(path);
+            }
+            else
+            {
+                differentValues |= combined.Value.Identity != part.Value.Identity;
+                if (facts is { } established)
+                {
+                    if (common is null)
+                    {
+                        common = new(established, StringComparer.Ordinal);
+                    }
+                    else
+                    {
+                        common.IntersectWith(established);
+                    }
+                }
+                state.Intersect(path);
+            }
+        }
+        if (differentValues)
+        {
+            // The first branch names the type. It is certain only when C# guesses the type of no branch.
+            var isCertain = branches.All(static branch =>
+                !branch.Result.CanSucceed || branch.Result.Value.CertainType is not null
+            );
+            combined.Value = new FlowValue(
+                combined.Value.Type,
+                valueType: isCertain ? combined.Value.StaticType : null)
+            {
+                HasUnknownFacts = common is null,
+                CertainType = isCertain ? combined.Value.CertainType : null
+            };
+            if (common is not null)
+            {
+                state.Establish(combined.Value, new(common));
+            }
+        }
+
+        state.RecordPaths(branches, combined.Value);
+        combined.Node = FlowOperationInfo.Create(kind, name, new(nodes));
+        return combined;
+    }
+
+    private FlowResult AnalyzeUnsupported(UnknownOperationInfo operation)
+    {
+        var step = _state.Plan.Owner.Contract.DisplayName;
+        if (operation.HasFailingPattern)
+        {
+            return _state.Reject(
+                FailingPattern.Reject(operation.Location.ToLocation(), step, operation.Arguments[0]));
+        }
+        if (operation.DescriptorId == Errors.UnrecognizedPlanConstruct.Id)
+        {
+            return operation.MissingMapErrorSwitchType
+                ? _state.Reject(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.UnrecognizedPlanConstruct, operation.Location)
+                        .Step(step)
+                        .What($"'{step}' cannot compose '{operation.Arguments[0]}'.")
+                        .Found("The MapError switch has no natural result type.")
+                        .Guide("Write the error type: '(MyError)...'."))
+                : _state.UnsupportedExpression(operation, operation.Arguments[0], operation.Arguments[1]);
+        }
+        if (operation.DescriptorId == Errors.ErrorFromOrElse.Id)
+        {
+            // The recovery node has the linked source type needed for the diagnostic.
+            return FlowResult.Leaf(Unknown);
+        }
+
+        var args = operation.Arguments;
+        if (operation.DescriptorId == Errors.TypeCannotBeNamed.Id)
+        {
+            return _state.Reject(TypeNameDiagnostic.Build(operation.Location.ToLocation(), step, args[0], args[1]));
+        }
+        var rule = Errors.GetDescriptor(operation.DescriptorId);
+        var diagnostic = FoamDiagnosticBuilder.Create(rule, operation.Location).Step(step);
+        return _state.Reject(
+            rule.Id switch
+            {
+                "FOAM213" => diagnostic
+                    .What($"'{step}' builds steps dynamically in '{args[0]}'.")
+                    .Found($"'{args[0]}' determines the work at runtime.")
+                    .Guide(
+                        $"Run the data-dependent work inside a leaf returning 'Result<{_state.Plan.Owner.Contract.Value}>'. Compose that leaf at this site.")
+                    .Avoid("Do not move dynamic plan construction into an 'IStep<T>' helper."),
+                "FOAM215" => diagnostic
+                    .What($"'{step}' initializes '{args[0]}' outside its positional inputs.")
+                    .Found($"Found '{args[1]}' on '{args[2]}'.")
+                    .Guide("Pass the values as positional inputs.")
+                    .Avoid("Do not replace the initializer with a with-expression."),
+                "FOAM216" => diagnostic
+                    .What($"'{args[0]}' in '{step}' uses the wrong constructor.")
+                    .Found($"C# selects '{args[1]}', not positional constructor '{args[2]}'.")
+                    .Guide($"Call the positional constructor '{args[2]}'."),
+                "FOAM218" => diagnostic
+                    .What($"'{step}' exceeds the composition nesting limit.")
+                    .Found($"The generator reaches depth '{args[0]}' at '{args[1]}'.")
+                    .Guide("Extract this subchain into a named '[Step]' composition and call it at this site."),
+                "FOAM219" => diagnostic
+                    .What($"'{step}' cannot compose query clause '{args[0]}'.")
+                    .Found($"'{args[1]}' is not a Foam query clause.")
+                    .Guide(
+                        "Perform that data operation in a leaf returning a value or a 'Result<T>'. Compose that leaf at this site."),
+                "FOAM221" => diagnostic
+                    .What($"'{args[0]}' in '{step}' does not run steps.")
+                    .Found($"C# selects '{args[1]}'.")
+                    .FixWithMessage(args[3], $"Write 'ForEach({args[2]}, ...)'."),
+                "FOAM306" => diagnostic
+                    .What($"'{args[0]}' in '{step}' uses the error '{args[1]}' directly.")
+                    .Guide($"Switch on '{args[1]}' or return it unchanged. To read an error's data, match its type."),
+                "FOAM510" => diagnostic
+                    .Input(args[0])
+                    .What($"'{step}' cannot compose the '{args[0]}' callback for Using.")
+                    .Found($"Found '{args[1]}'.")
+                    .Guide("Use a single-parameter expression lambda that calls a declared step."),
+                "FOAM511" => diagnostic
+                    .Input("onCancellation")
+                    .What($"'{step}' cannot compose the cancellation handler '{args[0]}'.")
+                    .Found("The handler does not expose a direct Foam failure.")
+                    .Guide(
+                        "Use a parameterless failure lambda of the form '() => Error(error)', with your cancellation error."),
+                _ => diagnostic.What($"'{step}' cannot compose '{operation.Kind.ToString()}'.")
+            });
+    }
+}

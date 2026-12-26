@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../examples/Mocha/Features/Features.csproj" />
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" VersionOverride="11.0.0" />
+    <ProjectReference Include="../../../Mocha/src/Mocha.Mediator/Mocha.Mediator.csproj" />
+    <ProjectReference Include="../../../Mocha/src/Mocha.Transport.InMemory/Mocha.Transport.InMemory.csproj" />
+    <Compile Include="../Foam.Tests/Allocations.cs" Link="Allocations.cs" />
+  </ItemGroup>
+</Project>

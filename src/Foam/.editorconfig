@@ -1,0 +1,57 @@
+# Rules of the repository that do not fit Foam.
+
+[*.cs]
+# A type argument that the compiler can infer may still be needed: FOAM302 asks for a visible error type.
+dotnet_diagnostic.CCA0002.severity = none
+
+# The generator reads the private Execute method of a composition. No code calls it.
+[{benchmarks,examples}/**.cs]
+dotnet_diagnostic.IDE0051.severity = none
+
+[test/{Foam.AotTests,Foam.Hosting.Tests,Foam.HotChocolate.Tests,Foam.Mocha.Tests,Foam.Resilience.Tests,Foam.Testing.Tests,Foam.Tests}/**.cs]
+dotnet_diagnostic.IDE0051.severity = none
+
+[src/Foam.Resilience/Timeouts/TimeoutBody~1.cs]
+dotnet_diagnostic.IDE0051.severity = none
+
+# The ToString method that the compiler writes for the record calls PrintMembers.
+[src/Foam/Results/ValidationFailed.cs]
+dotnet_diagnostic.IDE0051.severity = none
+
+# netstandard2.0
+[src/{Foam.Analyzers,Foam.CodeFixes,Shared}/**.cs]
+dotnet_diagnostic.IDE0057.severity = none
+
+[benchmarks/**/*.cs]
+# Without the initializer, the compiler reports that the field is never assigned.
+dotnet_diagnostic.CA1805.severity = none
+
+[test/**/*.cs]
+# The steps in the tests are input of the generator. Written in the preferred way, they would test something else.
+dotnet_diagnostic.IDE0004.severity = none
+dotnet_diagnostic.IDE0007.severity = none
+dotnet_diagnostic.IDE0200.severity = none
+dotnet_diagnostic.IDE0300.severity = none
+dotnet_diagnostic.IDE0301.severity = none
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.RCS1021.severity = none
+dotnet_diagnostic.RCS1118.severity = none
+dotnet_diagnostic.RCS1205.severity = none
+# Tests of cancellation depend on when a registration is released.
+dotnet_diagnostic.RCS1261.severity = none
+
+# One step each needs the form that these rules report.
+[test/Foam.Tests/PlanValidationTests.cs]
+dotnet_diagnostic.CCA0004.severity = none
+
+[test/Foam.Tests/BranchCopyTests.cs]
+dotnet_diagnostic.IDE0059.severity = none
+
+[test/Foam.Mocha.Tests/NestedResultTests.cs]
+dotnet_diagnostic.IDE0250.severity = none
+
+[test/Foam.Tests/GeneralExecutionSiteSteps.cs]
+dotnet_diagnostic.IDE0370.severity = none
+
+[test/Foam.Tests/CopiedNameTests.cs]
+dotnet_diagnostic.RCS1049.severity = none

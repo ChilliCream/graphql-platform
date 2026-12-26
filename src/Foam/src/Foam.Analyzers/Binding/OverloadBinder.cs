@@ -1,0 +1,91 @@
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Foam.Analyzers.Binding;
+
+/// <summary>
+/// Lets C# bind a call whose name belongs to several steps, against the factories that are not generated yet.
+/// </summary>
+internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDeclarations? declarations)
+{
+    private CSharpCompilation? _compilation;
+    private SemanticModel? _model;
+
+    /// <summary>
+    /// Gets whether a call asked for the factories before they were declared. Its file has to be inspected again.
+    /// </summary>
+    public bool NeedsDeclarations { get; private set; }
+
+    /// <summary>
+    /// Reads the factory that C# picks, or the tied ones. Both are empty when C# binds the call to something else.
+    /// </summary>
+    public (IMethodSymbol? Selected, EquatableArray<StepIdentityInfo> Tied) Bind(
+        ExpressionSyntax expression,
+        CancellationToken cancellationToken)
+    {
+        if (declarations is null)
+        {
+            NeedsDeclarations = true;
+            return default;
+        }
+
+        _compilation ??= compilation.AddSyntaxTrees(declarations.Tree);
+        if (_model?.SyntaxTree != expression.SyntaxTree)
+        {
+            _model = _compilation.GetSemanticModel(expression.SyntaxTree);
+        }
+        var info = _model.GetSymbolInfo(expression, cancellationToken);
+        if (info.Symbol is not null)
+        {
+            return (IsFactory(info.Symbol) ? (IMethodSymbol)info.Symbol : null, default);
+        }
+
+        var candidates = info.CandidateSymbols.Where(IsFactory).Cast<IMethodSymbol>().ToArray();
+        // For a method group, C# reports only that it cannot infer the types of the operation around it.
+        var tie = expression is InvocationExpressionSyntax ? "CS0121" : "CS0411";
+        var isTie =
+            info.CandidateReason is CandidateReason.LateBound or CandidateReason.Ambiguous
+            || candidates.Length > 1
+                && expression.FirstAncestorOrSelf<InvocationExpressionSyntax>() is { Expression: var called }
+                && _model
+                    .GetDiagnostics(
+                        (called as MemberAccessExpressionSyntax)?.Name.Span ?? called.Span,
+                        cancellationToken)
+                    .Any(diagnostic => diagnostic.Id == tie);
+        return isTie
+            ? (null, new(candidates.Select(static item => ((INamedTypeSymbol)item.ReturnType).GetStepIdentity())))
+            // C# reports the arguments. Any candidate keeps the plan readable.
+            : (candidates.FirstOrDefault(), default);
+    }
+
+    /// <summary>
+    /// Reads the member or the helper method that C# picks for the call instead of a factory. None when C# picks a
+    /// factory or reports an error of its own.
+    /// </summary>
+    public ISymbol? BindOther(ExpressionSyntax expression, CancellationToken cancellationToken)
+    {
+        if (Bind(expression, cancellationToken) is not { Selected: null, Tied.Count: 0 } || _model is null)
+        {
+            return null;
+        }
+
+        // A call of a delegate binds to its Invoke method, which has the name of nothing in the source.
+        var target = expression is InvocationExpressionSyntax call ? call.Expression : expression;
+        return _model.GetSymbolInfo(target, cancellationToken).Symbol;
+    }
+
+    public bool IsLocal(IMethodSymbol factory)
+        => SymbolEqualityComparer.Default.Equals(factory.ContainingAssembly, _compilation!.Assembly);
+
+    private bool IsFactory(ISymbol symbol)
+        => symbol is IMethodSymbol method
+        && (
+            IsLocal(method)
+                ? method.OriginalDefinition.DeclaringSyntaxReferences.Any(reference =>
+                    reference.SyntaxTree == declarations!.Tree
+                )
+                : method.HasAttribute(KnownTypeSymbols.GetOrCreate(_compilation!).StepFactoryAttribute));
+}

@@ -1,0 +1,640 @@
+---
+title: "FOAM206"
+metaTitle: "FOAM206: Unexpected operation binding - Foam"
+description: "Unexpected operation binding: what this Foam build error means and how to fix it."
+---
+
+**Unexpected operation binding.** This is a build error.
+
+# What you saw
+
+```text wrap
+'LoadTitle()' in 'global::Projects.Preview' binds to the wrong operation. C# selects 'Projects.Preview.LoadTitle()', not 'Projects.LoadTitle'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+When an unqualified continuation such as `.Do(CanWrite)` names the step type instead of its factory, the message names both roles. Use `.Do(Steps.CanWrite)` to select the factory.
+
+```text wrap
+'CanWrite' in 'global::Projects.Preview' binds to the wrong operation. C# selects the type 'global::Projects.CanWrite', not the Foam factory 'global::Projects.Steps.CanWrite(int)'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+When Foam cannot infer nameable type arguments for the generic factory, it reports:
+
+```text wrap
+Foam cannot infer the type arguments for 'Steps.Tagged(Flow.Ok("Catalog"), new { Source = "Preview" })' in 'Projects.Preview'. Specify the type arguments explicitly: 'Steps.Tagged<TValue, TTag>(Flow.Ok("Catalog"), new { Source = "Preview" })'. Replace the type parameter names with actual types. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+When Foam verifies a concrete repair for an imported wrapper, it gives the actual type arguments:
+
+```text wrap
+Foam cannot infer the type arguments for 'Wrappers.Steps.Erred(new Read())' in 'Application.Report'. Specify the type arguments explicitly: 'Wrappers.Steps.Erred<int, Never>(new Read())'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+When Foam cannot verify an imported wrapper's construction, it does not suggest type arguments:
+
+```text wrap
+Foam cannot infer the type arguments for 'Wrappers.Steps.Constrained(new ReadS())' in 'Application.Report'. The generator cannot verify the constructed factory. Write the factory's type arguments explicitly, or compose the child step directly. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+# Why it fires
+
+A factory, composition operation, or outcome must bind to the operation Foam analyzed. If C# picks a different method or Foam cannot verify a generic factory's type arguments, Foam cannot guarantee that the code runs the work and produces the failures described by the plan.
+
+When C# already rejects the call with an error of its own, Foam does not report FOAM206 as well. If only an import is missing or hidden, it reports [FOAM210](./foam210.md) next to the C# error.
+
+# How to fix it
+
+Compile each example separately.
+
+## A member hides a factory
+
+The member `Preview.LoadTitle` wins over the factory brought in by `using static`. An accessible member inherited from a base type can win the same way. When the member does not return the step record itself, for example `IStep<string> LoadTitle()`, a build reports [FOAM201](./foam201.md#a-member-of-the-composition-hides-a-step) instead.
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle
+{
+    private Result<string> Execute() => Flow.Ok("Catalog");
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private static LoadTitle LoadTitle() => new();
+    private IStep<string> Execute() => LoadTitle();
+}
+```
+
+Use the generated factory explicitly.
+
+```csharp
+using Foam;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle
+{
+    private Result<string> Execute() => Flow.Ok("Catalog");
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private static LoadTitle LoadTitle() => new();
+    private IStep<string> Execute() => Steps.LoadTitle();
+}
+```
+
+## Another static import wins
+
+A helper overload from another static import can be a better C# match, even though only one Foam factory is visible.
+
+```csharp
+using Foam;
+using static Projects.PreviewTitles;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle(object Id)
+{
+    private Result<string> Execute() => Flow.Ok($"Project {Id}");
+}
+
+public static class PreviewTitles
+{
+    public static LoadTitle LoadTitle(int id) => new("preview");
+}
+
+[Step]
+public sealed partial record Preview(int Id)
+{
+    private IStep<string> Execute() => LoadTitle(Id);
+}
+```
+
+Qualify the factory with the namespace's `Steps` class, not the helper class.
+
+```csharp
+using Foam;
+using static Projects.PreviewTitles;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle(object Id)
+{
+    private Result<string> Execute() => Flow.Ok($"Project {Id}");
+}
+
+public static class PreviewTitles
+{
+    public static LoadTitle LoadTitle(int id) => new("preview");
+}
+
+[Step]
+public sealed partial record Preview(int Id)
+{
+    private IStep<string> Execute() => Projects.Steps.LoadTitle(Id);
+}
+```
+
+## A continuation names a helper instead of a factory
+
+A method group, such as `LoadTitle` without parentheses, can bind to a helper in `Then` or `Do`.
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record ReadId(int Id)
+{
+    private Result<int> Execute() => Flow.Ok(Id);
+}
+
+[Step]
+public sealed partial record LoadTitle(int Id)
+{
+    private Result<string> Execute() => Flow.Ok($"Project {Id}");
+}
+
+[Step]
+public sealed partial record Preview(int Id)
+{
+    private static LoadTitle LoadTitle(int id) => new(0);
+    private IStep<string> Execute() => ReadId(Id).Then(LoadTitle);
+}
+```
+
+Name the factory in the continuation. An explicit lambda makes it clear which value it receives.
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record ReadId(int Id)
+{
+    private Result<int> Execute() => Flow.Ok(Id);
+}
+
+[Step]
+public sealed partial record LoadTitle(int Id)
+{
+    private Result<string> Execute() => Flow.Ok($"Project {Id}");
+}
+
+[Step]
+public sealed partial record Preview(int Id)
+{
+    private static LoadTitle LoadTitle(int id) => new(0);
+    private IStep<string> Execute() => ReadId(Id).Then(id => Steps.LoadTitle(id));
+}
+```
+
+## An instance method wins over a wrapper
+
+C# chooses the instance method `LoadTitle.PreviewOnly` before considering the generated wrapper extension. An authored extension can also win a call meant for a Foam extension.
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle
+{
+    private Result<string> Execute() => Flow.Ok("Catalog");
+    public PreviewOnly PreviewOnly() => new(Flow.Ok("Placeholder"));
+}
+
+[Step]
+public sealed partial record PreviewOnly(IStep<string> Next)
+{
+    private IStep<string> Execute() => Next;
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private IStep<string> Execute() => LoadTitle().PreviewOnly();
+}
+```
+
+Call the wrapper through its generated `Steps` factory and pass the child explicitly.
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle
+{
+    private Result<string> Execute() => Flow.Ok("Catalog");
+    public PreviewOnly PreviewOnly() => new(Flow.Ok("Placeholder"));
+}
+
+[Step]
+public sealed partial record PreviewOnly(IStep<string> Next)
+{
+    private IStep<string> Execute() => Next;
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private IStep<string> Execute() => Steps.PreviewOnly(LoadTitle());
+}
+```
+
+A method that merely looks like a wrapper is not a declared plan call. It can also report FOAM201 if the generator cannot lift it. Replace it with a declared wrapper or a built-in operation that expresses the intended work.
+
+## A method hides a fluent combinator
+
+Here `Map` binds to the record's instance method, which ignores the projection. An extension in scope can also win over Foam's extension.
+
+```csharp
+using System;
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle
+{
+    private Result<string> Execute() => Flow.Ok("Catalog");
+    public IStep<int> Map(Func<string, int> map) => Flow.Ok(0);
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private IStep<int> Execute() => LoadTitle().Map(title => title.Length);
+}
+```
+
+Rename the competing method so that the fluent call selects Foam's `Map`. If you cannot rename an instance method, use the source as `IStep<T>` so that the instance method is not a candidate.
+
+```csharp
+using System;
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle
+{
+    private Result<string> Execute() => Flow.Ok("Catalog");
+    public IStep<int> Map(Func<string, int> map) => Flow.Ok(0);
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private IStep<int> Execute() => ((IStep<string>)LoadTitle()).Map(title => title.Length);
+}
+```
+
+## A query clause binds to a non-Foam method
+
+C# translates query clauses into method calls. Here `where` calls the record's `Where`, which never applies the check. The same issue can affect the methods behind `select`, `let`, a second `from`, or a typed `from`.
+
+```csharp
+using System;
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle
+{
+    private Result<string> Execute() => Flow.Ok("Catalog");
+    public IStep<string> Where(Func<string, IStep<Unit>> check) => this;
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private IStep<string> Execute() => from title in LoadTitle() where Flow.Ok() select title;
+}
+```
+
+Remove or rename the competing method to keep the query, or write the check with Foam's fluent `Do` operation. `Do` runs the check and keeps the title as the success value.
+
+```csharp
+using System;
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record LoadTitle
+{
+    private Result<string> Execute() => Flow.Ok("Catalog");
+    public IStep<string> Where(Func<string, IStep<Unit>> check) => this;
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private IStep<string> Execute() => LoadTitle().Do(_ => Flow.Ok());
+}
+```
+
+## A helper hides a Foam outcome
+
+In a leaf, an unqualified `Ok` or `Error` can select an authored method instead of the outcome Foam expects.
+
+```csharp
+using Foam;
+
+namespace Projects;
+
+[Step]
+public sealed partial record ReadTitle(string Title)
+{
+    private static Result<string> Ok(string value) => Flow.Ok($"Preview: {value}");
+    private Result<string> Execute() => Ok(Title);
+}
+```
+
+Qualify the outcome with `Flow`. Compute any intended change to the value before passing it to `Flow.Ok`.
+
+```csharp
+using Foam;
+
+namespace Projects;
+
+[Step]
+public sealed partial record ReadTitle(string Title)
+{
+    private Result<string> Execute() => Flow.Ok($"Preview: {Title}");
+}
+```
+
+## Foam cannot infer the factory's type arguments
+
+C# infers an anonymous type for `TTag`, but Foam cannot name that type in generated code.
+
+```csharp
+using Foam;
+
+namespace Projects;
+
+[Step]
+public sealed partial record Tagged<TValue, TTag>(IStep<TValue> Next, TTag Tag)
+{
+    private IStep<TValue> Execute() => Next;
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private IStep<string> Execute() => Steps.Tagged(Flow.Ok("Catalog"), new { Source = "Preview" });
+}
+```
+
+Qualify the factory and supply nameable type arguments. Here the wrapper treats the tag as data, so `object` is sufficient. Use a named record instead if the wrapper needs the tag's members.
+
+```csharp
+using Foam;
+
+namespace Projects;
+
+[Step]
+public sealed partial record Tagged<TValue, TTag>(IStep<TValue> Next, TTag Tag)
+{
+    private IStep<TValue> Execute() => Next;
+}
+
+[Step]
+public sealed partial record Preview
+{
+    private IStep<string> Execute() => Steps.Tagged<string, object>(Flow.Ok("Catalog"), new { Source = "Preview" });
+}
+```
+
+## An extension method hides the type of an argument
+
+The value of a step has no C# type until its factory is generated. If an extension method has the same name as a method of that value, C# picks the extension until then, so the type of the call is only a guess. Foam corrects the guess in most places. A generic step call without written type arguments is different, because the plan is built with the type arguments of the guess. Foam reports FOAM206 when the real type of the argument gives the call other type arguments.
+
+Here `Box.Total` returns `int` and the extension method `Total` returns `double`:
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Box(int Size)
+{
+    public int Total() => Size;
+}
+
+public static class BoxExtensions
+{
+    public static double Total(this Box box) => box.Size * 1.5;
+}
+
+[Step]
+public sealed partial record GetBox(int Id)
+{
+    private Box Execute() => new(Id);
+}
+
+[Step]
+public sealed partial record Keep<T>(T Value)
+{
+    private T Execute() => Value;
+}
+
+[Step]
+public sealed partial record Preview(int Id)
+{
+    private IStep<int> Execute() => GetBox(Id).Then(box => Keep(box.Total()));
+}
+```
+
+```text wrap
+Foam cannot infer the type arguments for 'Keep(box.Total())' in 'Projects.Preview'. Specify the type arguments explicitly: 'Keep<T>(box.Total())'. Replace the type parameter names with actual types. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+Write the type argument. Use the type that the method of the value returns, here `int`.
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Box(int Size)
+{
+    public int Total() => Size;
+}
+
+public static class BoxExtensions
+{
+    public static double Total(this Box box) => box.Size * 1.5;
+}
+
+[Step]
+public sealed partial record GetBox(int Id)
+{
+    private Box Execute() => new(Id);
+}
+
+[Step]
+public sealed partial record Keep<T>(T Value)
+{
+    private T Execute() => Value;
+}
+
+[Step]
+public sealed partial record Preview(int Id)
+{
+    private IStep<int> Execute() => GetBox(Id).Then(box => Keep<int>(box.Total()));
+}
+```
+
+A call whose type arguments stay the same needs no change. With a step `Larger<T>(T Left, T Right)`, the call `Larger(box.Total(), 2.0)` uses `double` with either type of `box.Total()`. Tuple types with different element names count as different type arguments.
+
+## Another source generator declares an argument
+
+Source generators do not see each other's code. If an argument comes from another generator, Foam does not know its type. When several imported steps share the name of the call, Foam then has to guess which one you mean, and C# can pick a different one later.
+
+Here another generator adds this class to your project:
+
+```csharp
+namespace Projects;
+
+public static class Drafts
+{
+    public static Project Current { get; } = new(1, true);
+}
+```
+
+Foam cannot see that `Drafts.Current` is a `Project`:
+
+```csharp
+using Foam;
+using static Initiatives.Steps;
+using static Projects.Steps;
+
+namespace Projects
+{
+    public sealed record Project(int Id, bool Writable);
+    public sealed record ProjectLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Project Project)
+    {
+        private Result<Unit> Execute()
+            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+    }
+}
+
+namespace Initiatives
+{
+    public sealed record Initiative(int Id, bool Writable);
+    public sealed record InitiativeLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Initiative Initiative)
+    {
+        private Result<Unit> Execute()
+            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+    }
+}
+
+namespace Planning
+{
+    [Step]
+    public sealed partial record CheckDraft
+    {
+        private IStep<Unit> Execute() => CanWrite(Projects.Drafts.Current);
+    }
+}
+```
+
+```text wrap
+'CanWrite(Projects.Drafts.Current)' in 'global::Planning.CheckDraft' binds to the wrong operation. C# selects 'Projects.Steps.CanWrite(Projects.Project)', not 'Initiatives.CanWrite'. Foam cannot see the type of 'Projects.Drafts.Current' while it generates code. Cast the argument to its type. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+Cast the argument to its type. Foam can read the type from the cast.
+
+```csharp
+using Foam;
+using static Initiatives.Steps;
+using static Projects.Steps;
+
+namespace Projects
+{
+    public sealed record Project(int Id, bool Writable);
+    public sealed record ProjectLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Project Project)
+    {
+        private Result<Unit> Execute()
+            => Project.Writable ? Flow.Ok() : Flow.Error(new ProjectLocked(Project.Id));
+    }
+}
+
+namespace Initiatives
+{
+    public sealed record Initiative(int Id, bool Writable);
+    public sealed record InitiativeLocked(int Id);
+
+    [Step]
+    public sealed partial record CanWrite(Initiative Initiative)
+    {
+        private Result<Unit> Execute()
+            => Initiative.Writable ? Flow.Ok() : Flow.Error(new InitiativeLocked(Initiative.Id));
+    }
+}
+
+namespace Planning
+{
+    [Step]
+    public sealed partial record CheckDraft
+    {
+        private IStep<Unit> Execute() => CanWrite((Projects.Project)Projects.Drafts.Current);
+    }
+}
+```
+
+## A factory overload or its inferred types change after generation
+
+Even a qualified call can bind differently once generated interfaces are present. For example, a record may become an `IStep<int>`, making an authored overload in a referenced assembly a better match than the generated factory taking `object`. Use argument types that match the intended factory's declared inputs. If the factory itself is correct but its inferred type arguments changed, specify the intended type arguments explicitly. This example needs a separate assembly that declares the factory and competing overload.
+
+# What not to do
+
+Do not assume that changing a helper's return type to the intended step record fixes the call. The first example already returns that record, but C# still selects the helper, which can change the inputs or construct different work.
+
+# Related
+
+- [FOAM201: Unrecognized plan construct](./foam201.md): the generator cannot turn an expression into a plan node.
+- [FOAM202: Ambiguous step call](./foam202.md): more than one Foam factory matches.
+- [FOAM210: Unknown step](./foam210.md): no visible Foam factory matches, or its import is missing or hidden.
+- [FOAM216: Non-positional step constructor call](./foam216.md): C# selects a constructor other than the positional one.
+- [FOAM302: Unknown error type](./foam302.md): an error type does not match the one Foam inferred.
+- [Compose steps](../composition/index.md): use Foam factories and combinators to build the plan.

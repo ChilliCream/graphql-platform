@@ -1,5 +1,6 @@
 import { GITHUB_REPO_URL } from "@/src/helpers/github";
 import { BlogIcon } from "@/src/icons/Blog";
+import { FOAM_ARTWORK, Foam } from "@/src/icons/Foam";
 import { FUSION_ARTWORK, Fusion } from "@/src/icons/Fusion";
 import { GitHubIcon } from "@/src/icons/GitHub";
 import { HOT_CHOCOLATE_ARTWORK, HotChocolate } from "@/src/icons/HotChocolate";
@@ -145,6 +146,13 @@ export const NAV_ITEMS: NavItem[] = [
             icon: Mocha,
             iconSize: MOCHA_ARTWORK,
           },
+          {
+            href: "/products/foam",
+            label: "Foam",
+            description: "Business logic as small steps.",
+            icon: Foam,
+            iconSize: FOAM_ARTWORK,
+          },
         ],
       },
     ],
@@ -206,6 +214,12 @@ export const NAV_ITEMS: NavItem[] = [
             label: "Mocha",
             icon: Mocha,
             iconSize: MOCHA_ARTWORK,
+          },
+          {
+            href: "/docs/foam",
+            label: "Foam",
+            icon: Foam,
+            iconSize: FOAM_ARTWORK,
           },
           {
             href: "/docs/fusion",

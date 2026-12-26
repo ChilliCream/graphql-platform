@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Foam.Resilience/Foam.Resilience.csproj" />
+    <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />
+    <ProjectReference Include="../Foam.WrapperFixtures/Foam.WrapperFixtures.csproj" />
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="../Foam.Tests/Allocations.cs" Link="Allocations.cs" />
+  </ItemGroup>
+</Project>

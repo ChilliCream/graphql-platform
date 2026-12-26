@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Types.Analyzers.Filters;
+using HotChocolate.Types.Analyzers.Helpers;
 using HotChocolate.Types.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -53,7 +54,8 @@ public sealed class OperationInspector : ISyntaxInspector
                     syntaxInfo = new OperationInfo(
                         operationType,
                         methodSymbol.ContainingType.ToDisplayString(),
-                        methodSymbol.Name);
+                        methodSymbol.Name,
+                        methodSymbol.ReturnsStep());
                     return true;
                 }
             }

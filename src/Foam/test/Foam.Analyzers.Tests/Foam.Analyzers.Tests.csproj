@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../examples/Inspection/Inspection.csproj" />
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" />
+    <ProjectReference Include="../../src/Foam.Resilience/Foam.Resilience.csproj" />
+    <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />
+    <ProjectReference Include="../../src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble/CookieCrumble.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble.Xunit3/CookieCrumble.Xunit3.csproj" />
+    <ProjectReference Include="../../../CookieCrumble/src/CookieCrumble.Analyzers/CookieCrumble.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../HotChocolate/Core/src/Core/HotChocolate.Core.csproj" />
+    <!-- The tests create the generator. It does not run on this project. -->
+    <ProjectReference Include="../../../HotChocolate/Core/src/Types.Analyzers/HotChocolate.Types.Analyzers.csproj" />
+    <ProjectReference Include="../../../Mocha/src/Mocha.Mediator/Mocha.Mediator.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.12.0" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <Compile Include="../Foam.Tests/Allocations.cs" Link="Allocations.cs" />
+
+    <None Include="../../examples/Inspection/PreviewProject.cs" Link="examples/Inspection/PreviewProject.cs"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/Projects/**/*.cs" Exclude="../../examples/Projects/obj/**;../../examples/Projects/bin/**"
+          Link="examples/Projects/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/Transactions/**/*.cs" Exclude="../../examples/Transactions/obj/**;../../examples/Transactions/bin/**"
+          Link="examples/Transactions/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

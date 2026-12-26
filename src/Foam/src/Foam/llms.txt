@@ -1,0 +1,61 @@
+# Foam
+
+> Version-matched guides for authoring, composing, running, and repairing Foam steps.
+
+To run one step per item, use `ForEach` for items that need an order or do not wait, and `ParallelForEach` for independent items that wait for I/O. Use `WhenAll` for two to four different steps. Items that overlap share an injected `DbContext`, which is not safe for concurrent use: [give each item its own](composition/when-all.md#scoped-services-in-overlapping-steps).
+
+## Agent skill
+
+- [Agent skill](agents/SKILL.md): Decide what is a step, name it, compose it and run it, and find the page for every other task. Start here when an agent writes the code.
+- [Agent skill: composition](agents/composition.md): Branch on a value, run a step for each item, overlap steps, collect all errors, and recurse.
+- [Agent skill: conditions](agents/conditions.md): Put a check where the write happens, and keep the fact it proves.
+- [Agent skill: recovery](agents/recovery.md): Declare, handle and translate errors, retry, and set a deadline.
+- [Agent skill: resources](agents/resources.md): Write a transaction, provide a scoped resource, and nest scopes.
+- [Agent skill: wrappers](agents/wrappers.md): Write behaviour around a step once, write a generic step, and share steps between projects.
+- [Agent skill: running](agents/running.md): Register Foam, give a leaf its services, cancel a run, and read a result.
+- [Agent skill: testing](agents/testing.md): Test a leaf or a use case, and replace a step in a test.
+- [Agent skill: observing](agents/observing.md): Time, log or trace steps with a listener or OpenTelemetry.
+- [Agent skill: diagnostics](agents/diagnostics.md): Find the page of a FOAM id, and fix the frequent ones.
+- [Agent skill: Mocha](agents/mocha.md): Send a step as a Mocha message.
+
+## Guides
+
+- [Quick start](../README.md): Install Foam and run your first steps.
+- [Introduction](index.md): See what a step, an operation and an expected error are.
+- [Your first step](first-step.md): Load and rename a project in a console app.
+- [Writing steps](writing-steps.md): Choose what a step takes and returns, and call a database or an HTTP service.
+- [Composition](composition/index.md): Combine steps with query syntax or methods.
+- [Then, Do and Map](composition/then-do-map.md): Run steps in order and pass values on.
+- [When and switch](composition/when-and-switch.md): Run a step only sometimes, or choose the next step.
+- [ForEach and recursion](composition/for-each.md): Run a step for every item, or for nested data.
+- [WhenAll and ParallelForEach](composition/when-all.md): Let steps or items overlap while they wait.
+- [Rules for Execute](composition/execute-rules.md): See what an operation can contain.
+- [Errors](errors/index.md): Tell expected errors from exceptions.
+- [OrElse, MapError and Validate](errors/handling-errors.md): Handle, replace or collect errors.
+- [Retry](errors/retry.md): Run a step again after an error you choose.
+- [Timeout](errors/timeout.md): Set a time limit for a step.
+- [Resources](resources/index.md): Open a resource and release it on every exit.
+- [Transactions](resources/transactions.md): Share an open transaction with nested steps and retry it.
+- [Entity Framework Core](resources/entity-framework-core.md): Use a database transaction as a resource.
+- [Conditions](conditions/index.md): Make a write require a check.
+- [Losing a condition](conditions/losing-a-condition.md): See when a check has to run again.
+- [Branches and loops](conditions/branches-and-loops.md): Place a check so that it covers every path.
+- [Running steps](running-steps.md): Run steps, read a result, cancel a run, and check services at startup.
+- [Hosting](hosting.md): Run steps from an HTTP endpoint or as Mocha messages.
+- [Hot Chocolate](hot-chocolate.md): Return a step from a resolver and see which errors clients receive in a mutation payload.
+- [Wrapping steps](wrapping-steps.md): Write a step that runs another step, and require a scope.
+- [Observing steps](observing-steps.md): Time, log or trace selected steps.
+- [Testing](testing.md): Test steps, and replace a step in a test.
+- [Best practices](best-practices.md): Split, name and combine steps.
+
+## Diagnostics
+
+- [Diagnostics](diagnostics/index.md): Look up a code from a build message or an exception.
+- [Missing input condition](diagnostics/foam401.md): Establish a required condition before a call.
+
+## Internals
+
+- [Architecture](architecture.md): Understand how Foam generates and runs plans.
+- [Runtime plans](runtime-plans.md) (experimental): Inspect and rewrite a plan.
+- [Benchmarks](benchmarks.md): Find the execution and compiler measurements.
+- [Diagnostic messages](diagnostic-messages.md): See how a Foam message is built and which `foam.*` properties it has.

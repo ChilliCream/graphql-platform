@@ -160,7 +160,7 @@ export async function CodeBlock({
         </figcaption>
       )}
       <div
-        className="shiki-wrapper overflow-x-auto text-sm leading-6"
+        className={`shiki-wrapper overflow-x-auto text-sm leading-6 ${parsed.wrap ? "wrap-lines" : ""}`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </figure>

@@ -1,0 +1,178 @@
+<Project>
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_AddDocsToPackage</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <!-- The package holds the pages as plain Markdown, because agents read the files as they are. -->
+  <Target Name="_AddDocsToPackage">
+    <ConvertDocs
+      Pages="@(FoamDocsPage)"
+      RepositoryRoot="$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', '..'))"
+      OutputDirectory="$(IntermediateOutputPath)docs/"
+    >
+      <Output TaskParameter="PackageFiles" ItemName="TfmSpecificPackageFile" />
+    </ConvertDocs>
+  </Target>
+
+  <!-- Replaces the components of the website with text, and relative links to files outside the package with URLs. -->
+  <UsingTask
+    TaskName="ConvertDocs"
+    TaskFactory="RoslynCodeTaskFactory"
+    AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll"
+  >
+    <ParameterGroup>
+      <Pages ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <RepositoryRoot ParameterType="System.String" Required="true" />
+      <OutputDirectory ParameterType="System.String" Required="true" />
+      <PackageFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Method" Language="cs">
+        <![CDATA[
+        private static readonly Regex s_component = new Regex(@"^<(?<name>/?[A-Z]\w*)(?<attributes>.*)>$");
+        private static readonly Regex s_relativeLink =
+            new Regex(@"\]\((?!\w+:|#)(?<path>[^)#\s]+)(?<anchor>#[^)\s]+)?\)");
+
+        private HashSet<string> _pages;
+
+        public override bool Execute()
+        {
+            _pages = new HashSet<string>(Pages.Select(page => page.GetMetadata("FullPath")));
+            PackageFiles = Pages.Select(Convert).ToArray();
+            return !Log.HasLoggedErrors;
+        }
+
+        private ITaskItem Convert(ITaskItem page)
+        {
+            var name = page.GetMetadata("RecursiveDir") + page.GetMetadata("Filename") + page.GetMetadata("Extension");
+            var output = Path.Combine(OutputDirectory, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(output));
+            File.WriteAllText(output, string.Join("\n", ConvertLines(page.GetMetadata("FullPath"))) + "\n");
+
+            var file = new TaskItem(output);
+            file.SetMetadata("PackagePath", "docs/" + name.Replace('\\', '/'));
+            return file;
+        }
+
+        private List<string> ConvertLines(string page)
+        {
+            var lines = new List<string>();
+            var isCode = false;
+
+            foreach (var source in File.ReadLines(page))
+            {
+                if (source.TrimStart().StartsWith("```"))
+                {
+                    isCode = !isCode;
+                }
+                else if (!isCode)
+                {
+                    var component = s_component.Match(source);
+                    var line = component.Success
+                        ? GetText(component, page)
+                        : s_relativeLink.Replace(source, link => ConvertLink(link, page))
+                            .Replace("<DoLabel />", "Do")
+                            .Replace("<DontLabel />", "Don't");
+
+                    // A component without text leaves the blank lines around it.
+                    if (line.Length > 0 || (!component.Success && lines.LastOrDefault() != ""))
+                    {
+                        lines.Add(line);
+                    }
+
+                    continue;
+                }
+
+                lines.Add(source);
+            }
+
+            return lines;
+        }
+
+        private string GetText(Match component, string page)
+        {
+            switch (component.Groups["name"].Value)
+            {
+                case "Linq":
+                    return "LINQ:";
+                case "Fluent":
+                    return "Fluent:";
+                case "Do":
+                    return "Do: " + GetAttribute(component, "title");
+                case "Dont":
+                    return "Don't: " + GetAttribute(component, "title");
+                case "FeatureStatus":
+                    return "Status: " + GetAttribute(component, "status");
+                case "FoamVisual":
+                    return "Animation on " + GetWebsiteUrl(page) + ": " + GetAttribute(component, "caption");
+                case "/FoamWalkthrough":
+                    return "Animation on " + GetWebsiteUrl(page);
+                case "FoamPlan":
+                    return "Drawing on " + GetWebsiteUrl(page);
+                case "SyntaxTabs":
+                case "/SyntaxTabs":
+                case "/Linq":
+                case "/Fluent":
+                case "DoDont":
+                case "/DoDont":
+                case "/Do":
+                case "/Dont":
+                case "FoamWalkthrough":
+                    return "";
+                default:
+                    Log.LogError("{0}: {1} has no text for the package.", page, component.Value);
+                    return "";
+            }
+        }
+
+        private static string GetAttribute(Match component, string name)
+        {
+            return Regex.Match(component.Groups["attributes"].Value, name + "=\"(.*?)\"").Groups[1].Value;
+        }
+
+        private string ConvertLink(Match link, string page)
+        {
+            var target = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(page), link.Groups["path"].Value));
+
+            if (_pages.Contains(target))
+            {
+                return link.Value;
+            }
+
+            if (!File.Exists(target) && !Directory.Exists(target))
+            {
+                Log.LogError("{0}: The target of {1} does not exist.", page, link.Value);
+                return link.Value;
+            }
+
+            var url = target.StartsWith(Path.Combine(RepositoryRoot, "website", "content"))
+                ? GetWebsiteUrl(target)
+                : GetRepositoryUrl(target);
+            return "](" + url + link.Groups["anchor"].Value + ")";
+        }
+
+        private string GetRepositoryUrl(string path)
+        {
+            var kind = Directory.Exists(path) ? "tree" : "blob";
+            return "https://github.com/ChilliCream/graphql-platform/" + kind + "/main/" + GetRelativePath(path, "");
+        }
+
+        private string GetWebsiteUrl(string page)
+        {
+            var route = GetRelativePath(page, "website/content/");
+            return "https://chillicream.com/" + Regex.Replace(route, @"(/index)?\.md$", "");
+        }
+
+        private string GetRelativePath(string path, string folder)
+        {
+            return path.Substring(RepositoryRoot.Length + folder.Length).Replace('\\', '/');
+        }
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+</Project>

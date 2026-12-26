@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The compilation project has no solution configuration mapping. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />
+    <ProjectReference Include="../../src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj" />
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="../Foam.Tests/Allocations.cs" Link="Allocations.cs" />
+    <Compile Include="../Foam.Tests/RebuildCallsVisitor.cs" Link="RebuildCallsVisitor.cs" />
+  </ItemGroup>
+</Project>

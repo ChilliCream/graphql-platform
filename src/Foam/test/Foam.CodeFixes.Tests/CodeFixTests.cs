@@ -1,0 +1,930 @@
+using System.Collections.Immutable;
+using System.Reflection;
+using Foam.Testing.Compilation;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Foam.CodeFixes.Tests;
+
+/// <summary>
+/// Checks edits against diagnostics from the real Foam generator and analyzers.
+/// </summary>
+public sealed class CodeFixTests
+{
+    private static readonly Lazy<ImmutableArray<MetadataReference>> s_references = new(() =>
+        ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path))
+            .ToImmutableArray());
+
+    private const string ImportSource = """
+        using Foam;
+
+        namespace App
+        {
+            [Step]
+            public sealed partial record Read
+            {
+                private IStep<int> Execute() => Load();
+            }
+        }
+
+        namespace Storage
+        {
+            [Step]
+            public sealed partial record Load
+            {
+                private Result<int> Execute() => Flow.Ok(1);
+            }
+        }
+        """;
+
+    private const string ImportCollisionSource = """
+        using Foam;
+
+        namespace App
+        {
+            using static Other.Steps;
+
+            [Step] public sealed partial record Write
+            {
+                private IStep<int> Execute() => Save();
+            }
+
+            [Step] public sealed partial record Read
+            {
+                private IStep<int> Execute() => Load();
+            }
+
+            [Step] public sealed partial record Reload
+            {
+                private IStep<int> Execute() => Load();
+            }
+        }
+
+        namespace Other
+        {
+            [Step] public sealed partial record Save
+            {
+                private Result<int> Execute() => Flow.Ok(1);
+            }
+        }
+
+        namespace Storage
+        {
+            [Step] public sealed partial record Load
+            {
+                private Result<int> Execute() => Flow.Ok(2);
+            }
+
+            [Step] public sealed partial record Save
+            {
+                private Result<int> Execute() => Flow.Ok(3);
+            }
+        }
+        """;
+
+    [Theory]
+    [InlineData("sealed record", "sealed partial record")]
+    [InlineData("readonly record struct", "readonly partial record struct")]
+    [InlineData("record", "partial record")]
+    public async Task RegisterCodeFixes_Should_AddPartial_When_TheStepRecordOnlyLacksThatModifier(
+        string beforeModifier, string afterModifier)
+    {
+        // arrange
+        var before = $$"""
+            using Foam;
+
+            // Keep this comment with the record.
+            [Step]
+            {{beforeModifier}} Load
+            {
+                private Result<int> Execute() => Flow.Ok(1);
+            }
+            """;
+        var expected = before.Replace($"{beforeModifier} Load", $"{afterModifier} Load", StringComparison.Ordinal);
+
+        // act
+        var actual = await ApplyAsync(before, "FOAM101");
+
+        // assert
+        Assert.Equal(expected, actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Theory]
+    [InlineData("Steps.Load().Map(x => Steps.Load()).Then(x => Steps.Load())",
+        "Steps.Load().Then(x => Steps.Load()).Then(x => Steps.Load())")]
+    [InlineData("(from x in Steps.Load() select Steps.Load()).Then(x => Steps.Load())",
+        "(from x in Steps.Load() from stepResult in Steps.Load() select stepResult).Then(x => Steps.Load())")]
+    public async Task RegisterCodeFixes_Should_ComposeProjection_When_AFactoryIsUsedAsData(
+        string beforePlan, string afterPlan)
+    {
+        // arrange
+        var before = Composition(beforePlan);
+
+        // act
+        var actual = await ApplyAsync(before, "FOAM205");
+
+        // assert
+        Assert.Equal(Composition(afterPlan), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Theory]
+    [InlineData("Steps.Load().Do(x => Steps.Load())", "Steps.Load().Then(x => Steps.Load())")]
+    [InlineData("Steps.Load() /* keep */ .Do(Steps.Load())", "Steps.Load() /* keep */ .Then(Steps.Load())")]
+    [InlineData("Steps.Load().Do(x => Steps.Load().Map(y => x + y))",
+        "Steps.Load().Then(x => Steps.Load().Map(y => x + y))")]
+    public async Task RegisterCodeFixes_Should_KeepValue_When_TheSuccessTypeStaysTheSame(
+        string beforePlan, string afterPlan)
+    {
+        // arrange
+        var before = Composition(beforePlan);
+
+        // act
+        var actual = await ApplyAsync(before, "FOAM208");
+
+        // assert
+        Assert.Equal(Composition(afterPlan), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Theory]
+    [InlineData("public async", "private async")]
+    [InlineData("protected internal async", "private async")]
+    [InlineData("private protected async", "private async")]
+    [InlineData("protected internal /* keep */ async", "private /* keep */ async")]
+    public async Task RegisterCodeFixes_Should_MakeExecutePrivate(string modifiers, string replacement)
+    {
+        var source = $$"""
+            using Foam;
+            using System.Threading.Tasks;
+
+            [Step]
+            public partial record Load
+            {
+                {{modifiers}} ValueTask<Result<int>> Execute() => Flow.Ok(await Task.FromResult(1));
+            }
+            """;
+
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+        var diagnostic = Assert.Single(await GetDiagnosticsAsync(document, "FOAM209"));
+
+        var action = Assert.Single(await GetFixesAsync(document, diagnostic));
+        var actual = await ApplyAsync(document, action);
+
+        Assert.Equal("Make Execute private", action.Title);
+        Assert.Equal(source.Replace(modifiers, replacement, StringComparison.Ordinal), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    private const string VirtualExecute =
+        "[Step] public partial record VirtualStep { public virtual int Execute() => 1; }";
+    private const string AbstractExecute =
+        "[Step] public abstract partial record AbstractStep { protected abstract int Execute(); }";
+    private const string OverrideExecute =
+        "[Step] public partial record OverrideStep : BaseStep { public override int Execute() => 2; }";
+    private const string SealedOverrideExecute =
+        "[Step] public partial record SealedStep : BaseStep { public sealed override int Execute() => 2; }";
+    private const string InheritanceSource = """
+        using Foam;
+        public record BaseStep { public virtual int Execute() => 0; }
+        """;
+
+    [Theory]
+    [InlineData(VirtualExecute)]
+    [InlineData(AbstractExecute)]
+    [InlineData(OverrideExecute)]
+    [InlineData(SealedOverrideExecute)]
+    public async Task RegisterCodeFixes_Should_DeclinePrivateExecute_When_ExecuteIsPolymorphic(string declaration)
+    {
+        var source = InheritanceSource + "\n" + declaration;
+        AssertNoCompilerErrors(source);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+        var diagnostic = Assert.Single(await GetDiagnosticsAsync(document, "FOAM209"));
+
+        Assert.Empty(await GetFixesAsync(document, diagnostic));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FixAll_Should_SkipPolymorphicExecute_When_MakingExecutePrivate(bool includeOrdinary)
+    {
+        const string id = "FOAM209";
+        var unsupported = string.Join('\n', InheritanceSource, VirtualExecute, AbstractExecute, OverrideExecute);
+        const string ordinary = """
+
+            [Step] public partial record One { public int Execute() => 3; }
+            [Step] public partial record Two { protected internal /* keep */ int Execute() => 4; }
+            """;
+        var before = includeOrdinary ? unsupported + ordinary : unsupported;
+        AssertNoCompilerErrors(before);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, before);
+        var diagnostics = await GetDiagnosticsAsync(document, id);
+        Assert.Equal(includeOrdinary ? 5 : 3, diagnostics.Length);
+        var context = new FixAllContext(
+            document,
+            Provider(id),
+            FixAllScope.Document,
+            id,
+            [id],
+            new DocumentDiagnostics(diagnostics),
+            TestContext.Current.CancellationToken);
+
+        var action = await context.CodeFixProvider.GetFixAllProvider()!.GetFixAsync(context);
+
+        if (!includeOrdinary)
+        {
+            Assert.Null(action);
+            return;
+        }
+
+        Assert.NotNull(action);
+        var actual = await ApplyAsync(document, action);
+        var expected =
+            unsupported
+            + ordinary
+                .Replace("public int Execute", "private int Execute", StringComparison.Ordinal)
+                .Replace("protected internal /* keep */", "private /* keep */", StringComparison.Ordinal);
+        Assert.Equal(expected, actual);
+        AssertNoCompilerErrors(actual);
+        Assert.Equal(3, FoamCompilation.Verify(actual).Diagnostics.Count(d => d.Id == id));
+    }
+
+    private const string DirectInterfaceExecute = """
+        public interface IDirect { int Execute(); }
+        [Step] public partial record DirectStep : IDirect { public int Execute() => 1; }
+        """;
+
+    private const string InheritedInterfaceExecute = """
+        public interface IExecute<T> { T Execute(); }
+        public interface IInherited : IExecute<int> { }
+        [Step] public partial record InheritedStep : IInherited { public int Execute() => 2; }
+        """;
+
+    private const string DefaultInterfaceExecute = """
+        public interface IWithDefault { int Execute() => 0; }
+        [Step] public partial record DefaultStep : IWithDefault { public int Execute() => 3; }
+        public static class Caller { public static int Run(IWithDefault step) => step.Execute(); }
+        """;
+
+    [Theory]
+    [InlineData(DirectInterfaceExecute)]
+    [InlineData(InheritedInterfaceExecute)]
+    [InlineData(DefaultInterfaceExecute)]
+    public async Task RegisterCodeFixes_Should_DeclinePrivateExecute_When_ExecuteImplementsAnInterface(
+        string declaration)
+    {
+        var source = "using Foam;\n" + declaration;
+        AssertNoCompilerErrors(source);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+        var diagnostic = Assert.Single(await GetDiagnosticsAsync(document, "FOAM209"));
+
+        Assert.Empty(await GetFixesAsync(document, diagnostic));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FixAll_Should_SkipInterfaceImplementations_When_MakingExecutePrivate(bool includeOrdinary)
+    {
+        const string id = "FOAM209";
+        var unsupported = string.Join(
+            '\n',
+            "using Foam;",
+            DirectInterfaceExecute,
+            InheritedInterfaceExecute,
+            DefaultInterfaceExecute);
+        const string ordinary = """
+
+            public interface IOverload { int Execute(int input) => input; }
+            [Step] public partial record OrdinaryStep : IOverload { public int Execute() => 4; }
+            """;
+        var before = includeOrdinary ? unsupported + ordinary : unsupported;
+        AssertNoCompilerErrors(before);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, before);
+        var diagnostics = await GetDiagnosticsAsync(document, id);
+        Assert.Equal(includeOrdinary ? 4 : 3, diagnostics.Length);
+        var context = new FixAllContext(
+            document,
+            Provider(id),
+            FixAllScope.Document,
+            id,
+            [id],
+            new DocumentDiagnostics(diagnostics),
+            TestContext.Current.CancellationToken);
+
+        var action = await context.CodeFixProvider.GetFixAllProvider()!.GetFixAsync(context);
+
+        if (!includeOrdinary)
+        {
+            Assert.Null(action);
+            return;
+        }
+
+        Assert.NotNull(action);
+        var actual = await ApplyAsync(document, action);
+        Assert.Equal(
+            unsupported + ordinary.Replace("public int Execute()", "private int Execute()", StringComparison.Ordinal),
+            actual);
+        AssertNoCompilerErrors(actual);
+        Assert.Equal(3, FoamCompilation.Verify(actual).Diagnostics.Count(d => d.Id == id));
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixes_Should_AddUsingStatic_When_AUniqueFactoryIsNotImported()
+    {
+        // arrange
+        var before = ImportSource + "\nnamespace App.Storage { public static class Steps { } }";
+        var expected = before.Replace("namespace App\n{\n", "namespace App\n{\n    using static global::Storage.Steps;\n\n",
+            StringComparison.Ordinal);
+
+        // act
+        var actual = await ApplyAsync(before, "FOAM210");
+
+        // assert
+        Assert.Equal(expected, actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Theory]
+    [InlineData("FOAM101", "using Foam; [Step] record struct Load { private Result<int> Execute() => Flow.Ok(1); }")]
+    [InlineData(
+        "FOAM101",
+        "using Foam; public class Outer { [Step] record Load { private Result<int> Execute() => Flow.Ok(1); } }")]
+    [InlineData("FOAM101", "using Foam; [Step] abstract record Load { private Result<int> Execute() => Flow.Ok(1); }")]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_PartialAloneCannotRepairTheDeclaration(string id, string source)
+    {
+        // arrange
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+
+        // act
+        var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, id)));
+
+        // assert
+        Assert.Empty(actions);
+    }
+
+    [Theory]
+    [InlineData("FOAM205", "Flow.Ok(Steps.Load()).Then(x => Steps.Load())")]
+    [InlineData("FOAM205", "Steps.Load().Map(x => x > 0 ? (object)Steps.Load() : x).Then(x => Steps.Load())")]
+    [InlineData("FOAM208", "Steps.Load().Do(x => Flow.Ok(\"text\"))")]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_TheCompositionNeedsAnAuthorDecision(string id, string plan)
+    {
+        // arrange
+        var source = Composition(plan);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+
+        // act
+        var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, id)));
+
+        // assert
+        Assert.Empty(actions);
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_ComposingTheProjectionWouldBreakTheReturnType()
+    {
+        // arrange
+        var source = Composition("Steps.Load().Map(x => Steps.Load())")
+            .Replace("IStep<int> Execute()", "IStep<IStep<int>> Execute()", StringComparison.Ordinal);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+
+        // act
+        var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, "FOAM205")));
+
+        // assert
+        Assert.Empty(actions);
+    }
+
+    private const string OverloadSource = """
+        using Foam;
+        using static Other.Steps;
+
+        namespace App
+        {
+            [Step] public sealed partial record Read(string Name)
+            {
+                private IStep<int> Execute() => Load(Name);
+            }
+        }
+
+        namespace Other
+        {
+            [Step] public sealed partial record Load(int Id)
+            {
+                private Result<int> Execute() => Flow.Ok(Id);
+            }
+        }
+
+        namespace Storage
+        {
+            [Step] public sealed partial record Load(string Name)
+            {
+                private Result<int> Execute() => Flow.Ok(Name.Length);
+            }
+        }
+        """;
+
+    [Fact]
+    public async Task RegisterCodeFixes_Should_AddUsingStatic_When_OnlyTheStepOfAnotherNamespaceTakesTheArguments()
+    {
+        // arrange
+        var expected = OverloadSource.Replace(
+            "namespace App\n{\n",
+            "namespace App\n{\n    using static global::Storage.Steps;\n\n",
+            StringComparison.Ordinal);
+
+        // act
+        var actual = await ApplyAsync(OverloadSource, "FOAM210");
+
+        // assert
+        Assert.Equal(expected, actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_ANearerImportHidesTheStepThatFits()
+    {
+        // arrange
+        var source = OverloadSource
+            .Replace("using static Other.Steps;", "using static Storage.Steps;", StringComparison.Ordinal)
+            .Replace("namespace App\n{\n", "namespace App\n{\n    using static Other.Steps;\n", StringComparison.Ordinal);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+
+        // act
+        var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, "FOAM210")));
+
+        // assert
+        Assert.Empty(actions);
+    }
+
+    [Theory]
+    [InlineData("Loadd()")]
+    [InlineData("Unknown()")]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_ThereIsNoStaticImportEdit(string call)
+    {
+        // arrange
+        var source = ImportSource.Replace("=> Load();", $"=> {call};", StringComparison.Ordinal);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+
+        // act
+        var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, "FOAM210")));
+
+        // assert
+        Assert.Empty(actions);
+    }
+
+    [Theory]
+    [InlineData("using Foam;", "namespace App\n{\n    using static Other.Steps;", true)]
+    [InlineData("using Foam;\nusing static Other.Steps;", "namespace App\n{", false)]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_ImportWouldChangeAnotherCall(
+        string fileUsings, string namespaceStart, bool isAmbiguous)
+    {
+        // arrange
+        var before = ImportCollisionSource.Replace("using Foam;", fileUsings, StringComparison.Ordinal)
+            .Replace("namespace App\n{\n    using static Other.Steps;", namespaceStart, StringComparison.Ordinal);
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, before);
+        var diagnostics = await GetDiagnosticsAsync(document, "FOAM210");
+        Assert.Equal(2, diagnostics.Length);
+        var withImport = before.Replace("namespace App\n{", "namespace App\n{\n    using static global::Storage.Steps;",
+            StringComparison.Ordinal);
+        // Beside the other import, 'Save()' fits two steps equally well. Nearer than the other import, the new one
+        // hides it, and 'Save()' runs the other step without a diagnostic.
+        Assert.Equal(
+            isAmbiguous,
+            FoamCompilation.Verify(withImport).Diagnostics.Any(static diagnostic => diagnostic.Id == "FOAM202"));
+
+        // act
+        var actions = await GetFixesAsync(document, diagnostics[0]);
+
+        // assert
+        Assert.Empty(actions);
+    }
+
+    [Theory]
+    [InlineData(
+        "FOAM101",
+        "using Foam;\n[Step] record One { private Result<int> Execute() => Flow.Ok(1); }\n[Step] record Two { private Result<int> Execute() => Flow.Ok(2); }",
+        "[Step] record",
+        "[Step] partial record")]
+    [InlineData("FOAM205", "Steps.Load().Map(x => Steps.Load()).Then(x => Steps.Load())", ".Map(", ".Then(")]
+    [InlineData("FOAM208", "Steps.Load().Do(x => Steps.Load())", ".Do(", ".Then(")]
+    public async Task FixAll_Should_ApplyBothEdits_When_TwoStepsReportTheSameDiagnostic(
+        string id, string source, string oldCode, string newCode)
+    {
+        // arrange
+        var before = id == "FOAM101" ? source : Composition($"choose ? {source} : {source}", "(bool choose)");
+
+        // act
+        var actual = await ApplyAllAsync(before, id);
+
+        // assert
+        Assert.Equal(before.Replace(oldCode, newCode, StringComparison.Ordinal), actual);
+        Assert.DoesNotContain(FoamCompilation.Verify(actual).Diagnostics, diagnostic => diagnostic.Id == id);
+    }
+
+    [Theory]
+    [InlineData("[Post<Proof>] int Value", "", "[Proves<Proof>] int Value", "")]
+    [InlineData("[PostAttribute<Proof>] int Value", "", "[ProvesAttribute<Proof>] int Value", "")]
+    [InlineData("[Foam.Post<Proof>] int Value", "", "[Foam.Proves<Proof>] int Value", "")]
+    [InlineData(
+        "[global::Foam.PostAttribute<Proof>] int Value",
+        "",
+        "[global::Foam.ProvesAttribute<Proof>] int Value",
+        "")]
+    [InlineData("[Lib::Post<Proof>] int Value", "", "[Lib::Proves<Proof>] int Value", "")]
+    [InlineData("[Post<List<Proof>>] int Value", "", "[Proves<List<Proof>>] int Value", "")]
+    [InlineData("[Pre<Other>, Post<Proof>] int Value", "", "[Pre<Other>, Proves<Proof>] int Value", "")]
+    [InlineData("int Value", "[return: Post<Proof>]", "int Value", "[return: Proves<Proof>]")]
+    [InlineData(
+        "int Value",
+        "[return: Foam.PostAttribute<Proof>]",
+        "int Value",
+        "[return: Foam.ProvesAttribute<Proof>]")]
+    [InlineData("[/* a */ Post /* b */ <Proof>] int Value", "", "[/* a */ Proves /* b */ <Proof>] int Value", "")]
+    public async Task ApplyFix_Should_ChangeOnlyTheAttributeName_When_ALeafDeclaresPost(
+        string input,
+        string result,
+        string fixedInput,
+        string fixedResult)
+    {
+        // arrange
+        var before = Leaf(input, result);
+
+        // act
+        var actual = await ApplyAsync(before, "FOAM405");
+
+        // assert
+        Assert.Equal(Leaf(fixedInput, fixedResult), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Theory]
+    [InlineData(
+        "[Post<Proof>, Post<Other>] int Value",
+        "",
+        "[Proves<Proof>, Proves<Other>] int Value",
+        "")]
+    [InlineData(
+        "[Foam.Post<Proof>] int Value",
+        "[return: PostAttribute<Proof>]",
+        "[Foam.Proves<Proof>] int Value",
+        "[return: ProvesAttribute<Proof>]")]
+    public async Task FixAll_Should_ChangeEveryAttribute_When_ALeafDeclaresPostTwice(
+        string input,
+        string result,
+        string fixedInput,
+        string fixedResult)
+    {
+        // act
+        var actual = await ApplyAllAsync(Leaf(input, result), "FOAM405");
+
+        // assert
+        Assert.Equal(Leaf(fixedInput, fixedResult), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Fact]
+    public async Task RegisterFix_Should_OfferNothing_When_ACompositionDeclaresProves()
+    {
+        // arrange
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(
+            workspace,
+            Leaf("[Proves<Proof>] int Value", "")
+            + "\n[Step] public partial record Both([Proves<Proof>] int Value) "
+            + "{ private IStep<int> Execute() => Steps.Check(Value); }");
+
+        // act
+        var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, "FOAM405")));
+
+        // assert
+        Assert.Empty(actions);
+    }
+
+    [Fact]
+    public async Task FixAll_Should_ImportFactoryOnce_When_TwoCallsNeedTheSameDirective()
+    {
+        // arrange
+        var before = ImportSource.Replace("record Read", "record Read(bool Choose)", StringComparison.Ordinal)
+            .Replace("=> Load();", "=> Choose ? Load() : Load();", StringComparison.Ordinal);
+
+        // act
+        var actual = await ApplyAllAsync(before, "FOAM210");
+
+        // assert
+        Assert.Equal(before.Replace("namespace App\n{\n", "namespace App\n{\n    using static global::Storage.Steps;\n\n",
+            StringComparison.Ordinal), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Fact]
+    public async Task FixAll_Should_LeaveSourceUnchanged_When_TheOnlyImportWouldMakeAnotherCallAmbiguous()
+    {
+        // arrange
+        var before = ImportCollisionSource;
+
+        // act
+        var actual = await ApplyAllAsync(before, "FOAM210");
+
+        // assert
+        Assert.Equal(before, actual);
+    }
+
+    [Fact]
+    public async Task FixAll_Should_KeepTheHarmlessImport_When_AnotherImportWouldMakeACallAmbiguous()
+    {
+        // arrange
+        var before =
+            ImportCollisionSource.Replace(
+                "record Reload\n    {\n        private IStep<int> Execute() => Load();",
+                "record Reload\n    {\n        private IStep<int> Execute() => Fetch();",
+                StringComparison.Ordinal)
+            + "\n\n"
+            + """
+                namespace Network
+                {
+                    [Step] public sealed partial record Fetch
+                    {
+                        private Result<int> Execute() => Flow.Ok(4);
+                    }
+                }
+                """;
+        var expected = before.Replace("using static Other.Steps;",
+            "using static Other.Steps;\n    using static global::Network.Steps;", StringComparison.Ordinal);
+
+        // act
+        var actual = await ApplyAllAsync(before, "FOAM210");
+
+        // assert
+        Assert.Equal(expected, actual, ignoreLineEndingDifferences: true);
+        Assert.Equal("FOAM210", Assert.Single(FoamCompilation.Verify(actual).Diagnostics).Id);
+    }
+
+    [Fact]
+    public async Task FixAll_Should_KeepTheFirstImport_When_TwoNewImportsWouldCollide()
+    {
+        // arrange
+        var before = ImportCollisionSource.Replace("    using static Other.Steps;\n\n", "", StringComparison.Ordinal)
+            .Replace("[Step] public sealed partial record Write", "public sealed class Write", StringComparison.Ordinal)
+            .Replace("=> Load();\n    }\n}", "=> Fetch();\n    }\n}", StringComparison.Ordinal)
+            .Replace("namespace Other\n{", """
+                namespace Other
+                {
+                    [Step] public sealed partial record Fetch
+                    {
+                        private Result<int> Execute() => Flow.Ok(4);
+                    }
+
+                """, StringComparison.Ordinal);
+        var expected = before.Replace("namespace App\n{\n", "namespace App\n{\n    using static global::Storage.Steps;\n\n",
+            StringComparison.Ordinal);
+
+        // act
+        var actual = await ApplyAllAsync(before, "FOAM210");
+
+        // assert
+        Assert.Equal(expected, actual);
+    }
+
+    private static string Composition(string plan, string inputs = "")
+        => $$"""
+            using Foam;
+
+            [Step] public sealed partial record Load
+            {
+                private Result<int> Execute() => Flow.Ok(1);
+            }
+
+            [Step] public sealed partial record Read{{inputs}}
+            {
+                private IStep<int> Execute() => {{plan}};
+            }
+            """;
+
+    [Theory]
+    [InlineData(
+        "FOAM220",
+        "Ok(Lines.Select(line => Reserve(line))).Then(_ => Reserve(0))",
+        "global::Foam.Flow.ForEach(Lines, line => Reserve(line)).Then(_ => Reserve(0))")]
+    [InlineData(
+        "FOAM220",
+        "Reserve(0).Map(_ => Lines.Select(line => Reserve(line))).Then(_ => Reserve(0))",
+        "Reserve(0).Then(_ => global::Foam.Flow.ForEach(Lines, line => Reserve(line))).Then(_ => Reserve(0))")]
+    [InlineData(
+        "FOAM221",
+        "Lines.ForEach(line => Reserve(line))",
+        "global::Foam.Flow.ForEach(Lines, line => Reserve(line))")]
+    [InlineData(
+        "FOAM221",
+        "Read().Then(lines => lines.ForEach(line => Reserve(line)))",
+        "Read().Then(lines => global::Foam.Flow.ForEach(lines, line => Reserve(line)))")]
+    public async Task RegisterCodeFixes_Should_ComposePerItemSteps(string id, string plan, string fixedPlan)
+    {
+        var value = id == "FOAM220" ? "int" : "ImmutableArray<int>";
+        var actual = await ApplyAsync(ForEachComposition(value, plan), id);
+
+        Assert.Equal(ForEachComposition(value, fixedPlan), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Theory]
+    [InlineData("List<int>")]
+    [InlineData("ImmutableArray<int>")]
+    public async Task RegisterCodeFixes_Should_RewriteTheDeclaredResult_When_SelectIsTheComposition(string collection)
+    {
+        var source = ForEachComposition("IEnumerable<Reserve>", "Ok(Lines.Select(line => Reserve(line)))")
+            .Replace("Change(List<int> Lines)", $"Change({collection} Lines)", StringComparison.Ordinal);
+
+        var actual = await ApplyAsync(source, "FOAM220");
+
+        Assert.Equal(
+            ForEachComposition(
+                    "global::System.Collections.Immutable.ImmutableArray<int>",
+                    "global::Foam.Flow.ForEach(Lines, line => Reserve(line))")
+                .Replace("Change(List<int> Lines)", $"Change({collection} Lines)", StringComparison.Ordinal),
+            actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Theory]
+    [InlineData("int", "Ok(Lines.Select(line => Reserve(line)).Count())")]
+    [InlineData("int", "Ok(Lines.Select((line, index) => Reserve(line + index))).Then(_ => Reserve(0))")]
+    [InlineData("int", "Ok(Lines.Select(line => { return Reserve(line); })).Then(_ => Reserve(0))")]
+    [InlineData("int", "Ok(Lines.Select(line => Make(line))).Then(_ => Reserve(0))")]
+    [InlineData(
+        "IEnumerable<IStep<IEnumerable<Reserve>>>",
+        "Ok(Lines.Select(line => Ok(Lines.Select(item => Reserve(item)))))")]
+    public async Task RegisterCodeFixes_Should_LeaveSelectDataAlone_When_TheEditCannotComposeIt(
+        string value,
+        string plan)
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, ForEachComposition(value, plan));
+        var diagnostics = await GetDiagnosticsAsync(document, "FOAM220");
+
+        Assert.NotEmpty(diagnostics);
+        foreach (var diagnostic in diagnostics)
+        {
+            Assert.Empty(await GetFixesAsync(document, diagnostic));
+        }
+    }
+
+    private static void AssertNoCompilerErrors(string source)
+    {
+        var tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.CSharp15));
+        var compilation = CSharpCompilation.Create(
+            "Sample",
+            [tree],
+            s_references.Value,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        Assert.Empty(
+            compilation
+                .GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    private static string ForEachComposition(string value, string plan)
+        => $$"""
+            using System.Collections.Generic;
+            using System.Collections.Immutable;
+            using System.Linq;
+            using Foam;
+            using static Foam.Flow;
+            using static Stock.Steps;
+            namespace Stock;
+
+            [Step] public readonly partial record struct Reserve(int Line)
+            {
+                private int Execute() => Line;
+            }
+            [Step] public sealed partial record Read
+            {
+                private List<int> Execute() => [1, 2];
+            }
+            [Step] public sealed partial record Change(List<int> Lines)
+            {
+                private static IStep<int> Make(int line) => Reserve(line);
+                private IStep<{{value}}> Execute() => {{plan}};
+            }
+            """;
+
+    private static string Leaf(string input, string result)
+        => $$"""
+            using System.Collections.Generic;
+            using Foam;
+            using Lib = Foam;
+            namespace App;
+            public sealed class Proof;
+            public sealed class Other;
+            [Step] public partial record Check({{input}}) { {{result}} private int Execute() => Value; }
+            """;
+
+    private static Document AddDocument(AdhocWorkspace workspace, string source)
+    {
+        var analyzer = new AnalyzerFileReference(
+            Path.Combine(AppContext.BaseDirectory, "Foam.Analyzers.dll"),
+            new TestAnalyzerLoader());
+        return workspace
+            .AddProject("Sample", LanguageNames.CSharp)
+            .WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
+            .WithParseOptions(new CSharpParseOptions(LanguageVersion.CSharp15))
+            .WithMetadataReferences(s_references.Value)
+            .AddAnalyzerReference(analyzer)
+            .AddDocument("Source1.cs", SourceText.From(source), filePath: "Source1.cs");
+    }
+
+    private static async Task<ImmutableArray<Diagnostic>> GetDiagnosticsAsync(Document document, string id)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var tree = (await document.GetSyntaxTreeAsync(cancellationToken))!;
+        var source = (await tree.GetTextAsync(cancellationToken)).ToString();
+        // FoamCompilation creates its own trees. BatchFixer looks up documents by tree identity.
+        return FoamCompilation.Verify(source).Diagnostics.Where(diagnostic => diagnostic.Id == id)
+            .Select(diagnostic => Diagnostic.Create(diagnostic.Id, diagnostic.Descriptor.Category,
+                diagnostic.GetMessage(), diagnostic.Severity, diagnostic.DefaultSeverity,
+                diagnostic.Descriptor.IsEnabledByDefault, diagnostic.WarningLevel,
+                location: tree.GetLocation(diagnostic.Location.SourceSpan), properties: diagnostic.Properties))
+            .ToImmutableArray();
+    }
+
+    private static CodeFixProvider Provider(string id)
+        => id == "FOAM210" ? new StaticImportCodeFixProvider() : new StepCodeFixProvider();
+
+    private static async Task<List<CodeAction>> GetFixesAsync(Document document, Diagnostic diagnostic)
+    {
+        var actions = new List<CodeAction>();
+        var context = new CodeFixContext(document, diagnostic, (action, _) => actions.Add(action),
+            TestContext.Current.CancellationToken);
+        await Provider(diagnostic.Id).RegisterCodeFixesAsync(context);
+        return actions;
+    }
+
+    private static async Task<string> ApplyAsync(string source, string id)
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+        var action = Assert.Single(await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, id))));
+        return await ApplyAsync(document, action);
+    }
+
+    private static async Task<string> ApplyAllAsync(string source, string id)
+    {
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+        var diagnostics = await GetDiagnosticsAsync(document, id);
+        Assert.Equal(2, diagnostics.Length);
+        var context = new FixAllContext(document, Provider(id), FixAllScope.Document, id, [id],
+            new DocumentDiagnostics(diagnostics), TestContext.Current.CancellationToken);
+        var action = await context.CodeFixProvider.GetFixAllProvider()!.GetFixAsync(context);
+        Assert.NotNull(action);
+        return await ApplyAsync(document, action);
+    }
+
+    private static async Task<string> ApplyAsync(Document document, CodeAction action)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var operations = await action.GetOperationsAsync(cancellationToken);
+        var changed = Assert.Single(operations.OfType<ApplyChangesOperation>()).ChangedSolution.GetDocument(document.Id)!;
+        return (await changed.GetTextAsync(cancellationToken)).ToString();
+    }
+
+    private sealed class TestAnalyzerLoader : IAnalyzerAssemblyLoader
+    {
+        public void AddDependencyLocation(string fullPath)
+        {
+        }
+
+        public Assembly LoadFromPath(string fullPath) => Assembly.LoadFrom(fullPath);
+    }
+
+    private sealed class DocumentDiagnostics(ImmutableArray<Diagnostic> diagnostics) : FixAllContext.DiagnosticProvider
+    {
+        public override Task<IEnumerable<Diagnostic>> GetAllDiagnosticsAsync(Project project, CancellationToken cancellationToken)
+            => Task.FromResult<IEnumerable<Diagnostic>>(diagnostics);
+
+        public override Task<IEnumerable<Diagnostic>> GetDocumentDiagnosticsAsync(Document document, CancellationToken cancellationToken)
+            => Task.FromResult<IEnumerable<Diagnostic>>(diagnostics);
+
+        public override Task<IEnumerable<Diagnostic>> GetProjectDiagnosticsAsync(Project project, CancellationToken cancellationToken)
+            => Task.FromResult<IEnumerable<Diagnostic>>([]);
+    }
+}

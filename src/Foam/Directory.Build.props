@@ -1,0 +1,31 @@
+<Project>
+  <!-- Foam is not released with the platform, so it has a version of its own. -->
+  <PropertyGroup>
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+  </PropertyGroup>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..\'))" />
+
+  <PropertyGroup>
+    <Product>Foam</Product>
+    <PackageTags>Steps Composition ChilliCream</PackageTags>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- Clears the inherited TargetFrameworks list so the projects are single-target. -->
+    <TargetFrameworks />
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- dotnet format runs generators but its design-time build only resolves their paths. -->
+  <Target Name="BuildFoamAnalyzerForDesignTime"
+          BeforeTargets="ResolveProjectReferences"
+          Condition="'$(DesignTimeBuild)' == 'true' and '$(BuildProjectReferences)' != 'true' and '$(BuildingInsideVisualStudio)' != 'true'">
+    <ItemGroup>
+      <_FoamAnalyzerReference Include="@(ProjectReference->WithMetadataValue('OutputItemType', 'Analyzer')->WithMetadataValue('Filename', 'Foam.Analyzers'))" />
+    </ItemGroup>
+    <MSBuild Projects="@(_FoamAnalyzerReference)"
+             Targets="Build"
+             Properties="Configuration=$(Configuration);Platform=$(Platform)"
+             RemoveProperties="DesignTimeBuild;BuildingProject;BuildProjectReferences;SkipCompilerExecution;ProvideCommandLineArgs;TargetFramework;RuntimeIdentifier;SelfContained"
+             Condition="'@(_FoamAnalyzerReference)' != ''" />
+  </Target>
+</Project>

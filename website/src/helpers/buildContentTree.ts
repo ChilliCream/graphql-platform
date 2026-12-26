@@ -6,9 +6,11 @@ export type TreeNode = {
   title: string;
   href: string | null;
   children: TreeNode[];
+  /** Whether the group starts open on pages outside of it. */
+  expanded?: boolean;
 };
 
-type MetaItem = { path: string; title: string };
+type MetaItem = { path: string; title: string; expanded?: boolean };
 type Meta = { title: string; items?: MetaItem[] };
 
 const META_FILE = "structure.yaml";
@@ -81,6 +83,7 @@ function walk(dirRel: string, urlPrefix: string): TreeNode[] {
         title: item.title,
         href: indexFile ? childUrl : null,
         children,
+        expanded: item.expanded,
       });
       continue;
     }

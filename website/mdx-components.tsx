@@ -26,8 +26,13 @@ import {
 } from "@/src/components/LanguageTabs";
 import { AgentPrompt } from "@/src/components/AgentPrompt";
 import { CodeComparison } from "@/src/components/CodeComparison";
+import { Do, DoDont, DoLabel, Dont, DontLabel } from "@/src/components/DoDont";
 import { FeatureStatus } from "@/src/components/FeatureStatus";
 import { MigrationGuideCard } from "@/src/components/MigrationGuideCard";
+import { FoamVisual } from "@/src/components/foam/FoamVisual";
+import { FoamWalkthrough } from "@/src/components/foam/FoamWalkthrough";
+import { PlanExplorer } from "@/src/components/foam/PlanExplorer";
+import { SyntaxPanel, SyntaxTabs } from "@/src/components/foam/SyntaxTabs";
 import { MochaVisual } from "@/src/components/MochaVisual";
 import { MochaTopologyVisualization } from "@/src/components/MochaTopologyVisualization";
 import { FusionMemoryPressureChart } from "@/src/components/FusionMemoryPressureChart";
@@ -97,8 +102,19 @@ const components: MDXComponents = {
   CodeStep,
   AgentPrompt,
   CodeComparison,
+  DoDont,
+  Do,
+  Dont,
+  DoLabel,
+  DontLabel,
   FeatureStatus,
   MigrationGuideCard,
+  FoamVisual,
+  FoamWalkthrough,
+  FoamPlan: PlanExplorer,
+  SyntaxTabs,
+  Linq: (props) => <SyntaxPanel {...props} syntax="linq" />,
+  Fluent: (props) => <SyntaxPanel {...props} syntax="fluent" />,
   MochaVisual,
   Tabs,
   Tab,
