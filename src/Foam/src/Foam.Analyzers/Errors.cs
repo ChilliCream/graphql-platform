@@ -316,6 +316,15 @@ internal static class Errors
         "Foam generates a field only for a method that returns a step record without type parameters.");
 
     /// <summary>
+    /// A Hot Chocolate resolver returns a step whose value or error generated code cannot use.
+    /// </summary>
+    public static readonly DiagnosticDescriptor ResolverTypeNotUsable = Warning(
+        "FOAM608",
+        "Resolver type that Foam cannot use",
+        "{0}",
+        "Generated code leaves out a value or an error of the step that it cannot name or whose use is reported.");
+
+    /// <summary>
     /// A leaf returns a result whose success or failure cannot be determined.
     /// </summary>
     public static readonly DiagnosticDescriptor UnclearLeafOutcome = Error(

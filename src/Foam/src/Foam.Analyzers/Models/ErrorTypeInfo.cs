@@ -244,7 +244,10 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
                 || type.BaseType?.ToDisplayString() == WellKnownTypes.GraphQLTypeAttribute)
         );
 
-    private static IPropertySymbol? FindMessage(ITypeSymbol type, Compilation compilation)
+    /// <summary>
+    /// Finds the property with the text for the caller, also when the compiler or an analyzer reports reading it.
+    /// </summary>
+    public static IPropertySymbol? FindMessage(ITypeSymbol type, Compilation compilation)
     {
         var exception = compilation.GetTypeByMetadataName("System.Exception");
         ISymbol? message = null;
@@ -282,7 +285,6 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             && !property.GetAttributes().Any(static attribute =>
                 attribute.AttributeClass?.ToDisplayString() == WellKnownTypes.GraphQLIgnoreAttribute
             )
-            && !property.IsUseReported(compilation)
                 ? property
                 : null;
     }
@@ -307,6 +309,10 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             }
         }
         var message = FindMessage(type, compilation);
+        if (message?.FindReportedUse(compilation) is not null)
+        {
+            message = null;
+        }
         var hasRequiredMessage = message is not null && IsRequiredMessage(message);
         return new(
             names.Format(type, runtime: true),

@@ -151,6 +151,7 @@ Foam reports these as warnings, and each one means that the code does not do wha
 | [FOAM313](../diagnostics/foam313.md) | `Retry` for an error that the step cannot have | Remove it, or put it on the step that has the error |
 | [FOAM409](../diagnostics/foam409.md) | `[Proves<...>]` on an input of a leaf that returns a `bool`, without `When` | `When = true` if the answer decides, see [conditions](conditions.md) |
 | [FOAM512](../diagnostics/foam512.md) | Steps that overlap and share one `[Scoped]` resource | One resource for each branch or item, or steps in sequence |
+| [FOAM608](../diagnostics/foam608.md) | A Hot Chocolate resolver whose step has a value or an error type that this project does not reference or cannot access | A reference to the assembly from the message, or a `public` type |
 
 To make the build fail on them, add the ids to `<WarningsAsErrors>` in the project file. An arm of a handler for an error that the step does not have is no warning: it is the C# error CS8121. Remove the arm.
 

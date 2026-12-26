@@ -16,33 +16,45 @@ internal static class ReportedUse
     /// Gets whether the name of the type is reported in the project.
     /// </summary>
     public static bool IsUseReported(this ITypeSymbol type, Compilation compilation)
-        => HasPart(type, part => IsMarked(part, compilation) || IsAssemblyMarked(part, compilation));
+        => type.FindReportedPart(compilation) is not null;
 
     /// <summary>
-    /// Gets whether the name of the type is a compiler error that a pragma cannot turn off.
+    /// Finds the first type in the name of the type that is reported in the project.
     /// </summary>
-    public static bool IsUseError(this ITypeSymbol type)
-        => HasPart(
-            type,
-            static part => part.GetAttributes().Any(static item =>
+    public static INamedTypeSymbol? FindReportedPart(this ITypeSymbol type, Compilation compilation)
+        => type.FindPart(part => FindTypeMark(part, compilation) is not null);
+
+    /// <summary>
+    /// Finds the first type in the name of the type that is a compiler error, which a pragma cannot turn off.
+    /// </summary>
+    public static INamedTypeSymbol? FindUseError(this ITypeSymbol type)
+        => type.FindPart(static part =>
+            part.GetAttributes().Any(static item =>
                 item.AttributeClass?.ToDisplayString() == Obsolete
                 && item.ConstructorArguments is { Length: 2 } arguments
                 && arguments[1].Value is true
             ));
 
     /// <summary>
-    /// Gets whether reading the property is reported in the project.
+    /// Gets how the type itself is marked, such as <c>obsolete</c>, or null when its use is not reported.
     /// </summary>
-    public static bool IsUseReported(this IPropertySymbol property, Compilation compilation)
+    public static string? FindTypeMark(INamedTypeSymbol type, Compilation compilation)
+        => FindMark(type, compilation) ?? FindAssemblyMark(type, compilation);
+
+    /// <summary>
+    /// Gets how the property is marked, such as <c>obsolete</c>, or null when reading it is not reported.
+    /// </summary>
+    public static string? FindReportedUse(this IPropertySymbol property, Compilation compilation)
     {
         // For an override, the compiler looks at the property that it replaces.
         for (var current = property; current is not null; current = current.OverriddenProperty)
         {
-            if (IsMarked(current, compilation)
-                || IsMarked(current.GetMethod, compilation)
-                || IsAssemblyMarked(current, compilation))
+            var mark = FindMark(current, compilation)
+                ?? FindMark(current.GetMethod, compilation)
+                ?? FindAssemblyMark(current, compilation);
+            if (mark is not null)
             {
-                return true;
+                return mark;
             }
 
             // The other attributes of a type do not count for a member that a derived type inherits.
@@ -50,31 +62,35 @@ internal static class ReportedUse
             {
                 if (IsMarked(type, RequiresPreviewFeatures, compilation))
                 {
-                    return true;
+                    return Describe(RequiresPreviewFeatures);
                 }
             }
         }
-        return false;
+        return null;
     }
 
-    private static bool HasPart(ITypeSymbol type, Func<INamedTypeSymbol, bool> predicate)
-        => type switch
+    private static string? FindAssemblyMark(ISymbol symbol, Compilation compilation)
+        => FindMark(symbol.ContainingAssembly, compilation) ?? FindMark(symbol.ContainingModule, compilation);
+
+    private static string? FindMark(ISymbol? symbol, Compilation compilation)
+    {
+        foreach (var attribute in new[] { Obsolete, Experimental, RequiresPreviewFeatures })
         {
-            IArrayTypeSymbol array => HasPart(array.ElementType, predicate),
-            INamedTypeSymbol named =>
-                predicate(named)
-                || named.ContainingType is { } containing && HasPart(containing, predicate)
-                || named.TypeArguments.Any(argument => HasPart(argument, predicate)),
-            _ => false
+            if (IsMarked(symbol, attribute, compilation))
+            {
+                return Describe(attribute);
+            }
+        }
+        return null;
+    }
+
+    private static string Describe(string attribute)
+        => attribute switch
+        {
+            Obsolete => "obsolete",
+            Experimental => "experimental",
+            _ => "a preview feature"
         };
-
-    private static bool IsAssemblyMarked(ISymbol symbol, Compilation compilation)
-        => IsMarked(symbol.ContainingAssembly, compilation) || IsMarked(symbol.ContainingModule, compilation);
-
-    private static bool IsMarked(ISymbol? symbol, Compilation compilation)
-        => IsMarked(symbol, Obsolete, compilation)
-        || IsMarked(symbol, Experimental, compilation)
-        || IsMarked(symbol, RequiresPreviewFeatures, compilation);
 
     // Nothing is reported in a project whose own assembly has the attribute.
     private static bool IsMarked(ISymbol? symbol, string attribute, Compilation compilation)

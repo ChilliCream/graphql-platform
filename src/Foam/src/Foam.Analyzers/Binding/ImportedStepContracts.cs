@@ -58,6 +58,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
     public bool CanNameType(ITypeSymbol type) => CanNameType(type, NameKind.Type);
 
+    public bool CanNameErrorType(ITypeSymbol type) => CanNameType(type, NameKind.Error);
+
     public bool CanNameErrorType(ITypeSymbol type, INamedTypeSymbol owner) => CanNameType(type, NameKind.Error, owner);
 
     private bool CanNameType(ITypeSymbol type, NameKind kind, INamedTypeSymbol? within = null)
@@ -1240,21 +1242,13 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     /// </summary>
     public EquatableArray<ErrorTypeInfo> ReadErrorTypes(AttributeData contract)
     {
-        var errors = contract.ConstructorArguments.FirstOrDefault();
-        if (errors.Kind != TypedConstantKind.Array || errors.IsNull)
-        {
-            return default;
-        }
-
         var bounds = contract
             .NamedArguments.FirstOrDefault(static argument => argument.Key == "RuntimeTagBounds")
             .Value;
         var boundEntries = bounds.Kind == TypedConstantKind.Array && !bounds.IsNull ? bounds.Values : [];
         return new(
-            errors
-                .Values.Select(static item => item.Value)
-                .OfType<ITypeSymbol>()
-                .Where(item => CanNameType(item, NameKind.Error))
+            ReadDeclaredErrors(contract)
+                .Where(CanNameErrorType)
                 .Select(item =>
                 {
                     var isBound = boundEntries.Any(bound =>
@@ -1265,6 +1259,14 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                     return isBound ? error with { IsRuntimeTagBound = true } : error;
                 }));
     }
+
+    /// <summary>
+    /// Reads all errors that a <c>[StepContract]</c> attribute declares.
+    /// </summary>
+    public static IEnumerable<ITypeSymbol> ReadDeclaredErrors(AttributeData contract)
+        => contract.ConstructorArguments.FirstOrDefault() is { Kind: TypedConstantKind.Array, IsNull: false } errors
+            ? errors.Values.Select(static item => item.Value).OfType<ITypeSymbol>()
+            : [];
 
     private EquatableArray<string> RuntimeTypes(TypedConstant value)
         => value.Kind != TypedConstantKind.Array || value.IsNull

@@ -45,8 +45,7 @@ internal static class HotChocolateResolverInspector
                 && GetKind(method, types) == kind
                 && !(eventStreams ??= FindEventStreams(methods, kind, types)).Contains(method.Name)
                 && !IsReplacedNodeResolver(method, methods, kind, types)
-                && (kind is HotChocolateResolverKind.QueryType or HotChocolateResolverKind.QueryMethod
-                    || CanNameValue(step, symbols, compilation)))
+                && CanNameValue(step, symbols, compilation))
             {
                 resolvers.Add(CreateResolver(compilation, method, step, kind, symbols, types));
             }
@@ -300,11 +299,17 @@ internal static class HotChocolateResolverInspector
             ? null
             : step.AllInterfaces.FirstOrDefault(item => item.IsDefinition(symbols.Step))?.TypeArguments[0];
 
-    // The resolver compiles without the name of the value, so a name that does not compile would break the project.
-    private static bool CanNameValue(INamedTypeSymbol step, KnownTypeSymbols symbols, Compilation compilation)
+    /// <summary>
+    /// Gets whether generated code can name the value of the step. The resolver compiles without that name, so Foam does
+    /// not complete the field when the name does not compile.
+    /// </summary>
+    public static bool CanNameValue(INamedTypeSymbol step, KnownTypeSymbols symbols, Compilation compilation)
         => FindImportedValue(step, symbols, compilation) is { } value
-            ? ImportedStepContracts.For(compilation).CanNameType(value) && !value.IsUseError()
-            : !step.GetMembers("Execute").OfType<IMethodSymbol>().Any(static method => method.ReturnType.IsUseError());
+            ? ImportedStepContracts.For(compilation).CanNameType(value) && value.FindUseError() is null
+            : step
+                .GetMembers("Execute")
+                .OfType<IMethodSymbol>()
+                .All(static method => method.ReturnType.FindUseError() is null);
 
     private static EquatableArray<ErrorTypeInfo> ReadImportedErrors(
         INamedTypeSymbol step,

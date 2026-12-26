@@ -418,6 +418,23 @@ internal static class SymbolExtensions
         || type is IArrayTypeSymbol array && HasTypePart(array.ElementType, matches)
         || type is INamedTypeSymbol named && named.TypeArguments.Any(item => HasTypePart(item, matches));
 
+    /// <summary>
+    /// Finds the first matching type among those in the name of the type: the type of the array elements, the type
+    /// itself, its containing types and its type arguments.
+    /// </summary>
+    public static INamedTypeSymbol? FindPart(this ITypeSymbol type, Func<INamedTypeSymbol, bool> matches)
+        => type switch
+        {
+            IArrayTypeSymbol array => array.ElementType.FindPart(matches),
+            INamedTypeSymbol named when matches(named) => named,
+            INamedTypeSymbol named =>
+                named.ContainingType?.FindPart(matches)
+                ?? named
+                    .TypeArguments.Select(argument => argument.FindPart(matches))
+                    .FirstOrDefault(static part => part is not null),
+            _ => null
+        };
+
     public static string? FailureType(
         SemanticModel model,
         InvocationExpressionSyntax call,

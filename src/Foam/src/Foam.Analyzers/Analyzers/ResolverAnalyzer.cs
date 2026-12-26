@@ -16,7 +16,7 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-    [Errors.ResolverWithoutValue, Errors.ResolverHidesStep];
+    [Errors.ResolverWithoutValue, Errors.ResolverHidesStep, Errors.ResolverTypeNotUsable];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -82,6 +82,13 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
             && Explain(builder, context, type, step, expression, symbols))
         {
             context.ReportDiagnostic(builder.BuildDiagnostic());
+            return;
+        }
+
+        if (member is IMethodSymbol resolver
+            && HotChocolateResolverInspector.FindStep(resolver, symbols) is { Arity: 0 } runnable)
+        {
+            ResolverTypeCheck.Analyze(context, resolver, runnable, returned.GetLocation(), symbols);
         }
 
         static (TypeSyntax, ExpressionSyntax?) ReadMethod(MethodDeclarationSyntax method)

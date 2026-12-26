@@ -17,8 +17,10 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
 
     private const string Describer = "global::System.Func<global::Foam.Failure, (string Code, string Message)?>";
 
-    // The message of a failure whose type says nothing that the client may read.
-    private const string FixedFailureMessage = "The step failed.";
+    /// <summary>
+    /// The message of a failure whose type says nothing that the client may read.
+    /// </summary>
+    public const string FixedFailureMessage = "The step failed.";
 
     private HotChocolateMutationWriter Mutations => field ??= new(Writer, fields);
 
@@ -154,12 +156,17 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.DecreaseIndent();
     }
 
+    /// <summary>
+    /// Gets the text for the client when the error has no message that generated code can read.
+    /// </summary>
+    public static string GetDefaultMessage(ErrorTypeInfo error)
+        => error.HasDescriptiveName
+            ? DefaultErrorMessage.FromTypeName(error.ShortName, error.IsInterface)
+            : FixedFailureMessage;
+
     private static string GetMessage(ErrorTypeInfo error, string value)
     {
-        var text = Literal(
-            error.HasDescriptiveName
-                ? DefaultErrorMessage.FromTypeName(error.ShortName, error.IsInterface)
-                : FixedFailureMessage);
+        var text = Literal(GetDefaultMessage(error));
         return error.HasMessage
             ? "global::Foam.Generated.StepField.GetMessage"
                 + $"<{error.Name}>({value}, static error => error.Message, {text})"
