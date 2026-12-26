@@ -179,18 +179,18 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query Op_4a301111_4($__fusion_4_id: String!) {
-              customerById(id: $__fusion_4_id) {
+            query Op_4a301111_5($__fusion_5_id: String!) {
+              customerById(id: $__fusion_5_id) {
                 discount
               }
             }
           variables: |
             [
               {
-                "__fusion_4_id": "c1"
+                "__fusion_5_id": "c1"
               },
               {
-                "__fusion_4_id": "c3"
+                "__fusion_5_id": "c3"
               }
             ]
         response:
@@ -227,7 +227,7 @@ sourceSchemas:
         id: String!
       }
 operationPlan:
-  id: 037ba0beb9de38548ab854da70744c80e92cae5deb82668d69b8a6184003897c
+  id: cc2be59c7cb7413b531ba7bee823efcc64bda11266a2cb4ac28b4c44b19d30a7
   operation:
     - document: |
         query($include: Boolean!) {
@@ -364,7 +364,7 @@ operationPlan:
       dependencies:
         - id: 1
     - id: 4
-      type: OperationBatch
+      type: Operation
       schema: prices
       operation:
         name: Op_4a301111_4
@@ -382,12 +382,42 @@ operationPlan:
       resultSelectionSet: >-
         { discount }
       source: $.customerById
-      targets:
-        - $.orders.holder<Customer>
-        - $.orders.holder<Customer>
+      target: $.orders.holder<Customer>
       batchingGroupId: 6
       requirements:
         - name: __fusion_4_id
+          type: String!
+          path: $.orders.holder<Customer>
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $include
+          passingValue: true
+      dependencies:
+        - id: 1
+    - id: 5
+      type: Operation
+      schema: prices
+      operation:
+        name: Op_4a301111_5
+        kind: Query
+        document: |
+          query Op_4a301111_5($__fusion_5_id: String!) {
+            customerById(id: $__fusion_5_id) {
+              discount
+            }
+          }
+        hash: 53331c465774b39964014ab39d4faa7e56e8eae1ad12a2508b6dae167f6d65d3
+        shortHash: 53331c46
+        xxHash: 18317909028270672473
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      target: $.orders.holder<Customer>
+      batchingGroupId: 6
+      requirements:
+        - name: __fusion_5_id
           type: String!
           path: $.orders.holder<Customer>
           selectionMap: >-

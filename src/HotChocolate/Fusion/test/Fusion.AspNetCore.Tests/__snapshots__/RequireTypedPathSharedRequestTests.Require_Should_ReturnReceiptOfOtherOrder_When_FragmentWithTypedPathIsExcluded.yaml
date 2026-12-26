@@ -167,6 +167,28 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
+            query Op_ceb9e935_3($__fusion_3_id: String!) {
+              customerById(id: $__fusion_3_id) {
+                discount
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "c1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 10
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
             query Op_ceb9e935_2($__fusion_1_id: String!, $__fusion_2_discount: Int!) {
               orderById(id: $__fusion_1_id) {
                 receipt(discount: $__fusion_2_discount) {
@@ -191,28 +213,6 @@ sourceSchemas:
                   }
                 }
               }
-      - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
-          document: |
-            query Op_ceb9e935_3($__fusion_3_id: String!) {
-              customerById(id: $__fusion_3_id) {
-                discount
-              }
-            }
-          variables: |
-            {
-              "__fusion_3_id": "c1"
-            }
-        response:
-          results:
-            - |
-              {
-                "data": {
-                  "customerById": {
-                    "discount": 10
-                  }
-                }
-              }
   - name: tariffs
     schema: |
       schema {
@@ -228,7 +228,7 @@ sourceSchemas:
         id: String!
       }
 operationPlan:
-  id: 0fbbb962a4cd4102072445e193ee1e0054dc3730a9296923a7cf1c382baf7897
+  id: 46a541eb7e296c976a986db4eb740c8f73aaf706a4c024ea0503d2a7d9ad9c78
   operation:
     - document: |
         query($include: Boolean!) {
@@ -314,6 +314,69 @@ operationPlan:
         { firstOrder other }
       forwardedVariables:
         - include
+    - id: 3
+      type: Operation
+      schema: prices
+      operation:
+        name: Op_ceb9e935_3
+        kind: Query
+        document: |
+          query Op_ceb9e935_3($__fusion_3_id: String!) {
+            customerById(id: $__fusion_3_id) {
+              discount
+            }
+          }
+        hash: f618b52d3bcadd6dc3d1c59490927108a57bf204b118bdd5d964cb9fe522569a
+        shortHash: f618b52d
+        xxHash: 3402078104450029304
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      target: $.other.holder<Customer>
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.other.holder<Customer>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 5
+      type: OperationBatch
+      schema: prices
+      operation:
+        name: Op_ceb9e935_5
+        kind: Query
+        document: |
+          query Op_ceb9e935_5($__fusion_6_id: String!) {
+            customerById(id: $__fusion_6_id) {
+              discount
+            }
+          }
+        hash: 795e37d1cac91108dcc6e68d2a16b10458730df21abad6cb6710f89409bd1f16
+        shortHash: 795e37d1
+        xxHash: 6015803836305574638
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      targets:
+        - $.firstOrder.holder<Customer>
+        - $.firstOrder.customer
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_6_id
+          type: String!
+          path: $.firstOrder.holder<Customer>
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $include
+          passingValue: true
+      dependencies:
+        - id: 1
     - id: 2
       type: Operation
       schema: prices
@@ -336,7 +399,7 @@ operationPlan:
         { receipt }
       source: $.orderById
       target: $.other
-      batchingGroupId: 8
+      batchingGroupId: 9
       requirements:
         - name: __fusion_1_id
           type: String!
@@ -373,7 +436,7 @@ operationPlan:
         { receipt }
       source: $.orderById
       target: $.firstOrder
-      batchingGroupId: 8
+      batchingGroupId: 9
       requirements:
         - name: __fusion_4_id
           type: String!
@@ -390,7 +453,7 @@ operationPlan:
           passingValue: true
       dependencies:
         - id: 1
-        - id: 3
+        - id: 5
     - id: 6
       type: Operation
       schema: prices
@@ -411,7 +474,7 @@ operationPlan:
         { price }
       source: $.orderById
       target: $.firstOrder
-      batchingGroupId: 8
+      batchingGroupId: 9
       requirements:
         - name: __fusion_7_discount
           type: Int!
@@ -428,36 +491,4 @@ operationPlan:
           passingValue: true
       dependencies:
         - id: 1
-        - id: 3
-    - id: 3
-      type: OperationBatch
-      schema: prices
-      operation:
-        name: Op_ceb9e935_3
-        kind: Query
-        document: |
-          query Op_ceb9e935_3($__fusion_3_id: String!) {
-            customerById(id: $__fusion_3_id) {
-              discount
-            }
-          }
-        hash: f618b52d3bcadd6dc3d1c59490927108a57bf204b118bdd5d964cb9fe522569a
-        shortHash: f618b52d
-        xxHash: 3402078104450029304
-      lookupTypeName: Customer
-      resultSelectionSet: >-
-        { discount }
-      source: $.customerById
-      targets:
-        - $.other.holder<Customer>
-        - $.firstOrder.holder<Customer>
-        - $.firstOrder.customer
-      batchingGroupId: 9
-      requirements:
-        - name: __fusion_3_id
-          type: String!
-          path: $.other.holder<Customer>
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
+        - id: 5

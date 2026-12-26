@@ -1,4 +1,4 @@
-id: 3877274124f28eef485172fc5e5aec5a68b6c95d874ac13ddc905bc1fdbebaf8
+id: 7ccedbc0a5e204b190aa5e9befc33e94d941f9ca0d410652278cc0a02920577f
 operation:
   - document: |
       query($a: Boolean!) {
@@ -90,7 +90,7 @@ nodes:
       - id: 1
       - id: 5
   - id: 3
-    type: OperationBatch
+    type: Operation
     schema: a
     operation:
       name: Op_123456789101112_3
@@ -108,9 +108,7 @@ nodes:
     resultSelectionSet: >-
       { badge }
     source: $.customerById
-    targets:
-      - $.orders.customer
-      - $.orders.customer
+    target: $.orders.customer
     batchingGroupId: 5
     requirements:
       - name: __fusion_2_id
@@ -119,6 +117,43 @@ nodes:
         selectionMap: >-
           id
       - name: __fusion_3_bossId
+        type: ID
+        path: $.orders.customer
+        selectionMap: >-
+          boss<Customer>.id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+  - id: 4
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_4_id: ID!, $__fusion_5_bossId: ID) {
+          customerById(id: $__fusion_4_id) {
+            badge(bossId: $__fusion_5_bossId)
+          }
+        }
+      hash: da1012839cb28a33c45373a54d4896eba17aeff1eadaba6e7a2b5d0939e89b51
+      shortHash: da101283
+      xxHash: 7847378908520688647
+    lookupTypeName: Customer
+    resultSelectionSet: >-
+      { badge }
+    source: $.customerById
+    target: $.orders.customer
+    batchingGroupId: 5
+    requirements:
+      - name: __fusion_4_id
+        type: ID!
+        path: $.orders.customer
+        selectionMap: >-
+          id
+      - name: __fusion_5_bossId
         type: ID
         path: $.orders.customer
         selectionMap: >-

@@ -1,4 +1,4 @@
-id: 121b127d00d809449a7c562f14f800e93757b60c9b826133c80f417c8627646b
+id: 723f35fd0ebd851e3dc6f835201aa370866e020029252d9dd4c1bfb6b47ec559
 operation:
   - document: |
       query($include: Boolean!) {
@@ -163,5 +163,8 @@ nodes:
         path: $.orders.holder<Customer>
         selectionMap: >-
           id
+    conditions:
+      - variable: $include
+        passingValue: true
     dependencies:
       - id: 1

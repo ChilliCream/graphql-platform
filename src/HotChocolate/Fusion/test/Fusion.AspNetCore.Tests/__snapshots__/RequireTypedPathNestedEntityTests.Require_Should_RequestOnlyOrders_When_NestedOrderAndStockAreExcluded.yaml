@@ -161,7 +161,7 @@ sourceSchemas:
         stock: String
       }
 operationPlan:
-  id: 68973fa224618815cbd59c06b42bce2d5f5c30a24ca898e306741505b04acfaa
+  id: 414036cd7d685a835229e3e1d2152761a5bc29575f987a12a430c21b2a710054
   operation:
     - document: |
         query($include: Boolean!) {
@@ -315,6 +315,9 @@ operationPlan:
           path: $.firstOrder.holder<Customer>
           selectionMap: >-
             id
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 1
     - id: 5

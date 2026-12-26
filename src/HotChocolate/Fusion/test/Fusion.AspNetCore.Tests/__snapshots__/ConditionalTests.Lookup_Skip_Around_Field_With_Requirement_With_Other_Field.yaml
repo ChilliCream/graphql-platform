@@ -87,7 +87,7 @@ sourceSchemas:
         price: Int!
       }
 operationPlan:
-  id: 8e17b8feda9c0c67a9433ea5f6cc8582628e4fbed0dca8b0679b31260fca24e9
+  id: 0488f16efeb34a283c6d7828245288ff4f3f0d3f8026192e4089a96555774cb7
   operation:
     - document: |
         query testQuery($skip: Boolean!) {
@@ -191,6 +191,9 @@ operationPlan:
           path: $.productBySlug
           selectionMap: >-
             id
+      conditions:
+        - variable: $skip
+          passingValue: false
       dependencies:
         - id: 1
         - id: 4
@@ -220,5 +223,8 @@ operationPlan:
           path: $.productBySlug
           selectionMap: >-
             id
+      conditions:
+        - variable: $skip
+          passingValue: false
       dependencies:
         - id: 1

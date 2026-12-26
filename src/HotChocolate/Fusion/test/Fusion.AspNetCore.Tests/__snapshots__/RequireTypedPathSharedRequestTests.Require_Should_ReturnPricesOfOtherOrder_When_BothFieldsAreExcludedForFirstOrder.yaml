@@ -166,6 +166,28 @@ sourceSchemas:
     interactions:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_2782ef64_3($__fusion_3_id: String!) {
+              customerById(id: $__fusion_3_id) {
+                discount
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "c1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 10
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           kind: OperationBatch
           items:
             - document: |
@@ -209,28 +231,6 @@ sourceSchemas:
                   }
                 }
               }
-      - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
-          document: |
-            query Op_2782ef64_3($__fusion_3_id: String!) {
-              customerById(id: $__fusion_3_id) {
-                discount
-              }
-            }
-          variables: |
-            {
-              "__fusion_3_id": "c1"
-            }
-        response:
-          results:
-            - |
-              {
-                "data": {
-                  "customerById": {
-                    "discount": 10
-                  }
-                }
-              }
   - name: tariffs
     schema: |
       schema {
@@ -246,7 +246,7 @@ sourceSchemas:
         id: String!
       }
 operationPlan:
-  id: da8de99068b7fadcf741b2e55cbc16e2a8411c112cf868300cd4984bc9d2bb1b
+  id: ffee59c22f7c1437b78292a892302488a70997e6c42ab31c7d09e5c04b796459
   operation:
     - document: |
         query($include: Boolean!) {
@@ -336,6 +336,71 @@ operationPlan:
         { firstOrder other }
       forwardedVariables:
         - include
+    - id: 3
+      type: OperationBatch
+      schema: prices
+      operation:
+        name: Op_2782ef64_3
+        kind: Query
+        document: |
+          query Op_2782ef64_3($__fusion_3_id: String!) {
+            customerById(id: $__fusion_3_id) {
+              discount
+            }
+          }
+        hash: a77e3447f352bcfff7fef418a0a99ee7b774fe843ae8c08814dbdaf8fdf80383
+        shortHash: a77e3447
+        xxHash: 1544835881017238712
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      targets:
+        - $.other.holder<Customer>
+        - $.other.customer
+      batchingGroupId: 10
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.other.holder<Customer>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 7
+      type: OperationBatch
+      schema: prices
+      operation:
+        name: Op_2782ef64_7
+        kind: Query
+        document: |
+          query Op_2782ef64_7($__fusion_9_id: String!) {
+            customerById(id: $__fusion_9_id) {
+              discount
+            }
+          }
+        hash: c64f81665c68fa885a65f22980e6612738d372449dd5f68033ca32c9aff526b0
+        shortHash: c64f8166
+        xxHash: 13772570094594852687
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      targets:
+        - $.firstOrder.holder<Customer>
+        - $.firstOrder.customer
+      batchingGroupId: 10
+      requirements:
+        - name: __fusion_9_id
+          type: String!
+          path: $.firstOrder.holder<Customer>
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $include
+          passingValue: true
+      dependencies:
+        - id: 1
     - id: 2
       type: Operation
       schema: prices
@@ -356,7 +421,7 @@ operationPlan:
         { holderPrice }
       source: $.orderById
       target: $.other
-      batchingGroupId: 10
+      batchingGroupId: 11
       requirements:
         - name: __fusion_1_id
           type: String!
@@ -391,7 +456,7 @@ operationPlan:
         { price }
       source: $.orderById
       target: $.other
-      batchingGroupId: 10
+      batchingGroupId: 11
       requirements:
         - name: __fusion_4_discount
           type: Int!
@@ -426,7 +491,7 @@ operationPlan:
         { holderPrice }
       source: $.orderById
       target: $.firstOrder
-      batchingGroupId: 10
+      batchingGroupId: 11
       requirements:
         - name: __fusion_7_id
           type: String!
@@ -443,7 +508,7 @@ operationPlan:
           passingValue: true
       dependencies:
         - id: 1
-        - id: 3
+        - id: 7
     - id: 8
       type: Operation
       schema: prices
@@ -464,7 +529,7 @@ operationPlan:
         { price }
       source: $.orderById
       target: $.firstOrder
-      batchingGroupId: 10
+      batchingGroupId: 11
       requirements:
         - name: __fusion_10_discount
           type: Int!
@@ -481,37 +546,4 @@ operationPlan:
           passingValue: true
       dependencies:
         - id: 1
-        - id: 3
-    - id: 3
-      type: OperationBatch
-      schema: prices
-      operation:
-        name: Op_2782ef64_3
-        kind: Query
-        document: |
-          query Op_2782ef64_3($__fusion_3_id: String!) {
-            customerById(id: $__fusion_3_id) {
-              discount
-            }
-          }
-        hash: a77e3447f352bcfff7fef418a0a99ee7b774fe843ae8c08814dbdaf8fdf80383
-        shortHash: a77e3447
-        xxHash: 1544835881017238712
-      lookupTypeName: Customer
-      resultSelectionSet: >-
-        { discount }
-      source: $.customerById
-      targets:
-        - $.other.holder<Customer>
-        - $.other.customer
-        - $.firstOrder.holder<Customer>
-        - $.firstOrder.customer
-      batchingGroupId: 11
-      requirements:
-        - name: __fusion_3_id
-          type: String!
-          path: $.other.holder<Customer>
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
+        - id: 7

@@ -210,6 +210,47 @@ public sealed class RequireInSharedRootFieldTests : FusionTestBase
         Assert.Equal(2, orderList.Calls);
     }
 
+    [Theory]
+    [InlineData(true, "OrderKept")]
+    [InlineData(false, "OrderChanged")]
+    public async Task Require_Should_ReturnPricesOfOtherOrder_When_FragmentWithTheSameFieldsIsExcluded(
+        bool keepsOrder,
+        string postFix)
+    {
+        // arrange
+        var orderList = new Shop.OrderList { KeepsOrder = keepsOrder };
+        using var gateway = await CreateGatewayAsync(orderList);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $a) {
+                  price
+                  taxedPrice
+                }
+              }
+              other: firstOrder {
+                id
+                taxedPrice
+                price
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: postFix);
+        Assert.Equal(2, orderList.Calls);
+    }
+
     [Fact]
     public async Task Require_Should_ReturnPricesOfBothOrders_When_FragmentWithTheSameFieldsIsIncluded()
     {
@@ -385,7 +426,7 @@ public sealed class RequireInSharedRootFieldTests : FusionTestBase
     }
 
     // Order oN belongs to customer cN, and company m2 holds order o2.
-    // Every call returns o1, o2 and o3 in another order.
+    // Every call returns o1, o2 and o3 in another order, unless the list keeps its order.
     public static class Shop
     {
         public sealed class Query
@@ -401,9 +442,12 @@ public sealed class RequireInSharedRootFieldTests : FusionTestBase
 
             public int Calls => _calls;
 
+            public bool KeepsOrder { get; init; }
+
             public List<Order> GetNext()
                 => (Interlocked.Increment(ref _calls) % 3) switch
                 {
+                    _ when KeepsOrder => [new("o1"), new("o2"), new("o3")],
                     1 => [new("o1"), new("o2"), new("o3")],
                     2 => [new("o2"), new("o3"), new("o1")],
                     _ => [new("o3"), new("o1"), new("o2")]

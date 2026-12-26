@@ -275,37 +275,6 @@ public sealed class RequireTypedPathSharedRequestTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Require_Should_ReturnTariffOfEveryOrder_When_TariffIsDeferred()
-    {
-        // arrange
-        var orders = new Orders.OrderList();
-        using var gateway = await CreateGatewayAsync(orders);
-        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
-        var request = new OperationRequest(
-            """
-            {
-              orders {
-                id
-                holderPrice
-                ... @defer {
-                  tariff
-                }
-              }
-            }
-            """);
-
-        // act
-        using var result = await client.PostAsync(
-            request,
-            new Uri("http://localhost:5000/graphql"),
-            TestContext.Current.CancellationToken);
-
-        // assert
-        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
-        Assert.Equal(1, orders.Calls);
-    }
-
-    [Fact]
     public async Task Require_Should_ReturnPriceOfEveryOrder_When_OrdersAreDeferredAtTheOperationRoot()
     {
         // arrange

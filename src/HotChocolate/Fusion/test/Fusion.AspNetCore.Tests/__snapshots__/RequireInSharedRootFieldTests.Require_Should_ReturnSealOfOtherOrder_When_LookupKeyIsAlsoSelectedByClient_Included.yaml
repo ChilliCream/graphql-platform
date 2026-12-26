@@ -86,26 +86,20 @@ sourceSchemas:
                   }
                 }
               variables: |
-                [
-                  {
-                    "__fusion_2_id": "c2",
-                    "__fusion_3_bossId": "c2"
-                  },
-                  {
-                    "__fusion_2_id": "c1",
-                    "__fusion_3_bossId": "c1"
-                  }
-                ]
+                {
+                  "__fusion_2_id": "c2",
+                  "__fusion_3_bossId": "c2"
+                }
             - document: |
-                query Op_539b9988_7($__fusion_10_bossId: String, $__fusion_9_id: String!) {
-                  customerById(id: $__fusion_9_id) {
-                    badge(bossId: $__fusion_10_bossId)
+                query Op_539b9988_6($__fusion_7_id: String!, $__fusion_8_bossId: String) {
+                  customerById(id: $__fusion_7_id) {
+                    badge(bossId: $__fusion_8_bossId)
                   }
                 }
               variables: |
                 {
-                  "__fusion_10_bossId": "c1",
-                  "__fusion_9_id": "c1"
+                  "__fusion_7_id": "c1",
+                  "__fusion_8_bossId": "c1"
                 }
         response:
           contentType: application/jsonl; charset=utf-8
@@ -115,14 +109,6 @@ sourceSchemas:
                 "data": {
                   "customerById": {
                     "badge": "badge2"
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "customerById": {
-                    "badge": "badge1"
                   }
                 }
               }
@@ -312,7 +298,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 8d7b54a77b9c08c6ef6fb9bc2a25cce86ad2bc4189b9c54ca076ee7583c8e00e
+  id: 895aa6d111d5b83f07f541328075db4c07a3e02947aa348f333d4c18ee9003d1
   operation:
     - document: |
         query($a: Boolean!) {
@@ -432,7 +418,6 @@ operationPlan:
       targets:
         - $.other.customer
         - $.other.customer
-        - $.firstOrder.customer
       batchingGroupId: 8
       requirements:
         - name: __fusion_2_id
@@ -447,38 +432,40 @@ operationPlan:
             boss<Customer>.id
       dependencies:
         - id: 1
-    - id: 7
-      type: Operation
+    - id: 6
+      type: OperationBatch
       schema: a
       operation:
-        name: Op_539b9988_7
+        name: Op_539b9988_6
         kind: Query
         document: |
-          query Op_539b9988_7($__fusion_10_bossId: String, $__fusion_9_id: String!) {
-            customerById(id: $__fusion_9_id) {
-              badge(bossId: $__fusion_10_bossId)
+          query Op_539b9988_6($__fusion_7_id: String!, $__fusion_8_bossId: String) {
+            customerById(id: $__fusion_7_id) {
+              badge(bossId: $__fusion_8_bossId)
             }
           }
-        hash: b17cac0a6546669b427a76b5526b887501d12badb6736bf694e9364ed68a3e38
-        shortHash: b17cac0a
-        xxHash: 646581411584567921
+        hash: cc712310ae5502e7e839182e9120c9717075a190027f3f0f4878cc855229f9ac
+        shortHash: cc712310
+        xxHash: 8616110756471867398
       lookupTypeName: Customer
       resultSelectionSet: >-
         { badge }
       source: $.customerById
-      target: $.firstOrder.customer
+      targets:
+        - $.firstOrder.customer
+        - $.firstOrder.customer
       batchingGroupId: 8
       requirements:
-        - name: __fusion_10_bossId
-          type: String
-          path: $.firstOrder.customer
-          selectionMap: >-
-            boss<Customer>.id
-        - name: __fusion_9_id
+        - name: __fusion_7_id
           type: String!
           path: $.firstOrder.customer
           selectionMap: >-
             id
+        - name: __fusion_8_bossId
+          type: String
+          path: $.firstOrder.customer
+          selectionMap: >-
+            boss<Customer>.id
       conditions:
         - variable: $a
           passingValue: true
@@ -546,4 +533,4 @@ operationPlan:
           passingValue: true
       dependencies:
         - id: 1
-        - id: 3
+        - id: 6

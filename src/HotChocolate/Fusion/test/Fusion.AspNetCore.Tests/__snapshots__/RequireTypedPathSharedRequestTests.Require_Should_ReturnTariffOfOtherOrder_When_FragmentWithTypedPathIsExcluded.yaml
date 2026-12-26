@@ -262,7 +262,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: f8ce810847709b86fc194a1028a5bc11e16743fa5e2c7f256639f7e0c0652a7e
+  id: ac0de5607e44a84b4af9709734dabd56f107144c041f482c098adcc9d7d8f32b
   operation:
     - document: |
         query($include: Boolean!) {
@@ -370,7 +370,7 @@ operationPlan:
       dependencies:
         - id: 1
     - id: 4
-      type: OperationBatch
+      type: Operation
       schema: prices
       operation:
         name: Op_72f2bb01_4
@@ -388,9 +388,7 @@ operationPlan:
       resultSelectionSet: >-
         { discount }
       source: $.customerById
-      targets:
-        - $.other.holder<Customer>
-        - $.firstOrder.holder<Customer>
+      target: $.other.holder<Customer>
       batchingGroupId: 11
       requirements:
         - name: __fusion_4_id
@@ -425,6 +423,38 @@ operationPlan:
         - name: __fusion_10_id
           type: String!
           path: $.firstOrder
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $include
+          passingValue: true
+      dependencies:
+        - id: 1
+    - id: 10
+      type: Operation
+      schema: prices
+      operation:
+        name: Op_72f2bb01_10
+        kind: Query
+        document: |
+          query Op_72f2bb01_10($__fusion_13_id: String!) {
+            customerById(id: $__fusion_13_id) {
+              discount
+            }
+          }
+        hash: 801049fa3bfbf6d171c75e04b2748a416046515cf33850e8a2e49f242656796e
+        shortHash: 801049fa
+        xxHash: 5221856720369309637
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      target: $.firstOrder.holder<Customer>
+      batchingGroupId: 11
+      requirements:
+        - name: __fusion_13_id
+          type: String!
+          path: $.firstOrder.holder<Customer>
           selectionMap: >-
             id
       conditions:
@@ -504,7 +534,7 @@ operationPlan:
           passingValue: true
       dependencies:
         - id: 1
-        - id: 4
+        - id: 10
     - id: 5
       type: Operation
       schema: tariffs

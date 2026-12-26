@@ -157,6 +157,28 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
+            query Op_12891141_3($__fusion_3_id: String!) {
+              customerById(id: $__fusion_3_id) {
+                discount
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "c1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 10
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
             query Op_12891141_2($__fusion_1_id: String!, $__fusion_2_discount: Int!) {
               orderById(id: $__fusion_1_id) {
                 price(discount: $__fusion_2_discount)
@@ -177,28 +199,6 @@ sourceSchemas:
                   }
                 }
               }
-      - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
-          document: |
-            query Op_12891141_3($__fusion_3_id: String!) {
-              customerById(id: $__fusion_3_id) {
-                discount
-              }
-            }
-          variables: |
-            {
-              "__fusion_3_id": "c1"
-            }
-        response:
-          results:
-            - |
-              {
-                "data": {
-                  "customerById": {
-                    "discount": 10
-                  }
-                }
-              }
   - name: tariffs
     schema: |
       schema {
@@ -214,7 +214,7 @@ sourceSchemas:
         id: String!
       }
 operationPlan:
-  id: 68a75c5060ca6a8e41d333b53b5bcf47fc18a5ede40f5d7420e693888e1a5fb1
+  id: 45bd1fa55736ce70cbc6ce3253fdd3b82d80805d6e41fc9dfeaebd899bfd586b
   operation:
     - document: |
         query($include: Boolean!) {
@@ -290,6 +290,69 @@ operationPlan:
         { firstOrder other }
       forwardedVariables:
         - include
+    - id: 3
+      type: Operation
+      schema: prices
+      operation:
+        name: Op_12891141_3
+        kind: Query
+        document: |
+          query Op_12891141_3($__fusion_3_id: String!) {
+            customerById(id: $__fusion_3_id) {
+              discount
+            }
+          }
+        hash: 404e730e2923f519b8ebbec74b0e4f898b6f365aa4fa8d3661c1e3a3d9483ab1
+        shortHash: 404e730e
+        xxHash: 14017698653668134794
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      target: $.other.customer
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.other.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 5
+      type: OperationBatch
+      schema: prices
+      operation:
+        name: Op_12891141_5
+        kind: Query
+        document: |
+          query Op_12891141_5($__fusion_6_id: String!) {
+            customerById(id: $__fusion_6_id) {
+              discount
+            }
+          }
+        hash: 10c14bb27cb8666a1c7ff6ecec65d246d440df32726fdd651672ca0595e71195
+        shortHash: 10c14bb2
+        xxHash: 11210206485106009474
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      targets:
+        - $.firstOrder.customer
+        - $.firstOrder.holder<Customer>
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_6_id
+          type: String!
+          path: $.firstOrder.customer
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $include
+          passingValue: true
+      dependencies:
+        - id: 1
     - id: 2
       type: Operation
       schema: prices
@@ -310,7 +373,7 @@ operationPlan:
         { price }
       source: $.orderById
       target: $.other
-      batchingGroupId: 8
+      batchingGroupId: 9
       requirements:
         - name: __fusion_1_id
           type: String!
@@ -345,7 +408,7 @@ operationPlan:
         { price }
       source: $.orderById
       target: $.firstOrder
-      batchingGroupId: 8
+      batchingGroupId: 9
       requirements:
         - name: __fusion_4_id
           type: String!
@@ -362,7 +425,7 @@ operationPlan:
           passingValue: true
       dependencies:
         - id: 1
-        - id: 3
+        - id: 5
     - id: 6
       type: Operation
       schema: prices
@@ -383,7 +446,7 @@ operationPlan:
         { holderPrice }
       source: $.orderById
       target: $.firstOrder
-      batchingGroupId: 8
+      batchingGroupId: 9
       requirements:
         - name: __fusion_7_discount
           type: Int!
@@ -400,36 +463,4 @@ operationPlan:
           passingValue: true
       dependencies:
         - id: 1
-        - id: 3
-    - id: 3
-      type: OperationBatch
-      schema: prices
-      operation:
-        name: Op_12891141_3
-        kind: Query
-        document: |
-          query Op_12891141_3($__fusion_3_id: String!) {
-            customerById(id: $__fusion_3_id) {
-              discount
-            }
-          }
-        hash: 404e730e2923f519b8ebbec74b0e4f898b6f365aa4fa8d3661c1e3a3d9483ab1
-        shortHash: 404e730e
-        xxHash: 14017698653668134794
-      lookupTypeName: Customer
-      resultSelectionSet: >-
-        { discount }
-      source: $.customerById
-      targets:
-        - $.other.customer
-        - $.firstOrder.customer
-        - $.firstOrder.holder<Customer>
-      batchingGroupId: 9
-      requirements:
-        - name: __fusion_3_id
-          type: String!
-          path: $.other.customer
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
+        - id: 5

@@ -168,24 +168,71 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query Op_b3541524_4($__fusion_4_discount: Int!, $__fusion_5_id: String!) {
-              orderById(id: $__fusion_5_id) {
-                price(discount: $__fusion_4_discount)
+            query Op_b3541524_5($__fusion_6_id: String!) {
+              customerById(id: $__fusion_6_id) {
+                discount
               }
             }
           variables: |
             [
               {
-                "__fusion_4_discount": 10,
-                "__fusion_5_id": "o1"
+                "__fusion_6_id": "c1"
               },
               {
-                "__fusion_4_discount": 20,
-                "__fusion_5_id": "o2"
+                "__fusion_6_id": "c2"
               },
               {
-                "__fusion_4_discount": 30,
-                "__fusion_5_id": "o3"
+                "__fusion_6_id": "c3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 10
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 20
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 30
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_b3541524_2($__fusion_1_id: String!, $__fusion_5_discount: Int!) {
+              orderById(id: $__fusion_1_id) {
+                price(discount: $__fusion_5_discount)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "o1",
+                "__fusion_5_discount": 10
+              },
+              {
+                "__fusion_1_id": "o2",
+                "__fusion_5_discount": 20
+              },
+              {
+                "__fusion_1_id": "o3",
+                "__fusion_5_discount": 30
               }
             ]
         response:
@@ -215,53 +262,6 @@ sourceSchemas:
                   }
                 }
               }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query Op_b3541524_3($__fusion_3_id: String!) {
-              customerById(id: $__fusion_3_id) {
-                discount
-              }
-            }
-          variables: |
-            [
-              {
-                "__fusion_3_id": "c1"
-              },
-              {
-                "__fusion_3_id": "c3"
-              },
-              {
-                "__fusion_3_id": "c2"
-              }
-            ]
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "customerById": {
-                    "discount": 10
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "customerById": {
-                    "discount": 30
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "customerById": {
-                    "discount": 20
-                  }
-                }
-              }
   - name: tariffs
     schema: |
       schema {
@@ -277,7 +277,7 @@ sourceSchemas:
         id: String!
       }
 operationPlan:
-  id: 5abf232e949ad74df357fcc174c727d87e84cca4a5c40a30766facf9b4ed76ce
+  id: 3da274add26d8e7af1aad96d58468c54ac0dd3c430f344554203f3a3fca42dd3
   operation:
     - document: |
         query($include: Boolean!) {
@@ -303,8 +303,8 @@ operationPlan:
       id: c8e3bdbab978d91a8d217d60e9b3f0e1
       hash: b354152486595ca527c887db6a787385
       shortHash: b3541524
-  searchSpace: 2
-  expandedNodes: 6
+  searchSpace: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation
@@ -332,44 +332,6 @@ operationPlan:
         xxHash: 17875966570981890526
       resultSelectionSet: >-
         { orders }
-    - id: 2
-      type: Operation
-      schema: prices
-      operation:
-        name: Op_b3541524_2
-        kind: Query
-        document: |
-          query Op_b3541524_2($__fusion_1_id: String!, $__fusion_2_discount: Int!) {
-            orderById(id: $__fusion_1_id) {
-              holderPrice(discount: $__fusion_2_discount)
-            }
-          }
-        hash: 39669242a60b0880d8120c2831fcdaa7f325df124b4f48d439a3b69cfa72421c
-        shortHash: "39669242"
-        xxHash: 3251777940217865767
-      lookupTypeName: Order
-      resultSelectionSet: >-
-        { holderPrice }
-      source: $.orderById
-      target: $.orders
-      batchingGroupId: 6
-      requirements:
-        - name: __fusion_1_id
-          type: String!
-          path: $.orders
-          selectionMap: >-
-            id
-        - name: __fusion_2_discount
-          type: Int!
-          path: $.orders
-          selectionMap: >-
-            holder<Customer>.discount
-      conditions:
-        - variable: $include
-          passingValue: true
-      dependencies:
-        - id: 1
-        - id: 3
     - id: 4
       type: Operation
       schema: prices
@@ -377,62 +339,130 @@ operationPlan:
         name: Op_b3541524_4
         kind: Query
         document: |
-          query Op_b3541524_4($__fusion_4_discount: Int!, $__fusion_5_id: String!) {
-            orderById(id: $__fusion_5_id) {
-              price(discount: $__fusion_4_discount)
+          query Op_b3541524_4($__fusion_4_id: String!) {
+            customerById(id: $__fusion_4_id) {
+              discount
             }
           }
-        hash: 00c6118ea332870134e54c0b13906c59fd6cb0e5d5890dc631f785775ec69a17
-        shortHash: 00c6118e
-        xxHash: 11806336247777438115
+        hash: ac70f852e0710288c1e5a34f959d20b1dd8d3b15704bb5a6d1d435f593c168d7
+        shortHash: ac70f852
+        xxHash: 2729335062185837797
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      target: $.orders.holder<Customer>
+      batchingGroupId: 6
+      requirements:
+        - name: __fusion_4_id
+          type: String!
+          path: $.orders.holder<Customer>
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $include
+          passingValue: true
+      dependencies:
+        - id: 1
+    - id: 5
+      type: Operation
+      schema: prices
+      operation:
+        name: Op_b3541524_5
+        kind: Query
+        document: |
+          query Op_b3541524_5($__fusion_6_id: String!) {
+            customerById(id: $__fusion_6_id) {
+              discount
+            }
+          }
+        hash: 8bf07a1decd83f3788bec843ec3da9983088d9ed98bb02df8ab17f82e0a359d1
+        shortHash: 8bf07a1d
+        xxHash: 1499163797308209704
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      target: $.orders.customer
+      batchingGroupId: 6
+      requirements:
+        - name: __fusion_6_id
+          type: String!
+          path: $.orders.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 2
+      type: Operation
+      schema: prices
+      operation:
+        name: Op_b3541524_2
+        kind: Query
+        document: |
+          query Op_b3541524_2($__fusion_1_id: String!, $__fusion_5_discount: Int!) {
+            orderById(id: $__fusion_1_id) {
+              price(discount: $__fusion_5_discount)
+            }
+          }
+        hash: fa930cfcc0cdb39d24a288d937390553480123686494daf3d9ca80fc132094f7
+        shortHash: fa930cfc
+        xxHash: 16668605333602386323
       lookupTypeName: Order
       resultSelectionSet: >-
         { price }
       source: $.orderById
       target: $.orders
-      batchingGroupId: 6
+      batchingGroupId: 7
       requirements:
-        - name: __fusion_4_discount
-          type: Int!
-          path: $.orders
-          selectionMap: >-
-            customer.discount
-        - name: __fusion_5_id
+        - name: __fusion_1_id
           type: String!
           path: $.orders
           selectionMap: >-
             id
+        - name: __fusion_5_discount
+          type: Int!
+          path: $.orders
+          selectionMap: >-
+            customer.discount
       dependencies:
         - id: 1
-        - id: 3
+        - id: 5
     - id: 3
-      type: OperationBatch
+      type: Operation
       schema: prices
       operation:
         name: Op_b3541524_3
         kind: Query
         document: |
-          query Op_b3541524_3($__fusion_3_id: String!) {
-            customerById(id: $__fusion_3_id) {
-              discount
+          query Op_b3541524_3($__fusion_2_discount: Int!, $__fusion_3_id: String!) {
+            orderById(id: $__fusion_3_id) {
+              holderPrice(discount: $__fusion_2_discount)
             }
           }
-        hash: 006ab6c59bd020b7813de6305f935ddb0687ceca0afd2e0564bf5b9c47d25357
-        shortHash: 006ab6c5
-        xxHash: 1038593949224811978
-      lookupTypeName: Customer
+        hash: 9869922dd9d67f9c2373357206daf930ddefec305394eaaed7d37363ebc523b2
+        shortHash: 9869922d
+        xxHash: 9146046762948395022
+      lookupTypeName: Order
       resultSelectionSet: >-
-        { discount }
-      source: $.customerById
-      targets:
-        - $.orders.holder<Customer>
-        - $.orders.customer
+        { holderPrice }
+      source: $.orderById
+      target: $.orders
       batchingGroupId: 7
       requirements:
+        - name: __fusion_2_discount
+          type: Int!
+          path: $.orders
+          selectionMap: >-
+            holder<Customer>.discount
         - name: __fusion_3_id
           type: String!
-          path: $.orders.holder<Customer>
+          path: $.orders
           selectionMap: >-
             id
+      conditions:
+        - variable: $include
+          passingValue: true
       dependencies:
         - id: 1
+        - id: 4

@@ -1,4 +1,4 @@
-id: b411ecf010f00af16c10045b6d4d2f54cf5f1b99a6c23c0cd6a208bc26ddde47
+id: 5b2060f946817adfaa5ac4f97a3bd14f61d8c72dd287e5016d4fcdedb5acac92
 operation:
   - document: |
       {
@@ -63,7 +63,6 @@ nodes:
           id
     dependencies:
       - id: 1
-      - id: 3
   - id: 3
     type: ApolloOperation
     schema: alt

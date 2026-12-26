@@ -232,7 +232,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 745f7c4b66023c2b33814918abf3999047e9c548e06ac50d5c4a65d7cb4ce73b
+  id: ee8a0bbd545d8150017dc233b0f10f46e6da5df8277f65b7064f092329aaa95b
   operation:
     - document: |
         query($a: Boolean!) {
@@ -339,5 +339,8 @@ operationPlan:
           path: $.orders.customer
           selectionMap: >-
             id
+      conditions:
+        - variable: $a
+          passingValue: true
       dependencies:
         - id: 1

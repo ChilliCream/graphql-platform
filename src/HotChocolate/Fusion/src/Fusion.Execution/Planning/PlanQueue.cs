@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Execution;
+using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Fusion.Types;
@@ -27,6 +28,26 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
     /// The number of plan nodes currently in the queue.
     /// </summary>
     public int Count => _queue.Count;
+
+    /// <summary>
+    /// Whether planning rejects key providers and step merges that can make the steps of a plan
+    /// depend on each other in a cycle.
+    /// </summary>
+    public bool AvoidCyclicSteps { get; init; }
+
+    /// <summary>
+    /// Whether planning takes conditions into account. <c>false</c> when the planned operation has
+    /// neither <c>@include</c> nor <c>@skip</c>, or when
+    /// <see cref="PlanNode.HasDeferredFragments"/> is set.
+    /// </summary>
+    public bool HasConditions { get; init; }
+
+    /// <summary>
+    /// Gets the conditions that a step has to run for so that a reader with
+    /// <paramref name="conditions"/> can read from it, or <c>null</c> for any step.
+    /// </summary>
+    public ExecutionNodeCondition[]? GetReaderConditions(ExecutionNodeCondition[] conditions)
+        => HasConditions ? conditions : null;
 
     /// <summary>
     /// Removes and returns the cheapest plan node.
@@ -144,6 +165,11 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         var allCandidateSchemas = candidates is null
             ? planNodeTemplate.GetCandidateSchemas(workItem.SelectionSet.Id)
             : candidates.Select(candidate => candidate.SchemaName).ToImmutableHashSet();
+        allCandidateSchemas = RemoveConditionalSchemas(
+            allCandidateSchemas,
+            planNodeTemplate,
+            workItem.SelectionSet.Id,
+            GetReaderConditions(workItem.Conditions));
 
         // If this work item already carries a chosen lookup, keep it and
         // only align the node schema to the lookup schema.
@@ -203,6 +229,9 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             && candidateSchemas is [(var soleSchema, _)]
             && soleSchema.Equals(workItem.FromSchema, StringComparison.Ordinal);
 
+        // Plans without conditions keep the lookups that serve fields of their own key.
+        var avoidOwnKeyLookups = AffectsConditionalSteps(planNodeTemplate, workItem);
+
         // Each branch starts from the same popped template and mutates a local copy
         // of backlog state. This avoids recomputing backlog shape from collections
         // for every candidate.
@@ -222,7 +251,11 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 toSchema,
                 out var bestLookup))
             {
-                EnqueueDirectLookup(bestLookup, resolutionCost, BindLookup(bestLookup));
+                if (!avoidOwnKeyLookups
+                    || !ServesOwnKey(type, workItem.SelectionSet.Node, workItem, bestLookup, candidateSchemas))
+                {
+                    EnqueueDirectLookup(bestLookup, resolutionCost, BindLookup(bestLookup));
+                }
 
                 // A self-cyclic direct lookup requires, as its input key, the very fields it is
                 // asked to produce, so it cannot bootstrap that key on its own. In that case we do
@@ -239,6 +272,12 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             var hasEnqueuedResolvingDirectLookup = false;
             foreach (var lookup in schema.GetPossibleLookupsOrdered(workItem.SelectionSet.Type, toSchema))
             {
+                if (avoidOwnKeyLookups
+                    && ServesOwnKey(type, workItem.SelectionSet.Node, workItem, lookup, candidateSchemas))
+                {
+                    continue;
+                }
+
                 var branchBacklog = backlog.Push(BindLookup(lookup));
                 var branchRemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog);
                 Enqueue(planNodeTemplate with
@@ -287,13 +326,22 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                     var path = workItem.SelectionSet.Path;
                     if ((!workItem.AllowSourceSchemaReentry && fromSchema == lookup.SchemaName)
                         || !step.Target.IsParentOfOrSame(path)
-                        || !RequirementTypeConditions.CanProvideValues(schema, step, path, path.Length))
+                        || !OperationPlanner.RunsForConditions(step, GetReaderConditions(workItem.Conditions))
+                        || !RequirementTypeConditions.CanProvideValues(
+                            schema,
+                            step,
+                            path,
+                            path.Length,
+                            planNodeTemplate.HasDeferredFragments))
                     {
                         continue;
                     }
 
                     if (OperationPlanner.ContainsSelectionsAtPath(
-                            step.Definition.SelectionSet, path.RelativeTo(step.Target), lookup.Requirements)
+                            step.Definition.SelectionSet,
+                            path.RelativeTo(step.Target),
+                            lookup.Requirements,
+                            GetReaderConditions(workItem.Conditions))
                         || (schema.TryGetBestDirectLookup(type, fromSchema, lookup.SchemaName, out var directLookup)
                             && ReferenceEquals(lookup, directLookup)))
                     {
@@ -389,7 +437,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 && independent
                 && schema.TryGetBestDirectLookup(type, existingSchemas.Remove(candidate), candidate, out var direct)
                 && !IsSelfCyclicLookup(workItem, direct)
-                && HasIndependentKey(type, workItem.SelectionSet.Path, direct, keyCandidates)
+                && HasIndependentKey(type, workItem, direct, keyCandidates)
                 && !AddsCompetingKeyProvider(type, direct, candidateSchemas, existingSchemas))
             {
                 lookup = direct;
@@ -457,7 +505,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
 
     private bool HasIndependentKey(
         FusionObjectTypeDefinition type,
-        SelectionPath path,
+        OperationWorkItem workItem,
         Lookup lookup,
         (OperationPlanStep Step, int Index, string SchemaName)[] keyCandidates)
     {
@@ -483,7 +531,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             foreach (var (step, _, schemaName) in keyCandidates)
             {
                 if (schemaName != lookup.SchemaName
-                    && step.Target.IsParentOfOrSame(path)
+                    && step.Target.IsParentOfOrSame(workItem.SelectionSet.Path)
+                    && OperationPlanner.RunsForConditions(step, GetReaderConditions(workItem.Conditions))
                     && resolution.ContainsSchema(schemaName)
                     && !resolution.HasRequirements(schemaName))
                 {
@@ -563,7 +612,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 : string.Empty,
             StringComparer.Ordinal))
         {
-            if (lookupThroughPathWorkItem.Lookup is { } parentLookup
+            if (!planNodeTemplate.HasDeferredFragments
+                && lookupThroughPathWorkItem.Lookup is { } parentLookup
                 && SelectsOnlyKeyFields(lookupThroughPathWorkItem.SelectionSet, parentLookup))
             {
                 continue;
@@ -607,6 +657,90 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Determines whether the work item, one of its selections or a step has conditions. Always
+    /// <c>false</c> when <see cref="HasConditions"/> is <c>false</c>.
+    /// </summary>
+    private bool AffectsConditionalSteps(PlanNode plan, OperationWorkItem workItem)
+        => HasConditions
+            && (workItem.Conditions.Length > 0
+                || workItem.SelectionSet.Selections.Any(static selection => selection.Directives.Count > 0)
+                || OperationPlanner.HasConditionalStep(plan.Steps));
+
+    /// <summary>
+    /// Determines whether <paramref name="lookup"/> serves a field of its own key while another
+    /// candidate schema serves that field through a lookup that does not require it.
+    /// </summary>
+    private bool ServesOwnKey(
+        FusionComplexTypeDefinition type,
+        SelectionSetNode selectionSet,
+        OperationWorkItem workItem,
+        Lookup lookup,
+        (string SchemaName, double Cost)[] candidateSchemas)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            if (selection is InlineFragmentNode fragment
+                && (fragment.TypeCondition is null
+                    || fragment.TypeCondition.Name.Value.Equals(type.Name, StringComparison.Ordinal))
+                && ServesOwnKey(type, fragment.SelectionSet, workItem, lookup, candidateSchemas))
+            {
+                return true;
+            }
+
+            if (selection is FieldNode field
+                && IsKeyField(lookup.Requirements, field)
+                && schema.TryGetFieldResolution(type, field.Name.Value, out var resolution)
+                && resolution.ContainsSchema(lookup.SchemaName)
+                && HasOtherLookup(lookup.SchemaName, field.Name.Value, resolution))
+            {
+                return true;
+            }
+        }
+
+        return false;
+
+        static bool IsKeyField(SelectionSetNode key, FieldNode field)
+        {
+            foreach (var selection in key.Selections)
+            {
+                if (selection is FieldNode keyField
+                    && keyField.Name.Value.Equals(field.Name.Value, StringComparison.Ordinal))
+                {
+                    return field.SelectionSet is null
+                        || (keyField.SelectionSet is { } childKey
+                            && field.SelectionSet.Selections.All(
+                                child => child is FieldNode childField && IsKeyField(childKey, childField)));
+                }
+            }
+
+            return false;
+        }
+
+        bool HasOtherLookup(string schemaName, string fieldName, FieldResolutionInfo resolution)
+        {
+            foreach (var (candidate, _) in candidateSchemas)
+            {
+                if (candidate == schemaName
+                    || (!workItem.AllowSourceSchemaReentry && candidate == workItem.FromSchema)
+                    || !resolution.ContainsSchema(candidate))
+                {
+                    continue;
+                }
+
+                foreach (var otherLookup in schema.GetPossibleLookupsOrdered(type, candidate))
+                {
+                    if (!RequirementsContainField(otherLookup.Requirements, fieldName))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
     }
 
     /// <summary>
@@ -918,6 +1052,51 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                     && t.FieldType.Name.Equals(possibleType.Name, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Removes the schemas from <paramref name="schemaNames"/> whose steps can all be skipped
+    /// while a reader with <paramref name="conditions"/> runs.
+    /// </summary>
+    private static ImmutableHashSet<string> RemoveConditionalSchemas(
+        ImmutableHashSet<string> schemaNames,
+        PlanNode plan,
+        uint selectionSetId,
+        ExecutionNodeCondition[]? conditions)
+    {
+        if (conditions is null)
+        {
+            return schemaNames;
+        }
+
+        for (var i = 0; i < plan.Steps.Count; i++)
+        {
+            if (plan.Steps[i] is OperationPlanStep { Conditions.Length: > 0, SchemaName: { } schemaName } step
+                && step.SelectionSets.Contains(selectionSetId)
+                && !HasStepForConditions(plan, selectionSetId, schemaName, conditions))
+            {
+                schemaNames = schemaNames.Remove(schemaName);
+            }
+        }
+
+        return schemaNames;
+
+        static bool HasStepForConditions(
+            PlanNode plan,
+            uint selectionSetId,
+            string schemaName,
+            ExecutionNodeCondition[] conditions)
+        {
+            foreach (var (step, _, candidateSchema) in plan.GetCandidateSteps(selectionSetId))
+            {
+                if (candidateSchema == schemaName && OperationPlanner.RunsForConditions(step, conditions))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     private static double EstimateRemainingCost(PlanNode planNodeTemplate, Backlog branchBacklog)
         => PlannerCostEstimator.EstimateRemainingCost(
             planNodeTemplate.Options,
@@ -1084,6 +1263,11 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         var allCandidateSchemas = candidates is null
             ? planNodeTemplate.GetCandidateSchemas(workItem.Selection.SelectionSetId)
             : candidates.Select(candidate => candidate.SchemaName).ToImmutableHashSet();
+        allCandidateSchemas = RemoveConditionalSchemas(
+            allCandidateSchemas,
+            planNodeTemplate,
+            workItem.Selection.SelectionSetId,
+            GetReaderConditions(workItem.Conditions));
         var selectionSetType = workItem.Selection.Field.DeclaringType;
 
         // Requirement planning can fork into inline and lookup paths.
@@ -1103,7 +1287,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 // A field that reads from a context is resolved in a later request through a
                 // lookup, so it is never inlined into the step that produced its parent.
                 if (!ReadsFromContext(workItem.Selection.Field, schemaName)
-                    && !IsSplitFromConsumer(planNodeTemplate, workItem))
+                    && !IsSplitFromConsumer(planNodeTemplate, workItem)
+                    && !AddsConditionalRequirement(planNodeTemplate, workItem))
                 {
                     var inlineBacklog = backlog.Push(workItem);
                     var inlineRemainingCost = EstimateRemainingCost(planNodeTemplate, inlineBacklog);
@@ -1187,14 +1372,20 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         foreach (var (step, _, _) in candidates)
         {
             if (!OperationPlanner.IsEligibleLookupKeyProvider(
-                    schema, step, path, lookup, allowReentry, consumerStep, plan.Steps, processedSchemas))
+                    schema,
+                    step, path, lookup, GetReaderConditions(item.Conditions), allowReentry, consumerStep,
+                    AvoidCyclicSteps ? item.Dependents : [], plan.Steps, processedSchemas,
+                    plan.HasDeferredFragments))
             {
                 continue;
             }
 
             SelectionSetNode? leftover = null;
             if (!OperationPlanner.ContainsSelectionsAtPath(
-                    step.Definition.SelectionSet, path.RelativeTo(step.Target), remainingKey))
+                    step.Definition.SelectionSet,
+                    path.RelativeTo(step.Target),
+                    remainingKey,
+                    GetReaderConditions(item.Conditions)))
             {
                 if (index is null)
                 {
@@ -1242,6 +1433,49 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             && plan.Steps.ById(consumer.StepId) is OperationPlanStep step
             && string.Equals(step.SchemaName, plan.SchemaName, StringComparison.Ordinal)
             && !OperationPlanner.CanShareOperation(schema, plan, step, workItem);
+
+    /// <summary>
+    /// Determines whether the field of <paramref name="workItem"/> adds a requirement to its consumer
+    /// step that the step does not need when the conditions of the field exclude it. Always
+    /// <c>false</c> when no lookup can fetch the field in a step of its own.
+    /// </summary>
+    private bool AddsConditionalRequirement(PlanNode plan, FieldRequirementWorkItem workItem)
+    {
+        if (!HasConditions
+            || workItem.Conditions.Length == 0
+            || workItem.Consumer is not StepConsumer consumer
+            || plan.Steps.ById(consumer.StepId) is not OperationPlanStep step
+            || !string.Equals(step.SchemaName, plan.SchemaName, StringComparison.Ordinal)
+            || OperationPlanner.IsSubset(workItem.Conditions, step.Conditions))
+        {
+            return false;
+        }
+
+        var field = workItem.Selection.Field;
+
+        foreach (var map in field.Sources[plan.SchemaName].Requirements!.Fields)
+        {
+            if (map is not null && !HasRequirement(step, workItem.Selection.Path, map.ToString()))
+            {
+                return schema.GetPossibleLookupsOrdered(field.DeclaringType, plan.SchemaName).Any();
+            }
+        }
+
+        return false;
+
+        static bool HasRequirement(OperationPlanStep step, SelectionPath path, string map)
+        {
+            foreach (var (_, requirement) in step.Requirements)
+            {
+                if (requirement.Path.Equals(path) && requirement.Map.ToString().Equals(map, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     private static bool ReadsFromContext(FusionOutputFieldDefinition field, string schemaName)
         => field.Sources.TryGetMember(schemaName, out var source)

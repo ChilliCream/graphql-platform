@@ -1,4 +1,4 @@
-id: d9791df4db4c91956b0d72870997fb32fd44d6bc6ca439ab41f37448bfd71628
+id: ab642975eba07c906d340dcda6e0a9e73aab6ae144728c7f59a7835775552dd5
 operation:
   - document: |
       query(
@@ -756,6 +756,8 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $includeReviews
+        passingValue: true
       - variable: $level3
         passingValue: false
     forwardedVariables:
@@ -889,6 +891,16 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $level1
+        passingValue: true
+      - variable: $level2
+        passingValue: false
+      - variable: $level3
+        passingValue: true
+      - variable: $level4
+        passingValue: false
+      - variable: $level5
+        passingValue: true
       - variable: $level6
         passingValue: false
       - variable: $includeReviews
@@ -922,6 +934,11 @@ nodes:
         path: $.searchContent<Article>.author.reviews.nodes.product
         selectionMap: >-
           id
+    conditions:
+      - variable: $level3
+        passingValue: true
+      - variable: $level4
+        passingValue: false
     dependencies:
       - id: 6
   - id: 8
@@ -956,6 +973,10 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $level3
+        passingValue: true
+      - variable: $level4
+        passingValue: false
       - variable: $level5
         passingValue: true
     forwardedVariables:
@@ -990,6 +1011,10 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $level3
+        passingValue: false
       - variable: $level4
         passingValue: true
     dependencies:
@@ -1026,6 +1051,10 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $level3
+        passingValue: false
       - variable: $level4
         passingValue: true
       - variable: $level5
@@ -1064,6 +1093,10 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $level1
+        passingValue: false
       - variable: $level2
         passingValue: true
     dependencies:
@@ -1118,6 +1151,10 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $level1
+        passingValue: false
       - variable: $level2
         passingValue: true
       - variable: $level3
@@ -1162,6 +1199,10 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $level1
+        passingValue: false
       - variable: $level2
         passingValue: true
       - variable: $level3
@@ -1199,8 +1240,16 @@ nodes:
         path: $.searchContent<Product>.reviews.nodes.author.reviews.nodes.product
         selectionMap: >-
           id
+    conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $level1
+        passingValue: false
+      - variable: $level2
+        passingValue: true
+      - variable: $level3
+        passingValue: false
     dependencies:
-      - id: 7
       - id: 13
       - id: 20
   - id: 15
@@ -1231,6 +1280,14 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $level1
+        passingValue: false
+      - variable: $level2
+        passingValue: true
+      - variable: $level3
+        passingValue: false
       - variable: $level4
         passingValue: true
     dependencies:
@@ -1266,6 +1323,14 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $level1
+        passingValue: false
+      - variable: $level2
+        passingValue: true
+      - variable: $level3
+        passingValue: false
       - variable: $level4
         passingValue: true
       - variable: $level5
@@ -1304,6 +1369,14 @@ nodes:
         selectionMap: >-
           id
     conditions:
+      - variable: $includeReviews
+        passingValue: true
+      - variable: $level1
+        passingValue: false
+      - variable: $level2
+        passingValue: true
+      - variable: $level3
+        passingValue: false
       - variable: $level4
         passingValue: true
     forwardedVariables:

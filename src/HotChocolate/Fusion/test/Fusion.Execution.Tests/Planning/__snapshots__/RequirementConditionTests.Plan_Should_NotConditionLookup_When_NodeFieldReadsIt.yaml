@@ -1,0 +1,111 @@
+id: 6e9df35488fbdcdfbb715e50d9ca70654ed1525eaf9467111d22bac5edcd3428
+operation:
+  - document: |
+      query($a: Boolean!, $b: Boolean!) {
+        node(id: "1") {
+          __typename @fusion__requirement
+          ... on Item {
+            id @fusion__requirement
+            ownerName @fusion__requirement
+            x: stock @skip(if: $a) @include(if: $b)
+            y: label @include(if: $b)
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 5
+nodes:
+  - id: 1
+    type: Node
+    idValue: "\"1\""
+    responseName: node
+    branches:
+      Item: 3
+    fallback: 2
+  - id: 2
+    type: Operation
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2 {
+          node(id: "1") {
+            __typename
+          }
+        }
+      hash: 9279ab64fa87c2eacb1c07754b98bd8bebf264b9da789f527ca3156611f1a713
+      shortHash: 9279ab64
+      xxHash: 16742219233414909674
+    resultSelectionSet: >-
+      { node }
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($a: Boolean!, $b: Boolean!) {
+          node(id: "1") {
+            __typename
+            ... on Item {
+              __typename
+              x: stock @skip(if: $a) @include(if: $b)
+              id
+              ownerName
+            }
+          }
+        }
+      hash: f3d71d729cb0b88ae9b692011d44a1755b5cc2fd5b846113f7eaceabe55c51cb
+      shortHash: f3d71d72
+      xxHash: 6337332473457321847
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { node { __typename ... on Item { __typename x id ownerName } } }
+    forwardedVariables:
+      - a
+      - b
+    dependencies:
+      - id: 1
+  - id: 4
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_1_id: ID!, $__fusion_2_name: String) {
+          node(id: $__fusion_1_id) {
+            y: label(name: $__fusion_2_name)
+          }
+        }
+      hash: 84ef5d597659d0d24fd1244610125a71e37d052c7603b67d57fde131dd4732a1
+      shortHash: 84ef5d59
+      xxHash: 1638988689711801837
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { y }
+    source: $.node
+    target: $.node<Item>
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.node<Item>
+        selectionMap: >-
+          id
+      - name: __fusion_2_name
+        type: String
+        path: $.node<Item>
+        selectionMap: >-
+          ownerName
+    conditions:
+      - variable: $b
+        passingValue: true
+    dependencies:
+      - id: 3

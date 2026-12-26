@@ -1,4 +1,4 @@
-id: ed60335788702feeeb611f7361ac3502a5a29e9ce1c280c9dc4a2a967eb32f37
+id: cdd849333c1bdacbba77fef71317057b1e42f3301a1e1efb82d6db5e8fe88c46
 operation:
   - document: |
       query($a: Boolean!) {
@@ -105,5 +105,8 @@ nodes:
         path: $.orders.customer
         selectionMap: >-
           id
+    conditions:
+      - variable: $a
+        passingValue: true
     dependencies:
       - id: 1

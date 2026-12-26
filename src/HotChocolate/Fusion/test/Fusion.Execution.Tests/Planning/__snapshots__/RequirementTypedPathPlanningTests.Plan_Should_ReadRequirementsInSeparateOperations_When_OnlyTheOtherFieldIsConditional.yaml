@@ -1,4 +1,4 @@
-id: 414aaa593bd4dd1db60bb39cdd3ce48e661fe9e261e2f1a2df5178ebe9552cc8
+id: 3cb76ff83a6204b607cb7b0e43111d3ecb7a9e8586765da1d6650122b21b0b1b
 operation:
   - document: |
       query($include: Boolean!) {
@@ -19,8 +19,8 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 2
-expandedNodes: 9
+searchSpace: 1
+expandedNodes: 3
 nodes:
   - id: 1
     type: Operation
@@ -59,7 +59,7 @@ nodes:
       { weight }
     source: $.orderById
     target: $.orders
-    batchingGroupId: 8
+    batchingGroupId: 6
     requirements:
       - name: __fusion_3_id
         type: ID!
@@ -71,15 +71,15 @@ nodes:
         passingValue: true
     dependencies:
       - id: 1
-  - id: 6
+  - id: 5
     type: Operation
     schema: orders
     operation:
-      name: Op_123456789101112_6
+      name: Op_123456789101112_5
       kind: Query
       document: |
-        query Op_123456789101112_6($__fusion_7_id: ID!) {
-          orderById(id: $__fusion_7_id) {
+        query Op_123456789101112_5($__fusion_6_id: ID!) {
+          orderById(id: $__fusion_6_id) {
             holder {
               __typename
               ... on Customer {
@@ -88,17 +88,17 @@ nodes:
             }
           }
         }
-      hash: 1a32cf29080710289a05c75ef453ad3a7c508d336f4ec4fad117e113e5b3ed0c
-      shortHash: 1a32cf29
-      xxHash: 14382653996596671819
+      hash: 860d9f1ae1aee88dac3218bff9ffe36577237ad4dbe5a83259fb7de63c19cb82
+      shortHash: 860d9f1a
+      xxHash: 2566919521965045329
     lookupTypeName: Order
     resultSelectionSet: >-
       { holder }
     source: $.orderById
     target: $.orders
-    batchingGroupId: 8
+    batchingGroupId: 6
     requirements:
-      - name: __fusion_7_id
+      - name: __fusion_6_id
         type: ID!
         path: $.orders
         selectionMap: >-
@@ -125,7 +125,7 @@ nodes:
       { price }
     source: $.orderById
     target: $.orders
-    batchingGroupId: 9
+    batchingGroupId: 7
     requirements:
       - name: __fusion_1_weight
         type: Int!
@@ -143,38 +143,38 @@ nodes:
     dependencies:
       - id: 1
       - id: 3
-  - id: 5
+  - id: 4
     type: Operation
     schema: prices
     operation:
-      name: Op_123456789101112_5
+      name: Op_123456789101112_4
       kind: Query
       document: |
-        query Op_123456789101112_5($__fusion_5_discount: Int!, $__fusion_6_id: ID!) {
-          orderById(id: $__fusion_6_id) {
-            holderPrice(discount: $__fusion_5_discount)
+        query Op_123456789101112_4($__fusion_4_discount: Int!, $__fusion_5_id: ID!) {
+          orderById(id: $__fusion_5_id) {
+            holderPrice(discount: $__fusion_4_discount)
           }
         }
-      hash: c7276a27762f4e4f7a3a8f1a493900e325a2a1561b0cbd81f2800df33e32c99d
-      shortHash: c7276a27
-      xxHash: 18343141542706467752
+      hash: c2db61e26fb53c49a48bc0129a3f99166a4795cbf74082260e782789fe2f7b78
+      shortHash: c2db61e2
+      xxHash: 10426987240611204000
     lookupTypeName: Order
     resultSelectionSet: >-
       { holderPrice }
     source: $.orderById
     target: $.orders
-    batchingGroupId: 9
+    batchingGroupId: 7
     requirements:
-      - name: __fusion_5_discount
+      - name: __fusion_4_discount
         type: Int!
         path: $.orders
         selectionMap: >-
           holder<Customer>.discount
-      - name: __fusion_6_id
+      - name: __fusion_5_id
         type: ID!
         path: $.orders
         selectionMap: >-
           id
     dependencies:
       - id: 1
-      - id: 6
+      - id: 5

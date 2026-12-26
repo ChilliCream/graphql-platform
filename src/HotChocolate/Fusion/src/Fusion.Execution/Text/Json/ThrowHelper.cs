@@ -19,6 +19,9 @@ internal static class ThrowHelper
 #if FUSION
     public static InvalidOperationException TooManySourceDocuments()
         => new("The result has more source documents than a result document can reference.");
+
+    public static InvalidOperationException PathSegmentNotFound(string responseName)
+        => new($"The path segment '{responseName}' does not exist in the data.");
 #endif
 
     public static JsonException InvalidSourceJson(ReadOnlySpan<byte> data, int position, int offset)
