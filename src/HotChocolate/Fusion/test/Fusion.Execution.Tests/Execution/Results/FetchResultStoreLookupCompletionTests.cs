@@ -56,6 +56,7 @@ public sealed class FetchResultStoreLookupCompletionTests : FusionTestBase
 
         // act
         var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
             [s_items],
             [],
             s_requirements,

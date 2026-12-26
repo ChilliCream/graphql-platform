@@ -74,6 +74,7 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
 
         // act
         var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
             [s_items],
             [],
             requirements,
@@ -107,6 +108,7 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
 
         // act
         var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
             [s_items],
             [],
             requirements,
@@ -134,6 +136,7 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
 
         // act
         var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
             [s_items, s_items],
             [],
             requirements,
@@ -187,6 +190,7 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
         // arrange
         using var scenario = new Scenario(ErrorHandlingMode.Propagate);
         scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
             [s_items],
             [],
             [CreateRequirement("__fusion_1_title", "title", "String")],
