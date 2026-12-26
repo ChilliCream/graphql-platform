@@ -57,7 +57,7 @@ internal static class SelfCallingMethod
                 .BuildDiagnostic());
     }
 
-    private static ExpressionSyntax? FindReturnedExpression(MethodDeclarationSyntax declaration)
+    public static ExpressionSyntax? FindReturnedExpression(MethodDeclarationSyntax declaration)
         => declaration switch
         {
             { ExpressionBody.Expression: var expression } => expression,

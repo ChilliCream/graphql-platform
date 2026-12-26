@@ -141,10 +141,11 @@ A step cannot be used as a Mocha message.
 
 A method, resolver or endpoint outside of a step returns a step in a form that Foam cannot run.
 
-| Code                    | Meaning                  | Severity |
-| ----------------------- | ------------------------ | -------- |
-| [FOAM604](./foam604.md) | Method that calls itself | Error    |
-| [FOAM606](./foam606.md) | Resolver without a value | Error    |
+| Code                    | Meaning                      | Severity |
+| ----------------------- | ---------------------------- | -------- |
+| [FOAM604](./foam604.md) | Method that calls itself     | Error    |
+| [FOAM606](./foam606.md) | Resolver without a value     | Error    |
+| [FOAM607](./foam607.md) | Resolver that hides its step | Error    |
 
 # Build settings
 

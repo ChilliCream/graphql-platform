@@ -228,6 +228,7 @@ public partial class GuideTests
     [InlineData("FOAM402", 1, 3, 5, 7, 9, 11)]
     [InlineData("FOAM404", 1, 3)]
     [InlineData("FOAM501", 1, 4, 6, 8)]
+    [InlineData("FOAM607", 1, 3, 5, 7, 9, 11)]
     public async Task DiagnosticPage_Should_ReportOnlyTheWrongExamples_When_CompilingEachExampleWithTheDeclarations(
         string id,
         params int[] wrong)
@@ -236,13 +237,14 @@ public partial class GuideTests
         var page = ReadDiagnosticPage(id);
         var examples = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
         var quoted = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value.TrimEnd();
+        var withHotChocolate = page.Contains("using HotChocolate", StringComparison.Ordinal);
         var messages = new List<string>();
         var reported = new List<int>();
 
         // act
         foreach (var (index, example) in examples.Index().Skip(1))
         {
-            var test = new CompilationTest(examples[0]);
+            var test = new CompilationTest(examples[0], withHotChocolate: withHotChocolate);
             test.Add(example, "Example.cs");
             var run = test.Run();
             var issues = await run.AnalyzeAsync();

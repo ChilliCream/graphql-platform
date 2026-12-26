@@ -28,6 +28,8 @@ internal sealed class HotChocolateTypeSymbols
         UsePaging = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLUsePagingAttribute);
         UseOffsetPaging = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLUseOffsetPagingAttribute);
         UsePostProcessor = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLUsePostProcessorAttribute);
+        FieldType = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLTypeAttribute);
+        Descriptor = compilation.GetTypeByMetadataName(WellKnownTypes.GraphQLDescriptorAttribute);
 
         var arguments = module?.ConstructorArguments ?? [];
         ModuleName =
@@ -62,6 +64,16 @@ internal sealed class HotChocolateTypeSymbols
     public INamedTypeSymbol? UseOffsetPaging { get; }
 
     public INamedTypeSymbol? UsePostProcessor { get; }
+
+    /// <summary>
+    /// Gets the attribute that sets the GraphQL type of a field.
+    /// </summary>
+    public INamedTypeSymbol? FieldType { get; }
+
+    /// <summary>
+    /// Gets the base class of the attributes that configure a field.
+    /// </summary>
+    public INamedTypeSymbol? Descriptor { get; }
 
     /// <summary>
     /// Gets the name that starts the names of the generated operation types, such as <c>ProjectTypes</c> in

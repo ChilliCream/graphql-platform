@@ -307,6 +307,15 @@ internal static class Errors
         "A GraphQL field needs a value, and the step that the resolver returns has none.");
 
     /// <summary>
+    /// A Hot Chocolate resolver returns a step in a form that Foam cannot generate a field for.
+    /// </summary>
+    public static readonly DiagnosticDescriptor ResolverHidesStep = Error(
+        "FOAM607",
+        "Resolver that hides its step",
+        "{0}",
+        "Foam generates a field only for a method that returns a step record without type parameters.");
+
+    /// <summary>
     /// A leaf returns a result whose success or failure cannot be determined.
     /// </summary>
     public static readonly DiagnosticDescriptor UnclearLeafOutcome = Error(

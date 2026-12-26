@@ -26,7 +26,7 @@ These errors are missing from such a build:
 | [FOAM301](./foam301.md) | A step fails with an error that its callers do not see.       |
 | [FOAM504](./foam504.md) | A resource is never released.                                 |
 
-The build also skips FOAM208, FOAM220, FOAM227, FOAM307, FOAM604 and FOAM606, and some cases of FOAM107, FOAM206 and FOAM210. All other build errors of Foam still stop the build.
+The build also skips FOAM208, FOAM220, FOAM227, FOAM307, FOAM604, FOAM606 and FOAM607, and some cases of FOAM107, FOAM206 and FOAM210. All other build errors of Foam still stop the build.
 
 Each project that uses Foam reports the warning once, even with several target frameworks. This includes a project that gets Foam only through a project reference.
 

@@ -51,20 +51,49 @@ internal static class HotChocolateResolverInspector
     }
 
     /// <summary>
-    /// Gets whether Hot Chocolate's source generator writes a field for the method.
+    /// Gets whether Hot Chocolate's source generator writes a field for the method or the property.
     /// </summary>
-    public static bool IsResolver(IMethodSymbol method, HotChocolateTypeSymbols types)
+    public static bool IsResolver(ISymbol member, HotChocolateTypeSymbols types)
     {
-        if (method.MethodKind != MethodKind.Ordinary || GetKind(method, types) is not { } kind)
+        if (GetKind(member, types) is not { } kind)
         {
             return false;
+        }
+
+        if (member is not IMethodSymbol method)
+        {
+            return true;
         }
 
         ISymbol target =
             kind is HotChocolateResolverKind.QueryMethod or HotChocolateResolverKind.MutationMethod
                 ? method
                 : method.ContainingType;
-        return !FindEventStreams(FindMethods(target), kind, types).Contains(method.Name);
+        return method.MethodKind == MethodKind.Ordinary
+            && !FindEventStreams(FindMethods(target), kind, types).Contains(method.Name);
+    }
+
+    /// <summary>
+    /// Gets whether an attribute of the resolver can give the field its type and run the step. The attributes of Hot
+    /// Chocolate that configure a field do not know steps.
+    /// </summary>
+    public static bool HasConfiguredField(ISymbol member, HotChocolateTypeSymbols types)
+    {
+        foreach (var attribute in member.GetAttributes())
+        {
+            for (var type = attribute.AttributeClass; type is not null; type = type.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(type, types.FieldType)
+                    || SymbolEqualityComparer.Default.Equals(type, types.Descriptor)
+                        && !attribute.AttributeClass!.ContainingAssembly.Name.StartsWith(
+                            "HotChocolate",
+                            StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static IMethodSymbol[] FindMethods(ISymbol target)
@@ -141,41 +170,44 @@ internal static class HotChocolateResolverInspector
     /// Gets the step that the method returns, directly or in a <c>Task&lt;T&gt;</c> or <c>ValueTask&lt;T&gt;</c>.
     /// </summary>
     public static INamedTypeSymbol? FindStep(IMethodSymbol method, KnownTypeSymbols symbols)
+        => GetReturnType(method) is INamedTypeSymbol step && step.HasAttribute(symbols.StepAttribute) ? step : null;
+
+    /// <summary>
+    /// Gets the type that the method or the property returns, or the <c>T</c> of a <c>Task&lt;T&gt;</c> or
+    /// <c>ValueTask&lt;T&gt;</c>.
+    /// </summary>
+    public static ITypeSymbol GetReturnType(ISymbol member)
     {
-        var type = method.ReturnType;
-        if (type.IsTask())
-        {
-            type = ((INamedTypeSymbol)type).TypeArguments[0];
-        }
-        return type is INamedTypeSymbol step && step.HasAttribute(symbols.StepAttribute) ? step : null;
+        var type = member is IPropertySymbol property ? property.Type : ((IMethodSymbol)member).ReturnType;
+        return type.IsTask() ? ((INamedTypeSymbol)type).TypeArguments[0] : type;
     }
 
     /// <summary>
-    /// Gets how Hot Chocolate's source generator uses the method, or null when it writes no field for it.
+    /// Gets how Hot Chocolate's source generator uses the member, or null when it writes no field for it.
     /// </summary>
-    public static HotChocolateResolverKind? GetKind(IMethodSymbol method, HotChocolateTypeSymbols types)
+    public static HotChocolateResolverKind? GetKind(ISymbol member, HotChocolateTypeSymbols types)
     {
-        var type = method.ContainingType;
-        if (method.IsGenericMethod
+        var type = member.ContainingType;
+        if (member is IMethodSymbol { IsGenericMethod: true }
             || type.IsGenericType
-            || HasAttribute(method, types.Ignore)
-            || HasAttribute(method, types.BatchResolver)
-            || HasAttribute(method, types.Subscription)
-            || HasAttribute(method, types.DataLoader))
+            || HasAttribute(member, types.Ignore)
+            || HasAttribute(member, types.BatchResolver)
+            || HasAttribute(member, types.Subscription)
+            || HasAttribute(member, types.DataLoader))
         {
             return null;
         }
 
         // An operation method is no resolver of the class that contains it.
-        var isQuery = HasAttribute(method, types.Query);
-        if (isQuery || HasAttribute(method, types.Mutation))
+        var isQuery = HasAttribute(member, types.Query);
+        if (isQuery || HasAttribute(member, types.Mutation))
         {
-            return !method.IsStatic ? null
+            return !member.IsStatic ? null
                 : isQuery ? HotChocolateResolverKind.QueryMethod
                 : HotChocolateResolverKind.MutationMethod;
         }
 
-        if (!IsVisible(method, types) || !IsPartialClass(type))
+        if (!IsVisible(member, types) || !IsPartialClass(type))
         {
             return null;
         }
@@ -193,8 +225,8 @@ internal static class HotChocolateResolverInspector
                 SymbolEqualityComparer.Default.Equals(attribute.AttributeClass?.OriginalDefinition, definition)
             );
 
-    private static bool IsVisible(IMethodSymbol method, HotChocolateTypeSymbols types)
-        => method.DeclaredAccessibility switch
+    private static bool IsVisible(ISymbol member, HotChocolateTypeSymbols types)
+        => member.DeclaredAccessibility switch
         {
             Accessibility.Public => true,
             Accessibility.Internal or Accessibility.ProtectedOrInternal or Accessibility.ProtectedAndInternal =>
