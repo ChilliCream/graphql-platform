@@ -36,11 +36,11 @@ public sealed class FailingGenericLeafTests
         public sealed record DeniedFor<T>(T Value);
 
         [Step] public readonly partial record struct Load(int Id) { private Entry Execute() => new(Id); }
-        [Step] public readonly partial record struct Read([Pre<Readable>] Entry Entry)
+        [Step] public readonly partial record struct Read([Requires<Readable>] Entry Entry)
         {
             private string Execute() => $"read {Entry.Id}";
         }
-        [Step] public readonly partial record struct Write([Pre<Writable>] Entry Entry)
+        [Step] public readonly partial record struct Write([Requires<Writable>] Entry Entry)
         {
             private string Execute() => $"wrote {Entry.Id}";
         }
@@ -127,10 +127,10 @@ public sealed class FailingGenericLeafTests
     [InlineData("RequirePermission<Readable>(Session, Entry)", "")]
     [InlineData("RequirePermission<Writable>(Session, Entry)", "FOAM402")]
     [InlineData("RequirePermission<Readable>(Session, Entry).OrElse(_ => Ok())", "FOAM402")]
-    public void Link_Should_VerifyTheGuarantee_When_ACompositionDeclaresPost(string plan, string expected)
+    public void Link_Should_VerifyTheGuarantee_When_ACompositionDeclaresEnsures(string plan, string expected)
         => AssertDiagnostics(
             $$"""
-            [Step] public sealed partial record CanRead(ISession Session, [Post<Readable>] Entry Entry)
+            [Step] public sealed partial record CanRead(ISession Session, [Ensures<Readable>] Entry Entry)
             {
                 private IStep<Unit> Execute() => {{plan}};
             }

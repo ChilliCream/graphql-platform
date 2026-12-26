@@ -14,7 +14,7 @@ description: "Unknown type parameter name: what this Foam build error means and 
 
 # Why it fires
 
-`[Pre<T>]` and `[Proves<T>]` take the condition as a type argument. C# does not accept a type parameter there, so a generic step gives the name of its type parameter instead, as in `[Pre(nameof(TProof))]`. Each call then decides the condition: `Audit<Writable>(project)` requires `Writable`.
+`[Requires<T>]` and `[Proves<T>]` take the condition as a type argument. C# does not accept a type parameter there, so a generic step gives the name of its type parameter instead, as in `[Requires(nameof(TProof))]`. Each call then decides the condition: `Audit<Writable>(project)` requires `Writable`.
 
 The error means that the step has no type parameter with the given name, so no call could decide the condition.
 
@@ -38,7 +38,7 @@ public sealed class AuditLog
 }
 
 [Step]
-public readonly partial record struct Audit<TProof>([Pre("TProf")] Project Project)
+public readonly partial record struct Audit<TProof>([Requires("TProf")] Project Project)
 {
     private void Execute(AuditLog log) => log.Entries.Add($"{typeof(TProof).Name} {Project.Id}");
 }
@@ -60,7 +60,7 @@ public sealed class AuditLog
 }
 
 [Step]
-public readonly partial record struct Audit<TProof>([Pre(nameof(TProof))] Project Project)
+public readonly partial record struct Audit<TProof>([Requires(nameof(TProof))] Project Project)
 {
     private void Execute(AuditLog log) => log.Entries.Add($"{typeof(TProof).Name} {Project.Id}");
 }
@@ -79,7 +79,7 @@ public sealed record Project(int Id, string Name);
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct Rename([Pre(nameof(Writable))] Project Project, string Name)
+public readonly partial record struct Rename([Requires(nameof(Writable))] Project Project, string Name)
 {
     private Project Execute() => Project with { Name = Name };
 }
@@ -96,7 +96,7 @@ public sealed record Project(int Id, string Name);
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct Rename([Pre<Writable>] Project Project, string Name)
+public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
 {
     private Project Execute() => Project with { Name = Name };
 }
@@ -104,6 +104,6 @@ public readonly partial record struct Rename([Pre<Writable>] Project Project, st
 
 # Related
 
-- [FOAM405: Attribute for the other kind of step](./foam405.md): a leaf declares `Post`, or a composition declares `Proves`.
+- [FOAM405: Attribute for the other kind of step](./foam405.md): a leaf declares `Ensures`, or a composition declares `Proves`.
 - [FOAM407: Open condition type](./foam407.md): the call does not decide the condition.
 - [Use one check for many conditions](../conditions/index.md#use-one-check-for-many-conditions).

@@ -923,7 +923,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             ResultType = FlowTypeInspector.Read(compilation, step.TypeArguments[0]),
             Ensures = new((full ? Types(args[1]) : default).Concat(named.Facts)),
             OpenEnsures = named.Open,
-            Requires = StepInputInspector.ReadConditions(type, _symbols.PreAttribute, compilation, runtime: true),
+            Requires = StepInputInspector.ReadConditions(type, _symbols.RequiresAttribute, compilation, runtime: true),
             ScopeType = scope,
             Resources = full ? RuntimeTypes(args[2]) : default,
             // RuntimeTypes leaves out the types that this project cannot name. No step that it can call needs one.
@@ -1096,7 +1096,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         foreach (var attribute in attributes)
         {
             var type = attribute.AttributeClass;
-            if ((type.IsDefinition(_symbols.PreAttribute) || type.IsDefinition(_symbols.EnsuringAttributes))
+            if ((type.IsDefinition(_symbols.RequiresAttribute) || type.IsDefinition(_symbols.EnsuringAttributes))
                 && !CanNameType(type!.TypeArguments[0]))
             {
                 return false;

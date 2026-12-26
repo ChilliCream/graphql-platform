@@ -10,17 +10,17 @@ A **fact** is a condition that a check has proved for one value, named by an emp
 |---|---|
 | `[Proves<Writable>] Project Project` on an input of a leaf | The code of this leaf checks the input. When the leaf succeeds, the input is `Writable`. |
 | `[Proves<Writable>(When = true)] Project Project` on an input of a leaf that returns a `bool` | The input is `Writable` only when the answer is `true`. Success alone proves nothing. |
-| `[Post<Writable>] Project Project` on an input of a composition | When the composition succeeds, the input is `Writable`. The build verifies this. |
-| `[Pre<Writable>] Project Project` on an input | The caller must have proved `Writable` for this value. |
-| `[return: Proves<Tracked>]` on `Execute` | The value that this leaf returns is `Tracked`. A composition declares `[return: Post<Tracked>]`. |
-| `[Proves(nameof(T))]`, `[Pre(nameof(T))]` | The condition is the type argument for `T` in the call. |
-| `[Pre<TransactionScope>]` on the record | Every call of the step must be inside a `Provide` of a `TransactionScope`, directly or through a [wrapper](wrappers.md). [Resources](resources.md) has an example. |
+| `[Ensures<Writable>] Project Project` on an input of a composition | When the composition succeeds, the input is `Writable`. The build verifies this. |
+| `[Requires<Writable>] Project Project` on an input | The caller must have proved `Writable` for this value. |
+| `[return: Proves<Tracked>]` on `Execute` | The value that this leaf returns is `Tracked`. A composition declares `[return: Ensures<Tracked>]`. |
+| `[Proves(nameof(T))]`, `[Requires(nameof(T))]` | The condition is the type argument for `T` in the call. |
+| `[Requires<TransactionScope>]` on the record | Every call of the step must be inside a `Provide` of a `TransactionScope`, directly or through a [wrapper](wrappers.md). [Resources](resources.md) has an example. |
 
-Foam trusts the `Proves` of a leaf, so the leaf must contain the real check. Test that check with a value that passes and one that fails, see [testing](testing.md). Foam verifies the `Post` of a composition from the steps it calls. `Post` is optional, except in a composition that calls itself: with it, the build reports a missing check in the composition, without it only at the calls that need the fact. The wrong attribute for the kind of step is [FOAM405](../diagnostics/foam405.md).
+Foam trusts the `Proves` of a leaf, so the leaf must contain the real check. Test that check with a value that passes and one that fails, see [testing](testing.md). Foam verifies the `Ensures` of a composition from the steps it calls. `Ensures` is optional, except in a composition that calls itself: with it, the build reports a missing check in the composition, without it only at the calls that need the fact. The wrong attribute for the kind of step is [FOAM405](../diagnostics/foam405.md).
 
 **To compare two values, name the rule and check one record that holds both.** A fact belongs to one value, so `Current < Limit` becomes `[Proves<BelowLimit>] MemberCount Count`. Create the record once, as in `let count = new MemberCount(current, limit)`, and pass `count` to the check and to the write. For `Amount > 30`, name the fact `LargeOrder` and keep the `30` in the leaf.
 
-C# does not accept a type parameter in `[Pre<T>]`, so a generic step names it with `nameof`. In the same way, one generic check proves many conditions: `RequirePermission<Printable>(project)` in [wrappers](wrappers.md#write-a-generic-step) proves `Printable` and nothing else. Write the condition in the call, as in `Audit<Writable>(project)`:
+C# does not accept a type parameter in `[Requires<T>]`, so a generic step names it with `nameof`. In the same way, one generic check proves many conditions: `RequirePermission<Printable>(project)` in [wrappers](wrappers.md#write-a-generic-step) proves `Printable` and nothing else. Write the condition in the call, as in `Audit<Writable>(project)`:
 
 ```csharp
 // Audit.cs
@@ -32,7 +32,7 @@ public sealed class AuditLog
 }
 
 [Step]
-public readonly partial record struct Audit<TProof>([Pre(nameof(TProof))] Project Project)
+public readonly partial record struct Audit<TProof>([Requires(nameof(TProof))] Project Project)
 {
     private void Execute(AuditLog log) => log.Entries.Add($"{typeof(TProof).Name} {Project.Id}");
 }
@@ -52,7 +52,7 @@ public sealed class ProjectArchive
 }
 
 [Step]
-public readonly partial record struct Archive([Pre<Writable>] Project Project)
+public readonly partial record struct Archive([Requires<Writable>] Project Project)
 {
     private void Execute(ProjectArchive archive) => archive.Projects.Add(Project);
 }
@@ -109,7 +109,7 @@ public readonly partial record struct HasWriteAccess([Proves<Writable>(When = tr
 }
 
 [Step]
-public sealed partial record CanEdit([Post<Writable>] Project Project)
+public sealed partial record CanEdit([Ensures<Writable>] Project Project)
 {
     private IStep<Unit> Execute()
         => HasWriteAccess(Project).Then(allowed => allowed ? Ok() : Error(new AccessDenied(Project.Id)));
@@ -190,7 +190,7 @@ public sealed partial record RenameTwice(int Id, string First, string Second)
 ## Fix what the build reports
 
 - [FOAM401](../diagnostics/foam401.md): a path reaches the step without the check. Add the check on that path, with the name the step receives.
-- [FOAM402](../diagnostics/foam402.md): a composition declares a `Post` that one of its paths does not prove. Run the check on that path.
+- [FOAM402](../diagnostics/foam402.md): a composition declares an `Ensures` that one of its paths does not prove. Run the check on that path.
 - [FOAM403](../diagnostics/foam403.md): no step proves the fact. Write a `Can<Verb>` leaf with a `[Proves<...>]` input.
 - [FOAM404](../diagnostics/foam404.md): the check receives an expression. Name the value first, for example with `let`.
 - [FOAM406](../diagnostics/foam406.md): the name in `nameof` is not a type parameter of the step. Name one that is.

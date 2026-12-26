@@ -34,7 +34,7 @@ public sealed partial class IncrementalTests
         {
             private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied());
         }
-        [Step] public sealed partial record Read([Pre<Readable>] Item Item) { private string Execute() => "read"; }
+        [Step] public sealed partial record Read([Requires<Readable>] Item Item) { private string Execute() => "read"; }
         """;
 
     // The field matters: after one that is no constant, Roslyn's comparison of two files skips every other value.
@@ -137,19 +137,19 @@ public sealed partial class IncrementalTests
                 Leaf("Ask([Proves<Readable>(When = true)] Item Item)", "bool", "Item.Id == 1"),
                 Leaf("Ask([Proves<Readable>(When = false)] Item Item)", "bool", "Item.Id == 1"));
             Add(
-                "constant name in Pre",
+                "constant name in Requires",
                 Guard(
                     "Other",
-                    Leaf("Use<T, P>([Pre(Shared.Fact)] Item Item)", "string", "\"used\""),
+                    Leaf("Use<T, P>([Requires(Shared.Fact)] Item Item)", "string", "\"used\""),
                     call: "Use<Readable, Writable>(i)"),
                 Shared("const string Fact = \"T\";"),
                 Shared("const string Fact = \"P\";"),
                 second: "FOAM403");
             Add(
-                "nameof in Pre",
+                "nameof in Requires",
                 Guard("Other", call: "Use<Readable, Writable>(i)"),
-                Leaf("Use<T, P>([Pre(nameof(T))] Item Item)", "string", "\"used\""),
-                Leaf("Use<T, P>([Pre(nameof(P))] Item Item)", "string", "\"used\""),
+                Leaf("Use<T, P>([Requires(nameof(T))] Item Item)", "string", "\"used\""),
+                Leaf("Use<T, P>([Requires(nameof(P))] Item Item)", "string", "\"used\""),
                 second: "FOAM403");
             Add(
                 "Proves removed",
@@ -157,9 +157,9 @@ public sealed partial class IncrementalTests
                 Leaf("Check([Proves<Readable>] Item Item)", "Result<Unit>", "Ok()"),
                 Leaf("Check(Item Item)", "Result<Unit>", "Ok()"));
             Add(
-                "Post removed",
+                "Ensures removed",
                 Guard("Other", check: "Check(i)"),
-                Leaf("Check([Post<Readable>] Item Item)", "IStep<Unit>", "CanRead(Item)"),
+                Leaf("Check([Ensures<Readable>] Item Item)", "IStep<Unit>", "CanRead(Item)"),
                 Leaf("Check(Item Item)", "IStep<Unit>", "Ok()"));
             Add(
                 "constant priority of an overload",

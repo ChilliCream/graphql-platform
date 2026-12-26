@@ -18,12 +18,12 @@ public partial class ConditionValueTests
                     => Items.Length > 0 && Items[0].Value > 0 ? Ok() : Error(new NonPositive());
             }
 
-            [Step] public sealed partial record ReadList([Pre<Positive>] IList<IAmount> Items)
+            [Step] public sealed partial record ReadList([Requires<Positive>] IList<IAmount> Items)
             {
                 private Result<int> Execute() => Ok(Items[0].Value);
             }
 
-            [Step] public sealed partial record ReadCollection([Pre<Positive>] ICollection<IAmount> Items)
+            [Step] public sealed partial record ReadCollection([Requires<Positive>] ICollection<IAmount> Items)
             {
                 private Result<int> Execute() => Ok(((IList<IAmount>)Items)[0].Value);
             }

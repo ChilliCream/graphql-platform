@@ -414,7 +414,7 @@ A schedule with [`Jittered`](./errors/retry.md#stop-retrying-after-a-set-time) s
 
 # Test that a missing check fails the build
 
-This test compiles an operation that leaves out `CanWrite` and expects the build error [FOAM401](./diagnostics/foam401.md). It also protects the `[Pre<Writable>]` attribute on the project input of `Rename`, because this attribute is what makes Foam report the error.
+This test compiles an operation that leaves out `CanWrite` and expects the build error [FOAM401](./diagnostics/foam401.md). It also protects the `[Requires<Writable>]` attribute on the project input of `Rename`, because this attribute is what makes Foam report the error.
 
 Every path through an operation that reaches `Rename` must first establish the `Writable` condition for that same project. In `RenameProject`, `CanWrite` establishes it after the lookup (see [Conditions](./conditions/index.md)).
 

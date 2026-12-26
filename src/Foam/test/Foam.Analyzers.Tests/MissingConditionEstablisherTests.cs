@@ -9,7 +9,7 @@ public sealed class MissingConditionEstablisherTests
         namespace App;
         public sealed record Item;
         public sealed class Writable;
-        [Step] public partial record Save([Pre<Writable>] Item Item)
+        [Step] public partial record Save([Requires<Writable>] Item Item)
         {
             private Result<Item> Execute() => Flow.Ok(Item);
         }
@@ -36,7 +36,7 @@ public sealed class MissingConditionEstablisherTests
         Assert.Equal("FOAM403", issue.Id);
         Assert.Equal("Condition without an establishing step", issue.Descriptor.Title.ToString());
         Assert.Equal(DiagnosticSeverity.Error, issue.Severity);
-        Assert.Equal("Pre<Writable>", Steps.Substring(issue.Location.SourceSpan.Start, issue.Location.SourceSpan.Length));
+        Assert.Equal("Requires<Writable>", Steps.Substring(issue.Location.SourceSpan.Start, issue.Location.SourceSpan.Length));
         Assert.Equal("'Steps.Save(Item)' requires 'Writable' on input 'Item' with value 'Item'. "
             + "No visible step establishes it on 'Item'. Add a leaf check with '[Proves<Writable>] Item Item' that fails when the check fails. "
             + "Start with '[Step] partial record CheckWritable([Proves<Writable>] Item Item)'. Compose it before 'Steps.Save(Item)'. "
@@ -70,7 +70,7 @@ public sealed class MissingConditionEstablisherTests
         // assert
         Assert.Equal("FOAM403", issue.Id);
         Assert.Equal("Steps.cs", issue.Location.GetLineSpan().Path);
-        Assert.Equal("Pre<Writable>", Steps.Substring(issue.Location.SourceSpan.Start, issue.Location.SourceSpan.Length));
+        Assert.Equal("Requires<Writable>", Steps.Substring(issue.Location.SourceSpan.Start, issue.Location.SourceSpan.Length));
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class MissingConditionEstablisherTests
             using Foam;
             namespace Checks;
             public sealed class Reviewed;
-            [Step] public partial record CheckWritable([Pre<Reviewed>, Proves<App.Writable>] App.Item Item)
+            [Step] public partial record CheckWritable([Requires<Reviewed>, Proves<App.Writable>] App.Item Item)
             {
                 private Result<App.Item> Execute() => Flow.Ok(Item);
             }

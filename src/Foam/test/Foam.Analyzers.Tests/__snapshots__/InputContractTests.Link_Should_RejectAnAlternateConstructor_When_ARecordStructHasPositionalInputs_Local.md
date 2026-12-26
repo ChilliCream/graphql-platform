@@ -17,7 +17,7 @@ public partial record Check([Proves<Writable>] int Item)
 }
 
 [Step]
-public partial record Save([Pre<Writable>] int Item)
+public partial record Save([Requires<Writable>] int Item)
 {
     private Result<Unit> Execute() => Ok();
 }
@@ -109,7 +109,7 @@ namespace Contracts
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Check Check([global::Foam.PostAttribute<global::Contracts.Writable>] global::System.Int32 item)
+        public static Check Check([global::Foam.EnsuresAttribute<global::Contracts.Writable>] global::System.Int32 item)
             => new Check(item);
     }
 
@@ -288,7 +288,7 @@ namespace Contracts
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Save Save([global::Foam.PreAttribute<global::Contracts.Writable>] global::System.Int32 item)
+        public static Save Save([global::Foam.RequiresAttribute<global::Contracts.Writable>] global::System.Int32 item)
             => new Save(item);
     }
 
@@ -558,7 +558,7 @@ namespace Contracts
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Verify Verify([global::Foam.PostAttribute<global::Contracts.Writable>] global::System.Int32 item = 1)
+        public static Verify Verify([global::Foam.EnsuresAttribute<global::Contracts.Writable>] global::System.Int32 item = 1)
             => new Verify(item);
     }
 

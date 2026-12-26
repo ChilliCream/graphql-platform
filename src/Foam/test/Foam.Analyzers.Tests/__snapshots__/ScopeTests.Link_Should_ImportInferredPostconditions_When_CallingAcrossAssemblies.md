@@ -24,7 +24,7 @@ public record Connection;
     private Result<Unit> Execute() => Item.Id > 0 ? Ok() : Error(new Locked());
 }
 
-[Step] public partial record Save([Pre<Writable>] Item Item)
+[Step] public partial record Save([Requires<Writable>] Item Item)
 {
     private Result<Unit> Execute() => Ok();
 }
@@ -34,7 +34,7 @@ public record Connection;
     private Result<int> Execute([Scoped] Connection connection) => Ok(1);
 }
 
-[Step, Pre<Transaction>] public partial record Inside
+[Step, Requires<Transaction>] public partial record Inside
 {
     private Result<int> Execute() => Ok(2);
 }
@@ -161,7 +161,7 @@ namespace App
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Edit Edit([global::Foam.PostAttribute<global::Sales.Writable>] global::Sales.Item item)
+        public static Edit Edit([global::Foam.EnsuresAttribute<global::Sales.Writable>] global::Sales.Item item)
             => new Edit(item);
     }
 

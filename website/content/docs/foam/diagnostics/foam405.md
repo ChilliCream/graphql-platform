@@ -9,13 +9,13 @@ description: "Attribute for the other kind of step: what this Foam build error m
 # What you saw
 
 ```text wrap
-'CanWrite' declares 'Post<Writable>' on 'Project', but it is a leaf. Foam verifies 'Post' only on a composition. Write 'Proves<Writable>' if the code of 'CanWrite' checks this. See https://chillicream.com/docs/foam/diagnostics/foam405 or docs/diagnostics/foam405.md in the Foam package.
+'CanWrite' declares 'Ensures<Writable>' on 'Project', but it is a leaf. Foam verifies 'Ensures' only on a composition. Write 'Proves<Writable>' if the code of 'CanWrite' checks this. See https://chillicream.com/docs/foam/diagnostics/foam405 or docs/diagnostics/foam405.md in the Foam package.
 ```
 
 On a composition, the message is:
 
 ```text wrap
-'PrepareProject' declares 'Proves<Writable>' on 'Project', but it is a composition. Foam verifies what a composition guarantees. Write 'Post<Writable>'. See https://chillicream.com/docs/foam/diagnostics/foam405 or docs/diagnostics/foam405.md in the Foam package.
+'PrepareProject' declares 'Proves<Writable>' on 'Project', but it is a composition. Foam verifies what a composition guarantees. Write 'Ensures<Writable>'. See https://chillicream.com/docs/foam/diagnostics/foam405 or docs/diagnostics/foam405.md in the Foam package.
 ```
 
 # Why it fires
@@ -23,15 +23,15 @@ On a composition, the message is:
 Two attributes tell callers that a value meets a condition after the step succeeds. Which one a step declares depends on how Foam knows that this is true:
 
 - `[Proves<T>]` is for a leaf, a step that does work itself. Its own code checks the condition. Foam cannot read that code and trusts it.
-- `[Post<T>]` is for a composition, a step whose `Execute` returns an `IStep<T>`. Foam verifies the guarantee from the steps that the composition calls.
+- `[Ensures<T>]` is for a composition, a step whose `Execute` returns an `IStep<T>`. Foam verifies the guarantee from the steps that the composition calls.
 
-The error means that a leaf declares `Post`, or that a composition declares `Proves`. The same rule applies to `[return: ...]` on `Execute`.
+The error means that a leaf declares `Ensures`, or that a composition declares `Proves`. The same rule applies to `[return: ...]` on `Execute`.
 
 # How to fix it
 
-## A leaf declares Post
+## A leaf declares Ensures
 
-`CanWrite` checks the project in its own code, so `Post` is the wrong attribute:
+`CanWrite` checks the project in its own code, so `Ensures` is the wrong attribute:
 
 ```csharp
 using Foam;
@@ -44,7 +44,7 @@ public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct CanWrite([Post<Writable>] Project Project)
+public readonly partial record struct CanWrite([Ensures<Writable>] Project Project)
 {
     private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
 }
@@ -97,7 +97,7 @@ public sealed partial record PrepareProject([Proves<Writable>] Project Project)
 }
 ```
 
-Declare `Post`. If a successful path does not run the check, the build reports [FOAM402](./foam402.md).
+Declare `Ensures`. If a successful path does not run the check, the build reports [FOAM402](./foam402.md).
 
 ```csharp
 using Foam;
@@ -117,7 +117,7 @@ public readonly partial record struct CanWrite([Proves<Writable>] Project Projec
 }
 
 [Step]
-public sealed partial record PrepareProject([Post<Writable>] Project Project)
+public sealed partial record PrepareProject([Ensures<Writable>] Project Project)
 {
     private IStep<Unit> Execute() => CanWrite(Project);
 }

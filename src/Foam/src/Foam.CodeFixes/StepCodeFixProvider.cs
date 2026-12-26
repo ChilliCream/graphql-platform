@@ -255,8 +255,8 @@ public sealed class StepCodeFixProvider : CodeFixProvider
         };
         var replacement = name?.Identifier.ValueText switch
         {
-            "Post" => "Proves",
-            "PostAttribute" => "ProvesAttribute",
+            "Ensures" => "Proves",
+            "EnsuresAttribute" => "ProvesAttribute",
             _ => null
         };
         return replacement is null

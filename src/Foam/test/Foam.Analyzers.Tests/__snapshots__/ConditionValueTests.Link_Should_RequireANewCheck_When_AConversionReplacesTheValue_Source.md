@@ -35,15 +35,15 @@ public sealed class Positive;
 {
     private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
 }
-[Step] public sealed partial record Read([Pre<Positive>] Cents Amount)
+[Step] public sealed partial record Read([Requires<Positive>] Cents Amount)
 {
     private Result<int> Execute() => Ok(Amount.Value);
 }
-[Step] public sealed partial record ReadWhole([Pre<Positive>] Dollars Amount)
+[Step] public sealed partial record ReadWhole([Requires<Positive>] Dollars Amount)
 {
     private Result<int> Execute() => Ok(Amount.Value);
 }
-[Step] public sealed partial record ReadAmount([Pre<Positive>] IAmount Amount)
+[Step] public sealed partial record ReadAmount([Requires<Positive>] IAmount Amount)
 {
     private Result<int> Execute() => Ok(Amount.Value);
 }
@@ -224,7 +224,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Check Check([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static Check Check([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new Check(amount);
     }
 
@@ -403,7 +403,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static CheckMagnitude CheckMagnitude([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Magnitude amount)
+        public static CheckMagnitude CheckMagnitude([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Magnitude amount)
             => new CheckMagnitude(amount);
     }
 
@@ -582,7 +582,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static CheckWhole CheckWhole([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Dollars amount)
+        public static CheckWhole CheckWhole([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Dollars amount)
             => new CheckWhole(amount);
     }
 
@@ -761,7 +761,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Read Read([global::Foam.PreAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static Read Read([global::Foam.RequiresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new Read(amount);
     }
 
@@ -863,7 +863,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static ReadAmount ReadAmount([global::Foam.PreAttribute<global::Prices.Positive>] global::Prices.IAmount amount)
+        public static ReadAmount ReadAmount([global::Foam.RequiresAttribute<global::Prices.Positive>] global::Prices.IAmount amount)
             => new ReadAmount(amount);
     }
 
@@ -965,7 +965,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static ReadWhole ReadWhole([global::Foam.PreAttribute<global::Prices.Positive>] global::Prices.Dollars amount)
+        public static ReadWhole ReadWhole([global::Foam.RequiresAttribute<global::Prices.Positive>] global::Prices.Dollars amount)
             => new ReadWhole(amount);
     }
 
@@ -1557,7 +1557,7 @@ namespace Billing
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Constructor Constructor([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static Constructor Constructor([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new Constructor(amount);
     }
 
@@ -1722,7 +1722,7 @@ namespace Billing
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Factory Factory([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static Factory Factory([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new Factory(amount);
     }
 
@@ -1887,7 +1887,7 @@ namespace Billing
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static MapProjection MapProjection([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static MapProjection MapProjection([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new MapProjection(amount);
     }
 
@@ -2052,7 +2052,7 @@ namespace Billing
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static OkPayload OkPayload([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static OkPayload OkPayload([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new OkPayload(amount);
     }
 

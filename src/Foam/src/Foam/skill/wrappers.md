@@ -128,7 +128,7 @@ public readonly partial record struct RequirePermission<TProof>([Proves(nameof(T
 }
 
 [Step]
-public readonly partial record struct Print([Pre<Printable>] Project Project)
+public readonly partial record struct Print([Requires<Printable>] Project Project)
 {
     private string Execute() => $"Printed {Project.Name}";
 }
@@ -143,11 +143,11 @@ public sealed partial record PrintProject(int Id)
 
 - **Write the type arguments when C# cannot infer them**, as in `RequirePermission<Printable>(...)`. `Audited(work, ...)` infers `T` from the work, also when the wrapper is in a referenced project. A few forms of a referenced wrapper still need the type argument, for example the method form after a `ForEach` whose body is `Ok(...)` of values of earlier steps. The build then reports [FOAM206](../diagnostics/foam206.md), which asks for it.
 - **Map a value that names a generated type inside the work**, as in `Transaction(GetErrors().Map(errors => errors.Count))`. A wrapper from a referenced project cannot take `List<GetProjectById.Error>` as `T`, not even as a written type argument, because the type exists only after generation.
-- **To require a generic wrapper such as `Transaction<T>`, name the type that it provides:** `[Pre<TransactionScope>]` on the record, see [resources](resources.md). `[Pre<Wrapper>]` itself works only for a wrapper that is not generic.
+- **To require a generic wrapper such as `Transaction<T>`, name the type that it provides:** `[Requires<TransactionScope>]` on the record, see [resources](resources.md). `[Requires<Wrapper>]` itself works only for a wrapper that is not generic.
 
 ## Share steps between projects
 
-Steps in a class library work like steps in the same project. Foam stores the contract of each step in the compiled assembly: its errors, its `[Pre]`, `[Post]` and `[Proves]` conditions and its `[Scoped]` resources. The build of the project that calls a step checks against that contract.
+Steps in a class library work like steps in the same project. Foam stores the contract of each step in the compiled assembly: its errors, its `[Requires]`, `[Ensures]` and `[Proves]` conditions and its `[Scoped]` resources. The build of the project that calls a step checks against that contract.
 
 - **Make the steps public, and every type they mention too:** inputs, values, errors, facts and resources. An error that is less visible than its step is [FOAM222](../diagnostics/foam222.md).
 - **Import the factories where you call them:** `global using static Billing.Steps;` in the calling project, next to the one for its own namespace. Add `using Billing;` for the types and for the method form of a wrapper.

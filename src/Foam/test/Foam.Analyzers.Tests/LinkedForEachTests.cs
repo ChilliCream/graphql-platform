@@ -67,7 +67,7 @@ public sealed class LinkedForEachTests
         {
             private Unit Execute() => default;
         }
-        [Step] public readonly partial record struct Read<T>([Pre<Positive>] T Amount)
+        [Step] public readonly partial record struct Read<T>([Requires<Positive>] T Amount)
         {
             private int Execute() => 1;
         }
@@ -220,7 +220,7 @@ public sealed class LinkedForEachTests
             {
                 private Unit Execute() => default;
             }
-            [Step] public readonly partial record struct Read<T>([Pre<Checked>] T Item)
+            [Step] public readonly partial record struct Read<T>([Requires<Checked>] T Item)
             {
                 private Unit Execute() => default;
             }

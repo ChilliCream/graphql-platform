@@ -309,7 +309,7 @@ public partial class GuideTests
 
     [Theory]
     [InlineData("=> Transaction(SaveBoth(First, Second))", "=> SaveBoth(First, Second)", 1)]
-    [InlineData("[Step, Pre<TransactionScope>]\npublic sealed", "[Step]\npublic sealed", 2)]
+    [InlineData("[Step, Requires<TransactionScope>]\npublic sealed", "[Step]\npublic sealed", 2)]
     public async Task RequireAScope_Should_ReportEachCall_When_TheScopeOrTheDeclarationIsMissing(
         string text,
         string replacement,

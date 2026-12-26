@@ -19,7 +19,7 @@ public record Missing;
     private Result<int> Execute() => Ok(Id);
 }
 [Step] partial record RequiresResource { private Result<int> Execute([Scoped] Missing resource) => Ok(1); }
-[Step, Pre<Missing>] partial record Read : M.IQuery<int> { private Result<int> Execute() => Ok(1); }
+[Step, Requires<Missing>] partial record Read : M.IQuery<int> { private Result<int> Execute() => Ok(1); }
 ```
 
 ## Diagnostics

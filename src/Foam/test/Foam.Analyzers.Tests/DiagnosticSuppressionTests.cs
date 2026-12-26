@@ -129,10 +129,10 @@ public sealed class DiagnosticSuppressionTests
             public sealed record Positive;
             [Step] public sealed partial record Middle
             {
-                [return: Post<Positive>]
+                [return: Ensures<Positive>]
                 private IStep<int> Execute() => Steps.Broken();
             }
-            [Step] public sealed partial record Read([Pre<Positive>] int Value)
+            [Step] public sealed partial record Read([Requires<Positive>] int Value)
             {
                 private Result<int> Execute() => Flow.Ok(Value);
             }
@@ -394,7 +394,7 @@ public sealed class DiagnosticSuppressionTests
                     private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
                 }
                 """,
-            "FOAM209" => "Go([Pre<Writable>] Item Item) { public string Execute() => \"written\"; }",
+            "FOAM209" => "Go([Requires<Writable>] Item Item) { public string Execute() => \"written\"; }",
             "FOAM301" => """
                 Go([Proves<Writable>] Item Item)
                 {
@@ -490,7 +490,7 @@ public sealed class DiagnosticSuppressionTests
             {
                 private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
             }
-            [Step] public readonly partial record struct Write([Pre<Writable>] Item Item)
+            [Step] public readonly partial record struct Write([Requires<Writable>] Item Item)
             {
                 private string Execute() => "written";
             }

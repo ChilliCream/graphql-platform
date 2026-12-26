@@ -891,7 +891,7 @@ public readonly partial record struct CopiedNameCheckLine([Proves<CopiedNameWrit
 public sealed class CopiedNameWritable;
 
 [Step]
-public readonly partial record struct CopiedNameSaveLine([Pre<CopiedNameWritable>] CopiedNameLine Line)
+public readonly partial record struct CopiedNameSaveLine([Requires<CopiedNameWritable>] CopiedNameLine Line)
 {
     private int Execute() => Line.Price * Line.Count;
 }

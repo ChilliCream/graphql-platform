@@ -971,7 +971,7 @@ public sealed class CopiedNameDiagnosticTests
                             extension(ref Row row) { public int {{name}} => 3 + 0 * ++row.Id; }
                         }
                         [Step] public partial record Vet([Proves<Writable>] Row Value) { private Result<Unit> Execute() => Flow.Ok(); }
-                        [Step] public partial record Release([Pre<Writable>] Row Value) { private int Execute() => 1; }
+                        [Step] public partial record Release([Requires<Writable>] Row Value) { private int Execute() => 1; }
                         """,
                         "Row.cs");
 
@@ -1332,7 +1332,7 @@ public sealed class CopiedNameDiagnosticTests
                 }
                 [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
                 [Step] public partial record Admit([Proves<Writable>] Pair Pair) { private Result<Unit> Execute() => Ok(); }
-                [Step] public partial record Publish([Pre<Writable>] Pair Pair) { private int Execute() => Pair.Id; }
+                [Step] public partial record Publish([Requires<Writable>] Pair Pair) { private int Execute() => Pair.Id; }
                 [Step] public partial record Report(Pair Pair) { private IStep<int> Execute() => {{body}}; }
                 """);
 
@@ -1412,7 +1412,7 @@ public sealed class CopiedNameDiagnosticTests
             using static Foam.Flow;
             public sealed class Writable;
             [Step] public partial record Admit([Proves<Writable>] Sheet Sheet) { private Result<Unit> Execute() => Ok(); }
-            [Step] public partial record Publish([Pre<Writable>] Sheet Sheet) { private int Execute() => Sheet.Id; }
+            [Step] public partial record Publish([Requires<Writable>] Sheet Sheet) { private int Execute() => Sheet.Id; }
             [Step] public partial record Report(Sheet Sheet)
             {
                 private IStep<int> Execute()
@@ -1562,7 +1562,7 @@ public sealed class CopiedNameDiagnosticTests
             $$"""
             using Foam;
             [Step] public partial record Vet([Proves<Writable>] {{type}} Value) { private Result<Unit> Execute() => Flow.Ok(); }
-            [Step] public partial record Release([Pre<Writable>] {{type}} Value) { private int Execute() => 1; }
+            [Step] public partial record Release([Requires<Writable>] {{type}} Value) { private int Execute() => 1; }
             """,
             "Vet.cs");
         return test;
@@ -1603,8 +1603,8 @@ public sealed class CopiedNameDiagnosticTests
             {
                 private Result<Unit> Execute() => Project.Id > 0 ? Ok() : Error(new Denied());
             }
-            [Step] public partial record Rename([Pre<Writable>] Project Project) { private int Execute() => Project.Id; }
-            [Step] public partial record RenameIf(bool Found, [Pre<Writable>] Project Project)
+            [Step] public partial record Rename([Requires<Writable>] Project Project) { private int Execute() => Project.Id; }
+            [Step] public partial record RenameIf(bool Found, [Requires<Writable>] Project Project)
             {
                 private int Execute() => Project.Id;
             }
@@ -1690,7 +1690,7 @@ public sealed class CopiedNameDiagnosticTests
             [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
             [Step] public partial record Draw(int Id) { private Draft Execute() => new() { Id = Id }; }
             [Step] public partial record Admit([Proves<Writable>] Draft Draft) { private Result<Unit> Execute() => Ok(); }
-            [Step] public partial record Publish([Pre<Writable>] Draft Draft) { private int Execute() => Draft.Id; }
+            [Step] public partial record Publish([Requires<Writable>] Draft Draft) { private int Execute() => Draft.Id; }
             [Step] public partial record Report(
                 string Text,
                 int Count,

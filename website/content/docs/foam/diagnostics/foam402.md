@@ -9,12 +9,12 @@ description: "Unproven postcondition: what this Foam build error means and how t
 # What you saw
 
 ```text wrap
-'GetPositiveQuantity' does not establish 'Positive' on 'the result'. The successful path 'Ok(Quantity) at line 10' lacks that fact. Establish 'Positive' on 'the result' before returning success on that path. Do not add another Post annotation to stand in for a check. See https://chillicream.com/docs/foam/diagnostics/foam402 or docs/diagnostics/foam402.md in the Foam package.
+'GetPositiveQuantity' does not establish 'Positive' on 'the result'. The successful path 'Ok(Quantity) at line 10' lacks that fact. Establish 'Positive' on 'the result' before returning success on that path. Do not add another Ensures annotation to stand in for a check. See https://chillicream.com/docs/foam/diagnostics/foam402 or docs/diagnostics/foam402.md in the Foam package.
 ```
 
 # Why it fires
 
-A composition that declares `[Post<T>]` on an input or `[return: Post<T>]` on `Execute` must establish that fact on the original input or the returned value, respectively. If any successful path lacks the fact, Foam cannot guarantee that callers can rely on it. Foam trusts a leaf that declares `[Proves<T>]`, so the leaf must implement the actual check.
+A composition that declares `[Ensures<T>]` on an input or `[return: Ensures<T>]` on `Execute` must establish that fact on the original input or the returned value, respectively. If any successful path lacks the fact, Foam cannot guarantee that callers can rely on it. Foam trusts a leaf that declares `[Proves<T>]`, so the leaf must implement the actual check.
 
 # How to fix it
 
@@ -47,7 +47,7 @@ using static Foam.Flow;
 namespace Orders;
 
 [Step]
-public sealed partial record ValidateQuantity([Post<Positive>] int Quantity)
+public sealed partial record ValidateQuantity([Ensures<Positive>] int Quantity)
 {
     private IStep<Unit> Execute() => Ok();
 }
@@ -62,7 +62,7 @@ using static Orders.Steps;
 namespace Orders;
 
 [Step]
-public sealed partial record ValidateQuantity([Post<Positive>] int Quantity)
+public sealed partial record ValidateQuantity([Ensures<Positive>] int Quantity)
 {
     private IStep<Unit> Execute() => CheckQuantity(Quantity);
 }
@@ -88,7 +88,7 @@ public readonly partial record struct IsPositive([Proves<Positive>(When = true)]
 }
 
 [Step]
-public sealed partial record RequirePositive([Post<Positive>] int Quantity)
+public sealed partial record RequirePositive([Ensures<Positive>] int Quantity)
 {
     private IStep<Unit> Execute() => IsPositive(Quantity).Then(_ => Ok());
 }
@@ -110,7 +110,7 @@ public readonly partial record struct IsPositive([Proves<Positive>(When = true)]
 }
 
 [Step]
-public sealed partial record RequirePositive([Post<Positive>] int Quantity)
+public sealed partial record RequirePositive([Ensures<Positive>] int Quantity)
 {
     private IStep<Unit> Execute()
         => IsPositive(Quantity)
@@ -133,7 +133,7 @@ namespace Orders;
 [Step]
 public sealed partial record GetPositiveQuantity(int Quantity)
 {
-    [return: Post<Positive>]
+    [return: Ensures<Positive>]
     private IStep<int> Execute() => Ok(Quantity);
 }
 ```
@@ -150,7 +150,7 @@ namespace Orders;
 [Step]
 public sealed partial record GetPositiveQuantity(int Quantity)
 {
-    [return: Post<Positive>]
+    [return: Ensures<Positive>]
     private IStep<int> Execute() => Ok(Quantity).Do(quantity => CheckQuantity(quantity));
 }
 ```
@@ -169,7 +169,7 @@ namespace Orders;
 [Step]
 public sealed partial record GetAvailableQuantity(int Quantity, int Reserved)
 {
-    [return: Post<Positive>]
+    [return: Ensures<Positive>]
     private IStep<int> Execute()
         => Ok(Quantity).Do(quantity => CheckQuantity(quantity)).Map(quantity => quantity - Reserved);
 }
@@ -187,7 +187,7 @@ namespace Orders;
 [Step]
 public sealed partial record GetAvailableQuantity(int Quantity, int Reserved)
 {
-    [return: Post<Positive>]
+    [return: Ensures<Positive>]
     private IStep<int> Execute()
         => Ok(Quantity).Map(quantity => quantity - Reserved).Do(available => CheckQuantity(available));
 }
@@ -205,7 +205,7 @@ using static Orders.Steps;
 namespace Orders;
 
 [Step]
-public sealed partial record ValidateAvailableQuantity([Post<Positive>] int Quantity, bool InventoryAvailable)
+public sealed partial record ValidateAvailableQuantity([Ensures<Positive>] int Quantity, bool InventoryAvailable)
 {
     private IStep<Unit> Execute() => InventoryAvailable ? (IStep<Unit>)CheckQuantity(Quantity) : Ok();
 }
@@ -229,7 +229,7 @@ public sealed partial record RejectUnavailableInventory
 }
 
 [Step]
-public sealed partial record ValidateAvailableQuantity([Post<Positive>] int Quantity, bool InventoryAvailable)
+public sealed partial record ValidateAvailableQuantity([Ensures<Positive>] int Quantity, bool InventoryAvailable)
 {
     private IStep<Unit> Execute()
         => (InventoryAvailable ? (IStep<Unit>)Ok() : RejectUnavailableInventory()).Then(_ => CheckQuantity(Quantity));
@@ -250,7 +250,7 @@ namespace Orders;
 [Step]
 public sealed partial record GetQuantityOrFallback(int Quantity, int Fallback)
 {
-    [return: Post<Positive>]
+    [return: Ensures<Positive>]
     private IStep<int> Execute()
         => Ok(Quantity)
             .Do(quantity => CheckQuantity(quantity))
@@ -276,7 +276,7 @@ namespace Orders;
 [Step]
 public sealed partial record GetQuantityOrFallback(int Quantity, int Fallback)
 {
-    [return: Post<Positive>]
+    [return: Ensures<Positive>]
     private IStep<int> Execute()
         => Ok(Quantity)
             .Do(quantity => CheckQuantity(quantity))

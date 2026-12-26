@@ -3,7 +3,7 @@ using Foam;
 namespace Projects;
 
 [Step]
-public readonly partial record struct Remove([Pre<Writable>] Project Project)
+public readonly partial record struct Remove([Requires<Writable>] Project Project)
 {
     private Project Execute(ProjectStore store)
     {

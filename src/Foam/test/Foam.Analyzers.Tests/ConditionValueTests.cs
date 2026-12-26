@@ -39,15 +39,15 @@ public partial class ConditionValueTests
         {
             private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
         }
-        [Step] public sealed partial record Read([Pre<Positive>] Cents Amount)
+        [Step] public sealed partial record Read([Requires<Positive>] Cents Amount)
         {
             private Result<int> Execute() => Ok(Amount.Value);
         }
-        [Step] public sealed partial record ReadWhole([Pre<Positive>] Dollars Amount)
+        [Step] public sealed partial record ReadWhole([Requires<Positive>] Dollars Amount)
         {
             private Result<int> Execute() => Ok(Amount.Value);
         }
-        [Step] public sealed partial record ReadAmount([Pre<Positive>] IAmount Amount)
+        [Step] public sealed partial record ReadAmount([Requires<Positive>] IAmount Amount)
         {
             private Result<int> Execute() => Ok(Amount.Value);
         }
@@ -190,12 +190,12 @@ public partial class ConditionValueTests
                         .Then(value => Read(value));
             }
 
-            [Step] public sealed partial record Promise([Post<Positive>] Cents Amount, bool First)
+            [Step] public sealed partial record Promise([Ensures<Positive>] Cents Amount, bool First)
             {
                 private IStep<Unit> Execute() => First ? (IStep<Unit>)Check(Amount) : Ok();
             }
 
-            [Step] public sealed partial record KeptPromise([Post<Positive>] Cents Amount, bool First)
+            [Step] public sealed partial record KeptPromise([Ensures<Positive>] Cents Amount, bool First)
             {
                 private IStep<Unit> Execute() => First ? (IStep<Unit>)Check(Amount) : Check(Amount);
             }
@@ -293,7 +293,7 @@ public partial class ConditionValueTests
             {
                 private Result<Unit> Execute() => Box.Item.Value > 0 ? Ok() : Error(new NonPositive());
             }
-            [Step] public sealed partial record ReadView([Pre<Positive>] IAmount[] Items, [Pre<Positive>] IView<IAmount> Box)
+            [Step] public sealed partial record ReadView([Requires<Positive>] IAmount[] Items, [Requires<Positive>] IView<IAmount> Box)
             {
                 private Result<int> Execute() => Ok(Items[0].Value + Box.Item.Value);
             }

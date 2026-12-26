@@ -389,7 +389,7 @@ internal sealed class StepContractIndex
                 .SelectMany(static parameter => parameter.GetAttributes())
                 .FirstOrDefault(attribute =>
                     attribute.AttributeClass is { } attributeType
-                    && attributeType.IsDefinition(symbols.PreAttribute)
+                    && attributeType.IsDefinition(symbols.RequiresAttribute)
                     && attributeType.TypeArguments[0].TypeName() == condition.Fact
                 )
                 ?.ApplicationSyntaxReference?.GetSyntax(cancellationToken) as AttributeSyntax;

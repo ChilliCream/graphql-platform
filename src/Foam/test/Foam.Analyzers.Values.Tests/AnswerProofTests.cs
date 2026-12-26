@@ -31,15 +31,15 @@ public sealed class AnswerProofTests
         {
             private Result<string> Execute() => Error(new NotFound(Id));
         }
-        [Step] public readonly partial record struct Read([Pre<Readable>] Item Item)
+        [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
         {
             private string Execute() => $"read {Item.Id}";
         }
-        [Step] public readonly partial record struct Write([Pre<Writable>] Item Item)
+        [Step] public readonly partial record struct Write([Requires<Writable>] Item Item)
         {
             private string Execute() => $"wrote {Item.Id}";
         }
-        [Step] public readonly partial record struct Use<TProof>([Pre(nameof(TProof))] Item Item)
+        [Step] public readonly partial record struct Use<TProof>([Requires(nameof(TProof))] Item Item)
         {
             private string Execute() => $"used {Item.Id}";
         }
@@ -78,7 +78,7 @@ public sealed class AnswerProofTests
         {
             private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
         }
-        [Step] public sealed partial record CanReadItem(string User, [Post<Readable>] Item Item)
+        [Step] public sealed partial record CanReadItem(string User, [Ensures<Readable>] Item Item)
         {
             private IStep<Unit> Execute()
                 => HasPermission<Readable>(User, Item).Then(allowed => allowed ? Ok() : Error(new NotFound(Item.Id)));
@@ -513,7 +513,7 @@ public sealed class AnswerProofTests
             {
                 private Result<Unit> Execute() => Key.ToString() == "" ? Ok() : Error(new NotFound(1));
             }
-            [Step] public readonly partial record struct ReadKey([Pre<Readable>] Key Key)
+            [Step] public readonly partial record struct ReadKey([Requires<Readable>] Key Key)
             {
                 private string Execute() => "";
             }
@@ -689,7 +689,7 @@ public sealed class AnswerProofTests
             public sealed record Item(int Id);
             public sealed class Archivable;
             [Step] public readonly partial record struct CanArchive({{input}}) { private bool Execute() => true; }
-            [Step] public readonly partial record struct Archive([Pre<Archivable>] Item Item)
+            [Step] public readonly partial record struct Archive([Requires<Archivable>] Item Item)
             {
                 private void Execute() { }
             }
@@ -821,7 +821,7 @@ public sealed class AnswerProofTests
     [Theory]
     [InlineData("Leaf([Proves<Readable>(When = true)] Item Resource) { private bool Execute() => true; }")]
     [InlineData("Leaf([Proves<Readable>(When = false)] Item Resource) { private bool Execute() => true; }")]
-    [InlineData("Leaf([Pre<Readable>] Item Resource) { private bool Execute() => true; }")]
+    [InlineData("Leaf([Requires<Readable>] Item Resource) { private bool Execute() => true; }")]
     [InlineData("Leaf([Proves<Readable>] Item Resource) { private bool? Execute() => true; }")]
     [InlineData("Leaf(int Id) { [return: Proves<Readable>] private bool Execute() => true; }")]
     public void Inspect_Should_ReportNothing_When_TheAnswerIsDeclaredOrDoesNotMatter(string leaf)
@@ -985,7 +985,7 @@ public sealed class AnswerProofTests
         Assert.Equal(["Foam.ProvesAttribute(\"TProof\", When = true)"], Attributes("HasPermission", 1));
         Assert.Equal(["Foam.ProvesAttribute<Checks.Readable>(When = false)"], Attributes("IsHidden", 0));
         Assert.Equal(["Foam.ProvesAttribute<Checks.Readable>(When = true)"], Attributes("TryRead", 0));
-        Assert.Equal(["Foam.PostAttribute<Checks.Writable>"], Attributes("CheckWrite", 0));
+        Assert.Equal(["Foam.EnsuresAttribute<Checks.Writable>"], Attributes("CheckWrite", 0));
         Assert.Empty(Attributes("Ask", 1));
         // A leaf with a condition cannot be replaced with another step.
         Assert.DoesNotContain("CanReplace", Contract("IsHidden"));
@@ -1043,7 +1043,7 @@ public sealed class AnswerProofTests
 
     private static string Promise(string plan)
         => $$"""
-        [Step] public sealed partial record Run([Post<Readable>] Item i)
+        [Step] public sealed partial record Run([Ensures<Readable>] Item i)
         {
             private IStep<Unit> Execute() => {{plan}};
         }

@@ -28,7 +28,7 @@ public readonly partial record struct Authorize([Proves<Writable>] Item Item)
 }
 
 [Step]
-public readonly partial record struct Save([Pre<Writable>] Item Item)
+public readonly partial record struct Save([Requires<Writable>] Item Item)
 {
     private Result<Item> Execute() => Ok(Item);
 }
@@ -248,7 +248,7 @@ namespace Orders
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Authorize Authorize([global::Foam.PostAttribute<global::Orders.Writable>] global::Orders.Item item)
+        public static Authorize Authorize([global::Foam.EnsuresAttribute<global::Orders.Writable>] global::Orders.Item item)
             => new Authorize(item);
     }
 
@@ -601,7 +601,7 @@ namespace Orders
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Save Save([global::Foam.PreAttribute<global::Orders.Writable>] global::Orders.Item item)
+        public static Save Save([global::Foam.RequiresAttribute<global::Orders.Writable>] global::Orders.Item item)
             => new Save(item);
     }
 

@@ -228,8 +228,8 @@ public sealed class RecursiveCompositionTests
 
     [Theory]
     [InlineData("", "FOAM401")]
-    [InlineData("[Post<Proof>]", null)]
-    public void Link_Should_UseOnlyDeclaredPosts_When_ARecursiveCallEstablishesAFact(string post, string? code)
+    [InlineData("[Ensures<Proof>]", null)]
+    public void Link_Should_UseOnlyDeclaredGuarantees_When_ARecursiveCallEstablishesAFact(string guarantee, string? code)
     {
         // arrange
         var test = new CompilationTest(
@@ -237,12 +237,12 @@ public sealed class RecursiveCompositionTests
                 + $$"""
                 public record Proof;
                 [Step] public partial record Check([Proves<Proof>] int Value) { private int Execute() => Value; }
-                [Step] public partial record Read([Pre<Proof>] int Value) { private int Execute() => Value; }
+                [Step] public partial record Read([Requires<Proof>] int Value) { private int Execute() => Value; }
                 [Step] public partial record A(int Depth, int Value)
                 {
                     private IStep<int> Execute() => Steps.B(Depth, Value).Then(_ => Steps.Read(Value));
                 }
-                [Step] public partial record B(int Depth, {{post}} int Value)
+                [Step] public partial record B(int Depth, {{guarantee}} int Value)
                 {
                     private IStep<int> Execute() => Depth == 0 ? Steps.Check(Value)
                         : Steps.A(Depth - 1, Value).Then(_ => Steps.Check(Value));

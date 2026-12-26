@@ -182,7 +182,7 @@ You can get the same error without a conversion in your code. A method can have 
 
 Foam does not accept a check on such a value. State the type with a cast, as in `let copy = (Project)CreateCopy(...)`, and check `copy`.
 
-In a call to a generic wrapper such as `Guarded<T>([Pre<Writable>] T Value, IStep<T> Child)`, the child decides the type of `Value`, so an uncertain type in the child also makes Foam reject the checked `project`. Write the type argument, as in `Guarded<Project>(project, Ok(CreateCopy(...)))`, or cast in the child, as in `Guarded(project, Ok((Project)CreateCopy(...)))`.
+In a call to a generic wrapper such as `Guarded<T>([Requires<Writable>] T Value, IStep<T> Child)`, the child decides the type of `Value`, so an uncertain type in the child also makes Foam reject the checked `project`. Write the type argument, as in `Guarded<Project>(project, Ok(CreateCopy(...)))`, or cast in the child, as in `Guarded(project, Ok((Project)CreateCopy(...)))`.
 
 # The denial is turned into a success
 
@@ -335,7 +335,7 @@ public sealed class Deletable : IPermissionProof
 
 [Step]
 public readonly partial record struct RemoveProject(
-    [Pre<Deletable>] ProjectKey Key)
+    [Requires<Deletable>] ProjectKey Key)
 {
     private void Execute(ProjectStore store) => store.Remove(Key.Id);
 }
@@ -409,7 +409,7 @@ Foam does not notice when a property getter or an indexer getter changes the str
 
 # An optional input is left out
 
-Suppose `Reserve` declares the input `[Pre<Positive>] int Quantity = 1`. Calling `Reserve()` uses the default value `1`, but no step has established `Positive` for it, so Foam reports FOAM401 for the whole call. Passing the number yourself with `Reserve(1)` does not establish the condition either.
+Suppose `Reserve` declares the input `[Requires<Positive>] int Quantity = 1`. Calling `Reserve()` uses the default value `1`, but no step has established `Positive` for it, so Foam reports FOAM401 for the whole call. Passing the number yourself with `Reserve(1)` does not establish the condition either.
 
 If `CheckQuantity` establishes `Positive`, give the number a name and check it:
 

@@ -44,7 +44,7 @@ public sealed partial class QualifiedCallTests
             {
                 private Foam.IStep<T> Execute() => Next;
             }
-            [Foam.Step] public sealed partial record Guard<T>([Foam.Pre(nameof(T))] T Value, Foam.IStep<T> Next)
+            [Foam.Step] public sealed partial record Guard<T>([Foam.Requires(nameof(T))] T Value, Foam.IStep<T> Next)
             {
                 private Foam.IStep<T> Execute() => Next;
             }

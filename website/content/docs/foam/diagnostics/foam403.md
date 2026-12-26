@@ -14,9 +14,9 @@ description: "Condition without an establishing step: what this Foam build error
 
 # Why it fires
 
-A composition reaches a call without the fact required by `[Pre<T>]`, and Foam finds no visible step that establishes the fact on a compatible value. Without such a check, Foam has no step it can use as proof that the value meets the precondition. If a compatible check exists but the composition does not run it on that value before the call, Foam reports [FOAM401](./foam401.md) instead.
+A composition reaches a call without the fact required by `[Requires<T>]`, and Foam finds no visible step that establishes the fact on a compatible value. Without such a check, Foam has no step it can use as proof that the value meets the precondition. If a compatible check exists but the composition does not run it on that value before the call, Foam reports [FOAM401](./foam401.md) instead.
 
-For a precondition declared in source, Foam reports once at `Pre<T>` and links to the first failing argument. If the precondition comes from a referenced assembly, Foam reports at each failing argument instead. For an omitted argument, the call itself marks the missing value.
+For a precondition declared in source, Foam reports once at `Requires<T>` and links to the first failing argument. If the precondition comes from a referenced assembly, Foam reports at each failing argument instead. For an omitted argument, the call itself marks the missing value.
 
 # How to fix it
 
@@ -33,7 +33,7 @@ public sealed class Writable;
 public sealed record AccessDenied;
 
 [Step]
-public sealed partial record Save([Pre<Writable>] Project Project)
+public sealed partial record Save([Requires<Writable>] Project Project)
 {
     private Result<Project> Execute() => Ok(Project);
 }
@@ -143,7 +143,7 @@ public sealed class Positive;
 public sealed record InvalidQuantity(int Quantity);
 
 [Step]
-public sealed partial record Reserve([Pre<Positive>] int Quantity = 1)
+public sealed partial record Reserve([Requires<Positive>] int Quantity = 1)
 {
     private Result<int> Execute() => Ok(Quantity);
 }
@@ -188,7 +188,7 @@ public sealed partial record ReserveDefault
 
 # What not to do
 
-Do not add `[Proves<T>]` to a leaf that succeeds without checking. Foam trusts `Proves` on a leaf, so the build can pass even when the value does not meet the condition. Keep `[Pre<T>]` on the step that needs the fact.
+Do not add `[Proves<T>]` to a leaf that succeeds without checking. Foam trusts `Proves` on a leaf, so the build can pass even when the value does not meet the condition. Keep `[Requires<T>]` on the step that needs the fact.
 
 Do not try to switch this error off. If the condition holds for a reason that no check can test, put that reason in a leaf with `[Proves<T>]`, where a reviewer sees it.
 
@@ -197,5 +197,5 @@ Do not try to switch this error off. If the condition holds for a reason that no
 - [FOAM401: Missing input condition](./foam401.md): a compatible check exists, but the composition has not established the fact on the value it passes.
 - [FOAM402: Unproven postcondition](./foam402.md): a composition guarantees a fact without establishing it on every successful path.
 - [FOAM404: Unnamed postcondition argument](./foam404.md): a check has no named value to attach its fact to.
-- [FOAM405: Attribute for the other kind of step](./foam405.md): a leaf declares `Post`, or a composition declares `Proves`.
+- [FOAM405: Attribute for the other kind of step](./foam405.md): a leaf declares `Ensures`, or a composition declares `Proves`.
 - [Conditions](../conditions/index.md): keep a check with the value it protects.

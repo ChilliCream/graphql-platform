@@ -14,7 +14,7 @@ description: "Missing enclosing scope: what this Foam build error means and how 
 
 # Why it fires
 
-`[Pre<T>]` on a step record means that every call of the step must be inside the scope `T`. There are two ways to open it:
+`[Requires<T>]` on a step record means that every call of the step must be inside the scope `T`. There are two ways to open it:
 
 - `Provide(child, value)` opens the scope of the type of `value` for `child`. A wrapper that provides a `T` around its child opens the scope too, and it can be generic.
 - If `T` is itself a wrapper that is not generic, only that wrapper opens the scope.
@@ -68,7 +68,7 @@ public sealed partial record Transaction<T>(IStep<T> Next)
         => Using(BeginTransaction(), _ => Provide(Next, TransactionScope.Instance).Do(CommitTransaction()));
 }
 
-[Step, Pre<TransactionScope>]
+[Step, Requires<TransactionScope>]
 public readonly partial record struct SaveProject(int Id)
 {
     private void Execute(IProjectStore store) => store.Save(Id);
@@ -115,7 +115,7 @@ using static Projects.Steps;
 
 namespace Projects;
 
-[Step, Pre<TransactionScope>]
+[Step, Requires<TransactionScope>]
 public sealed partial record CreateProject(int Id)
 {
     private IStep<Unit> Execute() => SaveProject(Id);
@@ -189,7 +189,7 @@ public sealed partial record CreateSelected(bool UsePrimary, int PrimaryId, int 
 
 ## The step requires a wrapper, not the type it provides
 
-`[Pre<InProjectSession>]` names the wrapper `InProjectSession`. Providing the `ProjectSession` directly does not run that wrapper.
+`[Requires<InProjectSession>]` names the wrapper `InProjectSession`. Providing the `ProjectSession` directly does not run that wrapper.
 
 ```csharp
 using Foam;
@@ -206,7 +206,7 @@ public sealed partial record InProjectSession(IStep<string> Next)
     private IStep<string> Execute() => Provide(Next, new ProjectSession("Draft"));
 }
 
-[Step, Pre<InProjectSession>]
+[Step, Requires<InProjectSession>]
 public readonly partial record struct ReadTitle
 {
     private string Execute([Scoped] ProjectSession session) => session.Title;
@@ -219,7 +219,7 @@ public sealed partial record PreviewTitle
 }
 ```
 
-Call the wrapper. If any `Provide` of a `ProjectSession` is good enough, declare `[Pre<ProjectSession>]` on `ReadTitle` instead.
+Call the wrapper. If any `Provide` of a `ProjectSession` is good enough, declare `[Requires<ProjectSession>]` on `ReadTitle` instead.
 
 ```csharp
 using Foam;
@@ -236,7 +236,7 @@ public sealed partial record InProjectSession(IStep<string> Next)
     private IStep<string> Execute() => Provide(Next, new ProjectSession("Draft"));
 }
 
-[Step, Pre<InProjectSession>]
+[Step, Requires<InProjectSession>]
 public readonly partial record struct ReadTitle
 {
     private string Execute([Scoped] ProjectSession session) => session.Title;
@@ -251,7 +251,7 @@ public sealed partial record PreviewTitle
 
 # What not to do
 
-Do not remove `[Pre<TransactionScope>]` just to clear the error. That removes the check and leaves the work outside of the scope. Do not write `Provide(SaveProject(Id), TransactionScope.Instance)` in a use case either. It satisfies the build without a transaction, because the build checks that a `Provide` encloses the call and not what it stands for. Keep that `Provide` in `Transaction`, which begins and commits.
+Do not remove `[Requires<TransactionScope>]` just to clear the error. That removes the check and leaves the work outside of the scope. Do not write `Provide(SaveProject(Id), TransactionScope.Instance)` in a use case either. It satisfies the build without a transaction, because the build checks that a `Provide` encloses the call and not what it stands for. Keep that `Provide` in `Transaction`, which begins and commits.
 
 Do not try to switch this error off. If one call really may run without a transaction, put a `Provide` around that call with a comment that gives the reason, where a reviewer sees it.
 

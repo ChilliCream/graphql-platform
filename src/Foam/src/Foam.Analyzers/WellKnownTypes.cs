@@ -17,9 +17,9 @@ internal static class WellKnownTypes
     public const string FactoryGenerator = "Foam";
     public const string FactoryGeneratorVersion = "1";
     public const string ScopedAttribute = "Foam.ScopedAttribute";
-    public const string PreAttribute = "Foam.PreAttribute`1";
-    public const string PreNameAttribute = "Foam.PreAttribute";
-    public const string PostAttribute = "Foam.PostAttribute`1";
+    public const string RequiresAttribute = "Foam.RequiresAttribute`1";
+    public const string RequiresNameAttribute = "Foam.RequiresAttribute";
+    public const string EnsuresAttribute = "Foam.EnsuresAttribute`1";
     public const string ProvesAttribute = "Foam.ProvesAttribute`1";
     public const string ProvesNameAttribute = "Foam.ProvesAttribute";
     public const string Step = "Foam.IStep`1";

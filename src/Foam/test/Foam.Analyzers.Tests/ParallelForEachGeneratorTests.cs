@@ -45,7 +45,7 @@ public sealed class ParallelForEachGeneratorTests
         {
             private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new Rejected());
         }
-        [Step] public readonly partial record struct Read([Pre<Positive>] Amount Amount)
+        [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
         {
             private int Execute() => Amount.Value;
         }
@@ -197,7 +197,7 @@ public sealed class ParallelForEachGeneratorTests
             {
                 private Unit Execute() => default;
             }
-            [Step] public readonly partial record struct Read<T>([Pre<Checked>] T Item)
+            [Step] public readonly partial record struct Read<T>([Requires<Checked>] T Item)
             {
                 private Unit Execute() => default;
             }
@@ -397,7 +397,7 @@ public sealed class ParallelForEachGeneratorTests
             {
                 private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error("negative");
             }
-            [Step] public readonly partial record struct Read([Pre<Positive>] Amount Amount)
+            [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
             {
                 private int Execute() => Amount.Value;
             }

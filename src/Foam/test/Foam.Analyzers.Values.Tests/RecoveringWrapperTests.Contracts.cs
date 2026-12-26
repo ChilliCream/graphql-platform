@@ -585,7 +585,7 @@ public sealed partial class RecoveringWrapperTests
             using static Foam.Flow;
             using static Shop.Steps;
             namespace Shop;
-            [Step] public sealed partial record Grant([Post<Writable>] Entry Entry, IStep<Unit> Next)
+            [Step] public sealed partial record Grant([Ensures<Writable>] Entry Entry, IStep<Unit> Next)
             {
                 private IStep<Unit> Execute() => {{body}};
             }
@@ -600,7 +600,7 @@ public sealed partial class RecoveringWrapperTests
     }
 
     [Theory]
-    [InlineData("[return: Post<Writable>] private IStep<Entry?> Execute()", "FOAM402")]
+    [InlineData("[return: Ensures<Writable>] private IStep<Entry?> Execute()", "FOAM402")]
     [InlineData("private IStep<Entry?> Execute()")]
     public void Link_Should_RejectAFactOnTheResult_When_TheWrapperReplacesIt(string signature, params string[] expected)
     {
@@ -771,7 +771,7 @@ public sealed partial class RecoveringWrapperTests
             using static Foam.Flow;
             using static Shop.Steps;
             namespace Shop;
-            [Step, Pre<Session>] public sealed partial record Read
+            [Step, Requires<Session>] public sealed partial record Read
             {
                 private Result<string> Execute() => Error(new NotFound(1));
             }

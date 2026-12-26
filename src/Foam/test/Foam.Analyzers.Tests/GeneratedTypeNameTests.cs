@@ -282,7 +282,7 @@ public class GeneratedTypeNameTests
     }
 
     [Theory]
-    [InlineData("[Pre<Condition>] int X", "", "Pre<Condition>")]
+    [InlineData("[Requires<Condition>] int X", "", "Requires<Condition>")]
     [InlineData("int X", "[return: Proves<Condition>]", "Proves<Condition>")]
     public void Generate_Should_ReportAFoamDiagnostic_When_AConditionTypeIsFileLocal(string input, string attribute, string site)
     {

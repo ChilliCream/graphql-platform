@@ -20,7 +20,7 @@ public sealed partial class OverloadTests
                         ? Ok()
                         : Error(new ProjectDenied(Project.Id));
             }
-            [Step] public readonly partial record struct RenameProject([Pre<Writable>] Project Project)
+            [Step] public readonly partial record struct RenameProject([Requires<Writable>] Project Project)
             {
                 private Result<int> Execute() => Ok(Project.Id);
             }

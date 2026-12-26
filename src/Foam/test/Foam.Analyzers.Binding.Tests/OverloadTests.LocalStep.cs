@@ -577,7 +577,7 @@ public sealed partial class OverloadTests
                 private Result<VALUE> Execute(SCOPE)
                     => V is null ? Flow.Error(new NotFound()) : Flow.Ok(Ran.Add("NAMESPACE.Load", new VALUE(1)));
             }
-            [Step] public sealed partial record Rename([Pre<Lease>] VALUE V)
+            [Step] public sealed partial record Rename([Requires<Lease>] VALUE V)
             {
                 private Result<string> Execute() => Flow.Ok(Ran.Add("NAMESPACE.Rename", ""));
             }

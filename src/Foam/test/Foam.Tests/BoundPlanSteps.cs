@@ -83,7 +83,7 @@ internal readonly partial record struct ConfirmNumber([Proves<NumberConfirmed>] 
 }
 
 [Step]
-internal readonly partial record struct UseConfirmedNumber([Pre<NumberConfirmed>] int Value)
+internal readonly partial record struct UseConfirmedNumber([Requires<NumberConfirmed>] int Value)
 {
     private Result<int> Execute() => Ok(Value);
 }

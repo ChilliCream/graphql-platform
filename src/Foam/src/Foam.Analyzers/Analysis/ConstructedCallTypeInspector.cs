@@ -95,7 +95,7 @@ internal static class ConstructedCallTypeInspector
         => parameter
             .GetAttributes()
             .Any(attribute =>
-                attribute.AttributeClass.IsDefinition(symbols.PreAttribute)
+                attribute.AttributeClass.IsDefinition(symbols.RequiresAttribute)
                 || attribute.AttributeClass.IsDefinition(symbols.EnsuringAttributes)
                 || NamesTypeParameter(attribute, symbols)
             );
@@ -109,6 +109,6 @@ internal static class ConstructedCallTypeInspector
                 method.GetReturnTypeAttributes().Any(attribute => NamesTypeParameter(attribute, symbols)));
 
     private static bool NamesTypeParameter(AttributeData attribute, KnownTypeSymbols symbols)
-        => attribute.AttributeClass.IsDefinition(symbols.PreNameAttribute)
+        => attribute.AttributeClass.IsDefinition(symbols.RequiresNameAttribute)
         || attribute.AttributeClass.IsDefinition(symbols.ProvesNameAttribute);
 }

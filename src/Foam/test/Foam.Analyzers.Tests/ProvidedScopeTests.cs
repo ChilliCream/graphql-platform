@@ -39,12 +39,12 @@ public class ProvidedScopeTests
                 private IStep<T> Execute() => Provide(Next, TransactionScope.Instance);
             }
 
-            [Step, Pre<TransactionScope>] public sealed partial record UnitOfWork<T>(IStep<T> Next)
+            [Step, Requires<TransactionScope>] public sealed partial record UnitOfWork<T>(IStep<T> Next)
             {
                 private IStep<T> Execute() => Provide(Next.Do(_ => SaveChanges()), UnitOfWorkScope.Instance);
             }
 
-            [Step, Pre<UnitOfWorkScope>] public readonly partial record struct SaveChanges { private void Execute() { } }
+            [Step, Requires<UnitOfWorkScope>] public readonly partial record struct SaveChanges { private void Execute() { } }
 
             [Step] public sealed partial record Write<T>(IStep<T> Next)
             {
@@ -65,19 +65,19 @@ public class ProvidedScopeTests
 
             [Step] public sealed partial record Audit(IStep<int> Next) { private IStep<int> Execute() => Next; }
 
-            [Step, Pre<Audit>] public readonly partial record struct InAudit { private Result<int> Execute() => Ok(1); }
+            [Step, Requires<Audit>] public readonly partial record struct InAudit { private Result<int> Execute() => Ok(1); }
 
-            [Step, Pre<TransactionScope>] public readonly partial record struct Insert(int Id)
+            [Step, Requires<TransactionScope>] public readonly partial record struct Insert(int Id)
             {
                 private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new Missing());
             }
 
-            [Step, Pre<TransactionScope>] public sealed partial record InsertTwice(int Id)
+            [Step, Requires<TransactionScope>] public sealed partial record InsertTwice(int Id)
             {
                 private IStep<int> Execute() => Insert(Id).Then(id => Insert(id));
             }
 
-            [Step, Pre<UnitOfWorkScope>] public readonly partial record struct Change(int Id)
+            [Step, Requires<UnitOfWorkScope>] public readonly partial record struct Change(int Id)
             {
                 private Result<int> Execute() => Ok(Id);
             }
@@ -97,7 +97,7 @@ public class ProvidedScopeTests
             using static Sales.Steps;
             using static App.Steps;
             namespace App;
-            [Step, Pre<TransactionScope>] public readonly partial record struct Wait(int Id)
+            [Step, Requires<TransactionScope>] public readonly partial record struct Wait(int Id)
             {
                 private async System.Threading.Tasks.ValueTask<int> Execute() { await System.Threading.Tasks.Task.Yield(); return Id; }
             }
@@ -266,7 +266,7 @@ public class ProvidedScopeTests
                 {
                     private IStep<T> Execute() => Provide(Next, {{value}});
                 }
-                [Step, Pre<{{type}}>] public readonly partial record struct Read
+                [Step, Requires<{{type}}>] public readonly partial record struct Read
                 {
                     private Result<int> Execute([Scoped] {{type}} scope) => Ok(scope.Equals(null) ? 0 : 1);
                 }
@@ -316,7 +316,7 @@ public class ProvidedScopeTests
                 + $$"""
                 namespace Lib;
                 public sealed class Box<T>;
-                [Step, Pre<Box<{{argument}}>>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
+                [Step, Requires<Box<{{argument}}>>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
                 """,
             "Library").Run();
         library.AssertValid();
@@ -351,7 +351,7 @@ public class ProvidedScopeTests
                 using static App.Steps;
                 namespace App;
                 public sealed class Unit { public static Unit Instance { get; } = new(); }
-                [Step, Pre<Unit>] public readonly partial record struct Commit { private void Execute() { } }
+                [Step, Requires<Unit>] public readonly partial record struct Commit { private void Execute() { } }
                 [Step] public sealed partial record Work<T>(IStep<T> Next) { private IStep<T> Execute() => {{body}}; }
                 [Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Work(Next); }
                 [Step] public readonly partial record struct Load { private Result<int> Execute() => Ok(1); }
@@ -400,7 +400,7 @@ public class ProvidedScopeTests
                 using static App.Steps;
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Pre<Scope>] public readonly partial record struct Commit { private void Execute() { } }
+                [Step, Requires<Scope>] public readonly partial record struct Commit { private void Execute() { } }
                 [Step] public readonly partial record struct Load { private Result<int> Execute() => Ok(1); }
 
                 """
@@ -436,7 +436,7 @@ public class ProvidedScopeTests
                 using static App.Steps;
                 namespace App;
                 [Step] public sealed partial record Audit(IStep<int> Next) { private IStep<int> Execute() => Prepare().Then(_ => Next); }
-                [Step, Pre<Audit>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
+                [Step, Requires<Audit>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
                 [Step] public sealed partial record Prepare { private IStep<int> Execute() => Read(); }
                 """);
 
@@ -464,7 +464,7 @@ public class ProvidedScopeTests
             file
                 + """
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Pre<Scope>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
+                [Step, Requires<Scope>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
                 [Step] public sealed partial record Prepare { private IStep<int> Execute() => Read(); }
                 """);
         test.Add(wrapper, "Open.cs");
@@ -496,7 +496,7 @@ public class ProvidedScopeTests
                 using static App.Steps;
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Pre<Scope>] public readonly partial record struct Read(int Id) { private Result<int> Execute() => Ok(Id); }
+                [Step, Requires<Scope>] public readonly partial record struct Read(int Id) { private Result<int> Execute() => Ok(Id); }
                 [Step] public sealed partial record Open<T>(IStep<T> Next)
                 {
                     private IStep<T> Execute() => Provide(Next, Scope.Instance);
@@ -532,11 +532,11 @@ public class ProvidedScopeTests
                 using static App.Steps;
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Pre<Scope>] public readonly partial record struct Read(int Id)
+                [Step, Requires<Scope>] public readonly partial record struct Read(int Id)
                 {
                     private async System.Threading.Tasks.ValueTask<int> Execute() { await System.Threading.Tasks.Task.Yield(); return Id; }
                 }
-                [Step, Pre<Scope>] public readonly partial record struct Use(int Id)
+                [Step, Requires<Scope>] public readonly partial record struct Use(int Id)
                 {
                     private async System.Threading.Tasks.ValueTask<int> Execute([Scoped] Scope scope) { await System.Threading.Tasks.Task.Yield(); return Id; }
                 }
@@ -558,7 +558,7 @@ public class ProvidedScopeTests
     [InlineData("", "Insert(Id)", "FOAM501")]
     [InlineData("", "Outer(Id)", "FOAM501")]
     [InlineData("", "Transaction(Outer(Id))")]
-    [InlineData(", Pre<TransactionScope>", "Insert(Id)", "FOAM603")]
+    [InlineData(", Requires<TransactionScope>", "Insert(Id)", "FOAM603")]
     public void Link_Should_CheckAMessage_When_ItNeedsAScope(string attribute, string body, params string[] expected)
     {
         // arrange
@@ -569,7 +569,7 @@ public class ProvidedScopeTests
                 using static Sales.Steps;
                 using static App.Steps;
                 namespace App;
-                [Step, Pre<TransactionScope>] public sealed partial record Outer(int Id) { private IStep<int> Execute() => Insert(Id); }
+                [Step, Requires<TransactionScope>] public sealed partial record Outer(int Id) { private IStep<int> Execute() => Insert(Id); }
                 [Step{{attribute}}] public sealed partial record Rename(int Id) : Mocha.Mediator.ICommand<Rename.Result>
                 {
                     private IStep<int> Execute() => {{body}};
@@ -649,7 +649,7 @@ public class ProvidedScopeTests
                 {
                     private IStep<T> Execute() => Provide(Next, TransactionScope.Instance);
                 }
-                [Step, Pre<TransactionScope>] public readonly partial record struct Save { private void Execute() { } }
+                [Step, Requires<TransactionScope>] public readonly partial record struct Save { private void Execute() { } }
                 """,
             "Library").Run();
         library.AssertValid();
@@ -659,7 +659,7 @@ public class ProvidedScopeTests
                 using static App.Steps;
                 using static Lib.Steps;
                 namespace App;
-                [Step, Pre<Lib.TransactionScope>] public readonly partial record struct Insert { private Result<int> Execute() => Ok(1); }
+                [Step, Requires<Lib.TransactionScope>] public readonly partial record struct Insert { private Result<int> Execute() => Ok(1); }
                 [Step] public sealed partial record Run { private IStep<int> Execute() => {{body}}; }
                 """,
             reference: library.EmitReference(metadataOnly: true));
@@ -692,7 +692,7 @@ public class ProvidedScopeTests
             }
             namespace App
             {
-                [Step, Pre<lib::Sales.TransactionScope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
+                [Step, Requires<lib::Sales.TransactionScope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
                 [Step] public sealed partial record Wrapped { private IStep<int> Execute() => Transaction(Steps.Inside()); }
                 [Step] public sealed partial record Imported { private IStep<int> Execute() => Transaction(Insert(1)); }
                 [Step] public sealed partial record Direct { private IStep<int> Execute() => Provide(Steps.Inside(), lib::Sales.TransactionScope.Instance); }
@@ -726,7 +726,7 @@ public class ProvidedScopeTests
                 + """
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Pre<Scope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
+                [Step, Requires<Scope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
                 [Step] public sealed partial record Run { private IStep<int> Execute() => Steps.Inside(); }
 
                 """
@@ -745,8 +745,8 @@ public class ProvidedScopeTests
     }
 
     [Theory]
-    [InlineData("Pre<Scope>")]
-    [InlineData("Pre<Open>")]
+    [InlineData("Requires<Scope>")]
+    [InlineData("Requires<Open>")]
     public void Report_Should_NameOnlyTheWrapper_When_TheWrapperHasItsOwnError(string attribute)
     {
         // arrange
@@ -780,7 +780,7 @@ public class ProvidedScopeTests
                 + """
                 namespace App;
                 public sealed class Scope;
-                [Step, Pre<Scope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
+                [Step, Requires<Scope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
                 """);
 
         // act
@@ -800,7 +800,7 @@ public class ProvidedScopeTests
             + "[Step] public sealed partial record Open<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, A.Instance); }";
         const string inside =
             file
-            + "[Step, Pre<A>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }";
+            + "[Step, Requires<A>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }";
         var test = new CompilationTest(
             file
                 + """
@@ -820,9 +820,9 @@ public class ProvidedScopeTests
         // act
         Record();
         Edit("Open.cs", wrapper.Replace("A.Instance", "B.Instance", StringComparison.Ordinal));
-        Edit("Inside.cs", inside.Replace("Pre<A>", "Pre<B>", StringComparison.Ordinal));
+        Edit("Inside.cs", inside.Replace("Requires<A>", "Requires<B>", StringComparison.Ordinal));
         Edit("Open.cs", wrapper.Replace("Provide(Next, A.Instance)", "Next", StringComparison.Ordinal));
-        Edit("Inside.cs", inside.Replace(", Pre<A>", "", StringComparison.Ordinal));
+        Edit("Inside.cs", inside.Replace(", Requires<A>", "", StringComparison.Ordinal));
         Edit("Inside.cs", inside);
         Edit("Open.cs", wrapper);
 
@@ -863,7 +863,7 @@ public class ProvidedScopeTests
                 + """
                 namespace App;
                 public sealed class Scope;
-                [Step, Pre<Scope>] public sealed partial record Inside { private Result<int> Execute() => Ok(1); }
+                [Step, Requires<Scope>] public sealed partial record Inside { private Result<int> Execute() => Ok(1); }
                 [Step] public sealed partial record Read { private Result<int> Execute([Scoped] Scope scope) => Ok(1); }
                 """);
         var context = new AssemblyLoadContext("ProvidedScopeEntry", isCollectible: true);
@@ -910,8 +910,8 @@ public class ProvidedScopeTests
                 {
                     private IStep<T> Execute() => Provide(Next, Scope.Instance);
                 }
-                [Step, Pre<Scope>] public readonly partial record struct Inside(int Id) { private int Execute() => Id; }
-                [Step, Pre<Scope>] public readonly partial record struct Read
+                [Step, Requires<Scope>] public readonly partial record struct Inside(int Id) { private int Execute() => Id; }
+                [Step, Requires<Scope>] public readonly partial record struct Read
                 {
                     private int Execute([Scoped] Scope scope) => ReferenceEquals(scope, Scope.Instance) ? 1 : 0;
                 }

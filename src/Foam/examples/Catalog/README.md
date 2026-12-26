@@ -53,7 +53,7 @@ return await executor.ExecuteAsync(GetProductDetails(id), cancellationToken) swi
 To try the update before the write rule, make these three edits in a scratch checkout of the repository.
 
 1. In [UpdateProduct.cs](Steps/UpdateProduct.cs), remove the line `where CanWrite(product)` from `UpdateProduct.Execute`.
-2. In [SaveProduct.cs](Steps/SaveProduct.cs), remove `[Pre<Writable>]` from the `Product` parameter of `SaveProduct`.
+2. In [SaveProduct.cs](Steps/SaveProduct.cs), remove `[Requires<Writable>]` from the `Product` parameter of `SaveProduct`.
 3. In [CatalogEndpoints.cs](CatalogEndpoints.cs), remove `AccessDenied error => ProductReadOnly(error),` from `UpdateProductAsync` only. Keep the matching case in `DeleteProductAsync`.
 
 From `Foam/`, run `dotnet build examples/Catalog` to build this version.
@@ -68,7 +68,7 @@ private IStep<Product> Execute()
        select updated;
 ```
 
-[CanWrite](Steps/CanWrite.cs) declares `[Proves<Writable>]` on its product input. When the check succeeds, it establishes `Writable` for that snapshot. Restore `[Pre<Writable>]` on the `Product` parameter of `SaveProduct` so all successful paths to the write must establish that condition. Building without the check now gives `FOAM401` at the `product` argument of `SaveProduct`.
+[CanWrite](Steps/CanWrite.cs) declares `[Proves<Writable>]` on its product input. When the check succeeds, it establishes `Writable` for that snapshot. Restore `[Requires<Writable>]` on the `Product` parameter of `SaveProduct` so all successful paths to the write must establish that condition. Building without the check now gives `FOAM401` at the `product` argument of `SaveProduct`.
 
 Add the check between the lookup and the write. [GetProductById](Steps/GetProductById.cs) stays the lookup that the GET route uses, and the check sits next to the write it protects.
 
@@ -78,7 +78,7 @@ Add the check between the lookup and the write. [GetProductById](Steps/GetProduc
         from category in GetCategoryById(CategoryId)
 ```
 
-Foam adds `AccessDenied` to `UpdateProduct.Error`. Restore the `AccessDenied` case in `UpdateProductAsync` to map it to `403`. To see both compiler checks, temporarily remove `where CanWrite(product)` again and build. Foam reports `FOAM401` at the save. If you remove `[Pre<Writable>]` from `SaveProduct` too, C# reports `CS8121` at the endpoint's `AccessDenied` arm because the update can no longer produce that case. Restore both to continue.
+Foam adds `AccessDenied` to `UpdateProduct.Error`. Restore the `AccessDenied` case in `UpdateProductAsync` to map it to `403`. To see both compiler checks, temporarily remove `where CanWrite(product)` again and build. Foam reports `FOAM401` at the save. If you remove `[Requires<Writable>]` from `SaveProduct` too, C# reports `CS8121` at the endpoint's `AccessDenied` arm because the update can no longer produce that case. Restore both to continue.
 
 [DeleteProduct](Steps/DeleteProduct.cs) runs the same check with `Do` before it removes the product. [CatalogStore](Model/CatalogStore.cs) applies each change only if the checked snapshot is still current.
 

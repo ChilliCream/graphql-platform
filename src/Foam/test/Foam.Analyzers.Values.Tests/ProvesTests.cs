@@ -23,15 +23,15 @@ public sealed class ProvesTests
         public sealed class Writable : IPermissionProof { public static string Permission => "write"; }
 
         [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
-        [Step] public readonly partial record struct Read([Pre<Readable>] Item Item)
+        [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
         {
             private string Execute() => $"read {Item.Id}";
         }
-        [Step] public readonly partial record struct ReadKnown([Pre<Item>] Item Item)
+        [Step] public readonly partial record struct ReadKnown([Requires<Item>] Item Item)
         {
             private string Execute() => $"known {Item.Id}";
         }
-        [Step] public readonly partial record struct ReadList([Pre<List<string>>] Item Item)
+        [Step] public readonly partial record struct ReadList([Requires<List<string>>] Item Item)
         {
             private string Execute() => "list";
         }
@@ -55,12 +55,12 @@ public sealed class ProvesTests
         {
             private void Execute() { }
         }
-        [Step] public readonly partial record struct Use<TProof>([Pre(nameof(TProof))] Item Item)
+        [Step] public readonly partial record struct Use<TProof>([Requires(nameof(TProof))] Item Item)
             where TProof : IPermissionProof
         {
             private string Execute() => $"{TProof.Permission} {Item.Id}";
         }
-        [Step] public sealed partial record Guard<T, TProof>(IStep<T> Next, [Pre(nameof(TProof))] Item Item)
+        [Step] public sealed partial record Guard<T, TProof>(IStep<T> Next, [Requires(nameof(TProof))] Item Item)
         {
             private IStep<T> Execute() => Next;
         }
@@ -68,7 +68,7 @@ public sealed class ProvesTests
 
     // The factories of these two steps lose the precondition.
     private const string MisspelledPrecondition = """
-        [Step] public readonly partial record struct Give<P>([Pre("TProf")] Item Item)
+        [Step] public readonly partial record struct Give<P>([Requires("TProf")] Item Item)
         {
             private string Execute() => "written";
         }
@@ -234,7 +234,7 @@ public sealed class ProvesTests
                 {
                     private void Execute() => Model.Ran.Add("Local.Check", V);
                 }
-                [Step] public sealed partial record Rename([Pre<Model.Lease>] Model.Project V)
+                [Step] public sealed partial record Rename([Requires<Model.Lease>] Model.Project V)
                 {
                     private string Execute() => Model.Ran.Add("Local.Rename", "");
                 }
@@ -273,7 +273,7 @@ public sealed class ProvesTests
             // act
             var result = Run(
                 $$"""
-                [Step] public sealed partial record Run([Pre<Readable>] Item Item)
+                [Step] public sealed partial record Run([Requires<Readable>] Item Item)
                 {
                     private IStep<Unit> Execute() => {{call}};
                 }
@@ -320,7 +320,7 @@ public sealed class ProvesTests
         => AssertDiagnostics(
             $$"""
             [Step] public sealed partial record Run<T, {{parameter}}>(
-                IStep<T> Next, [Pre(nameof({{parameter}}))] Item Item)
+                IStep<T> Next, [Requires(nameof({{parameter}}))] Item Item)
             {
                 private IStep<T> Execute() => Checks.Steps.Read(Item).Then(Next);
             }
@@ -331,7 +331,7 @@ public sealed class ProvesTests
     public void Link_Should_NotInferAPromise_When_TheCallerPassesItsOwnTypeParameter()
         => AssertDiagnostics(
             """
-            [Step] public sealed partial record Run<T, Readable>(IStep<T> Next, [Post<Checks.Readable>] Item Item)
+            [Step] public sealed partial record Run<T, Readable>(IStep<T> Next, [Ensures<Checks.Readable>] Item Item)
             {
                 private IStep<T> Execute() => Mark<Readable>(Item).Then(Next);
             }
@@ -407,8 +407,8 @@ public sealed class ProvesTests
         result.AssertValid();
         var factories = result.Output.GetTypeByMetadataName("Checks.Steps")!;
         Assert.Equal(["Foam.ProvesAttribute(\"TProof\")"], ParameterAttributes("Mark", 0));
-        Assert.Equal(["Foam.PreAttribute(\"TProof\")"], ParameterAttributes("Use", 0));
-        Assert.Equal(["Foam.PostAttribute<Checks.Readable>"], ParameterAttributes("CanRead", 0));
+        Assert.Equal(["Foam.RequiresAttribute(\"TProof\")"], ParameterAttributes("Use", 0));
+        Assert.Equal(["Foam.EnsuresAttribute<Checks.Readable>"], ParameterAttributes("CanRead", 0));
         Assert.Contains("EnsuresTypeParameters = {\"TProof\"}", Contract("Create`1"));
         Assert.DoesNotContain("EnsuresTypeParameters", Contract("CreateReadable"));
         Assert.DoesNotContain("CanReplace", Contract("Mark`1"));
@@ -425,9 +425,9 @@ public sealed class ProvesTests
     }
 
     [Theory]
-    [InlineData("[Foam.Post<Checks.Readable>]", "")]
+    [InlineData("[Foam.Ensures<Checks.Readable>]", "")]
     [InlineData("[Foam.Proves<Checks.Readable>]", "")]
-    [InlineData("[Foam.Post<Checks.Writable>]", "FOAM401")]
+    [InlineData("[Foam.Ensures<Checks.Writable>]", "FOAM401")]
     public void Link_Should_TrustTheFactory_When_AnAssemblyDeclaresTheCheckByHand(string attribute, string expected)
     {
         // arrange
@@ -459,7 +459,7 @@ public sealed class ProvesTests
 
     [Theory]
     [InlineData("[Proves(\"Other\")] Checks.Item item", "")]
-    [InlineData("[Pre(\"Other\")] Checks.Item item", "")]
+    [InlineData("[Requires(\"Other\")] Checks.Item item", "")]
     [InlineData("Checks.Item item", ", EnsuresTypeParameters = new[] { \"Other\" }")]
     public void Link_Should_LeaveTheConditionOut_When_AFactoryNamesNoTypeParameter(string parameter, string contract)
     {
@@ -488,15 +488,15 @@ public sealed class ProvesTests
 
     [Theory]
     [InlineData(
-        "readonly partial record struct CanWrite([Post<Writable>] Item Item) { private void Execute() { } }",
-        "Post<Writable>",
-        "'CanWrite' declares 'Post<Writable>' on 'Item', but it is a leaf. Foam verifies 'Post' only on a composition. "
+        "readonly partial record struct CanWrite([Ensures<Writable>] Item Item) { private void Execute() { } }",
+        "Ensures<Writable>",
+        "'CanWrite' declares 'Ensures<Writable>' on 'Item', but it is a leaf. Foam verifies 'Ensures' only on a composition. "
             + "Write 'Proves<Writable>' if the code of 'CanWrite' checks this.")]
     [InlineData(
-        "readonly partial record struct CanWrite(int Id) { [return: Post<Writable>] private Item Execute() => "
+        "readonly partial record struct CanWrite(int Id) { [return: Ensures<Writable>] private Item Execute() => "
             + "new(Id); }",
-        "Post<Writable>",
-        "'CanWrite' declares 'Post<Writable>' on 'the result', but it is a leaf. Foam verifies 'Post' only on a "
+        "Ensures<Writable>",
+        "'CanWrite' declares 'Ensures<Writable>' on 'the result', but it is a leaf. Foam verifies 'Ensures' only on a "
             + "composition. "
             + "Write 'Proves<Writable>' if the code of 'CanWrite' checks this.")]
     [InlineData(
@@ -505,14 +505,14 @@ public sealed class ProvesTests
         "Proves<Writable>",
         "'Prepare' declares 'Proves<Writable>' on 'Item', but it is a composition. Foam verifies what a "
             + "composition guarantees. "
-            + "Write 'Post<Writable>'.")]
+            + "Write 'Ensures<Writable>'.")]
     [InlineData(
         "sealed partial record Prepare(int Id) { [return: Proves<Writable>] private IStep<Item> Execute() => "
             + "Create<Writable>(Id); }",
         "Proves<Writable>",
         "'Prepare' declares 'Proves<Writable>' on 'the result', but it is a composition. Foam verifies what a "
             + "composition guarantees. "
-            + "Write 'Post<Writable>'.")]
+            + "Write 'Ensures<Writable>'.")]
     [InlineData(
         "sealed partial record Prepare<T, TProof>(IStep<T> Next, [Proves(nameof(TProof))] Item Item) { private "
             + "IStep<T> Execute() => Next; }",
@@ -540,9 +540,9 @@ public sealed class ProvesTests
         "'HasPermission' names the condition 'TProf', but it has no type parameter with this name. Write "
             + "'nameof(TProof)'.")]
     [InlineData(
-        "readonly partial record struct HasPermission<TProof>([Pre(nameof(Item))] Item Item) { private void "
+        "readonly partial record struct HasPermission<TProof>([Requires(nameof(Item))] Item Item) { private void "
             + "Execute() { } }",
-        "Pre(nameof(Item))",
+        "Requires(nameof(Item))",
         "'HasPermission' names the condition 'Item', but it has no type parameter with this name. Write "
             + "'nameof(TProof)'.")]
     [InlineData(
@@ -558,9 +558,9 @@ public sealed class ProvesTests
         "'HasPermission' names the condition 'Writable', but it has no type parameter with this name. Write the "
             + "condition as a type argument.")]
     [InlineData(
-        "sealed partial record HasPermission<T, TProof>(IStep<T> Next, [Pre(\"TProf\")] Item Item) { private "
+        "sealed partial record HasPermission<T, TProof>(IStep<T> Next, [Requires(\"TProf\")] Item Item) { private "
             + "IStep<T> Execute() => Next; }",
-        "Pre(\"TProf\")",
+        "Requires(\"TProf\")",
         "'HasPermission' names the condition 'TProf', but it has no type parameter with this name. Write "
             + "'nameof(T)' or 'nameof(TProof)'.")]
     public void Inspect_Should_ListTheTypeParameters_When_AConditionNamesNoneOfThem(
@@ -582,7 +582,7 @@ public sealed class ProvesTests
             (
                 "FOAM405",
                 """
-                [Step] public readonly partial record struct Give([Post<Readable>] Item Item)
+                [Step] public readonly partial record struct Give([Ensures<Readable>] Item Item)
                 {
                     private void Execute() { }
                 }
@@ -669,16 +669,16 @@ public sealed class ProvesTests
     }
 
     [Fact]
-    public void Link_Should_KeepTheProof_When_ALeafDeclaresPost()
+    public void Link_Should_KeepTheProof_When_ALeafDeclaresEnsures()
         => AssertDiagnostics(
             """
-            [Step] public readonly partial record struct Check([Post<Readable>] Item Item)
+            [Step] public readonly partial record struct Check([Ensures<Readable>] Item Item)
             {
                 private void Execute() { }
             }
             [Step] public readonly partial record struct Make(int Id)
             {
-                [return: Post<Readable>] private Item Execute() => new(Id);
+                [return: Ensures<Readable>] private Item Execute() => new(Id);
             }
             [Step] public sealed partial record Run(int Id)
             {
@@ -690,10 +690,10 @@ public sealed class ProvesTests
             "FOAM405, FOAM405");
 
     [Theory]
-    [InlineData("Post", "CanRead(Item)", "")]
+    [InlineData("Ensures", "CanRead(Item)", "")]
     [InlineData("Proves", "CanRead(Item)", "FOAM405")]
     // An unproven guarantee also does not hold for the caller.
-    [InlineData("Post", "Ok()", "FOAM401, FOAM402")]
+    [InlineData("Ensures", "Ok()", "FOAM401, FOAM402")]
     [InlineData("Proves", "Ok()", "FOAM401, FOAM402, FOAM405")]
     public void Link_Should_VerifyTheBody_When_ACompositionDeclaresProves(
         string attribute,
@@ -743,7 +743,7 @@ public sealed class ProvesTests
         const string caller = """
             using Foam;
             namespace App;
-            [Step] public readonly partial record struct Publish([Pre<Marks.Signed>] Marks.Entry Entry)
+            [Step] public readonly partial record struct Publish([Requires<Marks.Signed>] Marks.Entry Entry)
             {
                 private void Execute() { }
             }
@@ -780,24 +780,24 @@ public sealed class ProvesTests
 
     [Theory]
     [InlineData(
-        "Archive<TProof>([Pre(nameof(TProof))] Item Item) : ICommand { private void Execute() { } }",
+        "Archive<TProof>([Requires(nameof(TProof))] Item Item) : ICommand { private void Execute() { } }",
         "FOAM505",
         "It is also a message.")]
     [InlineData(
-        "Archive<TProof>([Pre(nameof(TProof))] Item Item) : ICommand { private IStep<Foam.Unit> Execute() => Ok(); }",
+        "Archive<TProof>([Requires(nameof(TProof))] Item Item) : ICommand { private IStep<Foam.Unit> Execute() => Ok(); }",
         "FOAM505",
         "'Archive' has an invalid wrapper signature.")]
     [InlineData(
-        "Archive<T, TProof>(IStep<T> Next, [Pre(nameof(TProof))] Item Item) : IQuery<T> "
+        "Archive<T, TProof>(IStep<T> Next, [Requires(nameof(TProof))] Item Item) : IQuery<T> "
             + "{ private IStep<T> Execute() => Next; }",
         "FOAM505",
         "'Archive' has an invalid wrapper signature.")]
     [InlineData(
-        "Archive([Pre(\"TProof\")] Item Item) : ICommand { private void Execute() { } }",
+        "Archive([Requires(\"TProof\")] Item Item) : ICommand { private void Execute() { } }",
         "FOAM406",
         "'Archive' names the condition 'TProof', but it has no type parameter with this name.")]
     [InlineData(
-        "Archive([Pre(\"TProof\")] Item Item) : ICommand { private IStep<Foam.Unit> Execute() => Ok(); }",
+        "Archive([Requires(\"TProof\")] Item Item) : ICommand { private IStep<Foam.Unit> Execute() => Ok(); }",
         "FOAM406",
         "'Archive' names the condition 'TProof', but it has no type parameter with this name.")]
     public void Inspect_Should_RejectTheDeclaration_When_AMessageNamesAPrecondition(

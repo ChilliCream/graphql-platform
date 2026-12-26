@@ -542,25 +542,25 @@ public sealed class CodeFixTests
     }
 
     [Theory]
-    [InlineData("[Post<Proof>] int Value", "", "[Proves<Proof>] int Value", "")]
-    [InlineData("[PostAttribute<Proof>] int Value", "", "[ProvesAttribute<Proof>] int Value", "")]
-    [InlineData("[Foam.Post<Proof>] int Value", "", "[Foam.Proves<Proof>] int Value", "")]
+    [InlineData("[Ensures<Proof>] int Value", "", "[Proves<Proof>] int Value", "")]
+    [InlineData("[EnsuresAttribute<Proof>] int Value", "", "[ProvesAttribute<Proof>] int Value", "")]
+    [InlineData("[Foam.Ensures<Proof>] int Value", "", "[Foam.Proves<Proof>] int Value", "")]
     [InlineData(
-        "[global::Foam.PostAttribute<Proof>] int Value",
+        "[global::Foam.EnsuresAttribute<Proof>] int Value",
         "",
         "[global::Foam.ProvesAttribute<Proof>] int Value",
         "")]
-    [InlineData("[Lib::Post<Proof>] int Value", "", "[Lib::Proves<Proof>] int Value", "")]
-    [InlineData("[Post<List<Proof>>] int Value", "", "[Proves<List<Proof>>] int Value", "")]
-    [InlineData("[Pre<Other>, Post<Proof>] int Value", "", "[Pre<Other>, Proves<Proof>] int Value", "")]
-    [InlineData("int Value", "[return: Post<Proof>]", "int Value", "[return: Proves<Proof>]")]
+    [InlineData("[Lib::Ensures<Proof>] int Value", "", "[Lib::Proves<Proof>] int Value", "")]
+    [InlineData("[Ensures<List<Proof>>] int Value", "", "[Proves<List<Proof>>] int Value", "")]
+    [InlineData("[Requires<Other>, Ensures<Proof>] int Value", "", "[Requires<Other>, Proves<Proof>] int Value", "")]
+    [InlineData("int Value", "[return: Ensures<Proof>]", "int Value", "[return: Proves<Proof>]")]
     [InlineData(
         "int Value",
-        "[return: Foam.PostAttribute<Proof>]",
+        "[return: Foam.EnsuresAttribute<Proof>]",
         "int Value",
         "[return: Foam.ProvesAttribute<Proof>]")]
-    [InlineData("[/* a */ Post /* b */ <Proof>] int Value", "", "[/* a */ Proves /* b */ <Proof>] int Value", "")]
-    public async Task ApplyFix_Should_ChangeOnlyTheAttributeName_When_ALeafDeclaresPost(
+    [InlineData("[/* a */ Ensures /* b */ <Proof>] int Value", "", "[/* a */ Proves /* b */ <Proof>] int Value", "")]
+    public async Task ApplyFix_Should_ChangeOnlyTheAttributeName_When_ALeafDeclaresEnsures(
         string input,
         string result,
         string fixedInput,
@@ -579,16 +579,16 @@ public sealed class CodeFixTests
 
     [Theory]
     [InlineData(
-        "[Post<Proof>, Post<Other>] int Value",
+        "[Ensures<Proof>, Ensures<Other>] int Value",
         "",
         "[Proves<Proof>, Proves<Other>] int Value",
         "")]
     [InlineData(
-        "[Foam.Post<Proof>] int Value",
-        "[return: PostAttribute<Proof>]",
+        "[Foam.Ensures<Proof>] int Value",
+        "[return: EnsuresAttribute<Proof>]",
         "[Foam.Proves<Proof>] int Value",
         "[return: ProvesAttribute<Proof>]")]
-    public async Task FixAll_Should_ChangeEveryAttribute_When_ALeafDeclaresPostTwice(
+    public async Task FixAll_Should_ChangeEveryAttribute_When_ALeafDeclaresEnsuresTwice(
         string input,
         string result,
         string fixedInput,

@@ -57,7 +57,7 @@ public readonly partial record struct HasWriteAccess([Proves<Writable>(When = tr
 }
 
 [Step]
-public sealed partial record CanWrite([Post<Writable>] Project Project)
+public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
     private IStep<Unit> Execute()
         => HasWriteAccess(Project)

@@ -19,7 +19,7 @@ public sealed class InputContractTests
         }
 
         [Step]
-        public partial record Save([Pre<Writable>] int Item)
+        public partial record Save([Requires<Writable>] int Item)
         {
             private Result<Unit> Execute() => Ok();
         }
@@ -207,7 +207,7 @@ public sealed class InputContractTests
             }
 
             [Step]
-            public sealed partial record Save([Pre<Writable>] int Item)
+            public sealed partial record Save([Requires<Writable>] int Item)
             {
                 private Result<Unit> Execute() => Ok();
             }
@@ -282,7 +282,7 @@ public sealed class InputContractTests
         public static partial class Steps
         {
             [StepFactory]
-            public static Verify Verify([Post<Writable>] int item) => new(item);
+            public static Verify Verify([Ensures<Writable>] int item) => new(item);
 
             [StepFactory]
             public static Verify Verify(long item) => new(1);

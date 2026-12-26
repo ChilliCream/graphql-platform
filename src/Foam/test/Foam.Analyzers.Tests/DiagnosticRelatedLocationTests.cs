@@ -150,7 +150,7 @@ public sealed class DiagnosticRelatedLocationTests
             namespace App;
             public record Proof;
             [Step] public partial record Check([Proves<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
-            [Step] public partial record Read([Pre<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
+            [Step] public partial record Read([Requires<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
             [Step] public partial record Run(int Value, bool Flag)
             {
                 private IStep<int> Execute() => (Flag ? Steps.Check(Value) : Ok(0)).Then(_ => Steps.Read(Value));
@@ -187,7 +187,7 @@ public sealed class DiagnosticRelatedLocationTests
             [Step] public partial record Check(int Value) { [return: Proves<Proof>] private Result<int> Execute() => Ok(Value); }
             [Step] public partial record Run(int Value, bool Flag)
             {
-                [return: Post<Proof>]
+                [return: Ensures<Proof>]
                 private IStep<int> Execute() => Flag ? Steps.Check(Value) : Ok(0);
             }
             """);
@@ -198,7 +198,7 @@ public sealed class DiagnosticRelatedLocationTests
         // assert
         AssertIssue(issue, "FOAM402", "'Run' does not establish 'Proof' on 'the result'. "
             + "The successful path 'Ok(0) at line 9' lacks that fact. Establish 'Proof' on 'the result' before returning success on that path. "
-            + "Do not add another Post annotation to stand in for a check.", "");
+            + "Do not add another Ensures annotation to stand in for a check.", "");
         AssertSite(test, Assert.Single(issue.AdditionalLocations), "Steps.cs", "Ok(0)");
     }
 
@@ -211,7 +211,7 @@ public sealed class DiagnosticRelatedLocationTests
             using static Foam.Flow;
             namespace App;
             [Step] public partial record Gate(IStep<int> Child) { private IStep<int> Execute() => Child; }
-            [Step, Pre<Gate>] public partial record Read { private Result<int> Execute() => Ok(1); }
+            [Step, Requires<Gate>] public partial record Read { private Result<int> Execute() => Ok(1); }
             [Step] public partial record Run { private IStep<int> Execute() => Steps.Read(); }
             """);
 

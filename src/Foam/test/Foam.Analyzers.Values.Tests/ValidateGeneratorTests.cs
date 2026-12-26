@@ -51,7 +51,7 @@ public sealed class ValidateGeneratorTests
         {
             private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new Negative());
         }
-        [Step] public readonly partial record struct Read([Pre<Positive>] Amount Amount)
+        [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
         {
             private int Execute() => Amount.Value;
         }

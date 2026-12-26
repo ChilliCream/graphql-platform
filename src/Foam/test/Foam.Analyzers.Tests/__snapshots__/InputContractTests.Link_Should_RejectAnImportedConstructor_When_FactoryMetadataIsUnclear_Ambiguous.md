@@ -17,7 +17,7 @@ public partial record Check([Proves<Writable>] int Item)
 }
 
 [Step]
-public partial record Save([Pre<Writable>] int Item)
+public partial record Save([Requires<Writable>] int Item)
 {
     private Result<Unit> Execute() => Ok();
 }
@@ -37,7 +37,7 @@ public sealed record Verify(int Item) : IStep<Unit>
 public static partial class Steps
 {
     [StepFactory]
-    public static Verify Verify([Post<Writable>] int item) => new(item);
+    public static Verify Verify([Ensures<Writable>] int item) => new(item);
 
     [StepFactory]
     public static Verify Verify(long item) => new(1);

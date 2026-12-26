@@ -351,7 +351,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                     .Guide(
                         AdviseAnswerTest(checkedValue, fact)
                             ?? $"Establish '{condition}' on '{value}' before returning success on that path.")
-                    .Avoid("Do not add another Post annotation to stand in for a check.")
+                    .Avoid("Do not add another Ensures annotation to stand in for a check.")
                     .Step(contract.DisplayName)
                     .Fact(fact);
                 if (result.CanSucceed

@@ -43,7 +43,7 @@ public sealed class NamedConstructorTests
             }
 
             [Step]
-            public partial record Save([Pre<Writable>] int Item)
+            public partial record Save([Requires<Writable>] int Item)
             {
                 private Result<int> Execute() => Ok(Item);
             }

@@ -14,7 +14,7 @@ Message 'RenameProject' requires 'Projects.Writable' at entry. Mocha dispatch do
 
 # Why it fires
 
-Neither a Foam leaf nor a composition exposed as a Mocha message can declare `[Pre<T>]` on the record or on a positional input. Mocha dispatch supplies the message values, but Foam cannot prove those values have passed a check or that the handler runs inside a required scope. If the message declares several entry facts, Foam lists them together in one diagnostic.
+Neither a Foam leaf nor a composition exposed as a Mocha message can declare `[Requires<T>]` on the record or on a positional input. Mocha dispatch supplies the message values, but Foam cannot prove those values have passed a check or that the handler runs inside a required scope. If the message declares several entry facts, Foam lists them together in one diagnostic.
 
 # How to fix it
 
@@ -32,7 +32,7 @@ public sealed record Project(string Title, bool IsWritable);
 public sealed class Writable;
 
 [Step]
-public sealed partial record RenameProject([Pre<Writable>] Project Project, string Title)
+public sealed partial record RenameProject([Requires<Writable>] Project Project, string Title)
     : Mocha.Mediator.ICommand<RenameProject.Result>
 {
     private Foam.Result<Project> Execute() => Ok(Project with { Title = Title });
@@ -59,7 +59,7 @@ public sealed partial record CheckWrite([Proves<Writable>] Project Project)
 }
 
 [Step]
-public sealed partial record Rename([Pre<Writable>] Project Project, string Title)
+public sealed partial record Rename([Requires<Writable>] Project Project, string Title)
 {
     private Result<Project> Execute() => Ok(Project with { Title = Title });
 }
@@ -74,7 +74,7 @@ public sealed partial record RenameProject(Project Project, string Title)
 
 ## The message record requires a scope
 
-`[Pre<AuditRead>]` requires the enclosing `AuditRead` wrapper. Mocha does not put the message inside that wrapper.
+`[Requires<AuditRead>]` requires the enclosing `AuditRead` wrapper. Mocha does not put the message inside that wrapper.
 
 ```csharp
 using Foam;
@@ -106,14 +106,14 @@ public sealed partial record AuditRead(IStep<string> Next)
     private IStep<string> Execute() => RecordTitleRead().Then(_ => Next);
 }
 
-[Step, Pre<AuditRead>]
+[Step, Requires<AuditRead>]
 public sealed partial record ReadProjectTitle(Project Project) : Mocha.Mediator.IQuery<string>
 {
     private IStep<string> Execute() => Ok(Project.Title);
 }
 ```
 
-Move `[Pre<AuditRead>]` to the inner read and call it inside `AuditRead` from the message's `Execute`. Register `AuditLog` in the application's services for this plan to run.
+Move `[Requires<AuditRead>]` to the inner read and call it inside `AuditRead` from the message's `Execute`. Register `AuditLog` in the application's services for this plan to run.
 
 ```csharp
 using Foam;
@@ -145,7 +145,7 @@ public sealed partial record AuditRead(IStep<string> Next)
     private IStep<string> Execute() => RecordTitleRead().Then(_ => Next);
 }
 
-[Step, Pre<AuditRead>]
+[Step, Requires<AuditRead>]
 public sealed partial record ReadTitle(Project Project)
 {
     private Result<string> Execute() => Ok(Project.Title);

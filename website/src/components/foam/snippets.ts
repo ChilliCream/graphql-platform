@@ -200,7 +200,7 @@ public readonly partial record struct CanWrite(
 
 export const REQUIRES = `[Step]
 public readonly partial record struct Rename(
-    [Pre<Writable>] Project Project, string Name)
+    [Requires<Writable>] Project Project, string Name)
 {
     private Project Execute(ProjectStore store)
     {

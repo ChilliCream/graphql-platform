@@ -5,7 +5,7 @@ namespace Foam;
 /// </summary>
 /// <param name="typeParameter">The name of the type parameter, written as <c>nameof(T)</c>.</param>
 [AttributeUsage(AttributeTargets.Parameter, AllowMultiple = true)]
-public sealed class PreAttribute(string typeParameter) : Attribute
+public sealed class RequiresAttribute(string typeParameter) : Attribute
 {
     /// <summary>
     /// The name of the type parameter whose type argument is the fact.

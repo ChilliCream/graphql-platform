@@ -187,7 +187,7 @@ Do not provide the resource only to a sibling branch or rely on a scope around t
 
 # Related
 
-- [FOAM501: Missing enclosing scope](./foam501.md): a step declares with `[Pre<T>]` that its calls must be inside a scope.
+- [FOAM501: Missing enclosing scope](./foam501.md): a step declares with `[Requires<T>]` that its calls must be inside a scope.
 - [FOAM504: Missing resource release](./foam504.md): `Using` needs a way to release its resource.
 - [FOAM603: Message entry precondition](./foam603.md): establish entry facts inside the message step.
 - [Manage resources](../resources/index.md#using): use `Provide` to supply a resource and `Using` to manage its lifetime.

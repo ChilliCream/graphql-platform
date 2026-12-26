@@ -37,9 +37,9 @@ internal sealed class KnownTypeSymbols
     private ResolvedTypes? _stepContractAttribute;
     private ResolvedTypes? _stepFactoryAttribute;
     private ResolvedTypes? _scopedAttribute;
-    private ResolvedTypes? _preAttribute;
-    private ResolvedTypes? _preNameAttribute;
-    private ResolvedTypes? _postAttribute;
+    private ResolvedTypes? _requiresAttribute;
+    private ResolvedTypes? _requiresNameAttribute;
+    private ResolvedTypes? _ensuresAttribute;
     private ResolvedTypes? _provesAttribute;
     private ResolvedTypes? _provesNameAttribute;
     private ResolvedTypes? _ensuringAttributes;
@@ -82,17 +82,17 @@ internal sealed class KnownTypeSymbols
     public ImmutableArray<INamedTypeSymbol> ScopedAttribute
         => Resolve(ref _scopedAttribute, WellKnownTypes.ScopedAttribute, Lookup.Foam);
 
-    public ImmutableArray<INamedTypeSymbol> PreAttribute
-        => Resolve(ref _preAttribute, WellKnownTypes.PreAttribute, Lookup.Foam);
+    public ImmutableArray<INamedTypeSymbol> RequiresAttribute
+        => Resolve(ref _requiresAttribute, WellKnownTypes.RequiresAttribute, Lookup.Foam);
 
     /// <summary>
-    /// Gets the form of <c>Pre</c> that names a type parameter of the step.
+    /// Gets the form of <c>Requires</c> that names a type parameter of the step.
     /// </summary>
-    public ImmutableArray<INamedTypeSymbol> PreNameAttribute
-        => Resolve(ref _preNameAttribute, WellKnownTypes.PreNameAttribute, Lookup.Foam);
+    public ImmutableArray<INamedTypeSymbol> RequiresNameAttribute
+        => Resolve(ref _requiresNameAttribute, WellKnownTypes.RequiresNameAttribute, Lookup.Foam);
 
-    public ImmutableArray<INamedTypeSymbol> PostAttribute
-        => Resolve(ref _postAttribute, WellKnownTypes.PostAttribute, Lookup.Foam);
+    public ImmutableArray<INamedTypeSymbol> EnsuresAttribute
+        => Resolve(ref _ensuresAttribute, WellKnownTypes.EnsuresAttribute, Lookup.Foam);
 
     public ImmutableArray<INamedTypeSymbol> ProvesAttribute
         => Resolve(ref _provesAttribute, WellKnownTypes.ProvesAttribute, Lookup.Foam);
@@ -107,7 +107,7 @@ internal sealed class KnownTypeSymbols
     /// Gets the attributes whose type argument is a fact that holds for callers after success.
     /// </summary>
     public ImmutableArray<INamedTypeSymbol> EnsuringAttributes
-        => (_ensuringAttributes ??= new ResolvedTypes(PostAttribute.AddRange(ProvesAttribute))).Symbols;
+        => (_ensuringAttributes ??= new ResolvedTypes(EnsuresAttribute.AddRange(ProvesAttribute))).Symbols;
 
     public ImmutableArray<INamedTypeSymbol> Step => Resolve(ref _step, WellKnownTypes.Step, Lookup.Foam);
 

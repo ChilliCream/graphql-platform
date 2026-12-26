@@ -207,7 +207,7 @@ Using `CountCalls` on the same lookup as well would count a missing project twic
 
 # Require a scope
 
-Some steps may only run inside a certain wrapper. `SaveOrder`, for example, should always be part of a transaction. Put `[Pre<TransactionScope>]` on the record of the step, and the build checks that every call is inside a [`Provide`](./resources/transactions.md#provide) of a `TransactionScope`.
+Some steps may only run inside a certain wrapper. `SaveOrder`, for example, should always be part of a transaction. Put `[Requires<TransactionScope>]` on the record of the step, and the build checks that every call is inside a [`Provide`](./resources/transactions.md#provide) of a `TransactionScope`.
 
 `TransactionScope` is a class that you write. It only names the scope and holds no data, so one shared instance is enough:
 
@@ -255,14 +255,14 @@ public sealed partial record Transaction<T>(IStep<T> Next)
                 .Do(CommitTransaction()));
 }
 
-[Step, Pre<TransactionScope>]
+[Step, Requires<TransactionScope>]
 public readonly partial record struct SaveOrder(int Id)
 {
     private void Execute(IOrderStore store) => store.Save(Id);
 }
 
 // Calls SaveOrder without opening the scope, so it requires the scope too.
-[Step, Pre<TransactionScope>]
+[Step, Requires<TransactionScope>]
 public sealed partial record SaveBoth(int First, int Second)
 {
     private IStep<Unit> Execute()
@@ -276,7 +276,7 @@ public sealed partial record PlaceOrders(int First, int Second)
 }
 ```
 
-Without `Transaction(...)` in `PlaceOrders`, or without `[Pre<TransactionScope>]` on `SaveBoth`, the build fails with [FOAM501](./diagnostics/foam501.md). The wrapper can also open the scope through another wrapper.
+Without `Transaction(...)` in `PlaceOrders`, or without `[Requires<TransactionScope>]` on `SaveBoth`, the build fails with [FOAM501](./diagnostics/foam501.md). The wrapper can also open the scope through another wrapper.
 
 The build checks that a `Provide` surrounds the call, not that a transaction is open. `Transaction` has to begin and commit it, so provide `TransactionScope.Instance` only there.
 
@@ -284,4 +284,4 @@ Only the build makes this check. An executor that runs `SaveOrder` directly runs
 
 If steps in other projects require the scope, `TransactionScope` must be public. Its `Instance` can stay internal, and then only wrappers in its own project can provide it.
 
-When a wrapper is not generic, a step can also name the wrapper itself, as in `[Pre<Audit>]` for a wrapper called `Audit`.
+When a wrapper is not generic, a step can also name the wrapper itself, as in `[Requires<Audit>]` for a wrapper called `Audit`.

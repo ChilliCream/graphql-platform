@@ -61,7 +61,7 @@ internal readonly partial record struct CanWrite([Proves<Writable>] Project Proj
 }
 
 [Step]
-internal readonly partial record struct Rename([Pre<Writable>] Project Project, string Name)
+internal readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
 {
     private Result<Project> Execute(Store store)
     {

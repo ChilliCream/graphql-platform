@@ -24,7 +24,7 @@ public record Connection;
     private Result<Unit> Execute() => Item.Id > 0 ? Ok() : Error(new Locked());
 }
 
-[Step] public partial record Save([Pre<Writable>] Item Item)
+[Step] public partial record Save([Requires<Writable>] Item Item)
 {
     private Result<Unit> Execute() => Ok();
 }
@@ -34,7 +34,7 @@ public record Connection;
     private Result<int> Execute([Scoped] Connection connection) => Ok(1);
 }
 
-[Step, Pre<Transaction>] public partial record Inside
+[Step, Requires<Transaction>] public partial record Inside
 {
     private Result<int> Execute() => Ok(2);
 }
@@ -44,7 +44,7 @@ public partial record Transaction(IStep<int> Next)
 {
     private IStep<int> Execute() => Provide(Next, new Connection());
 }
-[Step] public partial record Optional([Pre<Writable>] int Id = 0)
+[Step] public partial record Optional([Requires<Writable>] int Id = 0)
 {
     private Result<Unit> Execute() => Ok();
 }
@@ -95,7 +95,7 @@ namespace Sales
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Check Check([global::Foam.PostAttribute<global::Sales.Writable>] global::Sales.Item item)
+        public static Check Check([global::Foam.EnsuresAttribute<global::Sales.Writable>] global::Sales.Item item)
             => new Check(item);
     }
 
@@ -479,7 +479,7 @@ namespace Sales
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Optional Optional([global::Foam.PreAttribute<global::Sales.Writable>] global::System.Int32 id = 0)
+        public static Optional Optional([global::Foam.RequiresAttribute<global::Sales.Writable>] global::System.Int32 id = 0)
             => new Optional(id);
     }
 
@@ -686,7 +686,7 @@ namespace Sales
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Save Save([global::Foam.PreAttribute<global::Sales.Writable>] global::Sales.Item item)
+        public static Save Save([global::Foam.RequiresAttribute<global::Sales.Writable>] global::Sales.Item item)
             => new Save(item);
     }
 

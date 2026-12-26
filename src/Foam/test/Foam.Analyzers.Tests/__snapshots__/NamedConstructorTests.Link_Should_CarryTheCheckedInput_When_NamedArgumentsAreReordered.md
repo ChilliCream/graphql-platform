@@ -38,7 +38,7 @@ public partial record Check([Proves<Writable>] int Item)
 }
 
 [Step]
-public partial record Save([Pre<Writable>] int Item)
+public partial record Save([Requires<Writable>] int Item)
 {
     private Result<int> Execute() => Ok(Item);
 }
@@ -63,7 +63,7 @@ namespace Wrappers
     {
         [global::Foam.StepFactoryAttribute]
         [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(global::Foam.IStep<global::System.Int32> next, [global::Foam.PostAttribute<global::Wrappers.Writable>] global::System.Int32 item)
+        public static Wrap Wrap(global::Foam.IStep<global::System.Int32> next, [global::Foam.EnsuresAttribute<global::Wrappers.Writable>] global::System.Int32 item)
             => new Wrap(next, item);
     }
 
@@ -71,7 +71,7 @@ namespace Wrappers
     {
         [global::Foam.StepFactoryAttribute]
         [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(this global::Foam.IStep<global::System.Int32> next, [global::Foam.PostAttribute<global::Wrappers.Writable>] global::System.Int32 item)
+        public static Wrap Wrap(this global::Foam.IStep<global::System.Int32> next, [global::Foam.EnsuresAttribute<global::Wrappers.Writable>] global::System.Int32 item)
             => new Wrap(next, item);
     }
 
@@ -330,7 +330,7 @@ namespace Wrappers
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Check Check([global::Foam.PostAttribute<global::Wrappers.Writable>] global::System.Int32 item)
+        public static Check Check([global::Foam.EnsuresAttribute<global::Wrappers.Writable>] global::System.Int32 item)
             => new Check(item);
     }
 
@@ -432,7 +432,7 @@ namespace Wrappers
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Save Save([global::Foam.PreAttribute<global::Wrappers.Writable>] global::System.Int32 item)
+        public static Save Save([global::Foam.RequiresAttribute<global::Wrappers.Writable>] global::System.Int32 item)
             => new Save(item);
     }
 
@@ -784,7 +784,7 @@ namespace Application
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Run Run([global::Foam.PostAttribute<global::Wrappers.Writable>] global::System.Int32 item)
+        public static Run Run([global::Foam.EnsuresAttribute<global::Wrappers.Writable>] global::System.Int32 item)
             => new Run(item);
     }
 

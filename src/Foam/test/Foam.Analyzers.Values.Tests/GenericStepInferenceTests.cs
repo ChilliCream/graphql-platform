@@ -21,16 +21,16 @@ public sealed class GenericStepInferenceTests
         public class Dog : Animal;
 
         [Step] public readonly partial record struct CheckDog([Proves<Dog>] Dog Dog) { private void Execute() { } }
-        [Step] public readonly partial record struct NeedDog([Pre<Dog>] Dog Dog) { private string Execute() => ""; }
-        [Step] public readonly partial record struct NeedAnimal([Pre<Animal>] Animal Animal)
+        [Step] public readonly partial record struct NeedDog([Requires<Dog>] Dog Dog) { private string Execute() => ""; }
+        [Step] public readonly partial record struct NeedAnimal([Requires<Animal>] Animal Animal)
         {
             private string Execute() => "";
         }
-        [Step] public readonly partial record struct NeedInt([Pre<int>] int Value) { private string Execute() => ""; }
-        [Step] public readonly partial record struct NeedLong([Pre<long>] long Value) { private string Execute() => ""; }
+        [Step] public readonly partial record struct NeedInt([Requires<int>] int Value) { private string Execute() => ""; }
+        [Step] public readonly partial record struct NeedLong([Requires<long>] long Value) { private string Execute() => ""; }
         [Step] public readonly partial record struct Known<T>([Proves(nameof(T))] T Value) { private void Execute() { } }
         [Step] public readonly partial record struct Pair<T>([Proves(nameof(T))] T A, T B) { private void Execute() { } }
-        [Step] public readonly partial record struct PairNeed<T>([Pre(nameof(T))] T A, T B)
+        [Step] public readonly partial record struct PairNeed<T>([Requires(nameof(T))] T A, T B)
         {
             private string Execute() => "";
         }
@@ -51,7 +51,7 @@ public sealed class GenericStepInferenceTests
         {
             private void Execute() { }
         }
-        [Step] public sealed partial record GuardPair<T, P>(IStep<T> Next, [Pre(nameof(P))] P A, P B)
+        [Step] public sealed partial record GuardPair<T, P>(IStep<T> Next, [Requires(nameof(P))] P A, P B)
         {
             private IStep<T> Execute() => Next;
         }

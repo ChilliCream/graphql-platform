@@ -625,8 +625,8 @@ public class MochaTests
     }
 
     [Theory]
-    [InlineData("StepPrecondition", "[Step, Pre<Missing>] partial record Read : M.IQuery<int> { private Result<int> Execute() => Ok(1); }", "FOAM603")]
-    [InlineData("ParameterPrecondition", "[Step] partial record Read([Pre<Missing>] int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }", "FOAM603")]
+    [InlineData("StepPrecondition", "[Step, Requires<Missing>] partial record Read : M.IQuery<int> { private Result<int> Execute() => Ok(1); }", "FOAM603")]
+    [InlineData("ParameterPrecondition", "[Step] partial record Read([Requires<Missing>] int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }", "FOAM603")]
     [InlineData("Wrapper", "[Step] partial record Read(IStep<int> Next) : M.IQuery<int> { private IStep<int> Execute() => Next; }", "FOAM505")]
     [InlineData("GenericLeafValue", "[Step] partial record Read<T>(int Id) : M.IQuery<int> { private int Execute() => Id; }", "FOAM505")]
     [InlineData("GenericLeafResult", "[Step] partial record Read<T>(int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }", "FOAM505")]
@@ -653,7 +653,7 @@ public class MochaTests
     [Theory]
     [InlineData("Read<T>(int Id) : M.IQuery<string> { private int Execute() => Id; }")]
     [InlineData("Read<T>(int Id) : M.ICommand { private Result<int> Execute() => Error(new Missing()); }")]
-    [InlineData("Read<T>([Pre(nameof(T))] int Id) : M.IQuery<string> { private Result<T> Execute() => default; }")]
+    [InlineData("Read<T>([Requires(nameof(T))] int Id) : M.IQuery<string> { private Result<T> Execute() => default; }")]
     [InlineData("Read<T>(int Id) : M.ICommand<int>, M.IQuery<string> { private int Execute() => Id; }")]
     [InlineData("Read<T>(int Id) : M.ICommand<int>, M.IQuery<int> { private int Execute() => Id; }")]
     [InlineData("Read<T>(int Id) : M.IQuery<string> { private IStep<int> Execute() => Steps.Load(Id); }")]

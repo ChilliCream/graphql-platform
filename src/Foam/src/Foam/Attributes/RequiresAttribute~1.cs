@@ -7,4 +7,4 @@ namespace Foam;
     AttributeTargets.Parameter | AttributeTargets.Class | AttributeTargets.Struct,
     AllowMultiple = true,
     Inherited = false)]
-public sealed class PreAttribute<T> : Attribute;
+public sealed class RequiresAttribute<T> : Attribute;

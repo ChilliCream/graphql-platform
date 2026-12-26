@@ -88,8 +88,8 @@ public sealed class ContractDiagnosticTests
     }
 
     [Theory]
-    [InlineData("[return: Post<Proof>]", "int Value", "Ok(Value)", "the result", "")]
-    [InlineData("", "[Post<Proof>] int Value", "from item in Ok(Value) select item", "Value", "Value")]
+    [InlineData("[return: Ensures<Proof>]", "int Value", "Ok(Value)", "the result", "")]
+    [InlineData("", "[Ensures<Proof>] int Value", "from item in Ok(Value) select item", "Value", "Value")]
     public void Report_Should_NameTheValueAndFact_When_ThePostconditionIsUnproven(
         string annotation, string input, string expression, string value, string property)
     {
@@ -112,7 +112,7 @@ public sealed class ContractDiagnosticTests
         Assert.Equal("FOAM402", diagnostic.Id);
         var path = input == "int Value" ? "Ok(Value)" : "select item";
         Assert.Equal($"'Run' does not establish 'Proof' on '{value}'. The successful path '{path} at line 7' lacks that fact. Establish 'Proof' on '{value}' before returning success on that path. "
-            + "Do not add another Post annotation to stand in for a check." + DiagnosticMessages.Docs("FOAM402"), diagnostic.GetMessage());
+            + "Do not add another Ensures annotation to stand in for a check." + DiagnosticMessages.Docs("FOAM402"), diagnostic.GetMessage());
         Assert.Equal("App.Run", diagnostic.Properties["foam.step"]);
         Assert.Equal("global::App.Proof", diagnostic.Properties["foam.fact"]);
         Assert.Equal(property, diagnostic.Properties["foam.input"]);
@@ -131,7 +131,7 @@ public sealed class ContractDiagnosticTests
             {
                 private IStep<int> Execute() => Next;
             }
-            [Step, Pre<Gate>] public partial record Read(int Id)
+            [Step, Requires<Gate>] public partial record Read(int Id)
             {
                 private Result<int> Execute() => Ok(Id);
             }

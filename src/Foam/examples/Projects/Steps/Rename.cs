@@ -3,7 +3,7 @@ using Foam;
 namespace Projects;
 
 [Step]
-public readonly partial record struct Rename([Pre<Writable>] Project Project, string Name)
+public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
 {
     private Project Execute(ProjectStore store)
     {

@@ -24,7 +24,7 @@ export function Contract() {
       </div>
       <div className="border-cc-card-border flex min-w-0 flex-col max-lg:border-t">
         <CodePane name="Rename.cs" lines={toLines(REQUIRES)} states={LINKED} />
-        <Verdict title="Pre sets a requirement" color={OK}>
+        <Verdict title="Requires asks for the check" color={OK}>
           Rename requires Writable on this same project.
         </Verdict>
       </div>

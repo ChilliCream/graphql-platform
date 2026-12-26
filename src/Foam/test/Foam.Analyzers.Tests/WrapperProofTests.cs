@@ -39,18 +39,18 @@ public sealed class WrapperProofTests
         [Step] public partial record CanWriteAny([Proves<Writable>] object Value) { private Result<Unit> Execute() => Ran.Check(Value, Value is Item i ? i.Id : 1) ? Ok() : Error(new Denied(0)); }
         [Step] public partial record CanWriteAll([Proves<Writable>] List<Item> Items) { private Result<Unit> Execute() => Ran.Check(Items, Items[0].Id) ? Ok() : Error(new Denied(0)); }
         [Step] public partial record IsWritable([Proves<Writable>(When = true)] Item Item) { private bool Execute() => Ran.Check(Item, Item.Id); }
-        [Step] public partial record Write([Pre<Writable>] Item Item) { private Item Execute() => Ran.Use(Item); }
+        [Step] public partial record Write([Requires<Writable>] Item Item) { private Item Execute() => Ran.Use(Item); }
         [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
-        [Step] public partial record Guarded<T>([Pre<Writable>] T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
-        [Step] public partial record GuardedLast<T>(IStep<T> Next, [Pre<Writable>] T Value) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
-        [Step] public partial record GuardedMany<T>([Pre<Writable>] List<T> Values, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Values)[0]); }
-        [Step] public partial record GuardedNext<T>(T Value, [Pre<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(n)); }
-        [Step] public partial record GuardedBoth<T>([Pre<Writable>] T Value, [Pre<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
+        [Step] public partial record Guarded<T>([Requires<Writable>] T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
+        [Step] public partial record GuardedLast<T>(IStep<T> Next, [Requires<Writable>] T Value) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
+        [Step] public partial record GuardedMany<T>([Requires<Writable>] List<T> Values, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Values)[0]); }
+        [Step] public partial record GuardedNext<T>(T Value, [Requires<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(n)); }
+        [Step] public partial record GuardedBoth<T>([Requires<Writable>] T Value, [Requires<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
         [Step] public partial record Unguarded<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Value); }
-        [Step] public partial record Known<T>([Pre(nameof(T))] T Value, IStep<T> Next) { private IStep<T> Execute() => Next; }
-        [Step] public partial record KnownOther<T, U>(IStep<T> Next, U Other, [Pre(nameof(T)), Pre(nameof(U))] object Value) { private IStep<T> Execute() => Next; }
-        [Step] public partial record Relay<T>([Pre<Writable>] T Value, IStep<T> Next) { [return: Post<Writable>] private IStep<T> Execute() => Next.Then(n => Ok(Value)); }
-        [Step] public partial record CheckFirst<T>([Post<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => CanWriteAny(Value).Then(_ => Next); }
+        [Step] public partial record Known<T>([Requires(nameof(T))] T Value, IStep<T> Next) { private IStep<T> Execute() => Next; }
+        [Step] public partial record KnownOther<T, U>(IStep<T> Next, U Other, [Requires(nameof(T)), Requires(nameof(U))] object Value) { private IStep<T> Execute() => Next; }
+        [Step] public partial record Relay<T>([Requires<Writable>] T Value, IStep<T> Next) { [return: Ensures<Writable>] private IStep<T> Execute() => Next.Then(n => Ok(Value)); }
+        [Step] public partial record CheckFirst<T>([Ensures<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => CanWriteAny(Value).Then(_ => Next); }
         """;
 
     private const string Leaves = """
@@ -194,12 +194,12 @@ public sealed class WrapperProofTests
 
     // The type of the child is the declared type of the input, also when that is a type parameter of the outer wrapper.
     [Theory]
-    [InlineData("Outer<T>([Pre<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => Guarded(Value, Next); }")]
-    [InlineData("Outer<T>([Pre<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => Guarded<T>(Value, Next); }")]
-    [InlineData("Outer<T>([Pre<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => Next.GuardedLast(Value); }")]
-    [InlineData("Outer<T>([Pre<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => Guarded(Value, Within(Next)); }")]
-    [InlineData("Outer<T>([Post<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => CheckFirst(Value, Next); }")]
-    [InlineData("Outer([Pre<Writable>] Item Value, IStep<Item> Next) { private IStep<Item> Execute() => Guarded(Value, Next); }")]
+    [InlineData("Outer<T>([Requires<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => Guarded(Value, Next); }")]
+    [InlineData("Outer<T>([Requires<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => Guarded<T>(Value, Next); }")]
+    [InlineData("Outer<T>([Requires<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => Next.GuardedLast(Value); }")]
+    [InlineData("Outer<T>([Requires<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => Guarded(Value, Within(Next)); }")]
+    [InlineData("Outer<T>([Ensures<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => CheckFirst(Value, Next); }")]
+    [InlineData("Outer([Requires<Writable>] Item Value, IStep<Item> Next) { private IStep<Item> Execute() => Guarded(Value, Next); }")]
     [InlineData("Outer<T>(T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => CanWriteAny(Value).Then(_ => Guarded(Value, Next)); }")]
     public async Task Generate_Should_CountTheCheck_When_AWrapperPassesItsChildOn(string outer)
     {

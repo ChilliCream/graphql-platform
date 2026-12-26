@@ -19,7 +19,7 @@ public record Missing;
     private Result<int> Execute() => Ok(Id);
 }
 [Step] partial record RequiresResource { private Result<int> Execute([Scoped] Missing resource) => Ok(1); }
-[Step] partial record Read([Pre<Missing>] int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }
+[Step] partial record Read([Requires<Missing>] int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }
 ```
 
 ## Diagnostics
@@ -345,7 +345,7 @@ namespace Area
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        internal static Read Read([global::Foam.PreAttribute<global::Area.Missing>] global::System.Int32 id)
+        internal static Read Read([global::Foam.RequiresAttribute<global::Area.Missing>] global::System.Int32 id)
             => new Read(id);
     }
 

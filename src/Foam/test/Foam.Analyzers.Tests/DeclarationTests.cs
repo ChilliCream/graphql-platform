@@ -119,7 +119,7 @@ public class DeclarationTests
         "FOAM506")]
     [InlineData(
         "UnprovenPostcondition",
-        "[Step] partial record Bad { [return: Post<int>] private IStep<int> Execute() => Ok(1); }",
+        "[Step] partial record Bad { [return: Ensures<int>] private IStep<int> Execute() => Ok(1); }",
         "FOAM402")]
     public async Task Inspect_Should_RejectInvalidDeclaration_When_ContractCannotBeGuaranteed(
         string caseName,

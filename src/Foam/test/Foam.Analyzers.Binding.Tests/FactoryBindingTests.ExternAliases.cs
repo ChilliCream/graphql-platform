@@ -12,7 +12,7 @@ public partial class FactoryBindingTests
     [Theory]
     [InlineData("Error", "int Id", "Flow.Error(new Missing())", false)]
     [InlineData("ShadowedError", "int Id", "Flow.Error(new Missing())", true)]
-    [InlineData("Requirement", "[Pre<Missing>] int Id", "Flow.Ok(Id)", true)]
+    [InlineData("Requirement", "[Requires<Missing>] int Id", "Flow.Ok(Id)", true)]
     public async Task Link_Should_UseTheAliasedContract_When_AnImportedConstructorRequiresIt(
         string caseName,
         string parameters,

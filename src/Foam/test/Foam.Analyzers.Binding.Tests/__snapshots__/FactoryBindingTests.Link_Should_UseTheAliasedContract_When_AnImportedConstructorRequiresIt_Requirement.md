@@ -6,7 +6,7 @@
 using Foam;
 namespace Alpha;
 public record Missing;
-[Step] public partial record Load([Pre<Missing>] int Id)
+[Step] public partial record Load([Requires<Missing>] int Id)
 {
     private Result<int> Execute() => Flow.Ok(Id);
 }

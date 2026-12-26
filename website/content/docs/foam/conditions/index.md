@@ -7,17 +7,17 @@ A **condition** is something that must be true about a value before a step may u
 
 In [Your First Step](../first-step.md), `RenameProject` loads a project with `GetProjectById` and passes it straight to `Rename`. That works even for a read-only project. Here you'll add a step called `CanWrite` between the lookup and the write. Your code decides at run time whether the project is writable. Foam checks at build time that every path to `Rename` goes through a check for that project.
 
-# Pre, Post and Proves
+# Requires, Ensures and Proves
 
 A **leaf** is a step that does work itself, like `CanWrite`, and an **operation** is a step that combines other steps, like `RenameProject`.
 
 | Attribute            | Where you put it                      | What the step says                             | Who makes sure                                    |
 | -------------------- | ------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
-| `[Pre<Writable>]`    | On an input of a leaf or an operation | I need a writable project.                     | Foam checks every operation that calls the step.  |
-| `[Post<Writable>]`   | On an operation                       | I guarantee a writable project when I succeed. | Foam verifies the operation's body at build time. |
+| `[Requires<Writable>]`    | On an input of a leaf or an operation | I need a writable project.                     | Foam checks every operation that calls the step.  |
+| `[Ensures<Writable>]`   | On an operation                       | I guarantee a writable project when I succeed. | Foam verifies the operation's body at build time. |
 | `[Proves<Writable>]` | On a leaf                             | My code checks that the project is writable.   | You test the code. Foam trusts it.                |
 
-For the rename, you need only `Proves` on `CanWrite` and `Pre` on `Rename`. You'll use `Post` later to [combine checks in an operation](#guarantee-a-condition-from-an-operation). If you put `Post` on a leaf or `Proves` on an operation, [FOAM405](../diagnostics/foam405.md) tells you which attribute to use instead.
+For the rename, you need only `Proves` on `CanWrite` and `Requires` on `Rename`. You'll use `Ensures` later to [combine checks in an operation](#guarantee-a-condition-from-an-operation). If you put `Ensures` on a leaf or `Proves` on an operation, [FOAM405](../diagnostics/foam405.md) tells you which attribute to use instead.
 
 # Write the check
 
@@ -46,12 +46,12 @@ Here, success is enough information for the caller. There's no value to return, 
 
 # Ask for the check
 
-Put the requirement on the step that needs it. Add `[Pre<Writable>]` to the `Project` input of `Rename` and leave the code that saves the project unchanged:
+Put the requirement on the step that needs it. Add `[Requires<Writable>]` to the `Project` input of `Rename` and leave the code that saves the project unchanged:
 
 ```csharp
 [Step]
 public readonly partial record struct Rename(
-    [Pre<Writable>] Project Project, string Name)
+    [Requires<Writable>] Project Project, string Name)
 {
     private Project Execute(ProjectStore store)
     {
@@ -128,7 +128,7 @@ In the code from [Your First Step](../first-step.md), the switch over the result
 
 # What the build cannot tell you
 
-A successful build tells you that `RenameProject` runs the check before the write. It can't tell you whether `CanWrite` makes the right decision. Foam verifies `Post` on an operation, but it trusts `Proves` on a leaf. If `CanWrite` lets a read-only project through by mistake, `RenameProject` still builds. [Test the check](../testing.md#test-a-check) with both kinds of project.
+A successful build tells you that `RenameProject` runs the check before the write. It can't tell you whether `CanWrite` makes the right decision. Foam verifies `Ensures` on an operation, but it trusts `Proves` on a leaf. If `CanWrite` lets a read-only project through by mistake, `RenameProject` still builds. [Test the check](../testing.md#test-a-check) with both kinds of project.
 
 Foam also cannot tell whether another request changes the stored project between the check and the write. The code that saves the project must handle such changes. One way to do this is to save only if the stored version still matches the version that was loaded. If the versions differ, return an expected error.
 
@@ -155,7 +155,7 @@ public readonly partial record struct CanPublish(
 
 [Step]
 public readonly partial record struct Publish(
-    [Pre<Writable>, Pre<Complete>] Project Project)
+    [Requires<Writable>, Requires<Complete>] Project Project)
 {
     private Project Execute(ProjectStore store)
     {
@@ -231,12 +231,12 @@ After `Validate`, `Publish` can rely on both `Writable` and `Complete` because i
 
 If several operations run `CanWrite` and `CanPublish` together, you can give that pair a name. `CanWriteAndPublish` guarantees that its input is both `Writable` and `Complete` when it succeeds.
 
-Unlike the leaf `CanWrite`, this operation checks nothing itself. It uses `Post` instead of `Proves` so that Foam verifies both guarantees from the steps in `Execute`:
+Unlike the leaf `CanWrite`, this operation checks nothing itself. It uses `Ensures` instead of `Proves` so that Foam verifies both guarantees from the steps in `Execute`:
 
 ```csharp
 [Step]
 public sealed partial record CanWriteAndPublish(
-    [Post<Writable>, Post<Complete>] Project Project)
+    [Ensures<Writable>, Ensures<Complete>] Project Project)
 {
     private IStep<Unit> Execute()
         => CanWrite(Project).Then(CanPublish(Project));
@@ -267,14 +267,14 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-`Post` is optional, except in an operation that [calls itself](../composition/for-each.md#recursion). Otherwise, Foam can work out which conditions hold from the steps alone. The difference is where you find out about a missing check.
+`Ensures` is optional, except in an operation that [calls itself](../composition/for-each.md#recursion). Otherwise, Foam can work out which conditions hold from the steps alone. The difference is where you find out about a missing check.
 
-Leave out `CanPublish` and the operation can succeed without establishing `Complete`. With `[Post<Complete>]`, Foam reports [FOAM402](../diagnostics/foam402.md) here, on `CanWriteAndPublish`. Without it, you'd only see [FOAM401](../diagnostics/foam401.md) at each call to `Publish` that relied on this check. Restore `CanPublish` so every successful path establishes both conditions.
+Leave out `CanPublish` and the operation can succeed without establishing `Complete`. With `[Ensures<Complete>]`, Foam reports [FOAM402](../diagnostics/foam402.md) here, on `CanWriteAndPublish`. Without it, you'd only see [FOAM401](../diagnostics/foam401.md) at each call to `Publish` that relied on this check. Restore `CanPublish` so every successful path establishes both conditions.
 
 ```csharp
 [Step]
 public sealed partial record CanWriteAndPublish( // FOAM402
-    [Post<Writable>, Post<Complete>] Project Project)
+    [Ensures<Writable>, Ensures<Complete>] Project Project)
 {
     private IStep<Unit> Execute() => CanWrite(Project);
 }
@@ -322,7 +322,7 @@ CreateDraft(Id)
 
 `CreateDraft` proves only `Writable`. If you want to publish the draft, you still need to establish `Complete`. And because Foam trusts `Proves`, test that `CreateDraft` really does return a writable project.
 
-For an operation, `[return: Post<...>]` is optional, [as it is for an input](#guarantee-a-condition-from-an-operation). If an operation loads a project, checks that it's writable and returns it, Foam can follow that project back to the caller. The caller can pass it to `Rename` without checking it again.
+For an operation, `[return: Ensures<...>]` is optional, [as it is for an input](#guarantee-a-condition-from-an-operation). If an operation loads a project, checks that it's writable and returns it, Foam can follow that project back to the caller. The caller can pass it to `Rename` without checking it again.
 
 # Let the caller decide with When
 
@@ -443,12 +443,12 @@ public readonly partial record struct RequirePermission<TProof>(
 
 A generic leaf can return a `Result` as long as neither the value type nor the error types use its type parameter ([FOAM505](../diagnostics/foam505.md)). Here those types are `Unit` and `PermissionDenied`.
 
-The step that needs the permission still uses `Pre`. `Export` requires `Exportable` before it turns the project into a line of text:
+The step that needs the permission still uses `Requires`. `Export` requires `Exportable` before it turns the project into a line of text:
 
 ```csharp
 [Step]
 public readonly partial record struct Export(
-    [Pre<Exportable>] Project Project)
+    [Requires<Exportable>] Project Project)
 {
     private string Execute() => $"{Project.Id};{Project.Name}";
 }
@@ -539,7 +539,7 @@ public readonly partial record struct GetMemberLimit(int Id)
 
 [Step]
 public readonly partial record struct AddMember(
-    int Id, [Pre<BelowLimit>] MemberCount Count)
+    int Id, [Requires<BelowLimit>] MemberCount Count)
 {
     private MemberCount Execute()
         => Count with { Current = Count.Current + 1 };

@@ -381,7 +381,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             Ensures = context.ReadConditions(method.GetReturnTypeAttributes(), symbols.EnsuringAttributes, body),
             OpenEnsures = conditions.InspectResult(method),
             // A provided resource can meet the requirement, so both use the runtime form of the type name.
-            Requires = context.ReadConditions(type.GetAttributes(), symbols.PreAttribute, syntax, runtime: true),
+            Requires = context.ReadConditions(type.GetAttributes(), symbols.RequiresAttribute, syntax, runtime: true),
             HasImplicitConversion = type.HasImplicitConversion(),
             HasAuthoredStepInterface = type.AllInterfaces.Any(item => item.IsDefinition(symbols.Step)),
             ScopeType = !type.IsGenericType && inputs.Any(static input => input.IsChild) ? type.TypeName() : null,

@@ -35,15 +35,15 @@ public sealed class Positive;
 {
     private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
 }
-[Step] public sealed partial record Read([Pre<Positive>] Cents Amount)
+[Step] public sealed partial record Read([Requires<Positive>] Cents Amount)
 {
     private Result<int> Execute() => Ok(Amount.Value);
 }
-[Step] public sealed partial record ReadWhole([Pre<Positive>] Dollars Amount)
+[Step] public sealed partial record ReadWhole([Requires<Positive>] Dollars Amount)
 {
     private Result<int> Execute() => Ok(Amount.Value);
 }
-[Step] public sealed partial record ReadAmount([Pre<Positive>] IAmount Amount)
+[Step] public sealed partial record ReadAmount([Requires<Positive>] IAmount Amount)
 {
     private Result<int> Execute() => Ok(Amount.Value);
 }
@@ -714,7 +714,7 @@ namespace Billing
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Constructor Constructor([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static Constructor Constructor([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new Constructor(amount);
     }
 
@@ -879,7 +879,7 @@ namespace Billing
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Factory Factory([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static Factory Factory([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new Factory(amount);
     }
 
@@ -1044,7 +1044,7 @@ namespace Billing
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static MapProjection MapProjection([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static MapProjection MapProjection([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new MapProjection(amount);
     }
 
@@ -1209,7 +1209,7 @@ namespace Billing
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static OkPayload OkPayload([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static OkPayload OkPayload([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new OkPayload(amount);
     }
 

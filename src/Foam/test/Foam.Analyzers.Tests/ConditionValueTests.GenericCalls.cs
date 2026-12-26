@@ -14,24 +14,24 @@ public partial class ConditionValueTests
         var declarations = Prices + """
 
             [Step] public sealed partial record CheckThrough<T, TState>(
-                IStep<T> Next, [Pre<Positive>, Post<Positive>] TState Amount)
+                IStep<T> Next, [Requires<Positive>, Ensures<Positive>] TState Amount)
             {
                 private IStep<T> Execute() => Next;
             }
 
             [Step] public sealed partial record ReadThrough<T, TState>(
-                IStep<T> Next, [Pre<Positive>] TState Amount)
+                IStep<T> Next, [Requires<Positive>] TState Amount)
             {
                 private IStep<T> Execute() => Next;
             }
 
             [Step] public sealed partial record ReadPair<T, TState>(
-                IStep<T> Next, [Pre<Positive>] TState Amount, TState Extra)
+                IStep<T> Next, [Requires<Positive>] TState Amount, TState Extra)
             {
                 private IStep<T> Execute() => Next;
             }
 
-            [Step] public sealed partial record ReadShared<TState>(IStep<TState> Next, [Pre<Positive>] TState Amount)
+            [Step] public sealed partial record ReadShared<TState>(IStep<TState> Next, [Requires<Positive>] TState Amount)
             {
                 private IStep<TState> Execute() => Next.Then(_ => Ok(Amount));
             }

@@ -174,7 +174,7 @@ public sealed partial class ProjectedValueTests
         {
             private Result<Unit> Execute() => Ran.Check(Item, Item.Id == 1) ? Ok() : Error(new Denied(Item.Id));
         }
-        [Step] public readonly partial record struct ReadAny([Pre<Readable>] object Value)
+        [Step] public readonly partial record struct ReadAny([Requires<Readable>] object Value)
         {
             private string Execute()
             {
@@ -202,7 +202,7 @@ public sealed partial class ProjectedValueTests
         {
             private Result<Unit> Execute() => Number == 1 ? Ok() : Error(new Denied(2));
         }
-        [Step] public readonly partial record struct ReadNumber([Pre<Readable>] int? Number)
+        [Step] public readonly partial record struct ReadNumber([Requires<Readable>] int? Number)
         {
             private string Execute() => $"read {Number}";
         }
@@ -210,7 +210,7 @@ public sealed partial class ProjectedValueTests
         {
             private Result<string> Execute() => Error(new Denied(Id));
         }
-        [Step] public readonly partial record struct Read([Pre<Readable>] Item Item)
+        [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
         {
             private string Execute()
             {
@@ -218,11 +218,11 @@ public sealed partial class ProjectedValueTests
                 return $"read {Item.Id}";
             }
         }
-        [Step] public readonly partial record struct ReadBox([Pre<Readable>] Box Box)
+        [Step] public readonly partial record struct ReadBox([Requires<Readable>] Box Box)
         {
             private string Execute() => $"read {Box.First.Id}";
         }
-        [Step] public readonly partial record struct ReadCount([Pre<Readable>] Counter Counter)
+        [Step] public readonly partial record struct ReadCount([Requires<Readable>] Counter Counter)
         {
             private string Execute()
             {
@@ -633,7 +633,7 @@ public sealed partial class ProjectedValueTests
         => $$"""
         [Step] public sealed partial record Give(int Id)
         {
-            [return: Post<Readable>] private IStep<Item> Execute() => {{plan}};
+            [return: Ensures<Readable>] private IStep<Item> Execute() => {{plan}};
         }
         """;
 

@@ -35,15 +35,15 @@ public sealed class Positive;
 {
     private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
 }
-[Step] public sealed partial record Read([Pre<Positive>] Cents Amount)
+[Step] public sealed partial record Read([Requires<Positive>] Cents Amount)
 {
     private Result<int> Execute() => Ok(Amount.Value);
 }
-[Step] public sealed partial record ReadWhole([Pre<Positive>] Dollars Amount)
+[Step] public sealed partial record ReadWhole([Requires<Positive>] Dollars Amount)
 {
     private Result<int> Execute() => Ok(Amount.Value);
 }
-[Step] public sealed partial record ReadAmount([Pre<Positive>] IAmount Amount)
+[Step] public sealed partial record ReadAmount([Requires<Positive>] IAmount Amount)
 {
     private Result<int> Execute() => Ok(Amount.Value);
 }
@@ -71,12 +71,12 @@ namespace Billing;
             .Then(value => Read(value));
 }
 
-[Step] public sealed partial record Promise([Post<Positive>] Cents Amount, bool First)
+[Step] public sealed partial record Promise([Ensures<Positive>] Cents Amount, bool First)
 {
     private IStep<Unit> Execute() => First ? (IStep<Unit>)Check(Amount) : Ok();
 }
 
-[Step] public sealed partial record KeptPromise([Post<Positive>] Cents Amount, bool First)
+[Step] public sealed partial record KeptPromise([Ensures<Positive>] Cents Amount, bool First)
 {
     private IStep<Unit> Execute() => First ? (IStep<Unit>)Check(Amount) : Check(Amount);
 }
@@ -118,7 +118,7 @@ namespace Billing;
     "WarningLevel": 0,
     "Location": "Steps.cs: (19,36)-(19,43)",
     "MessageFormat": "{0}",
-    "Message": "'Promise' does not establish 'Positive' on 'Amount'. The successful path 'Ok() at line 22' lacks that fact. Establish 'Positive' on 'Amount' before returning success on that path. Do not add another Post annotation to stand in for a check. See https://chillicream.com/docs/foam/diagnostics/foam402 or docs/diagnostics/foam402.md in the Foam package.",
+    "Message": "'Promise' does not establish 'Positive' on 'Amount'. The successful path 'Ok() at line 22' lacks that fact. Establish 'Positive' on 'Amount' before returning success on that path. Do not add another Ensures annotation to stand in for a check. See https://chillicream.com/docs/foam/diagnostics/foam402 or docs/diagnostics/foam402.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -151,7 +151,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Check Check([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static Check Check([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new Check(amount);
     }
 
@@ -330,7 +330,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static CheckMagnitude CheckMagnitude([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Magnitude amount)
+        public static CheckMagnitude CheckMagnitude([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Magnitude amount)
             => new CheckMagnitude(amount);
     }
 
@@ -509,7 +509,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static CheckWhole CheckWhole([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Dollars amount)
+        public static CheckWhole CheckWhole([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Dollars amount)
             => new CheckWhole(amount);
     }
 
@@ -688,7 +688,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Read Read([global::Foam.PreAttribute<global::Prices.Positive>] global::Prices.Cents amount)
+        public static Read Read([global::Foam.RequiresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
             => new Read(amount);
     }
 
@@ -790,7 +790,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static ReadAmount ReadAmount([global::Foam.PreAttribute<global::Prices.Positive>] global::Prices.IAmount amount)
+        public static ReadAmount ReadAmount([global::Foam.RequiresAttribute<global::Prices.Positive>] global::Prices.IAmount amount)
             => new ReadAmount(amount);
     }
 
@@ -892,7 +892,7 @@ namespace Prices
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static ReadWhole ReadWhole([global::Foam.PreAttribute<global::Prices.Positive>] global::Prices.Dollars amount)
+        public static ReadWhole ReadWhole([global::Foam.RequiresAttribute<global::Prices.Positive>] global::Prices.Dollars amount)
             => new ReadWhole(amount);
     }
 
@@ -1691,7 +1691,7 @@ namespace Billing
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static KeptPromise KeptPromise([global::Foam.PostAttribute<global::Prices.Positive>] global::Prices.Cents amount, global::System.Boolean first)
+        public static KeptPromise KeptPromise([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount, global::System.Boolean first)
             => new KeptPromise(amount, first);
     }
 

@@ -258,13 +258,13 @@ public sealed class PlainLeafTests
                 [return: Proves<Normalized>]
                 private string Execute() => Text.Trim();
             }
-            [Step] public sealed partial record Read([Pre<Normalized>] string Text)
+            [Step] public sealed partial record Read([Requires<Normalized>] string Text)
             {
                 private int Execute() => Text.Length;
             }
             [Step] public sealed partial record Pipeline(string Text)
             {
-                [return: Post<Normalized>]
+                [return: Ensures<Normalized>]
                 private IStep<string> Execute()
                     => from trimmed in Trim(Text)
                        from length in Read(trimmed)

@@ -45,14 +45,14 @@ public sealed partial class RecoveringWrapperTests
         }
         [Step] public readonly partial record struct GetWritable(int Id)
         {
-            [return: Post<Writable>]
+            [return: Ensures<Writable>]
             private IStep<Entry> Execute() => from e in Steps.GetEntry(Id) where Steps.CanWrite(e) select e;
         }
-        [Step] public readonly partial record struct Rename([Pre<Writable>] Entry Entry)
+        [Step] public readonly partial record struct Rename([Requires<Writable>] Entry Entry)
         {
             private Result<string> Execute() => Ok("renamed " + Entry.Id);
         }
-        [Step] public readonly partial record struct RenameAny([Pre<Writable>] Entry? Entry)
+        [Step] public readonly partial record struct RenameAny([Requires<Writable>] Entry? Entry)
         {
             private Result<string> Execute() => Ok("renamed " + Entry?.Id);
         }

@@ -28,7 +28,7 @@ public class ScopeTests
             private Result<Unit> Execute() => Item.Id > 0 ? Ok() : Error(new Locked());
         }
 
-        [Step] public partial record Save([Pre<Writable>] Item Item)
+        [Step] public partial record Save([Requires<Writable>] Item Item)
         {
             private Result<Unit> Execute() => Ok();
         }
@@ -38,7 +38,7 @@ public class ScopeTests
             private Result<int> Execute([Scoped] Connection connection) => Ok(1);
         }
 
-        [Step, Pre<Transaction>] public partial record Inside
+        [Step, Requires<Transaction>] public partial record Inside
         {
             private Result<int> Execute() => Ok(2);
         }
@@ -260,7 +260,7 @@ public class ScopeTests
         // arrange
         var test = new CompilationTest(Setup
             + """
-            [Step] public partial record Copy(Item TargetID, [Pre<Writable>] Item TargetId)
+            [Step] public partial record Copy(Item TargetID, [Requires<Writable>] Item TargetId)
             {
                 private Result<Unit> Execute() => Ok();
             }
@@ -289,7 +289,7 @@ public class ScopeTests
         // arrange
         var test = new CompilationTest(Setup
             + """
-            [Step] public partial record WithAudit<T>(IStep<T> Next, [Pre<Writable>] Item Item)
+            [Step] public partial record WithAudit<T>(IStep<T> Next, [Requires<Writable>] Item Item)
             {
                 private IStep<T> Execute() => Save(Item).Then(Next);
             }
@@ -314,7 +314,7 @@ public class ScopeTests
         // arrange
         var test = new CompilationTest(Setup
             + """
-            [Step] public partial record Optional([Pre<Writable>] int Id = 0)
+            [Step] public partial record Optional([Requires<Writable>] int Id = 0)
             {
                 private Result<Unit> Execute() => Ok();
             }
@@ -499,7 +499,7 @@ public class ScopeTests
                 private Result<Unit> Execute() => Amount > 0 ? Ok() : Error(new NonPositive());
             }
 
-            [Step] public sealed partial record ReadNumber([Pre<Positive>] int Amount)
+            [Step] public sealed partial record ReadNumber([Requires<Positive>] int Amount)
             {
                 private Result<int> Execute() => Ok(Amount);
             }

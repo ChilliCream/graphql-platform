@@ -7,7 +7,7 @@ namespace Catalog;
 /// Saves changes to a writable product snapshot.
 /// </summary>
 [Step]
-public readonly partial record struct SaveProduct([Pre<Writable>] Product Product, string Name, Category Category)
+public readonly partial record struct SaveProduct([Requires<Writable>] Product Product, string Name, Category Category)
 {
     /// <summary>
     /// Returns the updated snapshot or reports that the product changed.

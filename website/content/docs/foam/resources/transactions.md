@@ -14,7 +14,7 @@ The `StageName` step adds the change to the open transaction, but the change is 
 ```csharp
 [Step]
 public readonly partial record struct StageName(
-    [Pre<Writable>] Project Project, string Name)
+    [Requires<Writable>] Project Project, string Name)
 {
     private Project Execute([Scoped] Lease lease)
     {
@@ -92,7 +92,7 @@ The lease is available through `[Scoped]` only to the steps inside `Provide`. Si
 
 Because `StageName` requires a lease, it throws an exception if it runs without a surrounding `Provide` that supplies one ([FOAM905](../diagnostics/foam905.md)).
 
-To find such a call at build time, put `[Pre<Lease>]` on the record of `StageName`. Every call then has to be inside a `Provide` that supplies a lease, or the build fails with [FOAM501](../diagnostics/foam501.md). `StageRename` calls `StageName` without opening the transaction, so it has to declare `[Pre<Lease>]` too. See [Require a scope](../wrapping-steps.md#require-a-scope) for a complete example.
+To find such a call at build time, put `[Requires<Lease>]` on the record of `StageName`. Every call then has to be inside a `Provide` that supplies a lease, or the build fails with [FOAM501](../diagnostics/foam501.md). `StageRename` calls `StageName` without opening the transaction, so it has to declare `[Requires<Lease>]` too. See [Require a scope](../wrapping-steps.md#require-a-scope) for a complete example.
 
 If a step can do its work with or without the resource, make the parameter nullable, as in `[Scoped] Lease? lease`. It is `null` when no `Provide` supplies one.
 

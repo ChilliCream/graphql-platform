@@ -62,7 +62,7 @@ internal static class GuideModel
             private bool Execute() => Project.Writable;
         }
 
-        [Step] public readonly partial record struct Rename([Pre<Writable>] Project Project, string Name)
+        [Step] public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
         {
             private Project Execute(ProjectStore store)
             {
@@ -93,7 +93,7 @@ internal static class GuideModel
             private Project Execute() => Project with { Id = 7 };
         }
 
-        [Step] public readonly partial record struct Archive([Pre<Writable>] Project Project)
+        [Step] public readonly partial record struct Archive([Requires<Writable>] Project Project)
         {
             private Project Execute() => Project;
         }
@@ -261,7 +261,7 @@ internal static class GuideModel
             private Result<Unit> Execute() => Lease.Commit() ? Ok() : Error(new CommitFailed());
         }
 
-        [Step] public readonly partial record struct StageName([Pre<Writable>] Project Project, string Name)
+        [Step] public readonly partial record struct StageName([Requires<Writable>] Project Project, string Name)
         {
             private Project Execute([Scoped] Lease lease)
             {
@@ -367,7 +367,7 @@ internal static class GuideModel
             private Result<Unit> Execute() => Quantity > 0 ? Ok() : Error(new NotPositive());
         }
 
-        [Step] public readonly partial record struct Reserve([Pre<Positive>] int Quantity = 1)
+        [Step] public readonly partial record struct Reserve([Requires<Positive>] int Quantity = 1)
         {
             private int Execute() => Quantity;
         }

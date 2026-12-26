@@ -31,7 +31,7 @@ public class PlanTests
         }
 
         [Step]
-        public readonly partial record struct Save([Pre<Writable>] Item Item)
+        public readonly partial record struct Save([Requires<Writable>] Item Item)
         {
             private Result<Item> Execute() => Ok(Item);
         }
@@ -404,7 +404,7 @@ public class PlanTests
             }
 
             [Step]
-            public readonly partial record struct SaveObject([Pre<Writable>] object Value)
+            public readonly partial record struct SaveObject([Requires<Writable>] object Value)
             {
                 private Result<Item> Execute() => Ok(new Item(0));
             }

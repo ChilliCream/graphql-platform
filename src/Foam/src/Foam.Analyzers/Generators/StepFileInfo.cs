@@ -272,9 +272,9 @@ internal sealed class StepFileInfo
     private static string FormatParameter(StepInputInfo input, string modifier)
     {
         var annotations =
-            string.Concat(input.Requires.Select(static t => $"[global::Foam.PreAttribute<{t}>] "))
-            + string.Concat(input.OpenRequires.Select(static name => $"[global::Foam.PreAttribute(\"{name}\")] "))
-            + string.Concat(input.Ensures.Select(static t => $"[global::Foam.PostAttribute<{t}>] "))
+            string.Concat(input.Requires.Select(static t => $"[global::Foam.RequiresAttribute<{t}>] "))
+            + string.Concat(input.OpenRequires.Select(static name => $"[global::Foam.RequiresAttribute(\"{name}\")] "))
+            + string.Concat(input.Ensures.Select(static t => $"[global::Foam.EnsuresAttribute<{t}>] "))
             + string.Concat(input.OpenEnsures.Select(static name => $"[global::Foam.ProvesAttribute(\"{name}\")] "))
             + string.Concat(input.AnswerProofs.Select(FormatAnswerProof));
         var suffix = input.Default is null ? "" : " = " + input.Default;

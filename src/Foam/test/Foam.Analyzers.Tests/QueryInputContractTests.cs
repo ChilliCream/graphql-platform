@@ -18,7 +18,7 @@ public sealed class QueryInputContractTests
         }
 
         [Step]
-        public partial record Save([Pre<Writable>] int Item)
+        public partial record Save([Requires<Writable>] int Item)
         {
             private Result<Unit> Execute() => Ok();
         }

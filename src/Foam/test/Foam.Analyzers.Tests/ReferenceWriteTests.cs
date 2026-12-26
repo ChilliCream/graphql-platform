@@ -129,7 +129,7 @@ public sealed class ReferenceWriteTests
         [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
         [Step] public partial record Show(object? Value) { private string Execute() => "" + Value; }
         [Step] public partial record Check([Proves<Writable>] Cell Cell) { private Result<Unit> Execute() => Ok(); }
-        [Step] public partial record Save([Pre<Writable>] Cell Cell) { private string Execute() => "" + Cell.X; }
+        [Step] public partial record Save([Requires<Writable>] Cell Cell) { private string Execute() => "" + Cell.X; }
         [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {BODY}; }
         """;
 

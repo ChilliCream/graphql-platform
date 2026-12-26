@@ -69,14 +69,14 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
         foreach (var attribute in attributes)
         {
             var type = attribute.AttributeClass;
-            if (!isComposition && type.IsDefinition(symbols.PostAttribute))
+            if (!isComposition && type.IsDefinition(symbols.EnsuresAttribute))
             {
                 var fact = ReadFact(type!);
                 Report(
-                    WrongKind(attribute, $"Post<{fact}>", target)
+                    WrongKind(attribute, $"Ensures<{fact}>", target)
                         .FixWithMessage(
                             $"Proves<{fact}>",
-                            $"Foam verifies 'Post' only on a composition. Write 'Proves<{fact}>' "
+                            $"Foam verifies 'Ensures' only on a composition. Write 'Proves<{fact}>' "
                                 + $"if the code of '{context.Type.Name}' checks this."));
             }
             else if (isComposition && type.IsDefinition(symbols.ProvesAttribute))
@@ -85,10 +85,10 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
                 Report(
                     WrongKind(attribute, $"Proves<{fact}>", target)
                         .FixWithMessage(
-                            $"Post<{fact}>",
-                            $"Foam verifies what a composition guarantees. Write 'Post<{fact}>'."));
+                            $"Ensures<{fact}>",
+                            $"Foam verifies what a composition guarantees. Write 'Ensures<{fact}>'."));
             }
-            else if ((type.IsDefinition(symbols.ProvesNameAttribute) || type.IsDefinition(symbols.PreNameAttribute))
+            else if ((type.IsDefinition(symbols.ProvesNameAttribute) || type.IsDefinition(symbols.RequiresNameAttribute))
                 && OpenConditions.ReadName(attribute) is { } name)
             {
                 if (isComposition && type.IsDefinition(symbols.ProvesNameAttribute))

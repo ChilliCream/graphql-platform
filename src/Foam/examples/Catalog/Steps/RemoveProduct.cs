@@ -7,7 +7,7 @@ namespace Catalog;
 /// Removes a writable product snapshot.
 /// </summary>
 [Step]
-public readonly partial record struct RemoveProduct([Pre<Writable>] Product Product)
+public readonly partial record struct RemoveProduct([Requires<Writable>] Product Product)
 {
     /// <summary>
     /// Removes the product or reports that it changed.

@@ -18,7 +18,7 @@ public partial record Check([Proves<Writable>] int Item)
 }
 
 [Step]
-public partial record Save([Pre<Writable>] int Item)
+public partial record Save([Requires<Writable>] int Item)
 {
     private Result<Unit> Execute() => Ok();
 }
@@ -75,7 +75,7 @@ namespace Contracts
     {
         [global::Foam.StepFactoryAttribute]
         [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Verify<T> Verify<T>(global::Foam.IStep<T> next, [global::Foam.PostAttribute<global::Contracts.Writable>] global::System.Int32 item)
+        public static Verify<T> Verify<T>(global::Foam.IStep<T> next, [global::Foam.EnsuresAttribute<global::Contracts.Writable>] global::System.Int32 item)
             => new Verify<T>(next, item);
     }
 
@@ -83,7 +83,7 @@ namespace Contracts
     {
         [global::Foam.StepFactoryAttribute]
         [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Verify<T> Verify<T>(this global::Foam.IStep<T> next, [global::Foam.PostAttribute<global::Contracts.Writable>] global::System.Int32 item)
+        public static Verify<T> Verify<T>(this global::Foam.IStep<T> next, [global::Foam.EnsuresAttribute<global::Contracts.Writable>] global::System.Int32 item)
             => new Verify<T>(next, item);
     }
 
@@ -303,7 +303,7 @@ namespace Contracts
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Check Check([global::Foam.PostAttribute<global::Contracts.Writable>] global::System.Int32 item)
+        public static Check Check([global::Foam.EnsuresAttribute<global::Contracts.Writable>] global::System.Int32 item)
             => new Check(item);
     }
 
@@ -482,7 +482,7 @@ namespace Contracts
     public static partial class Steps
     {
         [global::Foam.StepFactoryAttribute]
-        public static Save Save([global::Foam.PreAttribute<global::Contracts.Writable>] global::System.Int32 item)
+        public static Save Save([global::Foam.RequiresAttribute<global::Contracts.Writable>] global::System.Int32 item)
             => new Save(item);
     }
 

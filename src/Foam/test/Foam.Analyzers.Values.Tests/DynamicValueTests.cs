@@ -652,7 +652,7 @@ public sealed class DynamicValueTests
             }
             public sealed record Checked;
             [Step] public partial record Check([Proves<Checked>] object Item) { private void Execute() { } }
-            [Step] public partial record Use([Pre<Checked>] object Item) { private int Execute() => 1; }
+            [Step] public partial record Use([Requires<Checked>] object Item) { private int Execute() => 1; }
             public delegate dynamic Opener();
             public abstract record IndexedBase { public dynamic this[int index] => 4; }
             public sealed record Indexed(string? Name = "name") : IndexedBase;

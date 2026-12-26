@@ -65,7 +65,7 @@ public partial class ConditionValueTests
                 private Result<Unit> Execute() => Value.Count > 0 ? Ok() : Error(new NonPositive());
             }
 
-            [Step] public sealed partial record ReadCount([Pre<Positive>] Counter Value)
+            [Step] public sealed partial record ReadCount([Requires<Positive>] Counter Value)
             {
                 private Result<int> Execute() => Ok(Value.Count);
             }
@@ -162,7 +162,7 @@ public partial class ConditionValueTests
                 private Result<Unit> Execute() => Value.Count > 0 ? Ok() : Error(new NonPositive());
             }
 
-            [Step] public sealed partial record ReadCount([Pre<Positive>] Counter Value)
+            [Step] public sealed partial record ReadCount([Requires<Positive>] Counter Value)
             {
                 private Result<int> Execute() => Ok(Value.Count);
             }
@@ -212,7 +212,7 @@ public partial class ConditionValueTests
                 private Result<Unit> Execute() => Value.Count > 0 ? Ok() : Error(new NonPositive());
             }
 
-            [Step] public sealed partial record ReadCount([Pre<Positive>] Counter Value)
+            [Step] public sealed partial record ReadCount([Requires<Positive>] Counter Value)
             {
                 private Result<int> Execute() => Ok(Value.Count);
             }

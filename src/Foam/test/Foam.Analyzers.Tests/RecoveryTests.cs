@@ -41,7 +41,7 @@ public partial class RecoveryTests
         }
 
         [Step]
-        public sealed partial record Use([Pre<Found>] int Value)
+        public sealed partial record Use([Requires<Found>] int Value)
         {
             private Result<int> Execute() => Ok(Value);
         }

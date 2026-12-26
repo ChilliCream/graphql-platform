@@ -35,7 +35,7 @@ public sealed partial class OverloadTests
                 private Result<ProjectModel> Execute() => Ok(new ProjectModel(Id));
             }
 
-            [Step] public readonly partial record struct GetProjectEntries([Pre<Readable>] ProjectModel Project)
+            [Step] public readonly partial record struct GetProjectEntries([Requires<Readable>] ProjectModel Project)
             {
                 private Result<int> Execute() => Ok(Project.Id);
             }
@@ -61,7 +61,7 @@ public sealed partial class OverloadTests
             }
 
             [Step]
-            public readonly partial record struct GetInitiativeEntries([Pre<Readable>] InitiativeModel Initiative)
+            public readonly partial record struct GetInitiativeEntries([Requires<Readable>] InitiativeModel Initiative)
             {
                 private Result<int> Execute() => Ok(Initiative.Id);
             }

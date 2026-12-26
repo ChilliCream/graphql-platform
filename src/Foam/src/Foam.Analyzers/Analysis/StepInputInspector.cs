@@ -113,7 +113,7 @@ internal static class StepInputInspector
                 model.Compilation,
                 symbols,
                 name,
-                context.ReadConditions(attributes, symbols.PreAttribute, parameter),
+                context.ReadConditions(attributes, symbols.RequiresAttribute, parameter),
                 context.ReadConditions(attributes, symbols.EnsuringAttributes, parameter),
                 AnswerProofInspector.Read(
                     symbol,
@@ -159,7 +159,7 @@ internal static class StepInputInspector
                 : null;
         var attributes = symbol.GetAttributes();
         var owner = symbol.ContainingSymbol;
-        var (required, openRequires) = OpenConditions.Read(owner, attributes, symbols.PreNameAttribute, compilation);
+        var (required, openRequires) = OpenConditions.Read(owner, attributes, symbols.RequiresNameAttribute, compilation);
         var (ensured, openEnsures) = OpenConditions.Read(
             owner,
             attributes,
@@ -171,7 +171,7 @@ internal static class StepInputInspector
             typeName ?? GeneratedTypeNames.For(compilation).Format(symbol.Type),
             SymbolExtensions.DefaultFor(symbol, typeName),
             child is null ? null : GeneratedTypeNames.For(compilation).Format(child),
-            Append(requires ?? ReadConditions(symbol, symbols.PreAttribute, compilation), required))
+            Append(requires ?? ReadConditions(symbol, symbols.RequiresAttribute, compilation), required))
         {
             Ensures = Append(ensures ?? ReadConditions(symbol, symbols.EnsuringAttributes, compilation), ensured),
             OpenRequires = openRequires,

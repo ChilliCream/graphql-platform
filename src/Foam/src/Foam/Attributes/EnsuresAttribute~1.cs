@@ -5,4 +5,4 @@ namespace Foam;
 /// Foam verifies that the composition keeps this guarantee. A leaf declares <see cref="ProvesAttribute{T}"/>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.ReturnValue, AllowMultiple = true)]
-public sealed class PostAttribute<T> : Attribute;
+public sealed class EnsuresAttribute<T> : Attribute;

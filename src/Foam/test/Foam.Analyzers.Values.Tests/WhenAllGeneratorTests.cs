@@ -59,15 +59,15 @@ public sealed class WhenAllGeneratorTests
             [return: Proves<Positive>]
             private Result<Amount> Execute() => Number > 0 ? Ok(new Amount(Number)) : Error(new NotPositive());
         }
-        [Step] public readonly partial record struct Read([Pre<Positive>] Amount Amount)
+        [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
         {
             private int Execute() => Amount.Value;
         }
-        [Step] public readonly partial record struct Observe([Pre<Positive>] Amount Amount)
+        [Step] public readonly partial record struct Observe([Requires<Positive>] Amount Amount)
         {
             private Unit Execute() => default;
         }
-        [Step] public readonly partial record struct ReadBoth([Pre<Positive>] Amount First, [Pre<Positive>] Amount Second)
+        [Step] public readonly partial record struct ReadBoth([Requires<Positive>] Amount First, [Requires<Positive>] Amount Second)
         {
             private int Execute() => First.Value + Second.Value;
         }
