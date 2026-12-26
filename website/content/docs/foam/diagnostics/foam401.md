@@ -278,7 +278,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-The message then names the check and the answer it needs: `'HasWriteAccess(project)' proves 'Writable' only when its answer is 'true'. Test the answer directly in a conditional.`
+The message then names the check and the answer it needs: `'HasWriteAccess(project)' proves 'Writable' only when its answer is 'true'. Test the answer in a conditional, alone or as an operand of '&&'.`
 
 Test the answer and return an error when it is `false`:
 
@@ -306,7 +306,9 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-Foam follows only `allowed` and `!allowed` as the whole condition of a conditional. A combined test such as `allowed && IsExternal`, a comparison such as `allowed == true`, a pattern and a `switch` do not count. Test the answer on its own first, and test the rest in one of the branches.
+Foam follows `allowed`, `!allowed` and conditions that combine them with `&&`, `||` and `!`. In the true branch of `allowed && IsExternal`, `allowed` is `true`. In the false branch of `allowed || IsExternal`, `allowed` is `false`. The other branch proves nothing, because either operand can decide it.
+
+A comparison such as `allowed == true`, a pattern such as `allowed is true`, a `switch` and the operators `&` and `|` do not count. If the type of an operand is not known to be `bool`, test the answer in a conditional of its own.
 
 The answer also has to be the one that the check gave. A `bool` that `Map` computes, that `OrElse` returns in place of an error, or that another operation returns does not count. A wrapper that returns the value of its child, such as a transaction around the check, keeps the answer, so you can test its `bool`.
 

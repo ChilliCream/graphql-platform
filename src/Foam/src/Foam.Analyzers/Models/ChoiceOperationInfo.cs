@@ -1,4 +1,5 @@
 using Foam.Analyzers.Helpers;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Models;
 
@@ -10,9 +11,15 @@ internal sealed record ChoiceOperationInfo(
     ValueExpressionInfo? Projection = null) : PlanOperationInfo(Location)
 {
     /// <summary>
-    /// The variable that the condition is, as <c>name</c> or <c>!name</c>. It is null for every other condition.
+    /// The answers that follow from the condition in each branch. It is empty when the condition decides none.
     /// </summary>
-    public (ValueReference Name, bool IsNegated)? Test { get; init; }
+    public EquatableArray<AnswerTestInfo> Tests { get; init; }
+
+    /// <summary>
+    /// The operands of <c>&amp;&amp;</c> and <c>||</c> whose types only the plan knows. The tests count only when each
+    /// of them is a <c>bool</c>.
+    /// </summary>
+    public EquatableArray<TextSpan> UnresolvedOperands { get; init; }
 
     public string? FailureBinding { get; init; }
 

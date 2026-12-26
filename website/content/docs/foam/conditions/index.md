@@ -367,7 +367,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-Use `allowed` or `!allowed` as the [whole test of the conditional](./branches-and-loops.md#branch-on-the-answer-of-a-check). Foam can't follow the answer through `allowed && other` or through an operation that returns the `bool`. If you [ignore or change the answer](./losing-a-condition.md#answers-that-do-not-count), `Rename` is missing its check and you get [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested).
+Test the answer in a [conditional](./branches-and-loops.md#branch-on-the-answer-of-a-check) with `allowed` or `!allowed`. You can also [combine it with another test](./branches-and-loops.md#combine-the-answer-with-another-test): `allowed && other` works, because both have to be `true`. `allowed || other` does not, because `other` alone can be enough. Foam also can't follow the answer through an operation that returns the `bool`. If you [ignore or change the answer](./losing-a-condition.md#answers-that-do-not-count), `Rename` is missing its check and you get [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested).
 
 If you omit `When = true` here, `Proves` counts both answers as proof. [FOAM409](../diagnostics/foam409.md) warns you to specify which answer counts. Use `When = false` if it's the negative answer that proves your condition. The leaf must return `bool` or `Result<bool>`, also in a `Task` or a `ValueTask`, to use this option ([FOAM408](../diagnostics/foam408.md)).
 

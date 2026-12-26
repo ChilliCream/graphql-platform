@@ -376,9 +376,10 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         {
             if (proof.Subject.Identity == value?.Identity && proof.Fact == fact)
             {
+                var (answer, combination) = proof.When ? ("true", "&&") : ("false", "||");
                 return
-                    $"'{proof.Call}' proves '{DisplayType(fact)}' only when its answer is "
-                    + $"'{(proof.When ? "true" : "false")}'. Test the answer directly in a conditional.";
+                    $"'{proof.Call}' proves '{DisplayType(fact)}' only when its answer is '{answer}'. "
+                    + $"Test the answer in a conditional, alone or as an operand of '{combination}'.";
             }
         }
         return null;

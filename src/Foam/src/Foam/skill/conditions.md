@@ -116,7 +116,7 @@ public sealed partial record CanEdit([Post<Writable>] Project Project)
 }
 ```
 
-Only `allowed ? ... : ...` and `!allowed ? ... : ...` count. `allowed && other`, `allowed == true`, a pattern, a `switch`, and an answer that `Map` computes, `OrElse` returns or another composition passes on prove nothing. A [wrapper](wrappers.md) that returns the value of its child, such as `Transaction(HasWriteAccess(project))`, keeps the proof.
+Test the answer in a conditional: `allowed`, `!allowed`, or `allowed && other`, whose true branch has the fact. For `When = false`, the false branch of `denied || other` has it. The true branch of `allowed || other` has no fact. `allowed & other`, `allowed == true`, a pattern, a `switch`, an operand that is not a `bool`, and an answer that `Map` computes, `OrElse` returns or another composition passes on prove nothing. A [wrapper](wrappers.md) that returns the value of its child, such as `Transaction(HasWriteAccess(project))`, keeps the proof.
 
 ## Keep the fact on the way to the write
 

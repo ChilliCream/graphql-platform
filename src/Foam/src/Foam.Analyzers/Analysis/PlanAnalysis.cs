@@ -2,6 +2,7 @@ using Foam.Analyzers.Analyzers;
 using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis.Text;
 using static Foam.Analyzers.Models.PlanOperationKind;
 
 namespace Foam.Analyzers.Analysis;
@@ -626,21 +627,17 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var branches = new List<(FlowState, FlowResult)>(operation.Children.Count);
         var possible = _recovery.GetFailure(operation.FailureBinding);
         var sourceFailures = possible;
+        var proofs = ReadAnswerProofs(operation, state);
         for (var i = 0; i < operation.Children.Count; i++)
         {
             var child = operation.Children[i];
             var branch = state.Fork();
             branch.PathStart = child.Location;
-            if (operation.Test is { } test && state.Lookup(test.Name)?.AnswerProofs is { } proofs)
+            foreach (var (isTrueBranch, proof) in proofs)
             {
-                // The first branch runs when the condition is true.
-                var answer = i == 0 != test.IsNegated;
-                foreach (var proof in proofs)
+                if (isTrueBranch == (i == 0))
                 {
-                    if (proof.When == answer)
-                    {
-                        branch.Establish(proof.Subject, new([proof.Fact]));
-                    }
+                    branch.Establish(proof.Subject, new([proof.Fact]));
                 }
             }
             if (operation.FailureBinding is not { } binding || possible is null)
@@ -704,6 +701,26 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             joined.UnknownErrorCall ??= possible.UnknownErrorCall;
         }
         return joined;
+    }
+
+    private List<(bool Branch, AnswerProof Proof)> ReadAnswerProofs(ChoiceOperationInfo operation, FlowState state)
+    {
+        var proofs = new List<(bool Branch, AnswerProof Proof)>();
+        foreach (var test in operation.Tests)
+        {
+            foreach (var proof in state.Lookup(test.Name)?.AnswerProofs ?? [])
+            {
+                if (proof.When == test.Answer)
+                {
+                    proofs.Add((test.Branch, proof));
+                }
+            }
+        }
+        return proofs.Count == 0 || operation.UnresolvedOperands.All(IsBool) ? proofs : [];
+
+        bool IsBool(TextSpan operand)
+            => _linkedTypes?.ReadValue(operand, state).Type
+                is { IsBuiltInValue: true, Name: "global::System.Boolean" };
     }
 
     internal static FlowResult Join(

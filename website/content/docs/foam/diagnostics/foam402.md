@@ -94,7 +94,7 @@ public sealed partial record RequirePositive([Post<Positive>] int Quantity)
 }
 ```
 
-The message names the call and the answer: `'IsPositive(Quantity)' proves 'Positive' only when its answer is 'true'. Test the answer directly in a conditional.` Return an error for the other answer.
+The message names the call and the answer: `'IsPositive(Quantity)' proves 'Positive' only when its answer is 'true'. Test the answer in a conditional, alone or as an operand of '&&'.` Return an error for the other answer.
 
 ```csharp
 using Foam;
@@ -118,7 +118,7 @@ public sealed partial record RequirePositive([Post<Positive>] int Quantity)
 }
 ```
 
-Only `positive ? ... : ...` and `!positive ? ... : ...` count as a test. [FOAM401](./foam401.md#the-answer-of-the-check-is-not-tested) lists what does not.
+`positive ? ... : ...` and `!positive ? ... : ...` count as a test. So does `positive && ... ? ... : ...`, where the true branch can rely on `Positive`. [FOAM401](./foam401.md#the-answer-of-the-check-is-not-tested) lists what does not count.
 
 ## The returned value is not checked
 

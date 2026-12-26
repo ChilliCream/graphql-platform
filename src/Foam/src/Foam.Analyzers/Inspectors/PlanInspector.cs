@@ -221,6 +221,7 @@ internal sealed partial class PlanInspector(
         {
             Constant = Model.GetConstantValue(conditional.Condition, CancellationToken).Value as bool?
         };
+        var (tests, unresolvedOperands) = ReadTests(condition);
         if (!condition
                 .DescendantNodesAndSelf(static node => node is not AnonymousFunctionExpressionSyntax)
                 .Any(static node => node is SingleVariableDesignationSyntax))
@@ -229,7 +230,8 @@ internal sealed partial class PlanInspector(
                 At(conditional),
                 new([read(conditional.WhenTrue), read(conditional.WhenFalse)]))
             {
-                Test = ReadTest(condition),
+                Tests = tests,
+                UnresolvedOperands = unresolvedOperands,
                 ConditionalOperands = operands,
                 Syntax = syntax
             };
@@ -240,6 +242,8 @@ internal sealed partial class PlanInspector(
         var whenFalse = CompleteBranch(conditional.WhenFalse, TakenBy(conditional.WhenFalse), read);
         return new ChoiceOperationInfo(At(conditional), new([whenTrue, whenFalse]))
         {
+            Tests = tests,
+            UnresolvedOperands = unresolvedOperands,
             ConditionalOperands = operands,
             ConditionVariables = bindings is null ? default : new(bindings.OfType<ProjectionOperationInfo>()),
             Syntax = syntax
@@ -279,13 +283,74 @@ internal sealed partial class PlanInspector(
         }
     }
 
-    private (ValueReference Name, bool IsNegated)? ReadTest(ExpressionSyntax condition)
+    private (EquatableArray<AnswerTestInfo> Tests, EquatableArray<TextSpan> UnresolvedOperands) ReadTests(
+        ExpressionSyntax condition)
     {
-        var isNegated = condition.IsKind(SyntaxKind.LogicalNotExpression);
-        var tested = isNegated
-            ? SymbolExtensions.Unwrap(((PrefixUnaryExpressionSyntax)condition).Operand)
-            : condition;
-        return tested is IdentifierNameSyntax && _values.FindReference(tested) is { } name ? (name, isNegated) : null;
+        var tests = new List<AnswerTestInfo>();
+        AddTests(condition, branch: true, outcome: true);
+        AddTests(condition, branch: false, outcome: false);
+        return tests.Count > 0 && ReadUnresolvedOperands(condition) is { } operands ? (new(tests), operands) : default;
+
+        // When 'a && b' is true, both are true. When 'a || b' is false, both are false. The other outcome does not
+        // tell which operand decided it.
+        void AddTests(ExpressionSyntax expression, bool branch, bool outcome)
+        {
+            switch (SymbolExtensions.Unwrap(expression))
+            {
+                case IdentifierNameSyntax name when _values.FindReference(name) is { } reference:
+                    tests.Add(new(reference, branch, outcome));
+                    break;
+                case PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalNotExpression } not:
+                    AddTests(not.Operand, branch, !outcome);
+                    break;
+                case BinaryExpressionSyntax both
+                    when both.IsKind(outcome ? SyntaxKind.LogicalAndExpression : SyntaxKind.LogicalOrExpression):
+                    AddTests(both.Left, branch, outcome);
+                    AddTests(both.Right, branch, outcome);
+                    break;
+            }
+        }
+    }
+
+    // A type that declares '&' or '|', 'true' and a conversion from bool can take over '&&' and '||', and its 'true'
+    // can mean anything. Returns null when an operand is not a bool, and otherwise the operands whose types only the
+    // plan knows.
+    private EquatableArray<TextSpan>? ReadUnresolvedOperands(ExpressionSyntax condition)
+    {
+        var operands = condition.DescendantNodesAndSelf(IsLogical).Where(static node => !IsLogical(node)).ToList();
+        if (operands.Count == 1)
+        {
+            return default(EquatableArray<TextSpan>);
+        }
+
+        var unresolved = new List<TextSpan>();
+        foreach (var operand in operands.Cast<ExpressionSyntax>())
+        {
+            var type = Model.GetTypeInfo(operand, CancellationToken).Type;
+            if (IsUnbound(type) || IsUncertain(operand))
+            {
+                if (!ForEachSourceBinding.ReadsSlot(Model, operand, CancellationToken))
+                {
+                    return null;
+                }
+
+                unresolved.Add(new(operand.SpanStart - _methodStart, operand.Span.Length));
+            }
+            else if (type!.SpecialType != SpecialType.System_Boolean)
+            {
+                return null;
+            }
+        }
+
+        _hasUnresolvedValues |= unresolved.Count > 0;
+        return new(unresolved);
+
+        static bool IsLogical(SyntaxNode node)
+            => node.Kind()
+                is SyntaxKind.ParenthesizedExpression
+                    or SyntaxKind.LogicalNotExpression
+                    or SyntaxKind.LogicalAndExpression
+                    or SyntaxKind.LogicalOrExpression;
     }
 
     private List<PlanOperationInfo>? ReadPatternTests(ExpressionSyntax test, List<PlanOperationInfo>? bindings)

@@ -55,8 +55,9 @@ public sealed class PlanBuilderTests
         "ChoiceOperationInfo.NonExhaustiveErrorSwitch",
         "ChoiceOperationInfo.Operands",
         "ChoiceOperationInfo.Projection",
-        // Flow analysis reads the tested answer, and the authored condition has the test for lowering.
-        "ChoiceOperationInfo.Test",
+        // Flow analysis reads the tested answers, and the authored condition has the test for lowering.
+        "ChoiceOperationInfo.Tests",
+        "ChoiceOperationInfo.UnresolvedOperands",
         "ContinuationOperandsInfo.ReturnType",
         "ContinuationOperandsInfo.Source",
         "ContinuationOperationInfo.Binding",

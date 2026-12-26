@@ -67,7 +67,7 @@ public sealed partial record CanWrite([Post<Writable>] Project Project)
 
 If the answer `false` is the good one, as in a leaf called `IsReadOnly`, write `When = false`.
 
-Foam follows only a direct test of the answer: `allowed ? ... : ...` or `!allowed ? ... : ...`. [FOAM401](./foam401.md#the-answer-of-the-check-is-not-tested) lists what does not count.
+Foam follows a test of the answer in a conditional: `allowed ? ... : ...`, `!allowed ? ... : ...` or `allowed && ... ? ... : ...`. [FOAM401](./foam401.md#the-answer-of-the-check-is-not-tested) lists what does not count.
 
 ## The condition holds for both answers
 

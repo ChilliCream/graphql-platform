@@ -129,9 +129,9 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-## Test the answer on its own
+## Combine the answer with another test
 
-`allowed && project.Name != Name` expresses both requirements for a rename: you have access and the name would change. The logic is correct, but Foam follows only `allowed` or `!allowed` as the entire test before `?`. Combining the tests gives you [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested) at `Rename`. Even `allowed == true` or a `switch` on the answer won't work.
+`allowed && project.Name != Name` expresses both requirements for a rename: you have access and the name would change. The first branch runs only if both are `true`, so `Rename` can rely on `Writable` there:
 
 <SyntaxTabs>
 <Linq>
@@ -140,7 +140,7 @@ GetProjectById(Id)
 from project in GetProjectById(Id)
 from allowed in HasWriteAccess(project)
 from result in (IStep<Project>)(allowed && project.Name != Name
-    ? Rename(project, Name) // FOAM401
+    ? Rename(project, Name)
     : Ok(project))
 select result
 ```
@@ -152,6 +152,36 @@ select result
 GetProjectById(Id)
     .Then(project => HasWriteAccess(project)
         .Then(IStep<Project> (allowed) => allowed && project.Name != Name
+            ? Rename(project, Name)
+            : Ok(project)))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+The order of the tests does not matter, and you can add more of them with `&&`. The second branch proves nothing about the project. It runs if you have no access, but also if you have access and the name stays the same.
+
+With `||`, one test is enough to reach the first branch. Here `IsExternal` is a `bool` input of the operation. If it is `true`, a read-only project would reach `Rename`, so Foam reports [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested):
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+from result in (IStep<Project>)(allowed || IsExternal
+    ? Rename(project, Name) // FOAM401
+    : Ok(project))
+select result
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Then(project => HasWriteAccess(project)
+        .Then(IStep<Project> (allowed) => allowed || IsExternal
             ? Rename(project, Name) // FOAM401
             : Ok(project)))
 ```
@@ -159,7 +189,9 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-Give each test its own conditional. Compare the names first, then ask for access only in the branch where the name would change:
+A comparison such as `allowed == true` or a `switch` on the answer does not count either.
+
+In the version with `&&`, `HasWriteAccess` runs for every project. If you want to ask for access only when the name would change, compare the names first and run the check in the other branch:
 
 <SyntaxTabs>
 <Linq>

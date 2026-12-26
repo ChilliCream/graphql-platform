@@ -123,6 +123,21 @@ public sealed class AnswerProofTests
         }
         """;
 
+    private const string Inverted = """
+
+        public readonly struct Inverted(bool value)
+        {
+            private readonly bool _value = value;
+
+            public static implicit operator Inverted(bool value) => new(value);
+            public static bool operator true(Inverted value) => !value._value;
+            public static bool operator false(Inverted value) => value._value;
+            public static bool operator !(Inverted value) => value._value;
+            public static Inverted operator &(Inverted left, Inverted right) => new(left._value && right._value);
+            public static Inverted operator |(Inverted left, Inverted right) => new(left._value || right._value);
+        }
+        """;
+
     private const string Check = "HasPermission<Readable>(\"u\", i)";
     private const string CheckOther = "HasPermission<Readable>(\"u\", Other)";
     private const string CheckWritable = "HasPermission<Writable>(\"u\", i)";
@@ -174,6 +189,91 @@ public sealed class AnswerProofTests
     [InlineData("Load(Id).Then(i => ForEach(new[] { i }, x => HasPermission<Readable>(\"u\", x)"
         + ".Then(a => a ? (IStep<string>)Read(x) : Refuse(1))).Then(all => Ok(all[0])))")]
     public Task Run_Should_FollowTheAnswer_When_TheTestCoversTheRead(string plan) => AssertFollowsAnswer(plan);
+
+    [Theory]
+    // The true branch of '&&' runs when every operand is true. 'Strict' is false when the plan runs.
+    [InlineData(Check, "a && !Strict ? " + ReadElseRefuse)]
+    [InlineData(Check, "!Strict && a ? " + ReadElseRefuse)]
+    [InlineData(Check, "a && !Strict && Id < 9 ? " + ReadElseRefuse)]
+    [InlineData(Check, "!Strict && (Id < 9 && a) ? " + ReadElseRefuse)]
+    [InlineData(Check, "((a) && (!Strict)) ? " + ReadElseRefuse)]
+    [InlineData(Check, "(Strict || Id < 9) && a ? " + ReadElseRefuse)]
+    [InlineData(Check, "a && (Strict ? false : true) ? " + ReadElseRefuse)]
+    [InlineData(Check, "a && !Strict ? (Id < 9 ? (IStep<string>)Read(i) : Refuse(2)) : Refuse(1)")]
+    [InlineData("TryRead(i)", "a && !Strict ? " + ReadElseRefuse)]
+    // The type of the operand is known only after linking when the steps are in the same project.
+    [InlineData(Check, "a && i.Id == 1 ? " + ReadElseRefuse)]
+    [InlineData(Check, "i.Id.Equals(1) && a ? " + ReadElseRefuse)]
+    [InlineData(Check, "a && i is { Id: > 0 } c ? " + ReadElseRefuse)]
+    [InlineData(Check, "a && i is { Id: > 0 } c && c.Id == 1 ? (IStep<string>)Read(c) : Refuse(1)")]
+    // The variable is another name of the answer.
+    [InlineData(Check, "a is var b && b ? " + ReadElseRefuse)]
+    // A negated condition swaps the outcomes.
+    [InlineData(Check, "!!a ? " + ReadElseRefuse)]
+    [InlineData(Check, "!(!a) ? " + ReadElseRefuse)]
+    [InlineData(Check, "!(!a || Strict) ? " + ReadElseRefuse)]
+    [InlineData(Check, "!(a && !Strict) ? " + RefuseElseRead)]
+    [InlineData(Check, "!a || Strict ? " + RefuseElseRead)]
+    // The false branch of '||' runs when every operand is false.
+    [InlineData("IsHidden(i)", "a || Strict ? " + RefuseElseRead)]
+    [InlineData("IsHidden(i)", "Strict || a ? " + RefuseElseRead)]
+    [InlineData("IsHidden(i)", "a || Strict || Id > 9 ? " + RefuseElseRead)]
+    [InlineData("IsHidden(i)", "a || i.Id != 1 ? " + RefuseElseRead)]
+    [InlineData("IsHidden(i)", "!a && !Strict ? " + ReadElseRefuse)]
+    [InlineData("IsHidden(i)", "!(a || Strict) ? " + ReadElseRefuse)]
+    public Task Run_Should_FollowTheAnswer_When_TheAnswerIsAnOperand(string answer, string result)
+        => AssertFollowsAnswer(Query(answer, result));
+
+    [Theory]
+    [InlineData("from i in Load(Id) from a in " + Check + " where a && !Strict ? Ok() : Error(new NotFound(1)) "
+        + "from r in Read(i) select r")]
+    [InlineData("from i in Load(Id) from a in " + Check + " where a && i.Id == 1 ? Ok() : Error(new NotFound(1)) "
+        + "from r in Read(i) select r")]
+    [InlineData("from i in Load(Id) from a in IsHidden(i) where a || Strict ? Error(new NotFound(1)) : Ok() "
+        + "from r in Read(i) select r")]
+    [InlineData("Load(Id).Do(i => " + Check + ".Then(a => a && !Strict ? Ok() : Error(new NotFound(1))))"
+        + ".Then(i => Read(i))")]
+    [InlineData("from i in Load(Id) from a in " + Check + " let b = a from r in b && !Strict ? " + ReadElseRefuse
+        + " select r")]
+    [InlineData("from i in Load(Id) from a in " + Check + " from f in Flip(Strict) from r in a && f ? "
+        + ReadElseRefuse + " select r")]
+    [InlineData("Load(Id).Then(i => ForEach(new[] { i }, x => HasPermission<Readable>(\"u\", x)"
+        + ".Then(a => a && x.Id == 1 ? (IStep<string>)Read(x) : Refuse(1))).Then(all => Ok(all[0])))")]
+    [InlineData("from i in Load(Id) from a in " + Check + " let isFirst = i.Id == 1 from r in a && isFirst ? "
+        + ReadElseRefuse + " select r")]
+    [InlineData("Load(Id).Then(i => WhenAll(" + Check + ", Flip(Strict)).Then((a, f) => a && f ? " + ReadElseRefuse
+        + "))")]
+    [InlineData("from i in Load(Id) from a in " + Check + " from n in Ok((bool?)Strict) from r in a && n == false ? "
+        + ReadElseRefuse + " select r")]
+    [InlineData("from i in Load(Id) from a in IsHidden(i) from r in a || Strict ? (IStep<string>)Refuse(1) "
+        + ": (Id > 9 ? (IStep<string>)Refuse(2) : Read(i)) select r")]
+    [InlineData("Load(Id).Then(i => " + Check + ".Then(a => a && i.Id == 1 "
+        + "? (Id > 9 ? (IStep<string>)App.Steps.Run(Id - 1, Strict, Other, Items) : Read(i)) : Refuse(1)))")]
+    // Both answers hold in the true branch, and in the false branch of '||'.
+    [InlineData("from i in Load(Id) from a in " + Check + " from b in " + CheckOther + " from r in a && b ? "
+        + "Read(Other).Then(_ => Read(i)) : Refuse(1) select r")]
+    [InlineData("from i in Load(Id) from a in IsHidden(i) from b in " + CheckOther + " from r in a || !b ? "
+        + "Refuse(1) : Read(Other).Then(_ => Read(i)) select r")]
+    [InlineData("from i in Load(Id) from a in " + Check + " from w in HasPermission<Writable>(\"admin\", i) "
+        + "from r in a && w ? Write(i).Then(_ => Read(i)) : Refuse(1) select r")]
+    [InlineData("Load(Id).Then(i => WhenAll(HasPermission<Readable>(\"admin\", i), "
+        + "HasPermission<Writable>(\"admin\", i)).Then((a, w) => w && a ? Write(i).Then(_ => Read(i)) : Refuse(1)))")]
+    [InlineData("from i in Load(Id) from a in " + Check + " from w in HasPermission<Writable>(\"admin\", i) "
+        + "from r in (w || Strict) && a ? " + ReadElseRefuse + " select r")]
+    public Task Run_Should_FollowTheAnswer_When_TheCombinedTestCoversTheRead(string plan) => AssertFollowsAnswer(plan);
+
+    [Theory]
+    [InlineData("a && Strict ? " + ReadElseRefuse)]
+    // The true branch never runs.
+    [InlineData("a && !a ? " + ReadElseRefuse)]
+    [InlineData("a && false ? " + ReadElseRefuse)]
+    public void Link_Should_AcceptTheRead_When_TheAnswerIsAnOperand(string result)
+        => AssertFails(Caller(Query(Check, result)), "");
+
+    [Theory]
+    [InlineData(Check + ".Then(a => a && i.Id == 1 ? Ok() : Error(new NotFound(1)))")]
+    [InlineData("from a in " + Check + " where a && i.Id == 1 ? Ok() : Error(new NotFound(1)) select default(Unit)")]
+    public void Link_Should_AcceptThePromise_When_TheAnswerIsAnOperand(string plan) => AssertFails(Promise(plan), "");
 
     [Theory]
     [InlineData(Check + ".Then(_ => Ok())")]
@@ -231,18 +331,33 @@ public sealed class AnswerProofTests
     [InlineData("AllowOnError(TryRead(i))", Test)]
     [InlineData("ValueOnError<bool>(TryRead(i), true)", Test)]
     [InlineData("InTransaction<bool>(TryRead(i).OrElse(_ => Ok(true)))", Test)]
-    // Only a direct test counts.
-    [InlineData(Check, "!!a ? " + ReadElseRefuse)]
-    [InlineData(Check, "!(!a) ? " + ReadElseRefuse)]
+    // Only the answer itself counts, alone or as an operand.
     [InlineData(Check, "a == true ? " + ReadElseRefuse)]
     [InlineData(Check, "a == false ? " + ReadElseRefuse)]
     [InlineData(Check, "a != false ? " + ReadElseRefuse)]
     [InlineData(Check, "a is true ? " + ReadElseRefuse)]
     [InlineData(Check, "a is true or false ? " + ReadElseRefuse)]
-    [InlineData(Check, "a is var b && b ? " + ReadElseRefuse)]
-    [InlineData(Check, "a && Strict ? " + ReadElseRefuse)]
-    [InlineData(Check, "a || Strict ? " + ReadElseRefuse)]
+    [InlineData(Check, "1 switch { _ when a && Strict => (IStep<string>)Read(i), _ => Refuse(1) }")]
+    [InlineData(Check, "a == true && Strict ? " + ReadElseRefuse)]
+    [InlineData(Check, "a is true && Strict ? " + ReadElseRefuse)]
+    [InlineData(Check, "(a ? true : true) && Strict ? " + ReadElseRefuse)]
     [InlineData(Check, "a & Strict ? " + ReadElseRefuse)]
+    [InlineData(Check, "a | Strict ? " + ReadElseRefuse)]
+    [InlineData(Check, "a ^ Strict ? " + ReadElseRefuse)]
+    [InlineData("IsHidden(i)", "a | Strict ? " + RefuseElseRead)]
+    // Another operand can decide the branch.
+    [InlineData(Check, "a || Strict ? " + ReadElseRefuse)]
+    [InlineData(Check, "a && Strict ? " + RefuseElseRead)]
+    [InlineData(Check, "!(a && Strict) ? " + ReadElseRefuse)]
+    [InlineData(Check, "!(!a && Strict) ? " + ReadElseRefuse)]
+    [InlineData(Check, "(a || Strict) && Strict ? " + ReadElseRefuse)]
+    [InlineData(Check, "a && Strict || Strict ? " + ReadElseRefuse)]
+    [InlineData(Check, "Strict || Strict && a ? " + ReadElseRefuse)]
+    [InlineData("IsHidden(i)", "a || Strict ? " + ReadElseRefuse)]
+    [InlineData("IsHidden(i)", "a && Strict ? " + RefuseElseRead)]
+    // The branch runs for the answer that proves nothing.
+    [InlineData(Check, "!(a || Strict) ? " + ReadElseRefuse)]
+    [InlineData(Check, "!a && Strict ? " + ReadElseRefuse)]
     [InlineData(Check, "(a ? true : true) ? " + ReadElseRefuse)]
     [InlineData(Check, "Strict ? " + ReadElseRefuse)]
     [InlineData(Check, "a switch { true => (IStep<string>)Read(i), false => Refuse(1) }")]
@@ -250,6 +365,7 @@ public sealed class AnswerProofTests
     // The answer is for another value.
     [InlineData(CheckOther, Test)]
     [InlineData(Check, "a ? (IStep<string>)Read(Other) : Refuse(1)")]
+    [InlineData(Check, "a && Strict ? (IStep<string>)Read(Other) : Refuse(1)")]
     // A composition returns the answer.
     [InlineData("Ask(\"u\", i)", Test)]
     [InlineData("AskAgain(2, i)", Test)]
@@ -262,6 +378,10 @@ public sealed class AnswerProofTests
         + "select r")]
     [InlineData("from i in Load(Id) where " + Check + ".Then(a => " + Pass + ").OrElse(_ => Ok()) from r in Read(i) "
         + "select r")]
+    [InlineData("from i in Load(Id) from a in " + Check + " where a && Strict ? Ok() : Ok() from r in Read(i) "
+        + "select r")]
+    [InlineData("from i in Load(Id) from a in " + Check + " where a || Strict ? Ok() : Error(new NotFound(1)) "
+        + "from r in Read(i) select r")]
     // The answer was computed or replaced.
     [InlineData("from i in Load(Id) from a in " + Check + " let b = !a from r in b ? " + ReadElseRefuse + " select r")]
     [InlineData("from i in Load(Id) from t in " + Check
@@ -273,6 +393,10 @@ public sealed class AnswerProofTests
         + ReadElseRefuse + " select r")]
     [InlineData("from i in Load(Id) from a in " + Check + " from b in " + CheckWritable + " from r in b ? "
         + ReadElseRefuse + " select r")]
+    [InlineData("from i in Load(Id) from a in " + CheckWritable + " from b in " + CheckOther + " from r in a && b ? "
+        + ReadElseRefuse + " select r")]
+    [InlineData("from i in Load(Id) from a in " + Check + " from w in " + CheckWritable
+        + " from r in (w || Strict) && a ? (IStep<string>)Write(i) : Refuse(1) select r")]
     [InlineData("Load(Id).Then(i => WhenAll(" + CheckWritable + ", " + Check + ").Then((a, b) => " + Test + "))")]
     [InlineData("Load(Id).Then(i => WhenAll(" + CheckOther + ", " + Check + ").Then((a, b) => " + Test + "))")]
     [InlineData("from i in Load(Id) from a in " + Check + " let copy = i with { Id = 2 } "
@@ -289,6 +413,7 @@ public sealed class AnswerProofTests
     [InlineData("from i in Load(Id) where " + Check + ".Then(a => " + Pass
         + ").When(Strict) from r in Read(i) select r")]
     [InlineData("from i in Load(Id) from a in " + Check + " where Log(1).When(a) from r in Read(i) select r")]
+    [InlineData("from i in Load(Id) from a in " + Check + " where Log(1).When(a && Strict) from r in Read(i) select r")]
     [InlineData("from i in Load(Id) where " + Check + ".Map(_ => default(Unit)) from r in Read(i) select r")]
     public void Link_Should_RequireTheCheck_When_TheTestDoesNotCoverTheRead(string plan)
         => AssertFails(Caller(plan), "FOAM401");
@@ -403,20 +528,84 @@ public sealed class AnswerProofTests
     [InlineData(Check + ".Map(x => (Inverted)x)", "!a ? " + ReadElseRefuse)]
     [InlineData(Check + ".Map(x => (Inverted)x)", "!a ? " + RefuseElseRead)]
     public void Link_Should_RequireTheCheck_When_AConversionReplacesTheAnswer(string answer, string result)
+        => AssertFails(Caller(Query(answer, result)) + Inverted, "FOAM401");
+
+    [Theory]
+    // C# converts the answer to the type of the other operand and calls the operators of that type.
+    [InlineData("a && new Inverted(Strict) ? " + ReadElseRefuse)]
+    [InlineData("new Inverted(Strict) && a ? " + ReadElseRefuse)]
+    [InlineData("a || new Inverted(Strict) ? " + RefuseElseRead)]
+    [InlineData("(a && new Inverted(Strict)) && Strict ? " + ReadElseRefuse)]
+    // This operand converts to a bool. Foam does not follow the conversion.
+    [InlineData("a && new Truthy() ? " + ReadElseRefuse)]
+    [InlineData("Ok(new Truthy()).Then(v => a && v ? " + ReadElseRefuse + ")")]
+    // The type comes from a step.
+    [InlineData("Ok(new Inverted(Strict)).Then(v => a && v ? " + ReadElseRefuse + ")")]
+    [InlineData("App.Steps.Invert(Strict).Then(v => a && v ? " + ReadElseRefuse + ")")]
+    [InlineData("App.Steps.Box(Strict).Then(v => a && v.Value ? " + ReadElseRefuse + ")")]
+    [InlineData("App.Steps.Box(Strict).Then(v => a && v == 1 ? " + ReadElseRefuse + ")")]
+    [InlineData("App.Steps.Box(Strict).Then(v => v.Value switch { var x => a && x ? " + ReadElseRefuse + " })")]
+    // The condition also declares a pattern variable.
+    [InlineData("App.Steps.Box(Strict).Then(v => a && v.Value && i is { } c ? " + ReadElseRefuse + ")")]
+    public void Link_Should_RequireTheCheck_When_AnOperandTakesOverTheOperator(string body)
         => AssertFails(
-            Caller(Query(answer, result)) + """
+            Caller($"Load(Id).Then(i => {Check}.Then(a => {body}))") + Inverted + """
 
-            public readonly struct Inverted(bool value)
+            public sealed class Boxed(Inverted value)
             {
-                private readonly bool _value = value;
+                public Inverted Value { get; } = value;
 
-                public static implicit operator Inverted(bool value) => new(value);
-                public static bool operator true(Inverted value) => !value._value;
-                public static bool operator false(Inverted value) => value._value;
-                public static bool operator !(Inverted value) => value._value;
+                public static Inverted operator ==(Boxed value, int other) => value.Value;
+                public static Inverted operator !=(Boxed value, int other) => value.Value;
+                public override bool Equals(object? other) => ReferenceEquals(this, other);
+                public override int GetHashCode() => 0;
             }
+            [Step] public readonly partial record struct Invert(bool Value)
+            {
+                private Inverted Execute() => new(Value);
+            }
+            [Step] public readonly partial record struct Box(bool Value)
+            {
+                private Boxed Execute() => new(new(Value));
+            }
+            public readonly struct Truthy { public static implicit operator bool(Truthy value) => true; }
             """,
             "FOAM401");
+
+    [Theory]
+    [InlineData("a && (dynamic)Strict ? " + ReadElseRefuse)]
+    [InlineData("App.Steps.Guess(Strict).Then(v => a && v.Value ? " + ReadElseRefuse + ")")]
+    public void Link_Should_RequireTheCheck_When_AnOperandIsDynamic(string body)
+    {
+        const string steps = """
+
+            public sealed record Guessed(dynamic Value);
+            [Step] public readonly partial record struct Guess(bool Value)
+            {
+                private Guessed Execute() => new(Value);
+            }
+
+            """;
+        foreach (var fromReference in new[] { false, true })
+        {
+            // arrange
+            var test = CreateTest(
+                Caller($"Load(Id).Then(i => {Check}.Then(a => {body}))") + steps + Control,
+                EmitChecks(fromReference));
+            test.AddReference(
+                MetadataReference.CreateFromFile(
+                    typeof(System.Runtime.CompilerServices.DynamicAttribute).Assembly.Location));
+            test.AddReference(
+                MetadataReference.CreateFromFile(typeof(Microsoft.CSharp.RuntimeBinder.Binder).Assembly.Location));
+
+            // act
+            var result = test.Run();
+
+            // assert
+            Assert.Equal("FOAM401", Ids(result));
+            Assert.Empty(CSharpErrors(result));
+        }
+    }
 
     [Theory]
     [InlineData("Log(a = true).Then(_ => " + Test + ")")]
@@ -424,6 +613,15 @@ public sealed class AnswerProofTests
     [InlineData("a ? Log(i = new Item(2)).Then(_ => Read(i)) : Refuse(1)")]
     [InlineData("Log(Writes.Set(ref a, true)).Then(_ => " + Test + ")")]
     [InlineData("Log(Writes.Set(ref i, new Item(2))).Then(_ => " + Test + ")")]
+    [InlineData("Log(a = true).Then(_ => a && Strict ? " + ReadElseRefuse + ")")]
+    // The condition itself writes the answer or the value.
+    [InlineData("a && (a = Strict) ? " + ReadElseRefuse)]
+    [InlineData("(a = Strict) || a ? " + ReadElseRefuse)]
+    [InlineData("a && (i = new Item(2)).Id == 2 ? " + ReadElseRefuse)]
+    [InlineData("a && Writes.Set(ref a, true) == 0 ? " + ReadElseRefuse)]
+    [InlineData("a && Writes.Set(ref i, new Item(2)) == 0 ? " + ReadElseRefuse)]
+    [InlineData("a && Writes.Reset(out i, new Item(2)) ? " + ReadElseRefuse)]
+    [InlineData("a && Writes.Run(() => i = new Item(2)) ? " + ReadElseRefuse)]
     public void Link_Should_RequireTheCheck_When_TheAnswerOrTheValueIsWritten(string body)
         => AssertFails(
             Caller($"Load(Id).Then(i => {Check}.Then(a => {body}))") + """
@@ -431,6 +629,8 @@ public sealed class AnswerProofTests
             public static class Writes
             {
                 public static int Set<T>(ref T variable, T value) { variable = value; return 0; }
+                public static bool Reset<T>(out T variable, T value) { variable = value; return true; }
+                public static bool Run(System.Action action) { action(); return true; }
             }
             """,
             "FOAM201, FOAM401");
@@ -440,6 +640,8 @@ public sealed class AnswerProofTests
     [InlineData(Check + ".Then(a => a ? Error(new NotFound(1)) : Ok())", Check, "true")]
     [InlineData(Check + ".Map(_ => true).Then(a => " + Pass + ")", Check, "true")]
     [InlineData("IsHidden(i).Then(_ => Ok())", "IsHidden(i)", "false")]
+    [InlineData("from a in " + Check + " where a || i.Id == 1 ? Ok() : Error(new NotFound(1)) select default(Unit)",
+        Check, "true")]
     public void Link_Should_NameTheAnswer_When_ThePromiseDoesNotTestIt(string plan, string call, string answer)
     {
         foreach (var issue in RunAll(Promise(plan)))
@@ -848,7 +1050,8 @@ public sealed class AnswerProofTests
         """;
 
     private static string AnswerAdvice(string call, string answer)
-        => $"'{call}' proves 'Readable' only when its answer is '{answer}'. Test the answer directly in a conditional.";
+        => $"'{call}' proves 'Readable' only when its answer is '{answer}'. "
+            + $"Test the answer in a conditional, alone or as an operand of '{(answer == "true" ? "&&" : "||")}'.";
 
     // The one error of the source, with the steps in the same project and in a referenced one.
     private static IEnumerable<Diagnostic> RunAll(string source)

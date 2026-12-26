@@ -145,7 +145,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-To fix [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested), [branch on the answer](./branches-and-loops.md#branch-on-the-answer-of-a-check) with `allowed` or `!allowed`. The method `When` doesn't count as that test.
+To fix [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested), [branch on the answer](./branches-and-loops.md#branch-on-the-answer-of-a-check) with `allowed`, `!allowed` or `allowed && ...`. The method `When` doesn't count as that test.
 
 You can give the answer another name with `let`, change an error with `MapError` or wrap the check in a transaction. In each case, you're still testing the answer the check gave.
 
