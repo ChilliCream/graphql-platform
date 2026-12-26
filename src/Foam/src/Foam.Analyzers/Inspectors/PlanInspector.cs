@@ -217,10 +217,7 @@ internal sealed partial class PlanInspector(
         read ??= Read;
         var condition = SymbolExtensions.Unwrap(conditional.Condition);
         var syntax = new PlanSyntaxInfo { Form = PlanForm.Conditional };
-        var operands = OperandInspector.ReadConditional(conditional, _methodStart) with
-        {
-            Constant = Model.GetConstantValue(conditional.Condition, CancellationToken).Value as bool?
-        };
+        var operands = OperandInspector.ReadConditional(conditional, _methodStart);
         var (tests, unresolvedOperands) = ReadTests(condition);
         if (!condition
                 .DescendantNodesAndSelf(static node => node is not AnonymousFunctionExpressionSyntax)

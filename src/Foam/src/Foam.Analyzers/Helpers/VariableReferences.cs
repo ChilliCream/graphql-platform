@@ -55,11 +55,17 @@ internal static class VariableReferences
         // Without the variable, a copy must not give the name another meaning. A read of the value cannot do
         // without it. nameof and code that never runs give no value, so they do not need it. A type name can
         // do without it too, unless a member would take the name over.
+        var isNameOf = IsNameOfOperand(model, identifier, cancellationToken);
         var isRequired =
-            !IsNameOfOperand(model, identifier, cancellationToken)
+            !isNameOf
             && !IsExcluded(model, identifier, cancellationToken)
             && (!namesType || NamesMember(model, identifier));
-        return new(location.SourceSpan.Start, isRequired, namesType);
+        return new(location.SourceSpan.Start, isRequired, namesType)
+        {
+            // The name still has to compile. nameof also takes the name of a type.
+            NeedsDeclaration =
+                !isRequired && !namesType && !NamesMember(model, identifier, countsTypes: isNameOf)
+        };
     }
 
     // The operator is the name that no method of that name takes over. The name of a method has a symbol or
@@ -119,11 +125,11 @@ internal static class VariableReferences
     }
 
     // What the name means outside the method, where no variable hides it.
-    private static bool NamesMember(SemanticModel model, IdentifierNameSyntax identifier)
+    private static bool NamesMember(SemanticModel model, IdentifierNameSyntax identifier, bool countsTypes = false)
         => identifier.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } method
         && model
             .LookupSymbols(method.SpanStart, name: identifier.Identifier.ValueText)
-            .Any(static symbol => symbol is not (INamedTypeSymbol or INamespaceSymbol));
+            .Any(symbol => countsTypes || symbol is not (INamedTypeSymbol or INamespaceSymbol));
 
     /// <summary>
     /// Whether the identifier can be a read of a variable. A member named by a pattern or by an object
@@ -184,4 +190,10 @@ internal sealed class MethodNames
 /// Where a variable is declared, whether a copy of the identifier that depends on it must receive it, and whether
 /// the identifier means the type that has the name of the variable.
 /// </summary>
-internal readonly record struct VariableReference(int Declaration, bool IsRequired, bool NamesType);
+internal readonly record struct VariableReference(int Declaration, bool IsRequired, bool NamesType)
+{
+    /// <summary>
+    /// The name means nothing where the variable is not in scope, and the copy does not need its value.
+    /// </summary>
+    public bool NeedsDeclaration { get; init; }
+}

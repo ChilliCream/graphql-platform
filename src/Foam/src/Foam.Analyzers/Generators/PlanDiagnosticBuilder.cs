@@ -58,11 +58,13 @@ internal static class PlanDiagnosticBuilder
                     $"'{owner}' composes the result of helper '{(node is InvocationExpressionSyntax call ? call.Expression : expression)}'.")
                 .Guide("Compose the helper's steps directly at this call site.")
                 .Avoid("Do not replace the helper with another method that returns a step."),
-            "dynamically built step" => FoamDiagnosticBuilder
+            ComputedPlanTypes.DynamicStepRejection => FoamDiagnosticBuilder
                 .Create(Errors.DynamicallyBuiltStep, location)
                 .What($"'{owner}' builds steps dynamically in '{expression}'.")
+                .Found($"'{expression}' determines the work at runtime.")
                 .Guide(
-                    "Run the data-dependent work inside a leaf returning a 'Result<T>'. Compose that leaf at this site.")
+                    $"Run the data-dependent work inside a leaf returning 'Result<{rejection.Detail ?? "T"}>'. "
+                        + "Compose that leaf at this site.")
                 .Avoid("Do not move dynamic plan construction into an 'IStep<T>' helper."),
             "method syntax or directives" when directive is DirectiveTriviaSyntax => FoamDiagnosticBuilder
                 .Create(Errors.DirectiveInsideComposition, location)
@@ -103,7 +105,7 @@ internal static class PlanDiagnosticBuilder
                     rejection.Detail == "void"
                         ? "Make this call in a step whose 'Execute' returns 'void', and compose that step."
                         : "Pass a value whose type can be a type argument, for example an array instead of a span."),
-            PlanLowering.RefStructRejection => FoamDiagnosticBuilder
+            ComputedPlanTypes.RefStructRejection => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
                 .What($"'{owner}' cannot compose the branch that reads '{expression}'.")
                 .Found($"'{expression}' has the type '{rejection.Detail}', and a branch cannot take a ref struct.")

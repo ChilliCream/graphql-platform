@@ -40,13 +40,7 @@ internal sealed record PlanNodeSourceInfo(
 
     // The identifiers that depend on a variable declared in the method, and where that variable is declared.
     // A copy takes its parameters from this list, so it never reads a member or another variable.
-    public EquatableArray<(
-        TextSpan Identifier,
-        string Name,
-        int Declaration,
-        bool IsRequired,
-        bool NamesType)> References
-    { get; init; }
+    public EquatableArray<VariableReadInfo> References { get; init; }
 
     public int Line => Position.Line;
 
@@ -262,12 +256,7 @@ internal sealed record PlanNodeSourceInfo(
         }
     }
 
-    private static IEnumerable<(
-        TextSpan Identifier,
-        string Name,
-        int Declaration,
-        bool IsRequired,
-        bool NamesType)> ReadReferences(
+    private static IEnumerable<VariableReadInfo> ReadReferences(
         MethodDeclarationSyntax method,
         SemanticModel model,
         CancellationToken cancellationToken)
@@ -284,12 +273,15 @@ internal sealed record PlanNodeSourceInfo(
                 && VariableReferences.Find(model, identifier, cancellationToken) is { } reference
                 && method.Span.Contains(reference.Declaration))
             {
-                yield return (
+                yield return new(
                     Relative(identifier.Span, method.SpanStart),
                     identifier.Identifier.ValueText,
-                    reference.Declaration - method.SpanStart,
-                    reference.IsRequired,
-                    reference.NamesType);
+                    reference.Declaration - method.SpanStart)
+                {
+                    IsRequired = reference.IsRequired,
+                    NamesType = reference.NamesType,
+                    NeedsDeclaration = reference.NeedsDeclaration
+                };
             }
         }
     }

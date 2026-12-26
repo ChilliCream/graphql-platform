@@ -104,6 +104,8 @@ public partial record Read
 }
 ```
 
+A variable that a condition declares has the same limit when a branch reads it. `new { Value = 1 } is var row ? A(row.Value) : A(0)` gets FOAM222 at `row`. A variable that only the condition itself reads can have an anonymous type.
+
 # Dynamic value
 
 ```csharp

@@ -232,7 +232,9 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         {
             Captures = new(types.Where(static item => item.UnwritableSpan is not null)),
             DynamicVariables = _computed.DynamicVariables,
-            RefStructVariables = _computed.RefStructVariables,
+            RejectedVariables = _computed.RejectedVariables,
+            UnreachedCode = _computed.UnreachedCode,
+            UnassignedVariables = _computed.UnassignedVariables,
             ExternAliases = aliases is null ? default : new(aliases),
             Rejection = FindRejection(root, computedTypes, calls)
         };

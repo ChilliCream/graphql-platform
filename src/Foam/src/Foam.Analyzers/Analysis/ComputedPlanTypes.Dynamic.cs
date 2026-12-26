@@ -11,6 +11,8 @@ namespace Foam.Analyzers.Analysis;
 // argument at run time. A copy therefore declares its variables with the static types of the authored code.
 internal partial class ComputedPlanTypes
 {
+    public const string DynamicStepRejection = "dynamically built step";
+
     private readonly SortedDictionary<int, DynamicVariableInfo> _dynamicVariables = [];
     private HashSet<TextSpan>? _dynamicConditions;
 
@@ -67,6 +69,51 @@ internal partial class ComputedPlanTypes
         }
         return variable.ParameterType ?? planned;
     }
+
+    // C# binds a call with a dynamic argument at run time. A loop without type arguments then takes the overload for
+    // checks and fails on the step. The factory of a step of the project does not exist yet, so C# has no type for its
+    // call here, while the plan knows the calls and the types of their arguments.
+    private bool RejectDynamicBody(PlanOperationInfo loop, InvocationExpressionSyntax call)
+    {
+        if (FindGenericName(call.Expression) is not null
+            || loop.FlowChildren[0].Site is not { } site
+            || FindSite(site) is not ExpressionSyntax body
+            || !IsDynamicStep(body))
+        {
+            return false;
+        }
+
+        var step = model.GetDeclaredSymbol(method, cancellationToken)?.ReturnType;
+        AddTypeRejection(
+            loop,
+            SymbolExtensions.Unwrap(body),
+            DynamicStepRejection,
+            step is INamedTypeSymbol { TypeArguments: { Length: 1 } results } ? results[0].TypeName() : "T");
+        return true;
+
+        bool IsDynamicStep(ExpressionSyntax expression)
+            => SymbolExtensions.Unwrap(expression) switch
+            {
+                InvocationExpressionSyntax invocation when IsStep(loop, Relative(invocation.Span)) => invocation
+                    .ArgumentList.Arguments.Any(argument =>
+                        IsDynamicStep(argument.Expression) || IsDynamicValue(argument.Expression)
+                    ),
+                InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } => IsDynamicStep(
+                    access.Expression),
+                ConditionalExpressionSyntax conditional => IsDynamicStep(conditional.WhenTrue)
+                    || IsDynamicStep(conditional.WhenFalse),
+                SwitchExpressionSyntax match => match.Arms.Any(arm => IsDynamicStep(arm.Expression)),
+                _ => false
+            };
+
+        static bool IsStep(PlanOperationInfo node, TextSpan invocation)
+            => node.Call is not null && node.Site == invocation
+            || node.FlowChildren.Any(child => IsStep(child, invocation));
+    }
+
+    private bool IsDynamicValue(ExpressionSyntax expression)
+        => model.GetTypeInfo(expression, cancellationToken).Type is { TypeKind: TypeKind.Dynamic }
+        || ReadSlots(expression) is { Count: > 0 } slots && InferOrDynamic(expression, slots, out _) == "dynamic";
 
     // The type of a pattern variable that is dynamic, or for which C# and flow analysis disagree about it.
     private string? ReadDynamicPatternType(SingleVariableDesignationSyntax variable, ITypeSymbol declared)

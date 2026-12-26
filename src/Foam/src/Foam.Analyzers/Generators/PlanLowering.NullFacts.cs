@@ -23,14 +23,9 @@ internal sealed partial class PlanLowering
             ConvertsToBool = conditional.IsDynamic || conditional.UsesTrueOperator,
             Variables = [.. conditional.Variables],
             Uses = [.. conditional.Uses],
-            Holds = true,
-            NeverRuns = conditional.Constant == false
+            Holds = true
         };
-        _branches[condition.Start] =
-        [
-            whenTrue,
-            whenTrue with { Branch = conditional.WhenFalse, Holds = false, NeverRuns = conditional.Constant == true }
-        ];
+        _branches[condition.Start] = [whenTrue, whenTrue with { Branch = conditional.WhenFalse, Holds = false }];
     }
 
     // An arm runs when its test holds and those of the arms before it do not.
@@ -80,7 +75,9 @@ internal sealed partial class PlanLowering
     // copied text stays as authored. Rewriting it would change what CallerArgumentExpression reads.
     private string? NullFacts(OperandInfo copy, IReadOnlyList<Slot> parameters)
     {
-        if (!copy.ContainsIdentifiers || EnclosingBranches(copy.Span) is not { } branches)
+        var branches = EnclosingBranches(copy.Span);
+        var neverRuns = semantics.UnreachedCode.Any(code => code.Contains(copy.Span));
+        if (!copy.ContainsIdentifiers || branches.Count == 0 && !neverRuns)
         {
             return null;
         }
@@ -101,7 +98,8 @@ internal sealed partial class PlanLowering
             parameters,
             declared,
             FindSharedLocals(copy),
-            unreceived);
+            unreceived,
+            neverRuns);
     }
 
     // The locals of the copy that are in scope where the statement stands. An authored block nests below the statement,
@@ -131,15 +129,12 @@ internal sealed partial class PlanLowering
         ];
 
     // The inner condition may depend on the outer one, so the outer branch comes first.
-    private List<EnclosingBranch>? EnclosingBranches(TextSpan copy)
-    {
-        var branches = _branches
+    private List<EnclosingBranch> EnclosingBranches(TextSpan copy)
+        => _branches
             .Values.SelectMany(static branches => branches)
             .Where(branch => branch.Branch.Contains(copy))
             .OrderByDescending(static branch => branch.Branch.Length)
             .ToList();
-        return branches.Count == 0 ? null : branches;
-    }
 
     private string? NullFacts(
         IReadOnlyList<EnclosingBranch> branches,
@@ -147,7 +142,8 @@ internal sealed partial class PlanLowering
         IReadOnlyList<Slot> parameters,
         IEnumerable<string> declared,
         IEnumerable<string> shared,
-        IEnumerable<string> unreceived)
+        IEnumerable<string> unreceived,
+        bool neverRuns)
     {
         var taken = new HashSet<string>(
             parameters.Select(static parameter => parameter.Name.TrimStart('@')),
@@ -184,7 +180,6 @@ internal sealed partial class PlanLowering
                 facts.Add(fact);
             }
         }
-        var neverRuns = branches.Any(static item => item.NeverRuns);
         if (facts.Count == 0 && !neverRuns)
         {
             return null;
@@ -273,7 +268,12 @@ internal sealed partial class PlanLowering
             var name = use.Name;
             var slot = reads.LastOrDefault(read => read.Name.TrimStart('@') == name);
             var parameter = parameters.LastOrDefault(item => item.Name.TrimStart('@') == name);
-            if ((use.Flags & ConditionUseFlags.TypeName) != 0)
+            var reference = source
+                .References.Where(item => item.Identifier == use.Span)
+                .Select(static item => (VariableReadInfo?)item)
+                .FirstOrDefault();
+            // A pattern can still name a variable in a nameof.
+            if ((use.Flags & ConditionUseFlags.TypeName) != 0 && reference is not { NamesType: false })
             {
                 typeNames.Add(name);
                 // Beside an authored variable of its name, the type keeps its meaning wherever that variable is read.
@@ -296,10 +296,7 @@ internal sealed partial class PlanLowering
             }
 
             // Outside the scope of a variable, its name means a member, which keeps its name.
-            var declaration = source
-                .References.Where(reference => reference.Identifier == use.Span)
-                .Select(static reference => (int?)reference.Declaration)
-                .FirstOrDefault();
+            var declaration = reference?.Declaration;
             if (declaration is null || !names.TryGetValue(declaration.Value, out var local))
             {
                 // The branch reads the same value under this name, or the name is no variable of the scope
@@ -454,8 +451,6 @@ internal sealed partial class PlanLowering
 
         // Whether the condition holds where the branch runs.
         public bool Holds { get; init; }
-
-        public bool NeverRuns { get; init; }
 
         public bool IsTested(int position)
             => Subject?.Contains(position) == true || Tests.Any(test => test.Contains(position));

@@ -327,12 +327,14 @@ internal sealed partial class PlanLowering(
 
     // A copy takes the variables that its identifiers depend on, matched by declaration and never by name.
     // A declaration is copied too unless it lies outside the expression or in a replaced part of it. A
-    // required variable that no slot holds cannot reach the copy, where its name would mean something else.
+    // required variable that no slot holds cannot reach the copy, where its name would mean something else or
+    // nothing. Restating the condition that declares a variable gives a name without a value its meaning.
     private Slot[] Reads(TextSpan expression, IReadOnlyList<Slot> scope, IReadOnlyList<TextSpan>? replaced = null)
     {
         var declarations = new HashSet<int>();
-        foreach (var (identifier, name, declaration, isRequired, _) in source.References)
+        foreach (var reference in source.References)
         {
+            var (identifier, name, declaration) = reference;
             if (!expression.Contains(identifier.Start)
                 || expression.Contains(declaration) && !IsReplaced(declaration))
             {
@@ -343,7 +345,8 @@ internal sealed partial class PlanLowering(
             {
                 declarations.Add(declaration);
             }
-            else if (isRequired && !IsReplaced(identifier.Start))
+            else if ((reference.IsRequired || reference.NeedsDeclaration && !IsRestated(declaration))
+                && !IsReplaced(identifier.Start))
             {
                 _rejection ??= new("value outside the copy", ReadLocation(identifier)) { Detail = name };
             }
@@ -361,6 +364,10 @@ internal sealed partial class PlanLowering(
         return reads.ToArray();
 
         bool IsReplaced(int position) => replaced?.Any(span => span.Contains(position)) == true;
+
+        bool IsRestated(int declaration)
+            => EnclosingBranches(expression)
+                .Any(branch => branch.Variables.Any(variable => variable.Identifier.Start == declaration));
     }
 
     // A copy is one method, where a parameter and a local cannot have the same name. The authored code can

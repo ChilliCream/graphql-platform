@@ -266,7 +266,7 @@ public sealed partial record Composition
 }
 ```
 
-A variable that an expression reads only through `nameof` is not carried into the copy. A variable that a condition declares outside a `switch` arm still has its name in the branches, but a `nameof` of another pattern, `out` or range variable can fail to compile in the generated plan with CS0103; write the name as a string, or read the value of the variable as well.
+A variable that an expression reads only through `nameof` is not carried into the copy. A variable that a condition declares still has its name in the branches. Foam rejects a `nameof` of any other variable that is declared outside the copy, as the next section shows, unless a member or a type also has that name. Write the name as a string there.
 
 ## A copied expression reads a variable that is declared outside it
 
@@ -337,7 +337,7 @@ public sealed partial record Report(string Text)
 }
 ```
 
-A read that the program never runs, such as the branch of a constant condition or code after a `return`, does not need the variable. If the method contains a `goto`, Foam does not decide which statements are unreachable and treats such a read as one that runs.
+A read that the program never runs, such as the branch of a constant condition or code after a `return`, does not need the value of the variable. Foam still rejects it if the name means nothing in the copy. If the method contains a `goto`, Foam does not decide which statements are unreachable and treats such a read as one that runs.
 
 A variable that a condition declares reaches the branches and the rest of the composition, where each copy reads its own value of it. Foam therefore rejects these writes to it, as in the section above:
 

@@ -19,6 +19,7 @@ internal partial class ComputedPlanTypes(
 {
     public const string ChildValueRejection = "child value type";
     public const string OkValueRejection = "unsupported Ok value";
+    public const string RefStructRejection = "ref struct in a branch";
 
     // Follows the address of a wrapper that takes its child with other tuple element names than the child has.
     public const string ChildSuffix = ".child";
@@ -29,7 +30,7 @@ internal partial class ComputedPlanTypes(
 
     // The types of the pattern variables and resources, by declaration. Their copies receive them as slots.
     private readonly Dictionary<int, string> _variableTypes = [];
-    private readonly SortedDictionary<int, string> _refStructVariables = [];
+    private readonly SortedDictionary<int, (string Reason, string Type)> _rejectedVariables = [];
     private List<ComputedPlanTypeInfo>? _types;
     private (TextSpan Span, string Name)? _copiedWrite;
     private PlanOperationInfo? _root;
@@ -61,16 +62,18 @@ internal partial class ComputedPlanTypes(
     }
 
     /// <summary>
-    /// The pattern and out variables of a ref struct type, with the name of the type. Read fills them.
+    /// The pattern and out variables of a type that no value of the plan can have, with the reason and the name of the
+    /// type. Read fills them.
     /// </summary>
-    public EquatableArray<(int Declaration, string Type)> RefStructVariables
-        => new(_refStructVariables.Select(static variable => (variable.Key, variable.Value)));
+    public EquatableArray<(int Declaration, string Reason, string Type)> RejectedVariables
+        => new(_rejectedVariables.Select(static item => (item.Key, item.Value.Reason, item.Value.Type)));
 
     public EquatableArray<ComputedPlanTypeInfo> Read(PlanOperationInfo root)
     {
         _root = root;
         Visit(root, [], needsType: false);
         CheckConditionVariables(root);
+        ReadUnreachedCode();
         return _copiedWrite is { } write
                 ? new([new(root.Address, null, "expression writes slot") { RejectionSite = write }])
             : _types is null ? default : new(_types);
@@ -521,6 +524,10 @@ internal partial class ComputedPlanTypes(
         var inner = BindSlot(scope, node, item);
         var body = node.FlowChildren[0];
         var output = Visit(body, inner, writeScope: writeScope is null ? null : BindSlot(writeScope, node, item));
+        if (RejectDynamicBody(node, call))
+        {
+            return (known, false);
+        }
         if (known is not null
             && (!output.IsRebound || node.Form is PlanForm.ForEachUnit or PlanForm.ForEachArray))
         {
@@ -2092,7 +2099,7 @@ internal partial class ComputedPlanTypes(
         {
             SaveCorrection(binding, changed);
             _variableTypes[binding.LocalDeclarations[0]] = changed;
-            RecordRefStruct(binding, ReadLinkedType(changed, variable.SpanStart));
+            RecordRejection(binding, ReadLinkedType(changed, variable.SpanStart));
             return changed;
         }
 
@@ -2126,7 +2133,7 @@ internal partial class ComputedPlanTypes(
         {
             _variableTypes[binding.LocalDeclarations[0]] = type;
         }
-        RecordRefStruct(
+        RecordRejection(
             binding,
             declared is null or { TypeKind: TypeKind.Error } && type is not null
                 ? ReadLinkedType(type, variable.SpanStart)
@@ -2151,12 +2158,17 @@ internal partial class ComputedPlanTypes(
             ? inferred
             : null;
 
-    private void RecordRefStruct(PlanOperationInfo binding, ITypeSymbol? type)
+    private void RecordRejection(PlanOperationInfo binding, ITypeSymbol? type)
     {
-        if (type is { IsRefLikeType: true })
+        var reason =
+            type is null ? null
+            : type.IsRefLikeType ? RefStructRejection
+            : ContainsAnonymousType(type) ? TypeNameDiagnostic.Anonymous
+            : null;
+        if (reason is not null)
         {
-            _refStructVariables[binding.LocalDeclarations[0]] =
-                type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+            _rejectedVariables[binding.LocalDeclarations[0]] =
+                (reason, type!.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat));
         }
     }
 

@@ -4,7 +4,8 @@ namespace Foam.Analyzers.Tests;
 
 /// <summary>
 /// A loop over dynamic items is rejected with advice that works: a static item type in the lambda does not compile, and
-/// a conversion before the loop does. Items that only contain a dynamic value are accepted.
+/// a conversion before the loop does. Items that only contain a dynamic value are accepted, unless the loop passes the
+/// value to a step without a conversion.
 /// </summary>
 public sealed class DynamicItemTests
 {
@@ -18,7 +19,10 @@ public sealed class DynamicItemTests
         public sealed record Order(
             List<dynamic> Lines,
             List<(int Key, dynamic Value)> Pairs,
-            Dictionary<string, dynamic> Map);
+            Dictionary<string, dynamic> Map)
+        {
+            public dynamic[] Row => [.. Lines];
+        }
 
         [Step] public partial record GetOrder(int Id)
         {
@@ -33,6 +37,11 @@ public sealed class DynamicItemTests
         {
             private string Execute() => Value + ":" + Value.GetType().Name;
         }
+        [Step] public partial record ShowLater(object Value)
+        {
+            private async ValueTask<string> Execute() { await Task.Yield(); return "l" + Value; }
+        }
+        [Step] public partial record Label(string Name, object Value) { private string Execute() => Name + Value; }
         """;
 
     private const string Composition = """
@@ -121,7 +130,11 @@ public sealed class DynamicItemTests
                 "GetOrder(Id).Then(order => ForEach(order.Pairs, i => Num(i.Key + (int)i.Value)))",
                 "GetOrder(Id).Then(order => ForEach(order.Map, i => Num((int)i.Value)))",
                 // The plan has the item type from the value of the step.
-                "GetOrder(Id).Then(order => ForEach(order.Lines, i => Num((int)Size(i))))"
+                "GetOrder(Id).Then(order => ForEach(order.Lines, i => Num((int)Size(i))))",
+                // A step can take a dynamic value as an object, or through its constructor.
+                "GetOrder(Id).Then(order => ForEach(order.Lines, i => Show((object)i)))",
+                "GetOrder(Id).Then(order => ForEach(order.Lines, i => new Stock.Show(i)))",
+                "GetOrder(Id).Then(order => ForEach(order.Pairs, i => Show((object)i.Value)))"
             ],
             [false, true]);
 
@@ -129,6 +142,75 @@ public sealed class DynamicItemTests
     [MemberData(nameof(AcceptedLoops))]
     public Task Run_Should_GiveTheValueOfCSharp_When_TheItemsHaveAStaticType(string loop, bool isReferenced)
         => StepPlacement.AssertSameAsync<string>(Steps, Compose(loop), isReferenced, "App.Caller", 5);
+
+    // C# binds the call of a step with a dynamic argument at run time, and the loop then fails on the result.
+    public static MatrixTheoryData<(string Loop, string Body), bool> DynamicBodies
+        => new(
+            [
+                ("ForEach(order.Lines, i => Show(i))", "Show(i)"),
+                ("ForEach(order.Row, i => Show(i))", "Show(i)"),
+                ("ParallelForEach(order.Row, i => ShowLater(i))", "ShowLater(i)"),
+                ("ForEach(order.Lines, i => Label(\"a\", i))", "Label(\"a\", i)"),
+                ("ForEach(order.Lines, i => Show(Size(i)))", "Show(Size(i))"),
+                ("ForEach(order.Pairs, i => Show(i.Value))", "Show(i.Value)"),
+                ("ForEach(order.Map, i => Label(i.Key, i.Value))", "Label(i.Key, i.Value)"),
+                ("ForEach(Pairs, i => Show(i.Value))", "Show(i.Value)"),
+                (
+                    "ForEach(order.Pairs, i => i.Key > 1 ? Show(i.Value) : Show(\"b\"))",
+                    "i.Key > 1 ? Show(i.Value) : Show(\"b\")")
+            ],
+            [false, true]);
+
+    [Theory]
+    [MemberData(nameof(DynamicBodies))]
+    public void Generate_Should_RejectTheStep_When_ALoopPassesItADynamicValue(
+        (string Loop, string Body) row,
+        bool isReferenced)
+    {
+        // act
+        var (run, _) = StepPlacement.Run(
+            Steps,
+            Compose($"GetOrder(Id).Then(order => {row.Loop})"),
+            isReferenced);
+
+        // assert
+        var token = TestContext.Current.CancellationToken;
+        var error = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal("FOAM213", error.Id);
+        Assert.Equal(row.Body, ReadSite(error.Location, run));
+        Assert.Equal(
+            $"'App.Caller' builds steps dynamically in '{row.Body}'. '{row.Body}' determines the work at runtime. Run "
+                + "the data-dependent work inside a leaf returning 'Result<global::System.String>'. Compose that leaf "
+                + "at this site. Do not move dynamic plan construction into an 'IStep<T>' helper. See "
+                + "https://chillicream.com/docs/foam/diagnostics/foam213 or docs/diagnostics/foam213.md in the Foam "
+                + "package.",
+            error.GetMessage());
+        Assert.DoesNotContain(
+            run.Output.GetDiagnostics(token),
+            static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+    }
+
+    // With its type arguments written, the loop converts the result of the call to the step. Foam accepts it only for a
+    // step of the project, because it already sees a dynamic expression in the call of a referenced one.
+    [Fact]
+    public Task Run_Should_GiveTheValueOfCSharp_When_TheLoopNamesItsTypes()
+        => StepPlacement.AssertSameAsync<string>(
+            Steps,
+            Compose(
+                "GetOrder(Id).Then(order => "
+                    + "ForEach<(int Key, dynamic Value), string>(order.Pairs, i => Show(i.Value)))"),
+            isReferenced: false,
+            "App.Caller",
+            5);
+
+    // The plan reports a site by its path, without the syntax tree.
+    private static string ReadSite(Location location, RunResult run)
+    {
+        var tree =
+            location.SourceTree
+            ?? run.Input.SyntaxTrees.Single(tree => tree.FilePath == location.GetLineSpan().Path);
+        return tree.GetText(TestContext.Current.CancellationToken).ToString(location.SourceSpan);
+    }
 
     private static string Compose(string loop) => Composition.Replace("{LOOP}", loop);
 }

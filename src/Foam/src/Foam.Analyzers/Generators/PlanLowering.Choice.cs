@@ -9,8 +9,6 @@ namespace Foam.Analyzers.Generators;
 
 internal sealed partial class PlanLowering
 {
-    public const string RefStructRejection = "ref struct in a branch";
-
     private LoweredNode? WriteSwitch(
         PlanOperationInfo node,
         string type,
@@ -141,11 +139,11 @@ internal sealed partial class PlanLowering
                     {
                         continue;
                     }
-                    foreach (var variable in semantics.RefStructVariables)
+                    foreach (var variable in semantics.RejectedVariables)
                     {
                         if (variable.Declaration == declaration && binding.Site is { } site)
                         {
-                            _rejection ??= new(RefStructRejection, ReadLocation(site))
+                            _rejection ??= new(variable.Reason, ReadLocation(site))
                             {
                                 Detail = variable.Type
                             };
@@ -164,7 +162,10 @@ internal sealed partial class PlanLowering
                     bindings.Add(
                         new(CSharpIdentifier.Escape(name), type, ++index, binding.MappedLocation)
                         {
-                            Declaration = declaration
+                            Declaration = declaration,
+                            // Only code that never runs reads a variable that the branch does not assign.
+                            IsUnassigned = branch.BranchBody is { } start
+                                && semantics.UnassignedVariables.Contains((start.Start, declaration))
                         });
                 }
             }
@@ -305,7 +306,7 @@ internal sealed partial class PlanLowering
             .SelectMany(
                 (bindings, rank) =>
                     bindings.Select(binding =>
-                        rank != arm ? "default!"
+                        rank != arm || binding.IsUnassigned ? "default!"
                         : mayBeNull
                         || semantics.DynamicVariables.Any(variable => variable.Declaration == binding.Declaration)
                             ? binding.Name + "!" : binding.Name
@@ -319,5 +320,7 @@ internal sealed partial class PlanLowering
     private sealed record PatternSlot(string Name, string Type, int Index, LocationInfo? Location)
     {
         public int Declaration { get; init; }
+
+        public bool IsUnassigned { get; init; }
     }
 }

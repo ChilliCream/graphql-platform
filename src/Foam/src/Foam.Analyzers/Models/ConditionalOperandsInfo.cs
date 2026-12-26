@@ -19,9 +19,6 @@ internal sealed record ConditionalOperandsInfo(OperandInfo Condition, TextSpan W
     // Whether C# can decide the condition with `operator true`, because its type is not known to convert to bool.
     public bool UsesTrueOperator { get; init; }
 
-    // The value of a constant condition. The branch for the other value never runs.
-    public bool? Constant { get; init; }
-
     // The variables the condition declares outside its lambdas.
     public EquatableArray<ConditionVariableInfo> Variables { get; init; }
 

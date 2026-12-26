@@ -93,6 +93,76 @@ public sealed partial record PreviewTitle(string Title, bool Uppercase)
 }
 ```
 
+## A loop passes a `dynamic` value to a step
+
+C# binds a call with a `dynamic` argument at run time, so the result of `FormatSetting(item.Name, item.Value)` is `dynamic` and not a step. The error also occurs when the item itself is `dynamic`.
+
+```csharp
+using System.Collections.Generic;
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Setting(string Name, dynamic Value);
+
+[Step]
+public sealed partial record GetSettings(int ProjectId)
+{
+    private List<Setting> Execute() => [new("Limit", ProjectId), new("Title", "Board")];
+}
+
+[Step]
+public sealed partial record FormatSetting(string Name, object Value)
+{
+    private string Execute() => $"{Name}: {Value}";
+}
+
+[Step]
+public sealed partial record ListSettings(int ProjectId)
+{
+    private IStep<string> Execute()
+        => GetSettings(ProjectId)
+            .Then(settings => ForEach(settings, item => FormatSetting(item.Name, item.Value)))
+            .Map(lines => string.Join(", ", lines));
+}
+```
+
+Convert the value to the static type of the input:
+
+```csharp
+using System.Collections.Generic;
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Setting(string Name, dynamic Value);
+
+[Step]
+public sealed partial record GetSettings(int ProjectId)
+{
+    private List<Setting> Execute() => [new("Limit", ProjectId), new("Title", "Board")];
+}
+
+[Step]
+public sealed partial record FormatSetting(string Name, object Value)
+{
+    private string Execute() => $"{Name}: {Value}";
+}
+
+[Step]
+public sealed partial record ListSettings(int ProjectId)
+{
+    private IStep<string> Execute()
+        => GetSettings(ProjectId)
+            .Then(settings => ForEach(settings, item => FormatSetting(item.Name, (object)item.Value)))
+            .Map(lines => string.Join(", ", lines));
+}
+```
+
 # What not to do
 
 Do not hide the construction in a helper that returns `IStep<T>`. The helper still returns work that Foam cannot put in the plan. Casting a `dynamic` step expression to `IStep<T>` does not help either: Foam still sees the dynamic expression inside the cast.

@@ -22,9 +22,19 @@ internal sealed record PlanNodeSemanticsInfo(PlanOperationInfo Plan, LinePositio
     public EquatableArray<DynamicVariableInfo> DynamicVariables { get; init; }
 
     /// <summary>
-    /// The variables that no branch can read, because a ref struct cannot be a value of the plan.
+    /// The variables that no branch can read, because their type cannot be the type of a value of the plan.
     /// </summary>
-    public EquatableArray<(int Declaration, string Type)> RefStructVariables { get; init; }
+    public EquatableArray<(int Declaration, string Reason, string Type)> RejectedVariables { get; init; }
+
+    /// <summary>
+    /// The code that C# never reaches, relative to the method start.
+    /// </summary>
+    public EquatableArray<TextSpan> UnreachedCode { get; init; }
+
+    /// <summary>
+    /// The variables that C# does not count as assigned at the start of a branch, by the start of the branch.
+    /// </summary>
+    public EquatableArray<(int Branch, int Declaration)> UnassignedVariables { get; init; }
 
     /// <summary>
     /// The first reason that the read found why the plan cannot be lowered.
