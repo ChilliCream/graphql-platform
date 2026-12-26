@@ -1014,7 +1014,7 @@ public sealed class RequireConditionTests : FusionTestBase
         "a 2, b 1, d 1")]
     [InlineData(
         false,
-        """{"data":{"orders":[{"bshipping":null,"buyer":null,"id":"1","shipping":"S[Z1]"},{"bshipping":null,"buyer":null,"id":"2","shipping":"S[Z2]"}]},"errors":[{"message":"Unexpected Execution Error","path":["orders",0,"buyer"]},{"message":"Unexpected Execution Error","path":["orders",1,"buyer"]}]}""",
+        """{"data":{"orders":[{"bshipping":null,"buyer":null,"id":"1","shipping":"S[Z1]"},{"bshipping":null,"buyer":null,"id":"2","shipping":"S[Z2]"}]},"errors":[{"message":"A value that this field requires is not available.","path":["orders",0,"bshipping"]},{"message":"Unexpected Execution Error","path":["orders",0,"buyer"]},{"message":"A value that this field requires is not available.","path":["orders",1,"bshipping"]},{"message":"Unexpected Execution Error","path":["orders",1,"buyer"]}]}""",
         "a 2, b 1, d 1")]
     public async Task Require_Should_ReturnField_When_SchemaOfExcludedRequirementPathIsOffline(
         bool c,
@@ -1049,11 +1049,11 @@ public sealed class RequireConditionTests : FusionTestBase
     [Theory]
     [InlineData(
         true,
-        """{"data":{"orders":[{"bstamp":null,"id":"1","price":"P[D1]"},{"bstamp":null,"id":"2","price":"P[D2]"}]}}""",
+        """{"data":{"orders":[{"bstamp":null,"id":"1","price":"P[D1]"},{"bstamp":null,"id":"2","price":"P[D2]"}]},"errors":[{"message":"A value that this field requires is not available.","path":["orders",0,"bstamp"]},{"message":"A value that this field requires is not available.","path":["orders",1,"bstamp"]}]}""",
         "a 2, b 1, d 1")]
     [InlineData(
         false,
-        """{"data":{"orders":[{"bprice":null,"bstamp":null,"id":"1","price":"P[D1]"},{"bprice":null,"bstamp":null,"id":"2","price":"P[D2]"}]}}""",
+        """{"data":{"orders":[{"bprice":null,"bstamp":null,"id":"1","price":"P[D1]"},{"bprice":null,"bstamp":null,"id":"2","price":"P[D2]"}]},"errors":[{"message":"A value that this field requires is not available.","path":["orders",0,"bprice"]},{"message":"A value that this field requires is not available.","path":["orders",0,"bstamp"]},{"message":"A value that this field requires is not available.","path":["orders",1,"bprice"]},{"message":"A value that this field requires is not available.","path":["orders",1,"bstamp"]}]}""",
         "a 2, b 1, d 1")]
     public async Task Require_Should_ReturnFields_When_SchemaOfFieldsThatAddRequirementIsOffline(
         bool a,
@@ -1149,11 +1149,11 @@ public sealed class RequireConditionTests : FusionTestBase
     [Theory]
     [InlineData(
         true,
-        """{"data":{"items":[{"id":"1","j":"K1","k":"R1","x":null,"y":null,"z":null},{"id":"2","j":"K2","k":"R2","x":null,"y":null,"z":null}]},"errors":[{"message":"Unexpected Execution Error","path":["items",0,"x"]},{"message":"Unexpected Execution Error","path":["items",1,"x"]}]}""",
+        """{"data":{"items":[{"id":"1","j":"K1","k":"R1","x":null,"y":null,"z":null},{"id":"2","j":"K2","k":"R2","x":null,"y":null,"z":null}]},"errors":[{"message":"Unexpected Execution Error","path":["items",0,"x"]},{"message":"A value that this field requires is not available.","path":["items",0,"y"]},{"message":"A value that this field requires is not available.","path":["items",0,"z"]},{"message":"Unexpected Execution Error","path":["items",1,"x"]},{"message":"A value that this field requires is not available.","path":["items",1,"y"]},{"message":"A value that this field requires is not available.","path":["items",1,"z"]}]}""",
         "b 1, c 1, d 1, h 1")]
     [InlineData(
         false,
-        """{"data":{"items":[{"id":"1","j":"K1","k":"R1","y":null,"z":null},{"id":"2","j":"K2","k":"R2","y":null,"z":null}]}}""",
+        """{"data":{"items":[{"id":"1","j":"K1","k":"R1","y":null,"z":null},{"id":"2","j":"K2","k":"R2","y":null,"z":null}]},"errors":[{"message":"A value that this field requires is not available.","path":["items",0,"y"]},{"message":"A value that this field requires is not available.","path":["items",0,"z"]},{"message":"A value that this field requires is not available.","path":["items",1,"y"]},{"message":"A value that this field requires is not available.","path":["items",1,"z"]}]}""",
         "b 1, c 1, d 1, h 1")]
     public async Task Lookup_Should_ReturnFieldsOfSecondSelection_When_SchemaThatRequiresTheFieldIsOffline(
         bool b,
@@ -1190,11 +1190,11 @@ public sealed class RequireConditionTests : FusionTestBase
     [Theory]
     [InlineData(
         true,
-        """{"data":{"createItem":{"id":"2","u":"B[L[O2]]","x":null,"y":null}}}""",
+        """{"data":{"createItem":{"id":"2","u":"B[L[O2]]","x":null,"y":null}},"errors":[{"message":"A value that this field requires is not available.","path":["createItem","x"]},{"message":"A value that this field requires is not available.","path":["createItem","y"]}]}""",
         "b 1, c 2, d 1, e 1")]
     [InlineData(
         false,
-        """{"data":{"createItem":{"id":"2","u":"B[L[O2]]","x":null,"y":null,"z":null}},"errors":[{"message":"Unexpected Execution Error","path":["createItem","z"]}]}""",
+        """{"data":{"createItem":{"id":"2","u":"B[L[O2]]","x":null,"y":null,"z":null}},"errors":[{"message":"A value that this field requires is not available.","path":["createItem","x"]},{"message":"A value that this field requires is not available.","path":["createItem","y"]},{"message":"Unexpected Execution Error","path":["createItem","z"]}]}""",
         "b 1, c 2, d 1, e 1")]
     public async Task Mutation_Should_KeepResult_When_SchemaOfRequiredFieldIsOfflineAndSelectedFieldIsConditional(
         bool a,
@@ -1231,11 +1231,11 @@ public sealed class RequireConditionTests : FusionTestBase
     [Theory]
     [InlineData(
         true,
-        """{"data":{"createItem":{"id":"2","u":null,"x":"G[R2]"}}}""",
+        """{"data":{"createItem":{"id":"2","u":null,"x":"G[R2]"}},"errors":[{"message":"A value that this field requires is not available.","path":["createItem","u"]}]}""",
         "b 1, c 2, d 1")]
     [InlineData(
         false,
-        """{"data":{"createItem":{"id":"2","u":null,"x":"G[R2]","z":null}},"errors":[{"message":"Unexpected Execution Error","path":["createItem","z"]}]}""",
+        """{"data":{"createItem":{"id":"2","u":null,"x":"G[R2]","z":null}},"errors":[{"message":"A value that this field requires is not available.","path":["createItem","u"]},{"message":"Unexpected Execution Error","path":["createItem","z"]}]}""",
         "b 1, c 2, d 1")]
     public async Task Mutation_Should_KeepResult_When_SchemaOfConditionalFieldIsOffline(
         bool a,
@@ -1268,11 +1268,11 @@ public sealed class RequireConditionTests : FusionTestBase
     [Theory]
     [InlineData(
         true,
-        """{"data":{"createItem":{"id":"2","x":{"id":"1","x":null},"y":null,"z":null}}}""",
+        """{"data":{"createItem":{"id":"2","x":{"id":"1","x":null},"y":null,"z":null}},"errors":[{"message":"A value that this field requires is not available.","path":["createItem","x","x"]},{"message":"A value that this field requires is not available.","path":["createItem","y"]},{"message":"A value that this field requires is not available.","path":["createItem","z"]}]}""",
         "b 1, c 1, d 1")]
     [InlineData(
         false,
-        """{"data":{"createItem":{"id":"2","x":{"id":"1"},"y":null,"z":null}}}""",
+        """{"data":{"createItem":{"id":"2","x":{"id":"1"},"y":null,"z":null}},"errors":[{"message":"A value that this field requires is not available.","path":["createItem","y"]},{"message":"A value that this field requires is not available.","path":["createItem","z"]}]}""",
         "b 1, c 1, d 1")]
     public async Task Mutation_Should_KeepResult_When_NestedFieldIsConditionalAndRequiredSchemaIsOffline(
         bool a,
