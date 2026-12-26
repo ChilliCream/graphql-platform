@@ -1,4 +1,4 @@
-id: f30b51c0988ee4e130ce7b43d6baa7ace7a8d82447e57fa56eab5d596ff392d7
+id: 2286489c3df9cf452c625e530a1aea1e68b31a841b24d580ed26ef88ef07f404
 operation:
   - document: |
       {
@@ -13,7 +13,6 @@ operation:
                 __typename @fusion__requirement
                 ... on Company {
                   name @fusion__requirement
-                  id @fusion__requirement
                 }
                 ... on Person {
                   name @fusion__requirement

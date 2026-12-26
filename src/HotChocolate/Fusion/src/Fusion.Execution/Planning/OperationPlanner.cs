@@ -4007,9 +4007,10 @@ public sealed partial class OperationPlanner
         List<(int Provider, int Dependent)>? depthUpdates,
         RequirementAliasContext requirementAliases)
     {
-        // A requirement below a deferred anchor, or of an Apollo Federation source schema, is not
-        // expanded per implementing type.
+        // A requirement below a deferred anchor, in an operation with a deferred fragment below its
+        // root, or of an Apollo Federation source schema, is not expanded per implementing type.
         var requirements = current.DeferAnchorPath is null
+            && !current.HasDeferredFragments
             && _schema.GetSourceSchemaConnectorKind(current.SchemaName) != ConnectorKindNames.ApolloFederation
             ? ExpandDivergentRequirementFields(requirementSelections, target.Type)
             : requirementSelections;
