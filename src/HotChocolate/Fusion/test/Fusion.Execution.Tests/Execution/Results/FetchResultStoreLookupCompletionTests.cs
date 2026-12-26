@@ -61,8 +61,8 @@ public sealed class FetchResultStoreLookupCompletionTests : FusionTestBase
             s_requirements,
             candidates: null,
             s_lookupSelections,
-            out _,
-            out var canExecutionContinue);
+            out _);
+        var canExecutionContinue = scenario.Store.CompleteUnmappedTargets();
 
         // assert
         Assert.Single(variables);

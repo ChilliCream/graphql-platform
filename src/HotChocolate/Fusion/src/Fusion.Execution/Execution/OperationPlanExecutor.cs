@@ -1041,6 +1041,11 @@ internal static partial class OperationPlanExecutor
                 await executionState.Signal;
             }
 
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                executionState.CompleteRemainingTargets();
+            }
+
             await DrainActiveNodesAsync(plan, executionState).ConfigureAwait(false);
             executionState.ThrowIfFailed();
 
@@ -1126,6 +1131,8 @@ internal static partial class OperationPlanExecutor
                 {
                     break;
                 }
+
+                executionState.CompleteRemainingTargets();
             }
 
             await DrainActiveNodesAsync(plan, executionState).ConfigureAwait(false);
@@ -1263,6 +1270,11 @@ internal static partial class OperationPlanExecutor
                             // The signal will be set every time a node completes and will release
                             // the executor from the async wait to go through the completed results.
                             await executionState.Signal;
+                        }
+
+                        if (!eventToken.IsCancellationRequested)
+                        {
+                            executionState.CompleteRemainingTargets();
                         }
 
                         // The context is shared across events and the next event resets the
