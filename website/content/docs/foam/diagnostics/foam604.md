@@ -39,7 +39,7 @@ The call on the right is meant to create the step. For that, Foam generates a me
 
 But C# looks for a name in the class around the call first, and only then in the `using static` imports. The class has a method `RenameProject`, so C# picks that one: the method calls itself, again and again, and never returns. C# accepts this code. Without FOAM604, the first call would end the process with a stack overflow.
 
-Foam reports this for methods outside of a step.
+Foam reports this for methods outside of a step. That includes a method that returns the interface `IStep<T>`, but if Foam cannot tell which step you meant, the message names no factory.
 
 # How to fix it
 
@@ -92,7 +92,7 @@ If the method returns a `Task<RenameProject>` and is not `async`, the message al
 
 ## Rename a Hot Chocolate resolver and keep its field
 
-In a Hot Chocolate mutation class, the name of the method is also the name of the GraphQL field. If you rename the method, set the name of the field with `[GraphQLName]`, so that clients still find `renameProject`. Hot Chocolate does not run a returned step yet. That support is [planned](../hosting.md#planned-return-a-step-from-an-endpoint-or-resolver).
+In a Hot Chocolate mutation class, the name of the method is also the name of the GraphQL field. If you rename the method, set the name of the field with `[GraphQLName]`, so that clients still find `renameProject`. Today, Hot Chocolate runs a step that a query resolver returns. Support for mutations is still planned.
 
 ```csharp
 using Foam;

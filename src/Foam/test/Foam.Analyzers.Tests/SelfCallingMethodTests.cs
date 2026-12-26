@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 namespace Foam.Analyzers.Tests;
 
 /// <summary>
-/// A method outside a step has the name of the step it returns and calls itself instead of the factory.
+/// A method outside a step returns a step and calls itself instead of the factory.
 /// </summary>
 public sealed class SelfCallingMethodTests
 {
@@ -13,10 +13,12 @@ public sealed class SelfCallingMethodTests
 
         namespace Projects;
 
+        public sealed record Project(int Id, string Name);
+
         [Step]
         public sealed partial record RenameProject(int Id, string Name = "New")
         {
-            private Result<string> Execute() => Ok(Name);
+            private Result<Project> Execute() => Ok(new Project(Id, Name));
         }
 
         [Step]
@@ -104,6 +106,23 @@ public sealed class SelfCallingMethodTests
             + "public static partial RenameProject RenameProject(int id, string name) => {0};",
         "RenameProject(id, name)",
         "Projects.Steps.RenameProject(id, name)")]
+    // The interface of the step.
+    [InlineData(
+        "public IStep<Project> RenameProject(int id, string name) {{ return {0}; }}",
+        "this.RenameProject(id, name)",
+        "Projects.Steps.RenameProject(id, name)")]
+    [InlineData(
+        "public static Task<IStep<Project>> RenameProject(int id, string name) => {0};",
+        "RenameProject(id, name)",
+        "Task.FromResult<IStep<Project>>(Projects.Steps.RenameProject(id, name))")]
+    [InlineData(
+        "public static async ValueTask<IStep<Project>> RenameProject(int id, string name) => {0};",
+        "await RenameProject(id, name)",
+        "Projects.Steps.RenameProject(id, name)")]
+    [InlineData(
+        "public static IStep<T> Audited<T>(IStep<T> next) => {0};",
+        "Audited(next)",
+        "Projects.Steps.Audited(next)")]
     public async Task Analyze_Should_ReportTheReturnedCall_When_ItBindsToTheMethodItself(
         string member,
         string call,
@@ -129,6 +148,88 @@ public sealed class SelfCallingMethodTests
             repaired.Output.GetDiagnostics(TestContext.Current.CancellationToken),
             static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.Empty(await repaired.AnalyzeAsync());
+    }
+
+    [Theory]
+    // The record is visible, its factory is not imported.
+    [InlineData("using Projects;")]
+    // Only the factory is imported.
+    [InlineData("using static Projects.Steps;")]
+    [InlineData("global using static Projects.Steps;")]
+    public async Task Analyze_Should_NameTheFactory_When_TheMethodReturnsTheInterfaceOfTheStep(string import)
+    {
+        // arrange
+        var test = CreateApi(
+            import,
+            "public static IStep<Projects.Project> RenameProject(int id, string name) => RenameProject(id, name);");
+
+        // act
+        var run = test.Run();
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        run.AssertValid();
+        Assert.Equal("FOAM604", issue.Id);
+        Assert.Equal(
+            "'ProjectMutations.RenameProject' calls itself and never creates the step 'RenameProject'. "
+                + "Give the method another name, such as 'Rename', or write 'Projects.Steps.RenameProject(id, name)'."
+                + DiagnosticMessages.Docs("FOAM604"),
+            issue.GetMessage());
+        Assert.Equal("RenameProject(id, name)", ReportedCode(issue));
+        Assert.Equal("global::Projects.RenameProject", issue.Properties["foam.step"]);
+        Assert.Equal("Projects.Steps.RenameProject(id, name)", issue.Properties["foam.fix"]);
+    }
+
+    [Theory]
+    // No step is visible.
+    [InlineData("", "Projects.Project", "int id, string name", "id, name")]
+    // The step takes other arguments, or has another value.
+    [InlineData("using static Projects.Steps;", "Projects.Project", "string name", "name")]
+    [InlineData("using static Projects.Steps;", "int", "int id, string name", "id, name")]
+    // Two steps fit.
+    [InlineData(
+        "using static Archive.Steps; using static Projects.Steps;",
+        "Projects.Project",
+        "int id, string name",
+        "id, name")]
+    public async Task Analyze_Should_NameNoFactory_When_TheStepIsNotKnown(
+        string imports,
+        string value,
+        string parameters,
+        string arguments)
+    {
+        // arrange
+        var test = CreateApi(
+            imports,
+            $"public static IStep<{value}> RenameProject({parameters}) => RenameProject({arguments});");
+        test.Add(
+            """
+            using Foam;
+            using static Foam.Flow;
+
+            namespace Archive;
+
+            [Step]
+            public sealed partial record RenameProject(int Id, string Name)
+            {
+                private Result<Projects.Project> Execute() => Ok(new Projects.Project(Id, Name));
+            }
+            """,
+            "Archive.cs");
+
+        // act
+        var run = test.Run();
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        run.AssertValid();
+        Assert.Equal("FOAM604", issue.Id);
+        Assert.Equal(
+            "'ProjectMutations.RenameProject' calls itself and never creates a step. "
+                + "Give the method another name, or call the step factory by its full name."
+                + DiagnosticMessages.Docs("FOAM604"),
+            issue.GetMessage());
+        Assert.Equal($"RenameProject({arguments})", ReportedCode(issue));
     }
 
     [Theory]
@@ -171,6 +272,15 @@ public sealed class SelfCallingMethodTests
     [InlineData(
         "public ProjectMutations Next { get; init; } = null!; "
             + "public virtual RenameProject RenameProject(int id, string name) => Next.RenameProject(id, name);")]
+    // The interface of the step, with an overload, another object, another method or the factory.
+    [InlineData(
+        "public static IStep<Project> RenameProject(int id) => RenameProject(id, \"New\"); "
+            + "public static IStep<Project> RenameProject(int id, string name) => Steps.RenameProject(id, name);")]
+    [InlineData(
+        "public ProjectMutations Next { get; init; } = null!; "
+            + "public virtual IStep<Project> RenameProject(int id, string name) => Next.RenameProject(id, name);")]
+    [InlineData("public static IStep<Project> Rename(int id, string name) => RenameProject(id, name);")]
+    [InlineData("public static IStep<Project> RenameProject(int id, string name) => Steps.RenameProject(id, name);")]
     // No step.
     [InlineData("public static int Count(int id) => Count(id);")]
     [InlineData("public sealed record Item(int Id); public static Item GetItem(int id) => GetItem(id);")]
@@ -218,6 +328,26 @@ public sealed class SelfCallingMethodTests
             public partial class ProjectMutations
             {
                 {{members}}
+            }
+            """,
+            "ProjectMutations.cs");
+        return test;
+    }
+
+    // The method is in another namespace than the steps.
+    private static CompilationTest CreateApi(string imports, string member)
+    {
+        var test = new CompilationTest(Steps);
+        test.Add(
+            $$"""
+            {{imports}}
+            using Foam;
+
+            namespace Api;
+
+            public static class ProjectMutations
+            {
+                {{member}}
             }
             """,
             "ProjectMutations.cs");

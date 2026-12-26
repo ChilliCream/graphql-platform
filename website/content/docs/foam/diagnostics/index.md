@@ -136,7 +136,14 @@ A step cannot be used as a Mocha message.
 | [FOAM601](./foam601.md) | Incompatible message response | Error    |
 | [FOAM602](./foam602.md) | Multiple message interfaces   | Error    |
 | [FOAM603](./foam603.md) | Message entry precondition    | Error    |
-| [FOAM604](./foam604.md) | Method that calls itself      | Error    |
+
+# Methods that return a step
+
+A method, resolver or endpoint outside of a step returns a step in a form that Foam cannot run.
+
+| Code                    | Meaning                  | Severity |
+| ----------------------- | ------------------------ | -------- |
+| [FOAM604](./foam604.md) | Method that calls itself | Error    |
 
 # Build settings
 

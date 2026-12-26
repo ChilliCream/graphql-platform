@@ -1,12 +1,13 @@
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
-/// Finds a method outside a step that has the name of the step it returns and calls itself instead of the factory.
+/// Finds a method outside a step that returns a step and calls itself instead of the factory.
 /// </summary>
 internal static class SelfCallingMethod
 {
@@ -18,18 +19,33 @@ internal static class SelfCallingMethod
             || FindCall(returned) is not { } call
             || SymbolExtensions.NameOf(call.Expression) != declaration.Identifier.ValueText
             || context.ContainingSymbol is not IMethodSymbol method
-            || FindStep(method, symbols) is not { } step
+            || FindReturnedStep(method, symbols) is not { } type
             || IsStep(method.ContainingType, symbols)
             || !CallsItself(context, call, method))
         {
             return;
         }
 
-        var name = call.Expression is MemberAccessExpressionSyntax access ? access.Name : call.Expression;
-        var ns = step.NamespaceName();
-        var factory = $"{(ns.Length == 0 ? "" : ns + ".")}Steps.{name}{call.ArgumentList}";
-        var fix =
-            method.ReturnType.IsTask() && !method.IsAsync ? $"{method.ReturnType.Name}.FromResult({factory})" : factory;
+        var isInterface = type.IsDefinition(symbols.Step);
+        var step = isInterface ? FindStep(context, call, type, symbols) : type;
+        if (step is null)
+        {
+            context.ReportDiagnostic(
+                FoamDiagnosticBuilder
+                    .Create(Errors.SelfCallingMethod, returned.GetLocation())
+                    .What($"'{method.ContainingType.Name}.{method.Name}' calls itself and never creates a step.")
+                    .Guide("Give the method another name, or call the step factory by its full name.")
+                    .BuildDiagnostic());
+            return;
+        }
+
+        var fix = WriteFactoryCall(step.NamespaceName(), call);
+        if (method.ReturnType.IsTask() && !method.IsAsync)
+        {
+            // C# infers the record from the factory, and a task of the record is no task of its interface.
+            var argument = isInterface ? $"<{type.ToMinimalDisplayString(context.SemanticModel, call.SpanStart)}>" : "";
+            fix = $"{method.ReturnType.Name}.FromResult{argument}({fix})";
+        }
         var example = SuggestName(method) is { } suggestion ? $", such as '{suggestion}'," : ",";
         context.ReportDiagnostic(
             FoamDiagnosticBuilder
@@ -59,12 +75,61 @@ internal static class SelfCallingMethod
         return expression as InvocationExpressionSyntax;
     }
 
-    private static INamedTypeSymbol? FindStep(IMethodSymbol method, KnownTypeSymbols symbols)
+    // The step with the name of the method, or the interface IStep<T>.
+    private static INamedTypeSymbol? FindReturnedStep(IMethodSymbol method, KnownTypeSymbols symbols)
     {
         var type = method.ReturnType.IsTask()
             ? ((INamedTypeSymbol)method.ReturnType).TypeArguments[0]
             : method.ReturnType;
-        return type is INamedTypeSymbol named && named.Name == method.Name && IsStep(named, symbols) ? named : null;
+        return type is INamedTypeSymbol named
+            && (named.Name == method.Name && IsStep(named, symbols) || named.IsDefinition(symbols.Step))
+                ? named
+                : null;
+    }
+
+    // Behind the interface, the step is the only one in sight whose factory takes the call and returns the interface.
+    private static INamedTypeSymbol? FindStep(
+        SyntaxNodeAnalysisContext context,
+        InvocationExpressionSyntax call,
+        INamedTypeSymbol contract,
+        KnownTypeSymbols symbols)
+    {
+        var model = context.SemanticModel;
+        var records = model.LookupNamespacesAndTypes(call.SpanStart, name: SymbolExtensions.NameOf(call.Expression));
+        var imports = model
+            .GetImportScopes(call.SpanStart, context.CancellationToken)
+            .SelectMany(static scope => scope.Imports)
+            .Select(static import => import.NamespaceOrType)
+            .Where(static import => import.Name == "Steps");
+        INamedTypeSymbol? step = null;
+        foreach (var ns in records
+            .Concat(imports)
+            .OfType<INamedTypeSymbol>()
+            .Select(static type => type.NamespaceName())
+            .Distinct())
+        {
+            var factory = SyntaxFactory.ParseExpression(WriteFactoryCall(ns, call), options: call.SyntaxTree.Options);
+            if (model
+                    .GetSpeculativeSymbolInfo(call.SpanStart, factory, SpeculativeBindingOption.BindAsExpression)
+                    .Symbol
+                    is IMethodSymbol { ReturnType: INamedTypeSymbol record } method
+                && method.HasAttribute(symbols.StepFactoryAttribute)
+                && model.Compilation.ClassifyCommonConversion(record, contract).IsImplicit)
+            {
+                if (step is not null)
+                {
+                    return null;
+                }
+                step = record;
+            }
+        }
+        return step;
+    }
+
+    private static string WriteFactoryCall(string ns, InvocationExpressionSyntax call)
+    {
+        var name = call.Expression is MemberAccessExpressionSyntax access ? access.Name : call.Expression;
+        return $"{(ns.Length == 0 ? "" : ns + ".")}Steps.{name}{call.ArgumentList}";
     }
 
     private static bool IsStep(INamedTypeSymbol type, KnownTypeSymbols symbols)
