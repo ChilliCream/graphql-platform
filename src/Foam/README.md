@@ -56,6 +56,7 @@ The example uses an in-memory store. The final title lookup prints `Launch` beca
 
 - [Retry](https://chillicream.com/docs/foam/errors/retry) when storage can be busy, and [manage resources](https://chillicream.com/docs/foam/resources) when work needs cleanup. The [Transactions example](examples/Transactions) does both. [Write a wrapper](https://chillicream.com/docs/foam/wrapping-steps) to share a resource boundary or count calls.
 - [Dispatch a step through Mocha](https://chillicream.com/docs/foam/hosting#mocha) if your app already uses its mediator.
+- [Return a step from a Hot Chocolate resolver](https://chillicream.com/docs/foam/hot-chocolate). The [GraphQL example](examples/HotChocolate) shows queries, mutations, object fields and a node resolver.
 - [Observe steps](https://chillicream.com/docs/foam/observing-steps) with a listener that times, logs or traces the calls you select.
 - [Look up a build diagnostic](https://chillicream.com/docs/foam/diagnostics) by code.
 

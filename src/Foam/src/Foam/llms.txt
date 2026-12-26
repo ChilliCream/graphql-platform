@@ -42,6 +42,7 @@ To run one step per item, use `ForEach` for items that need an order or do not w
 - [Branches and loops](conditions/branches-and-loops.md): Place a check so that it covers every path.
 - [Running steps](running-steps.md): Run steps, read a result, cancel a run, and check services at startup.
 - [Hosting](hosting.md): Run steps from an HTTP endpoint or as Mocha messages.
+- [Hot Chocolate](hot-chocolate.md): Return a step from a resolver and see which errors clients receive in a mutation payload.
 - [Wrapping steps](wrapping-steps.md): Write a step that runs another step, and require a scope.
 - [Observing steps](observing-steps.md): Time, log or trace selected steps.
 - [Testing](testing.md): Test steps, and replace a step in a test.

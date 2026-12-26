@@ -1,9 +1,9 @@
 ---
 title: "Hosting"
-description: "Run Foam operations from an HTTP endpoint or through the Mocha mediator, and see the planned way to return a step from an endpoint or resolver."
+description: "Run Foam operations from an HTTP endpoint, through the Mocha mediator or from a Hot Chocolate resolver."
 ---
 
-You can call a Foam operation from an HTTP endpoint or send it as a message through the Mocha mediator. The operation is the same in both cases. It returns its value or an expected error, and the caller decides what to do with it.
+You can call a Foam operation from an HTTP endpoint, send it as a message through the Mocha mediator or return it from a Hot Chocolate resolver. The operation stays the same. What changes is how the caller receives its value or an expected error.
 
 # HTTP endpoints
 
@@ -150,21 +150,18 @@ The result is the same as when you run the step with an [executor](./running-ste
 
 A leaf can also send a message itself. Take `ISender` as a parameter of `Execute`, await the response and return its errors with `Error(...)`. The message goes through Mocha's middleware, and Foam sees only the errors that your step returns.
 
-# Planned: return a step from an endpoint or resolver
+# Hot Chocolate
+
+A Hot Chocolate resolver can return the step itself. Hot Chocolate runs it and gives the field the type of the step's value. See [Hot Chocolate](./hot-chocolate.md) for a query and a mutation that use the same lookup and report a missing project in different ways.
+
+# Planned: return a step from an endpoint
 
 <FeatureStatus status="planned" />
 
-The plan is to let a Minimal API endpoint or a Hot Chocolate resolver return a step directly and have the framework run it. This does not work yet. For now, inject the executor and call it yourself.
+The plan is to let a Minimal API endpoint return a step directly and have the framework run it. This does not work yet. For now, inject the executor and call it yourself.
 
 This endpoint would create and return the step for looking up a project by its ID, leaving ASP.NET Core to run it:
 
 ```csharp
 app.MapGet("/projects/{id}", (int id) => GetProjectById(id));
-```
-
-This resolver in the Hot Chocolate GraphQL server would create and return the operation for renaming a project, leaving Hot Chocolate to run it:
-
-```csharp
-public IStep<Project> Rename(int id, string name)
-    => RenameProject(id, name);
 ```

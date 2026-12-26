@@ -65,11 +65,12 @@ public partial class GuideTests
             + $"{string.Join('\n', issues.Concat(compiler).Select(issue => issue.ToString()))}\n{example.Code}");
     }
 
-    // The pages of the other diagnostics have complete files, which tests of their own compile.
+    // The Hot Chocolate guide and the other diagnostics have complete files, which tests of their own compile.
     private static IEnumerable<string> GuidePages()
         => Directory
             .EnumerateFiles(s_guideFolder, "*.md", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(s_guideFolder, path)[..^".md".Length].Replace('\\', '/'))
+            .Where(page => page != "hot-chocolate")
             .Where(page => !page.StartsWith("diagnostics/", StringComparison.Ordinal) || page == "diagnostics/foam401")
             .Order(StringComparer.Ordinal);
 

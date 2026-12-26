@@ -92,7 +92,7 @@ If the method returns a `Task<RenameProject>` and is not `async`, the message al
 
 ## Rename a Hot Chocolate resolver and keep its field
 
-In a Hot Chocolate mutation class, the name of the method is also the name of the GraphQL field. If you rename the method, set the name of the field with `[GraphQLName]`, so that clients still find `renameProject`. Today, Hot Chocolate runs a step that a query resolver returns. Support for mutations is still planned.
+Hot Chocolate derives the name of a mutation field from the resolver's name. When you rename the method to avoid calling it recursively, set the field name with `[GraphQLName]` so that clients can still call `renameProject`. [Hot Chocolate runs the step](../hot-chocolate.md) that the resolver returns.
 
 ```csharp
 using Foam;

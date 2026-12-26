@@ -19,6 +19,8 @@ items:
     title: Running Steps
   - path: hosting
     title: Hosting
+  - path: hot-chocolate
+    title: Hot Chocolate
   - path: wrapping-steps
     title: Wrapping Steps
   - path: observing-steps

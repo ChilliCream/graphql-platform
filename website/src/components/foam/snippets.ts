@@ -226,9 +226,17 @@ public sealed partial record GetProject(int Id)
 var result = await sender.QueryAsync(
     GetProject(1));`;
 
-export const HOT_CHOCOLATE_HOST = `public IStep<Project> Rename(
-    int id, string name)
-    => RenameProject(id, name);`;
+export const HOT_CHOCOLATE_HOST = `using static Projects.Steps;
+
+namespace Projects;
+
+[QueryType]
+public static partial class ProjectQueries
+{
+    public static GetProjectById GetProject(
+        [ID<Project>] int id)
+        => GetProjectById(id);
+}`;
 
 export const MINIMAL_API_HOST = `app.MapGet("/projects/{id}",
     (int id) => GetProjectById(id));`;

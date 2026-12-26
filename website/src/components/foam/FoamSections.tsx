@@ -6,6 +6,7 @@ import { CSharpSnippet } from "@/src/components/CSharpSnippet";
 import { DrinkIcon } from "@/src/components/home/DrinkIcon";
 import { OutlineButton, SolidButton } from "@/src/design-system/Button";
 import { Foam } from "@/src/icons/Foam";
+import { HotChocolate } from "@/src/icons/HotChocolate";
 import { Mocha } from "@/src/icons/Mocha";
 
 import { AgentMessage } from "./AgentMessage";
@@ -219,26 +220,12 @@ function Host({ icon, name, children, code }: HostProps) {
   );
 }
 
-interface PlannedHostProps {
-  readonly name: string;
-  readonly code: string;
-}
-
-function PlannedHost({ name, code }: PlannedHostProps) {
-  return (
-    <div className="min-w-0">
-      <h4 className="text-cc-ink text-body mb-3">{name}</h4>
-      <CSharpSnippet code={code} fit />
-    </div>
-  );
-}
-
 export function HostingSection() {
   return (
     <Section>
       <Intro title="Run it in your app.">
-        Run an operation in your request handler or send it as a message through
-        the Mocha mediator.
+        Run a step in your request handler, send it through the Mocha mediator,
+        or return it from a Hot Chocolate resolver.
       </Intro>
       <ul>
         <Host
@@ -255,15 +242,22 @@ export function HostingSection() {
         >
           Mark a step as a query or a command. Foam generates the handler.
         </Host>
+        <Host
+          icon={
+            <DrinkIcon Icon={HotChocolate} name="Hot Chocolate" base={72} />
+          }
+          name="Hot Chocolate"
+          code={HOT_CHOCOLATE_HOST}
+        >
+          Return a step from a resolver. Hot Chocolate runs it and gives the
+          field the type of the step’s value.
+        </Host>
       </ul>
       <div className="border-cc-card-border border-t pt-10">
         <h3 className="font-heading text-cc-heading text-h5 mb-6 flex items-center gap-3">
-          Return a step from a resolver or an endpoint <SoonTag />
+          Return a step from a Minimal API endpoint <SoonTag />
         </h3>
-        <div className="grid gap-8 lg:grid-cols-2">
-          <PlannedHost name="Hot Chocolate" code={HOT_CHOCOLATE_HOST} />
-          <PlannedHost name="Minimal APIs" code={MINIMAL_API_HOST} />
-        </div>
+        <CSharpSnippet code={MINIMAL_API_HOST} fit />
       </div>
     </Section>
   );
