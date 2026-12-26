@@ -56,7 +56,8 @@ public partial record Read(Handler Inherited, Handler? Optional, OverridingHandl
     "Message": "'Read' executes 'Inherited.HandleAsync(new Query(), default)' directly. 'Base.HandleAsync(Query, System.Threading.CancellationToken)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -78,7 +79,8 @@ public partial record Read(Handler Inherited, Handler? Optional, OverridingHandl
     "Message": "'Read' executes '.HandleAsync(new Query(), default)' directly. 'Base.HandleAsync(Query, System.Threading.CancellationToken)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -100,7 +102,8 @@ public partial record Read(Handler Inherited, Handler? Optional, OverridingHandl
     "Message": "'Read' executes 'Overriding.HandleAsync(new Query(), default)' directly. 'OverridingHandler.HandleAsync(Query, System.Threading.CancellationToken)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

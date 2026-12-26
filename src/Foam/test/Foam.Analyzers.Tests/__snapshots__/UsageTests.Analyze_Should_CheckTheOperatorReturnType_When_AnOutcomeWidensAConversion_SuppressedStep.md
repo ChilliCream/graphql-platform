@@ -79,7 +79,8 @@ public sealed partial record Composition(Scalar Id, object? Fallback)
     "Message": "'this.Id' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -101,7 +102,8 @@ public sealed partial record Composition(Scalar Id, object? Fallback)
     "Message": "'this.Id' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

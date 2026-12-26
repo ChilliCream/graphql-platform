@@ -1,7 +1,7 @@
-using System.Diagnostics.CodeAnalysis;
+using Foam.ForwardingFixtures;
 using Foam.Tests.FixedExecution;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.ForwardingFixtures.Steps;
 
 namespace Foam.Tests;
 
@@ -67,7 +67,9 @@ public sealed class CompiledEntryBehaviorTests
 
         // act
         var direct = step.RunAsync(default).AsTask();
-        var walked = StepRuntime.Default.RunAsync(GeneratedFaultedLeaf.Plan, step, default).AsTask();
+        var walked = StepRuntime
+            .Default.RunAsync(ForwardingFixtures.GeneratedFaultedLeaf.Plan, step, default)
+            .AsTask();
         Assert.Same(error, await Assert.ThrowsAnyAsync<OperationCanceledException>(() => direct));
         Assert.Same(error, await Assert.ThrowsAnyAsync<OperationCanceledException>(() => walked));
 
@@ -110,16 +112,6 @@ public sealed class CompiledEntryBehaviorTests
                 StepRuntime.Default.RunAsync(plan.RewriteWithoutCompiledMethods(), step, default).AsTask());
         }
     }
-}
-
-[Step]
-internal sealed partial record GeneratedFaultedLeaf(OperationCanceledException Error)
-{
-    [SuppressMessage(
-        "Foam",
-        "FOAM301",
-        Justification = "A faulted task, not an authored Foam outcome, is the test input.")]
-    private ValueTask<Result<int>> Execute() => ValueTask.FromException<Result<int>>(Error);
 }
 
 [Step]

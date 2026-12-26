@@ -179,7 +179,7 @@ public sealed partial record ReadCachedTitle(string Title)
 
 # What not to do
 
-Do not suppress the diagnostic or hide an unclear result inside `FromResult`. Even the framework factory cannot make a default or forwarded result explicit. Do not wrap a forwarded result's `Value` in `Ok` without checking `IsOk`: reading `Value` on a failure throws instead of returning the declared error.
+`[SuppressMessage]` has no effect on this error. Do not hide an unclear result inside `FromResult`. Even the framework factory cannot make a default or forwarded result explicit. Do not wrap a forwarded result's `Value` in `Ok` without checking `IsOk`: reading `Value` on a failure throws instead of returning the declared error.
 
 # Related
 

@@ -74,7 +74,8 @@ public partial record Run(int Item)
     "Message": "'Application.Run' cannot compose 'new Verify(item)'. 'ObjectCreationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -96,7 +97,8 @@ public partial record Run(int Item)
     "Message": "'Save(item)' requires 'Writable' on input 'item' with value 'item'. Check the same value before the call using 'Check', 'Verify': 'global::Foam.Flow.Ok(item).Do(checkedValue => global::Contracts.Steps.Check(checkedValue)).Then(checkedValue => Save(checkedValue))', 'global::Foam.Flow.Ok(item).Do(checkedValue => global::Contracts.Steps.Verify(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

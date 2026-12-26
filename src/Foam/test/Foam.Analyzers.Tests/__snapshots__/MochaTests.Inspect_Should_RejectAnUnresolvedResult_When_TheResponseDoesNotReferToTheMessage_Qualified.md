@@ -46,7 +46,8 @@ public record Missing;
     "Message": "Message 'Read' cannot expose response 'Area.Other.Result'. Execute produces 'int' and can fail with 'none'. Use the generated result as the response: 'IQuery<Read.Result>'. Do not discard declared failures to keep a response-free command. See https://chillicream.com/docs/foam/diagnostics/foam601 or docs/diagnostics/foam601.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

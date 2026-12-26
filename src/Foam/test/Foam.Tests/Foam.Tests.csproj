@@ -8,5 +8,6 @@
     <ProjectReference Include="../../src/Foam.Resilience/Foam.Resilience.csproj" />
     <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />
     <ProjectReference Include="../../src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj" />
+    <ProjectReference Include="../Foam.ForwardingFixtures/Foam.ForwardingFixtures.csproj" />
   </ItemGroup>
 </Project>

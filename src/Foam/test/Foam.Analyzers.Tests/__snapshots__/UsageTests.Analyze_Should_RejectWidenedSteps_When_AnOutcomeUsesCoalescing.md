@@ -40,7 +40,8 @@ public partial record Leaf(bool Active, object? Fallback)
     "Message": "'Optional' creates an unexecuted step in 'Composition'. 'Ok' treats the 'Load?' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -62,7 +63,8 @@ public partial record Leaf(bool Active, object? Fallback)
     "Message": "'Steps.Load()' creates an unexecuted step in 'Composition'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -84,7 +86,8 @@ public partial record Leaf(bool Active, object? Fallback)
     "Message": "'Steps.Load()' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

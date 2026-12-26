@@ -29,7 +29,8 @@ using Foam;
     "Message": "'Run' cannot compose 'Steps.Read().When(10)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -53,7 +54,8 @@ using Foam;
     "Message": "'Steps.Read().When(10)' in 'global::Run' binds to the wrong operation. C# selects 'Foam.IStep<int>.When<int>(int)', not 'Foam operation When'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

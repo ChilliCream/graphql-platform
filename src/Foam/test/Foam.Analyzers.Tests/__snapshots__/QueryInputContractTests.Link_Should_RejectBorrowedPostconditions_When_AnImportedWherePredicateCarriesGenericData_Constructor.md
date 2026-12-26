@@ -86,7 +86,8 @@ public partial record Child(int Item)
     "Message": "'Save(Item)' requires 'Writable' on input 'item' with value 'Item'. Check the same value before the call using 'Child', 'Check', 'Verify': '(from checkedValue in global::Foam.Flow.Ok(Item) where global::Application.Steps.Child(checkedValue) from checkedResult in Save(checkedValue) select checkedResult)', '(from checkedValue in global::Foam.Flow.Ok(Item) where global::Contracts.Steps.Check(checkedValue) from checkedResult in Save(checkedValue) select checkedResult)'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

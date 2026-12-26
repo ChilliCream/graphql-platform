@@ -70,7 +70,8 @@ public sealed partial record Leaf
     "Message": "'Read' executes 'Bridge.Sender.QueryAsync(new Request())' directly. 'Mocha.Mediator.ISender.QueryAsync<int>(Mocha.Mediator.IQuery<int>, System.Threading.CancellationToken)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -92,7 +93,8 @@ public sealed partial record Leaf
     "Message": "'Read' executes '.QueryAsync(new Request())' directly. 'Mocha.Mediator.ISender.QueryAsync<int>(Mocha.Mediator.IQuery<int>, System.Threading.CancellationToken)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -114,7 +116,8 @@ public sealed partial record Leaf
     "Message": "'Read' executes 'Bridge.Handler.HandleAsync(new Request(), default)' directly. 'Mocha.Mediator.IQueryHandler<Request, int>.HandleAsync(Request, System.Threading.CancellationToken)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -136,7 +139,8 @@ public sealed partial record Leaf
     "Message": "'Read' executes 'Bridge.Overriding.HandleAsync(new Request(), default)' directly. 'Handler.HandleAsync(Request, System.Threading.CancellationToken)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

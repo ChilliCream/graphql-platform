@@ -22,7 +22,8 @@ namespace App;
     "Message": "'App.Job' cannot compose the cancellation handler 'Cancel'. The handler does not expose a direct Foam failure. Use a parameterless failure lambda of the form '() => Error(error)', with your cancellation error. See https://chillicream.com/docs/foam/diagnostics/foam511 or docs/diagnostics/foam511.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

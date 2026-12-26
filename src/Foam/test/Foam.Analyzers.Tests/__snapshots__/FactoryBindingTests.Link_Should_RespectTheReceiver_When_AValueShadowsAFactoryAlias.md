@@ -51,7 +51,8 @@ public record Missing;
     "Message": "'App.Read' cannot compose 'Pick.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -73,7 +74,8 @@ public record Missing;
     "Message": "'App.ReadInLambda' cannot compose 'Pick.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -95,7 +97,8 @@ public record Missing;
     "Message": "'App.Read' composes the result of helper 'Pick.Load'. Compose the helper's steps directly at this call site. Do not replace the helper with another method that returns a step. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -119,7 +122,8 @@ public record Missing;
     "Message": "'App.ReadInLambda' composes the result of helper 'Pick.Load'. Compose the helper's steps directly at this call site. Do not replace the helper with another method that returns a step. See https://chillicream.com/docs/foam/diagnostics/foam212 or docs/diagnostics/foam212.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

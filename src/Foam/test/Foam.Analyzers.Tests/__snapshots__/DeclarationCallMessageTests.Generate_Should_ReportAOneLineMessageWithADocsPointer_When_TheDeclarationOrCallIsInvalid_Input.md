@@ -22,7 +22,8 @@ namespace App;
     "Message": "Input 'Id' of 'Job' must be passed by value. Found 'in int Id'. Declare it as 'int Id'. See https://chillicream.com/docs/foam/diagnostics/foam105 or docs/diagnostics/foam105.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

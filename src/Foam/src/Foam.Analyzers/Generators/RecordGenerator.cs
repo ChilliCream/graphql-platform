@@ -25,10 +25,8 @@ internal sealed class RecordGenerator(
     public IncrementalValueProvider<ImmutableArray<StepContract>> GetInvalidContracts(
         IncrementalValuesProvider<InspectionInfo> inspections)
         => inspections
-            .Where(static item => item.InvalidContract is not null)
-            .Combine(context.CompilationProvider)
-            .Where(static pair => HasReportedError(pair.Left.Diagnostics, pair.Right))
-            .Select(static (pair, _) => pair.Left.InvalidContract!)
+            .Where(static item => item.InvalidContract is not null && HasReportedError(item.Diagnostics))
+            .Select(static (item, _) => item.InvalidContract!)
             .Collect();
 
     public static IncrementalValuesProvider<PlanAnalysisInfo> AnalyzeRoots(IncrementalValuesProvider<BoundPlan> plans)
@@ -126,35 +124,14 @@ internal sealed class RecordGenerator(
         var rejectedDeclarations = records.Where(static record =>
             record.Shape.Kind == ExecutionMethodKind.Composition && (record.Authored is null || record.Plan is null)
         );
-        var rejected = rejectedDeclarations.Combine(context.CompilationProvider);
-        _failedPlans.Add(
-            rejected
-                .Where(static pair =>
-                {
-                    var (record, compilation) = pair;
-                    if (HasReportedError(record.BindingErrors, compilation))
-                    {
-                        return true;
-                    }
-                    if (record is RoundLimitedRecordGenerationInfo limited)
-                    {
-                        var diagnostic = limited.GroupDiagnostic;
-                        var site = ResolveLocation(diagnostic.Location, compilation);
-                        return IsEffectiveError(ToDiagnostic(diagnostic, site), compilation);
-                    }
-                    var (issue, location) = ReadMissingPlanDiagnostic(record, compilation);
-                    return IsEffectiveError(ToDiagnostic(issue, location), compilation);
-                })
-                .Select(static (pair, _) => pair.Left.Contract.Identity)
-                .Collect());
+        _failedPlans.Add(rejectedDeclarations.Select(static (record, _) => record.Contract.Identity).Collect());
         context.RegisterSourceOutput(
-            rejected,
+            rejectedDeclarations.Combine(context.CompilationProvider),
             static (production, pair) =>
             {
                 var (record, compilation) = pair;
                 var step = record.Contract.Identity;
-                if (record is not RoundLimitedRecordGenerationInfo
-                    && !HasReportedError(record.BindingErrors, compilation))
+                if (record is not RoundLimitedRecordGenerationInfo && !HasReportedError(record.BindingErrors))
                 {
                     var (issue, location) = ReadMissingPlanDiagnostic(record, compilation);
                     ReportDiagnostic(production, issue, location);
@@ -181,17 +158,12 @@ internal sealed class RecordGenerator(
                                 draft.Links.Select(static link => link.Callee))))
                 .Collect()
         );
-        var rejectedDrafts = _drafts.Select(static drafts =>
-            drafts.Where(static draft => draft.Output.Rejection is not null).Select(static (draft, _) => draft.Output)
-        );
         var failures = _failedPlans.Concat(
-            rejectedDrafts.Select(rejected =>
-                CheckRejections(rejected)
-                    .Select(
-                        static (checks, _) =>
-                            new EquatableArray<StepIdentityInfo>(
-                                checks.Where(static check => check.HasError).Select(static check => check.Step)))
-                    .Select(static (steps, _) => steps.ToImmutableArray())
+            _drafts.Select(static drafts =>
+                drafts
+                    .Where(static draft => draft.Output.Rejection is not null)
+                    .Select(static (draft, _) => draft.Output.Step)
+                    .Collect()
             ));
         var rejected = failures.Aggregate(
             static (left, right) => left.Combine(right).Select(static (pair, _) => pair.Left.AddRange(pair.Right)));
@@ -461,21 +433,12 @@ internal sealed class RecordGenerator(
         return tree is null ? site.ToLocation() : Location.Create(tree, site.Span);
     }
 
-    private static bool HasReportedError(EquatableArray<DiagnosticInfo> diagnostics, Compilation compilation)
+    internal static bool HasReportedError(EquatableArray<DiagnosticInfo> diagnostics)
         // Error-type diagnostics take precedence over copied-name checks, but do not replace binding errors.
-        => diagnostics.Any(issue =>
+        => diagnostics.Any(static issue =>
             issue.DescriptorId != Errors.UnknownErrorType.Id
             && Errors.GetDescriptor(issue.DescriptorId).DefaultSeverity == DiagnosticSeverity.Error
-            && IsEffectiveError(
-                ToDiagnostic(issue, NeedsAuthoredLocation(issue) ? ResolveLocation(issue.Location, compilation) : null),
-                compilation)
         );
-
-    // No setting lowers an error, but a SuppressMessage attribute can still hide it.
-    private static bool IsEffectiveError(Diagnostic error, Compilation compilation)
-        => CompilationWithAnalyzers
-            .GetEffectiveDiagnostics([error], compilation)
-            .Any(static issue => !issue.IsSuppressed);
 
     internal static Diagnostic ToDiagnostic(DiagnosticInfo diagnostic, Location? resolved)
         => Diagnostic.Create(

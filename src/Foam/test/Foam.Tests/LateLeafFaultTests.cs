@@ -1,5 +1,5 @@
-using System.Diagnostics.CodeAnalysis;
-using static Foam.Tests.Steps;
+using Foam.ForwardingFixtures;
+using static Foam.ForwardingFixtures.Steps;
 
 namespace Foam.Tests;
 
@@ -103,14 +103,15 @@ public sealed class LateLeafFaultTests
         var error = new OperationCanceledException(new CancellationToken(canceled: true));
         var source = new TaskCompletionSource<Result<int>>();
         var leaf = new LateFaultLeaf(source);
+        var plan = ForwardingFixtures.LateFaultLeaf.Plan;
         var runtime = StepRuntime.Default;
 
         // act
         Task[] runs =
         [
-            runtime.ExecuteAsync(LateFaultLeaf.Plan, leaf, default).AsTask(),
-            runtime.RunAsync(LateFaultLeaf.Plan, leaf, default).AsTask(),
-            runtime.ExecuteAsync(LateFaultLeaf.Plan.RewriteWithoutCompiledMethods(), leaf, default).AsTask(),
+            runtime.ExecuteAsync(plan, leaf, default).AsTask(),
+            runtime.RunAsync(plan, leaf, default).AsTask(),
+            runtime.ExecuteAsync(plan.RewriteWithoutCompiledMethods(), leaf, default).AsTask(),
             ((IStep<int>)leaf).Plan.ExecuteAsync(runtime, leaf, default).AsTask()
         ];
         source.SetException(error);
@@ -122,16 +123,6 @@ public sealed class LateLeafFaultTests
             Assert.True(run.IsFaulted);
         }
     }
-}
-
-[Step]
-internal sealed partial record LateFaultLeaf(TaskCompletionSource<Result<int>> Source)
-{
-    [SuppressMessage(
-        "Foam",
-        "FOAM301",
-        Justification = "A task completed by the test, not an authored Foam outcome, is the input.")]
-    private ValueTask<Result<int>> Execute() => new(Source.Task);
 }
 
 [Step]

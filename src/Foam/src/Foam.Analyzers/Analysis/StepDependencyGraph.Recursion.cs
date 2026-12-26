@@ -299,7 +299,7 @@ internal sealed partial class StepDependencyGraph
                 item = new(
                     limitDiagnostic is null
                         ? new RecordGenerationInfo(plan.Owner.Shape, contract)
-                        : new RoundLimitedRecordGenerationInfo(plan.Owner.Shape, contract, limitDiagnostic),
+                        : new RoundLimitedRecordGenerationInfo(plan.Owner.Shape, contract),
                     diagnostics);
             }
             else if (ReportsCycle(i))

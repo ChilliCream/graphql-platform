@@ -572,40 +572,6 @@ public sealed class ErrorSwitchTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Analyze_Should_ReportFOAM310_When_AnAttributeHidesTheWrapperHandlerDiagnostic(bool isOnTheStep)
-    {
-        // arrange
-        const string attribute = "System.Diagnostics.CodeAnalysis.SuppressMessage(\"Foam\", \"FOAM507\")]\n";
-        var test = new CompilationTest(
-            Source
-                + "\n"
-                + (isOnTheStep ? "[" + attribute : "")
-                + """
-                [Step] public partial record Read(IStep<int> Child)
-                {
-                    private IStep<int> Execute() => Child.MapError(error => error switch { Missing => new Other() });
-                }
-                """);
-        test.Add(
-            "[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage(\"Foam\", \"FOAM506\")]\n"
-                + (isOnTheStep ? "" : "[assembly: " + attribute),
-            "Suppressions.cs");
-
-        // act
-        var run = test.Run();
-        var diagnostics = await run.AnalyzeAsync();
-
-        // assert
-        var diagnostic = Assert.Single(diagnostics, static issue => !issue.IsSuppressed);
-        Assert.Equal("FOAM310", diagnostic.Id);
-        Assert.DoesNotContain(
-            run.Result.GeneratedSources,
-            static source => source.HintName == "Foam.PlanNodes.Demo.Read.0.g.cs");
-    }
-
-    [Theory]
     [InlineData("MapError", "new Other()")]
     [InlineData("OrElse", "Ok(1)")]
     public async Task Analyze_Should_ReportOnlyTheNestedSwitch_When_TheOuterSwitchHasACatchAll(

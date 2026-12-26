@@ -20,7 +20,8 @@ using Foam; [Step] partial record Job { private IStep<int> Execute() => true ? t
     "Message": "'Job' exceeds the composition nesting limit. The generator reaches depth '128' at 'true ? Flow.Ok(1) : Flow.Ok(2)'. Extract this subchain into a named '[Step]' composition and call it at this site. See https://chillicream.com/docs/foam/diagnostics/foam218 or docs/diagnostics/foam218.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -42,7 +43,8 @@ using Foam; [Step] partial record Job { private IStep<int> Execute() => true ? t
     "Message": "'Job' exceeds the composition nesting limit. The generator reaches depth '128' at 'Flow.Ok(2)'. Extract this subchain into a named '[Step]' composition and call it at this site. See https://chillicream.com/docs/foam/diagnostics/foam218 or docs/diagnostics/foam218.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

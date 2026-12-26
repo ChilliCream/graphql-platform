@@ -23,7 +23,8 @@ namespace App;
     "Message": "'App.Job.Execute' contains statements before its composition return. Found 'var next = Id + 1;' before 'Flow.Ok(next)'. Return one composition expression. Move imperative work into a leaf. See https://chillicream.com/docs/foam/diagnostics/foam211 or docs/diagnostics/foam211.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

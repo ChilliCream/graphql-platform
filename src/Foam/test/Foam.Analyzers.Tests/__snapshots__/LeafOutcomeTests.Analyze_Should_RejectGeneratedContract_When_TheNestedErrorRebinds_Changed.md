@@ -48,7 +48,8 @@ namespace Fallback
     "Message": "'Execute' in 'global::Fetch' has no verified error type. The error type is 'Unavailable' and the contract expects 'Lost'. Use an explicit concrete error type at the failure that changes the declared error set. Do not use 'object' as the error type. See https://chillicream.com/docs/foam/diagnostics/foam302 or docs/diagnostics/foam302.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

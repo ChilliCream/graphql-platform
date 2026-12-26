@@ -64,7 +64,8 @@ public partial record Transaction(IStep<int> Next)
     "Message": "'Save(this.Item)' requires 'Writable' on input 'Item' with value 'this.Item'. Check the same value before the call using 'Check': 'global::Foam.Flow.Ok(this.Item).Do(checkedValue => global::Sales.Steps.Check(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

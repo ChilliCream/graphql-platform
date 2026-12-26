@@ -22,7 +22,8 @@ namespace App;
     "Message": "'App.Job' builds steps dynamically in 'Work'. 'Work' determines the work at runtime. Run the data-dependent work inside a leaf returning 'Result<global::System.Int32>'. Compose that leaf at this site. Do not move dynamic plan construction into an 'IStep<T>' helper. See https://chillicream.com/docs/foam/diagnostics/foam213 or docs/diagnostics/foam213.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

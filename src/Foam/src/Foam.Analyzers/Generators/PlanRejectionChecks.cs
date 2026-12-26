@@ -5,7 +5,6 @@ using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Foam.Analyzers.Generators;
 
@@ -28,7 +27,6 @@ internal sealed class PlanRejectionChecks
         }
 
         var results = new Result[emissions.Length];
-        var pending = new List<PendingCheck>();
         for (var i = 0; i < emissions.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -43,69 +41,13 @@ internal sealed class PlanRejectionChecks
                 && previous.Input == input)
             {
                 results[i] = previous.Result;
-            }
-            else
-            {
-                pending.Add(new(i, emission.Step, input, tree, cache));
-            }
-        }
-
-        if (pending.Count == 0)
-        {
-            return ImmutableArray.Create(results);
-        }
-
-        // Roslyn creates a source suppression context for every call. Share one across each
-        // batch of cache misses, rather than building it for every individual diagnostic.
-        // Error-type diagnostics do not replace binding errors.
-        var earlierErrors = EffectiveErrors(
-            pending
-                .Where(item => CanUseEarlierError(item.Input))
-                .SelectMany(item => item.Input.BindingErrors)
-                .Where(issue =>
-                    issue.DescriptorId != Errors.UnknownErrorType.Id
-                    && Errors.GetDescriptor(issue.DescriptorId).DefaultSeverity == DiagnosticSeverity.Error
-                )
-                .Select(issue => RecordGenerator.ToDiagnostic(issue, resolved: null)),
-            compilation);
-        var reports = new List<(PendingCheck Check, Diagnostic Report)>();
-        foreach (var check in pending)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (check.Input.Rejection.Reason == "projection contains yield"
-                || CanUseEarlierError(check.Input)
-                    && check.Input.BindingErrors.Any(issue =>
-                        earlierErrors.Contains((issue.DescriptorId, issue.Location.ToLocation()))
-                    ))
-            {
-                Complete(check, new(check.Step, HasError: true, Report: null));
                 continue;
             }
 
-            var site = check.Input.Rejection.Location;
-            var location =
-                site is not { } source ? Location.None
-                : check.Tree is { } tree && tree.Length >= source.Span.End ? Location.Create(tree, source.Span)
-                : RecordGenerator.ResolveLocation(site, compilation);
-            var issue = PlanDiagnosticBuilder.Build(check.Step, check.Input.Rejection, location);
-            reports.Add((check, RecordGenerator.ToDiagnostic(issue, location)));
-        }
-
-        var effectiveReports = EffectiveErrors(reports.Select(report => report.Report), compilation);
-        foreach (var (check, report) in reports)
-        {
-            Complete(check, new(check.Step, effectiveReports.Contains((report.Id, report.Location)), report));
+            results[i] = new(emission.Step, CreateReport(emission.Step, input, tree, compilation));
+            cache?[emission.Step] = new(input, results[i]);
         }
         return ImmutableArray.Create(results);
-
-        void Complete(PendingCheck check, Result result)
-        {
-            results[check.Index] = result;
-            if (check.Cache is { } cache)
-            {
-                cache[check.Step] = new(check.Input, result);
-            }
-        }
     }
 
     private static bool CanUseEarlierError(CheckInput input)
@@ -127,28 +69,32 @@ internal sealed class PlanRejectionChecks
                     && issue.Location == input.Rejection.Location
             );
 
-    // No setting lowers an error, but a SuppressMessage attribute can still hide it.
-    private static HashSet<(string Id, Location Location)> EffectiveErrors(
-        IEnumerable<Diagnostic> errors,
+    private static Diagnostic? CreateReport(
+        StepIdentityInfo step,
+        CheckInput input,
+        SyntaxTree? tree,
         Compilation compilation)
-        => [with(
-            CompilationWithAnalyzers
-                .GetEffectiveDiagnostics(errors, compilation)
-                .Where(static error => !error.IsSuppressed)
-                .Select(static error => (error.Id, error.Location)))];
+    {
+        if (input.Rejection.Reason == "projection contains yield"
+            || CanUseEarlierError(input) && RecordGenerator.HasReportedError(input.BindingErrors))
+        {
+            return null;
+        }
 
-    internal readonly record struct Result(StepIdentityInfo Step, bool HasError, Diagnostic? Report);
+        var site = input.Rejection.Location;
+        var location =
+            site is not { } source ? Location.None
+            : tree is not null && tree.Length >= source.Span.End ? Location.Create(tree, source.Span)
+            : RecordGenerator.ResolveLocation(site, compilation);
+        var issue = PlanDiagnosticBuilder.Build(step, input.Rejection, location);
+        return RecordGenerator.ToDiagnostic(issue, location);
+    }
+
+    internal readonly record struct Result(StepIdentityInfo Step, Diagnostic? Report);
 
     private readonly record struct CheckInput(
         PlanNodeRejectionInfo Rejection,
         EquatableArray<DiagnosticInfo> BindingErrors);
 
     private readonly record struct CachedCheck(CheckInput Input, Result Result);
-
-    private readonly record struct PendingCheck(
-        int Index,
-        StepIdentityInfo Step,
-        CheckInput Input,
-        SyntaxTree? Tree,
-        ConcurrentDictionary<StepIdentityInfo, CachedCheck>? Cache);
 }

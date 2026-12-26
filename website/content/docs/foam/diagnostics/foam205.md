@@ -291,7 +291,7 @@ public sealed partial record PreviewProject(int Id)
 
 # What not to do
 
-Do not wrap a step in `Ok`, cast it to `object`, or suppress the diagnostic. None of those changes runs the step. Use a composition operation to run it and pass its result onward.
+Do not wrap a step in `Ok` or cast it to `object`. Neither change runs the step. Use a composition operation to run it and pass its result onward. `[SuppressMessage]` has no effect on this error.
 
 # Related
 

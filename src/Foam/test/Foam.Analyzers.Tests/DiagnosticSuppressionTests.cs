@@ -205,36 +205,7 @@ public sealed class DiagnosticSuppressionTests
     }
 
     [Fact]
-    public async Task Generate_Should_ReportTheCallError_When_AnAttributeHidesTheDeclarationError()
-    {
-        // arrange
-        var compilation = new CompilationTest(
-            """
-            using Foam;
-            [Step] public sealed record Broken
-            {
-                private Result<int> Execute() => Flow.Ok(1);
-            }
-            [Step] public sealed partial record Caller
-            {
-                private IStep<int> Execute() => Steps.Broken();
-            }
-            """);
-        compilation.Add(HideInAssembly("FOAM101"), "Suppressions.cs");
-
-        // act
-        var result = await compilation.Run().AnalyzeAsync();
-
-        // assert
-        Assert.Equal(
-            [("FOAM101", true), ("FOAM201", false)],
-            result.Select(static diagnostic => (diagnostic.Id, diagnostic.IsSuppressed)));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Generate_Should_ReportTheCallError_When_AnAttributeHidesTheErrorOfTheCallee(bool isHidden)
+    public void Generate_Should_ReportOnlyTheErrorsOfTheCallee_When_ItIsAnInvalidWrapperAndMessage()
     {
         // arrange
         var test = new CompilationTest(
@@ -249,16 +220,13 @@ public sealed class DiagnosticSuppressionTests
             }
             """,
             withMocha: true);
-        // An invalid wrapper cannot supply a factory, even when its signature error is hidden.
-        // Isolate FOAM601 as the error that can account for the missing dependency.
-        test.Add(HideInAssembly("FOAM505"), "Suppressions.cs");
+        // An invalid wrapper cannot supply a factory.
         test.Add(
-            $$"""
+            """
             using Foam;
             using Mocha.Mediator;
             using static Foam.Flow;
 
-            {{(isHidden ? Hide("FOAM601") : "")}}
             [Step] public sealed partial record Broken(IStep<int> Child) : IQuery<string>
             {
                 private Result<int> Execute() => Ok(1);
@@ -270,30 +238,25 @@ public sealed class DiagnosticSuppressionTests
         var run = RunGenerator(test);
 
         // assert
-        AssertAuthoredError(run, "FOAM601", isHidden);
-        var errors = run.GeneratorDiagnostics.Where(static diagnostic => !diagnostic.IsSuppressed);
-        Assert.Equal(isHidden ? "FOAM201" : "FOAM601", Assert.Single(errors).Id);
+        Assert.Equal(["FOAM505", "FOAM601"], run.GeneratorDiagnostics.Select(static issue => issue.Id).Order());
+        AssertAuthoredError(run, "FOAM601");
         Assert.DoesNotContain(
             run.Result.GeneratedSources,
             static source => source.HintName == "Foam.PlanNodes.Caller.0.g.cs");
         Assert.Null(run.Output.GetTypeByMetadataName("Broken+Handler"));
-        // If FOAM601 is hidden, Caller has its own FOAM201 and still cannot publish a handler.
         Assert.Null(run.Output.GetTypeByMetadataName("Caller+Handler"));
     }
 
     // Baseline guard: FOAM507 reports after analysis and is not a plan binding error.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Generate_Should_KeepTheWrapperPlan_When_FOAM507IsTheOnlyError(bool isHidden)
+    [Fact]
+    public void Generate_Should_KeepTheWrapperPlan_When_FOAM507IsTheOnlyError()
     {
         // arrange
         var test = new CompilationTest("");
         test.Add(
-            $$"""
+            """
             using Foam;
 
-            {{(isHidden ? Hide("FOAM507") : "")}}
             [Step] public sealed partial record Wrap(IStep<int> Child)
             {
                 private IStep<int> Execute() => Child.MapError(e => e switch { string => e, _ => new object() });
@@ -305,13 +268,20 @@ public sealed class DiagnosticSuppressionTests
         var run = test.Run();
 
         // assert
-        AssertAuthoredError(run, "FOAM507", isHidden);
+        AssertAuthoredError(run, "FOAM507");
         Assert.Contains(run.Result.GeneratedSources, static source => source.HintName == "Foam.PlanNodes.Wrap.0.g.cs");
     }
 
     [Theory]
     [MemberData(nameof(ErrorSettings))]
-    public async Task Analyze_Should_KeepTheError_When_TheProjectConfiguresItAway(string id, string setting)
+    [MemberData(nameof(ErrorAttributes))]
+    [InlineData("FOAM205", "attribute on the assembly")]
+    [InlineData("FOAM206", "attribute on the assembly")]
+    [InlineData("FOAM209", "attribute on the assembly")]
+    [InlineData("FOAM301", "attribute on the assembly")]
+    [InlineData("FOAM504", "attribute on the assembly")]
+    [InlineData("FOAM506", "attribute on the assembly")]
+    public async Task Analyze_Should_KeepTheError_When_TheProjectTriesToHideIt(string id, string setting)
     {
         // arrange
         var test = CreateProject(id, setting);
@@ -336,6 +306,8 @@ public sealed class DiagnosticSuppressionTests
     [InlineData("globalconfig none", null, false)]
     [InlineData("editorconfig", null, false)]
     [InlineData("pragma", DiagnosticSeverity.Warning, true)]
+    [InlineData("attribute on the assembly", DiagnosticSeverity.Warning, true)]
+    [InlineData("error and attribute on the assembly", DiagnosticSeverity.Error, true)]
     public async Task Analyze_Should_FollowTheSetting_When_TheProjectConfiguresAWarning(
         string setting,
         DiagnosticSeverity? severity,
@@ -387,11 +359,53 @@ public sealed class DiagnosticSuppressionTests
             ["FOAM207", "FOAM401", "FOAM506"],
             ["NoWarn", "warning", "globalconfig none", "globalconfig warning", "editorconfig", "pragma"]);
 
+    public static MatrixTheoryData<string, string> ErrorAttributes()
+        => new(
+            ["FOAM207", "FOAM401"],
+            [
+                "attribute on the record",
+                "attribute on Execute",
+                "attribute on the assembly",
+                "attribute for the type",
+                "attribute for the member"
+            ]);
+
     // A project whose only finding has the id.
     private static CompilationTest CreateProject(string id, string setting)
     {
         var step = id switch
         {
+            "FOAM205" => """
+                Go(int Id)
+                {
+                    private IStep<string> Execute() => Load(Id).Map(i => CanWrite(i)).Map(_ => "never checked");
+                }
+                """,
+            // Foam counts the proof of the step 'Check', and C# calls the member, which checks another item.
+            "FOAM206" => """
+                Go(int Id)
+                {
+                    private static Check Check(Item item) => new(new Item(1));
+
+                    private IStep<string> Execute() => from i in Load(Id) where Check(i) from r in Write(i) select r;
+                }
+                [Step] public sealed partial record Check([Proves<Writable>] Item Item)
+                {
+                    private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
+                }
+                """,
+            "FOAM209" => "Go([Pre<Writable>] Item Item) { public string Execute() => \"written\"; }",
+            "FOAM301" => """
+                Go([Proves<Writable>] Item Item)
+                {
+                    private Result<Unit> Execute()
+                    {
+                        Result<Unit> result = Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
+                        return result;
+                    }
+                }
+                """,
+            "FOAM504" => "Go(int Id) { private IStep<string> Execute() => Using(Load(Id), i => Ok(\"never released\")); }",
             "FOAM207" => """
                 Go(int Id)
                 {
@@ -411,6 +425,10 @@ public sealed class DiagnosticSuppressionTests
                 [Step] public sealed partial record Skip(IStep<Unit> Next) { private IStep<Unit> Execute() => Ok(); }
                 """
         };
+        if (setting == "attribute on Execute")
+        {
+            step = step.Replace("private IStep", Hide(id) + " private IStep", StringComparison.Ordinal);
+        }
         var test = new CompilationTest(
             (setting == "pragma" ? $"#pragma warning disable {id}\n" : "")
                 + $$"""
@@ -418,18 +436,35 @@ public sealed class DiagnosticSuppressionTests
                 using Contracts;
                 using static Foam.Flow;
                 using static Contracts.Steps;
+                using static App.Steps;
                 namespace App;
+                {{(setting == "attribute on the record" ? Hide(id) : "")}}
                 [Step] public sealed partial record {{step}}
                 """,
             "App",
             EmitContracts());
+        var target = setting switch
+        {
+            "attribute on the assembly" or "error and attribute on the assembly" => "",
+            "attribute for the type" => ", Scope = \"type\", Target = \"~T:App.Go\"",
+            "attribute for the member" =>
+                ", Scope = \"member\", Target = \"~M:App.Go.Execute~Foam.IStep{System.String}\"",
+            _ => null
+        };
+        if (target is not null)
+        {
+            test.Add(
+                $"[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage(\"Foam\", \"{id}\"{target})]",
+                "GlobalSuppressions.cs");
+        }
         var options = test.Compilation.Options;
         test.SetOptions(
             setting switch
             {
                 "NoWarn" => options.WithSpecificDiagnosticOptions([new(id, ReportDiagnostic.Suppress)]),
                 "warning" => options.WithSpecificDiagnosticOptions([new(id, ReportDiagnostic.Warn)]),
-                "error" => options.WithSpecificDiagnosticOptions([new(id, ReportDiagnostic.Error)]),
+                "error" or "error and attribute on the assembly" =>
+                    options.WithSpecificDiagnosticOptions([new(id, ReportDiagnostic.Error)]),
                 "globalconfig none" => options.WithSyntaxTreeOptionsProvider(
                     new ConfiguredSeverity(id, ReportDiagnostic.Suppress, file: null)),
                 "globalconfig warning" => options.WithSyntaxTreeOptionsProvider(
@@ -464,13 +499,10 @@ public sealed class DiagnosticSuppressionTests
 
     private static string Hide(string id) => $"[System.Diagnostics.CodeAnalysis.SuppressMessage(\"Foam\", \"{id}\")]";
 
-    private static string HideInAssembly(string id)
-        => $"[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage(\"Foam\", \"{id}\")]";
-
-    private static void AssertAuthoredError(RunResult run, string id, bool isHidden)
+    private static void AssertAuthoredError(RunResult run, string id)
     {
         var issue = Assert.Single(run.GeneratorDiagnostics, diagnostic => diagnostic.Id == id);
-        Assert.Equal((DiagnosticSeverity.Error, isHidden), (issue.Severity, issue.IsSuppressed));
+        Assert.Equal((DiagnosticSeverity.Error, false), (issue.Severity, issue.IsSuppressed));
         Assert.Equal("Authored.cs", issue.Location.SourceTree?.FilePath);
     }
 

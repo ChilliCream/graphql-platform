@@ -104,7 +104,8 @@ namespace Billing;
     "Message": "'ReadWhole(Amount!)' requires 'Positive' on input 'amount' with value 'Amount!'. Check the same value before the call using 'CheckWhole': 'global::Foam.Flow.Ok<global::Prices.Dollars>(Amount!).Do(checkedValue => global::Prices.Steps.CheckWhole(checkedValue)).Then(checkedValue => ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -126,7 +127,8 @@ namespace Billing;
     "Message": "'new ReadWhole((Dollars)Amount)' requires 'Positive' on input 'amount' with value '(Dollars)Amount'. Check the same value before the call using 'CheckWhole': 'global::Foam.Flow.Ok((Dollars)Amount).Do(checkedValue => global::Prices.Steps.CheckWhole(checkedValue)).Then(checkedValue => new ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -148,7 +150,8 @@ namespace Billing;
     "Message": "'ReadWhole(value)' requires 'Positive' on input 'amount' with value 'value'. Check the same value before the call using 'CheckWhole': 'global::Foam.Flow.Ok(value).Do(checkedValue => global::Prices.Steps.CheckWhole(checkedValue)).Then(checkedValue => ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -170,7 +173,8 @@ namespace Billing;
     "Message": "'ReadWhole(value)' requires 'Positive' on input 'amount' with value 'value'. Check the same value before the call using 'CheckWhole': 'global::Foam.Flow.Ok(value).Do(checkedValue => global::Prices.Steps.CheckWhole(checkedValue)).Then(checkedValue => ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -192,7 +196,8 @@ namespace Billing;
     "Message": "'Read(value)' requires 'Positive' on input 'amount' with value 'value'. Check the same value before the call using 'Check': '(from checkedValue in global::Foam.Flow.Ok(value) where global::Prices.Steps.Check(checkedValue) from checkedResult in Read(checkedValue) select checkedResult)'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

@@ -11,6 +11,7 @@
     <Project Path="test/Foam.Hosting.Tests/Foam.Hosting.Tests.csproj" />
     <Project Path="test/Foam.Mocha.Tests/Foam.Mocha.Tests.csproj" />
     <Project Path="test/Foam.Resilience.Tests/Foam.Resilience.Tests.csproj" />
+    <Project Path="test/Foam.ForwardingFixtures/Foam.ForwardingFixtures.csproj" />
     <Project Path="test/Foam.WrapperFixtures/Foam.WrapperFixtures.csproj" />
     <Project Path="test/Foam.HostingFixtures/Foam.HostingFixtures.csproj" />
     <Project Path="test/Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />

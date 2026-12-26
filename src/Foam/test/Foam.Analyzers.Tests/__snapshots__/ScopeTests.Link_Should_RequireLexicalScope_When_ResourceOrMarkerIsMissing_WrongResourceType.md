@@ -64,7 +64,8 @@ public partial record Transaction(IStep<int> Next)
     "Message": "'Read' requires scoped resource 'Connection'. The region 'around Read()' supplies 'System.Object'. Supply a 'Connection' inside 'Run.Execute' with 'Flow.Provide(Read(), (global::Sales.Connection)resource)'. Replace 'resource' with the actual value. Do not supply it only to a sibling branch. See https://chillicream.com/docs/foam/diagnostics/foam502 or docs/diagnostics/foam502.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

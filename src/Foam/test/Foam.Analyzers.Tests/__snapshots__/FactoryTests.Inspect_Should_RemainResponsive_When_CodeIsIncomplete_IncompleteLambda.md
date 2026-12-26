@@ -48,7 +48,8 @@ using static Foam.Flow;
     "Message": "'Read' composes stored step value 'missing expression'. 'missing expression' is not a declared wrapper child. Replace the stored value with a direct step expression at this site. See https://chillicream.com/docs/foam/diagnostics/foam214 or docs/diagnostics/foam214.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -70,7 +71,8 @@ using static Foam.Flow;
     "Message": "'Read.Execute' does not have a liftable body. Correct the method syntax and return one composition expression. See https://chillicream.com/docs/foam/diagnostics/foam217 or docs/diagnostics/foam217.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

@@ -56,7 +56,8 @@ public record Missing;
     "Message": "'App.Read' cannot compose 'Load(Id)'. C# finds 'App.Base.Load(int)' before the step 'Alpha.Load'. Write 'global::Alpha.Steps.Load(...)' for the step, or rename the other member. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -80,7 +81,8 @@ public record Missing;
     "Message": "'Load(Id)' in 'global::App.Read' binds to the wrong operation. C# selects 'App.Base.Load(int)', not 'Alpha.Load'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

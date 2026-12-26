@@ -115,7 +115,8 @@ Unchanged Foam.Root.App.Inspect.g.cs
     "Message": "'Read(Id, )' cannot bind argument 'missing expression'. 'App.Read' accepts 'Id'. Match that argument to the declared input list. See https://chillicream.com/docs/foam/diagnostics/foam204 or docs/diagnostics/foam204.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -137,7 +138,8 @@ Unchanged Foam.Root.App.Inspect.g.cs
     "Message": "'App.Inspect.Execute' does not have a liftable body. Correct the method syntax and return one composition expression. See https://chillicream.com/docs/foam/diagnostics/foam217 or docs/diagnostics/foam217.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

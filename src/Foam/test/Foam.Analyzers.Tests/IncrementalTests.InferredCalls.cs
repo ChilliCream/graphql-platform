@@ -231,7 +231,7 @@ public sealed partial class IncrementalTests
     }
 
     [Fact]
-    public void Generate_Should_RefreshFallbackError_When_AssemblySuppressionIsAddedAndRemoved()
+    public void Generate_Should_KeepTheOnlyError_When_AnAttributeForThePrecedingErrorIsAdded()
     {
         // arrange
         var test = CreateEarlierErrorTest();
@@ -239,15 +239,11 @@ public sealed partial class IncrementalTests
 
         // act
         test.Add("[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage(\"Foam\", \"FOAM215\")]", "Suppressions.cs");
-        var suppressed = test.Run();
-        test.Remove("Suppressions.cs");
-        var restored = test.Run();
+        var edited = test.Run();
 
         // assert
-        Assert.Collection(suppressed.GeneratorDiagnostics,
-            issue => Assert.Equal(("FOAM215", true), (issue.Id, issue.IsSuppressed)),
-            issue => Assert.Equal(("FOAM201", false), (issue.Id, issue.IsSuppressed)));
-        Assert.Equal(("FOAM215", false), (Assert.Single(restored.GeneratorDiagnostics).Id, restored.GeneratorDiagnostics[0].IsSuppressed));
+        var issue = Assert.Single(edited.GeneratorDiagnostics);
+        Assert.Equal(("FOAM215", false), (issue.Id, issue.IsSuppressed));
     }
 
     [Fact]

@@ -135,7 +135,8 @@ public record Missing;
     "Message": "'Factory.Load(Id)' in 'App.FactoryAlias' does not name a known step. No visible Foam factory matches 'Factory.Load'. Call the intended '[Step]' record through its namespace's 'Steps' factory. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -157,7 +158,8 @@ public record Missing;
     "Message": "'Load(Id)' in 'App.Chained' does not name a known step. No visible Foam factory matches 'Load'. Call the intended '[Step]' record through its namespace's 'Steps' factory. Do not substitute an arbitrary helper that returns 'IStep<T>'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

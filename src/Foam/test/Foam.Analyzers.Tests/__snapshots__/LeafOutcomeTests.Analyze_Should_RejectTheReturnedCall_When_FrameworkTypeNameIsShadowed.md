@@ -40,7 +40,8 @@ namespace System.Threading.Tasks
     "Message": "'Read.Execute' returns an unclear outcome. Found 'global::System.Threading.Tasks.ValueTask.FromResult(Flow.Ok(1))' on the 'expression body' path. Return an explicit Foam outcome: use 'Ok(value)' for success or 'Error(error)' for failure, with the actual payload. Do not return a default result. See https://chillicream.com/docs/foam/diagnostics/foam301 or docs/diagnostics/foam301.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

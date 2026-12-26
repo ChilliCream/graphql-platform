@@ -4,7 +4,6 @@ using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace Foam.Analyzers.Inspectors;
@@ -62,9 +61,6 @@ internal sealed partial class PlanInspector
                     map && FindOperationSyntax(lambda.Body, body) is { } translation
                         ? OperandInspector.ReadExpression(translation, _methodStart)
                         : null,
-                IsWrapperDiagnosticSuppressed =
-                    lambda.Body.DescendantNodesAndSelf().Any(static node => node is SwitchExpressionSyntax)
-                    && IsWrapperDiagnosticSuppressed(call),
                 Syntax = ContinuationSyntax(
                     lambda.Input,
                     map ? PlanForm.WholeMapError : PlanForm.OrElse,
@@ -75,15 +71,6 @@ internal sealed partial class PlanInspector
         {
             parameters.RemoveAt(parameters.Count - 1);
         }
-    }
-
-    private bool IsWrapperDiagnosticSuppressed(InvocationExpressionSyntax call)
-    {
-        // Evaluate FOAM507 at the same authored call span used when it is reported.
-        var diagnostic = Diagnostic.Create(Errors.RecoveryInsideWrapper, call.GetLocation(), "");
-        return !CompilationWithAnalyzers
-            .GetEffectiveDiagnostics([diagnostic], Model.Compilation)
-            .Any(static issue => !issue.IsSuppressed);
     }
 
     private PlanOperationInfo ReadOrElseResult(ExpressionSyntax expression) => Read(expression, orElseResult: true);

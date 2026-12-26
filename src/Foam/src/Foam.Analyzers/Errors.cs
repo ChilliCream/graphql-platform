@@ -617,7 +617,8 @@ internal static class Errors
 
     public static DiagnosticDescriptor GetDescriptor(string id) => s_byId[id];
 
-    // A project must not switch off an error, because the program could then run without a check.
+    // A project must not switch off an error, because the program could then run without a check. 'NotConfigurable'
+    // covers settings and pragmas. The compiler ignores [SuppressMessage] only for diagnostics with the tag 'Compiler'.
     private static DiagnosticDescriptor Error(string id, string title, string message, string description)
         => Register(
             new(
@@ -629,7 +630,7 @@ internal static class Errors
                 isEnabledByDefault: true,
                 description: description,
                 helpLinkUri: DiagnosticDocs.HelpLink(id),
-                customTags: [WellKnownDiagnosticTags.NotConfigurable]));
+                customTags: [WellKnownDiagnosticTags.NotConfigurable, WellKnownDiagnosticTags.Compiler]));
 
     private static DiagnosticDescriptor Warning(string id, string title, string message, string description)
         => Register(

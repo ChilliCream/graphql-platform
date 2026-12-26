@@ -93,7 +93,8 @@ public sealed partial record WidenedLeaf
     "Message": "'new Scalar?(Value)' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -115,7 +116,8 @@ public sealed partial record WidenedLeaf
     "Message": "'Optional' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -137,7 +139,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(string?)null' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload?' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -159,7 +162,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(StepPayload)default(Scalar?)!' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -181,7 +185,8 @@ public sealed partial record WidenedLeaf
     "Message": "'default(OptionalScalar?)' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload?' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -203,7 +208,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(short?)Id' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -225,7 +231,8 @@ public sealed partial record WidenedLeaf
     "Message": "'OptionalId' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -247,7 +254,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(int?)default(Intermediate?)' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -269,7 +277,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(StepPayload?)default(OptionalScalar?)' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload?' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -291,7 +300,8 @@ public sealed partial record WidenedLeaf
     "Message": "'new Scalar?(Value)' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -313,7 +323,8 @@ public sealed partial record WidenedLeaf
     "Message": "'Optional' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -335,7 +346,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(string?)null' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload?' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -357,7 +369,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(StepPayload)default(Scalar?)!' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -379,7 +392,8 @@ public sealed partial record WidenedLeaf
     "Message": "'default(OptionalScalar?)' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload?' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -401,7 +415,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(short?)Id' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -423,7 +438,8 @@ public sealed partial record WidenedLeaf
     "Message": "'OptionalId' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -445,7 +461,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(int?)default(Intermediate?)' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -467,7 +484,8 @@ public sealed partial record WidenedLeaf
     "Message": "'(StepPayload?)default(OptionalScalar?)' creates an unexecuted step in 'WidenedLeaf'. 'Ok' treats the 'StepPayload?' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using Foam.Testing;
 using static Foam.Flow;
 using static Foam.Tests.GeneratedParallelForEach.Steps;
@@ -259,15 +258,15 @@ public sealed class GeneratedParallelForEachTests
                 var gates = new LineGates(3);
                 gates.Ends(item, End);
 
-                Result<int> End()
+                LineError? End()
                 {
                     switch (ending)
                     {
                         case Ending.Failure:
-                            return Error(failure);
+                            return failure;
                         case Ending.CallerCancellation:
                             caller.Cancel();
-                            return Ok(item);
+                            return null;
                         default:
                             throw fault;
                     }
@@ -366,28 +365,28 @@ public sealed class Trace
     }
 }
 
-// Holds every item until the test releases it. An item sees the loop's token and returns ten times its number
-// unless the test says otherwise.
+// Holds every item until the test releases it. An item sees the loop's token and has no error unless the test says
+// otherwise.
 public sealed class LineGates(int count)
 {
     private readonly TaskCompletionSource[] _entered = Gates(count);
     private readonly TaskCompletionSource[] _released = Gates(count);
-    private readonly Func<Result<int>>?[] _ends = new Func<Result<int>>?[count];
+    private readonly Func<LineError?>?[] _ends = new Func<LineError?>?[count];
 
     public int[] Started => [.. Enumerable.Range(0, count).Where(item => _entered[item].Task.IsCompleted)];
 
-    public void Ends(int item, Func<Result<int>> end) => _ends[item] = end;
+    public void Ends(int item, Func<LineError?> end) => _ends[item] = end;
 
     public Task Entered(int item)
         => _entered[item].Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
     public void Release(int item) => _released[item].TrySetResult();
 
-    public async ValueTask<Result<int>> Run(int item, CancellationToken cancellationToken)
+    public async ValueTask<LineError?> Run(int item, CancellationToken cancellationToken)
     {
         _entered[item].SetResult();
         await _released[item].Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-        return _ends[item] is { } end ? end() : Ok(item * 10);
+        return _ends[item]?.Invoke();
     }
 
     private static TaskCompletionSource[] Gates(int count)
@@ -407,8 +406,8 @@ public readonly partial record struct TripleLine(int Line)
 [Step]
 public readonly partial record struct GateLine(int Line, LineGates Gates)
 {
-    [SuppressMessage("Foam", "FOAM301", Justification = "The test supplies the outcome, so the leaf forwards it as it is.")]
-    private ValueTask<Result<int>> Execute(CancellationToken cancellationToken) => Gates.Run(Line, cancellationToken);
+    private async ValueTask<Result<int>> Execute(CancellationToken cancellationToken)
+        => await Gates.Run(Line, cancellationToken).ConfigureAwait(false) is { } error ? Error(error) : Ok(Line * 10);
 }
 
 [Step]

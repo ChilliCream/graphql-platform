@@ -23,7 +23,8 @@ using static Foam.Flow;
     "Message": "Inputs 'id' and 'Id' of 'Check' collide. Both generate 'id'. Rename 'id' to a name that generates a distinct factory parameter and update its uses. See https://chillicream.com/docs/foam/diagnostics/foam106 or docs/diagnostics/foam106.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

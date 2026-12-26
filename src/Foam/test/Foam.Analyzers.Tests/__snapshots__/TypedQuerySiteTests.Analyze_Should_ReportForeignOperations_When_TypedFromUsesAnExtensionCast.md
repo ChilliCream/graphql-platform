@@ -68,7 +68,8 @@ internal sealed partial record Subsequent(bool ChooseFirst)
     "Message": "'First' cannot compose 'from Number value in Steps.Read(11) where Steps.Check(value) select value'. 'QueryExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -92,7 +93,8 @@ internal sealed partial record Subsequent(bool ChooseFirst)
     "Message": "'from Number value in Steps.Read(11)' in 'global::First' binds to the wrong operation. C# selects 'Foam.IStep<int>.Cast<int>()', not 'Foam query operation Cast'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -114,7 +116,8 @@ internal sealed partial record Subsequent(bool ChooseFirst)
     "Message": "'Subsequent' cannot compose 'from start in Steps.Read(10) from Number value in Steps.Read(start + 1) where Steps.Check(value) select value'. 'QueryExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -138,7 +141,8 @@ internal sealed partial record Subsequent(bool ChooseFirst)
     "Message": "'from Number value in Steps.Read(start + 1)' in 'global::Subsequent' binds to the wrong operation. C# selects 'Foam.IStep<int>.Cast<int>()', not 'Foam query operation Cast'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

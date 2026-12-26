@@ -22,7 +22,8 @@ namespace App;
     "Message": "'App.Job' cannot compose query clause 'orderby n'. 'OrderByClause' is not a Foam query clause. Perform that data operation in a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. See https://chillicream.com/docs/foam/diagnostics/foam219 or docs/diagnostics/foam219.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

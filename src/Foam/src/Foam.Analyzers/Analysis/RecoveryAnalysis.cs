@@ -158,7 +158,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                 source.HasOpenErrors,
                 source.HasUnknownCalleeErrors,
                 source.HasOpenErrorContract,
-                source.HasOpenChildErrors && !operation.IsWrapperDiagnosticSuppressed,
+                source.HasOpenChildErrors,
                 source.MessageErrorSource,
                 source.UnknownErrorCall,
                 operation.Handler.Name,
@@ -199,7 +199,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                 secondary.InvalidateChildCalls();
             }
             // Ask whether the child ran, not whether its errors are open: a Validate group closes them. This holds for
-            // every recovery, so that suppressing FOAM507 cannot turn a denied check into a passed one.
+            // every recovery, also one that FOAM507 rejects, so that its callers do not count a denied check as passed.
             analysis.RecoversChild |= handler.CanSucceed && primary.ChildCalls != state.ChildCalls;
             analysis.RecoversMoreThanChild |=
                 handlesListedErrors && handler.CanSucceed && MissesChild(secondary, primary);

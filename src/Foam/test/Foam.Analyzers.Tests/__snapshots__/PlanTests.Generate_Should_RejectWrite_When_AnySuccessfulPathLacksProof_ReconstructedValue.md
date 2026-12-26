@@ -53,7 +53,8 @@ public sealed partial record Write(int Id)
     "Message": "'Save(new Item(x.Id))' requires 'Writable' on input 'Item' with value 'new Item(x.Id)'. Bind the value once. Check it using 'Authorize' and pass the same value to the call. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

@@ -23,7 +23,8 @@ using static Foam.Flow;
     "Message": "'Check' declares reserved member 'Result'. Foam reserves 'Result' on this step. Rename 'Result' to a non-reserved name and update its uses. See https://chillicream.com/docs/foam/diagnostics/foam107 or docs/diagnostics/foam107.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

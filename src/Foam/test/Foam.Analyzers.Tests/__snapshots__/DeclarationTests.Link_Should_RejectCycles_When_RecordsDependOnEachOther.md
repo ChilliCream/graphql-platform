@@ -23,7 +23,8 @@ using static Steps;
     "Message": "'A' never returns. Every path calls 'A → B → A' again. Add a path that returns without the recursive call. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/foam203.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [
       "Steps.cs: (2,58)-(2,61)",
@@ -48,7 +49,8 @@ using static Steps;
     "Message": "'B' never returns. Every path calls 'B → A → B' again. Add a path that returns without the recursive call. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/foam203.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [
       "Steps.cs: (3,58)-(3,61)",

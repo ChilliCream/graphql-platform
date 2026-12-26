@@ -43,7 +43,8 @@ public partial record Run
     "Message": "'new Library.Verify(Limit: 10)' omits child input 'Next'. 'Library.Verify' has no explicit child argument here. Pass the child directly as argument 'Next'. See https://chillicream.com/docs/foam/diagnostics/foam508 or docs/diagnostics/foam508.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

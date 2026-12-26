@@ -1,8 +1,8 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks.Sources;
 using Foam.Resilience;
 using Foam.Testing;
 using static Foam.Flow;
+using static Foam.ForwardingFixtures.Steps;
 using static Foam.Tests.Steps;
 using Branch = System.Func<Foam.StepContext, System.Threading.Tasks.ValueTask<Foam.Result<int>>>;
 using CleanupBranch = System.Func<Foam.StepContext, System.Threading.Tasks.ValueTask<int>>;
@@ -649,16 +649,6 @@ internal sealed partial record WhenAllCancellationTimeout(Branch Slow, TimeProvi
                 ? WhenAll(RunWhenAllCancellationBranch(Slow).Timeout(Duration), RunWhenAllCancellationBranch(Slow))
                 : WhenAll(RunWhenAllCancellationBranch(Slow), RunWhenAllCancellationBranch(Slow)).Timeout(Duration),
             Clock);
-}
-
-[Step]
-internal sealed partial record RunWhenAllCancellationBranch(Branch Body)
-{
-    [SuppressMessage(
-        "Foam",
-        "FOAM301",
-        Justification = "Return the producer's ValueTask unchanged so the test controls continuation delivery.")]
-    private ValueTask<Result<int>> Execute(StepContext context) => Body(context);
 }
 
 [Step]

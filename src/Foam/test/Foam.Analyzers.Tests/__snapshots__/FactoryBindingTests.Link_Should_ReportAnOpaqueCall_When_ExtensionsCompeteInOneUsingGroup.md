@@ -64,7 +64,8 @@ public record Deleted;
     "Message": "'Steps.Start(Id).Wrap()' in 'App.Read' matches multiple steps. Candidates: 'Alpha.Wrap', 'Beta.Wrap'. Name the intended factory explicitly, including its namespace and type arguments where needed. Do not rely on import order. See https://chillicream.com/docs/foam/diagnostics/foam202 or docs/diagnostics/foam202.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

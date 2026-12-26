@@ -47,6 +47,7 @@
     <Project Path="Foam/test/Foam.Analyzers.Tests/Foam.Analyzers.Tests.csproj" />
     <Project Path="Foam/test/Foam.AotTests/Foam.AotTests.csproj" />
     <Project Path="Foam/test/Foam.CodeFixes.Tests/Foam.CodeFixes.Tests.csproj" />
+    <Project Path="Foam/test/Foam.ForwardingFixtures/Foam.ForwardingFixtures.csproj" />
     <Project Path="Foam/test/Foam.Hosting.Tests/Foam.Hosting.Tests.csproj" />
     <Project Path="Foam/test/Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />
     <Project Path="Foam/test/Foam.HostingFixtures/Foam.HostingFixtures.csproj" />

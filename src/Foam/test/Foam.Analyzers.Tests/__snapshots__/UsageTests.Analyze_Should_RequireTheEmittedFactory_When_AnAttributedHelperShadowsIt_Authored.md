@@ -32,7 +32,8 @@ public record Unavailable;
     "Message": "'Load()' in 'global::Read' binds to the wrong operation. C# selects 'Read.Load()', not 'Load'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

@@ -435,12 +435,11 @@ public sealed class PlanNodeEmissionTests
     }
 
     [Fact]
-    public void Emit_Should_RejectThePlan_When_AnAttributeHidesTheBindingError()
+    public void Emit_Should_RejectThePlan_When_ACallHasABindingError()
     {
         // arrange
         const string source = """
             using Foam;
-            [assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("Foam", "FOAM215")]
             namespace App;
             [Step] public sealed partial record Read(int Value)
             {
@@ -457,9 +456,8 @@ public sealed class PlanNodeEmissionTests
         var result = Generate(compilation, out _);
 
         // assert
-        var rejected = Assert.Single(result.Diagnostics, issue => issue.Id == "FOAM201");
-        Assert.Equal(DiagnosticSeverity.Error, rejected.Severity);
-        Assert.Equal("App.Pipeline", rejected.Properties["foam.composition"]);
+        var rejected = Assert.Single(result.Diagnostics);
+        Assert.Equal(("FOAM215", DiagnosticSeverity.Error), (rejected.Id, rejected.Severity));
         Assert.DoesNotContain(
             result.GeneratedSources,
             source => source.HintName.StartsWith("Foam.PlanNodes.", StringComparison.Ordinal));

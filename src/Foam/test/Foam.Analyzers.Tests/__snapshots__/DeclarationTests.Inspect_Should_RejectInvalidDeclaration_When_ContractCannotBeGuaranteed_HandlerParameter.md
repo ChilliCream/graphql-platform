@@ -23,7 +23,8 @@ using static Foam.Flow;
     "Message": "'Read.Execute' has an unsupported signature. Found 'Foam.IStep<int> Execute(int x)'. Use 'Foam.IStep<int> Execute()'. Do not add execution parameters to an 'IStep<T>' composition. See https://chillicream.com/docs/foam/diagnostics/foam103 or docs/diagnostics/foam103.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

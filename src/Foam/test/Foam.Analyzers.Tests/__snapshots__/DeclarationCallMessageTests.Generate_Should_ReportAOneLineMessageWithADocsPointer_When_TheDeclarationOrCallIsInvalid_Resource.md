@@ -22,7 +22,8 @@ namespace App;
     "Message": "'App.Job' supplies resource 'missing' with no known type. 'Flow.Provide(Flow.Ok(1), missing)' does not expose a concrete scoped resource type. Pass a value with the concrete resource type. Do not use dynamic for the resource. See https://chillicream.com/docs/foam/diagnostics/foam509 or docs/diagnostics/foam509.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

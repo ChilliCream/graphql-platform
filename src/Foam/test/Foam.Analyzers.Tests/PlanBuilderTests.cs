@@ -94,7 +94,6 @@ public sealed class PlanBuilderTests
         "RecoveryOperationInfo.FallbackCode",
         "RecoveryOperationInfo.FallbackExpression",
         "RecoveryOperationInfo.Handler",
-        "RecoveryOperationInfo.IsWrapperDiagnosticSuppressed",
         "RecoveryOperationInfo.Operands",
         "RecoveryOperationInfo.Source",
         "RecoveryOperationInfo.SourceCode",

@@ -62,7 +62,8 @@ public sealed partial record Observe<T>(IStep<T> Inner)
     "Message": "'App.Run' cannot compose 'Store().Surprise()'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
@@ -84,7 +85,8 @@ public sealed partial record Observe<T>(IStep<T> Inner)
     "Message": "'Store().Surprise()' in 'global::App.Run' binds to the wrong operation. C# selects 'Foam.IStep<int>.Surprise()', not 'Foam operation Surprise'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

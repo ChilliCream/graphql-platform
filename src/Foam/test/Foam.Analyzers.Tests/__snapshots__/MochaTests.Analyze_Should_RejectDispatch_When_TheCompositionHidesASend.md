@@ -42,7 +42,8 @@ public record Missing;
     "Message": "'Area.Read' executes 'Sender.SendAsync(new Save())' directly. 'Mocha.Mediator.ISender.SendAsync<int>(Mocha.Mediator.ICommand<int>, System.Threading.CancellationToken)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

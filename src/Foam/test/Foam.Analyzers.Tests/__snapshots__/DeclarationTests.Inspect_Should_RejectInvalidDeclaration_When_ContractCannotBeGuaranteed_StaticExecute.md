@@ -23,7 +23,8 @@ using static Foam.Flow;
     "Message": "'Static' needs one instance method named 'Execute'. Found 'static Foam.Result<int> Execute()'. Use one non-generic method with a body and by-value parameters: 'Foam.Result<int> Execute()'. See https://chillicream.com/docs/foam/diagnostics/foam102 or docs/diagnostics/foam102.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

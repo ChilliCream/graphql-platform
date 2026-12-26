@@ -53,7 +53,8 @@ public sealed partial record Write(int Id)
     "Message": "'Save(x)' requires 'Writable' on input 'Item' with value 'x'. The path 'Authorize(p).When(Id == 0) at line 33' reaches the call without that fact. Check the same value before the call using 'Authorize': 'global::Foam.Flow.Ok(x).Do(checkedValue => global::Orders.Steps.Authorize(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [
       "Steps.cs: (32,54)-(32,80)"

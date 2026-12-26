@@ -128,7 +128,8 @@ public sealed partial record ReadReport : IQuery<ReadReport.Result>
     "Message": "'ReadLease' requires scoped resource 'Lease'. The region 'around Steps.ReadLease(false)' supplies 'none'. Supply a 'Lease' inside 'ReadReport.Execute' with 'Flow.Provide(Steps.ReadLease(false), (global::LeaseLibrary.Lease)resource)'. Replace 'resource' with the actual value. Do not supply it only to a sibling branch. See https://chillicream.com/docs/foam/diagnostics/foam502 or docs/diagnostics/foam502.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

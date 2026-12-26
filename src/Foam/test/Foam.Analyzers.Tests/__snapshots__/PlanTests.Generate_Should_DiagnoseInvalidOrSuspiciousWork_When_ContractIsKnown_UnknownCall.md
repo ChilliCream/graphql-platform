@@ -53,7 +53,8 @@ public sealed partial record Write(int Id)
     "Message": "No step named 'Hidden'. Steps are declared as '[Step]' records and called through their namespace's 'Steps' factory. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

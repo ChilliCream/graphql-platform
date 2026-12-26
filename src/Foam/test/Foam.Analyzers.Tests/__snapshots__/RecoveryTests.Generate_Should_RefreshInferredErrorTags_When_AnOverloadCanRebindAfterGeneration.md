@@ -100,7 +100,8 @@ Unchanged Foam.Root.App.Translated.g.cs
     "Message": "'Flow.Error(Make(new Token()))' in 'global::App.Translated' has no verified error type. The error type is 'App.Actual' and the contract expects 'App.Old'. Name the concrete error type explicitly as 'global::App.Old'. Do not use 'object' as the error type. See https://chillicream.com/docs/foam/diagnostics/foam302 or docs/diagnostics/foam302.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

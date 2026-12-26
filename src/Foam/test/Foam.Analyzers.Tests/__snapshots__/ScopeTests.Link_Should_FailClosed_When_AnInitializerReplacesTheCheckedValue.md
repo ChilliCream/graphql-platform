@@ -64,7 +64,8 @@ public partial record Transaction(IStep<int> Next)
     "Message": "'Sales.Run' initializes 'Sales.Save' outside its positional inputs. Found '{ Item = new Item(2) }' on 'new Save(Item) { Item = new Item(2) }'. Pass the values as positional inputs. Do not replace the initializer with a with-expression. See https://chillicream.com/docs/foam/diagnostics/foam215 or docs/diagnostics/foam215.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

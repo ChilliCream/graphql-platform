@@ -36,7 +36,8 @@ public record Missing;
     "Message": "The generic leaf 'Read' has an unsupported signature. Found 'int Execute()'. It is also a message. Move the message interface to a step without type parameters that calls this one. See https://chillicream.com/docs/foam/diagnostics/foam505 or docs/diagnostics/foam505.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

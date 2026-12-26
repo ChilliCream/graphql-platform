@@ -16,7 +16,7 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 3. Find the heading on that page that matches your code, and apply its fix.
 4. Rebuild. Done means the id is gone, the check or error that it protects is still in the plan, and a test covers the case.
 
-`NoWarn`, `.editorconfig` and `#pragma warning disable` can switch off a Foam warning, but never a Foam error. An exception to a condition belongs in the code, as a leaf with `[Proves<X>]` that contains the reason, or as a `Provide` around the call.
+`NoWarn`, `.editorconfig`, `#pragma warning disable` and `[SuppressMessage]` can switch off a Foam warning, but never a Foam error. An exception to a condition belongs in the code, as a leaf with `[Proves<X>]` that contains the reason, or as a `Provide` around the call.
 
 The warning [FOAM701](../diagnostics/foam701.md) means that the build ran without analyzers and skipped errors such as FOAM205, FOAM207, FOAM209, FOAM301 and FOAM504, so build again with `-p:RunAnalyzers=true` before you call the code clean.
 

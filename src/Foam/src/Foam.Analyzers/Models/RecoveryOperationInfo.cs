@@ -9,8 +9,6 @@ internal sealed record RecoveryOperationInfo(
 {
     public string? Binding { get; init; }
 
-    public bool IsWrapperDiagnosticSuppressed { get; init; }
-
     // The body of a whole-error MapError handler, which lowering copies.
     public OperandInfo? HandlerOperand { get; init; }
 

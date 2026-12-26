@@ -35,7 +35,8 @@ public partial record Read
     "Message": "'Load()' creates an unexecuted step in 'Read'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data: 'Load()'. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

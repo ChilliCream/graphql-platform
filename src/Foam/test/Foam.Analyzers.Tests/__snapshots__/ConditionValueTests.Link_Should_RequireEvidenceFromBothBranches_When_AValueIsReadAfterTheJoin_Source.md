@@ -96,7 +96,8 @@ namespace Billing;
     "Message": "'Read(value)' requires 'Positive' on input 'Amount' with value 'value'. The path 'Ok(Other) at line 16' reaches the call without that fact. Check the same value before the call using 'KeptPromise', 'Check': 'global::Foam.Flow.Ok(value).Do(checkedValue => global::Prices.Steps.Check(checkedValue)).Then(checkedValue => Read(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [
       "Steps.cs: (15,73)-(15,82)"
@@ -120,7 +121,8 @@ namespace Billing;
     "Message": "'Promise' does not establish 'Positive' on 'Amount'. The successful path 'Ok() at line 22' lacks that fact. Establish 'Positive' on 'Amount' before returning success on that path. Do not add another Post annotation to stand in for a check. See https://chillicream.com/docs/foam/diagnostics/foam402 or docs/diagnostics/foam402.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [
       "Steps.cs: (21,74)-(21,78)"

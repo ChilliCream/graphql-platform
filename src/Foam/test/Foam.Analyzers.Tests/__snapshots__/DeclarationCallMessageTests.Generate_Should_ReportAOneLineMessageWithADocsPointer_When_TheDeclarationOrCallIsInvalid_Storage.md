@@ -22,7 +22,8 @@ namespace App;
     "Message": "'Job' does not use its positional inputs directly. 'Id' bypasses the input list '(int Id)'. Use only the record's own positional inputs: 'partial record Job(int Id)'. Move custom construction logic into Execute. Do not redeclare a positional property. See https://chillicream.com/docs/foam/diagnostics/foam104 or docs/diagnostics/foam104.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

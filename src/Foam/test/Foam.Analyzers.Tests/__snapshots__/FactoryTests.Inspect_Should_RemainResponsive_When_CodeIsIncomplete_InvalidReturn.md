@@ -24,7 +24,8 @@ using static Foam.Flow;
     "Message": "'Read.Execute' has an unsupported signature. Found 'System.Threading.Tasks.Task<System.Threading.Tasks.Task<int[]>> Execute()'. Use 'System.Threading.Tasks.Task<int[]> Execute()'. Return one task and await any inner task in Execute. See https://chillicream.com/docs/foam/diagnostics/foam103 or docs/diagnostics/foam103.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

@@ -696,6 +696,9 @@ check_analyzers() {
 checked='Steps: error FOAM209,Steps: error FOAM209'
 check_analyzers Library "$checked"
 check_analyzers Library "$checked" -p:RunAnalyzers=true -p:RunAnalyzersDuringBuild=false
+echo '[assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("Foam", "FOAM209")]' > Library/Suppressions.cs
+check_analyzers Library "$checked"
+rm Library/Suppressions.cs
 check_analyzers Library 'Library: warning FOAM701' -p:RunAnalyzers=false
 if ! grep -Fqx "$(sed -nE 's/^.*warning FOAM701: (.*) \[.*$/\1/p' build.log)" "$docs/diagnostics/foam701.md"; then
     cat build.log

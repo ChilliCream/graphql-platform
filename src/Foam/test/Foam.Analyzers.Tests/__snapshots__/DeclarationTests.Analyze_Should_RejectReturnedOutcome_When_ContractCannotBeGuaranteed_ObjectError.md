@@ -23,7 +23,8 @@ using static Foam.Flow;
     "Message": "'Error(new object())' in 'global::Bad' has no verified error type. The error type is 'object' and the contract expects 'none'. Use a concrete error type in 'Error(new object())'. Do not use 'object' as the error type. See https://chillicream.com/docs/foam/diagnostics/foam302 or docs/diagnostics/foam302.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {

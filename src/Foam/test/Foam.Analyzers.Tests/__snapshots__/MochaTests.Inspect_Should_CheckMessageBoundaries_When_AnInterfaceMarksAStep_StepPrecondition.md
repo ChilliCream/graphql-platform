@@ -36,7 +36,8 @@ public record Missing;
     "Message": "Message 'Read' requires 'Area.Missing' at entry. Mocha dispatch does not supply that proof for 'Read'. Put the precondition on an inner step. Establish it inside 'Read.Execute'. Do not remove the safety check from the inner work. See https://chillicream.com/docs/foam/diagnostics/foam603 or docs/diagnostics/foam603.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
-      "NotConfigurable"
+      "NotConfigurable",
+      "Compiler"
     ],
     "AdditionalLocations": [],
     "Properties": {
