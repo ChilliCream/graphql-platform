@@ -1789,9 +1789,9 @@ internal sealed partial class PlanInspector(
             {
                 type = null;
             }
-            // Only an assignment can change a reference.
+            // Only an assignment can change a reference, also one through a reference to the variable.
             if (type is { IsReferenceType: true }
-                && uses.All(static use => use.Path.Length > 0))
+                && uses.All(static use => use.Path.Length > 0 && use.Member != VariableUse.Reference))
             {
                 return;
             }
@@ -1819,7 +1819,7 @@ internal sealed partial class PlanInspector(
                 {
                     if (type is null)
                     {
-                        (values ??= []).Add(writes.Defer(value, use));
+                        (values ??= []).UnionWith(writes.Defer(value, use));
                     }
                     else if (writes.IsWrite(use, type))
                     {

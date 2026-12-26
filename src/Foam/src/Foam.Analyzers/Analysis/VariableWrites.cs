@@ -41,6 +41,10 @@ internal sealed class VariableWrites(
         {
             return true;
         }
+        if (use.Member == VariableUse.Reference)
+        {
+            return WritesReference(use, type, link);
+        }
         if (type is not ({ IsValueType: true } or ITypeParameterSymbol { IsReferenceType: false }))
         {
             return false;
@@ -55,7 +59,7 @@ internal sealed class VariableWrites(
         ITypeSymbol receiver,
         Func<VariableUse, (SemanticModel Model, SyntaxNode Node)?>? link)
     {
-        var canWrite = use.Member == VariableUse.Reference || WritingMembers.Declares(receiver, use.Member);
+        var canWrite = WritingMembers.Declares(receiver, use.Member);
         if (!canWrite && !NamesRefExtension(use))
         {
             return false;
@@ -82,8 +86,6 @@ internal sealed class VariableWrites(
             BracketedArgumentListSyntax { Parent: ExpressionSyntax slice } when use.Member == VariableUse.Span =>
                 bound.GetTypeInfo(slice, cancellationToken).Type is var type
                 && (ValueExpressionInspector.IsUnbound(type) || type.IsSystemType("Span", arity: 1)),
-            ExpressionSyntax place when use.Member == VariableUse.Reference =>
-                SpanConversion.IsReferenced(place, bound, cancellationToken),
             // A loop with a ref variable takes a span without a conversion.
             ExpressionSyntax place
                 when use.Member == VariableUse.Span && use.Node.Parent is not ForEachStatementSyntax =>
@@ -163,11 +165,81 @@ internal sealed class VariableWrites(
         ISymbol? Find(ExpressionSyntax access) => bound.GetSymbolInfo(access, cancellationToken).Symbol;
     }
 
+    private bool WritesReference(
+        VariableUse use,
+        ITypeSymbol type,
+        Func<VariableUse, (SemanticModel Model, SyntaxNode Node)?>? link)
+    {
+        var place = (ExpressionSyntax)use.Node;
+        if (WritingMembers.FindStorage(type, use.Path) is not { } storage || !CanTakeReceiver(storage, place))
+        {
+            return false;
+        }
+
+        var (bound, node) = link?.Invoke(use) ?? (model, place);
+        return FollowReference((ExpressionSyntax)node, bound) ?? VariableUse.IsStoredByCall(place);
+    }
+
+    private bool? FollowReference(ExpressionSyntax place, SemanticModel bound)
+        => ReferenceFlow.Writes(
+            place,
+            bound,
+            (use, type) => IsWrite(use, type, item => (bound, item.Node)),
+            cancellationToken);
+
+    // Only an extension, or a member that the type declares for it, gives a reference to the value that it runs on.
+    private static bool CanTakeReceiver(ITypeSymbol type, ExpressionSyntax place)
+        => place.Parent switch
+        {
+            MemberAccessExpressionSyntax member when member.Expression == place => !type.IsReferenceType
+                && type.GetMembers(member.Name.Identifier.ValueText) is var members
+                && (members.IsEmpty || members.Any(ReferenceFlow.TakesReceiver)),
+            ElementAccessExpressionSyntax element when element.Expression == place => !type.IsReferenceType,
+            _ => true
+        };
+
     /// <summary>
-    /// The write that a use makes when the type of the variable is known only after linking.
+    /// The writes that a use makes when the type of the variable is known only after linking.
     /// </summary>
-    public ValueWrite Defer(ValueReference value, VariableUse use)
-        => new(value, use.Path) { WritesAnyValueType = use.IsAssignment || NamesRefExtension(use) };
+    public IEnumerable<ValueWrite> Defer(ValueReference value, VariableUse use)
+    {
+        if (use.Member != VariableUse.Reference)
+        {
+            yield return new(value, use.Path) { WritesAnyValueType = use.IsAssignment || NamesRefExtension(use) };
+            yield break;
+        }
+
+        var place = (ExpressionSyntax)use.Node;
+        if (use.Path == VariableUse.Reference && FindSameVariable(place) is { } same)
+        {
+            var uses = VariableUse.Read(
+                same,
+                model,
+                includeGuesses: false,
+                cancellationToken,
+                includeReferences: false);
+            foreach (var part in uses ?? [])
+            {
+                yield return part.Path.Length == 0
+                    ? new(value)
+                    : new(value, part.Path) { WritesAnyValueType = part.IsAssignment || NamesRefExtension(part) };
+            }
+        }
+        if (FollowReference(place, model) ?? VariableUse.IsStoredByCall(place))
+        {
+            yield return new(value, use.Path) { WritesAnyValueType = true };
+        }
+    }
+
+    // Unsafe.AsRef gives the variable that it takes.
+    private ExpressionSyntax? FindSameVariable(ExpressionSyntax place)
+        => place.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call }
+            && model.GetSymbolInfo(call, cancellationToken) is var info
+            && (info.Symbol ?? info.CandidateSymbols.FirstOrDefault())
+                is IMethodSymbol { Name: "AsRef", ContainingType: { Name: "Unsafe" } declaring }
+            && declaring.ContainingNamespace.ToDisplayString() == "System.Runtime.CompilerServices"
+                ? call
+                : null;
 
     private bool NamesRefExtension(VariableUse use)
         => (_refExtensions ??= RefExtensionNames.InScope(model, method, cancellationToken)).Contains(use.Member);

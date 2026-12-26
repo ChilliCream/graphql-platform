@@ -34,6 +34,15 @@ internal partial class ComputedPlanTypes(
     private (TextSpan Span, string Name)? _copiedWrite;
     private PlanOperationInfo? _root;
 
+    // The copies of the authored code that FindWrite has bound with the types of the plan, or null for code that cannot
+    // be bound on its own.
+    private readonly Dictionary<SyntaxNode, (SemanticModel Model, SyntaxNode Code)?> _linkedCode = [];
+
+    /// <summary>
+    /// Receives each piece of code that is bound again with the types of the plan. Tests count them.
+    /// </summary>
+    internal static AsyncLocal<Action<SyntaxNode>?> LinkHook { get; } = new();
+
     // Put the optional capture state on the gated path, not on every composition.
     internal sealed class WithLinkedInputs(
         SemanticModel model,
@@ -1550,6 +1559,8 @@ internal partial class ComputedPlanTypes(
             && projection.Parent is ParenthesizedLambdaExpressionSyntax { ParameterList.Parameters.Count: > 1 } tuple
                 ? tuple.ParameterList.Parameters
                 : default;
+        // The plan can have learned types since the last search.
+        _linkedCode.Clear();
         foreach (var (name, uses) in _writes.Variables)
         {
             var slotName = name.Identifier.ValueText;
@@ -1573,7 +1584,7 @@ internal partial class ComputedPlanTypes(
                     || (use.IsAssignment || reference.IsRequired)
                         && slot.Type is { } typeName
                         && ReadSlotType(slot, typeName, name) is { } type
-                        && _writes.IsWrite(use, type, LinkUse))
+                        && _writes.IsWrite(use, type, item => LinkUse(item, projection)))
                 {
                     return (Relative(use.Node.Span), slotName);
                 }
@@ -1584,15 +1595,20 @@ internal partial class ComputedPlanTypes(
 
     // C# gives a step value no type before the factories exist, and binds a call on it to any extension method of that
     // name. Binds the code around a use again, in a lambda whose parameters have the types of the plan.
-    private (SemanticModel Model, SyntaxNode Node)? LinkUse(VariableUse use)
+    private (SemanticModel Model, SyntaxNode Node)? LinkUse(VariableUse use, SyntaxNode projection)
     {
         var context = FindContext(use.Node, model);
         if (context is ArgumentSyntax argument)
         {
-            return LinkInput(argument, use.Node);
+            return FindLinked(argument, LinkInput);
         }
 
-        foreach (var code in context.AncestorsAndSelf())
+        var surroundings = context.AncestorsAndSelf();
+        if (FindExpression(context) is { } expression)
+        {
+            surroundings = surroundings.Prepend(expression);
+        }
+        foreach (var code in surroundings)
         {
             // The code around a lambda gives its parameters their types.
             if (code is not (ExpressionSyntax or BlockSyntax) or LambdaExpressionSyntax)
@@ -1600,38 +1616,41 @@ internal partial class ComputedPlanTypes(
                 continue;
             }
 
-            // Wider code declares the variables that the plan does not know, and has the receiver of '?.'.
-            if (IsBehindConditionalAccess(code) || ReadSlots(code) is not { } slots)
-            {
-                continue;
-            }
-
-            var mark = new SyntaxAnnotation();
-            if (LinkCode(slots, code.ReplaceNode(use.Node, use.Node.WithAdditionalAnnotations(mark)), code.SpanStart)
-                is not var (linked, root))
-            {
-                return null;
-            }
-
-            // Wider code can also give the parameters of a lambda their types.
-            var node = root.GetAnnotatedNodes(mark).Single();
-            if (!HasGuess(linked, FindContext(node, linked)))
+            // Wider code declares the variables that the plan does not know, and has the receiver of '?.'. It can also
+            // give the parameters of a lambda their types.
+            if (FindLinked(code, LinkBody) is var (linked, node) && !HasGuess(linked, FindContext(node, linked)))
             {
                 return (linked, node);
             }
         }
         return null;
 
-        // C# cannot bind '.Member' or '[index]' without the '?' before it.
-        static bool IsBehindConditionalAccess(SyntaxNode code)
-            => code.DescendantNodesAndSelf()
-                .Where(static node => node is MemberBindingExpressionSyntax or ElementBindingExpressionSyntax)
-                .Select(static binding =>
-                    binding.Ancestors()
-                        .OfType<ConditionalAccessExpressionSyntax>()
-                        .First(access => access.WhenNotNull.Span.Contains(binding.Span))
-                )
-                .Any(access => !code.Span.Contains(access.Span));
+        // The uses in a block, or in an expression, are bound together. One binding for each use would bind the code
+        // around them again and again.
+        (SemanticModel Model, SyntaxNode Node)? FindLinked<T>(
+            T code,
+            Func<T, (SemanticModel Model, SyntaxNode Code)?> bind) where T : SyntaxNode
+        {
+            if (!_linkedCode.TryGetValue(code, out var found))
+            {
+                found = bind(code);
+                _linkedCode.Add(code, found);
+            }
+            return found is var (linked, copy) ? (linked, FindCopy(use.Node, code, copy)) : null;
+        }
+
+        // The whole copied expression around a call that takes a reference. The calls of a chain contain each other, so
+        // each of them would be bound on its own otherwise.
+        ExpressionSyntax? FindExpression(SyntaxNode code)
+            => use.Member != VariableUse.Reference || projection is MethodDeclarationSyntax
+                ? null
+                : code.AncestorsAndSelf()
+                    .TakeWhile(node =>
+                        node is not (StatementSyntax or AnonymousFunctionExpressionSyntax)
+                        && projection.Span.Contains(node.Span)
+                    )
+                    .OfType<ExpressionSyntax>()
+                    .LastOrDefault();
 
         // The code around a value decides whether C# converts it, and a pattern has the type of the properties that it
         // names.
@@ -1642,7 +1661,10 @@ internal partial class ComputedPlanTypes(
                     place,
                     bound,
                     cancellationToken),
-                _ when use.Member == VariableUse.Reference => node.FirstAncestorOrSelf<InvocationExpressionSyntax>()!,
+                ExpressionSyntax place when use.Member == VariableUse.Reference => ReferenceFlow.FindContext(
+                    place,
+                    bound,
+                    cancellationToken),
                 IdentifierNameSyntax => node.FirstAncestorOrSelf<PatternSyntax>() ?? node,
                 _ => node
             };
@@ -1656,39 +1678,68 @@ internal partial class ComputedPlanTypes(
                 );
     }
 
+    private (SemanticModel Model, SyntaxNode Code)? LinkBody(SyntaxNode code)
+    {
+        return IsBehindConditionalAccess() || ReadSlots(code) is not { } slots
+            ? null
+            : LinkCode(slots, (CSharpSyntaxNode)code, code.SpanStart);
+
+        // C# cannot bind '.Member' or '[index]' without the '?' before it.
+        bool IsBehindConditionalAccess()
+            => code.DescendantNodesAndSelf()
+                .Where(static node => node is MemberBindingExpressionSyntax or ElementBindingExpressionSyntax)
+                .Select(static binding =>
+                    binding.Ancestors()
+                        .OfType<ConditionalAccessExpressionSyntax>()
+                        .First(access => access.WhenNotNull.Span.Contains(binding.Span))
+                )
+                .Any(access => !code.Span.Contains(access.Span));
+    }
+
     // Binds the argument of a generated factory as the result of a lambda that returns the type of the input. C# converts
     // both implicitly, while a cast could use an explicit operator.
-    private (SemanticModel Model, SyntaxNode Node)? LinkInput(ArgumentSyntax argument, SyntaxNode use)
+    private (SemanticModel Model, SyntaxNode Code)? LinkInput(ArgumentSyntax argument)
     {
         if (ReadInputType(argument) is not { } type || ReadSlots(argument.Expression) is not { } slots)
         {
             return null;
         }
 
-        var mark = new SyntaxAnnotation();
-        var value = SyntaxFactory.ParenthesizedExpression(
-            argument.Expression.ReplaceNode(use, use.WithAdditionalAnnotations(mark)));
         // C# takes the type of a generic input from the value.
         var result = type is ITypeParameterSymbol ? null : SyntaxFactory.ParseTypeName(_names.Format(type));
-        return LinkCode(slots, value, argument.SpanStart, result) is var (linked, root)
-            ? (linked, root.GetAnnotatedNodes(mark).Single())
+        var value = SyntaxFactory.ParenthesizedExpression(argument.Expression);
+        return LinkCode(slots, value, argument.SpanStart, result) is var (linked, copy)
+            ? (linked, ((ParenthesizedExpressionSyntax)copy).Expression)
             : null;
     }
 
-    private (SemanticModel Model, SyntaxNode Root)? LinkCode(
+    private (SemanticModel Model, SyntaxNode Code)? LinkCode(
         IEnumerable<Slot> slots,
-        SyntaxNode code,
+        CSharpSyntaxNode code,
         int position,
         TypeSyntax? result = null)
     {
+        LinkHook.Value?.Invoke(code);
         var parameters = slots.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}");
-        var statement = SyntaxFactory.ExpressionStatement(
-            SyntaxFactory
-                .ParenthesizedLambdaExpression(
-                    SyntaxFactory.ParseParameterList($"({string.Join(", ", parameters)})"),
-                    (CSharpSyntaxNode)code)
-                .WithReturnType(result));
-        return model.TryGetSpeculativeSemanticModel(position, statement, out var linked) ? (linked, statement) : null;
+        var lambda = SyntaxFactory
+            .ParenthesizedLambdaExpression(
+                SyntaxFactory.ParseParameterList($"({string.Join(", ", parameters)})"),
+                code)
+            .WithReturnType(result);
+        var statement = SyntaxFactory.ExpressionStatement(lambda);
+        return model.TryGetSpeculativeSemanticModel(position, statement, out var linked)
+            ? (linked, ((LambdaExpressionSyntax)statement.Expression).Body)
+            : null;
+    }
+
+    // The copy has the same text, so the node has the same place in it.
+    private static SyntaxNode FindCopy(SyntaxNode node, SyntaxNode code, SyntaxNode copy)
+    {
+        var start = code is ArgumentSyntax argument ? argument.Expression.SpanStart : code.SpanStart;
+        var span = new TextSpan(copy.SpanStart + node.SpanStart - start, node.Span.Length);
+        return copy
+            .DescendantNodesAndSelf(item => item.Span.Contains(span))
+            .First(item => item.Span == span && item.RawKind == node.RawKind);
     }
 
     // The type of the input that the argument of a generated factory supplies, or a type parameter of the step when C#

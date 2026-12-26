@@ -34,11 +34,15 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
     /// Whether to add the uses that are possible when C# guesses the type of an index or an argument wrong.
     /// </param>
     /// <param name="cancellationToken">Stops the search.</param>
+    /// <param name="includeReferences">
+    /// Whether to add the calls and spans that take a reference to the variable.
+    /// </param>
     public static List<VariableUse>? Read(
         ExpressionSyntax variable,
         SemanticModel model,
         bool includeGuesses,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeReferences = true)
     {
         if (SyntaxFacts.IsInTypeOnlyContext(variable))
         {
@@ -50,15 +54,16 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
         var place = Unwrap(variable);
         while (true)
         {
-            // The reference that a call returns can be one to a variable that it takes.
-            if (place.FirstAncestorOrSelf<InvocationExpressionSyntax>() is { } taker && IsStored(taker))
-            {
-                Add(place, Append(Reference));
-            }
             if (FindAssignment(place) is { } assignment)
             {
                 (uses ??= []).Add(new(assignment, path, IsAssignment: true));
                 return uses;
+            }
+            // The code can write the variable through a reference that a call returns or a span holds.
+            if (includeReferences
+                && ReferenceFlow.Writes(place, model, isWrite: null, cancellationToken) != false)
+            {
+                Add(place, Append(Reference));
             }
 
             switch (place.Parent)
@@ -131,7 +136,8 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
             {
                 Add(place, Append(Span));
             }
-            if (path.Length == 0)
+            // C# matches a copy of what a call returns.
+            if (path.Length == 0 && variable is not InvocationExpressionSyntax)
             {
                 if (place.Parent is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.IsExpression } test)
                 {
@@ -470,7 +476,13 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
             _ => false
         };
 
-    // Whether the code writes what the reference that a call returns refers to, or a part of it.
+    /// <summary>
+    /// Whether the code assigns the result of the call that takes the variable, or a part of the result. This decides
+    /// when C# cannot bind the call.
+    /// </summary>
+    public static bool IsStoredByCall(ExpressionSyntax place)
+        => place.FirstAncestorOrSelf<InvocationExpressionSyntax>() is { } taker && IsStored(taker);
+
     private static bool IsStored(ExpressionSyntax reference)
     {
         var place = Unwrap(reference);
@@ -484,8 +496,10 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
         };
     }
 
-    // The syntax that takes the storage of the expression to write it. A ref can write it wherever it goes.
-    private static SyntaxNode? FindAssignment(ExpressionSyntax place)
+    /// <summary>
+    /// Finds the syntax that takes the storage of the expression to write it. A ref can write it wherever it goes.
+    /// </summary>
+    public static SyntaxNode? FindAssignment(ExpressionSyntax place)
         => place.Parent switch
         {
             ArgumentSyntax { Parent: TupleExpressionSyntax tuple } => FindAssignment(Unwrap(tuple)),
@@ -582,8 +596,10 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
                 : [expression as IdentifierNameSyntax];
     }
 
-    // These forms still mean the storage of the operand.
-    private static ExpressionSyntax Unwrap(ExpressionSyntax expression)
+    /// <summary>
+    /// Finds the outermost form around the expression that still means its storage, such as parentheses.
+    /// </summary>
+    public static ExpressionSyntax Unwrap(ExpressionSyntax expression)
     {
         while (
             expression.Parent

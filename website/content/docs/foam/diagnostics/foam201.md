@@ -111,6 +111,7 @@ Fix any C# errors in the block. If it creates a step, compose that step instead 
   - `GetAwaiter` for `await` and `GetPinnableReference` for `fixed`
 - a `Length` or `Count` extension property with a `ref` receiver, when C# needs the length for an index from the end or for a range such as `value[^1]` or `value[1..]`
 - an inline array taken as a `Span<T>`, for example by an argument, a range or `foreach (ref var item in value)`
+- a write through a reference to the value that a call returns or a span holds, such as `Unsafe.AsRef(in value).Count = 1` or `MemoryMarshal.GetReference(span) = 1` for a `ReadOnlySpan<T>` of an inline array. Foam follows the reference through what a call, a member or a local function returns, through an `out` or `ref` argument that is a span, and through local variables: `ref` and `ref readonly` variables, spans, other ref structs, pointers, the parts of a deconstruction and the variable of a `foreach`. The limits are [below](#writes-that-foam-does-not-detect)
 - a C# form that Foam does not know, such as `unsafe(value)` or `__makeref(value)`
 
 C# usually matches the elements of a tuple literal in place, so the patterns above also count on an element of a literal that names the value, with a nested pattern or with a dotted name: `(value, 1) is { Item1: { Value: int } }` and `(value, 1) is { Item1.Value: int }` are the same write.
@@ -118,6 +119,10 @@ C# usually matches the elements of a tuple literal in place, so the patterns abo
 The rule also holds for a part of the value: a field, an element of an inline array, or a property or indexer that returns a `ref`. A `readonly` field is copied before a method runs on it, and a `ref` from a `readonly` property or indexer points outside the value, so a method call on either does not count.
 
 Foam reads the declaration of a method, not its body. A method that is not `readonly` therefore counts as a write even when it changes nothing. Mark it, or the whole struct, `readonly` to use it. When Foam cannot tell which overload or extension a call means, the call counts as a write if one of the candidates can write. The same holds for an argument that is an inline array while the called method is not known yet, because the method could take a `Span<T>`.
+
+A method that takes the value by `in`, by `ref readonly` or as a `ReadOnlySpan<T>` can return a reference to it. When it returns a `ref`, a pointer, a `Span<T>` or another ref struct that can write, a write to the result counts as a write of the value, even when the method returns a reference to something else. For a store such as `store[in value] = 1`, pass a copy of the value in a local variable instead. The same rule covers passing that span or pointer to a method, or calling a method of the span that is not known to only read. Reading the result is fine, as in `Unsafe.AsRef(in value).Count`, and so is a write that reaches an object, such as an element of an array or a `List<T>`.
+
+A `ref` argument always counts as a write, even when the method only reads it. Use `in` to read, as in `Vector64.LoadUnsafe(in MemoryMarshal.GetReference(span))`.
 
 A member of the struct wins over an extension with a `ref` receiver only when C# can use it for the call. C# passes over a `Cast` whose constraints the type does not meet, over a `Deconstruct` whose parameters are not `out`, and over a `Length` or `Count` that is not an `int` instance property with a getter that the code can access, or that returns a `ref`. The extension then runs on the value, so this is a write.
 
@@ -133,7 +138,17 @@ Foam rejects these uses as well, although they write nothing:
 
 C# runs a member on a copy after a cast, in the statement `var (a, b) = value`, in a pattern on a part of the value and through a method group, so these are not writes. The `Value` of a `[Union]` struct is the exception: C# matches it with the `TryGetValue` of the union itself. On their own, the patterns `null`, `{ }` and `object` do not call `TryGetValue`, also on `Value`, so they are not writes either. C# does not add a `TryGetValue` to a union that you declare with the `union` keyword, so a pattern on such a union only reads it.
 
-Foam does not detect a property getter or indexer getter of a struct that changes the struct, nor such a change in the `GetEnumerator` that `foreach` or a spread calls, in the `GetAsyncEnumerator` that `await foreach` calls, or in `Equals`, `GetHashCode`, `ToString` or `CompareTo`. The copy then gives another result than the authored code. Mark these members `readonly` and the C# compiler reports such a change. Foam also does not detect a write through unsafe code such as `Unsafe.AsRef`.
+### Writes that Foam does not detect
+
+The build accepts these writes, and the copy then gives another result than the authored code:
+
+- a property getter or indexer getter of a struct that changes the struct, and such a change in the `GetEnumerator` that `foreach` or a spread calls, in the `GetAsyncEnumerator` that `await foreach` calls, or in `Equals`, `GetHashCode`, `ToString` or `CompareTo`. Mark these members `readonly` and the C# compiler reports such a change
+- a method that takes the value by `in`, by `ref readonly` or as a `ReadOnlySpan<T>` and writes it in its own body with code such as `Unsafe.AsRef`
+- a ref struct that a method call gives the value in one statement and that the code writes through in a later one, such as `holder.Set(value)` and then `MemoryMarshal.GetReference(holder.Items) = 1`
+
+Copy the value to a local variable before code of the last two kinds. The authored code then changes the local copy as well.
+
+### What Foam reports
 
 A write to an outer slot would not reach later steps, so Foam rejects it:
 

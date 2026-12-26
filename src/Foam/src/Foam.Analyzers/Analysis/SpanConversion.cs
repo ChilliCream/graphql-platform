@@ -87,25 +87,6 @@ internal static class SpanConversion
     }
 
     /// <summary>
-    /// Whether the expression is the argument of a call that returns a reference, and the call takes the variable
-    /// itself or a <c>ReadOnlySpan&lt;T&gt;</c> of it.
-    /// </summary>
-    public static bool IsReferenced(ExpressionSyntax place, SemanticModel model, CancellationToken cancellationToken)
-    {
-        var value = model.GetOperation(Unwrap(place), cancellationToken);
-        var isSpan = false;
-        var operation = value?.Parent;
-        while (operation is IConversionOperation { OperatorMethod: null } or IConditionalOperation)
-        {
-            isSpan |= operation.Type.IsSystemType("ReadOnlySpan", arity: 1);
-            operation = operation.Parent;
-        }
-        return operation is IArgumentOperation { Parent: IInvocationOperation call } argument
-            && call.TargetMethod.RefKind == RefKind.Ref
-            && (isSpan || argument.Value == value && argument.Parameter is { RefKind: not RefKind.None });
-    }
-
-    /// <summary>
     /// Finds the code that decides to which type C# converts the expression. It is the expression itself when the code
     /// around it does not convert it, and the argument when the call is one of a generated factory, which has no
     /// symbol.

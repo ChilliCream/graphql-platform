@@ -102,6 +102,38 @@ internal static class WritingMembers
         return types;
     }
 
+    /// <summary>
+    /// Finds the type of the part of the value that a reference with the path refers to, also when the part is
+    /// readonly. There is none when the path leads to a copy or out of the value.
+    /// </summary>
+    public static ITypeSymbol? FindStorage(ITypeSymbol type, string path)
+    {
+        var part = type;
+        foreach (var member in path.Split('.'))
+        {
+            if (member == VariableUse.Reference)
+            {
+                break;
+            }
+            part = part is not { IsReferenceType: false } ? null
+                : member == VariableUse.Indexer && InlineArrayElement(part) is { } element ? element
+                : part.GetMembers()
+                    .Select(symbol =>
+                        symbol switch
+                        {
+                            IFieldSymbol { IsStatic: false } field when field.Name == member => field.Type,
+                            IPropertySymbol { IsStatic: false, RefKind: not RefKind.None } property
+                                when (property.IsIndexer ? VariableUse.Indexer : property.Name) == member
+                                    && (property.GetMethod is { IsReadOnly: false }
+                                        || ReferenceFlow.TakesReceiver(property)) => property.Type,
+                            _ => null
+                        }
+                    )
+                    .FirstOrDefault(static found => found is not null);
+        }
+        return part;
+    }
+
     private static void Read(
         ITypeSymbol type,
         string prefix,
