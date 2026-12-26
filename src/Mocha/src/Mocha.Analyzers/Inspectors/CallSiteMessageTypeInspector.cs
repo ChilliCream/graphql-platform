@@ -59,7 +59,13 @@ public sealed class CallSiteMessageTypeInspector : ISyntaxInspector
         if (knownSymbols.ISender is not null
             && SymbolEqualityComparer.Default.Equals(receiverType, knownSymbols.ISender))
         {
-            return TryHandleSender(methodSymbol, invocation, semanticModel, cancellationToken, out syntaxInfo);
+            return TryHandleSender(
+                knownSymbols,
+                methodSymbol,
+                invocation,
+                semanticModel,
+                cancellationToken,
+                out syntaxInfo);
         }
 
         // Try IPublisher (Mediator)
@@ -191,6 +197,7 @@ public sealed class CallSiteMessageTypeInspector : ISyntaxInspector
     }
 
     private static bool TryHandleSender(
+        KnownTypeSymbols knownSymbols,
         IMethodSymbol methodSymbol,
         InvocationExpressionSyntax invocation,
         SemanticModel semanticModel,
@@ -231,6 +238,12 @@ public sealed class CallSiteMessageTypeInspector : ISyntaxInspector
 
         var messageType = GetFirstArgumentType(invocation, semanticModel, cancellationToken);
         if (messageType is null || IsOpenTypeParameter(messageType))
+        {
+            return false;
+        }
+
+        // Skip Foam steps - Foam generates their handlers
+        if (knownSymbols.HasFoamHandler(messageType))
         {
             return false;
         }

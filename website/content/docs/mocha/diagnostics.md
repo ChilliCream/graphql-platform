@@ -39,7 +39,7 @@ These diagnostics apply to the in-process [mediator](./mediator/index.md) - comm
 
 ### Cause
 
-A command or query type is declared but no corresponding handler implementation exists. The mediator requires exactly one handler for each command and query type. This diagnostic does not apply to notifications, which can have zero handlers.
+A command or query type is declared but no corresponding handler implementation exists. The mediator requires exactly one handler for each command and query type. This diagnostic does not apply to notifications, which can have zero handlers. A [Foam step](../foam/hosting.md#mocha) in the same project counts as handled, because Foam generates its handler.
 
 ### Example
 
@@ -713,7 +713,7 @@ These diagnostics are reported when the source generator inspects call sites tha
 
 ### Cause
 
-A command or query type is dispatched via `ISender.SendAsync` or `ISender.QueryAsync`, but no corresponding handler implementation exists in the assembly. This catches cases where a call site references a message type that was never wired up with a handler.
+A command or query type is dispatched via `ISender.SendAsync` or `ISender.QueryAsync`, but no corresponding handler implementation exists in the assembly. This catches cases where a call site references a message type that was never wired up with a handler. A [Foam step](../foam/hosting.md#mocha) in the same project counts as handled, because Foam generates its handler.
 
 ### Example
 

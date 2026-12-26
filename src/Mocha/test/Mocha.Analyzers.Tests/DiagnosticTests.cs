@@ -2,6 +2,13 @@ namespace Mocha.Analyzers.Tests;
 
 public sealed class DiagnosticTests
 {
+    private const string FoamStepAttribute =
+        """
+        namespace Foam;
+
+        public sealed class StepAttribute : System.Attribute;
+        """;
+
     [Fact]
     public async Task MO0001_CommandWithNoHandler_ReportsWarning()
     {
@@ -321,6 +328,166 @@ public sealed class DiagnosticTests
             {
                 public T? Value { get; set; }
             }
+            """
+        ]).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task NoWarning_FoamStepCommand_NoDiagnostic()
+    {
+        await TestHelper.GetGeneratedSourceSnapshot(
+        [
+            FoamStepAttribute,
+            """
+            using System.Threading;
+            using System.Threading.Tasks;
+            using Foam;
+            using Mocha.Mediator;
+
+            namespace TestApp;
+
+            [Step]
+            public partial record DeleteOrder(int OrderId) : ICommand;
+
+            public class OrderService(ISender sender)
+            {
+                public async Task DeleteAsync(int orderId, CancellationToken cancellationToken)
+                    => await sender.SendAsync(new DeleteOrder(orderId), cancellationToken);
+            }
+            """
+        ]).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task NoWarning_FoamStepQuery_NoDiagnostic()
+    {
+        await TestHelper.GetGeneratedSourceSnapshot(
+        [
+            FoamStepAttribute,
+            """
+            using System.Threading;
+            using System.Threading.Tasks;
+            using Foam;
+            using Mocha.Mediator;
+
+            namespace TestApp;
+
+            [Step]
+            public partial record GetOrder(int OrderId) : IQuery<string>;
+
+            public class OrderService(ISender sender)
+            {
+                public async Task<string> GetAsync(int orderId, CancellationToken cancellationToken)
+                    => await sender.QueryAsync(new GetOrder(orderId), cancellationToken);
+            }
+            """
+        ]).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task NoWarning_FoamStepAttributeOnOtherPart_NoDiagnostic()
+    {
+        await TestHelper.GetGeneratedSourceSnapshot(
+        [
+            FoamStepAttribute,
+            """
+            using System.Threading;
+            using System.Threading.Tasks;
+            using Mocha.Mediator;
+
+            namespace TestApp;
+
+            public partial record DeleteOrder(int OrderId) : ICommand;
+
+            public class OrderService(ISender sender)
+            {
+                public async Task DeleteAsync(int orderId, CancellationToken cancellationToken)
+                    => await sender.SendAsync(new DeleteOrder(orderId), cancellationToken);
+            }
+            """,
+            """
+            using Foam;
+
+            namespace TestApp;
+
+            [Step]
+            public partial record DeleteOrder;
+            """
+        ]).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task MO0001_MO0020_MessageNextToFoamStep_ReportsWarnings()
+    {
+        await TestHelper.GetGeneratedSourceSnapshot(
+        [
+            FoamStepAttribute,
+            """
+            using System.Threading;
+            using System.Threading.Tasks;
+            using Foam;
+            using Mocha.Mediator;
+
+            namespace TestApp;
+
+            [Step]
+            public partial record DeleteOrder(int OrderId) : ICommand;
+
+            public record ArchiveOrder(int OrderId) : ICommand;
+
+            public class OrderService(ISender sender)
+            {
+                public async Task RemoveAsync(int orderId, CancellationToken cancellationToken)
+                {
+                    await sender.SendAsync(new ArchiveOrder(orderId), cancellationToken);
+                    await sender.SendAsync(new DeleteOrder(orderId), cancellationToken);
+                }
+            }
+            """
+        ]).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task MO0001_MO0020_StepAttributeOfOtherNamespace_ReportsWarnings()
+    {
+        await TestHelper.GetGeneratedSourceSnapshot(
+        [
+            FoamStepAttribute,
+            """
+            using System.Threading;
+            using System.Threading.Tasks;
+            using Mocha.Mediator;
+
+            namespace TestApp;
+
+            public sealed class StepAttribute : System.Attribute;
+
+            [Step]
+            public partial record DeleteOrder(int OrderId) : ICommand;
+
+            public class OrderService(ISender sender)
+            {
+                public async Task DeleteAsync(int orderId, CancellationToken cancellationToken)
+                    => await sender.SendAsync(new DeleteOrder(orderId), cancellationToken);
+            }
+            """
+        ]).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task MO0004_OpenGenericFoamStep_ReportsInfo()
+    {
+        await TestHelper.GetGeneratedSourceSnapshot(
+        [
+            FoamStepAttribute,
+            """
+            using Foam;
+            using Mocha.Mediator;
+
+            namespace TestApp;
+
+            [Step]
+            public partial record GetValue<T>(T Value) : IQuery<T>;
             """
         ]).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
