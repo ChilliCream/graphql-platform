@@ -1383,6 +1383,7 @@ public sealed partial class OperationPlanner
                     [],
                     RequirementAliasRegistry.Empty,
                     aliasTypeConditions: false),
+                providesScope: null,
                 out var updatedParentStep,
                 out var unresolvable,
                 out var fieldsWithRequirements))

@@ -1,0 +1,349 @@
+title: Require_Should_ReadProvidedFieldWithParent_When_ItReadsThroughContext
+request:
+  document: |
+    {
+      orders {
+        item {
+          part {
+            partCost
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "item": {
+              "part": {
+                "partCost": 11
+              }
+            }
+          },
+          {
+            "item": {
+              "part": {
+                "partCost": 22
+              }
+            }
+          },
+          {
+            "item": {
+              "part": {
+                "partCost": 33
+              }
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Item @key(fields: "sku") {
+        weight: Int! @external
+        sku: String!
+      }
+
+      type Order {
+        item: Item @provides(fields: "weight")
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_8e46b497_1 {
+              orders {
+                item {
+                  sku
+                  weight
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "item": {
+                        "sku": "s1",
+                        "weight": 1
+                      }
+                    },
+                    {
+                      "item": {
+                        "sku": "s2",
+                        "weight": 2
+                      }
+                    },
+                    {
+                      "item": {
+                        "sku": "s3",
+                        "weight": 3
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        partById(id: String!): Part @lookup @internal
+      }
+
+      type Item @key(fields: "sku") @context(name: "item") {
+        sku: String!
+        part: Part
+      }
+
+      type Part @key(fields: "id") {
+        partCost(weight: Int! @require(field: "$item.weight")): Int
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_8e46b497_2($__fusion_1_sku: String!) {
+              itemBySku(sku: $__fusion_1_sku) {
+                part {
+                  id
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_sku": "s1"
+              },
+              {
+                "__fusion_1_sku": "s2"
+              },
+              {
+                "__fusion_1_sku": "s3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "part": {
+                      "id": "p1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "part": {
+                      "id": "p2"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "part": {
+                      "id": "p3"
+                    }
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_8e46b497_3($__fusion_2_weight: Int!, $__fusion_3_id: String!) {
+              partById(id: $__fusion_3_id) {
+                partCost(weight: $__fusion_2_weight)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_2_weight": 1,
+                "__fusion_3_id": "p1"
+              },
+              {
+                "__fusion_2_weight": 2,
+                "__fusion_3_id": "p2"
+              },
+              {
+                "__fusion_2_weight": 3,
+                "__fusion_3_id": "p3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "partById": {
+                    "partCost": 11
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "partById": {
+                    "partCost": 22
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "partById": {
+                    "partCost": 33
+                  }
+                }
+              }
+  - name: inventory
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String!
+        weight: Int!
+      }
+operationPlan:
+  id: 11df967302766a559b515cd00ce1458c481419fa5386a679a7973cac3efbf7bd
+  operation:
+    - document: |
+        {
+          orders {
+            item {
+              part {
+                partCost
+                id @fusion__requirement
+              }
+              sku @fusion__requirement
+              weight @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: c3f0eb2575025e974cef65d9f04c9106
+      hash: 8e46b497986691847145c926a049c824
+      shortHash: 8e46b497
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_8e46b497_1
+        kind: Query
+        document: |
+          query Op_8e46b497_1 {
+            orders {
+              item {
+                sku
+                weight
+              }
+            }
+          }
+        hash: 49d55a8f92d512c3713f3abee12e8aae5cfac68d029b02b48e688e681e9a5397
+        shortHash: 49d55a8f
+        xxHash: 8260787129296868813
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_8e46b497_2
+        kind: Query
+        document: |
+          query Op_8e46b497_2($__fusion_1_sku: String!) {
+            itemBySku(sku: $__fusion_1_sku) {
+              part {
+                id
+              }
+            }
+          }
+        hash: c38bf8d6a78ec91ce271bcc328abf492fc4f9698031b3f1b37bf063039467b2e
+        shortHash: c38bf8d6
+        xxHash: 888131092103166358
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { part }
+      source: $.itemBySku
+      target: $.orders.item
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.item
+          selectionMap: >-
+            sku
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_8e46b497_3
+        kind: Query
+        document: |
+          query Op_8e46b497_3($__fusion_2_weight: Int!, $__fusion_3_id: String!) {
+            partById(id: $__fusion_3_id) {
+              partCost(weight: $__fusion_2_weight)
+            }
+          }
+        hash: 956b8cb79cc59cd04eee955e913ef9fc5820b122dc1515a3dc3e156d8097762a
+        shortHash: 956b8cb7
+        xxHash: 7267103166213863549
+      lookupTypeName: Part
+      resultSelectionSet: >-
+        { partCost }
+      source: $.partById
+      target: $.orders.item.part
+      requirements:
+        - name: __fusion_2_weight
+          type: Int!
+          path: $.orders.item.part
+          selectionMap: >-
+            $item.weight
+          contextRoots:
+            - name: item
+              path: $.orders.item
+        - name: __fusion_3_id
+          type: String!
+          path: $.orders.item.part
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 2

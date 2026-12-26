@@ -55,14 +55,6 @@ response:
             1,
             "holder"
           ]
-        },
-        {
-          "message": "weight of s2 failed",
-          "path": [
-            "depots",
-            1,
-            "holder"
-          ]
         }
       ]
     }
@@ -95,41 +87,27 @@ sourceSchemas:
       union Holder = Crate | Bag
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_6b5bf557_1 {
-                  depots {
-                    nr
-                    holder {
-                      __typename
-                      ... on Crate {
-                        weight
-                      }
-                      ... on Bag {
-                        sku
-                      }
-                      ... on Crate {
-                        sku
-                      }
-                    }
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_6b5bf557_1 {
+              depots {
+                nr
+                holder {
+                  __typename
+                  ... on Crate {
                     weight
                   }
-                }
-            - document: |
-                query Op_6b5bf557_7 {
-                  depots {
-                    holder {
-                      __typename
-                      ... on Crate {
-                        weight
-                      }
-                    }
+                  ... on Bag {
+                    sku
+                  }
+                  ... on Crate {
+                    sku
                   }
                 }
+                weight
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -167,38 +145,6 @@ sourceSchemas:
                         "sku": "b3"
                       },
                       "weight": 30
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "errors": [
-                  {
-                    "message": "weight of s2 failed",
-                    "path": [
-                      "depots",
-                      1,
-                      "holder",
-                      "weight"
-                    ]
-                  }
-                ],
-                "data": {
-                  "depots": [
-                    {
-                      "holder": {
-                        "__typename": "Crate",
-                        "weight": 1
-                      }
-                    },
-                    {
-                      "holder": null
-                    },
-                    {
-                      "holder": {
-                        "__typename": "Bag"
-                      }
                     }
                   ]
                 }
@@ -382,7 +328,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 64e7abec6a670ee4049539682f005517d9f2170ad5a6d951f45697896d691ec2
+  id: d8ce72b80f45f460e8e8f18dc543eb63c905304ff69c36567e173d7935b41dc9
   operation:
     - document: |
         {
@@ -417,34 +363,6 @@ operationPlan:
   searchSpace: 1
   expandedNodes: 3
   nodes:
-    - id: 4
-      type: Operation
-      schema: inventory
-      operation:
-        name: Op_6b5bf557_4
-        kind: Query
-        document: |
-          query Op_6b5bf557_4($__fusion_4_sku: String!) {
-            crateBySku(sku: $__fusion_4_sku) {
-              weight
-            }
-          }
-        hash: c5b802fe65268ac304c19a5f011d3fc1228a062f3374028cd2f19e2ba5490e6c
-        shortHash: c5b802fe
-        xxHash: 17634863388185667212
-      lookupTypeName: Crate
-      resultSelectionSet: >-
-        { weight }
-      source: $.crateBySku
-      target: $.depots.holder<Crate>
-      requirements:
-        - name: __fusion_4_sku
-          type: String!
-          path: $.depots.holder<Crate>
-          selectionMap: >-
-            sku
-      dependencies:
-        - id: 8
     - id: 1
       type: Operation
       schema: depots
@@ -475,30 +393,34 @@ operationPlan:
         xxHash: 5176144899754639167
       resultSelectionSet: >-
         { depots }
-      batchingGroupId: 8
-    - id: 7
+    - id: 4
       type: Operation
-      schema: depots
+      schema: inventory
       operation:
-        name: Op_6b5bf557_7
+        name: Op_6b5bf557_4
         kind: Query
         document: |
-          query Op_6b5bf557_7 {
-            depots {
-              holder {
-                __typename
-                ... on Crate {
-                  weight
-                }
-              }
+          query Op_6b5bf557_4($__fusion_4_sku: String!) {
+            crateBySku(sku: $__fusion_4_sku) {
+              weight
             }
           }
-        hash: 527dd85ac31193134658fdb66af494c327a01a8cce86d9ef4c9a04fa53bd3ce1
-        shortHash: 527dd85a
-        xxHash: 9253334927049092098
+        hash: c5b802fe65268ac304c19a5f011d3fc1228a062f3374028cd2f19e2ba5490e6c
+        shortHash: c5b802fe
+        xxHash: 17634863388185667212
+      lookupTypeName: Crate
       resultSelectionSet: >-
-        { depots }
-      batchingGroupId: 8
+        { weight }
+      source: $.crateBySku
+      target: $.depots.holder<Crate>
+      requirements:
+        - name: __fusion_4_sku
+          type: String!
+          path: $.depots.holder<Crate>
+          selectionMap: >-
+            sku
+      dependencies:
+        - id: 1
     - id: 2
       type: Operation
       schema: parts
@@ -521,7 +443,7 @@ operationPlan:
         { part }
       source: $.bagBySku
       target: $.depots.holder<Bag>
-      batchingGroupId: 9
+      batchingGroupId: 7
       requirements:
         - name: __fusion_1_sku
           type: String!
@@ -552,7 +474,7 @@ operationPlan:
         { part }
       source: $.crateBySku
       target: $.depots.holder<Crate>
-      batchingGroupId: 9
+      batchingGroupId: 7
       requirements:
         - name: __fusion_5_sku
           type: String!
@@ -581,7 +503,7 @@ operationPlan:
         { cost }
       source: $.partById
       target: $.depots.holder<Bag>.part
-      batchingGroupId: 10
+      batchingGroupId: 8
       requirements:
         - name: __fusion_2_weight
           type: Int!
@@ -624,7 +546,7 @@ operationPlan:
         { cost }
       source: $.partById
       target: $.depots.holder<Crate>.part
-      batchingGroupId: 10
+      batchingGroupId: 8
       requirements:
         - name: __fusion_6_weight
           type: Int!
@@ -640,5 +562,5 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
+        - id: 1
         - id: 5
-        - id: 7

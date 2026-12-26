@@ -1,0 +1,179 @@
+id: edc6541e54840c09ff859c40cd2105cf3034fd8bc1f658b89cffa5d6a2c43276
+operation:
+  - document: |
+      query($withPart: Boolean!) {
+        orders {
+          item {
+            name
+            sku @fusion__requirement
+            weight @fusion__requirement
+            part @include(if: $withPart) {
+              maker {
+                makerCost
+                id @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 10
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1($withPart: Boolean!) {
+          orders {
+            item {
+              sku
+              weight @include(if: $withPart)
+            }
+          }
+        }
+      hash: e3da1931ae59399c08f9271f3ac2f25a49287aeb5dd5ce5a84fac75bdbfe615c
+      shortHash: e3da1931
+      xxHash: 9969346879463981490
+    resultSelectionSet: >-
+      { orders }
+    forwardedVariables:
+      - withPart
+  - id: 2
+    type: Operation
+    schema: inventory
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_sku: String!) {
+          itemBySku(sku: $__fusion_1_sku) {
+            part {
+              id
+            }
+          }
+        }
+      hash: f6b10b9a6aced45a2391ac85e5fa76c5271df6101cb7aa8e6e1e947aacbf1967
+      shortHash: f6b10b9a
+      xxHash: 15555513989166760859
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { part }
+    source: $.itemBySku
+    target: $.orders.item
+    requirements:
+      - name: __fusion_1_sku
+        type: String!
+        path: $.orders.item
+        selectionMap: >-
+          sku
+    conditions:
+      - variable: $withPart
+        passingValue: true
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_sku: String!) {
+          itemBySku(sku: $__fusion_2_sku) {
+            name
+          }
+        }
+      hash: 1d19e8bae3e9c63736d5b8b83f9bcd677663991bdaaba349f346aa2f009bdf2f
+      shortHash: 1d19e8ba
+      xxHash: 8821530412478879194
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { name }
+    source: $.itemBySku
+    target: $.orders.item
+    requirements:
+      - name: __fusion_2_sku
+        type: String!
+        path: $.orders.item
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1
+  - id: 4
+    type: Operation
+    schema: parts
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_3_id: String!) {
+          partById(id: $__fusion_3_id) {
+            maker {
+              id
+            }
+          }
+        }
+      hash: 7941e4bba1f3d4b60706814fdcf7c94947ebea76c0f8e6a282f25d7ed4b3b5b3
+      shortHash: 7941e4bb
+      xxHash: 962757153317673223
+    lookupTypeName: Part
+    resultSelectionSet: >-
+      { maker }
+    source: $.partById
+    target: $.orders.item.part
+    requirements:
+      - name: __fusion_3_id
+        type: String!
+        path: $.orders.item.part
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $withPart
+        passingValue: true
+    dependencies:
+      - id: 2
+  - id: 6
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_6
+      kind: Query
+      document: |
+        query Op_123456789101112_6($__fusion_5_weight: Int, $__fusion_6_id: String!) {
+          makerById(id: $__fusion_6_id) {
+            makerCost(weight: $__fusion_5_weight)
+          }
+        }
+      hash: 7c422d8ebae81ba592e08028ce12bbd8f30b1d63f56f8e97daefe3cb0a634de9
+      shortHash: 7c422d8e
+      xxHash: 2926903837493996908
+    lookupTypeName: Maker
+    resultSelectionSet: >-
+      { makerCost }
+    source: $.makerById
+    target: $.orders.item.part.maker
+    requirements:
+      - name: __fusion_5_weight
+        type: Int
+        path: $.orders.item.part.maker
+        selectionMap: >-
+          $item.weight
+        contextRoots:
+          - name: item
+            path: $.orders.item
+      - name: __fusion_6_id
+        type: String!
+        path: $.orders.item.part.maker
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 4

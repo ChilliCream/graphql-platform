@@ -1,0 +1,348 @@
+title: Require_Should_ReadFieldOfProvidedObject_When_ListOrderChangesBetweenCalls
+request:
+  document: |
+    {
+      root {
+        a {
+          b {
+            l {
+              f
+            }
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "root": [
+          {
+            "a": {
+              "b": {
+                "l": {
+                  "f": "b1:x1"
+                }
+              }
+            }
+          },
+          {
+            "a": {
+              "b": {
+                "l": {
+                  "f": "b2:x2"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        root: [H0!]! @shareable
+        h2ById(id: String!): H2 @lookup @internal
+      }
+
+      type H0 {
+        id: String! @shareable
+        a: H1
+      }
+
+      type H1 {
+        id: String! @shareable
+      }
+
+      type H2 @key(fields: "id") {
+        id: String! @shareable
+        l: L @shareable
+      }
+
+      type L {
+        f(x: String @require(field: "x")): String
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_8f49d1ec_1 {
+              root {
+                a {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "root": [
+                    {
+                      "a": {
+                        "id": "a1"
+                      }
+                    },
+                    {
+                      "a": {
+                        "id": "a2"
+                      }
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_8f49d1ec_3($__fusion_2_id: String!, $__fusion_3_x: String) {
+              h2ById(id: $__fusion_2_id) {
+                l {
+                  f(x: $__fusion_3_x)
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_2_id": "b1",
+                "__fusion_3_x": "x1"
+              },
+              {
+                "__fusion_2_id": "b2",
+                "__fusion_3_x": "x2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "h2ById": {
+                    "l": {
+                      "f": "b1:x1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "h2ById": {
+                    "l": {
+                      "f": "b2:x2"
+                    }
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        h1ById(id: String!): H1 @lookup @internal
+      }
+
+      type H1 @key(fields: "id") {
+        id: String! @shareable
+        b: H2 @provides(fields: "l { x }")
+      }
+
+      type H2 {
+        id: String! @shareable
+        l: L @external
+      }
+
+      type L {
+        x: String @external
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_8f49d1ec_2($__fusion_1_id: String!) {
+              h1ById(id: $__fusion_1_id) {
+                b {
+                  l {
+                    x
+                  }
+                  id
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "a1"
+              },
+              {
+                "__fusion_1_id": "a2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "h1ById": {
+                    "b": {
+                      "l": {
+                        "x": "x1"
+                      },
+                      "id": "b1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "h1ById": {
+                    "b": {
+                      "l": {
+                        "x": "x2"
+                      },
+                      "id": "b2"
+                    }
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        h2ById(id: String!): H2 @lookup @internal
+      }
+
+      type H2 @key(fields: "id") {
+        id: String! @shareable
+        l: L @shareable
+      }
+
+      type L {
+        x: String
+      }
+operationPlan:
+  id: 77291c3bf281342795330f9bbf602cde22aa3994cb12c6dd211a81175d655b5f
+  operation:
+    - document: |
+        {
+          root {
+            a {
+              b {
+                l {
+                  f
+                  x @fusion__requirement
+                }
+                id @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 8f42c40fe47d7b9ce47c6bfbc854d0f0
+      hash: 8f49d1ecdae46cb861745a6010898757
+      shortHash: 8f49d1ec
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_8f49d1ec_1
+        kind: Query
+        document: |
+          query Op_8f49d1ec_1 {
+            root {
+              a {
+                id
+              }
+            }
+          }
+        hash: 93d4c854b98e3147208f930cf54d017c54d4594c737080aa059e17f4bf0f6e3d
+        shortHash: 93d4c854
+        xxHash: 6773341604215331
+      resultSelectionSet: >-
+        { root }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_8f49d1ec_2
+        kind: Query
+        document: |
+          query Op_8f49d1ec_2($__fusion_1_id: String!) {
+            h1ById(id: $__fusion_1_id) {
+              b {
+                l {
+                  x
+                }
+                id
+              }
+            }
+          }
+        hash: 671b0759ee026453e7719a5ded76a9ea41c6adb4a192c8f57a6d2efdee34a74e
+        shortHash: 671b0759
+        xxHash: 6552083309783727712
+      lookupTypeName: H1
+      resultSelectionSet: >-
+        { b { l { __typename x } id } }
+      source: $.h1ById
+      target: $.root.a
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.root.a
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: a
+      operation:
+        name: Op_8f49d1ec_3
+        kind: Query
+        document: |
+          query Op_8f49d1ec_3($__fusion_2_id: String!, $__fusion_3_x: String) {
+            h2ById(id: $__fusion_2_id) {
+              l {
+                f(x: $__fusion_3_x)
+              }
+            }
+          }
+        hash: 00675091b0d22d42c80dc94a0d0e6c8e45f0cab81608f0bee7b093ab2e111bfc
+        shortHash: "00675091"
+        xxHash: 5946859746776654813
+      lookupTypeName: H2
+      resultSelectionSet: >-
+        { l { f } }
+      source: $.h2ById
+      target: $.root.a.b
+      requirements:
+        - name: __fusion_2_id
+          type: String!
+          path: $.root.a.b
+          selectionMap: >-
+            id
+        - name: __fusion_3_x
+          type: String
+          path: $.root.a.b.l
+          selectionMap: >-
+            x
+      dependencies:
+        - id: 2

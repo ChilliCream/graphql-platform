@@ -1,0 +1,303 @@
+title: Require_Should_KeepAllItems_When_ProvidedFieldFailsAndRequiringFieldIsExcluded
+request:
+  document: |
+    query($withCost: Boolean!) {
+      orders {
+        weighedItem {
+          name
+          shippingCost @include(if: $withCost)
+        }
+      }
+    }
+  variables: |
+    {
+      "withCost": false
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "weighedItem": {
+              "name": "name of s1"
+            }
+          },
+          {
+            "weighedItem": {
+              "name": "name of s2"
+            }
+          },
+          {
+            "weighedItem": {
+              "name": "name of s3"
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Item @key(fields: "sku") {
+        weight: Int @external
+        sku: String!
+      }
+
+      type Order {
+        item: Item @provides(fields: "weight")
+        weighedItem: WeighedItem @provides(fields: "weight")
+        strictItem: WeighedItem! @provides(fields: "weight")
+      }
+
+      type WeighedItem @key(fields: "sku") {
+        weight: Int! @external
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_ce9863fe_1($withCost: Boolean!) {
+              orders {
+                weighedItem {
+                  sku
+                  weight @include(if: $withCost)
+                }
+              }
+            }
+          variables: |
+            {
+              "withCost": false
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "weighedItem": {
+                        "sku": "s1"
+                      }
+                    },
+                    {
+                      "weighedItem": {
+                        "sku": "s2"
+                      }
+                    },
+                    {
+                      "weighedItem": {
+                        "sku": "s3"
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        weighedItemBySku(sku: String!): WeighedItem @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        shippingCost(weight: Int @require(field: "weight")): Int
+        sku: String!
+        name: String
+      }
+
+      type WeighedItem @key(fields: "sku") {
+        shippingCost(weight: Int! @require(field: "weight")): Int
+        sku: String!
+        name: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_ce9863fe_2($__fusion_1_sku: String!) {
+              weighedItemBySku(sku: $__fusion_1_sku) {
+                name
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_sku": "s1"
+              },
+              {
+                "__fusion_1_sku": "s2"
+              },
+              {
+                "__fusion_1_sku": "s3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "weighedItemBySku": {
+                    "name": "name of s1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "weighedItemBySku": {
+                    "name": "name of s2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "weighedItemBySku": {
+                    "name": "name of s3"
+                  }
+                }
+              }
+  - name: inventory
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        weighedItemBySku(sku: String!): WeighedItem @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type WeighedItem @key(fields: "sku") {
+        sku: String!
+        weight: Int!
+      }
+operationPlan:
+  id: 7b9e70388cf597405f0beaae8caca1ac39952b75c22a0f953f2063cfc535e30c
+  operation:
+    - document: |
+        query($withCost: Boolean!) {
+          orders {
+            weighedItem {
+              name
+              sku @fusion__requirement
+              weight @fusion__requirement
+              shippingCost @include(if: $withCost)
+            }
+          }
+        }
+      kind: Query
+      id: 13095a2ce51fa6eeae1a1da3ca8961bd
+      hash: ce9863fe7127e5c50d01b2c7e13b5a65
+      shortHash: ce9863fe
+  searchSpace: 2
+  expandedNodes: 5
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_ce9863fe_1
+        kind: Query
+        document: |
+          query Op_ce9863fe_1($withCost: Boolean!) {
+            orders {
+              weighedItem {
+                sku
+                weight @include(if: $withCost)
+              }
+            }
+          }
+        hash: 12225924d268b6671e55353c4b6064f5c1e4253792c91f71e533547342f566eb
+        shortHash: "12225924"
+        xxHash: 6670675256706811879
+      resultSelectionSet: >-
+        { orders }
+      forwardedVariables:
+        - withCost
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_ce9863fe_2
+        kind: Query
+        document: |
+          query Op_ce9863fe_2($__fusion_1_sku: String!) {
+            weighedItemBySku(sku: $__fusion_1_sku) {
+              name
+            }
+          }
+        hash: 7909a15f02ea6dfb76317ed68c8e861c7620291e4f867208769cc19deb94639b
+        shortHash: 7909a15f
+        xxHash: 14807843559294283044
+      lookupTypeName: WeighedItem
+      resultSelectionSet: >-
+        { name }
+      source: $.weighedItemBySku
+      target: $.orders.weighedItem
+      batchingGroupId: 4
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.weighedItem
+          selectionMap: >-
+            sku
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_ce9863fe_3
+        kind: Query
+        document: |
+          query Op_ce9863fe_3($__fusion_2_weight: Int!, $__fusion_3_sku: String!) {
+            weighedItemBySku(sku: $__fusion_3_sku) {
+              shippingCost(weight: $__fusion_2_weight)
+            }
+          }
+        hash: 39f31a37b58c5fb3316cfd0130d45bb020019dffe1ecf74cf8d330941c228cf4
+        shortHash: 39f31a37
+        xxHash: 6979873087432497786
+      lookupTypeName: WeighedItem
+      resultSelectionSet: >-
+        { shippingCost }
+      source: $.weighedItemBySku
+      target: $.orders.weighedItem
+      batchingGroupId: 4
+      requirements:
+        - name: __fusion_2_weight
+          type: Int!
+          path: $.orders.weighedItem
+          selectionMap: >-
+            weight
+        - name: __fusion_3_sku
+          type: String!
+          path: $.orders.weighedItem
+          selectionMap: >-
+            sku
+      conditions:
+        - variable: $withCost
+          passingValue: true
+      dependencies:
+        - id: 1

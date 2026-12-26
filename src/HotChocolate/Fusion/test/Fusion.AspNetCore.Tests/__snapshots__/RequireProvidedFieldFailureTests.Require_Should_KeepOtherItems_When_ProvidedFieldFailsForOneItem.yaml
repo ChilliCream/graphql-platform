@@ -1,0 +1,288 @@
+title: Require_Should_KeepOtherItems_When_ProvidedFieldFailsForOneItem
+request:
+  document: |
+    {
+      orders {
+        item {
+          sku
+          shippingCost
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "item": {
+              "sku": "s1",
+              "shippingCost": 11
+            }
+          },
+          {
+            "item": {
+              "sku": "s2",
+              "shippingCost": null
+            }
+          },
+          {
+            "item": {
+              "sku": "s3",
+              "shippingCost": 33
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "orders",
+            1,
+            "item",
+            "shippingCost"
+          ]
+        },
+        {
+          "message": "The weight of s2 failed.",
+          "path": [
+            "orders",
+            1,
+            "item",
+            "weight"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Item @key(fields: "sku") {
+        weight: Int @external
+        sku: String!
+      }
+
+      type Order {
+        item: Item @provides(fields: "weight")
+        weighedItem: WeighedItem @provides(fields: "weight")
+        strictItem: WeighedItem! @provides(fields: "weight")
+      }
+
+      type WeighedItem @key(fields: "sku") {
+        weight: Int! @external
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_bb2a424b_1 {
+              orders {
+                item {
+                  sku
+                  weight
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "The weight of s2 failed.",
+                    "path": [
+                      "orders",
+                      1,
+                      "item",
+                      "weight"
+                    ]
+                  }
+                ],
+                "data": {
+                  "orders": [
+                    {
+                      "item": {
+                        "sku": "s1",
+                        "weight": 1
+                      }
+                    },
+                    {
+                      "item": {
+                        "sku": "s2",
+                        "weight": null
+                      }
+                    },
+                    {
+                      "item": {
+                        "sku": "s3",
+                        "weight": 3
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        weighedItemBySku(sku: String!): WeighedItem @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        shippingCost(weight: Int @require(field: "weight")): Int
+        sku: String!
+        name: String
+      }
+
+      type WeighedItem @key(fields: "sku") {
+        shippingCost(weight: Int! @require(field: "weight")): Int
+        sku: String!
+        name: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_bb2a424b_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+              itemBySku(sku: $__fusion_1_sku) {
+                shippingCost(weight: $__fusion_2_weight)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_sku": "s1",
+                "__fusion_2_weight": 1
+              },
+              {
+                "__fusion_1_sku": "s3",
+                "__fusion_2_weight": 3
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "shippingCost": 11
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "shippingCost": 33
+                  }
+                }
+              }
+  - name: inventory
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        weighedItemBySku(sku: String!): WeighedItem @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type WeighedItem @key(fields: "sku") {
+        sku: String!
+        weight: Int!
+      }
+operationPlan:
+  id: 7cb282f46fb7e94e773016600e5bf1b3bba673db4b456e9f2b0845c67074e97b
+  operation:
+    - document: |
+        {
+          orders {
+            item {
+              sku
+              sku @fusion__requirement
+              shippingCost
+              weight @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 501c4591c03ba3dae708f6f8aa289ec2
+      hash: bb2a424bf125622034c1306f48f20f3f
+      shortHash: bb2a424b
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_bb2a424b_1
+        kind: Query
+        document: |
+          query Op_bb2a424b_1 {
+            orders {
+              item {
+                sku
+                weight
+              }
+            }
+          }
+        hash: 25c4fa355d22f9c3a51b2306326a5ca223ac816d833e3d9545c2e1468fb7acd1
+        shortHash: 25c4fa35
+        xxHash: 8049529574032900032
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_bb2a424b_2
+        kind: Query
+        document: |
+          query Op_bb2a424b_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+            itemBySku(sku: $__fusion_1_sku) {
+              shippingCost(weight: $__fusion_2_weight)
+            }
+          }
+        hash: fbc2b9dfd1e7ef46910022f362ffae147e689a023ea9def74a12308e8547b4a9
+        shortHash: fbc2b9df
+        xxHash: 268205338614621097
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { shippingCost }
+      source: $.itemBySku
+      target: $.orders.item
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.item
+          selectionMap: >-
+            sku
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.item
+          selectionMap: >-
+            weight
+      dependencies:
+        - id: 1

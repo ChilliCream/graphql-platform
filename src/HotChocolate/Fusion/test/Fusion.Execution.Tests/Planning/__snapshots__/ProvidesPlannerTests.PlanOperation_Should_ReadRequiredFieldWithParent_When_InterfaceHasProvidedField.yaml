@@ -1,0 +1,113 @@
+id: 678be76b27cd45573b827be5606e57b6836f1f184ce5ce80d45311cca850b8f3
+operation:
+  - document: |
+      {
+        orders {
+          media {
+            __typename @fusion__requirement
+            shippingCost
+            sku @fusion__requirement
+            dimensions @fusion__requirement {
+              weight @fusion__requirement
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            media {
+              __typename
+              sku
+              dimensions {
+                weight
+              }
+            }
+          }
+        }
+      hash: a3964452d9f8ecb67a3ccb207c3878aa23c04b24bdf8d0fdc5d9f2fff8d21d2b
+      shortHash: a3964452
+      xxHash: 6536724164753190114
+    resultSelectionSet: >-
+      { orders { media { __typename sku dimensions { weight } } } }
+  - id: 2
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+          filmBySku(sku: $__fusion_1_sku) {
+            shippingCost(weight: $__fusion_2_weight)
+          }
+        }
+      hash: 388e8e6d8005e50660612fbbebdc8201995f1e88b10eeab16876c909fa9072ae
+      shortHash: 388e8e6d
+      xxHash: 407401922195701479
+    lookupTypeName: Film
+    resultSelectionSet: >-
+      { shippingCost }
+    source: $.filmBySku
+    target: $.orders.media<Film>
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_1_sku
+        type: String!
+        path: $.orders.media<Film>
+        selectionMap: >-
+          sku
+      - name: __fusion_2_weight
+        type: Int
+        path: $.orders.media<Film>
+        selectionMap: >-
+          dimensions.weight
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_sku: String!, $__fusion_4_weight: Int) {
+          bookBySku(sku: $__fusion_3_sku) {
+            shippingCost(weight: $__fusion_4_weight)
+          }
+        }
+      hash: ae0e9eefed27190d68aee1ee7eae23438db196df2f2e0cd747fb24c67b906aaa
+      shortHash: ae0e9eef
+      xxHash: 80869934864376708
+    lookupTypeName: Book
+    resultSelectionSet: >-
+      { shippingCost }
+    source: $.bookBySku
+    target: $.orders.media<Book>
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_3_sku
+        type: String!
+        path: $.orders.media<Book>
+        selectionMap: >-
+          sku
+      - name: __fusion_4_weight
+        type: Int
+        path: $.orders.media<Book>
+        selectionMap: >-
+          dimensions.weight
+    dependencies:
+      - id: 1

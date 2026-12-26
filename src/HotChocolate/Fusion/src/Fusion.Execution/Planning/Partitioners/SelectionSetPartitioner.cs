@@ -17,6 +17,15 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
 
     public SelectionSetPartitionerResult Partition(
         SelectionSetPartitionerInput input)
+        => Partition(input, providesScope: null);
+
+    /// <summary>
+    /// Partitions the selection set of a nested path. <paramref name="providesScope"/> holds what the
+    /// <c>@provides</c> directives above the path provide, or <c>null</c> if they provide nothing.
+    /// </summary>
+    public SelectionSetPartitionerResult Partition(
+        SelectionSetPartitionerInput input,
+        ProvidesScope? providesScope)
     {
         var context = new Context
         {
@@ -32,11 +41,10 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
                 context,
                 input.SelectionSet.Type,
                 input.SelectionSet.Node,
-                input.ProvidedSelectionSet,
+                input.ProvidedSelectionSet ?? providesScope?.Fields,
                 // An incoming provided set is the complete data an event stream message already
                 // delivers, so fields it does not cover are spilled. A @provides scope, in
-                // contrast, is partial: it is layered on native ownership and is introduced
-                // further down during recursion, never here at the entry point.
+                // contrast, is partial: it is layered on native ownership.
                 input.ProvidedSelectionSet is not null
                     ? ProvidedCoverage.Complete
                     : ProvidedCoverage.Partial,
@@ -46,11 +54,242 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
                         : null,
                 entryKeyCoverage: input.EntryKeyCoverage);
 
+        if (providesScope is { Conditions.Length: > 0 } && resolvable is not null)
+        {
+            resolvable = AddProvidesConditions(context, input.SelectionSet.Type, resolvable, providesScope);
+        }
+
         return new SelectionSetPartitionerResult(
             resolvable,
             context.Unresolvable,
             context.FieldsWithRequirements,
             context.SelectionSetIndex);
+    }
+
+    /// <summary>
+    /// Gets the fields that the <c>@provides</c> directives above a selection set of
+    /// <paramref name="root"/> provide to it in the source schema, or <c>null</c> if there are none
+    /// or if the selection set occurs more than once with different provided fields. The
+    /// <paramref name="type"/> is the type of the selection set when there are provided fields.
+    /// </summary>
+    public SelectionSetNode? GetProvidedFields(
+        string schemaName,
+        SelectionSetNode root,
+        ITypeDefinition rootType,
+        uint selectionSetId,
+        ISelectionSetIndex index,
+        out ITypeDefinition type)
+    {
+        SelectionSetNode? fields = null;
+        type = rootType;
+        TryCollectProvidedFields(
+            schemaName,
+            root,
+            rootType,
+            provided: null,
+            selectionSetId,
+            index,
+            ref fields,
+            ref type);
+        return fields;
+    }
+
+    /// <summary>
+    /// Gets the <paramref name="provided"/> fields that a selection set of <paramref name="type"/>
+    /// can select itself, or <c>null</c> if there are none. A field provided below a type condition
+    /// for a narrower type is not one of them.
+    /// </summary>
+    public SelectionSetNode? GetFieldsProvidedOnType(ITypeDefinition type, SelectionSetNode? provided)
+    {
+        if (provided is null || !type.IsAbstractType())
+        {
+            return provided;
+        }
+
+        var fields = GetProvidedSelectionSet(type, provided)!.Selections.OfType<FieldNode>().ToArray();
+        return fields.Length > 0 ? new SelectionSetNode(fields) : null;
+    }
+
+    // Returns false when the fields are settled as null and no other occurrence can change that.
+    private bool TryCollectProvidedFields(
+        string schemaName,
+        SelectionSetNode selectionSet,
+        ITypeDefinition type,
+        SelectionSetNode? provided,
+        uint selectionSetId,
+        ISelectionSetIndex index,
+        ref SelectionSetNode? fields,
+        ref ITypeDefinition fieldsType)
+    {
+        if (index.IsRegistered(selectionSet) && index.GetId(selectionSet) == selectionSetId)
+        {
+            if (provided is null
+                || (fields is not null && !SyntaxComparer.BySyntax.Equals(fields, provided)))
+            {
+                fields = null;
+                return false;
+            }
+
+            fields = provided;
+            fieldsType = type;
+            return true;
+        }
+
+        for (var i = 0; i < selectionSet.Selections.Count; i++)
+        {
+            if (TryEnterProvidesScope(
+                    schemaName,
+                    selectionSet.Selections[i],
+                    type,
+                    provided,
+                    out var childSelectionSet,
+                    out var childType,
+                    out var childProvided)
+                && !TryCollectProvidedFields(
+                    schemaName,
+                    childSelectionSet,
+                    childType,
+                    childProvided,
+                    selectionSetId,
+                    index,
+                    ref fields,
+                    ref fieldsType))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Steps from a selection set of <paramref name="type"/> with the <paramref name="provided"/> fields
+    /// into the selection set of <paramref name="selection"/>. Returns <c>false</c> if it has none.
+    /// </summary>
+    public bool TryEnterProvidesScope(
+        string schemaName,
+        ISelectionNode selection,
+        ITypeDefinition type,
+        SelectionSetNode? provided,
+        [NotNullWhen(true)] out SelectionSetNode? childSelectionSet,
+        [NotNullWhen(true)] out ITypeDefinition? childType,
+        out SelectionSetNode? childProvided)
+    {
+        switch (selection)
+        {
+            case FieldNode { SelectionSet: { } fieldSelectionSet } fieldNode
+                when type is FusionComplexTypeDefinition complexType
+                    && complexType.Fields.TryGetField(
+                        fieldNode.Name.Value,
+                        allowInaccessibleFields: true,
+                        out var field):
+                field.Sources.TryGetMember(schemaName, out var source);
+                childSelectionSet = fieldSelectionSet;
+                childType = field.Type.AsTypeDefinition();
+                childProvided = MergeProvidedSelectionSets(
+                    provided is null
+                        ? null
+                        : GetProvidedField(fieldNode, GetProvidedSelectionSet(type, provided))?.SelectionSet,
+                    source?.Provides);
+                return true;
+
+            case InlineFragmentNode fragment:
+                childSelectionSet = fragment.SelectionSet;
+                childType = fragment.TypeCondition is null
+                    ? type
+                    : schema.Types.GetType(fragment.TypeCondition.Name.Value, allowInaccessibleFields: true);
+                childProvided = GetProvidedSelectionSet(childType, provided);
+                return true;
+
+            default:
+                childSelectionSet = null;
+                childType = null;
+                childProvided = null;
+                return false;
+        }
+    }
+
+    // Adds the conditions of the scope to the selections that the source schema can only resolve
+    // because of a field in the scope.
+    private SelectionSetNode AddProvidesConditions(
+        Context context,
+        ITypeDefinition type,
+        SelectionSetNode selectionSet,
+        ProvidesScope scope)
+    {
+        var selections = new List<ISelectionNode>(selectionSet.Selections.Count);
+
+        foreach (var selection in selectionSet.Selections)
+        {
+            selections.Add(
+                NeedsProvidedField(context.SchemaName, type, selection, scope.Fields)
+                    ? AddConditions(context, selection, scope.Conditions)
+                    : selection);
+        }
+
+        var conditional = selectionSet.WithSelections(selections);
+        context.Register(selectionSet, conditional);
+        return conditional;
+    }
+
+    private bool NeedsProvidedField(
+        string schemaName,
+        ITypeDefinition type,
+        ISelectionNode selection,
+        SelectionSetNode? provided)
+    {
+        if (selection is InlineFragmentNode fragment)
+        {
+            var fragmentType = fragment.TypeCondition is null
+                ? type
+                : schema.Types.GetType(fragment.TypeCondition.Name.Value, allowInaccessibleFields: true);
+
+            return fragment.SelectionSet.Selections.Any(
+                child => NeedsProvidedField(schemaName, fragmentType, child, provided));
+        }
+
+        if (selection is not FieldNode fieldNode
+            || GetProvidedField(fieldNode, GetProvidedSelectionSet(type, provided)) is not { } providedField
+            || !((FusionComplexTypeDefinition)type).Fields.TryGetField(
+                fieldNode.Name.Value,
+                allowInaccessibleFields: true,
+                out var field))
+        {
+            return false;
+        }
+
+        if (!field.Sources.TryGetMember(schemaName, out var source) || source.IsExternal)
+        {
+            return true;
+        }
+
+        return fieldNode.SelectionSet?.Selections.Any(
+            child => NeedsProvidedField(
+                schemaName,
+                field.Type.AsTypeDefinition(),
+                child,
+                providedField.SelectionSet)) == true;
+    }
+
+    // A directive can only occur once on a selection, so each of several conditions gets a
+    // fragment of its own.
+    private static ISelectionNode AddConditions(
+        Context context,
+        ISelectionNode selection,
+        ExecutionNodeCondition[] conditions)
+    {
+        if (conditions is [var condition])
+        {
+            return selection switch
+            {
+                FieldNode field => field.WithDirectives([.. field.Directives, condition.Directive!]),
+                InlineFragmentNode fragment
+                    => fragment.WithDirectives([.. fragment.Directives, condition.Directive!]),
+                _ => selection
+            };
+        }
+
+        return WrapInExtraConditions(context, new SelectionSetNode([selection]), conditions, 0).Selections[0];
     }
 
     private static ExecutionNodeCondition[]? ExtractDirectiveConditions(
@@ -108,7 +347,7 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
             && interfaceContextType.Sources.TryGetMember(context.SchemaName, out var interfaceContextSource)
             && interfaceContextSource.IsInterfaceObject;
 
-        providedSelectionSetNode = GetProvidedSelectionSet(type, schema, providedSelectionSetNode);
+        providedSelectionSetNode = GetProvidedSelectionSet(type, providedSelectionSetNode);
 
         context.Nodes.Push(selectionSetNode);
 
@@ -281,91 +520,6 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
             resolvableSelections?.Add(resolvable);
         }
 
-        static FieldNode? GetProvidedField(FieldNode fieldNode, SelectionSetNode? providedSelectionSetNode)
-        {
-            return providedSelectionSetNode?.Selections
-                .OfType<FieldNode>()
-                .FirstOrDefault(t => t.Name.Value.Equals(fieldNode.Name.Value));
-        }
-
-        static SelectionSetNode? GetProvidedSelectionSet(
-            ITypeDefinition type,
-            FusionSchemaDefinition schema,
-            SelectionSetNode? providedSelectionSetNode)
-        {
-            if (providedSelectionSetNode is null)
-            {
-                return null;
-            }
-
-            List<ISelectionNode>? flattened = null;
-            var hasFragment = false;
-
-            for (var i = 0; i < providedSelectionSetNode.Selections.Count; i++)
-            {
-                var selection = providedSelectionSetNode.Selections[i];
-
-                if (selection is InlineFragmentNode fragment)
-                {
-                    hasFragment = true;
-
-                    if (fragment.TypeCondition is null)
-                    {
-                        flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
-                        flattened.AddRange(fragment.SelectionSet.Selections);
-                        continue;
-                    }
-
-                    if (!schema.Types.TryGetType(
-                        fragment.TypeCondition.Name.Value,
-                        allowInaccessibleFields: true,
-                        out var fragmentType))
-                    {
-                        flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
-                        continue;
-                    }
-
-                    if (fragmentType.IsAssignableFrom(type))
-                    {
-                        flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
-                        flattened.AddRange(fragment.SelectionSet.Selections);
-                    }
-                    else if (type.IsAssignableFrom(fragmentType))
-                    {
-                        flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
-                        flattened.Add(fragment);
-                    }
-                    else
-                    {
-                        flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
-                    }
-                }
-                else
-                {
-                    flattened?.Add(selection);
-                }
-            }
-
-            if (!hasFragment)
-            {
-                return providedSelectionSetNode;
-            }
-
-            return flattened is null
-                ? providedSelectionSetNode
-                : new SelectionSetNode(flattened);
-        }
-
-        static List<ISelectionNode> CopyUpTo(IReadOnlyList<ISelectionNode> selections, int exclusiveEnd)
-        {
-            var copy = new List<ISelectionNode>(selections.Count);
-            for (var j = 0; j < exclusiveEnd; j++)
-            {
-                copy.Add(selections[j]);
-            }
-            return copy;
-        }
-
         static bool IsTypeNameSelection(ISelectionNode selection)
         {
             if (selection is FieldNode field)
@@ -376,6 +530,90 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
 
             return false;
         }
+    }
+
+    private static FieldNode? GetProvidedField(FieldNode fieldNode, SelectionSetNode? providedSelectionSetNode)
+    {
+        return providedSelectionSetNode?.Selections
+            .OfType<FieldNode>()
+            .FirstOrDefault(t => t.Name.Value.Equals(fieldNode.Name.Value));
+    }
+
+    private SelectionSetNode? GetProvidedSelectionSet(
+        ITypeDefinition type,
+        SelectionSetNode? providedSelectionSetNode)
+    {
+        if (providedSelectionSetNode is null)
+        {
+            return null;
+        }
+
+        List<ISelectionNode>? flattened = null;
+        var hasFragment = false;
+
+        for (var i = 0; i < providedSelectionSetNode.Selections.Count; i++)
+        {
+            var selection = providedSelectionSetNode.Selections[i];
+
+            if (selection is InlineFragmentNode fragment)
+            {
+                hasFragment = true;
+
+                if (fragment.TypeCondition is null)
+                {
+                    flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
+                    flattened.AddRange(fragment.SelectionSet.Selections);
+                    continue;
+                }
+
+                if (!schema.Types.TryGetType(
+                    fragment.TypeCondition.Name.Value,
+                    allowInaccessibleFields: true,
+                    out var fragmentType))
+                {
+                    flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
+                    continue;
+                }
+
+                if (fragmentType.IsAssignableFrom(type))
+                {
+                    flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
+                    flattened.AddRange(fragment.SelectionSet.Selections);
+                }
+                else if (type.IsAssignableFrom(fragmentType))
+                {
+                    flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
+                    flattened.Add(fragment);
+                }
+                else
+                {
+                    flattened ??= CopyUpTo(providedSelectionSetNode.Selections, i);
+                }
+            }
+            else
+            {
+                flattened?.Add(selection);
+            }
+        }
+
+        if (!hasFragment)
+        {
+            return providedSelectionSetNode;
+        }
+
+        return flattened is null
+            ? providedSelectionSetNode
+            : new SelectionSetNode(flattened);
+    }
+
+    private static List<ISelectionNode> CopyUpTo(IReadOnlyList<ISelectionNode> selections, int exclusiveEnd)
+    {
+        var copy = new List<ISelectionNode>(selections.Count);
+        for (var j = 0; j < exclusiveEnd; j++)
+        {
+            copy.Add(selections[j]);
+        }
+        return copy;
     }
 
     /// <summary>

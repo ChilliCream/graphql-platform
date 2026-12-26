@@ -1,0 +1,291 @@
+title: Require_Should_ReadProvidedFieldWithParent_When_RequiringTypeHasNoLookup
+request:
+  document: |
+    query($withFee: Boolean!) {
+      orders {
+        item {
+          shippingCost
+          handlingFee @include(if: $withFee)
+        }
+      }
+    }
+  variables: |
+    {
+      "withFee": false
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "item": {
+              "shippingCost": 11
+            }
+          },
+          {
+            "item": {
+              "shippingCost": 22
+            }
+          },
+          {
+            "item": {
+              "shippingCost": 33
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        weight: Int @external
+      }
+
+      type Order @key(fields: "id") {
+        item: Item @shareable @provides(fields: "weight")
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_86f7c6f1_1 {
+              orders {
+                item {
+                  weight
+                }
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "item": {
+                        "weight": 1
+                      },
+                      "id": "o1"
+                    },
+                    {
+                      "item": {
+                        "weight": 2
+                      },
+                      "id": "o2"
+                    },
+                    {
+                      "item": {
+                        "weight": 3
+                      },
+                      "id": "o3"
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: String!): Order @lookup @internal
+      }
+
+      type Item {
+        shippingCost(weight: Int @require(field: "weight")): Int
+        handlingFee(weight: Int @require(field: "weight")): Int
+        sku: String! @shareable
+      }
+
+      type Order @key(fields: "id") {
+        item: Item @shareable
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_86f7c6f1_2(
+              $withFee: Boolean!
+              $__fusion_1_id: String!
+              $__fusion_2_weight: Int
+              $__fusion_3_weight: Int
+            ) {
+              orderById(id: $__fusion_1_id) {
+                item {
+                  handlingFee(weight: $__fusion_2_weight) @include(if: $withFee)
+                  shippingCost(weight: $__fusion_3_weight)
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "withFee": false,
+                "__fusion_1_id": "o1",
+                "__fusion_2_weight": 1,
+                "__fusion_3_weight": 1
+              },
+              {
+                "withFee": false,
+                "__fusion_1_id": "o2",
+                "__fusion_2_weight": 2,
+                "__fusion_3_weight": 2
+              },
+              {
+                "withFee": false,
+                "__fusion_1_id": "o3",
+                "__fusion_2_weight": 3,
+                "__fusion_3_weight": 3
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "item": {
+                      "shippingCost": 11
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "item": {
+                      "shippingCost": 22
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "item": {
+                      "shippingCost": 33
+                    }
+                  }
+                }
+              }
+  - name: inventory
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        weight: Int
+      }
+operationPlan:
+  id: 986a2aa32bb56b61ad08482fbe62bb4a23be3836e7d555ef7166288173a92f15
+  operation:
+    - document: |
+        query($withFee: Boolean!) {
+          orders {
+            item {
+              shippingCost
+              weight @fusion__requirement
+              handlingFee @include(if: $withFee)
+            }
+            id @fusion__requirement
+          }
+        }
+      kind: Query
+      id: 4070f0f3729a1ff3e63b4001af720778
+      hash: 86f7c6f1a95026a94072b64d379b2a5a
+      shortHash: 86f7c6f1
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_86f7c6f1_1
+        kind: Query
+        document: |
+          query Op_86f7c6f1_1 {
+            orders {
+              item {
+                weight
+              }
+              id
+            }
+          }
+        hash: 2a6a5f9faa915c2a5036f00a5cbaa7d1eb4d4e84e2a8319a4ffc4414f76a8a4a
+        shortHash: 2a6a5f9f
+        xxHash: 3356750323059951773
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_86f7c6f1_2
+        kind: Query
+        document: |
+          query Op_86f7c6f1_2(
+            $withFee: Boolean!
+            $__fusion_1_id: String!
+            $__fusion_2_weight: Int
+            $__fusion_3_weight: Int
+          ) {
+            orderById(id: $__fusion_1_id) {
+              item {
+                handlingFee(weight: $__fusion_2_weight) @include(if: $withFee)
+                shippingCost(weight: $__fusion_3_weight)
+              }
+            }
+          }
+        hash: 15bd4290ce8451cf8ffbba194c41c43c582f402b1b37ae0894513a1f6804b2f4
+        shortHash: 15bd4290
+        xxHash: 11793382211541571075
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { item }
+      source: $.orderById
+      target: $.orders
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.orders
+          selectionMap: >-
+            id
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.item
+          selectionMap: >-
+            weight
+        - name: __fusion_3_weight
+          type: Int
+          path: $.orders.item
+          selectionMap: >-
+            weight
+      forwardedVariables:
+        - withFee
+      dependencies:
+        - id: 1

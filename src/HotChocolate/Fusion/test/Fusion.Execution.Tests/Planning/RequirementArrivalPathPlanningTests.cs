@@ -2353,7 +2353,7 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_Fail_When_ParentCallProvidesFieldReturningObject()
+    public void Plan_Should_ReadRequirementFromParentCall_When_ParentCallProvidesFieldReturningObject()
     {
         // arrange
         var schema = ComposeSchema(
@@ -2399,11 +2399,10 @@ public sealed class RequirementArrivalPathPlanningTests : FusionTestBase
             """);
 
         // act
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => PlanOperation(schema, "{ root { a { b { l { f } } } } }"));
+        var plan = PlanOperation(schema, "{ root { a { b { l { f } } } } }");
 
         // assert
-        Assert.Equal("No possible plan was found.", exception.Message);
+        MatchSnapshot(plan);
     }
 
     [Fact]

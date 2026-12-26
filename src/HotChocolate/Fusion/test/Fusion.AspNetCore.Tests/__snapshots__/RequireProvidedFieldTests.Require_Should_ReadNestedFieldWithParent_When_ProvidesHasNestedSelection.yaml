@@ -1,0 +1,319 @@
+title: Require_Should_ReadNestedFieldWithParent_When_ProvidesHasNestedSelection
+request:
+  document: |
+    {
+      orders {
+        measuredItem {
+          packagingCost
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "measuredItem": {
+              "packagingCost": 7007
+            }
+          },
+          {
+            "measuredItem": {
+              "packagingCost": 8008
+            }
+          },
+          {
+            "measuredItem": {
+              "packagingCost": 9009
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Mutation {
+        createOrders: [Order!]!
+      }
+
+      type Book implements Media @key(fields: "sku") {
+        sku: String!
+        weight: Int @external
+      }
+
+      type Dimensions {
+        weight: Int @external
+      }
+
+      type Film implements Media @key(fields: "sku") {
+        sku: String!
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String!
+        weight: Int @external
+        dimensions: Dimensions @external
+      }
+
+      type Order {
+        item: Item! @provides(fields: "weight")
+        measuredItem: Item! @provides(fields: "dimensions { weight }")
+        replacement: Item!
+        media: Media! @provides(fields: "... on Book { weight }")
+        id: String!
+      }
+
+      interface Media {
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_794f515b_1 {
+              orders {
+                measuredItem {
+                  sku
+                  dimensions {
+                    weight
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "measuredItem": {
+                        "sku": "s7",
+                        "dimensions": {
+                          "weight": 7
+                        }
+                      }
+                    },
+                    {
+                      "measuredItem": {
+                        "sku": "s8",
+                        "dimensions": {
+                          "weight": 8
+                        }
+                      }
+                    },
+                    {
+                      "measuredItem": {
+                        "sku": "s9",
+                        "dimensions": {
+                          "weight": 9
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        bookBySku(sku: String!): Book @lookup @internal
+        filmBySku(sku: String!): Film @lookup @internal
+      }
+
+      type Book @key(fields: "sku") {
+        bookCost(weight: Int @require(field: "weight")): Int
+        sku: String!
+      }
+
+      type Film @key(fields: "sku") {
+        filmCost(weight: Int @require(field: "weight")): Int
+        sku: String!
+      }
+
+      type Item @key(fields: "sku") {
+        shippingCost(weight: Int @require(field: "weight")): Int
+        handlingFee(weight: Int @require(field: "weight")): Int
+        packagingCost(weight: Int @require(field: "dimensions.weight")): Int
+        label(
+          weight: Int @require(field: "weight")
+          size: Int @require(field: "size")
+        ): String!
+        sku: String!
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_794f515b_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+              itemBySku(sku: $__fusion_1_sku) {
+                packagingCost(weight: $__fusion_2_weight)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_sku": "s7",
+                "__fusion_2_weight": 7
+              },
+              {
+                "__fusion_1_sku": "s8",
+                "__fusion_2_weight": 8
+              },
+              {
+                "__fusion_1_sku": "s9",
+                "__fusion_2_weight": 9
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "packagingCost": 7007
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "packagingCost": 8008
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "packagingCost": 9009
+                  }
+                }
+              }
+  - name: inventory
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+        bookBySku(sku: String!): Book @lookup @internal
+        filmBySku(sku: String!): Film @lookup @internal
+      }
+
+      type Book @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Dimensions {
+        weight: Int
+      }
+
+      type Film @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String!
+        weight: Int
+        size: Int
+        dimensions: Dimensions
+      }
+operationPlan:
+  id: 29b42f01f5e98a858e23dbcba62421ca2a971fe9e81e3d4fba10c19ee373b0dc
+  operation:
+    - document: |
+        {
+          orders {
+            measuredItem {
+              packagingCost
+              sku @fusion__requirement
+              dimensions @fusion__requirement {
+                weight @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Query
+      id: b86fe7f6d99c6c1799662de8c8ad0820
+      hash: 794f515b8440c0b4870e36be78c5dfff
+      shortHash: 794f515b
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_794f515b_1
+        kind: Query
+        document: |
+          query Op_794f515b_1 {
+            orders {
+              measuredItem {
+                sku
+                dimensions {
+                  weight
+                }
+              }
+            }
+          }
+        hash: a460b549233ce04937b1f29b30b92c7e619ac7ee476229ea7f0d90d08386cffb
+        shortHash: a460b549
+        xxHash: 8455118197983190455
+      resultSelectionSet: >-
+        { orders { measuredItem { sku dimensions { weight } } } }
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_794f515b_2
+        kind: Query
+        document: |
+          query Op_794f515b_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+            itemBySku(sku: $__fusion_1_sku) {
+              packagingCost(weight: $__fusion_2_weight)
+            }
+          }
+        hash: 08b80231a135caf79bf52aff0e1f7c8aea42d27f835c7c26652928322fa10633
+        shortHash: 08b80231
+        xxHash: 12699640326293773795
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { packagingCost }
+      source: $.itemBySku
+      target: $.orders.measuredItem
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.measuredItem
+          selectionMap: >-
+            sku
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.measuredItem
+          selectionMap: >-
+            dimensions.weight
+      dependencies:
+        - id: 1
