@@ -1,0 +1,394 @@
+title: Require_Should_ReportMissingValue_When_TypedPathOfOtherFieldDoesNotMatch
+request:
+  document: |
+    {
+      orders {
+        id
+        points
+        bossPrice
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "id": "o1",
+            "points": null,
+            "bossPrice": null
+          },
+          {
+            "id": "o2",
+            "points": null,
+            "bossPrice": null
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "orders",
+            0,
+            "bossPrice"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "orders",
+            0,
+            "points"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "orders",
+            1,
+            "bossPrice"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "orders",
+            1,
+            "points"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: String!): Order @lookup @internal
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Customer @key(fields: "id") {
+        id: String! @shareable
+        discount: Int
+        level: Int
+      }
+
+      type Order @key(fields: "id") {
+        price(discount: Int @require(field: "customer.discount")): Int
+        points(level: Int @require(field: "customer.level")): Int
+        bossPrice(discount: Int @require(field: "customer.boss<Customer>.discount")): Int
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_5bb86a1e_3($__fusion_3_id: String!) {
+                  customerById(id: $__fusion_3_id) {
+                    discount
+                  }
+                }
+              variables: |
+                {
+                  "__fusion_3_id": "c3"
+                }
+            - document: |
+                query Op_5bb86a1e_4($__fusion_5_id: String!) {
+                  customerById(id: $__fusion_5_id) {
+                    level
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_5_id": "c1"
+                  },
+                  {
+                    "__fusion_5_id": "c2"
+                  }
+                ]
+        response:
+          statusCode: 500
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        firstOrder: Order!
+        orders: [Order!]!
+        orderById(id: String!): Order @lookup @internal
+      }
+
+      type Company {
+        name: String
+      }
+
+      type Customer {
+        boss: Boss
+        id: String! @shareable
+      }
+
+      type Order @key(fields: "id") {
+        id: String! @shareable
+        customer: Customer
+      }
+
+      union Boss = Customer | Company
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_5bb86a1e_1 {
+                  orders {
+                    id
+                    customer {
+                      boss {
+                        __typename
+                        ... on Customer {
+                          id
+                        }
+                      }
+                    }
+                  }
+                }
+            - document: |
+                query Op_5bb86a1e_5 {
+                  orders {
+                    customer {
+                      id
+                    }
+                  }
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "id": "o1",
+                      "customer": {
+                        "boss": {
+                          "__typename": "Customer",
+                          "id": "c3"
+                        }
+                      }
+                    },
+                    {
+                      "id": "o2",
+                      "customer": {
+                        "boss": {
+                          "__typename": "Company"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "customer": {
+                        "id": "c1"
+                      }
+                    },
+                    {
+                      "customer": {
+                        "id": "c2"
+                      }
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: bf5f2e8443b653713a4a189c14602acf8b24a3ca40dbd20acb68892caa557320
+  operation:
+    - document: |
+        {
+          orders {
+            id
+            id @fusion__requirement
+            points
+            bossPrice
+            customer @fusion__requirement {
+              boss @fusion__requirement {
+                __typename @fusion__requirement
+                ... on Customer {
+                  discount @fusion__requirement
+                  id @fusion__requirement
+                }
+              }
+              level @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 5df3a11e443a3160754c05e91ed7073d
+      hash: 5bb86a1e9dcf6410070822b8498311e9
+      shortHash: 5bb86a1e
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 2
+      type: Operation
+      schema: a
+      operation:
+        name: Op_5bb86a1e_2
+        kind: Query
+        document: |
+          query Op_5bb86a1e_2(
+            $__fusion_1_id: String!
+            $__fusion_2_discount: Int
+            $__fusion_4_level: Int
+          ) {
+            orderById(id: $__fusion_1_id) {
+              bossPrice(discount: $__fusion_2_discount)
+              points(level: $__fusion_4_level)
+            }
+          }
+        hash: 6db96a97b50f0d0b15b850b9075946efa5168506e9122a03f2f04e671ed645a5
+        shortHash: 6db96a97
+        xxHash: 1294873837507615104
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { bossPrice points }
+      source: $.orderById
+      target: $.orders
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.orders
+          selectionMap: >-
+            id
+        - name: __fusion_2_discount
+          type: Int
+          path: $.orders
+          selectionMap: >-
+            customer.boss<Customer>.discount
+        - name: __fusion_4_level
+          type: Int
+          path: $.orders
+          selectionMap: >-
+            customer.level
+      dependencies:
+        - id: 6
+        - id: 7
+    - id: 1
+      type: Operation
+      schema: b
+      operation:
+        name: Op_5bb86a1e_1
+        kind: Query
+        document: |
+          query Op_5bb86a1e_1 {
+            orders {
+              id
+              customer {
+                boss {
+                  __typename
+                  ... on Customer {
+                    id
+                  }
+                }
+              }
+            }
+          }
+        hash: 49a1845305863bd9c70c190988e7cb9e5f398b3deecad536b20edc35c20f6fd0
+        shortHash: 49a18453
+        xxHash: 7022286145388573306
+      resultSelectionSet: >-
+        { orders }
+      batchingGroupId: 6
+    - id: 5
+      type: Operation
+      schema: b
+      operation:
+        name: Op_5bb86a1e_5
+        kind: Query
+        document: |
+          query Op_5bb86a1e_5 {
+            orders {
+              customer {
+                id
+              }
+            }
+          }
+        hash: 9fcc80c503091b85609adff4d4f430029ceb3e67ee4d0c631c680013bb6a5b22
+        shortHash: 9fcc80c5
+        xxHash: 2780703465968417730
+      resultSelectionSet: >-
+        { orders }
+      batchingGroupId: 6
+    - id: 3
+      type: Operation
+      schema: a
+      operation:
+        name: Op_5bb86a1e_3
+        kind: Query
+        document: |
+          query Op_5bb86a1e_3($__fusion_3_id: String!) {
+            customerById(id: $__fusion_3_id) {
+              discount
+            }
+          }
+        hash: af112ab9af891f92dee339333cd1d9e7b5ee696cb68df9775f1c528301ab9d2b
+        shortHash: af112ab9
+        xxHash: 1853899287129163116
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      target: $.orders.customer.boss<Customer>
+      batchingGroupId: 7
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.orders.customer.boss<Customer>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: a
+      operation:
+        name: Op_5bb86a1e_4
+        kind: Query
+        document: |
+          query Op_5bb86a1e_4($__fusion_5_id: String!) {
+            customerById(id: $__fusion_5_id) {
+              level
+            }
+          }
+        hash: 92bfbc54e1ca2d321e0838cf7110b80000926274892e1b7fddbf6a5c360c2181
+        shortHash: 92bfbc54
+        xxHash: 8509709760108592220
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { level }
+      source: $.customerById
+      target: $.orders.customer
+      batchingGroupId: 7
+      requirements:
+        - name: __fusion_5_id
+          type: String!
+          path: $.orders.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 5
