@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Foam.Analyzers.Models;
+using HotChocolate.Types.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -20,8 +21,10 @@ internal sealed class CompilationTest
             typeof(Mocha.Mediator.ISender),
             typeof(Microsoft.Extensions.DependencyInjection.IServiceCollection)
         }.Select(static t => MetadataReference.CreateFromFile(t.Assembly.Location)).ToArray());
+    private static readonly Lazy<MetadataReference[]> s_hotChocolate = new(CreateHotChocolateReferences);
 
     private readonly CSharpParseOptions _parseOptions;
+    private readonly bool _withHotChocolate;
     private readonly bool _withImplementationOutput;
     private readonly string? _projectReferences;
     private GeneratorDriver _driver;
@@ -33,11 +36,13 @@ internal sealed class CompilationTest
         OutputKind outputKind = OutputKind.DynamicallyLinkedLibrary,
         bool withResilience = false,
         bool withMocha = false,
+        bool withHotChocolate = false,
         bool withRuntimeAsync = false,
         bool withImplementationOutput = false,
         string? projectReferences = null)
     {
         _parseOptions = withRuntimeAsync ? s_options.WithFeatures([new("runtime-async", "on")]) : s_options;
+        _withHotChocolate = withHotChocolate;
         _withImplementationOutput = withImplementationOutput;
         _projectReferences = projectReferences;
         var references = reference is null ? s_references : s_references.Append(reference);
@@ -48,6 +53,10 @@ internal sealed class CompilationTest
         if (withMocha)
         {
             references = references.Concat(s_mocha.Value);
+        }
+        if (withHotChocolate)
+        {
+            references = references.Concat(s_hotChocolate.Value);
         }
         Compilation = CSharpCompilation.Create(
             name,
@@ -63,6 +72,7 @@ internal sealed class CompilationTest
         _parseOptions = original._parseOptions;
         Compilation = original.Compilation;
         _driver = original._driver;
+        _withHotChocolate = original._withHotChocolate;
         _withImplementationOutput = original._withImplementationOutput;
         _projectReferences = original._projectReferences;
     }
@@ -71,7 +81,9 @@ internal sealed class CompilationTest
 
     private GeneratorDriver CreateDriver()
         => CSharpGeneratorDriver.Create(
-            [new FoamGenerator().AsSourceGenerator()],
+            _withHotChocolate
+                ? [new FoamGenerator().AsSourceGenerator(), new GraphQLServerGenerator().AsSourceGenerator()]
+                : [new FoamGenerator().AsSourceGenerator()],
             parseOptions: _parseOptions,
             optionsProvider: _projectReferences is null ? null : new ProjectReferenceOptions(_projectReferences),
             driverOptions: new GeneratorDriverOptions(
@@ -130,11 +142,12 @@ internal sealed class CompilationTest
     {
         driver = driver.RunGeneratorsAndUpdateCompilation(
             Compilation, out var output, out var diagnostics, cancellationToken);
-        var run = driver.GetRunResult().Results.Single();
-        if (run.Exception is { } exception)
+        var results = driver.GetRunResult().Results;
+        if (results.FirstOrDefault(static result => result.Exception is not null).Exception is { } exception)
         {
             throw new InvalidOperationException("Generator failed.", exception);
         }
+        var run = results.Single(static result => result.Generator.GetGeneratorType() == typeof(FoamGenerator));
         var blocked = run.TrackedSteps.TryGetValue("Foam.PlanNodeVerdict", out var verdicts)
             ? verdicts.SelectMany(static step => step.Outputs).Select(static output => output.Value)
                 .OfType<PlanNodeEmissionInfo>().Where(static plan => plan.IsBlockedByReportedError)
@@ -212,6 +225,21 @@ internal sealed class CompilationTest
             .Distinct()
             .Select(static path => MetadataReference.CreateFromFile(path))
             .ToArray();
+    }
+
+    // The generated code of Hot Chocolate also needs the framework and the extension libraries. The other assemblies of
+    // this project, such as the examples, could declare the types of a test a second time.
+    private static MetadataReference[] CreateHotChocolateReferences()
+    {
+        var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
+        string[] libraries = ["HotChocolate", "GreenDonut", "Microsoft.Extensions."];
+        var known = s_references.Select(static reference => reference.Display).ToHashSet();
+        return [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Where(path => !known.Contains(path)
+                && (Path.GetDirectoryName(path) == runtime
+                    || libraries.Any(name => Path.GetFileName(path).StartsWith(name, StringComparison.Ordinal))))
+            .Select(static path => MetadataReference.CreateFromFile(path))];
     }
 
     // Stands in for the property that the Foam build target passes to the compiler.

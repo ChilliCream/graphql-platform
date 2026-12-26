@@ -201,6 +201,29 @@ public partial class GuideTests
         Assert.Contains("RenameProject RenameProject(", examples[0], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ResolverWithoutValuePage_Should_ReportOnlyTheFirstExample_When_CompilingEachExample()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM606");
+        var examples = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
+        var quoted = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value.TrimEnd();
+        var issues = new List<Diagnostic[]>();
+
+        // act
+        foreach (var example in examples)
+        {
+            var run = new CompilationTest(example, withHotChocolate: true).Run();
+            run.AssertValid();
+            issues.Add(await run.AnalyzeAsync());
+        }
+
+        // assert
+        Assert.Equal([1, 0, 0], issues.Select(static found => found.Length));
+        Assert.Equal("FOAM606", issues[0][0].Id);
+        Assert.Equal(quoted, issues[0][0].GetMessage());
+    }
+
     [Theory]
     [InlineData("FOAM402", 1, 3, 5, 7, 9, 11)]
     [InlineData("FOAM404", 1, 3)]

@@ -298,6 +298,15 @@ internal static class Errors
         "A method outside a step calls itself instead of the factory of the step it returns.");
 
     /// <summary>
+    /// A Hot Chocolate resolver returns a step whose value is Unit.
+    /// </summary>
+    public static readonly DiagnosticDescriptor ResolverWithoutValue = Error(
+        "FOAM606",
+        "Resolver without a value",
+        "{0}",
+        "A GraphQL field needs a value, and the step that the resolver returns has none.");
+
+    /// <summary>
     /// A leaf returns a result whose success or failure cannot be determined.
     /// </summary>
     public static readonly DiagnosticDescriptor UnclearLeafOutcome = Error(

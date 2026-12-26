@@ -33,11 +33,7 @@ internal static class HotChocolateResolverInspector
             return default;
         }
 
-        var members = target is INamedTypeSymbol type ? type.GetMembers() : [target];
-        var methods = members
-            .OfType<IMethodSymbol>()
-            .Where(static item => item.MethodKind == MethodKind.Ordinary)
-            .ToArray();
+        var methods = FindMethods(target);
         HashSet<string>? eventStreams = null;
         var resolvers = new List<HotChocolateResolverInfo>();
         foreach (var method in methods)
@@ -52,6 +48,29 @@ internal static class HotChocolateResolverInspector
         }
         return new(resolvers);
     }
+
+    /// <summary>
+    /// Gets whether Hot Chocolate's source generator writes a field for the method.
+    /// </summary>
+    public static bool IsResolver(IMethodSymbol method, HotChocolateTypeSymbols types)
+    {
+        if (method.MethodKind != MethodKind.Ordinary || GetKind(method, types) is not { } kind)
+        {
+            return false;
+        }
+
+        ISymbol target =
+            kind is HotChocolateResolverKind.QueryMethod or HotChocolateResolverKind.MutationMethod
+                ? method
+                : method.ContainingType;
+        return !FindEventStreams(FindMethods(target), kind, types).Contains(method.Name);
+    }
+
+    private static IMethodSymbol[] FindMethods(ISymbol target)
+        => (target is INamedTypeSymbol type ? type.GetMembers() : [target])
+            .OfType<IMethodSymbol>()
+            .Where(static item => item.MethodKind == MethodKind.Ordinary)
+            .ToArray();
 
     // A method that a resolver names in '[Subscribe(With = ...)]' returns the event stream and is no field itself.
     private static HashSet<string> FindEventStreams(

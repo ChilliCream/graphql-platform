@@ -144,6 +144,7 @@ A method, resolver or endpoint outside of a step returns a step in a form that F
 | Code                    | Meaning                  | Severity |
 | ----------------------- | ------------------------ | -------- |
 | [FOAM604](./foam604.md) | Method that calls itself | Error    |
+| [FOAM606](./foam606.md) | Resolver without a value | Error    |
 
 # Build settings
 
