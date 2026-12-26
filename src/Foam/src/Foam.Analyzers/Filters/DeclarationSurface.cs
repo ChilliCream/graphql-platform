@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Foam.Analyzers.Generators;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
@@ -87,7 +88,8 @@ internal sealed class DeclarationSurface
             || before.Options.Kind != SourceCodeKind.Regular
             || !CanCompare(before)
             || !CanCompare(after)
-            || !before.IsEquivalentTo(after, topLevel: true))
+            || !before.IsEquivalentTo(after, topLevel: true)
+            || !HasSameValues(before, after))
         {
             return false;
         }
@@ -95,6 +97,29 @@ internal sealed class DeclarationSurface
         RememberEquivalentTree(before, after);
         return true;
     }
+
+    // Roslyn leaves out the value of a plain field, and then every other value in the rest of the file. The value of a
+    // constant, an enum member or an optional parameter can change what a call in another file binds to.
+    private static bool HasSameValues(SyntaxTree before, SyntaxTree after)
+    {
+        var declarations = ReadValueDeclarations(before);
+        var others = ReadValueDeclarations(after);
+        return declarations.Length == others.Length
+            && declarations
+                .Zip(others, static (declaration, other) => SyntaxFactory.AreEquivalent(declaration, other))
+                .All(static isSame => isSame);
+    }
+
+    private static SyntaxNode[] ReadValueDeclarations(SyntaxTree tree)
+        => tree.GetRoot()
+            .DescendantNodes(static node =>
+                node is not (BlockSyntax or ArrowExpressionClauseSyntax or EqualsValueClauseSyntax)
+            )
+            .Where(static node =>
+                node is ParameterSyntax or EnumMemberDeclarationSyntax
+                || node is FieldDeclarationSyntax field && field.Modifiers.Any(SyntaxKind.ConstKeyword)
+            )
+            .ToArray();
 
     private void RememberEquivalentTree(SyntaxTree before, SyntaxTree after)
         => _equivalentTrees.GetValue(after, _ => before);
