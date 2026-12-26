@@ -11,10 +11,6 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
-    <Features>$(Features);runtime-async=on</Features>
-  </PropertyGroup>
-
   <PropertyGroup Condition="'$(TreatWarningsAsErrors)' == ''">
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
