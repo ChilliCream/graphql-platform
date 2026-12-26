@@ -18,12 +18,9 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
     protected override void WriteFile(CancellationToken cancellationToken)
     {
         WriteHeader("#nullable enable", "CS1591");
-        var values = fields.Select(static field => SyntaxFactory.ParseTypeName(field.Value!)).ToArray();
-        WriteExternAliases([.. values, .. fields.Select(static field => SyntaxFactory.ParseTypeName(field.StepType))]);
+        WriteExternAliases();
 
-        foreach (var type in fields
-            .Select((field, index) => (Info: field, Value: values[index]))
-            .GroupBy(static field => (field.Info.Namespace, field.Info.Class)))
+        foreach (var type in fields.GroupBy(static field => (field.Namespace, field.Class)))
         {
             Writer.Line();
             if (type.Key.Namespace.Length > 0)
@@ -31,10 +28,10 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
                 BeginNamespace(type.Key.Namespace);
             }
             BeginType("partial class " + CSharpIdentifier.Escape(type.Key.Class));
-            foreach (var (field, value) in type)
+            foreach (var field in type)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                WriteConfigureMethod(field, value);
+                WriteConfigureMethod(field);
             }
             EndType();
             if (type.Key.Namespace.Length > 0)
@@ -46,9 +43,11 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         WriteStepField();
     }
 
-    private void WriteExternAliases(TypeSyntax[] types)
+    private void WriteExternAliases()
     {
-        var aliases = types
+        var aliases = fields
+            .SelectMany(static field => new[] { field.StepType, field.Value! })
+            .Select(static type => SyntaxFactory.ParseTypeName(type))
             .SelectMany(static type => type.DescendantNodesAndSelf().OfType<AliasQualifiedNameSyntax>())
             .Select(static name => name.Alias.Identifier)
             .Where(static alias => !alias.IsKind(SyntaxKind.GlobalKeyword))
@@ -59,67 +58,40 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         }
     }
 
-    private void WriteConfigureMethod(HotChocolateResolverInfo field, TypeSyntax value)
+    private void WriteConfigureMethod(HotChocolateResolverInfo field)
     {
         Writer.Line($"static partial void {field.ConfigureMethod}({Field} field)");
         Writer.IncreaseIndent();
-        var nullable = new List<string>();
-        ReadNullability(value, nullable);
         Writer.Line($"=> global::Foam.Generated.StepField.Configure<{field.StepType}, {field.Value}>(");
         Writer.IncreaseIndent();
-        Writer.Line($"field, {string.Join(", ", nullable)});");
+        if (!field.HasPostProcessor && FindItemOfQuery(field.Value!) is { } item)
+        {
+            Writer.Line($"field, static {field.Value} () => throw null!,");
+            Writer.Line($"global::HotChocolate.Execution.ListPostProcessor<{item}>.Default);");
+        }
+        else
+        {
+            Writer.Line($"field, static {field.Value} () => throw null!);");
+        }
         Writer.DecreaseIndent();
         Writer.DecreaseIndent();
     }
 
-    // Hot Chocolate takes one flag for the type and one for each of its parts, from the outside to the inside.
-    private static void ReadNullability(TypeSyntax type, List<string> flags)
+    // Gets the item type of the values that Hot Chocolate's list post-processor reads into a list.
+    private static string? FindItemOfQuery(string value)
     {
-        flags.Add(type is NullableTypeSyntax ? "true" : "false");
+        var type = SyntaxFactory.ParseTypeName(value);
         if (type is NullableTypeSyntax nullable)
         {
             type = nullable.ElementType;
         }
-        switch (type)
-        {
-            case ArrayTypeSyntax array:
-                // 'T[][]' is one array syntax with two ranks.
-                for (var i = 1; i < array.RankSpecifiers.Count; i++)
-                {
-                    flags.Add("false");
-                }
-                ReadNullability(array.ElementType, flags);
-                break;
-            case TupleTypeSyntax tuple:
-                foreach (var element in tuple.Elements)
-                {
-                    ReadNullability(element.Type, flags);
-                }
-                break;
-            default:
-                ReadTypeArguments(type, flags);
-                break;
-        }
-    }
-
-    private static void ReadTypeArguments(TypeSyntax type, List<string> flags)
-    {
-        switch (type)
-        {
-            case QualifiedNameSyntax name:
-                ReadTypeArguments(name.Left, flags);
-                ReadTypeArguments(name.Right, flags);
-                break;
-            case AliasQualifiedNameSyntax name:
-                ReadTypeArguments(name.Name, flags);
-                break;
-            case GenericNameSyntax name:
-                foreach (var argument in name.TypeArgumentList.Arguments)
-                {
-                    ReadNullability(argument, flags);
-                }
-                break;
-        }
+        return type is QualifiedNameSyntax { Right: GenericNameSyntax name } qualified
+            && $"{qualified.Left}.{name.Identifier.Text}"
+                is "global::System.Collections.Generic.IAsyncEnumerable"
+                    or "global::System.Linq.IQueryable"
+                    or "global::HotChocolate.IExecutable"
+                ? name.TypeArgumentList.Arguments[0].ToString()
+                : null;
     }
 
     private void WriteStepField()
@@ -128,8 +100,26 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         BeginNamespace("Foam.Generated");
         BeginType("file static class StepField");
 
-        Writer.Open($"internal static void Configure<TStep, T>({Field} field, params bool?[] nullable)");
+        Writer.Line("// The value is never requested. Hot Chocolate reads its nullability from the attributes that the");
+        Writer.Line("// compiler writes on the method, as it does for a resolver that returns the value.");
+        Writer.Line("internal static void Configure<TStep, T>(");
+        Writer.IncreaseIndent();
+        Writer.Line($"{Field} field,");
+        Writer.Line("global::System.Func<T> value,");
+        Writer.Line("global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null)");
+        Writer.DecreaseIndent();
+        Writer.OpenBlock();
         Writer.Line("var configuration = field.Configuration;");
+        Writer.Line("// Overloads share one field, which can belong to a method that returns no step.");
+        Writer.Line("if (configuration.ResultType != typeof(TStep)");
+        Writer.IncreaseIndent();
+        Writer.Line("&& configuration.ResultType != typeof(global::System.Threading.Tasks.Task<TStep>)");
+        Writer.Line("&& configuration.ResultType != typeof(global::System.Threading.Tasks.ValueTask<TStep>))");
+        Writer.DecreaseIndent();
+        Writer.OpenBlock();
+        Writer.Line("return;");
+        Writer.Close();
+        Writer.Line();
         Writer.Line("var type = configuration.Type switch");
         Writer.OpenBlock();
         Writer.Line("global::HotChocolate.Types.Descriptors.FactoryTypeReference factory => factory.TypeDefinition,");
@@ -137,14 +127,15 @@ internal sealed class HotChocolateFileBuilder(EquatableArray<HotChocolateResolve
         Writer.Close(";");
         Writer.Line("// An attribute of the resolver can have given the field another type.");
         Writer.Open("if (type?.Type.Type == typeof(TStep))");
-        Writer.Line("configuration.Type = global::HotChocolate.Types.Descriptors.TypeReference.Create(");
+        Writer.Line("configuration.Type = field.Context.TypeInspector.GetReturnTypeRef(");
         Writer.IncreaseIndent();
-        Writer.Line("field.Context.TypeInspector.GetType(typeof(T), nullable),");
+        Writer.Line("value.Method,");
         Writer.Line("global::HotChocolate.Types.TypeContext.Output);");
         Writer.DecreaseIndent();
         Writer.Close();
         Writer.Line();
         Writer.Line("configuration.ResultType = typeof(T);");
+        Writer.Line("configuration.ResultPostProcessor ??= postProcessor;");
         Writer.Line("// The resolver is compiled by then. It has to return the value instead of the step,");
         Writer.Line("// because result formatters run before every middleware.");
         Writer.Line("field.OnBeforeCompletion(static (_, configuration) =>");

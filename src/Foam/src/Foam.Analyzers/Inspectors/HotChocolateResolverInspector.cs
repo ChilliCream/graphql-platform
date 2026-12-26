@@ -92,7 +92,27 @@ internal static class HotChocolateResolverInspector
             configureMethod,
             step.GetStepIdentity(),
             GeneratedTypeNames.For(compilation).Format(step, runtime: true),
-            ReadImportedValue(step, symbols, compilation));
+            ReadImportedValue(step, symbols, compilation),
+            HasPostProcessor(method, types));
+    }
+
+    // Follows SymbolExtensions.HasPostProcessorAttribute of Hot Chocolate's generator.
+    private static bool HasPostProcessor(IMethodSymbol method, HotChocolateTypeSymbols types)
+    {
+        foreach (var attribute in method.GetAttributes())
+        {
+            for (var type = attribute.AttributeClass; type is not null; type = type.BaseType)
+            {
+                var definition = type.OriginalDefinition;
+                if (SymbolEqualityComparer.Default.Equals(definition, types.UsePaging)
+                    || SymbolEqualityComparer.Default.Equals(definition, types.UseOffsetPaging)
+                    || SymbolEqualityComparer.Default.Equals(definition, types.UsePostProcessor))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /// <summary>

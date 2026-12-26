@@ -20,6 +20,7 @@ public sealed class ResolverResultTests
         """
         using System;
         using System.Collections.Generic;
+        using System.Linq;
         using System.Threading;
         using System.Threading.Tasks;
         using Foam;
@@ -85,6 +86,39 @@ public sealed class ResolverResultTests
                     new() { Id = 2, Name = "Archive" },
                     new() { Id = 3, Name = "Plan" }
                 ];
+        }
+
+        [Step]
+        public readonly partial record struct StreamNumbers
+        {
+            private IAsyncEnumerable<int> Execute() => CountAsync();
+
+            private static async IAsyncEnumerable<int> CountAsync()
+            {
+                yield return 1;
+                await Task.Yield();
+                yield return 2;
+            }
+        }
+
+        [Step]
+        public readonly partial record struct QueryNumbers
+        {
+            private IQueryable<int>? Execute() => new[] { 1, 2 }.AsQueryable();
+        }
+
+        [Step]
+        public readonly partial record struct SelectNumbers
+        {
+            private global::HotChocolate.IExecutable<int> Execute()
+                => global::HotChocolate.Executable.From(new[] { 1, 2 }.AsQueryable());
+        }
+
+        [Step]
+        public readonly partial record struct QueryProjects
+        {
+            private IQueryable<Project> Execute()
+                => new Project[] { new(1, "Launch"), new(2, "Archive"), new(3, "Plan") }.AsQueryable();
         }
 
         [Step]
@@ -163,6 +197,17 @@ public sealed class ResolverResultTests
                         ? project with { Name = $"{project.Name} {context.Result.GetType().Name}" }
                         : context.Result;
                 });
+        }
+
+        [AttributeUsage(AttributeTargets.Method)]
+        public sealed class DescribeResultTypeAttribute : ObjectFieldDescriptorAttribute
+        {
+            protected override void OnConfigure(
+                IDescriptorContext context,
+                IObjectFieldDescriptor descriptor,
+                MemberInfo? member)
+                => descriptor.Extend().OnBeforeCreate(static configuration =>
+                    configuration.Description = configuration.ResultType?.Name);
         }
         """;
 
@@ -645,6 +690,151 @@ public sealed class ResolverResultTests
             {
               "data": {
                 "projectText": "1"
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("[QueryType]", "StreamNumbers")]
+    [InlineData("[Query]", "StreamNumbers")]
+    [InlineData("[QueryType]", "QueryNumbers")]
+    [InlineData("[Query]", "QueryNumbers")]
+    [InlineData("[QueryType]", "SelectNumbers")]
+    [InlineData("[Query]", "SelectNumbers")]
+    public async Task Execute_Should_ReadList_When_ValueIsStreamOrQuery(string attribute, string step)
+    {
+        // arrange
+        var executor = await CreateExecutorAsync(attribute, $"public static {step} GetNumbers() => new();");
+
+        // act
+        var result = await executor.ExecuteAsync("{ numbers }", TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "numbers": [
+                  1,
+                  2
+                ]
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("[QueryType]")]
+    [InlineData("[Query]")]
+    public async Task Execute_Should_PageValue_When_ValueIsQueryAndResolverHasPaging(string attribute)
+    {
+        // arrange
+        var executor = await CreateExecutorAsync(
+            attribute,
+            "[UsePaging] public static QueryProjects GetAllProjects() => new();");
+
+        // act
+        var result = await executor.ExecuteAsync(
+            "{ allProjects(first: 2) { nodes { name } pageInfo { hasNextPage } } }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "allProjects": {
+                  "nodes": [
+                    {
+                      "name": "Launch"
+                    },
+                    {
+                      "name": "Archive"
+                    }
+                  ],
+                  "pageInfo": {
+                    "hasNextPage": true
+                  }
+                }
+              }
+            }
+            """);
+    }
+
+    // Hot Chocolate builds one field for the overloads of a [Query] method, from the first of them.
+    [Fact]
+    public async Task Execute_Should_LeaveFieldAlone_When_FirstOverloadReturnsNoStep()
+    {
+        // arrange
+        var executor = await CreateExecutorAsync(
+            "[Query]",
+            """[DescribeResultType] public static string GetProject(string name) => $"{name}!";""",
+            "[DescribeResultType] public static GetProjectById GetProject(int id) => new(id);");
+
+        // act
+        var result = await executor.ExecuteAsync(
+            """{ project(name: "Launch") }""",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        executor.Schema.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query {
+              "String"
+              project(name: String!): String!
+            }
+            """);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "project": "Launch!"
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Execute_Should_RunStep_When_FirstOverloadReturnsStep()
+    {
+        // arrange
+        var executor = await CreateExecutorAsync(
+            "[Query]",
+            "[DescribeResultType] public static GetProjectById GetProject(int id) => new(id);",
+            """[DescribeResultType] public static string GetProject(string name) => $"{name}!";""");
+
+        // act
+        var result = await executor.ExecuteAsync("{ project(id: 1) { name } }", TestContext.Current.CancellationToken);
+
+        // assert
+        executor.Schema.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query {
+              "Project"
+              project(id: Int!): Project!
+            }
+
+            type Project {
+              id: Int!
+              name: String!
+            }
+            """);
+        result.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "project": {
+                  "name": "Launch"
+                }
               }
             }
             """);

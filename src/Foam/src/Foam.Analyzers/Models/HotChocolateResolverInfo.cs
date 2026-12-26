@@ -12,6 +12,9 @@ namespace Foam.Analyzers.Models;
 /// <param name="Value">
 /// The value type of the step, or null while it is only known to the contract of a step in the same project.
 /// </param>
+/// <param name="HasPostProcessor">
+/// Whether an attribute of the method, such as <c>[UsePaging]</c>, decides how a list is read from the result.
+/// </param>
 internal sealed record HotChocolateResolverInfo(
     HotChocolateResolverKind Kind,
     string Namespace,
@@ -19,4 +22,5 @@ internal sealed record HotChocolateResolverInfo(
     string ConfigureMethod,
     StepIdentityInfo Step,
     string StepType,
-    string? Value);
+    string? Value,
+    bool HasPostProcessor);

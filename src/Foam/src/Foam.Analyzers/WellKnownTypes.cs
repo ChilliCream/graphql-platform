@@ -58,6 +58,10 @@ internal static class WellKnownTypes
     public const string GraphQLSubscribeAttribute = "HotChocolate.Types.SubscribeAttribute";
     public const string GraphQLIgnoreAttribute = "HotChocolate.GraphQLIgnoreAttribute";
     public const string GraphQLBatchResolverAttribute = "HotChocolate.Types.BatchResolverAttribute";
+    public const string GraphQLUsePagingAttribute = "HotChocolate.Types.UsePagingAttribute";
+    public const string GraphQLUseOffsetPagingAttribute = "HotChocolate.Types.UseOffsetPagingAttribute";
+    public const string GraphQLUsePostProcessorAttribute =
+        "HotChocolate.Types.UseResolverResultPostProcessorAttribute`1";
     public const string DataLoaderAttribute = "GreenDonut.DataLoaderAttribute";
     public const string DataLoaderModuleAttribute = "GreenDonut.DataLoaderModuleAttribute";
 }

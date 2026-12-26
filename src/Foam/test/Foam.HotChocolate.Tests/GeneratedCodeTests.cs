@@ -64,7 +64,7 @@ public sealed class GeneratedCodeTests
                 {
                     static partial void ConfigureField_GetProject(global::HotChocolate.Types.IDescriptorExtension<global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration> field)
                         => global::Foam.Generated.StepField.Configure<global::Board.GetProjectById, global::Board.Project>(
-                            field, false);
+                            field, static global::Board.Project () => throw null!);
                 }
             }
 
@@ -74,7 +74,7 @@ public sealed class GeneratedCodeTests
                 {
                     static partial void ConfigureField_Board_ProjectOperations_GetOperationProject(global::HotChocolate.Types.IDescriptorExtension<global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration> field)
                         => global::Foam.Generated.StepField.Configure<global::Board.GetProjectById, global::Board.Project>(
-                            field, false);
+                            field, static global::Board.Project () => throw null!);
                 }
             }
 
@@ -82,9 +82,22 @@ public sealed class GeneratedCodeTests
             {
                 file static class StepField
                 {
-                    internal static void Configure<TStep, T>(global::HotChocolate.Types.IDescriptorExtension<global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration> field, params bool?[] nullable)
+                    // The value is never requested. Hot Chocolate reads its nullability from the attributes that the
+                    // compiler writes on the method, as it does for a resolver that returns the value.
+                    internal static void Configure<TStep, T>(
+                        global::HotChocolate.Types.IDescriptorExtension<global::HotChocolate.Types.Descriptors.Configurations.ObjectFieldConfiguration> field,
+                        global::System.Func<T> value,
+                        global::HotChocolate.Execution.IResolverResultPostProcessor? postProcessor = null)
                     {
                         var configuration = field.Configuration;
+                        // Overloads share one field, which can belong to a method that returns no step.
+                        if (configuration.ResultType != typeof(TStep)
+                            && configuration.ResultType != typeof(global::System.Threading.Tasks.Task<TStep>)
+                            && configuration.ResultType != typeof(global::System.Threading.Tasks.ValueTask<TStep>))
+                        {
+                            return;
+                        }
+
                         var type = configuration.Type switch
                         {
                             global::HotChocolate.Types.Descriptors.FactoryTypeReference factory => factory.TypeDefinition,
@@ -93,12 +106,13 @@ public sealed class GeneratedCodeTests
                         // An attribute of the resolver can have given the field another type.
                         if (type?.Type.Type == typeof(TStep))
                         {
-                            configuration.Type = global::HotChocolate.Types.Descriptors.TypeReference.Create(
-                                field.Context.TypeInspector.GetType(typeof(T), nullable),
+                            configuration.Type = field.Context.TypeInspector.GetReturnTypeRef(
+                                value.Method,
                                 global::HotChocolate.Types.TypeContext.Output);
                         }
 
                         configuration.ResultType = typeof(T);
+                        configuration.ResultPostProcessor ??= postProcessor;
                         // The resolver is compiled by then. It has to return the value instead of the step,
                         // because result formatters run before every middleware.
                         field.OnBeforeCompletion(static (_, configuration) =>
@@ -251,23 +265,37 @@ public sealed class GeneratedCodeTests
     }
 
     [Theory]
-    [InlineData("Project", "false")]
-    [InlineData("Project?", "true")]
-    [InlineData("int?", "true")]
-    [InlineData("List<Project>", "false, false")]
-    [InlineData("List<Project?>", "false, true")]
-    [InlineData("List<int?>?", "true, true")]
-    [InlineData("Project?[]", "false, true")]
-    [InlineData("Project[][]", "false, false, false")]
-    [InlineData("Project[]?[]", "false, true, false")]
-    [InlineData("Dictionary<string, List<Project?>?>", "false, false, true, true")]
-    [InlineData("KeyValuePair<string?, Project>?", "true, true, false")]
-    public void Generate_Should_WriteNullability_When_ValueHasParts(string value, string expected)
+    [InlineData("Project", "Project!")]
+    [InlineData("Project?", "Project")]
+    [InlineData("int", "Int!")]
+    [InlineData("int?", "Int")]
+    [InlineData("string?", "String")]
+    [InlineData("List<Project>", "[Project!]!")]
+    [InlineData("List<Project?>", "[Project]!")]
+    [InlineData("List<int?>?", "[Int]")]
+    [InlineData("Project?[]", "[Project]!")]
+    [InlineData("Project[][]", "[[Project!]!]!")]
+    [InlineData("Project[]?[]", "[[Project!]]!")]
+    [InlineData("IQueryable<Project?>", "[Project]!")]
+    [InlineData("IAsyncEnumerable<Project?>?", "[Project]")]
+    [InlineData("Dictionary<string, int>", "[KeyValuePairOfStringAndInt32!]!")]
+    [InlineData("Dictionary<string, Project>", "[KeyValuePairOfStringAndProject!]!")]
+    [InlineData("Dictionary<string, Project>?", "[KeyValuePairOfStringAndProject!]")]
+    [InlineData("Dictionary<string, List<Project?>?>", "[KeyValuePairOfStringAndNullableListOfNullableProject!]!")]
+    [InlineData("IReadOnlyDictionary<string, Project?>?", "[KeyValuePairOfStringAndNullableProject!]")]
+    [InlineData("List<KeyValuePair<string, Project>>", "[KeyValuePairOfStringAndProject!]!")]
+    [InlineData("KeyValuePair<string?, Project>?", "KeyValuePairOfNullableStringAndProject")]
+    [InlineData("ImmutableArray<Project>", "[Project!]!")]
+    [InlineData("ImmutableArray<int>?", "[Int!]")]
+    [InlineData("ImmutableArray<string?>?", "[String]")]
+    public async Task BuildSchema_Should_EqualSchemaOfOrdinaryResolver_When_StepHasValue(string value, string type)
     {
         // arrange
-        var step =
+        var steps =
             $$"""
             using System.Collections.Generic;
+            using System.Collections.Immutable;
+            using System.Linq;
             using Foam;
 
             namespace Board;
@@ -278,25 +306,104 @@ public sealed class GeneratedCodeTests
                 private {{value}} Execute() => default!;
             }
             """;
-        const string query =
+
+        // act
+        var ordinaryMember = await CreateSchemaAsync("[QueryType]", value);
+        var ordinaryMethod = await CreateSchemaAsync("[Query]", value);
+        var stepMember = await CreateSchemaAsync("[QueryType]", "GetValue", steps);
+        var stepMethod = await CreateSchemaAsync("[Query]", "GetValue", steps);
+
+        // assert
+        Assert.Contains($"  someValue: {type}\n", ordinaryMember, StringComparison.Ordinal);
+        Assert.Equal(ordinaryMember, stepMember);
+        Assert.Equal(ordinaryMethod, stepMethod);
+    }
+
+    private static async Task<string> CreateSchemaAsync(string attribute, string returnType, params string[] steps)
+    {
+        const string usings =
             """
+            using System.Collections.Generic;
+            using System.Collections.Immutable;
+            using System.Linq;
+            using HotChocolate;
+            using HotChocolate.Types;
+
+            namespace Board;
+
+            """;
+        var resolver = $"public static {returnType} GetSomeValue() => default!;";
+        var queries = attribute is "[QueryType]"
+            ? $"{usings}[QueryType] public static partial class ValueQueries {{ {resolver} }}"
+            : $"{usings}public static class ValueQueries {{ [Query] {resolver} }}";
+        var builder = new ServiceCollection().AddGraphQL();
+        GeneratedCode.Create([Steps, queries, .. steps]).AddTypes(builder, "BoardTypes");
+        var executor = await builder.BuildRequestExecutorAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+        var schema = executor.Schema.ToString();
+        TestContext.Current.TestOutputHelper?.WriteLine($"{attribute} {returnType}\n{schema}\n");
+        return schema;
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("[UsePaging]", false)]
+    [InlineData("[UseOffsetPaging]", false)]
+    [InlineData("[UseListPostProcessor<Project>]", false)]
+    public void Generate_Should_PassPostProcessor_When_NoAttributeBringsOne(string attribute, bool expected)
+    {
+        // arrange
+        const string source =
+            """
+            using System;
+            using System.Linq;
+            using Foam;
+
+            namespace HotChocolate.Types
+            {
+                // Stands for the attribute of a package that this test project does not reference.
+                public sealed class UseOffsetPagingAttribute : Attribute;
+            }
+
+            namespace Board
+            {
+                [Step]
+                public readonly partial record struct QueryProjects
+                {
+                    private IQueryable<Project> Execute() => throw new NotSupportedException();
+                }
+            }
+            """;
+        var queries =
+            $$"""
+            using HotChocolate;
             using HotChocolate.Types;
 
             namespace Board;
 
             [QueryType]
-            public static partial class ValueQueries
+            public static partial class ProjectQueries
             {
-                public static GetValue GetSomeValue() => new();
+                {{attribute}}
+                public static QueryProjects GetProjects() => new();
+            }
+
+            public static class ProjectOperations
+            {
+                [Query]
+                {{attribute}}
+                public static QueryProjects GetOperationProjects() => new();
             }
             """;
 
         // act
-        var code = GeneratedCode.Create(Steps, step, query);
+        var code = GeneratedCode.Create(Steps, source, queries);
 
         // assert
         Assert.Empty(code.Errors);
-        Assert.Contains($"field, {expected});", code.File, StringComparison.Ordinal);
+        Assert.Equal(
+            expected ? 2 : 0,
+            code.File!.Split("ListPostProcessor<global::Board.Project>.Default").Length - 1);
     }
 
     [Fact]
@@ -339,10 +446,7 @@ public sealed class GeneratedCodeTests
         // assert
         Assert.Empty(code.Errors);
         Assert.Contains(
-            """
-            Configure<global::Shared.GetItems, global::System.Collections.Generic.List<global::Shared.Item?>?>(
-                            field, true, true);
-            """,
+            "Configure<global::Shared.GetItems, global::System.Collections.Generic.List<global::Shared.Item?>?>(",
             code.File,
             StringComparison.Ordinal);
     }
@@ -386,6 +490,43 @@ public sealed class GeneratedCodeTests
         // assert
         Assert.Empty(code.Errors);
         Assert.Contains("extern alias Shared;", code.File, StringComparison.Ordinal);
+    }
+
+    // Shows that the error of the next test does not come from the step.
+    [Fact]
+    public void Generate_Should_ReportOnlyHotChocolateErrors_When_OrdinaryTypeNeedsExternAlias()
+    {
+        // arrange
+        const string query =
+            """
+            extern alias Shared;
+            using HotChocolate.Types;
+
+            namespace Board;
+
+            [QueryType]
+            public static partial class ItemQueries
+            {
+                public static Shared::Shared.Item GetItem() => new(1);
+            }
+            """;
+        var reference = GeneratedCode
+            .Create("Shared", [], "namespace Shared; public sealed record Item(int Id);")
+            .EmitReference("Shared");
+
+        // act
+        var code = GeneratedCode.Create("Acme.Board", [reference], query);
+
+        // assert
+        Assert.NotEmpty(code.Errors);
+        Assert.All(
+            code.Errors,
+            static error =>
+            {
+                Assert.StartsWith("HotChocolate.Types.Analyzers", error, StringComparison.Ordinal);
+                Assert.Contains("CS0400", error, StringComparison.Ordinal);
+            });
+        Assert.Null(code.File);
     }
 
     // Hot Chocolate's own file names the type that a member of a [QueryType] class returns without its alias. That is
@@ -596,7 +737,7 @@ public sealed class GeneratedCodeTests
         // assert
         Assert.Empty(code.Errors);
         Assert.Equal([IncrementalStepRunReason.Modified], code.FieldReasons);
-        Assert.Contains("field, true);", code.File, StringComparison.Ordinal);
+        Assert.Contains("static global::Board.Project? () => ", code.File, StringComparison.Ordinal);
     }
 
     [Theory]
