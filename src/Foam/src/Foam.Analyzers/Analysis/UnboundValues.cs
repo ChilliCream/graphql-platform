@@ -195,7 +195,9 @@ internal static partial class UnboundValues
                 }
 
                 if (isGuess is null
-                    && ValueExpressionInspector.IsUnbound(model.GetTypeInfo(name, cancellationToken).Type))
+                    && model.GetTypeInfo(name, cancellationToken).Type is var type
+                    && ValueExpressionInspector.IsUnbound(type)
+                    && !IsOwnTypeParameter(type, variable))
                 {
                     return true;
                 }
@@ -233,6 +235,12 @@ internal static partial class UnboundValues
         }
         return false;
     }
+
+    // A variable of a generic local function can have the type parameter of the function as its type. Elsewhere, C#
+    // gives an expression the type parameter of a method when it cannot infer the type argument.
+    private static bool IsOwnTypeParameter(ITypeSymbol? type, ISymbol variable)
+        => type is ITypeParameterSymbol { DeclaringMethod: { } method }
+            && SymbolEqualityComparer.Default.Equals(method, variable.ContainingSymbol);
 
     private static IEnumerable<SyntaxNode> ReadTypeSources(
         SemanticModel model,

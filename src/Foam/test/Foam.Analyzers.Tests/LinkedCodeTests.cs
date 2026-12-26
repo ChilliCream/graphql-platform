@@ -9,6 +9,8 @@ namespace Foam.Analyzers.Tests;
 public sealed class LinkedCodeTests
 {
     private const string Source = """
+        using System;
+        using System.Runtime.InteropServices;
         using Foam;
         using static Foam.Flow;
         using static Probe.Steps;
@@ -20,6 +22,13 @@ public sealed class LinkedCodeTests
         {
             public string Text(Cell cell) => "t" + cell.X;
             public int[] Items(Cell cell) => [cell.X];
+            public Rows Build() => default;
+        }
+        public interface IKeep { void Keep(scoped ReadOnlySpan<int> items); }
+        public ref struct Rows : IKeep
+        {
+            public int Count { get; private set; }
+            public void Keep(scoped ReadOnlySpan<int> items) => Count += items.Length;
         }
         public sealed class Lines
         {
@@ -39,6 +48,13 @@ public sealed class LinkedCodeTests
     [InlineData("n += c.Text(s).Length;")]
     [InlineData("foreach (var i in c.Items(s)) {{ n += i; }}")]
     [InlineData("if (n >= {0}) {{ var v = c.Text(s); n += v.Length; }}")]
+    [InlineData("var v{0} = c.Text(s) + 1; n += v{0}.Length;")]
+    [InlineData("if (c.Text(s) is var v{0}) {{ n += v{0}.Length; }}")]
+    [InlineData("var v{0} = c with {{ }}; v{0}.Text(s);")]
+    [InlineData(
+        "void F{0}<T>(ref T i) where T : IKeep, allows ref struct"
+            + " => i.Keep(MemoryMarshal.CreateReadOnlySpan(in s.X, 1));"
+            + " scoped var v{0} = c.Build(); F{0}(ref v{0}); n += v{0}.Count;")]
     public void Generate_Should_BindABlockOnce_When_ManyStatementsPassAValueToACall(string line)
     {
         foreach (var count in new[] { 50, 100, 200 })
@@ -87,6 +103,25 @@ public sealed class LinkedCodeTests
 
             // assert
             Assert.Equal(Enumerable.Repeat(argument, count), bound);
+        }
+    }
+
+    // Foam also binds each condition once to read its type, whether a call takes a value or not.
+    [Theory]
+    [InlineData("s.X is var v && v > 1", 1)]
+    [InlineData("c.Text(s) is var v && v.Length > 1", 2)]
+    public void Generate_Should_BindOnlyTheCondition_When_ManyConditionsMatchTheResultOfACall(
+        string condition,
+        int bindings)
+    {
+        var step = $"from t{{0}} in {condition} ? Show(\"\" + v) : Show(\"\")";
+        foreach (var count in new[] { 50, 100, 200 })
+        {
+            // act
+            var bound = ReadBoundCode($"from t0 in Show(\"\") {Repeat(step, count, " ")} select t{count}");
+
+            // assert
+            Assert.Equal(Enumerable.Repeat(condition, bindings * count), bound);
         }
     }
 

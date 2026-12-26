@@ -15,16 +15,23 @@ namespace Foam.Analyzers.Analysis;
 internal sealed class ReferenceFlow
 {
     private readonly HashSet<ISymbol> _locals = [with(SymbolEqualityComparer.Default)];
+    // A variable can hold the reference itself and also be a holder.
+    private readonly HashSet<ISymbol> _holders = [with(SymbolEqualityComparer.Default)];
+    // The local functions that get the reference as an argument.
+    private readonly HashSet<ISymbol> _called = [with(SymbolEqualityComparer.Default)];
+    private readonly ExpressionSyntax _place;
     private readonly SemanticModel _model;
     private readonly Func<VariableUse, ITypeSymbol, bool>? _isWrite;
     private readonly CancellationToken _cancellationToken;
     private SyntaxNode? _code;
 
     private ReferenceFlow(
+        ExpressionSyntax place,
         SemanticModel model,
         Func<VariableUse, ITypeSymbol, bool>? isWrite,
         CancellationToken cancellationToken)
     {
+        _place = place;
         _model = model;
         _isWrite = isWrite;
         _cancellationToken = cancellationToken;
@@ -44,7 +51,7 @@ internal sealed class ReferenceFlow
         SemanticModel model,
         Func<VariableUse, ITypeSymbol, bool>? isWrite,
         CancellationToken cancellationToken)
-        => new ReferenceFlow(model, isWrite, cancellationToken).FollowStorage(place, isVariable: true);
+        => new ReferenceFlow(place, model, isWrite, cancellationToken).FollowStorage(place, isVariable: true);
 
     /// <summary>
     /// Finds the code that the reference passes through.
@@ -54,7 +61,7 @@ internal sealed class ReferenceFlow
         SemanticModel model,
         CancellationToken cancellationToken)
     {
-        var flow = new ReferenceFlow(model, null, cancellationToken);
+        var flow = new ReferenceFlow(place, model, null, cancellationToken);
         flow.FollowStorage(place, isVariable: true);
         return flow._code!;
     }
@@ -164,48 +171,72 @@ internal sealed class ReferenceFlow
         return Either(isWritten, FollowStorage(value, isVariable: false));
     }
 
-    // Follows a span, or another ref struct, that can hold the reference.
-    private bool? FollowSpan(ExpressionSyntax span)
+    // Follows a span, or another ref struct, that can hold the reference. A holder is a ref struct that got it from a
+    // call of one of its methods. C# gives that method a reference that it can only read, so what the holder can write
+    // is storage of its own, and only what it gives back as readonly can be the variable.
+    private bool? FollowSpan(ExpressionSyntax span, bool isHolder = false)
     {
         var value = VariableUse.Unwrap(span);
         Include(value);
         var types = _model.GetTypeInfo(value, _cancellationToken);
         var type = IsSpan(types.ConvertedType) ? types.ConvertedType : types.Type;
-        var isWritable = type is not null && CanWrite(type);
+        if (isHolder && type.IsSystemType("Span", arity: 1))
+        {
+            return false;
+        }
+        isHolder &= !type.IsSystemType("ReadOnlySpan", arity: 1);
+        if (isHolder && value.Parent is RefExpressionSyntax alias)
+        {
+            value = alias;
+        }
+
+        var isWritable = !isHolder && type is not null && CanWrite(type);
         switch (value.Parent)
         {
             case ArgumentSyntax argument:
-                return isWritable ? true : FollowArgument(argument, value, isSpan: true);
+                return isWritable ? true : FollowArgument(argument, value, isSpan: true, isHolder: isHolder);
             case MemberAccessExpressionSyntax member when member.Expression == value:
-                return FollowSpanMember(member, type, isWritable);
+                return FollowSpanMember(member, type, isWritable, isHolder);
             case ElementAccessExpressionSyntax element when element.Expression == value:
-                return IsSpan(ReadType(element)) ? FollowSpan(element)
+                return isHolder ? FollowSpanMember(element, type, isWritable, isHolder)
+                    : IsSpan(ReadType(element)) ? FollowSpan(element)
                     : isWritable ? FollowReference(element)
                     : FollowStorage(element, isVariable: false);
             case CastExpressionSyntax cast:
-                return IsSpan(ReadType(cast)) ? FollowSpan(cast) : isWritable;
+                return IsSpan(ReadType(cast)) ? FollowSpan(cast, isHolder) : isWritable;
             case ConditionalExpressionSyntax choice when choice.Condition != value:
-                return FollowSpan(choice);
+                return FollowSpan(choice, isHolder);
             case SwitchExpressionArmSyntax { Parent: ExpressionSyntax match }:
-                return FollowSpan(match);
+                return FollowSpan(match, isHolder);
+            case EqualsValueClauseSyntax { Parent.Parent.Parent: FixedStatementSyntax }
+                when isHolder && !PinsReadOnly():
+                return false;
             case EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax local }:
-                return FollowLocal(_model.GetDeclaredSymbol(local, _cancellationToken));
+                return FollowLocal(_model.GetDeclaredSymbol(local, _cancellationToken), isHolder);
             case AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax { Parent: ExpressionSyntax made } }:
-                return FollowSpan(made);
+                return FollowSpan(made, isHolder);
             case AssignmentExpressionSyntax assignment when assignment.Right == value:
-                return FollowTarget(assignment.Left);
+                return FollowTarget(assignment.Left, isHolder);
             case CommonForEachStatementSyntax loop when loop.Expression == value:
-                return FollowLoop(loop);
+                return FollowLoop(loop, isHolder);
             case IsPatternExpressionSyntax or SwitchExpressionSyntax or SwitchStatementSyntax:
-                return FollowPatterns(value.Parent);
+                return FollowPatterns(value.Parent, isHolder);
             case ReturnStatementSyntax or ArrowExpressionClauseSyntax:
-                return FollowReturn(value.Parent);
+                return FollowReturn(value.Parent, isHolder);
+            // C# passes the span to a method of the string handler.
+            case InterpolationSyntax { Parent: InterpolatedStringExpressionSyntax text }
+                when IsSpan(_model.GetTypeInfo(text, _cancellationToken).ConvertedType):
+                return FollowSpan(text, isHolder: true);
             // The code that gets the span here is not followed.
             case RefExpressionSyntax or AnonymousFunctionExpressionSyntax:
-                return true;
+                return !isHolder;
             default:
                 return false;
         }
+
+        bool PinsReadOnly()
+            => type?.GetMembers("GetPinnableReference")
+                .Any(static member => member is IMethodSymbol { RefKind: RefKind.RefReadOnly }) == true;
     }
 
     // Follows the result of a call that C# cannot bind before the plan gives its values their types.
@@ -233,12 +264,28 @@ internal sealed class ReferenceFlow
             case SwitchExpressionArmSyntax { Parent: ExpressionSyntax match }:
                 return FollowUnknown(match);
             // The call can return a pointer.
-            case PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.PointerIndirectionExpression } target:
-                return FollowUnknown(target);
-            case BinaryExpressionSyntax sum
-                when VariableUse.Unwrap(sum).Parent
-                    is PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.PointerIndirectionExpression }:
-                return FollowUnknown(sum);
+            case PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.PointerIndirectionExpression }:
+            case BinaryExpressionSyntax
+            {
+                RawKind: (int)SyntaxKind.AddExpression or (int)SyntaxKind.SubtractExpression
+            }:
+                return FollowUnknown((ExpressionSyntax)value.Parent);
+            case CastExpressionSyntax cast:
+                return CanRefer(ReadType(cast)) || IsAddress(ReadType(cast)) ? FollowUnknown(cast) : false;
+            case IsPatternExpressionSyntax or SwitchExpressionSyntax or SwitchStatementSyntax:
+                if (!value.Parent.DescendantNodes().Any(static node => node is SingleVariableDesignationSyntax))
+                {
+                    return false;
+                }
+                Include(FindScope(value));
+                return null;
+            case ReturnStatementSyntax or ArrowExpressionClauseSyntax:
+                if (FindLocalFunction(value.Parent) is not { } function || !CanRefer(function.Symbol.ReturnType))
+                {
+                    return false;
+                }
+                Include(FindFunction(function.Syntax));
+                return null;
             case PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.AddressOfExpression }:
             case EqualsValueClauseSyntax:
             case CommonForEachStatementSyntax:
@@ -276,7 +323,7 @@ internal sealed class ReferenceFlow
             : false;
     }
 
-    private bool? FollowSpanMember(MemberAccessExpressionSyntax member, ITypeSymbol? receiver, bool isWritable)
+    private bool? FollowSpanMember(ExpressionSyntax member, ITypeSymbol? receiver, bool isWritable, bool isHolder)
     {
         var result = FindResult(member);
         if (_model.GetSymbolInfo(result, _cancellationToken).Symbol is not { } symbol)
@@ -290,10 +337,15 @@ internal sealed class ReferenceFlow
             && symbol is IMethodSymbol
             && !(receiver.IsSystemType("Span", arity: 1)
                 && symbol.Name is "Slice" or "ToArray" or "ToString" or "CopyTo" or "TryCopyTo");
-        return canWrite ? true : FollowResult(result, symbol);
+        return canWrite ? true : FollowResult(result, symbol, isHolder);
     }
 
-    private bool? FollowArgument(ArgumentSyntax argument, ExpressionSyntax value, bool isSpan, bool isUnknown = false)
+    private bool? FollowArgument(
+        ArgumentSyntax argument,
+        ExpressionSyntax value,
+        bool isSpan,
+        bool isUnknown = false,
+        bool isHolder = false)
     {
         // A tuple and a generated factory take a copy.
         if (argument.Parent is not BaseArgumentListSyntax { Parent: ExpressionSyntax call } list
@@ -304,10 +356,19 @@ internal sealed class ReferenceFlow
         }
 
         Include(call);
+        var receiver = (call as InvocationExpressionSyntax)?.Expression is MemberAccessExpressionSyntax method
+            ? method.Expression
+            : null;
         var called = ReadCalled(call);
         if (called.IsEmpty || UnboundValues.DecideReceiver(_model, call, _cancellationToken))
         {
-            return FollowUnknown(call);
+            if (receiver is null || !FindRoots(receiver).Any(static root => root is ILocalSymbol))
+            {
+                return FollowUnknown(call);
+            }
+            // The local variable can be a holder.
+            Include(FindScope(call));
+            return null;
         }
 
         bool? isWritten = false;
@@ -315,9 +376,22 @@ internal sealed class ReferenceFlow
         var isUnbound = ValueExpressionInspector.IsUnbound(types.Type);
         foreach (var symbol in called)
         {
-            if (isSpan || FindParameter(symbol) is { } parameter && Takes(parameter))
+            var parameter = FindParameter(symbol);
+            if (isSpan || parameter is not null && Takes(parameter))
             {
-                isWritten = Either(isWritten, FollowResult(call, symbol));
+                isWritten = Either(isWritten, FollowResult(call, symbol, isHolder));
+                if (parameter is { RefKind: not RefKind.Out } && IsOfLocalFunction(parameter))
+                {
+                    isWritten = Either(isWritten, FollowParameter(parameter.OriginalDefinition, isHolder));
+                }
+                if (receiver is not null
+                    && ReadType(receiver) is var holder
+                    && IsSpan(holder)
+                    && symbol is IMethodSymbol storing
+                    && (holder is ITypeParameterSymbol || WritingMembers.CanWriteReceiver(storing)))
+                {
+                    isWritten = Either(isWritten, FollowRoots(receiver, isHolder: true));
+                }
             }
         }
         return isWritten;
@@ -333,14 +407,14 @@ internal sealed class ReferenceFlow
 
         // C# passes a copy when it has to convert the value first.
         bool Takes(IParameterSymbol parameter)
-            => isUnknown ? TakesReference(parameter) || IsSpan(parameter.Type)
+            => isUnknown ? TakesReference(parameter) || CanRefer(parameter.Type)
                 : isUnbound ? TakesReference(parameter)
                 : parameter.RefKind != RefKind.None
                     && SymbolEqualityComparer.Default.Equals(types.Type, types.ConvertedType);
     }
 
     // Follows what a call or a property gives back, which can be the reference that it took.
-    private bool? FollowResult(ExpressionSyntax result, ISymbol symbol)
+    private bool? FollowResult(ExpressionSyntax result, ISymbol symbol, bool isHolder = false)
     {
         Include(result);
         var (kind, type, parameters) = symbol switch
@@ -355,7 +429,9 @@ internal sealed class ReferenceFlow
             _ => (RefKind.None, null, [])
         };
         var isWritten =
-            kind == RefKind.Ref ? FollowReference(result)
+            isHolder && IsSpan(type) ? FollowSpan(result, isHolder)
+            : isHolder && (kind == RefKind.Ref || type is IPointerTypeSymbol) ? false
+            : kind == RefKind.Ref ? FollowReference(result)
             : kind == RefKind.RefReadOnly ? FollowStorage(result, isVariable: false)
             : IsSpan(type) ? FollowSpan(result)
             : type is IPointerTypeSymbol ? FollowPointer(result)
@@ -368,7 +444,7 @@ internal sealed class ReferenceFlow
                 if (other.RefKindKeyword.RawKind is (int)SyntaxKind.RefKeyword or (int)SyntaxKind.OutKeyword
                     && IsSpan(ReadType(other.Expression)))
                 {
-                    isWritten = Either(isWritten, FollowTarget(other.Expression));
+                    isWritten = Either(isWritten, FollowTarget(other.Expression, isHolder));
                 }
             }
         }
@@ -401,18 +477,18 @@ internal sealed class ReferenceFlow
             ? FollowLocal(_model.GetDeclaredSymbol(pointer, _cancellationToken))
             : true;
 
-    private bool? FollowLoop(CommonForEachStatementSyntax loop)
+    private bool? FollowLoop(CommonForEachStatementSyntax loop, bool isHolder = false)
     {
         Include(loop);
         return loop switch
         {
-            ForEachVariableStatementSyntax { Variable: var parts } => FollowParts(parts),
-            ForEachStatementSyntax { Type: RefTypeSyntax { ReadOnlyKeyword.RawKind: 0 } } => true,
-            _ => FollowLocal(_model.GetDeclaredSymbol((ForEachStatementSyntax)loop, _cancellationToken))
+            ForEachVariableStatementSyntax { Variable: var parts } => FollowParts(parts, isHolder),
+            ForEachStatementSyntax { Type: RefTypeSyntax { ReadOnlyKeyword.RawKind: 0 } } => !isHolder,
+            _ => FollowLocal(_model.GetDeclaredSymbol((ForEachStatementSyntax)loop, _cancellationToken), isHolder)
         };
     }
 
-    private bool? FollowPatterns(SyntaxNode test)
+    private bool? FollowPatterns(SyntaxNode test, bool isHolder)
     {
         bool? isWritten = false;
         foreach (var variable in test.DescendantNodes().OfType<SingleVariableDesignationSyntax>())
@@ -422,40 +498,64 @@ internal sealed class ReferenceFlow
                 && _model.GetDeclaredSymbol(variable, _cancellationToken) is ILocalSymbol local
                 && IsSpan(local.Type))
             {
-                isWritten = Either(isWritten, FollowLocal(local));
+                isWritten = Either(isWritten, FollowLocal(local, isHolder));
             }
         }
         return isWritten;
     }
 
     // Follows the local variable that gets a span, also when only a member of it does.
-    private bool? FollowTarget(ExpressionSyntax target)
+    private bool? FollowTarget(ExpressionSyntax target, bool isHolder)
     {
         if (target
             is TupleExpressionSyntax
                 or DeclarationExpressionSyntax { Designation: ParenthesizedVariableDesignationSyntax })
         {
-            return FollowParts(target);
+            return FollowParts(target, isHolder);
         }
 
-        var place = target;
-        while (place is MemberAccessExpressionSyntax or ElementAccessExpressionSyntax)
+        if (target is DeclarationExpressionSyntax declaration)
         {
-            place = place is MemberAccessExpressionSyntax member
-                ? member.Expression
-                : ((ElementAccessExpressionSyntax)place).Expression;
+            return declaration.Designation is SingleVariableDesignationSyntax variable
+                ? FollowLocal(_model.GetDeclaredSymbol(variable, _cancellationToken), isHolder)
+                : false;
         }
+        return FollowRoots(target, isHolder);
+    }
 
-        var symbol = place is DeclarationExpressionSyntax { Designation: SingleVariableDesignationSyntax variable }
-            ? _model.GetDeclaredSymbol(variable, _cancellationToken)
-            : _model.GetSymbolInfo(place, _cancellationToken).Symbol;
-        return symbol is IDiscardSymbol || place is DeclarationExpressionSyntax && symbol is null
-            ? false
-            : FollowLocal(symbol);
+    private bool? FollowRoots(ExpressionSyntax part, bool isHolder)
+    {
+        bool? isWritten = false;
+        foreach (var root in FindRoots(part))
+        {
+            isWritten = Either(isWritten, root is IDiscardSymbol ? false : FollowLocal(root, isHolder));
+        }
+        return isWritten;
+    }
+
+    // The variable that an expression such as 'holder.Inner.Items' is a part of. A ref conditional has two.
+    private IEnumerable<ISymbol?> FindRoots(ExpressionSyntax part)
+    {
+        var place = SymbolExtensions.Unwrap(part);
+        var symbol = _model.GetSymbolInfo(place, _cancellationToken).Symbol;
+        return place switch
+        {
+            RefExpressionSyntax reference => FindRoots(reference.Expression),
+            ConditionalExpressionSyntax choice => FindRoots(choice.WhenTrue).Concat(FindRoots(choice.WhenFalse)),
+            MemberAccessExpressionSyntax member => FindRoots(member.Expression),
+            ElementAccessExpressionSyntax element => FindRoots(element.Expression),
+            // A method such as 'Append' can return a ref to the builder that it runs on, or to a ref argument.
+            InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member }
+                when symbol is IMethodSymbol { RefKind: RefKind.Ref } method
+                    && IsSpan(ReadType(member.Expression))
+                    && method.Parameters.All(static item => item.RefKind != RefKind.Ref) =>
+                FindRoots(member.Expression),
+            _ => [symbol]
+        };
     }
 
     // Follows the variables that get a span from a deconstruction.
-    private bool? FollowParts(ExpressionSyntax target)
+    private bool? FollowParts(ExpressionSyntax target, bool isHolder)
     {
         bool? isWritten = false;
         foreach (var node in target.DescendantNodes())
@@ -468,81 +568,132 @@ internal sealed class ReferenceFlow
             };
             if (IsSpan((part as ILocalSymbol)?.Type ?? (part as IParameterSymbol)?.Type))
             {
-                isWritten = Either(isWritten, FollowLocal(part));
+                isWritten = Either(isWritten, FollowLocal(part, isHolder));
             }
         }
         return isWritten;
     }
 
     // Follows what a local function returns to each of its calls. A lambda can go anywhere.
-    private bool? FollowReturn(SyntaxNode result)
+    private bool? FollowReturn(SyntaxNode result, bool isHolder = false)
     {
-        var returning = result.Ancestors()
-            .FirstOrDefault(static node => node is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax);
-        if (returning is not LocalFunctionStatementSyntax function
-            || _model.GetDeclaredSymbol(function, _cancellationToken) is not { } symbol)
+        if (FindLocalFunction(result) is not var (function, symbol))
         {
-            return true;
+            return !isHolder;
         }
-        if (!_locals.Add(symbol))
+        // The call that gives the function the reference is followed where it stands.
+        if (_called.Contains(symbol) || !(isHolder ? _holders : _locals).Add(symbol))
         {
             return false;
         }
 
         Include(function);
+        return FollowCalls(symbol, isHolder, call => FollowResult(call, symbol, isHolder));
+    }
+
+    // Follows each call of a local function. A delegate of it can go anywhere.
+    private bool? FollowCalls(ISymbol function, bool isHolder, Func<InvocationExpressionSyntax, bool?> follow)
+    {
         bool? isWritten = false;
-        foreach (var name in FindFunction(function).DescendantNodes().OfType<IdentifierNameSyntax>())
+        foreach (var name in FindNames(function))
         {
-            if (name.Identifier.ValueText == symbol.Name
-                && SymbolEqualityComparer.Default.Equals(
-                    _model.GetSymbolInfo(name, _cancellationToken).Symbol,
-                    symbol))
-            {
-                isWritten = Either(
-                    isWritten,
-                    name.Parent is InvocationExpressionSyntax call ? FollowResult(call, symbol) : true);
-            }
+            isWritten = Either(isWritten, name.Parent is InvocationExpressionSyntax call ? follow(call) : !isHolder);
         }
         return isWritten;
     }
 
-    // Follows each use of a local variable that holds the reference.
-    private bool? FollowLocal(ISymbol? symbol)
+    // Follows the parameter of a local function that gets the reference from a call.
+    private bool? FollowParameter(IParameterSymbol parameter, bool isHolder)
     {
-        if (symbol is not ILocalSymbol local)
+        // Code of the function that starts with the variable itself can return it to any call.
+        if (!parameter.ContainingSymbol.DeclaringSyntaxReferences.Any(item => item.Span.Contains(_place.Span)))
         {
-            return true;
+            _called.Add(parameter.ContainingSymbol);
         }
-        if (!_locals.Add(local))
+        return FollowLocal(parameter, isHolder);
+    }
+
+    // Follows each use of a local variable, or of a parameter of a local function, that holds the reference. A holder
+    // can also be the parameter of a lambda, whose caller is not followed.
+    private bool? FollowLocal(ISymbol? symbol, bool isHolder = false)
+    {
+        var parameter = symbol as IParameterSymbol;
+        if (symbol is null
+            || symbol is not ILocalSymbol && (parameter is null || !isHolder && !IsOfLocalFunction(parameter)))
+        {
+            return !isHolder;
+        }
+        if (!(isHolder ? _holders : _locals).Add(symbol))
         {
             return false;
         }
 
-        foreach (var declaration in local.DeclaringSyntaxReferences)
-        {
-            Include(declaration.GetSyntax(_cancellationToken));
-        }
-
         bool? isWritten = false;
-        foreach (var name in FindFunction(_code!).DescendantNodes().OfType<IdentifierNameSyntax>())
+        foreach (var declaration in symbol.DeclaringSyntaxReferences)
         {
-            if (name.Identifier.ValueText == local.Name
-                && SymbolEqualityComparer.Default.Equals(
-                    _model.GetSymbolInfo(name, _cancellationToken).Symbol,
-                    local))
+            var syntax = declaration.GetSyntax(_cancellationToken);
+            Include(syntax);
+            // What a ref variable gets is also in the variable that it refers to.
+            if (isHolder && syntax is VariableDeclaratorSyntax { Initializer.Value: RefExpressionSyntax alias })
             {
-                isWritten = Either(
-                    isWritten,
-                    local.RefKind == RefKind.RefReadOnly ? FollowStorage(name, isVariable: false)
-                        : local.RefKind == RefKind.Ref ? FollowReference(name)
-                        : local.Type is IPointerTypeSymbol ? FollowPointer(name)
-                        : IsSpan(local.Type) ? FollowSpan(name)
-                        : ValueExpressionInspector.IsUnbound(local.Type) ? null
-                        : false);
+                isWritten = FollowRoots(alias, isHolder);
             }
         }
-        return isWritten;
+
+        var type = parameter?.Type ?? ((ILocalSymbol)symbol).Type;
+        // A parameter gets the span itself, also by reference.
+        var kind = symbol is ILocalSymbol local ? local.RefKind
+            : CanRefer(type) ? RefKind.None
+            : parameter!.RefKind;
+        foreach (var name in FindNames(symbol))
+        {
+            if (isHolder
+                && name.Parent is AssignmentExpressionSyntax { Right: RefExpressionSyntax other } assignment
+                && assignment.Left == name)
+            {
+                isWritten = Either(isWritten, FollowRoots(other, isHolder));
+            }
+            isWritten = Either(
+                isWritten,
+                isHolder && IsSpan(type) ? FollowSpan(name, isHolder)
+                    : kind is RefKind.RefReadOnly or RefKind.RefReadOnlyParameter
+                        ? FollowStorage(name, isVariable: false)
+                    : kind == RefKind.Ref ? FollowReference(name)
+                    : type is IPointerTypeSymbol ? FollowPointer(name)
+                    : IsSpan(type) ? FollowSpan(name)
+                    : ValueExpressionInspector.IsUnbound(type) ? null
+                    : false);
+        }
+        // FollowResult finds the spans that a call gives back, but no pointers.
+        return parameter is { RefKind: RefKind.Ref or RefKind.Out, ContainingSymbol: var function }
+            && !(IsSpan(type) && _called.Contains(function))
+                ? Either(isWritten, FollowCalls(function, isHolder, FollowArgumentOf))
+                : isWritten;
+
+        // C# code with an error can leave out the argument.
+        bool? FollowArgumentOf(InvocationExpressionSyntax call)
+        {
+            var arguments = call.ArgumentList.Arguments;
+            var argument =
+                arguments.FirstOrDefault(item => item.NameColon?.Name.Identifier.ValueText == parameter!.Name)
+                ?? arguments.ElementAtOrDefault(parameter!.Ordinal);
+            return argument is null ? false : FollowTarget(argument.Expression, isHolder);
+        }
     }
+
+    // The name of a generic local function can have type arguments, and means the function with these. C# gives only a
+    // candidate while an argument has no type yet.
+    private IEnumerable<SimpleNameSyntax> FindNames(ISymbol symbol)
+        => FindFunction(_code!)
+            .DescendantNodes()
+            .OfType<SimpleNameSyntax>()
+            .Where(name =>
+                name.Identifier.ValueText == symbol.Name
+                && _model.GetSymbolInfo(name, _cancellationToken) is var info
+                && SymbolEqualityComparer.Default.Equals(
+                    (info.Symbol ?? info.CandidateSymbols.FirstOrDefault())?.OriginalDefinition,
+                    symbol)
+            );
 
     private bool? FollowPointer(ExpressionSyntax address)
     {
@@ -552,7 +703,12 @@ internal sealed class ReferenceFlow
         return pointer.Parent switch
         {
             // A sum of a pointer and a number is a pointer, and a comparison or a difference of two is not.
-            BinaryExpressionSyntax sum => ReadType(sum) is IPointerTypeSymbol ? FollowPointer(sum) : false,
+            // The sum has no type while the pointer comes from a call that C# cannot bind yet.
+            BinaryExpressionSyntax sum => ReadType(sum) is IPointerTypeSymbol ? FollowPointer(sum)
+                : ValueExpressionInspector.IsUnbound(ReadType(sum)) ? FollowUnknown(sum)
+                : false,
+            CastExpressionSyntax cast when ReadType(cast) is IPointerTypeSymbol => FollowPointer(cast),
+            ReturnStatementSyntax or ArrowExpressionClauseSyntax => FollowReturn(pointer.Parent),
             PostfixUnaryExpressionSyntax or PrefixUnaryExpressionSyntax
             {
                 RawKind: (int)SyntaxKind.PreIncrementExpression or (int)SyntaxKind.PreDecrementExpression
@@ -567,6 +723,11 @@ internal sealed class ReferenceFlow
                 FollowReference(target),
             ElementAccessExpressionSyntax element when element.Expression == pointer => FollowReference(element),
             MemberAccessExpressionSyntax { Parent: not InvocationExpressionSyntax } member => FollowReference(member),
+            MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax call }
+                when _model.GetSymbolInfo(call, _cancellationToken).Symbol is IMethodSymbol method
+                    && !WritingMembers.CanWriteReceiver(method) => TakesReceiver(method)
+                    ? FollowResult(call, method)
+                    : false,
             _ => true
         };
     }
@@ -593,11 +754,27 @@ internal sealed class ReferenceFlow
     private ITypeSymbol? ReadType(ExpressionSyntax expression)
         => _model.GetTypeInfo(expression, _cancellationToken).Type;
 
+    // The local function that the code returns from. There is none when a lambda or a method does.
+    private (LocalFunctionStatementSyntax Syntax, IMethodSymbol Symbol)? FindLocalFunction(SyntaxNode result)
+        => result.Ancestors()
+                .FirstOrDefault(static node =>
+                    node is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax
+                ) is LocalFunctionStatementSyntax function
+            && _model.GetDeclaredSymbol(function, _cancellationToken) is IMethodSymbol symbol
+                ? (function, symbol)
+                : null;
+
     // Widens the code that the reference passes through, so that it contains the node.
     private void Include(SyntaxNode node)
         => _code = _code is null
             ? node
             : _code.AncestorsAndSelf().FirstOrDefault(code => code.Span.Contains(node.Span)) ?? _code;
+
+    // The code that can use a variable of the expression: the expression itself, or the block of a statement around it.
+    private static SyntaxNode FindScope(ExpressionSyntax value)
+        => value.FirstAncestorOrSelf<StatementSyntax>() is null or ReturnStatementSyntax
+            ? value.Parent!
+            : FindFunction(value);
 
     // The body of the lambda, local function or method around the code. A variable can only be used in it.
     private static SyntaxNode FindFunction(SyntaxNode code)
@@ -637,6 +814,9 @@ internal sealed class ReferenceFlow
     private static bool TakesReference(IParameterSymbol parameter)
         => parameter is { RefKind: not RefKind.None } or { Type.IsRefLikeType: true };
 
+    private static bool IsOfLocalFunction(IParameterSymbol parameter)
+        => parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.LocalFunction };
+
     // The language converts an inline array to a span of its own storage. An operator can take a copy.
     private static bool TakesOperand(IMethodSymbol? converter)
         => converter is null || TakesReference(converter.Parameters[0]);
@@ -649,6 +829,17 @@ internal sealed class ReferenceFlow
 
     private static bool IsSpan(ITypeSymbol? type)
         => type is { IsRefLikeType: true } or ITypeParameterSymbol { AllowsRefLikeType: true };
+
+    // Whether a value of the type can refer to a variable without a ref.
+    private static bool CanRefer(ITypeSymbol? type) => IsSpan(type) || type is IPointerTypeSymbol;
+
+    // Whether C# converts a pointer to the type and back.
+    private static bool IsAddress(ITypeSymbol? type)
+        => type?.SpecialType
+            is SpecialType.System_IntPtr
+                or SpecialType.System_UIntPtr
+                or SpecialType.System_Int64
+                or SpecialType.System_UInt64;
 
     // Whether the ref struct can write what it refers to, as a Span<T> can and a ReadOnlySpan<T> cannot.
     private static bool CanWrite(ITypeSymbol type)
