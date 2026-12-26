@@ -355,7 +355,9 @@ internal sealed class CallAnalysis(
                     : type)
             {
                 HasUnknownFacts = contract.HasUnknownResultFacts,
-                HasCertainType = part.Value.HasCertainType
+                CertainType = contract.AddsNullToChildResult(inputIndex)
+                    ? AddNull(part.Value.CertainType)
+                    : part.Value.CertainType
             };
         }
     }

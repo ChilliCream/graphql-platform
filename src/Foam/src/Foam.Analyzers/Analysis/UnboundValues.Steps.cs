@@ -3,6 +3,7 @@ using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -60,7 +61,7 @@ internal static partial class UnboundValues
         return true;
     }
 
-    // An argument, an operand and the receiver of an extension method select the member that C# binds. A type finds its
+    // An argument, an operand and the receiver of an extension member select the member that C# binds. A type finds its
     // own members whatever interfaces it has.
     private static bool SelectsMember(
         SemanticModel model,
@@ -78,7 +79,10 @@ internal static partial class UnboundValues
             && value.Parent switch
             {
                 NameColonSyntax or NameEqualsSyntax or InvocationExpressionSyntax => false,
-                ElementAccessExpressionSyntax element => element.Expression != value,
+                ElementAccessExpressionSyntax element => element.Expression != value
+                    || model.GetOperation(element, cancellationToken)
+                        is IPropertyReferenceOperation { Property.ContainingType.IsExtension: true }
+                            or IImplicitIndexerReferenceOperation { IndexerSymbol.ContainingType.IsExtension: true },
                 MemberAccessExpressionSyntax member => member.Expression == value
                     && model.GetSymbolInfo(member, cancellationToken).Symbol
                         is null or IMethodSymbol { ReducedFrom: not null } or { ContainingType.IsExtension: true },
@@ -97,15 +101,65 @@ internal static partial class UnboundValues
                     or ArgumentSyntax { Parent: TupleExpressionSyntax };
     }
 
+    // A pattern can take a value apart with an extension member, and C# selects another one once a step has its
+    // interface. C# also gives a variable the common type of the types that 'or' combines, which can be that interface.
+    private static bool ReadsExtensionOfStep(
+        SemanticModel model,
+        SyntaxNode? declaration,
+        CancellationToken cancellationToken)
+    {
+        if (declaration is not SingleVariableDesignationSyntax variable
+            || ForEachSourceBinding.FindMatch(variable) is not { } match)
+        {
+            return false;
+        }
+
+        // C# has no operation for the syntax of 'var (x, y)', only for the test around it.
+        var pattern = model.GetOperation(match.Pattern.Parent!, cancellationToken) switch
+        {
+            IIsPatternOperation test => test.Pattern,
+            ISwitchExpressionArmOperation arm => arm.Pattern,
+            _ => null
+        };
+        return pattern?
+            .DescendantsAndSelf()
+            .OfType<IPatternOperation>()
+            .Any(part =>
+                ReadMembers(part).Any(IsExtension) && ContainsStep(model, part.NarrowedType)
+                || part is IBinaryPatternOperation { OperatorKind: BinaryOperatorKind.Or } either
+                    && (ContainsStep(model, either.LeftPattern.NarrowedType)
+                        || ContainsStep(model, either.RightPattern.NarrowedType))
+            ) == true;
+
+        static IEnumerable<ISymbol?> ReadMembers(IPatternOperation pattern)
+            => pattern switch
+            {
+                IRecursivePatternOperation value =>
+                [
+                    value.DeconstructSymbol,
+                    .. value.PropertySubpatterns.Select(static part => (part.Member as IMemberReferenceOperation)?.Member)
+                ],
+                IListPatternOperation list => [list.LengthSymbol, list.IndexerSymbol],
+                ISlicePatternOperation slice => [slice.SliceSymbol],
+                _ => []
+            };
+
+        static bool IsExtension(ISymbol? member)
+            => member is IMethodSymbol { IsExtensionMethod: true } or { ContainingType.IsExtension: true };
+    }
+
     private static bool CanBecomeStep(
         SemanticModel model,
         ExpressionSyntax expression,
         CancellationToken cancellationToken)
     {
         var info = model.GetSymbolInfo(expression, cancellationToken);
-        if (info.Symbol is INamespaceOrTypeSymbol)
+        if (info.Symbol is INamespaceOrTypeSymbol name)
         {
-            return false;
+            // The type is the receiver of a static extension member.
+            return name is ITypeSymbol receiver
+                && expression.Parent is MemberAccessExpressionSyntax
+                && ContainsStep(model, receiver);
         }
 
         var type = model.GetTypeInfo(expression, cancellationToken).Type;

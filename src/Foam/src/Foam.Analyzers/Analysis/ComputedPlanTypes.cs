@@ -1991,7 +1991,7 @@ internal partial class ComputedPlanTypes(
         var inferred = dynamicType ?? (type is null || mayBeNull ? InferPatternType(variable, scope) : null);
         if (type is null)
         {
-            type = inferred ?? InferDeclaredType(variable);
+            type = inferred ?? InferDeclaredType(variable) ?? ReadAuthoredType(variable, declared);
             if ((type ?? (binding.NamesPart ? ReadWrittenType(variable) : null)) is { } supplied)
             {
                 SaveResult(binding, supplied);

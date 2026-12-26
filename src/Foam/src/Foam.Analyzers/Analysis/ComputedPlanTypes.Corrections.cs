@@ -194,6 +194,17 @@ internal partial class ComputedPlanTypes
             => ReadSlots(expression) is { } slots ? InferOrDynamic(expression, slots, out _, text: text) : null;
     }
 
+    // The type that C# gives the variable of a pattern that reads no value of the plan. The plan leaves it out when a
+    // step in the matched value makes it uncertain for a check.
+    private string? ReadAuthoredType(SingleVariableDesignationSyntax variable, ITypeSymbol? declared)
+        => !ValueExpressionInspector.IsUnbound(declared)
+        && !ValueExpressionInspector.HasUnboundPart(declared!)
+        && ForEachSourceBinding.FindMatch(variable) is { } match
+        && ReadSlots(match.Value) is { Count: 0 }
+        && !UnboundValues.DecideType(model, variable, cancellationToken)
+            ? FlowTypeInspector.Read(model.Compilation, declared)?.DisplayName
+            : null;
+
     // The type that the pattern states for the variable. Another generator can supply it, so C# does not know it yet. The
     // plan has no type for such a part of a dynamic value.
     private string? ReadWrittenType(SingleVariableDesignationSyntax variable)

@@ -290,7 +290,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             && operation is ForEachOperationInfo { LinkedSource: { } source } loop
             && _linkedTypes.ReadItem(source, state) is { } item)
         {
-            operation = loop with { ItemType = item.Name, ItemStaticType = item.Type };
+            operation = loop with { ItemType = item.Name ?? loop.ItemType, ItemStaticType = item.Type };
         }
 
         var result = AnalyzeCore(operation, state, region);
@@ -413,7 +413,12 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private FlowResult AnalyzeForEach(ForEachOperationInfo operation, FlowState state, Region region)
     {
         var iteration = state.Fork();
-        iteration.Bind(operation, new FlowValue(operation.ItemType, valueType: operation.ItemStaticType));
+        iteration.Bind(
+            operation,
+            new FlowValue(operation.ItemType, valueType: operation.ItemStaticType)
+            {
+                CertainType = operation.ItemStaticType?.DisplayName
+            });
         SortedSet<string>? resources = null;
         var body = operation.IsParallel
             ? _resources.AnalyzeConcurrentBranch(operation.Children[0], iteration, region, out resources)
@@ -427,24 +432,20 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             state.InvalidateChildCalls();
         }
 
-        var type =
-            operation.Syntax?.Form == PlanForm.ForEachUnit
-                ? ForEachTypes.Unit
-                : ForEachTypes.Result(
-                    operation.BodyType ?? body.Value.Type ?? (!body.CanSucceed ? ForEachTypes.Unit : null),
-                    operation.Syntax?.Form == PlanForm.ForEachArray);
         var result = new FlowResult(
-            new FlowValue(type)
-            {
-                HasCertainType =
-                    operation.Syntax?.Form == PlanForm.ForEachUnit
-                    || operation.BodyType is not null
-                    || !body.CanSucceed
-                    || body.Value.HasCertainType
-            },
+            new FlowValue(ReadType(body.Value.Type)) { CertainType = ReadType(body.Value.CertainType) },
             FlowOperationInfo.Create(operation.Kind, operation.Binding, new([body.Node])));
         result.Include(body);
         return result;
+
+        string? ReadType(string? value)
+            => operation.Syntax?.Form == PlanForm.ForEachUnit
+                ? ForEachTypes.Unit
+                : ForEachTypes.Result(
+                    operation.BodyType
+                        ?? value
+                        ?? (!body.CanSucceed && body.Value.Type is null ? ForEachTypes.Unit : null),
+                    operation.Syntax?.Form == PlanForm.ForEachArray);
     }
 
     private void CheckParallelLoop(ForEachOperationInfo loop, PlanOperationInfo body, SortedSet<string>? resources)
@@ -482,7 +483,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         skip.SuccessEnd = operation.Location;
         state.RecordPaths([(skipped, skip), (conditional, work)], skip.Value);
         work.CanSucceed = true;
-        work.Value = new("global::Foam.Unit") { HasCertainType = true };
+        work.Value = new(ForEachTypes.Unit) { CertainType = ForEachTypes.Unit };
         work.Node = FlowOperationInfo.Create(When, null, new([work.Node]));
         return work;
     }
@@ -600,9 +601,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     {
         foreach (var variable in operation.ConditionVariables)
         {
-            state.BindConditionVariable(
-                variable.Syntax!.Locals[0],
-                ReadValue(variable.Projection, variable.Name, state) ?? new FlowValue(null));
+            state.BindConditionVariable(variable.Syntax!.Locals[0], ReadProjectedValue(variable, state));
         }
 
         using var scope = state.EnterScope();
@@ -750,7 +749,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 valueType: isCertain ? combined.Value.StaticType : null)
             {
                 HasUnknownFacts = common is null,
-                HasCertainType = isCertain && combined.Value.HasCertainType
+                CertainType = isCertain ? combined.Value.CertainType : null
             };
             if (common is not null)
             {

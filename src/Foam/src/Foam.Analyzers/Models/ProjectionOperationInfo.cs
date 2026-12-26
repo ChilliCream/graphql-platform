@@ -13,7 +13,8 @@ internal sealed record ProjectionOperationInfo(
     public OperandInfo? ValueOperand { get; init; }
 
     /// <summary>
-    /// The expression whose type depends on the value of a step, so only the linked plan can read it.
+    /// The expression or the pattern variable whose type depends on the value of a step, so only the linked plan can read
+    /// it.
     /// </summary>
     public TextSpan? LinkedSource { get; init; }
 

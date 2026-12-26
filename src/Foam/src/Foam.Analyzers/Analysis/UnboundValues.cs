@@ -47,7 +47,8 @@ internal static partial class UnboundValues
         SyntaxNode value,
         CancellationToken cancellationToken,
         bool isStepKnown = false)
-        => DecideType(
+        => ReadsExtensionOfStep(model, value, cancellationToken)
+        || DecideType(
             model,
             value is SingleVariableDesignationSyntax variable
                 ? FindSources(model, variable, cancellationToken)
@@ -192,7 +193,8 @@ internal static partial class UnboundValues
                     && declaration.SyntaxTree != model.SyntaxTree
                     && model.ParentModel is { } authored)
                 {
-                    if (DecideType(
+                    if (countsSteps && ReadsExtensionOfStep(authored, declaration, cancellationToken)
+                        || DecideType(
                             authored,
                             FindSources(authored, declaration, cancellationToken),
                             cancellationToken,
@@ -205,6 +207,10 @@ internal static partial class UnboundValues
                     continue;
                 }
 
+                if (countsSteps && ReadsExtensionOfStep(model, declaration, cancellationToken))
+                {
+                    return true;
+                }
                 foreach (var source in FindSources(model, declaration, cancellationToken))
                 {
                     pending.Push(source);
@@ -234,6 +240,8 @@ internal static partial class UnboundValues
         bool CanDecide(SyntaxNode node)
             => node switch
             {
+                // The name of an array type has this in place of a size.
+                OmittedArraySizeExpressionSyntax => false,
                 ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax call } list } argument
                     when node != source => DecidesType(
                     FindOverloads(model, call.Expression, list, cancellationToken),

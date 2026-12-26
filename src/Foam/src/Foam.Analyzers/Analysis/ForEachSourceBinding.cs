@@ -9,8 +9,8 @@ using Microsoft.CodeAnalysis.Text;
 namespace Foam.Analyzers.Analysis;
 
 /// <summary>
-/// Reads the types of loop items and projected values that depend on the value of a step, against the current method and
-/// without retaining symbols in analyzed plans.
+/// Reads the types of loop items, projected values and pattern variables that depend on the value of a step, against the
+/// current method and without retaining symbols in analyzed plans.
 /// </summary>
 internal sealed class ForEachSourceBinding(
     SemanticModel model,
@@ -18,64 +18,109 @@ internal sealed class ForEachSourceBinding(
     CancellationToken cancellationToken)
 {
     /// <summary>
-    /// Reads the item of a loop. It has a name for the code that runs, and a type only when that type is certain.
+    /// Reads the item of a loop. It has a name for the code that runs, unless only lowering can compute it, and a type
+    /// only when that type is certain.
     /// </summary>
-    public (string Name, FlowTypeInfo? Type)? ReadItem(TextSpan source, FlowState state)
+    public (string? Name, FlowTypeInfo? Type)? ReadItem(TextSpan source, FlowState state)
     {
-        if (FindExpression(source) is not { } expression
-            || ReadItem(model, method, expression, name => FindSlot(name, state)?.Type, cancellationToken)
-                is not { } item)
+        if (FindSource(source) is not ExpressionSyntax expression)
         {
             return null;
         }
 
+        var item = ReadItem(model, method, expression, name => FindSlot(name, state)?.Type, cancellationToken);
+        var certainItem = ReadItem(model.Compilation, method, ReadCertainType(expression, state));
         return (
-            GeneratedTypeNames.For(model.Compilation).Format(item),
-            ReadCertainType(expression, state) is null ? null : FlowTypeInspector.Read(model.Compilation, item));
+            item is null ? null : GeneratedTypeNames.For(model.Compilation).Format(item),
+            FlowTypeInspector.Read(model.Compilation, certainItem));
     }
 
     /// <summary>
-    /// Reads the type of a projected value. A check counts only for a value with a known type, so there is none when C#
-    /// can still give the expression another type.
+    /// Reads the type of a projected value or of a pattern variable. A check counts only for a value with a known type,
+    /// so there is none when C# can still give the value another type.
     /// </summary>
     public FlowTypeInfo? ReadValue(TextSpan source, FlowState state)
-        => FindExpression(source) is { } expression
-            ? FlowTypeInspector.Read(model.Compilation, ReadCertainType(expression, state))
+        => FlowTypeInspector.Read(
+            model.Compilation,
+            FindSource(source) switch
+            {
+                ExpressionSyntax expression => ReadCertainType(expression, state),
+                SingleVariableDesignationSyntax variable => ReadCertainType(variable, state),
+                _ => null
+            });
+
+    private ITypeSymbol? ReadCertainType(ExpressionSyntax expression, FlowState state)
+        => BindLinked(expression, static value => value, state) is var (linked, value)
+            ? FindCertainType(linked, value, linked.GetTypeInfo(value, cancellationToken).Type)
             : null;
+
+    // C# gives a pattern variable of a switch arm the same type in an 'is' expression.
+    private ITypeSymbol? ReadCertainType(SingleVariableDesignationSyntax variable, FlowState state)
+    {
+        if (FindMatch(variable) is not var (value, pattern)
+            || BindLinked(
+                value,
+                probe => SyntaxFactory.IsPatternExpression(SyntaxFactory.ParenthesizedExpression(probe), pattern),
+                state)
+                is not var (linked, test))
+        {
+            return null;
+        }
+
+        var index = ReadVariables(pattern).IndexOf(variable);
+        var copy = ReadVariables(((IsPatternExpressionSyntax)test).Pattern)[index];
+        return linked.GetDeclaredSymbol(copy, cancellationToken) is ILocalSymbol local
+            ? FindCertainType(linked, copy, PatternVariableTypes.Read(linked, copy, local.Type, cancellationToken))
+            : null;
+
+        static List<SingleVariableDesignationSyntax> ReadVariables(PatternSyntax pattern)
+            => [.. pattern.DescendantNodes().OfType<SingleVariableDesignationSyntax>()];
+    }
+
+    private ITypeSymbol? FindCertainType(SemanticModel linked, SyntaxNode value, ITypeSymbol? type)
+        => ValueExpressionInspector.IsUnbound(type)
+        || ValueExpressionInspector.HasUnboundPart(type!)
+        || UnboundValues.IsUncertain(linked, value, cancellationToken)
+            ? null
+            : type;
 
     // The expression is bound once with the types of the plan. A variable without a type stays as it is written, so it
     // makes the type uncertain. So does a step, which gets its factory and its interface later.
-    private ITypeSymbol? ReadCertainType(ExpressionSyntax expression, FlowState state)
+    private (SemanticModel Linked, ExpressionSyntax Value)? BindLinked(
+        ExpressionSyntax expression,
+        Func<ExpressionSyntax, ExpressionSyntax> complete,
+        FlowState state)
     {
-        if (ReplaceSlots(model, expression, FindType, cancellationToken) is not { } probe)
+        if (ReplaceSlots(model, expression, name => FindSlot(name, state)?.CertainType, cancellationToken)
+            is not { } probe)
         {
             return null;
         }
 
-        var statement = SyntaxFactory.ExpressionStatement(probe);
-        if (!model.TryGetSpeculativeSemanticModel(expression.SpanStart, statement, out var linked))
-        {
-            return null;
-        }
-
-        var type = linked.GetTypeInfo(statement.Expression, cancellationToken).Type;
-        return ValueExpressionInspector.IsUnbound(type)
-            || ValueExpressionInspector.HasUnboundPart(type!)
-            || UnboundValues.IsUncertain(linked, statement.Expression, cancellationToken)
-                ? null
-                : type;
-
-        string? FindType(IdentifierNameSyntax name)
-            => FindSlot(name, state)?.CertainType;
+        var statement = SyntaxFactory.ExpressionStatement(complete(probe));
+        return model.TryGetSpeculativeSemanticModel(expression.SpanStart, statement, out var linked)
+            ? (linked, statement.Expression)
+            : null;
     }
 
-    private ExpressionSyntax? FindExpression(TextSpan source)
+    /// <summary>
+    /// Finds the value that the pattern matches which declares the variable, or returns <c>null</c> for an
+    /// <c>out</c> variable.
+    /// </summary>
+    public static (ExpressionSyntax Value, PatternSyntax Pattern)? FindMatch(SingleVariableDesignationSyntax variable)
+        => variable.Ancestors().OfType<PatternSyntax>().LastOrDefault() switch
+        {
+            { Parent: IsPatternExpressionSyntax match } pattern => (match.Expression, pattern),
+            { Parent: SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax match } } pattern => (
+                match.GoverningExpression,
+                pattern),
+            _ => null
+        };
+
+    private SyntaxNode? FindSource(TextSpan source)
     {
         var span = new TextSpan(method.SpanStart + source.Start, source.Length);
-        return method.FindNode(span, getInnermostNodeForTie: true) is ExpressionSyntax expression
-            && expression.Span == span
-            ? expression
-            : null;
+        return method.FindNode(span, getInnermostNodeForTie: true) is { } node && node.Span == span ? node : null;
     }
 
     private FlowValue? FindSlot(IdentifierNameSyntax name, FlowState state)
@@ -92,15 +137,14 @@ internal sealed class ForEachSourceBinding(
         ExpressionSyntax expression,
         Func<IdentifierNameSyntax, string?> lookup,
         CancellationToken cancellationToken)
-    {
-        var item = ForEachTypes.ElementType(model.Compilation, Bind(model, expression, lookup, cancellationToken));
-        return
-            item is not null
-            && GeneratedTypeNames.For(model.Compilation).FindUnavailable(item) is null
-            && CanWrite(item, method)
+        => ReadItem(model.Compilation, method, Bind(model, expression, lookup, cancellationToken));
+
+    private static ITypeSymbol? ReadItem(Compilation compilation, MethodDeclarationSyntax method, ITypeSymbol? source)
+        => ForEachTypes.ElementType(compilation, source) is { } item
+        && GeneratedTypeNames.For(compilation).FindUnavailable(item) is null
+        && CanWrite(item, method)
             ? item
             : null;
-    }
 
     public static ITypeSymbol? Bind(
         SemanticModel model,
@@ -159,7 +203,7 @@ internal sealed class ForEachSourceBinding(
         TextSpan expression,
         CancellationToken cancellationToken)
         => model.GetSymbolInfo(name, cancellationToken).Symbol is { } symbol
-        && symbol is IParameterSymbol or IRangeVariableSymbol
+        && symbol is IParameterSymbol or IRangeVariableSymbol or ILocalSymbol
         && !IsDeclaredIn(symbol, expression);
 
     private static bool IsDeclaredIn(ISymbol symbol, TextSpan expression)

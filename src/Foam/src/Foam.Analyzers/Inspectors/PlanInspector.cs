@@ -495,22 +495,36 @@ internal sealed partial class PlanInspector(
             var wholeValue = NamesWholeValue(binding, test) ? matched : null;
             sharesSelector |= wholeValue is not null;
             (bindings ??= []).Add(
-                new ProjectionOperationInfo(
-                    Let,
-                    At(binding),
-                    Name: null,
-                    Binding: binding.Identifier.ValueText,
-                    Projection: _values.ReadPattern(binding, wholeValue, selector))
-                {
-                    Syntax = new()
+                LinkPattern(
+                    new ProjectionOperationInfo(
+                        Let,
+                        At(binding),
+                        Name: null,
+                        Binding: binding.Identifier.ValueText,
+                        Projection: _values.ReadPattern(binding, wholeValue, selector))
                     {
-                        NamesPart = NamesPart(binding, test),
-                        Locals = new([Declare(binding.Identifier, binding.Identifier.ValueText, PlanRole.Pattern)])
-                    }
-                });
+                        Syntax = new()
+                        {
+                            NamesPart = NamesPart(binding, test),
+                            Locals = new([Declare(binding.Identifier, binding.Identifier.ValueText, PlanRole.Pattern)])
+                        }
+                    },
+                    binding));
         }
         return (bindings, sharesSelector);
     }
+
+    // A pattern variable takes its type from the matched value. One that names a whole variable has the type of that
+    // variable, which the plan knows.
+    private ProjectionOperationInfo LinkPattern(
+        ProjectionOperationInfo projection,
+        SingleVariableDesignationSyntax variable)
+        => ForEachSourceBinding.FindMatch(variable) is { } match
+        && (
+            projection.Projection is null
+            || projection.Projection.Type is null && _values.FindReference(match.Value) is null)
+            ? LinkType(projection, match.Value, variable)
+            : projection;
 
     // A designation names the whole matched value when it is the pattern itself, or when every pattern around
     // it is parenthesized or combined with 'and'.
@@ -625,18 +639,20 @@ internal sealed partial class PlanInspector(
 
     // A value such as a member of a step's result has no certain type before the plan is linked.
     private ProjectionOperationInfo LinkType(ProjectionOperationInfo projection, ExpressionSyntax expression)
+        => projection is { Name: null, Projection: null } ? LinkType(projection, expression, expression) : projection;
+
+    private ProjectionOperationInfo LinkType(
+        ProjectionOperationInfo projection,
+        ExpressionSyntax expression,
+        SyntaxNode source)
     {
-        if (projection is not { Name: null, Projection: null }
-            || !ForEachSourceBinding.ReadsSlot(Model, expression, CancellationToken))
+        if (!ForEachSourceBinding.ReadsSlot(Model, expression, CancellationToken))
         {
             return projection;
         }
 
         _hasUnresolvedValues = true;
-        return projection with
-        {
-            LinkedSource = new(expression.SpanStart - _methodStart, expression.Span.Length)
-        };
+        return projection with { LinkedSource = new(source.SpanStart - _methodStart, source.Span.Length) };
     }
 
     private PlanOperationInfo ReadInvocation(InvocationExpressionSyntax call)

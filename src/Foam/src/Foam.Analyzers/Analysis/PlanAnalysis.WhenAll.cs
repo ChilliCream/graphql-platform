@@ -51,11 +51,7 @@ internal sealed partial class PlanAnalysis
                 state.IncludeIndependentBranch(branch, entry);
             }
         }
-        result.Value = new(type ?? TupleItems.Format(types))
-        {
-            TupleItems = values,
-            HasCertainType = type is null && values.All(static value => value.HasCertainType)
-        };
+        result.Value = new(type ?? TupleItems.Format(types)) { TupleItems = values };
         result.Node = FlowOperationInfo.Create(group.Kind, null, new(nodes));
         return result;
     }
@@ -66,15 +62,17 @@ internal sealed partial class PlanAnalysis
         var discard = names.Count(static local => local.Name == "_") > 1;
         var values = tuple.TupleItems is { } items && items.Length == names.Count ? items : null;
         var types = values is null && tuple.Type is { } type ? TupleItems.Types(type, names.Count) : null;
+        var certain =
+            values is null && tuple.CertainType is { } certainType
+                ? TupleItems.Types(certainType, names.Count)
+                : null;
         for (var i = 0; i < names.Count; i++)
         {
             if (!discard || names[i].Name != "_")
             {
                 state.Bind(
                     names[i],
-                    values is not null
-                        ? values[i]
-                        : new FlowValue(types?[i]) { HasCertainType = tuple.HasCertainType });
+                    values is not null ? values[i] : new FlowValue(types?[i]) { CertainType = certain?[i] });
             }
         }
     }

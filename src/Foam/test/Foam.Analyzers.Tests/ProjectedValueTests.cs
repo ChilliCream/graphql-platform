@@ -8,7 +8,7 @@ namespace Foam.Analyzers.Tests;
 /// that a check on it counts for no other value. Each case runs with the steps in the same project, with the loading
 /// step in a referenced project and with all steps in referenced projects.
 /// </summary>
-public sealed class ProjectedValueTests
+public sealed partial class ProjectedValueTests
 {
     private const string Boxes = """
         using Foam;
@@ -57,8 +57,25 @@ public sealed class ProjectedValueTests
             public static Alias[] Many(this Item item, Item other) => [new(other.Id)];
             public static Item Get(this object source, Item item) => item;
             public static Alias Get<T>(this IStep<T> source, Item item) => new(item.Id);
-            extension(object source) { public Item Peek(Item item) => item; }
-            extension<T>(IStep<T> source) { public Alias Peek(Item item) => new(item.Id); }
+            public static void Deconstruct(this object source, out Item left, out Item right) => left = right = new(1);
+            public static void Deconstruct<T>(this IStep<T> source, out Alias left, out Alias right)
+                => left = right = new(1);
+            extension(object source)
+            {
+                public Item Peek(Item item) => item;
+                public Item Note => new(1);
+                public int Length => 1;
+                public Item this[int index] => new(1);
+                public static Item Fetch(Item item) => item;
+            }
+            extension<T>(IStep<T> source)
+            {
+                public Alias Peek(Item item) => new(item.Id);
+                public Alias Note => new(1);
+                public int Length => 1;
+                public Alias this[int index] => new(1);
+                public static Alias Fetch(Item item) => new(item.Id);
+            }
         }
         public static class Shared
         {
@@ -97,7 +114,13 @@ public sealed class ProjectedValueTests
             public Counter Counter => new() { Count = First.Id };
             public Item this[int index] => index == 0 ? First : Second;
             public Item Pick() => First;
+            public int? Number => First.Id;
+            public LoadBox Loader => new(1);
+            public (LoadBox Step, Item Item)[] Loads => [(new(1), First)];
+            public Item[] One => [First];
+            public Alias[] Aliases => [new(First.Id)];
             // These return a new item each time.
+            public Item[] NewOne => [new(First.Id)];
             public Item New => new(First.Id);
             public Item Create() => new(First.Id);
             public Item this[string name] => new(First.Id);
@@ -162,6 +185,26 @@ public sealed class ProjectedValueTests
         [Step] public readonly partial record struct CanCount([Proves<Readable>] Counter Counter)
         {
             private Result<Unit> Execute() => Counter.Count == 1 ? Ok() : Error(new Denied(Counter.Count));
+        }
+        [Step] public readonly partial record struct Pause
+        {
+            private async System.Threading.Tasks.ValueTask<Unit> Execute()
+            {
+                await System.Threading.Tasks.Task.Yield();
+                return default;
+            }
+        }
+        [Step] public readonly partial record struct CanReadAll([Proves<Readable>] Item[] Items)
+        {
+            private Result<Unit> Execute() => Items[0].Id == 1 ? Ok() : Error(new Denied(Items[0].Id));
+        }
+        [Step] public readonly partial record struct CanNumber([Proves<Readable>] int? Number)
+        {
+            private Result<Unit> Execute() => Number == 1 ? Ok() : Error(new Denied(2));
+        }
+        [Step] public readonly partial record struct ReadNumber([Pre<Readable>] int? Number)
+        {
+            private string Execute() => $"read {Number}";
         }
         [Step] public readonly partial record struct Refuse(int Id)
         {
@@ -659,7 +702,7 @@ public sealed class ProjectedValueTests
     private static Task<(string Allowed, string Denied)> ExecuteAsync(string source, Setup setup)
         => ExecuteAsync(imports: "", source, setup);
 
-    // Item 1 passes the checks and item 2 does not.
+    // Item 1 passes the checks and item 2 does not. The compiled method and the walked plan must do the same.
     private static async Task<(string Allowed, string Denied)> ExecuteAsync(
         string imports,
         string source,
@@ -678,7 +721,13 @@ public sealed class ProjectedValueTests
                         string text => text,
                         _ => "refused"
                     };
-                    return $"{result}, ran {Ran.Steps}";
+                    var compiled = $"{result}, ran {Ran.Steps}";
+
+                    (Ran.Steps, Ran.Checked) = ("", null);
+                    var plan = Run.Plan.RewriteWithoutCompiledMethods();
+                    var walk = await StepRuntime.Default.RunAsync(plan, new Run(id, new(id)), default);
+                    var walked = $"{(walk.IsOk ? walk.Value : "refused")}, ran {Ran.Steps}";
+                    return walked == compiled ? compiled : $"{compiled}, but the walked plan: {walked}";
                 }
             }
             """;

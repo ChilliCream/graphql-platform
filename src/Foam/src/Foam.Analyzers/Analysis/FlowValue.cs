@@ -28,23 +28,17 @@ internal sealed class FlowValue(
     public FlowTypeInfo? StaticType { get; } = valueType;
 
     /// <summary>
-    /// Whether <see cref="Type"/> is the type that the value has once the steps are generated. The group of a
-    /// <c>WhenAll</c> and the results of a loop have such a name without a <see cref="StaticType"/>. Any other name
-    /// without one can be a guess of C#.
-    /// </summary>
-    public bool HasCertainType
-    {
-        get => field || StaticType is not null;
-        init;
-    }
-
-    /// <summary>
-    /// The name of the type that the value has once the steps are generated, or <c>null</c> when it is not certain. A
-    /// tuple takes it from its items, because C# can guess the type of the group.
+    /// The name of the type that the value has once the steps are generated, or <c>null</c> when it is not certain.
+    /// <see cref="Type"/> can be a guess of C#, or <c>null</c> while lowering still has to compute it. The group of a
+    /// <c>WhenAll</c> and the results of a loop have a certain name without a <see cref="StaticType"/>. A tuple takes it
+    /// from its items, because C# can guess the type of the group.
     /// </summary>
     public string? CertainType
-        => TupleItems is { } items ? Helpers.TupleItems.Format([.. items.Select(static item => item.CertainType)])
-            : HasCertainType ? Type ?? StaticType?.DisplayName : null;
+    {
+        get => TupleItems is { } items ? Helpers.TupleItems.Format([.. items.Select(static item => item.CertainType)])
+            : field ?? (StaticType is null ? null : Type ?? StaticType.DisplayName);
+        init;
+    }
 
     public FlowValue Identity => identity ?? this;
 
@@ -76,14 +70,17 @@ internal sealed class FlowValue(
     /// The same value after a test that it is not null.
     /// </summary>
     public FlowValue WithoutNull()
-        => Type?.EndsWith("?", StringComparison.Ordinal) == true
-            ? new(Type.Substring(0, Type.Length - 1), IsChild, StaticType?.WithoutNull(), Identity)
+        => (Type ?? StaticType?.DisplayName)?.EndsWith("?", StringComparison.Ordinal) == true
+            ? new(Trim(Type), IsChild, StaticType?.WithoutNull(), Identity)
             {
                 HasUnknownFacts = HasUnknownFacts,
                 HasDeclaredType = HasDeclaredType,
-                HasCertainType = HasCertainType
+                CertainType = Trim(CertainType)
             }
             : this;
+
+    private static string? Trim(string? name)
+        => name?.EndsWith("?", StringComparison.Ordinal) == true ? name.Substring(0, name.Length - 1) : name;
 
     /// <summary>
     /// The value as a lambda parameter that differs from it in dynamic only.
@@ -96,9 +93,9 @@ internal sealed class FlowValue(
         {
             HasUnknownFacts = HasUnknownFacts,
             HasDeclaredType = HasDeclaredType,
-            HasCertainType = HasCertainType,
+            CertainType = CertainType,
             AnswerProofs = proofs
         };
 
-    public FlowValue Replace() => new(Type, valueType: StaticType) { HasCertainType = HasCertainType };
+    public FlowValue Replace() => new(Type, valueType: StaticType) { CertainType = CertainType };
 }

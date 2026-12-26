@@ -43,19 +43,25 @@ internal sealed partial class PlanAnalysis
     public override FlowResult VisitProjection(ProjectionOperationInfo node, FlowSite site)
     {
         var declared = node.Syntax is { Locals: { Count: 1 } locals } ? site.State.Lookup(locals[0].Reference) : null;
-        var projected =
-            declared
-            ?? ReadValue(node.Projection, node.Name, site.State)
-            ?? new FlowValue(null, valueType: ReadLinkedType(node, site.State));
+        var projected = declared ?? ReadProjectedValue(node, site.State);
         site.State.Bind(node, projected);
         return FlowResult.Leaf(node.Kind, node.Binding, projected);
     }
 
-    // Only a check needs this type. The value has no type name, because lowering computes the one that it writes.
-    private FlowTypeInfo? ReadLinkedType(ProjectionOperationInfo node, FlowState state)
-        => node.LinkedSource is { } source && _state.Plan.ChecksValues
-            ? _linkedTypes?.ReadValue(source, state)
-            : null;
+    // Only a check needs the linked type. The value has no type name, because lowering computes the one that it writes.
+    private FlowValue ReadProjectedValue(ProjectionOperationInfo node, FlowState state)
+    {
+        var value = ReadValue(node.Projection, node.Name, state);
+        if (node.LinkedSource is not { } source || !_state.Plan.ChecksValues)
+        {
+            return value ?? new(null);
+        }
+
+        // The pattern variables of a switch arm that name the whole subject are one object. A struct is copied, and an
+        // 'int?' becomes an 'int'.
+        var type = _linkedTypes?.ReadValue(source, state);
+        return new(null, valueType: type, identity: type is { IsReferenceType: true } ? value?.Identity : null);
+    }
 
     public override FlowResult VisitFail(FailOperationInfo node, FlowSite site) => AnalyzeFail(node);
 
