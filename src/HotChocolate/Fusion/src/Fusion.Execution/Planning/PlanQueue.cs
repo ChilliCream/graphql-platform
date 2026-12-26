@@ -36,13 +36,9 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
     public bool AvoidCyclicSteps { get; init; }
 
     /// <summary>
-    /// Whether the planned operation has deferred fragments.
-    /// </summary>
-    public bool HasDeferredFragments { get; init; }
-
-    /// <summary>
     /// Whether planning takes conditions into account. <c>false</c> when the planned operation has
-    /// neither <c>@include</c> nor <c>@skip</c>, or when it has deferred fragments.
+    /// neither <c>@include</c> nor <c>@skip</c>, or when
+    /// <see cref="PlanNode.HasDeferredFragments"/> is set.
     /// </summary>
     public bool HasConditions { get; init; }
 
@@ -331,7 +327,12 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                     if ((!workItem.AllowSourceSchemaReentry && fromSchema == lookup.SchemaName)
                         || !step.Target.IsParentOfOrSame(path)
                         || !OperationPlanner.RunsForConditions(step, GetReaderConditions(workItem.Conditions))
-                        || !RequirementTypeConditions.CanProvideValues(schema, step, path, path.Length))
+                        || !RequirementTypeConditions.CanProvideValues(
+                            schema,
+                            step,
+                            path,
+                            path.Length,
+                            planNodeTemplate.HasDeferredFragments))
                     {
                         continue;
                     }
@@ -611,7 +612,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 : string.Empty,
             StringComparer.Ordinal))
         {
-            if (lookupThroughPathWorkItem.Lookup is { } parentLookup
+            if (!planNodeTemplate.HasDeferredFragments
+                && lookupThroughPathWorkItem.Lookup is { } parentLookup
                 && SelectsOnlyKeyFields(lookupThroughPathWorkItem.SelectionSet, parentLookup))
             {
                 continue;
@@ -1372,7 +1374,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             if (!OperationPlanner.IsEligibleLookupKeyProvider(
                     schema,
                     step, path, lookup, GetReaderConditions(item.Conditions), allowReentry, consumerStep,
-                    AvoidCyclicSteps ? item.Dependents : [], plan.Steps, processedSchemas))
+                    AvoidCyclicSteps ? item.Dependents : [], plan.Steps, processedSchemas,
+                    plan.HasDeferredFragments))
             {
                 continue;
             }

@@ -236,6 +236,7 @@ public sealed partial class OperationPlanner
             DeferSplitResult? deferSplit = null;
             DeferPartitioningResult? partitioning = null;
             var mainOperationDefinition = operationDefinition;
+            var hasDeferredFragments = false;
 
             if (_options.EnableDefer && DeferOperationRewriter.HasDeferDirective(operationDefinition))
             {
@@ -254,6 +255,8 @@ public sealed partial class OperationPlanner
                 {
                     deferSplit = splitResult;
                     mainOperationDefinition = splitResult.MainOperation;
+                    hasDeferredFragments =
+                        splitResult.IncrementalPlanDescriptors.Any(static d => !d.Path.IsRoot);
                 }
             }
 
@@ -283,6 +286,8 @@ public sealed partial class OperationPlanner
                 _ => throw new ArgumentOutOfRangeException()
             };
 
+            node = node with { HasDeferredFragments = hasDeferredFragments };
+
             var internalOperationDefinition = mainOperationDefinition;
             ImmutableList<PlanStep> planSteps = [];
 
@@ -298,7 +303,6 @@ public sealed partial class OperationPlanner
                         node,
                         subscriptionField,
                         budget,
-                        hasDeferredFragments: deferSplit.HasValue,
                         cancellationToken);
 
                     internalOperationDefinition = eventStreamPlan.InternalOperationDefinition;
@@ -315,7 +319,6 @@ public sealed partial class OperationPlanner
                         node,
                         selectionSet,
                         budget,
-                        hasDeferredFragments: deferSplit.HasValue,
                         cancellationToken);
 
                     if (!plan.HasValue)
@@ -356,6 +359,7 @@ public sealed partial class OperationPlanner
                     deferContextGraph,
                     reservedRequirementIds,
                     budget,
+                    hasDeferredFragments,
                     cancellationToken);
 
                 // Any parent-scope transformations applied while routing
@@ -406,6 +410,7 @@ public sealed partial class OperationPlanner
                     deferRoutingStates,
                     deferContextGraph,
                     policyContext,
+                    hasDeferredFragments,
                     cancellationToken);
             }
 
@@ -413,7 +418,7 @@ public sealed partial class OperationPlanner
                 operation,
                 mainOperationDefinition,
                 planSteps,
-                hasDeferredFragments: deferSplit.HasValue,
+                hasDeferredFragments,
                 deliveryGroups,
                 incrementalPlans,
                 searchSpace,
@@ -535,20 +540,19 @@ public sealed partial class OperationPlanner
         PlanNode seed,
         SelectionSet? selectionSet,
         PlanningBudget budget,
-        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
-        var possiblePlans = CreateSeededQueue(seed, selectionSet, avoidCyclicSteps: false, hasDeferredFragments);
+        var possiblePlans = CreateSeededQueue(seed, selectionSet, avoidCyclicSteps: false);
         var plan = Search(operationId, possiblePlans, budget, out var stats, cancellationToken);
 
-        if (plan.HasValue || !stats.HasCyclicPlans || hasDeferredFragments)
+        if (plan.HasValue || !stats.HasCyclicPlans || seed.HasDeferredFragments)
         {
             return plan;
         }
 
         // Every complete plan was cyclic, so a second search rejects the choices that close a cycle.
         // It runs only when the first search finds no plan, so a plan found without it is kept.
-        possiblePlans = CreateSeededQueue(seed, selectionSet, avoidCyclicSteps: true, hasDeferredFragments);
+        possiblePlans = CreateSeededQueue(seed, selectionSet, avoidCyclicSteps: true);
         plan = Search(operationId, possiblePlans, budget, out var retryStats, cancellationToken);
 
         return plan is { } result
@@ -566,14 +570,12 @@ public sealed partial class OperationPlanner
     private PlanQueue CreateSeededQueue(
         PlanNode seed,
         SelectionSet? selectionSet,
-        bool avoidCyclicSteps,
-        bool hasDeferredFragments)
+        bool avoidCyclicSteps)
     {
         var possiblePlans = new PlanQueue(_schema)
         {
             AvoidCyclicSteps = avoidCyclicSteps,
-            HasDeferredFragments = hasDeferredFragments,
-            HasConditions = !hasDeferredFragments && HasConditions(seed.OperationDefinition.SelectionSet)
+            HasConditions = !seed.HasDeferredFragments && HasConditions(seed.OperationDefinition.SelectionSet)
         };
 
         if (selectionSet is not null)
@@ -824,7 +826,6 @@ public sealed partial class OperationPlanner
         var candidates = new PlanQueue(_schema)
         {
             AvoidCyclicSteps = possiblePlans.AvoidCyclicSteps,
-            HasDeferredFragments = possiblePlans.HasDeferredFragments,
             HasConditions = possiblePlans.HasConditions
         };
 
@@ -1065,7 +1066,6 @@ public sealed partial class OperationPlanner
         PlanNode seed,
         SubscriptionField subscriptionField,
         PlanningBudget budget,
-        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
         seed = seed with
@@ -1075,7 +1075,7 @@ public sealed partial class OperationPlanner
             ResolutionCost = 0
         };
 
-        var plan = Plan(operationId, seed, selectionSet: null, budget, hasDeferredFragments, cancellationToken);
+        var plan = Plan(operationId, seed, selectionSet: null, budget, cancellationToken);
 
         if (!plan.HasValue)
         {
@@ -1526,7 +1526,8 @@ public sealed partial class OperationPlanner
             OpsPerLevel = costState.OpsPerLevel,
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
-            DeferAnchorPath = current.DeferAnchorPath
+            DeferAnchorPath = current.DeferAnchorPath,
+            HasDeferredFragments = current.HasDeferredFragments
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, step);
@@ -1602,7 +1603,8 @@ public sealed partial class OperationPlanner
                     consumerStep,
                     excludedDependents,
                     steps,
-                    processed))
+                    processed,
+                    current.HasDeferredFragments))
             {
                 continue;
             }
@@ -1644,7 +1646,8 @@ public sealed partial class OperationPlanner
                         unresolvable,
                         [],
                         workItemSelectionSet.Id,
-                        index);
+                        index,
+                        current.HasDeferredFragments);
 
                 var operation =
                     InlineSelections(
@@ -1731,7 +1734,8 @@ public sealed partial class OperationPlanner
                 index,
                 workItemSelectionSet.Id,
                 workItemSelectionSet.Path,
-                readerConditions) is { } ancestorMatch
+                readerConditions,
+                current.HasDeferredFragments) is { } ancestorMatch
             && (consumerStep is null || !ancestorMatch.Step.DependsOn(consumerStep, steps))
             && !IsOrDependsOnAny(ancestorMatch.Step, excludedDependents, steps)
             && processed.Add(ancestorMatch.Step.SchemaName!)
@@ -1992,12 +1996,13 @@ public sealed partial class OperationPlanner
         OperationPlanStep? consumerStep,
         ImmutableHashSet<int> excludedDependents,
         ImmutableList<PlanStep> steps,
-        HashSet<string> processedSchemas)
+        HashSet<string> processedSchemas,
+        bool hasDeferredFragments)
         => step.Target.IsParentOfOrSame(path)
             && RunsForConditions(step, conditions)
             && (consumerStep is null || !step.DependsOn(consumerStep, steps))
             && !IsOrDependsOnAny(step, excludedDependents, steps)
-            && RequirementTypeConditions.CanProvideValues(schema, step, path, path.Length)
+            && RequirementTypeConditions.CanProvideValues(schema, step, path, path.Length, hasDeferredFragments)
             && processedSchemas.Add(step.SchemaName!)
             && (allowSourceSchemaReentry
                 || !lookup.SchemaName.Equals(step.SchemaName)
@@ -2422,7 +2427,7 @@ public sealed partial class OperationPlanner
         // The selection sets of a field with a type condition in its requirement are available
         // to the fields that are planned after it.
         if (_schema.HasTypeConditionsInRequirements
-            && current.DeferAnchorPath is null
+            && !current.HasDeferredFragments
             && RequirementTypeConditions.HasConditions(
                 _schema,
                 current.SchemaName,
@@ -2463,7 +2468,8 @@ public sealed partial class OperationPlanner
             OpsPerLevel = current.OpsPerLevel,
             OperationStepDepths = current.OperationStepDepths,
             EventStreamDirective = current.EventStreamDirective,
-            DeferAnchorPath = current.DeferAnchorPath
+            DeferAnchorPath = current.DeferAnchorPath,
+            HasDeferredFragments = current.HasDeferredFragments
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, provider: null);
@@ -2792,7 +2798,8 @@ public sealed partial class OperationPlanner
                 OpsPerLevel = current.OpsPerLevel,
                 OperationStepDepths = current.OperationStepDepths,
                 EventStreamDirective = current.EventStreamDirective,
-                DeferAnchorPath = current.DeferAnchorPath
+                DeferAnchorPath = current.DeferAnchorPath,
+                HasDeferredFragments = current.HasDeferredFragments
             };
 
             if (depthUpdates is not null)
@@ -2853,7 +2860,7 @@ public sealed partial class OperationPlanner
             RootSelectionSetId = index.GetId(selectionSetNode),
             SelectionSets = SelectionSetIndexer.CreateIdSet(definition.SelectionSet, indexBuilder),
             Requirements = requirements,
-            Dependents = possiblePlans.HasDeferredFragments && !isSplitByTypeConditions
+            Dependents = current.HasDeferredFragments && !isSplitByTypeConditions
                 ? currentStep.Dependents.Remove(stepId)
                 : workItem.Dependents,
             Conditions = conditions,
@@ -2890,7 +2897,8 @@ public sealed partial class OperationPlanner
             OpsPerLevel = costState.OpsPerLevel,
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
-            DeferAnchorPath = current.DeferAnchorPath
+            DeferAnchorPath = current.DeferAnchorPath,
+            HasDeferredFragments = current.HasDeferredFragments
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, step);
@@ -2946,14 +2954,14 @@ public sealed partial class OperationPlanner
     /// <summary>
     /// Determines whether the field of <paramref name="workItem"/> can be fetched by <paramref name="step"/>:
     /// the requirements have the same type conditions, and a field with a type condition is not selected twice.
-    /// All fields of a node with a <see cref="PlanNode.DeferAnchorPath"/> can share an operation.
+    /// All fields can share an operation if <see cref="PlanNode.HasDeferredFragments"/> is set.
     /// </summary>
     internal static bool CanShareOperation(
         FusionSchemaDefinition schema,
         PlanNode current,
         OperationPlanStep step,
         FieldRequirementWorkItem workItem)
-        => current.DeferAnchorPath is not null
+        => current.HasDeferredFragments
             || (RequirementTypeConditions.CanAddField(
                     schema,
                     step,
@@ -3006,7 +3014,7 @@ public sealed partial class OperationPlanner
     /// <summary>
     /// Determines whether the field of <paramref name="workItem"/>, a field of the same entity in the
     /// <paramref name="backlog"/>, or a planned lookup of that entity has a requirement with a type
-    /// condition. A node with a <see cref="PlanNode.DeferAnchorPath"/> has none.
+    /// condition. Always <c>false</c> if <see cref="PlanNode.HasDeferredFragments"/> is set.
     /// </summary>
     private bool HasTypeConditions(
         PlanNode current,
@@ -3014,7 +3022,7 @@ public sealed partial class OperationPlanner
         FieldRequirementWorkItem workItem,
         Backlog backlog)
     {
-        if (current.DeferAnchorPath is not null || !_schema.HasTypeConditionsInRequirements)
+        if (current.HasDeferredFragments || !_schema.HasTypeConditionsInRequirements)
         {
             return false;
         }
@@ -3053,7 +3061,12 @@ public sealed partial class OperationPlanner
         {
             if (planned is OperationPlanStep { Lookup: not null } step
                 && step.Target.Equals(path)
-                && !RequirementTypeConditions.CanProvideValues(_schema, step, path, path.Length))
+                && !RequirementTypeConditions.CanProvideValues(
+                    _schema,
+                    step,
+                    path,
+                    path.Length,
+                    current.HasDeferredFragments))
             {
                 return true;
             }
@@ -3091,7 +3104,7 @@ public sealed partial class OperationPlanner
     {
         if (!_schema.HasTypeConditionsInRequirements
             || workItem.Conditions.Length == 0
-            || current.DeferAnchorPath is not null
+            || current.HasDeferredFragments
             || unresolvable.IsEmpty
             || !(SelectsFieldWithTypeConditions(workItem.SelectionSet.Type, workItem.SelectionSet.Node)
                 || HasTypeConditions(current, current.Backlog, workItem.SelectionSet.Path)))
@@ -3481,7 +3494,8 @@ public sealed partial class OperationPlanner
             OpsPerLevel = costState.OpsPerLevel,
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
-            DeferAnchorPath = current.DeferAnchorPath
+            DeferAnchorPath = current.DeferAnchorPath,
+            HasDeferredFragments = current.HasDeferredFragments
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates: null, operationPlanStep);
@@ -3695,7 +3709,8 @@ public sealed partial class OperationPlanner
             OpsPerLevel = costState.OpsPerLevel,
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
-            DeferAnchorPath = current.DeferAnchorPath
+            DeferAnchorPath = current.DeferAnchorPath,
+            HasDeferredFragments = current.HasDeferredFragments
         };
 
         possiblePlans.EnqueueBranches(next);
@@ -4068,7 +4083,12 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
-            if (!RequirementTypeConditions.CanProvideValues(_schema, step, target.Path, target.Path.Length))
+            if (!RequirementTypeConditions.CanProvideValues(
+                _schema,
+                step,
+                target.Path,
+                target.Path.Length,
+                current.HasDeferredFragments))
             {
                 // the step does not fetch the entities that its type conditions do not match.
                 continue;
@@ -4084,6 +4104,7 @@ public sealed partial class OperationPlanner
                 conditions,
                 index,
                 requirementAliases,
+                current.HasDeferredFragments,
                 out var updatedStep,
                 out var unresolvable,
                 out var nestedFieldsWithRequirements,
@@ -4181,7 +4202,8 @@ public sealed partial class OperationPlanner
                 index,
                 target.SelectionSetId,
                 target.Path,
-                conditions) is { } ancestorMatch
+                conditions,
+                current.HasDeferredFragments) is { } ancestorMatch
             && !IsOrDependsOn(ancestorMatch.Step, excludedStep, steps)
             && !IsOrDependsOnAny(ancestorMatch.Step, excludedStepIds, steps)
             && (allowRequiringSchemaSteps
@@ -4259,6 +4281,7 @@ public sealed partial class OperationPlanner
         ExecutionNodeCondition[]? readerConditions,
         SelectionSetIndexBuilder index,
         RequirementAliasContext requirementAliases,
+        bool hasDeferredFragments,
         out OperationPlanStep updatedStep,
         out ImmutableStack<ConditionedSelectionSet> unresolvable,
         out ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
@@ -4399,7 +4422,8 @@ public sealed partial class OperationPlanner
                 partitionUnresolvable,
                 fieldsWithRequirements,
                 targetSelectionSetId,
-                index);
+                index,
+                hasDeferredFragments);
 
         var operation =
             InlineSelections(
@@ -4422,7 +4446,9 @@ public sealed partial class OperationPlanner
 
             // the requirement can introduce selection sets whose unresolvable children are
             // planned as lookups, and those lookups read their key from this step.
-            SelectionSets = SelectionSetIndexer.CreateIdSet(operation.SelectionSet, index),
+            SelectionSets = hasDeferredFragments
+                ? step.SelectionSets
+                : SelectionSetIndexer.CreateIdSet(operation.SelectionSet, index),
 
             // the step containing the field requirements is now dependent on this step.
             Dependents = step.Dependents.Add(dependentStepId)
@@ -4433,7 +4459,8 @@ public sealed partial class OperationPlanner
     }
 
     // The unresolvable parts are only planned against the selection sets of the step if the step
-    // runs whenever their reader runs. Returns null if there is nothing to redirect.
+    // runs whenever their reader runs. Returns null if there is nothing to redirect, and always for
+    // an operation with a deferred fragment below the operation root.
     private static List<(SelectionSetNode Node, uint Id)>? CollectSelectionSetsToRedirect(
         OperationPlanStep step,
         ExecutionNodeCondition[]? readerConditions,
@@ -4441,9 +4468,10 @@ public sealed partial class OperationPlanner
         ImmutableStack<ConditionedSelectionSet> unresolvable,
         ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
         uint targetSelectionSetId,
-        SelectionSetIndexBuilder index)
+        SelectionSetIndexBuilder index,
+        bool hasDeferredFragments)
     {
-        if (!RunsForConditions(step, readerConditions))
+        if (hasDeferredFragments || !RunsForConditions(step, readerConditions))
         {
             return null;
         }
@@ -5586,7 +5614,8 @@ public sealed partial class OperationPlanner
         SelectionSetIndexBuilder index,
         uint targetSelectionSetId,
         SelectionPath targetPath,
-        ExecutionNodeCondition[]? conditions)
+        ExecutionNodeCondition[]? conditions,
+        bool hasDeferredFragments)
     {
         // Walk the internal operation AST depth-first, tracking:
         // - A stack of (SelectionSetNode, ISelectionNode, ITypeDefinition) from root to current
@@ -5596,7 +5625,8 @@ public sealed partial class OperationPlanner
 
         return WalkSelectionSet(
             internalOperation.SelectionSet, rootType, path,
-            SelectionPath.Root, _schema, steps, index, targetSelectionSetId, targetPath, conditions);
+            SelectionPath.Root, _schema, steps, index, targetSelectionSetId, targetPath, conditions,
+            hasDeferredFragments);
 
         static AncestorStepMatch? WalkSelectionSet(
             SelectionSetNode selectionSet,
@@ -5608,7 +5638,8 @@ public sealed partial class OperationPlanner
             SelectionSetIndexBuilder index,
             uint targetSelectionSetId,
             SelectionPath targetPath,
-            ExecutionNodeCondition[]? conditions)
+            ExecutionNodeCondition[]? conditions,
+            bool hasDeferredFragments)
         {
             var selectionSetId = index.GetId(selectionSet);
 
@@ -5646,7 +5677,8 @@ public sealed partial class OperationPlanner
                                 schema,
                                 step,
                                 targetPath,
-                                ancestorPathLength)
+                                ancestorPathLength,
+                                hasDeferredFragments)
                             && IsConnectorChainResolvable(path, i, currentType, step.SchemaName))
                         {
                             var connectors = new List<AncestorConnector>(path.Count - i);
@@ -5696,7 +5728,8 @@ public sealed partial class OperationPlanner
                                 index,
                                 targetSelectionSetId,
                                 targetPath,
-                                conditions);
+                                conditions,
+                                hasDeferredFragments);
                             if (result is not null)
                             {
                                 return result;
@@ -5726,7 +5759,8 @@ public sealed partial class OperationPlanner
                             index,
                             targetSelectionSetId,
                             targetPath,
-                            conditions);
+                            conditions,
+                            hasDeferredFragments);
                         if (fragmentResult is not null)
                         {
                             return fragmentResult;

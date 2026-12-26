@@ -104,8 +104,8 @@ incrementalPlans:
             selectionMap: >-
               holder<Customer>.discount
         dependencies:
-          - id: 8
           - id: 9
+          - id: 10
       - id: 3
         type: Operation
         schema: orders
@@ -121,17 +121,17 @@ incrementalPlans:
                 holder {
                   __typename
                   ... on Customer {
-                    id
+                    __typename
                   }
                 }
               }
             }
-          hash: 3356403e6bf192d96afb63cb8b871bffd406e80bfd42cc47e38c86ff530ea8e7
-          shortHash: 3356403e
-          xxHash: 6053774377187074487
+          hash: 3eabbac5cd39747cda934c8db3c00f88472b271e9169929a4b651a0ed10a419e
+          shortHash: 3eabbac5
+          xxHash: 6902143405458824225
         resultSelectionSet: >-
           { orders }
-        batchingGroupId: 8
+        batchingGroupId: 9
       - id: 5
         type: OperationBatch
         schema: orders
@@ -152,7 +152,30 @@ incrementalPlans:
         targets:
           - $
           - $
-        batchingGroupId: 8
+        batchingGroupId: 9
+      - id: 7
+        type: Operation
+        schema: orders
+        operation:
+          name: Op_defer_7
+          kind: Query
+          document: |
+            query Op_defer_7 {
+              orders {
+                holder {
+                  __typename
+                  ... on Customer {
+                    id
+                  }
+                }
+              }
+            }
+          hash: 02665cdb0ec8716585d1960b1930da7f412b3f4d8eb4f2f0abd94694362bec3c
+          shortHash: 02665cdb
+          xxHash: 6785131794148596137
+        resultSelectionSet: >-
+          { orders }
+        batchingGroupId: 9
       - id: 4
         type: OperationBatch
         schema: prices
@@ -175,7 +198,7 @@ incrementalPlans:
         targets:
           - $.orders.customer
           - $.orders.holder<Customer>
-        batchingGroupId: 9
+        batchingGroupId: 10
         requirements:
           - name: __fusion_4_id
             type: ID!
@@ -184,3 +207,4 @@ incrementalPlans:
               id
         dependencies:
           - id: 3
+          - id: 7

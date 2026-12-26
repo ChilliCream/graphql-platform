@@ -57,14 +57,17 @@ internal static class RequirementTypeConditions
     /// <summary>
     /// Determines whether <paramref name="step"/> fetches every entity at the first
     /// <paramref name="pathLength"/> segments of <paramref name="path"/>, so that it can provide
-    /// values of that entity for another step.
+    /// values of that entity for another step. Always <c>true</c> if
+    /// <paramref name="hasDeferredFragments"/> is set.
     /// </summary>
     public static bool CanProvideValues(
         FusionSchemaDefinition schema,
         OperationPlanStep step,
         SelectionPath path,
-        int pathLength)
-        => !schema.HasTypeConditionsInRequirements
+        int pathLength,
+        bool hasDeferredFragments)
+        => hasDeferredFragments
+            || !schema.HasTypeConditionsInRequirements
             || !HasConditionsFor(schema, step, path, pathLength)
             || AcceptsEveryEntity(schema, step.SchemaName!);
 

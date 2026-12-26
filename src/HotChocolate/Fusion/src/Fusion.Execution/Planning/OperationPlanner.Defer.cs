@@ -23,6 +23,7 @@ public sealed partial class OperationPlanner
         PlanContextGraph contextGraph,
         FrozenSet<uint> reservedRequirementIds,
         PlanningBudget budget,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
         if (splitResult.IncrementalPlanDescriptors.IsEmpty)
@@ -58,13 +59,15 @@ public sealed partial class OperationPlanner
                 i,
                 reservedRequirementIds,
                 budget,
+                hasDeferredFragments,
                 cancellationToken);
 
             var rewrittenIncrementalPlan = ApplyDeferRequirementsToParent(
                 descriptor,
                 incrementalPlanResult.Steps,
                 parentContext,
-                contextGraph);
+                contextGraph,
+                hasDeferredFragments);
 
             // A mutation-typed step surviving ApplyDeferRequirementsToParent carries real
             // deferred output of its own, meaning the only way to have produced it was to
@@ -127,6 +130,7 @@ public sealed partial class OperationPlanner
         ImmutableArray<DeferRoutingState> routingStates,
         PlanContextGraph contextGraph,
         PolicyPlanContext? policyContext,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
         if (routingStates.IsDefaultOrEmpty)
@@ -165,6 +169,7 @@ public sealed partial class OperationPlanner
                 finalSteps,
                 finalSteps.NextId(),
                 marker,
+                hasDeferredFragments,
                 cancellationToken);
 
             if (policyContext is not null && marker is not null)
@@ -205,6 +210,7 @@ public sealed partial class OperationPlanner
         int incrementalPlanId,
         FrozenSet<uint> reservedRequirementIds,
         PlanningBudget budget,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
         var deferredOperation = descriptor.Operation;
@@ -327,10 +333,9 @@ public sealed partial class OperationPlanner
 
         var plan = Plan(
             operationId + "#defer_" + incrementalPlanId,
-            node,
+            node with { HasDeferredFragments = hasDeferredFragments },
             selectionSet,
             budget,
-            hasDeferredFragments: true,
             cancellationToken);
 
         if (!plan.HasValue)
@@ -460,7 +465,8 @@ public sealed partial class OperationPlanner
         IncrementalPlanDescriptor descriptor,
         ImmutableList<PlanStep> incrementalPlanSteps,
         ParentPlanContext parentContext,
-        PlanContextGraph contextGraph)
+        PlanContextGraph contextGraph,
+        bool hasDeferredFragments)
     {
         // Route each requirement through a scope-walker: at each scope, try
         // same-subgraph inline first, then cross-subgraph promote; on both
@@ -482,13 +488,19 @@ public sealed partial class OperationPlanner
             {
                 if (!enclosingScopeStates.TryGetValue(owner, out var enclosingState))
                 {
-                    enclosingState = new ScopeState(scope.ParentSteps, scope.ParentInternalOperation);
+                    enclosingState = new ScopeState(
+                        scope.ParentSteps,
+                        scope.ParentInternalOperation,
+                        hasDeferredFragments);
                     enclosingScopeStates[owner] = enclosingState;
                 }
                 return enclosingState;
             }
 
-            rootScopeState ??= new ScopeState(scope.ParentSteps, scope.ParentInternalOperation);
+            rootScopeState ??= new ScopeState(
+                scope.ParentSteps,
+                scope.ParentInternalOperation,
+                hasDeferredFragments);
             return rootScopeState;
         }
 
@@ -1327,7 +1339,12 @@ public sealed partial class OperationPlanner
             }
 
             if (!allowTypeConditions
-                && !RequirementTypeConditions.CanProvideValues(_schema, parentStep, path, path.Length))
+                && !RequirementTypeConditions.CanProvideValues(
+                    _schema,
+                    parentStep,
+                    path,
+                    path.Length,
+                    scopeState.HasDeferredFragments))
             {
                 continue;
             }
@@ -1376,6 +1393,7 @@ public sealed partial class OperationPlanner
                     [],
                     RequirementAliasRegistry.Empty,
                     aliasTypeConditions: false),
+                scopeState.HasDeferredFragments,
                 out var updatedParentStep,
                 out var unresolvable,
                 out var fieldsWithRequirements))
@@ -1389,7 +1407,11 @@ public sealed partial class OperationPlanner
                 return false;
             }
 
-            updatedParentStep = updatedParentStep with { Dependents = dependentsBeforeInline };
+            updatedParentStep = updatedParentStep with
+            {
+                Dependents = dependentsBeforeInline,
+                SelectionSets = SelectionSetIndexer.CreateIdSet(updatedParentStep.Definition.SelectionSet, stepIndex)
+            };
 
             scopeState.Steps = scopeState.Steps.SetItem(i, updatedParentStep);
 
@@ -1408,11 +1430,14 @@ public sealed partial class OperationPlanner
     /// </summary>
     private sealed class ScopeState(
         ImmutableList<PlanStep> steps,
-        OperationDefinitionNode internalOperation)
+        OperationDefinitionNode internalOperation,
+        bool hasDeferredFragments)
     {
         public ImmutableList<PlanStep> Steps { get; set; } = steps;
 
         public OperationDefinitionNode InternalOperation { get; set; } = internalOperation;
+
+        public bool HasDeferredFragments { get; } = hasDeferredFragments;
     }
 
     private void InlineDeferRequirementIntoInternalOperation(
@@ -2276,6 +2301,7 @@ public sealed partial class OperationPlanner
         ImmutableList<PlanStep> planSteps,
         int nextNodeId,
         PolicyMarker? marker,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
         if (planSteps.Count == 0)
@@ -2283,9 +2309,9 @@ public sealed partial class OperationPlanner
             return ([], []);
         }
 
-        var ctx = new ExecutionPlanBuildContext(nextNodeId, hasDeferredFragments: true);
+        var ctx = new ExecutionPlanBuildContext(nextNodeId, hasDeferredFragments);
 
-        planSteps = TransformPlanSteps(planSteps, deferredOperation, marker, hasDeferredFragments: true);
+        planSteps = TransformPlanSteps(planSteps, deferredOperation, marker, hasDeferredFragments);
 
         var hasVariables = deferredOperation.VariableDefinitions.Count > 0
             || marker is { HasVariables: true };
