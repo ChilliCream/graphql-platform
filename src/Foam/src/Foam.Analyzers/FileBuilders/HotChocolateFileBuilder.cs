@@ -18,7 +18,7 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
     private const string Describer = "global::System.Func<global::Foam.Failure, (string Code, string Message)?>";
 
     // The message of a failure whose type says nothing that the client may read.
-    private const string UndescribedFailure = "The step failed.";
+    private const string FixedFailureMessage = "The step failed.";
 
     protected override void WriteFile(CancellationToken cancellationToken)
     {
@@ -125,7 +125,7 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         var text = Literal(
             error.HasDescriptiveName
                 ? DefaultErrorMessage.FromTypeName(error.ShortName, error.IsInterface)
-                : UndescribedFailure);
+                : FixedFailureMessage);
         var message = error.HasMessage
             ? "global::Foam.Generated.StepField.GetMessage"
                 + $"<{error.Name}>(failure, static error => error.Message, {text})"
@@ -279,7 +279,7 @@ internal sealed partial class HotChocolateFileBuilder(EquatableArray<HotChocolat
         Writer.Line("var failure = result.Error;");
         Writer.Line("var (code, message) = describe(failure)");
         Writer.IncreaseIndent();
-        Writer.Line($"?? (GetCode(failure.Type), {Literal(UndescribedFailure)});");
+        Writer.Line($"?? (GetCode(failure.Type), {Literal(FixedFailureMessage)});");
         Writer.DecreaseIndent();
         Writer.Line("var error = global::HotChocolate.ErrorBuilder.New()");
         Writer.IncreaseIndent();
