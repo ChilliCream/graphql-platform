@@ -5,14 +5,17 @@ using Microsoft.Extensions.Logging;
 namespace Mocha.Tests.Streams;
 
 /// <summary>
-/// A log provider that keeps the errors, and can be told to fail.
+/// A log provider that keeps the errors and warnings, and can be told to fail.
 /// </summary>
 internal sealed class LogRecorder : ILoggerProvider, ILogger
 {
     private readonly ConcurrentQueue<string> _errors = new();
+    private readonly ConcurrentQueue<string> _warnings = new();
     private readonly ConcurrentQueue<Exception?> _exceptions = new();
 
     public IReadOnlyList<string> Errors => [.. _errors];
+
+    public IReadOnlyList<string> Warnings => [.. _warnings];
 
     /// <summary>
     /// The exceptions of the errors, in the same order.
@@ -28,6 +31,11 @@ internal sealed class LogRecorder : ILoggerProvider, ILogger
     /// Whether every question for an enabled level fails.
     /// </summary>
     public bool ThrowsOnLevelCheck { get; set; }
+
+    /// <summary>
+    /// Runs for every warning, on the thread that logs it.
+    /// </summary>
+    public Action? OnWarning { get; set; }
 
     public void Register(IServiceCollection services) => services.AddLogging(b => b.AddProvider(this));
 
@@ -55,6 +63,11 @@ internal sealed class LogRecorder : ILoggerProvider, ILogger
         {
             _errors.Enqueue(formatter(state, exception));
             _exceptions.Enqueue(exception);
+        }
+        else if (logLevel == LogLevel.Warning)
+        {
+            _warnings.Enqueue(formatter(state, exception));
+            OnWarning?.Invoke();
         }
     }
 

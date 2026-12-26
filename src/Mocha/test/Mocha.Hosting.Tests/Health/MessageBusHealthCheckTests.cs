@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Time.Testing;
+using Mocha.Transport.InMemory;
 using Moq;
 
 namespace Mocha.Hosting.Tests.Health;
@@ -185,6 +187,72 @@ public sealed class MessageBusHealthCheckTests
         bus.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task CheckHealthAsync_Should_LeaveOutTheRequest_When_NoTransportHasAReplyEndpoint()
+    {
+        // arrange
+        var bus = new Mock<IMessageBus>();
+        var healthCheck = CreateHealthCheck(bus.Object, CreateRuntimeWithoutReplies());
+
+        // act
+        var result = await healthCheck.CheckHealthAsync(CreateContext(), TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal((HealthStatus.Healthy, "Message Bus is healthy."), (result.Status, result.Description));
+        bus.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_ReturnUnhealthy_When_NothingRepliesAndACheckFails()
+    {
+        // arrange
+        var check = new StubHealthCheck("orders", "The partition is blocked.");
+        var healthCheck = CreateHealthCheck(new Mock<IMessageBus>().Object, CreateRuntimeWithoutReplies(check));
+
+        // act
+        var result = await healthCheck.CheckHealthAsync(CreateContext(), TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(
+            (HealthStatus.Unhealthy, "The partition is blocked."),
+            (result.Status, result.Description));
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_SendTheRequest_When_AnEndpointIsConfiguredAndNothingReplies()
+    {
+        // arrange
+        var endpoint = new Uri("rabbitmq://health-endpoint");
+        var bus = CreateBus(new HealthResponse("OK"));
+        var healthCheck = CreateHealthCheck(bus.Object, CreateRuntimeWithoutReplies(), endpoint);
+
+        // act
+        await healthCheck.CheckHealthAsync(CreateContext(), TestContext.Current.CancellationToken);
+
+        // assert
+        bus.Verify(m => m.RequestAsync(
+            It.IsAny<HealthRequest>(),
+            It.Is<SendOptions>(o => o.Endpoint == endpoint),
+            It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
+    public async Task CheckHealthAsync_Should_SendTheRequest_When_TheBusHasNoTransport()
+    {
+        // arrange
+        var bus = CreateBus(new HealthResponse("OK"));
+        var healthCheck = CreateHealthCheck(bus.Object, CreateRuntime([], []));
+
+        // act
+        await healthCheck.CheckHealthAsync(CreateContext(), TestContext.Current.CancellationToken);
+
+        // assert
+        bus.Verify(m => m.RequestAsync(
+            It.IsAny<HealthRequest>(),
+            It.IsAny<SendOptions>(),
+            It.IsAny<CancellationToken>()), Times.Once());
+    }
+
     private static MessageBusHealthCheck CreateHealthCheck(
         IMessageBus bus,
         IMessagingRuntime runtime,
@@ -219,7 +287,26 @@ public sealed class MessageBusHealthCheckTests
         return bus;
     }
 
+    /// <summary>
+    /// The transports of a bus that can reply, which the in-memory transport does.
+    /// </summary>
+    internal static ImmutableArray<MessagingTransport> ReplyingTransports()
+    {
+        var services = new ServiceCollection();
+        services.AddMessageBus().AddInMemory();
+
+        return services.BuildServiceProvider().GetRequiredService<IMessagingRuntime>().Transports;
+    }
+
     private static IMessagingRuntime CreateRuntime(params IMessageBusHealthCheck[] checks)
+        => CreateRuntime(ReplyingTransports(), checks);
+
+    private static IMessagingRuntime CreateRuntimeWithoutReplies(params IMessageBusHealthCheck[] checks)
+        => CreateRuntime([Mock.Of<MessagingTransport>()], checks);
+
+    private static IMessagingRuntime CreateRuntime(
+        ImmutableArray<MessagingTransport> transports,
+        IMessageBusHealthCheck[] checks)
     {
         var services = new ServiceCollection();
 
@@ -230,6 +317,7 @@ public sealed class MessageBusHealthCheckTests
 
         var runtime = new Mock<IMessagingRuntime>();
         runtime.SetupGet(r => r.Services).Returns(services.BuildServiceProvider());
+        runtime.SetupGet(r => r.Transports).Returns(transports);
         return runtime.Object;
     }
 

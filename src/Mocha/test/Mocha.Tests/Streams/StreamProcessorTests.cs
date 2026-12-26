@@ -1219,7 +1219,7 @@ public sealed class StreamProcessorTests
         // Partition 2 has no stored position, so it is started at offset 0.
         await app.AssignAsync(0, 1, 2, 3);
         app.Receive(0, 5);
-        app.Processor.ReportEnd(1);
+        app.Processor.ReportEnd(1, 5);
 
         // act
         app.Processor.ReportErrorWithoutOffset();
@@ -1242,7 +1242,7 @@ public sealed class StreamProcessorTests
         app.Processor.Assign(1, isNew: false);
         app.Processor.Assign(2, isNew: false);
         app.Receive(0, 5);
-        app.Processor.ReportEnd(1);
+        app.Processor.ReportEnd(1, 0);
 
         // act
         app.Processor.ReportErrorWithoutOffset();
@@ -1363,11 +1363,11 @@ public sealed class StreamProcessorTests
         await app.Time.NextTimerAsync();
 
         // act
-        app.Processor.ReportEnd(0);
+        app.Processor.ReportEnd(0, 4);
         var failureWhileWaiting = assignment.ReadFailure;
         app.Time.Advance(TimeSpan.FromSeconds(1));
         app.Processor.Tick();
-        app.Processor.ReportEnd(0);
+        app.Processor.ReportEnd(0, 4);
         var failureAfterTheEnd = assignment.ReadFailure;
         app.Processor.ReportUnreadable(0, error);
         var pause = await app.Time.NextTimerAsync();

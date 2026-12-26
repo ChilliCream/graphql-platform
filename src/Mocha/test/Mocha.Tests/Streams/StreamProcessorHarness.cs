@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -44,6 +45,13 @@ internal sealed class FakeStreamSource : IStreamSource
     public long StartOffset { get; set; }
 
     public (long First, long End) Range { get; set; }
+
+    /// <summary>
+    /// What 'GetEndAsync' returns for every partition, unless 'GetEnd' is set.
+    /// </summary>
+    public long End { get; set; }
+
+    public Func<int, Task<long>>? GetEnd { get; set; }
 
     public Func<int, Task<long?>>? GetCommitted { get; set; }
 
@@ -108,6 +116,9 @@ internal sealed class FakeStreamSource : IStreamSource
     public Task<(long First, long End)> GetRangeAsync(int partition, CancellationToken cancellationToken)
         => Task.FromResult(Range);
 
+    public Task<long> GetEndAsync(int partition, CancellationToken cancellationToken)
+        => GetEnd?.Invoke(partition).WaitAsync(cancellationToken) ?? Task.FromResult(End);
+
     public async Task CommitAsync(IReadOnlyList<StreamCommit> commits, CancellationToken cancellationToken)
     {
         var batch = commits.ToArray();
@@ -146,7 +157,8 @@ internal sealed class FakeStreamSource : IStreamSource
 /// </summary>
 internal sealed class Execution(FakeRecord record, CancellationToken cancellationToken)
 {
-    private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<bool> _completion =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public int Partition => record.Partition;
 
@@ -154,11 +166,18 @@ internal sealed class Execution(FakeRecord record, CancellationToken cancellatio
 
     public CancellationToken CancellationToken => cancellationToken;
 
-    public Task Completion => _completion.Task;
+    public Task<bool> Completion => _completion.Task;
 
-    public void Succeed() => _completion.TrySetResult();
+    public void Succeed() => _completion.TrySetResult(true);
+
+    /// <summary>
+    /// Ends the run as one whose record no handler has handled.
+    /// </summary>
+    public void PassOver() => _completion.TrySetResult(false);
 
     public void Fail() => _completion.TrySetException(new InvalidOperationException("Failed by the test."));
+
+    public void Fail(Exception exception) => _completion.TrySetException(exception);
 }
 
 /// <summary>
@@ -173,11 +192,11 @@ internal sealed class RecordGate
     /// </summary>
     public bool HasStarted => _started.Reader.TryPeek(out _);
 
-    public async ValueTask ExecuteAsync(FakeRecord record, CancellationToken cancellationToken)
+    public async ValueTask<bool> ExecuteAsync(FakeRecord record, CancellationToken cancellationToken)
     {
         var execution = new Execution(record, cancellationToken);
         _started.Writer.TryWrite(execution);
-        await execution.Completion;
+        return await execution.Completion;
     }
 
     public async Task<Execution> NextAsync()
@@ -185,6 +204,29 @@ internal sealed class RecordGate
             .ReadAsync(TestContext.Current.CancellationToken)
             .AsTask()
             .WaitAsync(StreamProcessorHarness.Timeout, TestContext.Current.CancellationToken);
+}
+
+/// <summary>
+/// The dead-letter copies of a processor under test. A copy is confirmed at once, unless a test says
+/// otherwise.
+/// </summary>
+internal sealed class FakeDeadLetters
+{
+    private readonly ConcurrentQueue<(FakeRecord Record, Exception Failure)> _written = new();
+
+    /// <summary>
+    /// The copies that were asked for, in order.
+    /// </summary>
+    public IReadOnlyList<(FakeRecord Record, Exception Failure)> Written => [.. _written];
+
+    public Func<FakeRecord, Task>? Write { get; set; }
+
+    public Task WriteAsync(FakeRecord record, Exception failure, CancellationToken cancellationToken)
+    {
+        _written.Enqueue((record, failure));
+
+        return Write?.Invoke(record) ?? Task.CompletedTask;
+    }
 }
 
 /// <summary>
@@ -227,6 +269,7 @@ internal sealed class StreamProcessorHarness : IAsyncDisposable
             bus.Endpoint,
             Source,
             Gate.ExecuteAsync,
+            DeadLetters.WriteAsync,
             Time,
             bus.Endpoint.EndpointLogger,
             bufferSize);
@@ -238,25 +281,37 @@ internal sealed class StreamProcessorHarness : IAsyncDisposable
 
     public ObservedTimeProvider Time { get; } = new();
 
+    public FakeDeadLetters DeadLetters { get; } = new();
+
+    public FakeStreamEndpoint Endpoint => _bus.Endpoint;
+
     public StreamProcessor<FakeRecord> Processor { get; }
 
     public static async Task<StreamProcessorHarness> CreateAsync(
         int maxConcurrency = 4,
         long bufferSize = 64,
         StreamPosition? startFrom = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        bool deadLetters = false,
+        string group = "billing",
+        Action<IMessageBusHostBuilder>? configureBus = null)
     {
         var bus = await FakeStreamBus.StartAsync(
             t => t.Stream(
                 "orders",
-                "billing",
+                group,
                 s =>
                 {
                     s.StartFrom = startFrom ?? StreamPosition.Earliest;
                     s.MaxConcurrency = maxConcurrency;
+                    s.DeadLettersOnFailure = deadLetters;
                     s.ConsumerIdentities.Add(typeof(HarnessHandler));
                 }),
-            b => b.AddEventHandler<HarnessHandler>(),
+            b =>
+            {
+                b.AddEventHandler<HarnessHandler>();
+                configureBus?.Invoke(b);
+            },
             configureServices);
 
         return new StreamProcessorHarness(bus, bufferSize);
@@ -305,7 +360,27 @@ internal sealed class StreamProcessorHarness : IAsyncDisposable
     }
 
     public void ReceiveSized(int partition, long offset, int size)
-        => Processor.Receive(partition, offset, new FakeRecord(partition, offset, []), size);
+        => Processor.Receive(partition, offset, new FakeRecord(partition, offset, []), size, timestamp: null);
+
+    /// <summary>
+    /// The problems that the processor reports, under the name 'orders'.
+    /// </summary>
+    public IReadOnlyList<MessageBusHealthFailure> CheckHealth()
+    {
+        var context = new MessageBusHealthContext();
+        Processor.CheckHealth(context, "orders");
+
+        return context.Failures;
+    }
+
+    /// <summary>
+    /// Lets time pass while the stream is polled.
+    /// </summary>
+    public void Advance(TimeSpan time)
+    {
+        Time.Advance(time);
+        Processor.Tick();
+    }
 
     /// <summary>
     /// Waits until the record at the offset before is finished.

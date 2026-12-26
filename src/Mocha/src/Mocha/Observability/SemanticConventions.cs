@@ -131,6 +131,16 @@ internal static class SemanticConventions
     public const string MessagingConsumerGroupName = "messaging.consumer.group.name";
 
     /// <summary>
+    /// OpenTelemetry semantic convention attribute key for the destination name.
+    /// </summary>
+    public const string MessagingDestinationName = "messaging.destination.name";
+
+    /// <summary>
+    /// OpenTelemetry semantic convention attribute key for the partition of the destination.
+    /// </summary>
+    public const string MessagingDestinationPartitionId = "messaging.destination.partition.id";
+
+    /// <summary>
     /// Sets the <see cref="OperationName"/> tag on the activity.
     /// </summary>
     /// <param name="activity">The activity to enrich.</param>

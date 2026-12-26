@@ -40,9 +40,9 @@ public interface IKafkaMessagingTransportDescriptor
 
     /// <summary>
     /// Configures the consumers. The transport owns <c>enable.auto.commit</c>,
-    /// <c>enable.auto.offset.store</c>, <c>auto.offset.reset</c>, <c>group.id</c>,
-    /// <c>partition.assignment.strategy</c> and <c>group.protocol</c>, and startup fails when the delegate
-    /// changes one of them.
+    /// <c>enable.auto.offset.store</c>, <c>auto.offset.reset</c>, <c>enable.partition.eof</c>,
+    /// <c>group.id</c>, <c>partition.assignment.strategy</c> and <c>group.protocol</c>, and startup
+    /// fails when the delegate changes one of them.
     /// </summary>
     /// <param name="configure">A delegate that changes the consumer configuration.</param>
     /// <returns>The descriptor for method chaining.</returns>

@@ -9,9 +9,10 @@ namespace Mocha;
 /// another, the partitions at the same time, and the stored position never past an unfinished record.
 /// </summary>
 /// <remarks>
-/// Every method is called by the one thread that reads the stream. The handlers run on the thread pool.
+/// Every method is called by the one thread that reads the stream, except <see cref="CheckHealth"/> and
+/// <see cref="GetPartitions"/>. The handlers run on the thread pool.
 /// </remarks>
-internal sealed class StreamProcessor<TRecord>
+internal sealed partial class StreamProcessor<TRecord> : IObservedStream
 {
     /// <summary>
     /// The size of the records that are buffered, split evenly between the owned partitions.
@@ -24,12 +25,16 @@ internal sealed class StreamProcessor<TRecord>
     private static readonly TimeSpan s_finalCommitPause = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan s_firstRetryPause = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_longestRetryPause = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_endLookupInterval = TimeSpan.FromSeconds(15);
 
     private readonly StreamEndpoint _endpoint;
     private readonly IStreamSource _source;
-    private readonly Func<TRecord, CancellationToken, ValueTask> _execute;
+    private readonly Func<TRecord, CancellationToken, ValueTask<bool>> _execute;
+    private readonly Func<TRecord, Exception, CancellationToken, Task> _deadLetter;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
+    private readonly StreamBrake _brake = new();
+    private readonly StreamReleases _releases;
     private readonly long _bufferSize;
     // Changed by the reading thread only, and read by others.
     private readonly ConcurrentDictionary<int, StreamAssignment<TRecord>> _assignments = [];
@@ -44,15 +49,39 @@ internal sealed class StreamProcessor<TRecord>
     private Task _commit = Task.CompletedTask;
     private List<(StreamAssignment<TRecord> Assignment, long Offset)>? _committing;
     private long _committedAt;
+    private Task _endLookups = Task.CompletedTask;
+    private long _endsLookedUpAt;
     private long _stoppedAt;
+
+    // Read by the health check. A time of 0 stands for no time.
+    private long _polledAt;
+    private long _uncommittedSince;
+    private volatile Exception? _commitFailure;
     // The part of the buffer that one partition can fill.
     private long _share;
     private bool _isStopping;
 
+    /// <summary>
+    /// Creates the processor and starts its runners.
+    /// </summary>
+    /// <param name="endpoint">The endpoint whose records are run.</param>
+    /// <param name="source">The client of the transport.</param>
+    /// <param name="execute">
+    /// Runs a record, and returns whether a handler has handled it. A record that is passed over or
+    /// discarded returns <c>false</c>.
+    /// </param>
+    /// <param name="deadLetter">
+    /// Writes the dead-letter copy of a record that failed. It starts no write once the token is
+    /// cancelled.
+    /// </param>
+    /// <param name="timeProvider">The clock of all pauses and times.</param>
+    /// <param name="logger">A logger that does not throw.</param>
+    /// <param name="bufferSize">The size of the records that are buffered.</param>
     public StreamProcessor(
         StreamEndpoint endpoint,
         IStreamSource source,
-        Func<TRecord, CancellationToken, ValueTask> execute,
+        Func<TRecord, CancellationToken, ValueTask<bool>> execute,
+        Func<TRecord, Exception, CancellationToken, Task> deadLetter,
         TimeProvider timeProvider,
         ILogger logger,
         long bufferSize = DefaultBufferSize)
@@ -60,10 +89,15 @@ internal sealed class StreamProcessor<TRecord>
         _endpoint = endpoint;
         _source = source;
         _execute = execute;
+        _deadLetter = deadLetter;
         _timeProvider = timeProvider;
         _logger = logger;
         _bufferSize = bufferSize;
         _committedAt = timeProvider.GetTimestamp();
+        _endsLookedUpAt = _committedAt;
+        _polledAt = _committedAt;
+        _releases = new StreamReleases(endpoint, logger, ReleaseBlocked);
+        StreamMetrics.Add(this);
 
         // The runners live as long as the endpoint, so they take nothing from the caller of the start.
         using (ExecutionContext.SuppressFlow())
@@ -108,6 +142,21 @@ internal sealed class StreamProcessor<TRecord>
     /// </summary>
     public StreamAssignment<TRecord>? GetAssignment(int partition)
         => _assignments.GetValueOrDefault(partition);
+
+    StreamEndpoint IObservedStream.Endpoint => _endpoint;
+
+    TimeProvider IObservedStream.TimeProvider => _timeProvider;
+
+    /// <summary>
+    /// The owned partitions and their state.
+    /// </summary>
+    public IEnumerable<(int Partition, StreamPartitionStatus Status)> GetPartitions()
+    {
+        foreach (var (partition, assignment) in _assignments)
+        {
+            yield return (partition, assignment.GetStatus());
+        }
+    }
 
     /// <summary>
     /// Takes ownership of a partition. Its records run once the start offset is known.
@@ -183,7 +232,10 @@ internal sealed class StreamProcessor<TRecord>
     /// <param name="offset">The offset of the record.</param>
     /// <param name="record">The record.</param>
     /// <param name="size">The memory that the record takes, in bytes.</param>
-    public void Receive(int partition, long offset, TRecord record, int size)
+    /// <param name="timestamp">
+    /// The timestamp of the record as Unix milliseconds, or <c>null</c> when it has none.
+    /// </param>
+    public void Receive(int partition, long offset, TRecord record, int size, long? timestamp)
     {
         if (!_assignments.TryGetValue(partition, out var assignment))
         {
@@ -200,7 +252,7 @@ internal sealed class StreamProcessor<TRecord>
         assignment.NextOffset = offset + 1;
         ClearReadFailure(assignment);
 
-        if (assignment.Add(offset, record, size) >= _share && !assignment.IsPaused && !_isStopping)
+        if (assignment.Add(offset, record, size, timestamp) >= _share && !assignment.IsPaused && !_isStopping)
         {
             Pause(assignment);
             Watch(assignment);
@@ -210,7 +262,9 @@ internal sealed class StreamProcessor<TRecord>
     /// <summary>
     /// Handles the end of a partition, up to which the client has delivered every record.
     /// </summary>
-    public void ReportEnd(int partition)
+    /// <param name="partition">The partition.</param>
+    /// <param name="offset">The offset of the end.</param>
+    public void ReportEnd(int partition, long offset)
     {
         if (!_assignments.TryGetValue(partition, out var assignment))
         {
@@ -223,6 +277,7 @@ internal sealed class StreamProcessor<TRecord>
         if (IsReading(assignment))
         {
             ClearReadFailure(assignment);
+            assignment.ReachEnd(offset);
         }
     }
 
@@ -295,6 +350,8 @@ internal sealed class StreamProcessor<TRecord>
     /// </summary>
     public void Tick()
     {
+        Volatile.Write(ref _polledAt, _timeProvider.GetTimestamp());
+
         for (var i = _pending.Count - 1; i >= 0; i--)
         {
             if (!TryProceed(_pending[i]))
@@ -306,6 +363,7 @@ internal sealed class StreamProcessor<TRecord>
         }
 
         CommitWhenDue();
+        LookUpEndsWhenDue();
     }
 
     /// <summary>
@@ -395,6 +453,8 @@ internal sealed class StreamProcessor<TRecord>
 
         CommitFinished(assignments);
         _ready.Writer.TryComplete();
+        _releases.Dispose();
+        StreamMetrics.Remove(this);
     }
 
     private List<StreamAssignment<TRecord>> Remove(IReadOnlyList<int> partitions)
@@ -506,6 +566,7 @@ internal sealed class StreamProcessor<TRecord>
             if (start.Result is not { } offset)
             {
                 assignment.Start = null;
+                assignment.IsStalled = true;
                 return true;
             }
 
@@ -589,9 +650,57 @@ internal sealed class StreamProcessor<TRecord>
         _committedAt = _timeProvider.GetTimestamp();
         _committing = GetUncommitted(_assignments.Values);
 
-        if (_committing is not null)
+        if (_committing is null)
         {
-            _commit = _source.CommitAsync(ToCommits(_committing), CancellationToken.None);
+            // Nothing waits to be stored, also when the partitions of a failed commit are gone.
+            ClearCommitFailure();
+            return;
+        }
+
+        if (Volatile.Read(ref _uncommittedSince) == 0)
+        {
+            Volatile.Write(ref _uncommittedSince, _committedAt);
+        }
+
+        _commit = _source.CommitAsync(ToCommits(_committing), CancellationToken.None);
+    }
+
+    private void ClearCommitFailure()
+    {
+        Volatile.Write(ref _uncommittedSince, 0);
+        _commitFailure = null;
+    }
+
+    private void LookUpEndsWhenDue()
+    {
+        if (_isStopping
+            || !_endLookups.IsCompleted
+            || _timeProvider.GetElapsedTime(_endsLookedUpAt) < s_endLookupInterval)
+        {
+            return;
+        }
+
+        _endsLookedUpAt = _timeProvider.GetTimestamp();
+
+        // Not waited for, also not by a stop. Each partition takes its answer on its own.
+        _endLookups = Task.WhenAll(_assignments.Values.Select(LookUpEndAsync));
+    }
+
+    private async Task LookUpEndAsync(StreamAssignment<TRecord> assignment)
+    {
+        assignment.BeginEndLookup(_timeProvider.GetTimestamp());
+
+        try
+        {
+            var end = await _source
+                .GetEndAsync(assignment.Partition, assignment.Stopping)
+                .ConfigureAwait(false);
+            assignment.CompleteEndLookup(end, _timeProvider.GetTimestamp());
+        }
+        catch (Exception ex)
+        {
+            // The end stays unknown, which the health check reports after a while.
+            _logger.EndUnknown(ex, _endpoint.StreamName, assignment.Partition, _endpoint.Group);
         }
     }
 
@@ -605,6 +714,7 @@ internal sealed class StreamProcessor<TRecord>
         if (_commit.IsCompletedSuccessfully)
         {
             CommitFailures = 0;
+            ClearCommitFailure();
 
             foreach (var (assignment, offset) in _committing)
             {
@@ -614,7 +724,8 @@ internal sealed class StreamProcessor<TRecord>
         else
         {
             CommitFailures++;
-            _logger.CommitFailed(_commit.Exception!.GetBaseException(), _endpoint.StreamName, _endpoint.Group);
+            _commitFailure = _commit.Exception!.GetBaseException();
+            _logger.CommitFailed(_commitFailure, _endpoint.StreamName, _endpoint.Group);
         }
 
         _committing = null;
@@ -797,41 +908,166 @@ internal sealed class StreamProcessor<TRecord>
         {
             while (reader.TryRead(out var assignment))
             {
-                if (!assignment.TryBeginRun(out var offset, out var record, out var cancellationToken))
+                if (!assignment.TryBeginRun(out _, out var record, out var cancellationToken))
                 {
                     continue;
                 }
 
                 try
                 {
-                    await _execute(record, cancellationToken).ConfigureAwait(false);
+                    var handled = await _execute(record, cancellationToken).ConfigureAwait(false);
+
+                    // A handler that returns because it was cancelled has not handled its record.
+                    if (handled && !cancellationToken.IsCancellationRequested && _brake.Reset())
+                    {
+                        _logger.BrakeReleased(_endpoint.StreamName, _endpoint.Group);
+                    }
+
                     assignment.Succeed();
                 }
                 catch (Exception ex)
                 {
-                    if (assignment.Fail(ex, _timeProvider.GetUtcNow()) is { } pause)
-                    {
-                        _ = RetryLaterAsync(assignment, pause);
-                        _logger.PartitionBlocked(
-                            ex,
-                            _endpoint.StreamName,
-                            assignment.Partition,
-                            _endpoint.Group,
-                            offset,
-                            pause);
-                    }
+                    Fail(assignment, ex);
                 }
             }
         }
     }
 
+    private void Fail(StreamAssignment<TRecord> assignment, Exception exception)
+    {
+        // Asked before the assignment is locked, because a predicate of a rule is user code.
+        var isDeadLettered = _endpoint.IsDeadLettered(exception);
+        var engaged = false;
+
+        if (assignment.Fail(
+                exception,
+                _timeProvider.GetTimestamp(),
+                offset => Decide(assignment.Partition, offset, isDeadLettered, out engaged))
+            is not { } failure)
+        {
+            return;
+        }
+
+        if (failure.Action == StreamFailureAction.Block)
+        {
+            _ = RetryLaterAsync(assignment, failure.Pause);
+            _logger.PartitionBlocked(
+                exception,
+                _endpoint.StreamName,
+                assignment.Partition,
+                _endpoint.Group,
+                failure.Offset,
+                failure.Pause.Length);
+            return;
+        }
+
+        if (failure.Action == StreamFailureAction.Release)
+        {
+            LogReleased(assignment.Partition, failure.Copy);
+        }
+        else
+        {
+            _logger.RecordDeadLettered(
+                exception,
+                _endpoint.StreamName,
+                assignment.Partition,
+                _endpoint.Group,
+                failure.Offset);
+        }
+
+        if (engaged)
+        {
+            _logger.BrakeEngaged(StreamBrake.Limit, _endpoint.StreamName, _endpoint.Group);
+        }
+
+        _ = CopyAsync(assignment, failure.Copy);
+    }
+
+    // The one place that decides whether a failed record blocks or is copied to the error topic.
+    private StreamFailureAction Decide(int partition, long offset, bool isDeadLettered, out bool engaged)
+    {
+        engaged = false;
+
+        if (_releases.Contains(partition, offset))
+        {
+            return StreamFailureAction.Release;
+        }
+
+        // A rule of the policy is explicit, so the brake does not apply to it.
+        if (isDeadLettered)
+        {
+            return StreamFailureAction.DeadLetter;
+        }
+
+        return _endpoint.DeadLettersOnFailure && _brake.TryTake(out engaged)
+            ? StreamFailureAction.DeadLetter
+            : StreamFailureAction.Block;
+    }
+
+    // Called when the released records change, on a thread of the configuration.
+    private void ReleaseBlocked()
+    {
+        foreach (var (partition, assignment) in _assignments)
+        {
+            if (assignment.TryRelease(offset => _releases.Contains(partition, offset)) is { } copy)
+            {
+                LogReleased(partition, copy);
+                _ = Task.Run(() => CopyAsync(assignment, copy));
+            }
+        }
+    }
+
+    private void LogReleased(int partition, StreamCopy<TRecord> copy)
+        => _logger.RecordReleased(
+            copy.Failure,
+            _endpoint.StreamName,
+            partition,
+            _endpoint.Group,
+            copy.Offset);
+
+    // Takes none of the concurrency, so that an error topic that answers slowly holds up no other partition.
+    private async Task CopyAsync(StreamAssignment<TRecord> assignment, StreamCopy<TRecord> copy)
+    {
+        try
+        {
+            // The assignment can have ended since the copy was taken.
+            copy.CancellationToken.ThrowIfCancellationRequested();
+
+            // The token ends the wait for a write that is on its way, not the write itself.
+            await _deadLetter(copy.Record, copy.Failure, copy.CancellationToken)
+                .ObserveFailure()
+                .WaitAsync(copy.CancellationToken)
+                .ConfigureAwait(false);
+            StreamMetrics.RecordDeadLettered(_endpoint, assignment.Partition);
+            assignment.Succeed();
+        }
+        catch (Exception ex)
+        {
+            if (assignment.FailCopy(ex) is { } pause)
+            {
+                _ = RetryLaterAsync(assignment, pause);
+                _logger.CopyFailed(
+                    ex,
+                    _endpoint.StreamName,
+                    assignment.Partition,
+                    _endpoint.Group,
+                    copy.Offset,
+                    pause.Length);
+            }
+        }
+    }
+
     // The runner does not wait, so a blocked partition takes none of the concurrency.
-    private async Task RetryLaterAsync(StreamAssignment<TRecord> assignment, TimeSpan pause)
+    private async Task RetryLaterAsync(StreamAssignment<TRecord> assignment, StreamPause pause)
     {
         await Task
-            .Delay(pause, _timeProvider, assignment.Stopping)
+            .Delay(pause.Length, _timeProvider, assignment.Stopping)
             .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        assignment.Retry();
+
+        if (assignment.Retry(pause.Number) is { } copy)
+        {
+            await CopyAsync(assignment, copy).ConfigureAwait(false);
+        }
     }
 }
 
@@ -934,4 +1170,63 @@ internal static partial class StreamProcessorLogs
         int partition,
         string group,
         TimeSpan pause);
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "{Limit} records of '{Stream}' were dead-lettered in a row for the group '{Group}'. A record that "
+        + "fails now blocks its partition, until a record succeeds.")]
+    public static partial void BrakeEngaged(this ILogger logger, int limit, string stream, string group);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "A record of '{Stream}' succeeded for the group '{Group}', so failed records are dead-lettered "
+        + "again.")]
+    public static partial void BrakeReleased(this ILogger logger, string stream, string group);
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "The record of '{Stream}' partition {Partition} at offset {Offset} failed for the group "
+        + "'{Group}'. It is dead-lettered.")]
+    public static partial void RecordDeadLettered(
+        this ILogger logger,
+        Exception exception,
+        string stream,
+        int partition,
+        string group,
+        long offset);
+
+    [LoggerMessage(
+        LogLevel.Warning,
+        "The record of '{Stream}' partition {Partition} at offset {Offset} was released for the group "
+        + "'{Group}'. It is dead-lettered.")]
+    public static partial void RecordReleased(
+        this ILogger logger,
+        Exception exception,
+        string stream,
+        int partition,
+        string group,
+        long offset);
+
+    [LoggerMessage(
+        LogLevel.Error,
+        "The dead-letter copy of '{Stream}' partition {Partition} at offset {Offset} could not be written "
+        + "for the group '{Group}'. It is written again in {Pause}, and the partition is blocked.")]
+    public static partial void CopyFailed(
+        this ILogger logger,
+        Exception exception,
+        string stream,
+        int partition,
+        string group,
+        long offset,
+        TimeSpan pause);
+
+    [LoggerMessage(
+        LogLevel.Debug,
+        "The end of '{Stream}' partition {Partition} could not be found for the group '{Group}'.")]
+    public static partial void EndUnknown(
+        this ILogger logger,
+        Exception exception,
+        string stream,
+        int partition,
+        string group);
 }

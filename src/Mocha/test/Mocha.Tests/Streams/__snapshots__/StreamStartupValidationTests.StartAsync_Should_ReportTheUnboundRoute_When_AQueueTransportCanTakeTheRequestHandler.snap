@@ -1,0 +1,8 @@
+The message bus configuration has 1 unbound inbound route.
+Each route below was registered but never attached to a receive endpoint.
+
+[1] PriceHandler (Mocha.Tests.Streams.StreamStartupValidationTests+PriceHandler)
+    message : urn:message:mocha.tests.streams:stream-startup-validation-tests.price (Mocha.Tests.Streams.StreamStartupValidationTests+Price)
+    kind    : Request
+    where   : MessageType(urn:message:mocha.tests.streams:stream-startup-validation-tests.price)
+    fix     : No configured transport connected this route. Configured transports: 'memory' (Explicit), 'fake' (Implicit). If this consumer should receive over a transport, bind it to a receive endpoint. If it is handled in-process only or superseded, remove it from message bus registration. Available default receive endpoints: 'fake': 'orders/billing'.

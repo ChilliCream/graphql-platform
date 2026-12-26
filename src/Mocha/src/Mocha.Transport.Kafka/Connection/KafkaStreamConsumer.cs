@@ -201,6 +201,13 @@ internal sealed class KafkaStreamConsumer : IStreamSource
             },
             cancellationToken);
 
+    public Task<long> GetEndAsync(int partition, CancellationToken cancellationToken)
+        => _client!.GetEndAsync(
+            new TopicPartition(_topic, partition),
+            _config.IsolationLevel ?? IsolationLevel.ReadCommitted,
+            s_requestTimeout,
+            cancellationToken);
+
     public Task CommitAsync(IReadOnlyList<StreamCommit> commits, CancellationToken cancellationToken)
     {
         var offsets = new TopicPartitionOffset[commits.Count];
@@ -334,13 +341,19 @@ internal sealed class KafkaStreamConsumer : IStreamSource
 
             if (record is { IsPartitionEOF: true })
             {
-                _processor.ReportEnd(record.Partition.Value);
+                _processor.ReportEnd(record.Partition.Value, record.Offset.Value);
             }
             else if (record is not null)
             {
                 hasRead = true;
                 _replacedError = null;
-                _processor.Receive(record.Partition.Value, record.Offset.Value, record, GetSize(record.Message));
+                var timestamp = record.Message.Timestamp;
+                _processor.Receive(
+                    record.Partition.Value,
+                    record.Offset.Value,
+                    record,
+                    GetSize(record.Message),
+                    timestamp.Type == TimestampType.NotAvailable ? null : timestamp.UnixTimestampMs);
             }
         }
         catch (ConsumeException ex) when (ex.Error.Code == ErrorCode.Local_AutoOffsetReset)
@@ -423,7 +436,13 @@ internal sealed class KafkaStreamConsumer : IStreamSource
                 })
             .SetPartitionsRevokedHandler(
                 (_, partitions) => _processor.Revoke(ToPartitionIds(partitions), _aborting.Token))
-            .SetPartitionsLostHandler((_, partitions) => _processor.Lose(ToPartitionIds(partitions)))
+            .SetPartitionsLostHandler(
+                (_, partitions) =>
+                {
+                    // The group has removed this member, which the client can report without an error.
+                    _groupError ??= new Error(ErrorCode.Local_AssignmentLost);
+                    _processor.Lose(ToPartitionIds(partitions));
+                })
             .Build();
 
         try

@@ -97,5 +97,25 @@ internal static class MessageHeaders
         /// The timestamp when the fault occurred.
         /// </summary>
         public static readonly ContextDataKey<string?> Timestamp = new("fault-timestamp");
+
+        /// <summary>
+        /// The stream of the dead-lettered record.
+        /// </summary>
+        internal static ContextDataKey<string> Stream { get; } = new("fault-stream");
+
+        /// <summary>
+        /// The group that dead-lettered the record.
+        /// </summary>
+        internal static ContextDataKey<string> Group { get; } = new("fault-group");
+
+        /// <summary>
+        /// The partition of the dead-lettered record.
+        /// </summary>
+        internal static ContextDataKey<string> Partition { get; } = new("fault-partition");
+
+        /// <summary>
+        /// The offset of the dead-lettered record.
+        /// </summary>
+        internal static ContextDataKey<string> Offset { get; } = new("fault-offset");
     }
 }

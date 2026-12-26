@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Globalization;
 using Mocha.Features;
 using Mocha.Middlewares;
 
@@ -84,6 +85,17 @@ internal sealed class ActivityMessagingDiagnosticListener : MessagingDiagnosticE
                 .SetMessageId(_context.MessageId ?? string.Empty)
                 .SetConversationId(_context.ConversationId ?? string.Empty)
                 .SetOkStatusUnlessError();
+
+            if (_activity is not null
+                && _context.Endpoint is StreamEndpoint stream
+                && _context.Features.Get<StreamRecordFeature>() is { } record)
+            {
+                _activity.SetTag(SemanticConventions.MessagingConsumerGroupName, record.Group);
+                _activity.SetTag(
+                    SemanticConventions.MessagingDestinationPartitionId,
+                    record.Partition.ToString(CultureInfo.InvariantCulture));
+                _activity.SetTag(stream.OffsetTagName, record.Offset);
+            }
 
             _activity?.Dispose();
         }

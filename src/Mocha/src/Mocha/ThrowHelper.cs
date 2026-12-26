@@ -340,6 +340,10 @@ internal static class ThrowHelper
         => new InvalidOperationException(
             Format(MochaResources.ThrowHelper_SagaNotSupportedOnStream, consumerName));
 
+    public static Exception RequestHandlerNeedsQueues(string consumerName)
+        => new InvalidOperationException(
+            Format(MochaResources.ThrowHelper_RequestHandlerNeedsQueues, consumerName));
+
     public static Exception RequestHandlerNotSupportedOnStream(
         string consumerName,
         string stream,
