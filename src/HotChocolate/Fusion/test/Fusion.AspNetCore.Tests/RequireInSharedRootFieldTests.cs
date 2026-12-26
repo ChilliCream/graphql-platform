@@ -362,7 +362,7 @@ public sealed class RequireInSharedRootFieldTests : FusionTestBase
             public int GetPoints([Require("customer.level")] int? level)
                 => level is null ? -1 : (int.Parse(Id[1..]) * 1000) + level.Value;
 
-            public int GetHolderPrice([Require("holder<Customer>.discount")] int? discount)
+            public int? GetHolderPrice([Require("holder<Customer>.discount")] int? discount)
                 => discount is null ? -1 : (int.Parse(Id[1..]) * 100) + discount.Value;
 
             public int GetTaxedPrice([Require("customer.tax")] int? tax)
