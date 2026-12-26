@@ -1,0 +1,48 @@
+using System.Globalization;
+using Confluent.Kafka;
+using Mocha.Transport.Kafka.Properties;
+
+namespace Mocha.Transport.Kafka;
+
+internal static class ThrowHelper
+{
+    public static InvalidOperationException BootstrapServersRequired(string transportName)
+        => new(Format(KafkaResources.ThrowHelper_BootstrapServersRequired, transportName));
+
+    public static ObjectDisposedException DispatcherDisposed()
+        => new(typeof(KafkaDispatcher).FullName);
+
+    public static InvalidOperationException EnvelopeRequired()
+        => new(KafkaResources.ThrowHelper_EnvelopeRequired);
+
+    public static InvalidOperationException InvalidTopicName(string? name)
+        => new(Format(KafkaResources.ThrowHelper_InvalidTopicName, name));
+
+    public static ProduceException<byte[]?, byte[]> RecordNotConfirmed(
+        Error fatalError,
+        string topic,
+        Message<byte[]?, byte[]> message)
+        => new(
+            fatalError,
+            new DeliveryResult<byte[]?, byte[]>
+            {
+                Topic = topic,
+                Message = message,
+                Status = PersistenceStatus.PossiblyPersisted
+            });
+
+    public static string ProducerFailedReason(ErrorCode errorCode)
+        => Format(KafkaResources.ThrowHelper_ProducerFailedReason, errorCode);
+
+    public static InvalidOperationException OwnedSettingChanged(string configureMethod, string setting)
+        => new(Format(KafkaResources.ThrowHelper_OwnedSettingChanged, configureMethod, setting));
+
+    public static NotSupportedException ReceiveNotSupported(string transportName)
+        => new(Format(KafkaResources.ThrowHelper_ReceiveNotSupported, transportName));
+
+    public static InvalidOperationException TopicNameRequired(string? endpointName)
+        => new(Format(KafkaResources.ThrowHelper_TopicNameRequired, endpointName));
+
+    private static string Format(string format, params ReadOnlySpan<object?> arguments)
+        => string.Format(CultureInfo.CurrentCulture, format, arguments);
+}

@@ -186,7 +186,10 @@ public sealed class DefaultMessageBus(
     /// <param name="options">Options controlling the target endpoint, headers, reply/fault addresses, and expiration.</param>
     /// <param name="cancellationToken">A token to cancel the request/response operation.</param>
     /// <returns>The response event received from the consumer that handled the request.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when the received response does not match <typeparamref name="TResponse"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the transport of the destination does not support replies, or when the received response
+    /// does not match <typeparamref name="TResponse"/>.
+    /// </exception>
     public async ValueTask<TResponse> RequestAsync<TResponse>(
         IEventRequest<TResponse> message,
         SendOptions options,
@@ -286,6 +289,9 @@ public sealed class DefaultMessageBus(
             ? runtime.GetDispatchEndpoint(address)
             : runtime.GetSendEndpoint(requestType);
 
+        var replyReceiveEndpoint = endpoint.Transport.ReplyReceiveEndpoint
+            ?? throw ThrowHelper.RequestReplyNotSupported(endpoint.Transport.Name);
+
         var replyEndpoint = options.ReplyEndpoint;
         var faultEndpoint = options.FaultEndpoint;
         var correlationId = Guid.NewGuid().ToString();
@@ -309,7 +315,7 @@ public sealed class DefaultMessageBus(
                 context.Message = message;
                 context.AddHeaders(headers);
                 context.Headers.SetMessageKind(MessageKind.Request);
-                context.ResponseAddress = replyEndpoint ?? endpoint.Transport.ReplyReceiveEndpoint?.Source.Address;
+                context.ResponseAddress = replyEndpoint ?? replyReceiveEndpoint.Source.Address;
                 context.FaultAddress = faultEndpoint;
                 context.ScheduledTime = options.ScheduledTime;
                 context.DeliverBy = options.ExpirationTime;

@@ -242,33 +242,64 @@ public abstract class RoutingStrategy
     {
         foreach (var inboundRoute in context.Router.InboundRoutes)
         {
-            if (inboundRoute.MessageType != route.MessageType)
-            {
-                continue;
-            }
-
-            var outboundRouteKind = inboundRoute.Kind is Send or Request
-                ? OutboundRouteKind.Send
-                : inboundRoute.Kind is Subscribe
-                    ? OutboundRouteKind.Publish
-                    : (OutboundRouteKind?)null;
-
-            if (outboundRouteKind == route.Kind
-                && inboundRoute.Endpoint is { Transport: { } owner })
+            if (Handles(inboundRoute, route) && inboundRoute.Endpoint is { Transport: { } owner })
             {
                 return owner == Transport;
             }
         }
 
-        foreach (var transport in context.Transports)
+        return context.Transports.Length == 0 || SelectTransport(context, route) == Transport;
+    }
+
+    /// <summary>
+    /// Gets whether the transport takes an outbound route that has no destination.
+    /// </summary>
+    internal virtual bool TakesRouteWithoutDestination(
+        IMessagingConfigurationContext context,
+        OutboundRoute route)
+        => true;
+
+    /// <summary>
+    /// Selects the transport of an outbound route that no transport has claimed: the default or first
+    /// transport, unless it does not take the route.
+    /// </summary>
+    internal static MessagingTransport SelectTransport(
+        IMessagingConfigurationContext context,
+        OutboundRoute route)
+    {
+        var selected = context.Transports.FirstOrDefault(static t => t.IsDefaultTransport)
+            ?? context.Transports[0];
+
+        if (route.Destination is not null || selected.Routing.TakesRouteWithoutDestination(context, route))
         {
-            if (transport.IsDefaultTransport)
+            return selected;
+        }
+
+        foreach (var inboundRoute in context.Router.InboundRoutes)
+        {
+            if (Handles(inboundRoute, route) && inboundRoute.Endpoint is { Transport: { } owner })
             {
-                return transport == Transport;
+                return owner;
             }
         }
 
-        return context.Transports.Length == 0 || context.Transports[0] == Transport;
+        return context.Transports.FirstOrDefault(t => t.Routing.TakesRouteWithoutDestination(context, route))
+            ?? selected;
+    }
+
+    /// <summary>
+    /// Gets whether the inbound route handles the messages of the outbound route.
+    /// </summary>
+    internal static bool Handles(InboundRoute inboundRoute, OutboundRoute outboundRoute)
+    {
+        OutboundRouteKind? kind = inboundRoute.Kind switch
+        {
+            Send or Request => OutboundRouteKind.Send,
+            Subscribe => OutboundRouteKind.Publish,
+            _ => null
+        };
+
+        return kind == outboundRoute.Kind && inboundRoute.MessageType == outboundRoute.MessageType;
     }
 
     private void DiscoverEndpointTopology(IMessagingSetupContext context)
