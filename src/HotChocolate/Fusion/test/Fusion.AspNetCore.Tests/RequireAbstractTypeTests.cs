@@ -1,3 +1,4 @@
+using System.Net;
 using System.Reflection;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
@@ -83,6 +84,64 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
             CreateSourceSchema(
                 "b",
                 b => b.AddQueryType<ProviderWithoutPhoto.FailingQuery>(d => d.Name("Query"))),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema("r", b => b.AddQueryType<NullableLabels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_WithholdOnlyPhotoItem_When_PhotoSchemaIsOffline()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>(), isOffline: true),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema("r", b => b.AddQueryType<NullableLabels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_WithholdOnlyPhotoItem_When_PhotoSchemaAnswersInternalServerError()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "b",
+                b => b.AddQueryType<Provider.Query>(),
+                mockHttpResponse: _ => Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.InternalServerError))),
             CreateSourceSchema(
                 "c",
                 b => b
