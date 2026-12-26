@@ -1,0 +1,413 @@
+title: Require_Should_ReportSameError_When_LookupsMissTheirValuesInAnyOrder
+request:
+  document: |
+    {
+      firstOrder {
+        id
+        tax
+        shippingCost
+      }
+    }
+response:
+  body: |
+    {
+      "errors": [
+        {
+          "message": "The discount is not available.",
+          "path": [
+            "firstOrder",
+            "customer",
+            "discount"
+          ]
+        },
+        {
+          "message": "The level is not available.",
+          "path": [
+            "firstOrder",
+            "customer",
+            "level"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "firstOrder",
+            "tax"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Customer @key(fields: "id") {
+        discount: Int
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_fa73d6b1_3($__fusion_3_id: String!) {
+              customerById(id: $__fusion_3_id) {
+                discount
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "c1"
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "The discount is not available.",
+                    "path": [
+                      "customerById",
+                      "discount"
+                    ]
+                  }
+                ],
+                "data": {
+                  "customerById": {
+                    "discount": null
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        firstOrder: Order!
+      }
+
+      type Customer {
+        id: String! @shareable
+      }
+
+      type Order {
+        id: String! @shareable
+        customer: Customer
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_fa73d6b1_1 {
+                  firstOrder {
+                    id
+                    customer {
+                      id
+                    }
+                  }
+                }
+            - document: |
+                query Op_fa73d6b1_6 {
+                  firstOrder {
+                    customer {
+                      id
+                    }
+                  }
+                }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "firstOrder": {
+                    "id": "o1",
+                    "customer": {
+                      "id": "c1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "firstOrder": {
+                    "customer": {
+                      "id": "c1"
+                    }
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: String!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        tax(discount: Int @require(field: "customer.discount")): Int!
+        id: String! @shareable
+      }
+  - name: d
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Customer @key(fields: "id") {
+        level: Int
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_fa73d6b1_5($__fusion_6_id: String!) {
+              customerById(id: $__fusion_6_id) {
+                level
+              }
+            }
+          variables: |
+            {
+              "__fusion_6_id": "c1"
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "The level is not available.",
+                    "path": [
+                      "customerById",
+                      "level"
+                    ]
+                  }
+                ],
+                "data": {
+                  "customerById": {
+                    "level": null
+                  }
+                }
+              }
+  - name: e
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: String!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        shippingCost(level: Int @require(field: "customer.level")): Int!
+        id: String! @shareable
+      }
+operationPlan:
+  id: eb882489ac7aa44c0cafdaa33d0ebfefd77ebfcfe96eb2d284384a04730d28c5
+  operation:
+    - document: |
+        {
+          firstOrder {
+            id
+            id @fusion__requirement
+            tax
+            shippingCost
+            customer @fusion__requirement {
+              discount @fusion__requirement
+              id @fusion__requirement
+              level @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 61c0d946047269e5dc3b65a0573ac00e
+      hash: fa73d6b1d6aa6bf4aafa7dc61b24c4e9
+      shortHash: fa73d6b1
+  searchSpace: 5
+  expandedNodes: 18
+  nodes:
+    - id: 2
+      type: Operation
+      schema: c
+      operation:
+        name: Op_fa73d6b1_2
+        kind: Query
+        document: |
+          query Op_fa73d6b1_2($__fusion_1_id: String!, $__fusion_2_discount: Int) {
+            orderById(id: $__fusion_1_id) {
+              tax(discount: $__fusion_2_discount)
+            }
+          }
+        hash: 82de550865dd8ff857c0a861b7d26187607cca2ef27bd3de8cd030c01826ed1d
+        shortHash: 82de5508
+        xxHash: 8843471315757375552
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { tax }
+      source: $.orderById
+      target: $.firstOrder
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.firstOrder
+          selectionMap: >-
+            id
+        - name: __fusion_2_discount
+          type: Int
+          path: $.firstOrder
+          selectionMap: >-
+            customer.discount
+      dependencies:
+        - id: 3
+        - id: 7
+    - id: 3
+      type: Operation
+      schema: a
+      operation:
+        name: Op_fa73d6b1_3
+        kind: Query
+        document: |
+          query Op_fa73d6b1_3($__fusion_3_id: String!) {
+            customerById(id: $__fusion_3_id) {
+              discount
+            }
+          }
+        hash: 5da5fd2abe07f1776f744ab33e2e8519df52abf42807d1469e74681ccc05697e
+        shortHash: 5da5fd2a
+        xxHash: 14570850084672992995
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      target: $.firstOrder.customer
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.firstOrder.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 7
+    - id: 4
+      type: Operation
+      schema: e
+      operation:
+        name: Op_fa73d6b1_4
+        kind: Query
+        document: |
+          query Op_fa73d6b1_4($__fusion_4_id: String!, $__fusion_5_level: Int) {
+            orderById(id: $__fusion_4_id) {
+              shippingCost(level: $__fusion_5_level)
+            }
+          }
+        hash: 0f388177825de1380755051a0effc42418e6b80905970ee47e5d52b8416bfb4b
+        shortHash: 0f388177
+        xxHash: 14574896946908280655
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { shippingCost }
+      source: $.orderById
+      target: $.firstOrder
+      requirements:
+        - name: __fusion_4_id
+          type: String!
+          path: $.firstOrder
+          selectionMap: >-
+            id
+        - name: __fusion_5_level
+          type: Int
+          path: $.firstOrder
+          selectionMap: >-
+            customer.level
+      dependencies:
+        - id: 5
+        - id: 7
+    - id: 5
+      type: Operation
+      schema: d
+      operation:
+        name: Op_fa73d6b1_5
+        kind: Query
+        document: |
+          query Op_fa73d6b1_5($__fusion_6_id: String!) {
+            customerById(id: $__fusion_6_id) {
+              level
+            }
+          }
+        hash: c6c50dba01bbd4db36ae4cef300b4158d885819f685ba2b53fdc036e330e619b
+        shortHash: c6c50dba
+        xxHash: 13886201688099012561
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { level }
+      source: $.customerById
+      target: $.firstOrder.customer
+      requirements:
+        - name: __fusion_6_id
+          type: String!
+          path: $.firstOrder.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 7
+    - id: 1
+      type: Operation
+      schema: b
+      operation:
+        name: Op_fa73d6b1_1
+        kind: Query
+        document: |
+          query Op_fa73d6b1_1 {
+            firstOrder {
+              id
+              customer {
+                id
+              }
+            }
+          }
+        hash: 4e19d1e77b577c6fc382fd89662e47e956cf3410c9ee1c458e61a98f277cfda7
+        shortHash: 4e19d1e7
+        xxHash: 12740777865342665210
+      resultSelectionSet: >-
+        { firstOrder }
+      batchingGroupId: 7
+    - id: 6
+      type: Operation
+      schema: b
+      operation:
+        name: Op_fa73d6b1_6
+        kind: Query
+        document: |
+          query Op_fa73d6b1_6 {
+            firstOrder {
+              customer {
+                id
+              }
+            }
+          }
+        hash: 998da0097fad30c4502ea7a48d0ae465d330b7101105e1415cbc94d27f780752
+        shortHash: 998da009
+        xxHash: 7260477392069630533
+      resultSelectionSet: >-
+        { firstOrder }
+      batchingGroupId: 7

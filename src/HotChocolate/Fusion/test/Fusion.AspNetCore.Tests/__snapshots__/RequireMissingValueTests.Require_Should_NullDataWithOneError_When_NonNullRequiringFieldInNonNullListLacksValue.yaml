@@ -145,6 +145,30 @@ sourceSchemas:
         ownerLabel(name: String @require(field: "media.owner.name")): String!
         id: String! @shareable
       }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cd94dc03_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+              itemById(id: $__fusion_1_id) {
+                ownerLabel(name: $__fusion_2_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "i1",
+              "__fusion_2_name": "Owner of m1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: Owner of m1"
+                  }
+                }
+              }
 operationPlan:
   id: 68fdfd99c53c2868990ffba2dc90f25b630c116c751333dee4100d5d5d8f6fa1
   operation:

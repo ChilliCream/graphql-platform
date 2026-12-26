@@ -364,6 +364,62 @@ internal sealed class ValueCompletion
         return CompleteErrorResult(target, resultSelectionSet);
     }
 
+    /// <summary>
+    /// Completes a target that misses a value its lookup requires: every field of
+    /// <paramref name="resultSelectionSet"/> without a value reports <paramref name="error"/>.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution needs to be halted.
+    /// </returns>
+    public bool CompleteWithheldTarget(
+        CompositeResultElement target,
+        ResultSelectionSet resultSelectionSet,
+        IError error,
+        CompactPath path)
+    {
+        if (target.IsNullOrInvalidated)
+        {
+            return true;
+        }
+
+        var errorPath = path.ToPath(target.Operation);
+
+        // Every field reports the error before any null propagation runs, since a propagation can
+        // null the target and leave the remaining fields nowhere to land.
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (target.TryGetProperty(responseName, out var fieldResult)
+                && !fieldResult.IsInternal
+                && !fieldResult.IsExcluded
+                && fieldResult.ValueKind is JsonValueKind.Undefined)
+            {
+                ForwardError(error, errorPath.Append(responseName));
+            }
+        }
+
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (target.IsNullOrInvalidated)
+            {
+                return true;
+            }
+
+            if (target.TryGetProperty(responseName, out var fieldResult)
+                && !fieldResult.IsInternal
+                && !fieldResult.IsExcluded
+                && fieldResult.ValueKind is JsonValueKind.Undefined
+                && fieldResult.Selection is { IsNonNull: true }
+                && _errorHandlingMode is ErrorHandlingMode.Propagate
+                && PropagateNullValues(fieldResult))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public bool BuildErrorResult(Path path, IError error)
     {
         var reachablePath = path;
