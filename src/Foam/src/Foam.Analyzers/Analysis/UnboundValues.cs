@@ -138,25 +138,28 @@ internal static partial class UnboundValues
     }
 
     // Without isGuess, a variable without a type counts too, and so does every call that can mean another step, unless
-    // the caller knows the step. With countsSteps, a step as an argument or as a receiver counts as well.
+    // the caller knows the step. With countsSteps, a step as an argument or as a receiver counts as well. With
+    // followsResult, the code whose value a composition discards does not count.
     private static bool DecideType(
         SemanticModel model,
         IEnumerable<SyntaxNode> sources,
         CancellationToken cancellationToken,
         Func<SimpleNameSyntax, SymbolInfo, bool>? isGuess = null,
         bool isStepKnown = false,
-        bool countsSteps = false)
+        bool countsSteps = false,
+        bool followsResult = false)
     {
         var visited = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         var pending = new Stack<SyntaxNode>(sources);
         while (pending.Count != 0)
         {
             var current = pending.Pop();
-            foreach (var node in ReadTypeSources(model, current, cancellationToken))
+            foreach (var node in ReadTypeSources(model, current, cancellationToken, followsResult))
             {
                 if (countsSteps
                     && node is ExpressionSyntax expression
-                    && DependsOnStep(model, expression, current, cancellationToken))
+                    && (expression.HasAnnotation(UncertainStep)
+                        || DependsOnStep(model, expression, current, cancellationToken)))
                 {
                     return true;
                 }
@@ -175,8 +178,18 @@ internal static partial class UnboundValues
                 var variable = info.Symbol;
                 if (name is not IdentifierNameSyntax identifier
                     || !ProjectionNames.IsUnqualifiedName(identifier)
-                    || variable is not (ILocalSymbol or IParameterSymbol or IRangeVariableSymbol)
-                    || !visited.Add(variable))
+                    || variable is not (ILocalSymbol or IParameterSymbol or IRangeVariableSymbol))
+                {
+                    continue;
+                }
+
+                if (followsResult && FindGroupPart(model, variable, identifier, cancellationToken) is { } part)
+                {
+                    pending.Push(part);
+                    continue;
+                }
+
+                if (!visited.Add(variable))
                 {
                     continue;
                 }
@@ -200,7 +213,8 @@ internal static partial class UnboundValues
                             cancellationToken,
                             isGuess,
                             isStepKnown,
-                            countsSteps))
+                            countsSteps,
+                            followsResult))
                     {
                         return true;
                     }
@@ -223,9 +237,13 @@ internal static partial class UnboundValues
     private static IEnumerable<SyntaxNode> ReadTypeSources(
         SemanticModel model,
         SyntaxNode source,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool followsResult)
     {
-        return source.DescendantNodesAndSelf(node => CanDecide(node) && !StatesType(node)).Where(CanDecide);
+        return source.DescendantNodesAndSelf(node => Counts(node) && !StatesType(node)).Where(Counts);
+
+        bool Counts(SyntaxNode node)
+            => CanDecide(node) && (!followsResult || ReachesResult(model, node, source, cancellationToken));
 
         // An expression that states its type has it for any operand.
         static bool StatesType(SyntaxNode node)
@@ -406,15 +424,18 @@ internal static partial class UnboundValues
         => overloads.Length == 1
             ? ReadInferredType(overloads[0], argument) is { } inferred
                 && read(overloads[0]) is { } type
-                && SymbolExtensions.HasTypePart(
-                    inferred,
-                    part =>
-                        part is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method }
-                        && SymbolExtensions.HasTypePart(
-                            type,
-                            other => SymbolEqualityComparer.Default.Equals(other, part)))
+                && SharesTypeParameter(inferred, type)
             : !HasOneType(overloads.Select(read))
                 && !HasOneType(overloads.Select(overload => FindParameter(overload, argument)?.Type));
+
+    private static bool SharesTypeParameter(ITypeSymbol first, ITypeSymbol second)
+        => SymbolExtensions.HasTypePart(
+            first,
+            part =>
+                part is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method }
+                && SymbolExtensions.HasTypePart(
+                    second,
+                    other => SymbolEqualityComparer.Default.Equals(other, part)));
 
     private static bool HasOneType(IEnumerable<ITypeSymbol?> types)
     {

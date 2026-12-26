@@ -12,10 +12,20 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
     public const string HiddenOperationRejection = "hidden operation";
     public const string HiddenStepRejection = "hidden step";
 
-    public ArgumentResult CheckArguments(CallOperationInfo operation, StepContract contract, FlowState state)
+    /// <summary>
+    /// Checks the conditions on the arguments. <paramref name="childType"/> is the type of the child's value once the
+    /// child is analyzed.
+    /// </summary>
+    public ArgumentResult CheckArguments(
+        CallOperationInfo operation,
+        StepContract contract,
+        FlowState state,
+        FlowTypeInfo? childType = null)
     {
         var call = operation.Source ?? operation.Name ?? contract.Name;
-        var site = new CallSite(operation, contract, call, FindConstructedTypes(operation, contract));
+        var constructed = FindConstructedTypes(operation, contract);
+        var site = new CallSite(operation, contract, call, constructed, childType, analysis.Plan.Owner.Contract);
+        var needsChildType = false;
         (CallArgumentInfo Argument, int InputIndex)? childArgument = null;
         List<(FlowValue Value, EquatableArray<string> Facts)>? ensures = null;
         List<AnswerProof>? proofs = null;
@@ -39,6 +49,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                 continue;
             }
 
+            needsChildType |= site.HasOpenType(input);
             var checkedValue = CheckArgument(argument, input, site, state, ref diagnostics);
             if (checkedValue is not null && input.Ensures.Count != 0)
             {
@@ -50,7 +61,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                     input.AnswerProofs.Select(proof => new AnswerProof(checkedValue, proof.Fact, proof.When, call)));
             }
         }
-        return new(childArgument, ensures, proofs, diagnostics);
+        return new(childArgument, ensures, proofs, diagnostics, needsChildType && childArgument is not null);
     }
 
     /// <summary>
@@ -148,10 +159,12 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         FlowState state,
         ref List<DiagnosticInfo>? diagnostics)
     {
-        var (operation, contract, call, constructed) = site;
+        var (operation, contract, call, constructed, childType, _) = site;
         var name = (argument.Value?.Binding ?? argument.Variable)?.Name;
         var variable = PlanAnalysis.ReadValue(argument.Value, argument.Variable, state);
-        var target = constructed?.FindInput(input.Name) ?? input.StaticType;
+        var target =
+            constructed?.FindInput(input.Name)
+            ?? (site.HasOpenType(input) ? childType : input.StaticType);
         var checkedValue =
             variable is not null && target is not null && variable.StaticType?.CanPassTo(target) == true
                 ? variable
@@ -413,7 +426,21 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         CallOperationInfo Operation,
         StepContract Contract,
         string Call,
-        ConstructedCallInfo? Constructed);
+        ConstructedCallInfo? Constructed,
+        FlowTypeInfo? ChildType,
+        StepContract Owner)
+    {
+        /// <summary>
+        /// The input has the type of the child's value, and the call alone does not tell it. A type parameter of the
+        /// owner is a type that the call does tell.
+        /// </summary>
+        public bool HasOpenType(StepInputInfo input)
+            => input.HasUncertainChildType
+            || (input is { IsChild: false, StaticType: { IsTypeParameter: true } type }
+                && Constructed?.FindInput(input.Name) is null
+                && !Owner.Inputs.Any(own => (own.ChildResultType ?? own.StaticType)?.Contains(type) == true)
+                && Contract.Inputs.Any(other => other.ChildResultType?.IsSameType(type) == true));
+    }
 
     private readonly record struct PostconditionSite(LocationInfo Location, FlowState State, FlowResult Result);
 
@@ -427,7 +454,8 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         (CallArgumentInfo Argument, int InputIndex)? ChildArgument,
         List<(FlowValue Value, EquatableArray<string> Facts)>? Ensures,
         List<AnswerProof>? AnswerProofs,
-        List<DiagnosticInfo>? Diagnostics);
+        List<DiagnosticInfo>? Diagnostics,
+        bool NeedsChildType);
 
     public readonly record struct PostconditionResult(
         StepInputInfo[] Inputs,

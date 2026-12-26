@@ -29,11 +29,19 @@ internal sealed record StepInputInfo(
     public bool HasOpenConditions
         => OpenRequires.Count != 0 || OpenEnsures.Count != 0 || AnswerProofs.Any(static proof => proof.IsOpen);
 
+    public bool HasConditions
+        => Requires.Count != 0 || Ensures.Count != 0 || AnswerProofs.Count != 0 || HasOpenConditions;
+
     public bool IsChild => ChildValue is not null;
 
     public bool IsScalar { get; init; }
 
     public FlowTypeInfo? StaticType { get; init; }
+
+    /// <summary>
+    /// The input has the type of the child's value, which only the linked plan can make certain.
+    /// </summary>
+    public bool HasUncertainChildType { get; init; }
 
     public FlowTypeInfo? ChildResultType { get; init; }
 }

@@ -22,7 +22,7 @@ internal static class LocalExtensionInference
         );
 
     public static bool TryConstruct(InspectionContext context, CallInput input, out INamedTypeSymbol constructed)
-        => TryConstruct(context, input, evidence: null, out constructed, out _);
+        => TryConstruct(context, input, evidence: null, out constructed, out _, out _);
 
     // As C# does for a type parameter, take the argument type that every other one converts to. The
     // last such argument wins, which also decides the nullable annotation.
@@ -47,7 +47,7 @@ internal static class LocalExtensionInference
     {
         var record = input.Record;
         if (record.Arity is 0 or > StepIdentityInfo.MaximumArity
-            || !TryConstruct(context, input, evidence, out var constructed, out var missing)
+            || !TryConstruct(context, input, evidence, out var constructed, out var missing, out var fromChild)
             || missing == (1 << record.Arity) - 1 && !constructed.TypeArguments.Any(OpenConditions.IsErrorType))
         {
             return null;
@@ -70,15 +70,20 @@ internal static class LocalExtensionInference
             context.Symbols,
             constructed,
             context.CancellationToken,
-            missing == 0 ? null : type => (GetTypeParameterMask(type, record) & missing) == 0);
+            type => (GetTypeParameterMask(type, record) & missing) == 0,
+            // The other arguments can add a '?' to the type of the child, so its value does not decide the result type.
+            type => (GetTypeParameterMask(type, record) & (missing | fromChild)) == 0);
     }
 
+    // Has a flag in 'missing' for each type argument that is not certain, and in 'fromChild' for each one that only the
+    // value of the child makes certain.
     private static bool TryConstruct(
         InspectionContext context,
         CallInput input,
         InferenceEvidence? evidence,
         out INamedTypeSymbol constructed,
-        out int missing)
+        out int missing,
+        out int fromChild)
     {
         var (call, record, constructor, receiverValue) = input;
         var model = context.SemanticModel;
@@ -86,6 +91,7 @@ internal static class LocalExtensionInference
         var isStableInferenceSource = evidence?.IsStableSource;
         constructed = record;
         missing = 0;
+        fromChild = 0;
         if (record.Arity == 0)
         {
             return true;
@@ -133,6 +139,10 @@ internal static class LocalExtensionInference
                 inference.Infer(
                     child.TypeArguments[0],
                     evidence?.Receiver == ReceiverEvidence.Unstable ? null : receiverValue);
+                if (evidence?.HasCertainValue(((MemberAccessExpressionSyntax)call.Expression).Expression) == true)
+                {
+                    inference.InferChild(child.TypeArguments[0], receiverValue);
+                }
             }
             var arguments = call.ArgumentList.Arguments;
             for (var i = 0; i < arguments.Count; i++)
@@ -154,19 +164,21 @@ internal static class LocalExtensionInference
                 {
                     actual = null;
                 }
-                if (isStableInferenceSource is null
-                    && (actual is null or { TypeKind: TypeKind.Error }))
+                var isUnknown = evidence is null && actual is null or { TypeKind: TypeKind.Error };
+                if ((isUnknown || evidence is not null)
+                    && parameter.Type.IsDefinition(context.Symbols.Step)
+                    && input.ReadChildValue?.Invoke(i) is { } childValue
+                    && evidence?.HasCertainValue(argument.Expression) != false)
                 {
-                    if (parameter.Type.IsDefinition(context.Symbols.Step)
-                        && input.ReadChildValue?.Invoke(i) is { } childValue)
-                    {
-                        inference.InferChild(((INamedTypeSymbol)parameter.Type).TypeArguments[0], childValue);
-                    }
-                    continue;
+                    inference.InferChild(((INamedTypeSymbol)parameter.Type).TypeArguments[0], childValue);
                 }
-                inference.Infer(parameter.Type, actual);
+                if (!isUnknown)
+                {
+                    inference.Infer(parameter.Type, actual);
+                }
             }
             inference.FixCandidates(model.Compilation);
+            fromChild = inference.FixFromChild();
             for (var i = 0; i < types.Length; i++)
             {
                 var flag = 1 << i;
@@ -203,12 +215,19 @@ internal static class LocalExtensionInference
         public Func<int, ITypeSymbol?>? ReadChildValue { get; init; }
     }
 
+    /// <summary>
+    /// Tells which types a condition can count on. <paramref name="HasCertainValue"/> answers for a child step whose value
+    /// was read before.
+    /// </summary>
     internal readonly record struct InferenceEvidence(
         ReceiverEvidence Receiver,
-        Func<ExpressionSyntax, bool> IsStableSource)
+        Func<ExpressionSyntax, bool> IsStableSource,
+        Func<ExpressionSyntax, bool> HasCertainValue)
     {
-        public static InferenceEvidence ForFactory(Func<ExpressionSyntax, bool> isStableSource)
-            => new(ReceiverEvidence.Unstable, isStableSource);
+        public static InferenceEvidence ForFactory(
+            Func<ExpressionSyntax, bool> isStableSource,
+            Func<ExpressionSyntax, bool> hasCertainValue)
+            => new(ReceiverEvidence.Unstable, isStableSource, hasCertainValue);
     }
 
     internal enum ReceiverEvidence
@@ -313,6 +332,23 @@ internal static class LocalExtensionInference
                     types[i] = common;
                 }
             }
+        }
+
+        /// <summary>
+        /// Takes the type argument that no other argument makes certain from the value of the child, and returns its flag.
+        /// </summary>
+        public int FixFromChild()
+        {
+            if (evidence is null
+                || _child is not { } child
+                || types[child.Ordinal] is not null && (Uncertain & (1 << child.Ordinal)) == 0)
+            {
+                return 0;
+            }
+
+            types[child.Ordinal] = child.Value;
+            Uncertain &= ~(1 << child.Ordinal);
+            return 1 << child.Ordinal;
         }
     }
 

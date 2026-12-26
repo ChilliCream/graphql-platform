@@ -124,7 +124,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             var input = contract.Inputs[i];
             if (input.ChildValue is { } childValue)
             {
-                _state.ChildResult = new FlowValue(childValue, valueType: input.ChildResultType);
+                _state.ChildResult = new FlowValue(childValue, valueType: input.ChildResultType)
+                {
+                    HasDeclaredType = true
+                };
             }
             inputs[i] = new FlowValue(input.Type, input.IsChild, input.StaticType);
             state.AddInput(input.Name, inputs[i]);

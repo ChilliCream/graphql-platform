@@ -182,6 +182,8 @@ You can get the same error without a conversion in your code. A method can have 
 
 Foam does not accept a check on such a value. State the type with a cast, as in `let copy = (Project)CreateCopy(...)`, and check `copy`.
 
+In a call to a generic wrapper such as `Guarded<T>([Pre<Writable>] T Value, IStep<T> Child)`, the child decides the type of `Value`, so an uncertain type in the child also makes Foam reject the checked `project`. Write the type argument, as in `Guarded<Project>(project, Ok(CreateCopy(...)))`, or cast in the child, as in `Guarded(project, Ok((Project)CreateCopy(...)))`.
+
 # The denial is turned into a success
 
 `OrElse` lets you handle an expected error from a step. In this example, it turns the `AccessDenied` error from `CanWrite` into a success by returning `Ok()`:

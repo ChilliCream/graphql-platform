@@ -20,6 +20,9 @@ internal partial class ComputedPlanTypes(
     public const string ChildValueRejection = "child value type";
     public const string OkValueRejection = "unsupported Ok value";
 
+    // Follows the address of a wrapper that takes its child with other tuple element names than the child has.
+    public const string ChildSuffix = ".child";
+
     private readonly GeneratedTypeNames _names = GeneratedTypeNames.For(model.Compilation);
     private readonly VariableWrites _writes = new(model, method, cancellationToken);
     private Dictionary<string, List<ProjectionNames.Declaration>>? _declaredNames;
@@ -774,10 +777,18 @@ internal partial class ComputedPlanTypes(
 
         if (known is not null && InferSharedType(wrapper, child, known) is { } shared)
         {
-            // The step that the wrapper receives has this type too.
-            SaveChildType(child, shared);
+            if (shared.DropsNames)
+            {
+                // The child converts and keeps its names. C# would warn in its copy about a name that the type drops.
+                (_types ??= []).Add(new(wrapper.Address + ChildSuffix, shared.Type, null));
+            }
+            else
+            {
+                // The step that the wrapper receives has this type too.
+                SaveChildType(child, shared.Type);
+            }
             return ReturnsChildType(wrapper, out _, out var canReturnNull)
-                ? SaveResult(wrapper, AddNull(shared, canReturnNull))
+                ? SaveResult(wrapper, AddNull(shared.Type, canReturnNull))
                 : (wrapper.ValueType, false);
         }
 
@@ -878,11 +889,17 @@ internal partial class ComputedPlanTypes(
         return (wrapper.ValueType, false);
     }
 
-    // The type of the child when another argument gives the same type parameter a value that may be null, as in
-    // Lead<T>(T Value, IStep<T> Next). C# infers one type from both. Null when the child alone decides.
-    private string? InferSharedType(PlanOperationInfo wrapper, PlanOperationInfo child, string known)
+    // The type of the child when another argument gives the same type parameter a value that may be null, or a tuple with
+    // other element names, as in Lead<T>(T Value, IStep<T> Next). C# infers one type from both. Null when the child alone
+    // decides.
+    private (string Type, bool DropsNames)? InferSharedType(
+        PlanOperationInfo wrapper,
+        PlanOperationInfo child,
+        string known)
     {
-        if (!ConvertsWithoutNullCheck(child)
+        var canAddNull = ConvertsWithoutNullCheck(child);
+        var hasTuple = known.IndexOf('(') >= 0;
+        if (!canAddNull && !hasTuple
             || ReadWrapperTypeArguments(wrapper) is not null
             || wrapper.Site is not { } site
             || FindSite(site) is not InvocationExpressionSyntax call
@@ -898,39 +915,54 @@ internal partial class ComputedPlanTypes(
         var inputs = constructor.Parameters.Where((_, i) => i != wrapper.ChildInputIndex).ToArray();
         var arguments = call.ArgumentList.Arguments.Where(item => !item.Span.Contains(childArgument.Span)).ToArray();
         var signature = new List<string>();
-        var names = new List<string>();
+        var values = new List<string>();
         var types = new List<string>();
+        var variables = new List<string>();
         for (var i = 0; i < arguments.Length; i++)
         {
+            var argument = SymbolExtensions.Unwrap(arguments[i].Expression);
             var input = arguments[i].NameColon is { Name.Identifier.ValueText: var name }
                 ? inputs.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
                 : inputs.ElementAtOrDefault(i);
             if (input is null
-                || !SymbolExtensions.HasOpenType(input.Type, TypeParameterKind.Type))
+                || !SymbolExtensions.HasOpenType(input.Type, TypeParameterKind.Type)
+                || argument.IsKind(SyntaxKind.DefaultLiteralExpression))
             {
                 continue;
             }
-            if (InferArgument(arguments[i].Expression) is not { } type)
+            if (InferArgument(argument) is not { } type)
             {
                 return null;
             }
-            signature.Add($"{_names.Format(input.Type)} value{i}");
-            names.Add($"value{i}");
+            var value = $"__foamValue{i}";
+            signature.Add($"{_names.Format(input.Type)} {value}");
             types.Add(type);
+            // C# drops the names of a tuple literal when an element converts, but not those of a variable.
+            if (argument is TupleExpressionSyntax && ReadSlots(argument) is { } slots)
+            {
+                values.Add(argument.ToString());
+                variables.AddRange(slots.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}"));
+            }
+            else
+            {
+                values.Add(value);
+                variables.Add($"{type} {value}");
+            }
         }
-        if (types.All(static type => type.IndexOf('?') < 0))
+        var addsNull = canAddNull && types.Any(static type => type.IndexOf('?') >= 0);
+        if (!addsNull && (!hasTuple || types.Count == 0))
         {
             return null;
         }
 
         var typeParameters = step!.TypeParameters.Select(static type => CSharpIdentifier.Escape(type.Name));
-        signature.Add($"global::Foam.IStep<{CSharpIdentifier.Escape(parameter.Name)}> child");
-        names.Add("child");
-        types.Add($"global::Foam.IStep<{known}>");
+        signature.Add($"global::Foam.IStep<{CSharpIdentifier.Escape(parameter.Name)}> __foamChild");
+        values.Add("__foamChild");
+        variables.Add($"global::Foam.IStep<{known}> __foamChild");
         var inferred = BindProbe(
             $"<{string.Join(", ", typeParameters)}>({string.Join(", ", signature)})",
-            string.Join(", ", names),
-            types.Zip(names, static (type, name) => $"{type} {name}"));
+            string.Join(", ", values),
+            variables.Distinct());
         if (inferred is null)
         {
             return null;
@@ -939,11 +971,18 @@ internal partial class ComputedPlanTypes(
         var result = inferred
             .TypeArguments[parameter.Ordinal]
             .WithNullableAnnotation(inferred.TypeArgumentNullableAnnotations[parameter.Ordinal]);
+        if (ReadLinkedType(known, call.SpanStart) is not { } childType
+            || !model.Compilation.ClassifyConversion(result, childType).IsIdentity)
+        {
+            return null;
+        }
+
+        var dropsNames = !SymbolEqualityComparer.Default.Equals(result, childType);
         return
-            SymbolEqualityComparer.Default.Equals(result, ReadLinkedType(known, call.SpanStart))
+            (dropsNames || addsNull)
             && ComposedReceiverType.ReadTypeName(model, call.SpanStart, result)?.ToString() is { } shared
             && shared != known
-            ? shared
+            ? (shared, dropsNames)
             : null;
     }
 

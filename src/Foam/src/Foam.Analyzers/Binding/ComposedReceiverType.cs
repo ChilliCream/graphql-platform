@@ -17,13 +17,21 @@ internal sealed class ComposedReceiverType(
     InspectionContext context,
     INamedTypeSymbol step,
     Func<ExpressionSyntax, PlanOperationInfo, ITypeSymbol?> readOperand,
+    Func<ExpressionSyntax, bool> hasCertainValue,
     Func<CallOperationInfo, (ITypeSymbol Input, ITypeSymbol Value)?> readMethodGroup)
 {
     // What replaces a node, given the node with the replacements inside of it.
     private readonly Dictionary<ExpressionSyntax, Func<ExpressionSyntax, ExpressionSyntax>> _replacements = [];
 
-    public ITypeSymbol? Infer(ExpressionSyntax expression, PlanOperationInfo operation)
+    /// <summary>
+    /// Reads the type of the composition. <paramref name="bound"/> is the code that gives it this type.
+    /// </summary>
+    public ITypeSymbol? Infer(
+        ExpressionSyntax expression,
+        PlanOperationInfo operation,
+        out (SemanticModel Model, ExpressionSyntax Code)? bound)
     {
+        bound = null;
         if (!Visit(expression, operation) || _replacements.Count == 0)
         {
             return null;
@@ -34,22 +42,22 @@ internal sealed class ComposedReceiverType(
         var probe = _replacements.TryGetValue(expression, out var replace)
             ? replace(ReplaceInside(expression))
             : ReplaceInside(expression);
-        return IsGuessed(expression.SpanStart, probe)
-            ? null
-            : context
-                .SemanticModel.GetSpeculativeTypeInfo(
-                    expression.SpanStart,
-                    probe,
-                    SpeculativeBindingOption.BindAsExpression)
-                .Type;
-    }
-
-    // Only the linked plan knows the type of the value of a step before this composition.
-    private bool IsGuessed(int position, ExpressionSyntax probe)
-    {
         var statement = SyntaxFactory.ExpressionStatement(probe);
-        return context.SemanticModel.TryGetSpeculativeSemanticModel(position, statement, out var model)
-            && UnboundValues.IsGuessed(model, statement.Expression, context.CancellationToken);
+        if (context.SemanticModel.TryGetSpeculativeSemanticModel(expression.SpanStart, statement, out var model))
+        {
+            // Only the linked plan knows the type of the value of a step before this composition.
+            if (UnboundValues.IsGuessed(model, statement.Expression, context.CancellationToken))
+            {
+                return null;
+            }
+            bound = (model, statement.Expression);
+        }
+        return context
+            .SemanticModel.GetSpeculativeTypeInfo(
+                expression.SpanStart,
+                probe,
+                SpeculativeBindingOption.BindAsExpression)
+            .Type;
     }
 
     private ExpressionSyntax ReplaceInside(ExpressionSyntax expression)
@@ -98,11 +106,13 @@ internal sealed class ComposedReceiverType(
                 || context.Symbols.Func is not { } func
                 || IsClosed(method.Input)
                     && IsClosed(method.Value)
-                    && Replace(call, func.Construct(method.Input, step.Construct(method.Value)));
+                    && Replace(call, func.Construct(method.Input, step.Construct(method.Value)), isCertain: true);
         }
 
         // C# can still bind a call that is no step of this project.
-        return readOperand(call, operation) is not { } value || IsClosed(value) && Replace(call, step.Construct(value));
+        return
+            readOperand(call, operation) is not { } value
+            || IsClosed(value) && Replace(call, step.Construct(value), hasCertainValue(call));
     }
 
     // The plan gives a choice the type of its first branch. The branches can differ in nullable annotations and element
@@ -132,7 +142,13 @@ internal sealed class ComposedReceiverType(
 
         if (typed < 0
             || (okValue is not null
-                ? !Replace(branches[typed], step.Construct(okValue))
+                ? !Replace(
+                    branches[typed],
+                    step.Construct(okValue),
+                    !UnboundValues.IsUncertainResult(
+                        context.SemanticModel,
+                        branches[typed],
+                        context.CancellationToken))
                 : !Visit(root, operation.Children[typed])))
         {
             return false;
@@ -186,14 +202,16 @@ internal sealed class ComposedReceiverType(
             ? branch.Children[branch.Children.Count - 1]
             : branch;
 
-    private bool Replace(ExpressionSyntax expression, ITypeSymbol replacement)
+    private bool Replace(ExpressionSyntax expression, ITypeSymbol replacement, bool isCertain)
     {
         if (ReadTypeName(context.SemanticModel, expression.SpanStart, replacement) is not { } type)
         {
             return false;
         }
 
-        _replacements.Add(expression, _ => SyntaxFactory.DefaultExpression(type));
+        ExpressionSyntax value = SyntaxFactory.DefaultExpression(type);
+        value = isCertain ? value : value.WithAdditionalAnnotations(UnboundValues.UncertainStep);
+        _replacements.Add(expression, _ => value);
         return true;
     }
 

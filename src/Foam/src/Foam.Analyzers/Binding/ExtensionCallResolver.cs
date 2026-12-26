@@ -26,6 +26,8 @@ internal sealed class ExtensionCallResolver(
     private readonly INamedTypeSymbol? _step = context.Symbols.CompilationStep;
     private readonly ImportedStepContracts _imports = ImportedStepContracts.For(context.SemanticModel.Compilation);
     private readonly Dictionary<TextSpan, ITypeSymbol> _receivers = [];
+    // The code whose arguments and operands decide the type of a value, by the authored expression.
+    private readonly Dictionary<TextSpan, (SemanticModel Model, ExpressionSyntax Code)> _bound = [];
     private INamespaceSymbol[]? _scopes;
 
     public (ExtensionBindingInfo? Binding, StepContract? Imported, EquatableArray<StepIdentityInfo> Ambiguous) Resolve(
@@ -123,7 +125,8 @@ internal sealed class ExtensionCallResolver(
                             isStableInferenceSource(member.Expression)
                                 ? LocalExtensionInference.ReceiverEvidence.Stable
                                 : LocalExtensionInference.ReceiverEvidence.Unstable,
-                            isStableInferenceSource),
+                            isStableInferenceSource,
+                            HasCertainValue),
                         constructed);
                 }
             }
@@ -259,6 +262,20 @@ internal sealed class ExtensionCallResolver(
     public ITypeSymbol? ReadStepValue(ExpressionSyntax expression, PlanOperationInfo operation)
         => ReadReceiver(expression, operation) is { } value && HasUsableValue(expression, value) ? value : null;
 
+    /// <summary>
+    /// Reports whether the value of a step, which was read before, keeps its type once the steps of the project have
+    /// their interfaces and factories. A check counts for no other type.
+    /// </summary>
+    public bool HasCertainValue(ExpressionSyntax expression)
+    {
+        // The code of a composition stands for the steps inside of it as well.
+        var sources = _bound.Where(source => expression.Span.Contains(source.Key)).ToArray();
+        return !sources.Any(source =>
+            !sources.Any(outer => outer.Key != source.Key && outer.Key.Contains(source.Key))
+            && UnboundValues.IsUncertainResult(source.Value.Model, source.Value.Code, CancellationToken)
+        );
+    }
+
     private ITypeSymbol? ReadReceiver(ExpressionSyntax expression, PlanOperationInfo operation)
     {
         expression = SymbolExtensions.Unwrap(expression);
@@ -274,6 +291,7 @@ internal sealed class ExtensionCallResolver(
             && !UnboundValues.IsGuessed(Model, expression, CancellationToken)
             && !context.IsGuess(expression))
         {
+            _bound[expression.Span] = (Model, expression);
             return actualValue;
         }
         if (_step is null)
@@ -286,14 +304,23 @@ internal sealed class ExtensionCallResolver(
         }
         if (operation is not CallOperationInfo call)
         {
-            return
-                !context.ReadsOuterGuess(expression)
-                && new ComposedReceiverType(context, _step, ReadReceiver, ReadMethodGroup).Infer(expression, operation)
-                    is { } composed
-                && GetValueType(composed) is { } composedValue
-                && ComposedReceiverType.IsClosed(composedValue)
-                    ? composedValue
-                    : null;
+            if (context.ReadsOuterGuess(expression)
+                || new ComposedReceiverType(context, _step, ReadReceiver, HasCertainValue, ReadMethodGroup).Infer(
+                    expression,
+                    operation,
+                    out var bound)
+                    is not { } composed
+                || GetValueType(composed) is not { } composedValue
+                || !ComposedReceiverType.IsClosed(composedValue))
+            {
+                return null;
+            }
+
+            if (bound is { } code)
+            {
+                _bound[expression.Span] = code;
+            }
+            return composedValue;
         }
         if (call.Constructor is not null)
         {
@@ -337,6 +364,7 @@ internal sealed class ExtensionCallResolver(
         {
             return child;
         }
+        _bound[invocation.Span] = (Model, invocation);
         // A fluent call such as Retry on a step that is not generated yet has an open type argument,
         // which cannot be the value here.
         return

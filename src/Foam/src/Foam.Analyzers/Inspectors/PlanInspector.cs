@@ -1170,6 +1170,14 @@ internal sealed partial class PlanInspector(
                 _extensions.RecordValue(call, value);
             }
         }
+        if (imported is { HasChild: true }
+            && factoryName is not null
+            && arity is null
+            && imported.Inputs.Any(static input => input.HasConditions)
+            && !HasCertainChild(imported))
+        {
+            imported = imported.WithoutChildTypes();
+        }
         // The diagnostic for a member with the name of an operation also names the operation.
         var otherTarget =
             overload is null && ambiguous.Count == 0 && !binding.IsHiddenByMember
@@ -1222,6 +1230,23 @@ internal sealed partial class PlanInspector(
 
             _extensions ??= new(context, _factories, usingResolver, IsStableInferenceSource);
             return _extensions.ReadStepValue(args[index].Expression, child);
+        }
+
+        bool HasCertainChild(StepContract wrapper)
+        {
+            if (receiver is not null)
+            {
+                return _extensions!.HasCertainValue(receiver);
+            }
+
+            for (var i = 0; i < arguments.Count; i++)
+            {
+                if (wrapper.FindInput(arguments[i], i) is { IsChild: true } && ReadChildValue(i) is not null)
+                {
+                    return _extensions!.HasCertainValue(args[i].Expression);
+                }
+            }
+            return true;
         }
     }
 
@@ -1525,10 +1550,16 @@ internal sealed partial class PlanInspector(
 
     private ConstructedCallInfo? ReadConstructedFactory(LocalExtensionInference.CallInput input)
     {
+        // Only a condition needs the certain type of the child.
+        var hasCondition = input.Constructor.Parameters.Any(parameter =>
+            ConstructedCallTypeInspector.HasCondition(parameter, Symbols)
+        );
         var proven = LocalExtensionInference.ReadConditionTypes(
             context,
-            input,
-            LocalExtensionInference.InferenceEvidence.ForFactory(IsStableInferenceSource),
+            hasCondition ? input : input with { ReadChildValue = null },
+            LocalExtensionInference.InferenceEvidence.ForFactory(
+                IsStableInferenceSource,
+                expression => _extensions!.HasCertainValue(expression)),
             selected: null);
         // The emitted step type trusts every argument type the input compilation has, so the result
         // type must too. Otherwise the plan names the step's own type parameter. A fluent call such

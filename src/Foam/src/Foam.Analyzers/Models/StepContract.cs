@@ -171,6 +171,23 @@ internal record StepContract(
     public bool AddsNullToChildResult(int inputIndex)
         => ResultType is { IsTypeParameter: true } && Value == Inputs[inputIndex].ChildValue + "?";
 
+    /// <summary>
+    /// Leaves out the type of each input that follows from the value of the child. A check then counts only when the
+    /// linked plan knows the type.
+    /// </summary>
+    public StepContract WithoutChildTypes()
+        => Inputs.First(static input => input.IsChild).ChildResultType is not { } child
+            ? this
+            : this with
+            {
+                Inputs = new(
+                    Inputs.Select(input =>
+                        input.StaticType is { } type && type.Contains(child)
+                            ? input with { StaticType = null, HasUncertainChildType = type.IsSameType(child) }
+                            : input
+                    ))
+            };
+
     public StepInputInfo? FindInput(CallArgumentInfo argument, int index) => FindInput(argument, index, out _);
 
     public StepInputInfo? FindInput(CallArgumentInfo argument, int index, out int inputIndex)

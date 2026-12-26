@@ -93,7 +93,12 @@ internal sealed class CallAnalysis(
             result.CanSucceed = recursion.Context.CanSucceed(contract.Identity);
         }
         var arguments = conditions.CheckArguments(operation, contract, state);
-        analysis.IncludeDiagnostics(arguments.Diagnostics);
+        var entry = arguments.NeedsChildType ? state.Fork() : state;
+        var diagnosticStart = analysis.Diagnostics.Count;
+        if (!arguments.NeedsChildType)
+        {
+            analysis.IncludeDiagnostics(arguments.Diagnostics);
+        }
         if (arguments.ChildArgument is null && contract.HasChild)
         {
             ReportOmittedChild(operation, contract, call);
@@ -104,7 +109,7 @@ internal sealed class CallAnalysis(
         // argument cannot satisfy a precondition of its own wrapper.
         if (arguments.ChildArgument is { } child)
         {
-            AnalyzeChild(
+            var childType = AnalyzeChild(
                 operation,
                 child.Argument,
                 child.InputIndex,
@@ -115,6 +120,12 @@ internal sealed class CallAnalysis(
                 result,
                 binding.Imported);
             result.Node = result.Node with { ChildInputIndex = child.InputIndex };
+            if (arguments.NeedsChildType)
+            {
+                // The facts are still those at entry.
+                arguments = conditions.CheckArguments(operation, contract, entry, childType);
+                analysis.Diagnostics.InsertRange(diagnosticStart, arguments.Diagnostics ?? []);
+            }
         }
         // A postcondition cannot satisfy another argument's precondition on the same call.
         if (arguments.Ensures is { } ensures)
@@ -278,7 +289,8 @@ internal sealed class CallAnalysis(
                 .Build());
     }
 
-    private void AnalyzeChild(
+    // Returns the type of the child's value if a step declares it. C# can still guess any other type.
+    private FlowTypeInfo? AnalyzeChild(
         CallOperationInfo operation,
         CallArgumentInfo childArgument,
         int inputIndex,
@@ -360,6 +372,7 @@ internal sealed class CallAnalysis(
                     : part.Value.CertainType
             };
         }
+        return part.Value.HasDeclaredType ? part.Value.StaticType : null;
     }
 
     private static string? AddNull(string? type) => type is null || type.EndsWith("?") ? type : type + "?";

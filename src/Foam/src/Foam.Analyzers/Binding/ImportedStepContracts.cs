@@ -156,7 +156,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             && SymbolEqualityComparer.Default.Equals(selected.OriginalDefinition, factory)
             && (
                 arity is not null
-                || !(
+                // C# does not see a child step of the project, so a tuple here has the names of the value alone.
+                || !(isWrapper && info.Symbol is null && selected.TypeArguments.Any(HasTuple))
+                && !(
                     isWrapper
                         ? UnboundValues.IsGuessed(context.SemanticModel, expression, cancellationToken)
                         : UnboundValues.ReadsHelper(context.SemanticModel, expression, cancellationToken))
@@ -168,11 +170,18 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             factory = selected;
         }
         var hasUnnameableChild = false;
+        var hasUntypedValue = false;
         var inferred =
             HasUnboundMethodTypeArguments(factory)
             && expression is InvocationExpressionSyntax call
             && readChildValue is not null
-                ? InferFactory(context, call, factory, readChildValue, out hasUnnameableChild)
+                ? InferFactory(
+                    context,
+                    call,
+                    factory,
+                    readChildValue,
+                    out hasUnnameableChild,
+                    out hasUntypedValue)
                 : null;
         factory = inferred ?? factory;
         var returned = (INamedTypeSymbol)factory.ReturnType;
@@ -186,7 +195,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 OmitTypeArgumentsExample = hasUnnameableChild || contract.OmitTypeArgumentsExample
             };
         }
-        else if (contract is not null && inferred is not null)
+        // A value without a type can still change the names in a tuple, so only the linked plan can write this type.
+        else if (contract is not null && inferred is not null && !hasUntypedValue)
         {
             contract = contract with
             {
@@ -199,6 +209,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 ? inferred.ReturnType.AllInterfaces.FirstOrDefault(i => i.IsDefinition(_symbols.Step))?.TypeArguments[0]
                 : null;
         return (contract, default, value, hasUnrepresentableTypes ? FindInaccessibleError(returned) : null);
+
+        static bool HasTuple(ITypeSymbol type)
+            => SymbolExtensions.HasTypePart(type, static part => part is INamedTypeSymbol { IsTupleType: true });
     }
 
     private IMethodSymbol? InferFactory(
@@ -206,9 +219,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         InvocationExpressionSyntax call,
         IMethodSymbol factory,
         Func<int, ITypeSymbol?> readChildValue,
-        out bool hasUnnameableChild)
+        out bool hasUnnameableChild,
+        out bool hasUntypedValue)
     {
         hasUnnameableChild = false;
+        hasUntypedValue = false;
         var model = context.SemanticModel;
         var arguments = call.ArgumentList.Arguments;
         List<ArgumentSyntax>? substituted = null;
@@ -237,18 +252,28 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 || readChildValue(i) is not { } value)
             {
                 canConstruct = false;
-                if (parameter is not null
-                    && SymbolExtensions.HasOpenType(parameter.Type, TypeParameterKind.Method)
-                    && (
-                        context.IsGuess(argument.Expression)
-                        || UnboundValues.IsGuessed(model, argument.Expression, context.CancellationToken)))
-                {
-                    return null;
-                }
                 // The value of an earlier step has no type yet. It cannot decide a type argument here, but without a
-                // type C# does not bind the call.
+                // type C# does not bind the call. 'default!' leaves the type argument and its '?' to the child.
                 if (parameter is not null
-                    && !SymbolExtensions.HasOpenType(parameter.Type, TypeParameterKind.Method)
+                    && SymbolExtensions.HasOpenType(parameter.Type, TypeParameterKind.Method))
+                {
+                    if (context.IsGuess(argument.Expression)
+                        || UnboundValues.IsGuessed(model, argument.Expression, context.CancellationToken))
+                    {
+                        if (SymbolExtensions.HasTypePart(parameter.Type, IsOpenWithoutChild))
+                        {
+                            return null;
+                        }
+
+                        hasUntypedValue = true;
+                        substituted ??= arguments.ToList();
+                        substituted[i] = argument.WithExpression(
+                            SyntaxFactory.PostfixUnaryExpression(
+                                SyntaxKind.SuppressNullableWarningExpression,
+                                SyntaxFactory.LiteralExpression(SyntaxKind.DefaultLiteralExpression)));
+                    }
+                }
+                else if (parameter is not null
                     && model.GetTypeInfo(argument.Expression).Type is { } unbound
                     && (ValueExpressionInspector.IsUnbound(unbound) || context.IsGuess(argument.Expression))
                     && ReadValueName(parameter.Type) is { } parameterName)
@@ -309,6 +334,16 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             && aliasArguments is not null
             && Array.TrueForAll(aliasArguments, static item => item is not null)
                 ? factory.ConstructedFrom.Construct(aliasArguments.Select(static item => item!).ToArray()) : null;
+
+        // Only the values decide this type argument, so each of them needs its type.
+        bool IsOpenWithoutChild(ITypeSymbol type)
+            => type is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method }
+            && !factory.Parameters.Any(child =>
+                child.Type.IsDefinition(_symbols.Step)
+                && SymbolExtensions.HasTypePart(
+                    child.Type,
+                    part => SymbolEqualityComparer.Default.Equals(part, type))
+            );
     }
 
     public string? VerifyExplicitTypeArguments(

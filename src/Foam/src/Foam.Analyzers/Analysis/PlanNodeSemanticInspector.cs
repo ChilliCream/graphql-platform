@@ -477,7 +477,10 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         }
         var identity = call.Step;
         var isFactory = expression is not ObjectCreationExpressionSyntax;
-        var childType = node.FlowKind == Wrapper ? PlanNodeCallTargetInfo.ChildType : null;
+        var childType =
+            node.FlowKind == Wrapper
+                ? FindSharedChildType(node, computedTypes) ?? PlanNodeCallTargetInfo.ChildType
+                : null;
         var symbol = FindStepSymbol(call);
         if (identity.Arity != 0
             && FindUnavailableCallType(expression, symbol, childType) is { } unavailable)
@@ -711,6 +714,22 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     : argument);
         var authored = model.GetSymbolInfo(call, cancellationToken);
         var bound = model.GetSpeculativeSymbolInfo(call.SpanStart, probe, SpeculativeBindingOption.BindAsExpression);
+        if (bound is { Symbol: null, CandidateSymbols.Length: 1 }
+            && bound.CandidateSymbols[0] is IMethodSymbol rejected
+            && rejected.HasAttribute(_symbols.StepFactoryAttribute)
+            && SymbolEqualityComparer.Default.Equals(rejected.ReturnType.OriginalDefinition, step.OriginalDefinition)
+            && step.Arity == 1
+            && FindChildParameter(constructor.OriginalDefinition) is not null
+            && model
+                .GetSpeculativeTypeInfo(
+                    call.SpanStart,
+                    SyntaxFactory.ParseTypeName(value),
+                    SpeculativeBindingOption.BindAsTypeOrNamespace)
+                .Type is { TypeKind: not TypeKind.Error } childType)
+        {
+            // C# rejects the authored call as well. With the type of the child, the copy repeats that error and adds none.
+            return names.Format(step.OriginalDefinition.Construct(childType));
+        }
         if (bound.Symbol is not IMethodSymbol candidate
             || !candidate.HasAttribute(_symbols.StepFactoryAttribute)
             || candidate.ReturnType is not INamedTypeSymbol returned
@@ -1180,11 +1199,21 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         }
 
         var child = node.FlowChildren[0];
-        var type = computedTypes.LastOrDefault(computed => computed.Address == child.Address).Type ?? child.ValueType;
+        var type =
+            FindSharedChildType(node, computedTypes)
+            ?? computedTypes.LastOrDefault(computed => computed.Address == child.Address).Type
+            ?? child.ValueType;
         return type is not null && _computed!.ReadLinkedType(type, position) is { TypeKind: not TypeKind.Error } linked
             ? linked
             : null;
     }
+
+    private static string? FindSharedChildType(
+        PlanOperationInfo wrapper,
+        EquatableArray<ComputedPlanTypeInfo> computedTypes)
+        => computedTypes
+            .LastOrDefault(computed => computed.Address == wrapper.Address + ComputedPlanTypes.ChildSuffix)
+            .Type;
 
     // 'default' has the type of its parameter, which C# does not know before the factory of the wrapper is generated.
     private ITypeSymbol? FindDefaultType(

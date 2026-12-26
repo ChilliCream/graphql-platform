@@ -11,7 +11,8 @@ internal static class ConstructedCallTypeInspector
         KnownTypeSymbols symbols,
         INamedTypeSymbol type,
         CancellationToken cancellationToken,
-        Func<ITypeSymbol, bool>? hasProvenTypeArguments = null)
+        Func<ITypeSymbol, bool>? hasProvenTypeArguments = null,
+        Func<ITypeSymbol, bool>? hasProvenResult = null)
     {
         if (!type.IsGenericType
             || StepConstructorInspector.FindSourceConstructor(type, cancellationToken) is not { } constructor)
@@ -30,7 +31,7 @@ internal static class ConstructedCallTypeInspector
                 (inputs ??= []).Add((parameter.Name, valueType));
             }
         }
-        var result = ReadConstructedResult(compilation, symbols, type, hasProvenTypeArguments);
+        var result = ReadConstructedResult(compilation, symbols, type, hasProvenResult);
         var hasOpenConditions = HasOpenConditions(type, constructor, symbols);
         return inputs is null && result is null && !hasOpenConditions
             ? null
@@ -52,7 +53,7 @@ internal static class ConstructedCallTypeInspector
         Compilation compilation,
         KnownTypeSymbols symbols,
         INamedTypeSymbol type,
-        Func<ITypeSymbol, bool>? hasProvenTypeArguments)
+        Func<ITypeSymbol, bool>? hasProvenResult)
     {
         if (type.GetMembers("Execute").FirstOrDefault() is not IMethodSymbol method)
         {
@@ -76,7 +77,7 @@ internal static class ConstructedCallTypeInspector
         }
         if (declared.IsDefinition(symbols.Result)
             || SymbolEqualityComparer.IncludeNullability.Equals(declared, result)
-            || hasProvenTypeArguments is not null && !hasProvenTypeArguments(declared))
+            || hasProvenResult is not null && !hasProvenResult(declared))
         {
             return null;
         }

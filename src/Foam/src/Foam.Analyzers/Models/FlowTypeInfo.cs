@@ -150,6 +150,12 @@ internal sealed record FlowTypeInfo(
     private static bool CanConvertReference(FlowTypeInfo source, FlowTypeInfo target)
         => source.IsReferenceType && target.IsReferenceType && source.CanPassTo(target);
 
+    /// <summary>
+    /// The type is the other one, or has it in a type argument.
+    /// </summary>
+    public bool Contains(FlowTypeInfo other)
+        => IsSameType(other) || Arguments.Any(argument => argument.Contains(other));
+
     public bool IsSameType(FlowTypeInfo other)
     {
         if (!HasSameDefinition(other))

@@ -20,8 +20,8 @@ internal sealed class FlowValue(
     public bool HasUnknownFacts { get; init; }
 
     /// <summary>
-    /// The type is the declared result of a non-generic step. Other types can come from an expression that the input
-    /// compilation binds to another method.
+    /// The type is the declared result of a non-generic step or of a child input. Other types can come from an
+    /// expression that the input compilation binds to another method.
     /// </summary>
     public bool HasDeclaredType { get; init; }
 
