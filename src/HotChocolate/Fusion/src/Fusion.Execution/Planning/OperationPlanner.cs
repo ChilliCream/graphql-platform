@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 31, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -4233,8 +4233,9 @@ public sealed partial class OperationPlanner
     /// leaving every non-diverging selection untouched.
     /// </summary>
     /// <remarks>
-    /// The rewrite is response equivalent to the un-expanded operation: each fragment reuses the
-    /// original field node verbatim, so its response name (alias), argument values, and directives
+    /// The rewrite is response equivalent to the un-expanded operation: each fragment receives a
+    /// copy of the field with selection sets of its own, so every concrete type is planned
+    /// separately. The response name (alias), argument values, and directives of the field
     /// (for example <c>@skip</c>/<c>@include</c>) are preserved on every copy, and the runtime
     /// response shape is unchanged. It merely moves the field from the interface level to the
     /// concrete level so a source schema that no longer owns the field on a concrete type (for
@@ -4279,6 +4280,9 @@ public sealed partial class OperationPlanner
                             // concrete selections are planned as one branch instead of two
                             // identical lookups that target the same path.
                             var fragmentIndex = IndexOfPlainInlineFragment(selectionSet, possibleType.Name);
+                            var concreteField = fieldNode.SelectionSet is null
+                                ? fieldNode
+                                : fieldNode.WithSelectionSet(SelectionSetCloner.Clone(fieldNode.SelectionSet));
 
                             if (fragmentIndex == -1)
                             {
@@ -4286,7 +4290,7 @@ public sealed partial class OperationPlanner
                                     null,
                                     new NamedTypeNode(possibleType.Name),
                                     [],
-                                    new SelectionSetNode([fieldNode])));
+                                    new SelectionSetNode([concreteField])));
                             }
                             else if (!((InlineFragmentNode)selectionSet.Selections[fragmentIndex])
                                 .SelectionSet.Selections.Contains(fieldNode, SyntaxComparer.BySyntax))
@@ -4299,7 +4303,7 @@ public sealed partial class OperationPlanner
                                     merged.Add(fragmentIndex, fields);
                                 }
 
-                                fields.Add((i, fieldNode));
+                                fields.Add((i, concreteField));
                             }
                         }
                     }
