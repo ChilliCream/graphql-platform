@@ -138,6 +138,7 @@ public sealed class OperationExecutionNode : ExecutionNode
         else
         {
             variables = context.CreateLookupVariableValueSets(
+                Id,
                 [_target],
                 _forwardedVariables,
                 _requirements,

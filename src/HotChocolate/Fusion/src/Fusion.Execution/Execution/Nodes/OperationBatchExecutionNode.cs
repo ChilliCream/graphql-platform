@@ -457,6 +457,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
         {
             SingleOperationDefinition single
                 => context.CreateLookupVariableValueSets(
+                    operation.Id,
                     [single.Target],
                     single.ForwardedVariables,
                     single.Requirements,
@@ -465,6 +466,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
                     out reusedCount),
             BatchOperationDefinition batch
                 => context.CreateLookupVariableValueSets(
+                    operation.Id,
                     batch.Targets,
                     batch.ForwardedVariables,
                     batch.Requirements,

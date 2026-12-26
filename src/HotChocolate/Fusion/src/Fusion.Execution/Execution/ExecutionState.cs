@@ -331,7 +331,12 @@ internal sealed class ExecutionState
             {
                 var hasFailedDependency = HasFailedDependency(def);
                 MarkNodeAsSkipped(def.Id, hasFailedDependency);
-                _skippedDependents.Add(def);
+
+                if (node is OperationBatchExecutionNode)
+                {
+                    _skippedDependents.Add(def);
+                }
+
                 hasFailed |= hasFailedDependency;
             }
         }

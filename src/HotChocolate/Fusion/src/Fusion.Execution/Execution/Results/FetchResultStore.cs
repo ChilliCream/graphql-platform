@@ -676,6 +676,7 @@ AddErrors_Next:
     /// The variable value sets of the entities that still have to be fetched.
     /// </returns>
     internal ImmutableArray<VariableValues> CreateLookupVariableValueSets(
+        int operationId,
         ReadOnlySpan<SelectionPath> selectionSets,
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
@@ -692,6 +693,7 @@ AddErrors_Next:
             if (candidates is not null)
             {
                 return CreateVariableValueSetsUnsafe(
+                    operationId,
                     selectionSets,
                     requestVariables,
                     requiredData,
@@ -720,7 +722,7 @@ AddErrors_Next:
                 ref withheldPaths);
             var mappedPaths = CollectMappedPathsUnsafe(targets, variableValueSets, resultSelectionSet);
 
-            TrackUnmappedTargetsUnsafe(selectionSets, mappedPaths, withheldPaths, resultSelectionSet);
+            TrackUnmappedTargetsUnsafe(operationId, selectionSets, mappedPaths, withheldPaths, resultSelectionSet);
             return variableValueSets;
         }
     }
@@ -776,7 +778,13 @@ AddErrors_Next:
 
         lock (_lock)
         {
-            foreach (var (selectionSets, mappedPaths, withheldPaths, resultSelectionSet) in _unmappedTargets)
+            // The lookups run in any order, the errors are reported in the order of the plan.
+            if (_unmappedTargets.Count > 1)
+            {
+                _unmappedTargets.Sort(static (a, b) => a.OperationId.CompareTo(b.OperationId));
+            }
+
+            foreach (var (_, selectionSets, mappedPaths, withheldPaths, resultSelectionSet) in _unmappedTargets)
             {
                 var targetCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
 
@@ -798,6 +806,7 @@ AddErrors_Next:
 
     // Null mappedPaths or a null resultSelectionSet tracks nothing.
     private void TrackUnmappedTargetsUnsafe(
+        int operationId,
         ReadOnlySpan<SelectionPath> selectionSets,
         HashSet<CompactPath>? mappedPaths,
         HashSet<CompactPath>? withheldPaths,
@@ -806,7 +815,12 @@ AddErrors_Next:
         if (mappedPaths is not null && resultSelectionSet is not null)
         {
             _unmappedTargets.Add(
-                new UnmappedTargets(selectionSets.ToArray(), mappedPaths, withheldPaths, resultSelectionSet));
+                new UnmappedTargets(
+                    operationId,
+                    selectionSets.ToArray(),
+                    mappedPaths,
+                    withheldPaths,
+                    resultSelectionSet));
         }
     }
 
@@ -872,11 +886,11 @@ AddErrors_Next:
 
         foreach (var variableValues in variableValueSets)
         {
-            mappedPaths.Add(variableValues.Path);
+            mappedPaths.Add(variableValues.Path.Detach());
 
             foreach (var additionalPath in variableValues.AdditionalPaths.AsSpan())
             {
-                mappedPaths.Add(additionalPath);
+                mappedPaths.Add(additionalPath.Detach());
             }
         }
 
@@ -923,7 +937,11 @@ AddErrors_Next:
                 mappedPaths.Add(targetPath);
                 requirementNotAvailable ??= ErrorHelper.RequirementNotAvailable();
 
-                if (!_valueCompletion.CompleteWithheldTarget(target, resultSelectionSet, requirementNotAvailable, targetPath))
+                if (!_valueCompletion.CompleteWithheldTarget(
+                    target,
+                    resultSelectionSet,
+                    requirementNotAvailable,
+                    targetPath))
                 {
                     _result.Data.Invalidate();
                     return false;
@@ -1611,6 +1629,7 @@ AddErrors_Next:
         lock (_lock)
         {
             return CreateVariableValueSetsUnsafe(
+                operationId: 0,
                 selectionSets,
                 requestVariables,
                 requiredData,
@@ -1622,6 +1641,7 @@ AddErrors_Next:
 
     // A non-null resultSelectionSet tracks the targets that get no variable set.
     private ImmutableArray<VariableValues> CreateVariableValueSetsUnsafe(
+        int operationId,
         ReadOnlySpan<SelectionPath> selectionSets,
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
@@ -1658,6 +1678,7 @@ AddErrors_Next:
                 ref withheldPaths);
 
             TrackUnmappedTargetsUnsafe(
+                operationId,
                 selectionSets,
                 CollectMappedPathsUnsafe(allTargets, allValueSets, resultSelectionSet),
                 withheldPaths,
@@ -1718,7 +1739,7 @@ AddErrors_Next:
             }
         }
 
-        TrackUnmappedTargetsUnsafe(selectionSets, mappedPaths, withheldPaths, resultSelectionSet);
+        TrackUnmappedTargetsUnsafe(operationId, selectionSets, mappedPaths, withheldPaths, resultSelectionSet);
         return variableValueSets;
     }
 
@@ -5654,6 +5675,7 @@ AddErrors_Next:
     /// The targets of a lookup that ran without a variable set for each of them.
     /// </summary>
     private readonly record struct UnmappedTargets(
+        int OperationId,
         SelectionPath[] SelectionSets,
         HashSet<CompactPath> MappedPaths,
         HashSet<CompactPath>? WithheldPaths,

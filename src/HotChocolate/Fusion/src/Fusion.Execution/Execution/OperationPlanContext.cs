@@ -977,6 +977,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     /// <see cref="CompleteUnmappedTargets"/>.
     /// </summary>
     internal ImmutableArray<VariableValues> CreateLookupVariableValueSets(
+        int operationId,
         ReadOnlySpan<SelectionPath> selectionSets,
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
@@ -997,6 +998,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         }
 
         return _resultStore.CreateLookupVariableValueSets(
+            operationId,
             selectionSets,
             GetPathThroughVariables(forwardedVariables),
             requirements,

@@ -1127,12 +1127,15 @@ internal static partial class OperationPlanExecutor
                     await executionState.Signal;
                 }
 
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    executionState.CompleteRemainingTargets();
+                }
+
                 if (cancellationToken.IsCancellationRequested)
                 {
                     break;
                 }
-
-                executionState.CompleteRemainingTargets();
             }
 
             await DrainActiveNodesAsync(plan, executionState).ConfigureAwait(false);
