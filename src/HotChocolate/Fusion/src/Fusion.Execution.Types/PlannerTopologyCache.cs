@@ -120,8 +120,8 @@ internal sealed class PlannerTopologyCache
                         .OrderBy(static s => s, StringComparer.Ordinal)
                         .ToImmutableArray();
 
-                // A source schema can only resolve a field it declares as external when one
-                // of its @provides covers the field.
+                // An external field counts only when a @provides of its source schema covers it
+                // or when connector preprocessing promoted it.
                 var candidateSchemas =
                     field.Sources.Members
                         .Where(s => !s.IsExternal
