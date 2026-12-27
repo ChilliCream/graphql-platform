@@ -94,6 +94,26 @@ internal static class HandlerRules
         }
     }
 
+    public static bool ReportsStepFromMapError(
+        InvocationExpressionSyntax call,
+        ExpressionSyntax creation,
+        SemanticModel model,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+        => ReadHandler(call, model, symbols, cancellationToken) is { Map: true } handler
+        && Results(handler.Lambda)
+            .Any(result =>
+                result.Span.Contains(creation.Span)
+                && ResultArms(result, model, cancellationToken)
+                    .Any(value =>
+                        value.Span.Contains(creation.Span)
+                        && value is not ThrowExpressionSyntax
+                        && !IsOriginalError(value, handler.Parameter, model, cancellationToken)
+                        && model.GetTypeInfo(value, cancellationToken).Type is { TypeKind: not TypeKind.Error } type
+                        && IsStep(type, handler.Framework, symbols)
+                    )
+            );
+
     public static bool OwnsExhaustiveness(
         SwitchExpressionSyntax match,
         SemanticModel model,

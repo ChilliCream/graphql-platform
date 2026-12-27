@@ -132,16 +132,24 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             owner,
             symbols,
             context.CancellationToken);
+        var guardedValues = new GuardedValueCheck(context, factories, marker, symbols);
+        Action<Diagnostic> reportProjection = guardedValues.RecordProjection;
         foreach (var node in syntax.DescendantNodes())
         {
             context.CancellationToken.ThrowIfCancellationRequested();
             switch (node)
             {
                 case SelectClauseSyntax select:
-                    CheckProjection(context, select.Expression, "select", symbols, allowResultAdvice: true);
+                    CheckProjection(
+                        context,
+                        select.Expression,
+                        "select",
+                        symbols,
+                        allowResultAdvice: true,
+                        reportProjection);
                     break;
                 case LetClauseSyntax let:
-                    CheckProjection(context, let.Expression, "let", symbols);
+                    CheckProjection(context, let.Expression, "let", symbols, reportProjection: reportProjection);
                     break;
                 case LocalDeclarationStatementSyntax local:
                     foreach (var variable in local.Declaration.Variables)
@@ -152,28 +160,38 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                                     IdentifierNameSyntax
                                     or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax }))
                         {
-                            CheckProjection(context, initializer.Value, "local", symbols);
+                            CheckProjection(
+                                context,
+                                initializer.Value,
+                                "local",
+                                symbols,
+                                reportProjection: reportProjection);
                         }
                     }
                     break;
-                case InvocationExpressionSyntax call when !factories.HasMismatch(call):
-                    CheckInvocation(context, call, marker, symbols);
+                case InvocationExpressionSyntax call:
+                    if (!factories.HasMismatch(call) && guardedValues.GetMethod(call) is { } method)
+                    {
+                        guardedValues.Check(call, method);
+                        CheckInvocation(context, call, method, marker, symbols, reportProjection);
+                    }
+                    break;
+                case ExpressionSyntax expression:
+                    guardedValues.Check(expression);
                     break;
             }
         }
+        guardedValues.ReportProjections();
     }
 
     private static void CheckInvocation(
         SyntaxNodeAnalysisContext context,
         InvocationExpressionSyntax call,
+        IMethodSymbol method,
         INamedTypeSymbol marker,
-        KnownTypeSymbols symbols)
+        KnownTypeSymbols symbols,
+        Action<Diagnostic> reportProjection)
     {
-        if (context.SemanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol is not IMethodSymbol method)
-        {
-            return;
-        }
-
         var name = method.Name;
         if (name == "Select")
         {
@@ -226,7 +244,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         if (CompositionOperationTable.Has(name, CompositionOperationFlags.LeafOutcome)
             && args.Count == 1)
         {
-            CheckProjection(context, args[0].Expression, name, symbols);
+            CheckProjection(context, args[0].Expression, name, symbols, reportProjection: reportProjection);
         }
         if (name == "Map"
             && args.Count == 1
@@ -234,16 +252,21 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         {
             if (lambda.Body is ExpressionSyntax projection)
             {
-                CheckProjection(context, projection, name, symbols, allowResultAdvice: true);
+                CheckProjection(context, projection, name, symbols, allowResultAdvice: true, reportProjection);
             }
             else if (lambda.Body is BlockSyntax block)
             {
-                CheckMapBlock(context, block, symbols);
+                CheckMapBlock(context, block, symbols, reportProjection);
             }
         }
         if (name == "Provide" && args.Count is 2 or 3)
         {
-            CheckProjection(context, SymbolExtensions.ArgumentFor(args, 1, "resource"), name, symbols);
+            CheckProjection(
+                context,
+                SymbolExtensions.ArgumentFor(args, 1, "resource"),
+                name,
+                symbols,
+                reportProjection: reportProjection);
         }
     }
 
@@ -395,7 +418,11 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static void CheckMapBlock(SyntaxNodeAnalysisContext context, BlockSyntax block, KnownTypeSymbols symbols)
+    private static void CheckMapBlock(
+        SyntaxNodeAnalysisContext context,
+        BlockSyntax block,
+        KnownTypeSymbols symbols,
+        Action<Diagnostic> reportProjection)
     {
         foreach (var node in block.DescendantNodes())
         {
@@ -408,14 +435,14 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     if (expression.Parent
                         is not EqualsValueClauseSyntax { Parent.Parent.Parent: LocalDeclarationStatementSyntax })
                     {
-                        CheckProjection(context, expression, "Map", symbols);
+                        CheckProjection(context, expression, "Map", symbols, reportProjection: reportProjection);
                     }
                     break;
                 case ReturnStatementSyntax
                 {
                     Expression: IdentifierNameSyntax or MemberAccessExpressionSyntax
                 } statement:
-                    CheckProjection(context, statement.Expression, "Map", symbols);
+                    CheckProjection(context, statement.Expression, "Map", symbols, reportProjection: reportProjection);
                     break;
             }
         }
@@ -492,7 +519,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         ExpressionSyntax expression,
         string kind,
         KnownTypeSymbols symbols,
-        bool allowResultAdvice = false)
+        bool allowResultAdvice = false,
+        Action<Diagnostic>? reportProjection = null)
     {
         expression = SymbolExtensions.Unwrap(expression);
         while (
@@ -524,7 +552,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 kind,
                 symbols,
                 allowResultAdvice && typeInfo.Type.IsDefinition(symbols.Result));
-            context.ReportDiagnostic(diagnostic.BuildDiagnostic());
+            (reportProjection ?? context.ReportDiagnostic)(diagnostic.BuildDiagnostic());
             return;
         }
 
@@ -532,23 +560,23 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         switch (expression)
         {
             case CastExpressionSyntax cast:
-                CheckProjection(context, cast.Expression, kind, symbols);
+                CheckProjection(context, cast.Expression, kind, symbols, reportProjection: reportProjection);
                 break;
             case BinaryExpressionSyntax conversion when conversion.IsKind(SyntaxKind.AsExpression):
-                CheckProjection(context, conversion.Left, kind, symbols);
+                CheckProjection(context, conversion.Left, kind, symbols, reportProjection: reportProjection);
                 break;
             case BinaryExpressionSyntax coalesce when coalesce.IsKind(SyntaxKind.CoalesceExpression):
-                CheckProjection(context, coalesce.Left, kind, symbols);
-                CheckProjection(context, coalesce.Right, kind, symbols);
+                CheckProjection(context, coalesce.Left, kind, symbols, reportProjection: reportProjection);
+                CheckProjection(context, coalesce.Right, kind, symbols, reportProjection: reportProjection);
                 break;
             case ConditionalExpressionSyntax conditional:
-                CheckProjection(context, conditional.WhenTrue, kind, symbols);
-                CheckProjection(context, conditional.WhenFalse, kind, symbols);
+                CheckProjection(context, conditional.WhenTrue, kind, symbols, reportProjection: reportProjection);
+                CheckProjection(context, conditional.WhenFalse, kind, symbols, reportProjection: reportProjection);
                 break;
             case SwitchExpressionSyntax match:
                 foreach (var arm in match.Arms)
                 {
-                    CheckProjection(context, arm.Expression, kind, symbols);
+                    CheckProjection(context, arm.Expression, kind, symbols, reportProjection: reportProjection);
                 }
                 break;
         }

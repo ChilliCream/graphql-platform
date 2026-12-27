@@ -200,6 +200,60 @@ public sealed partial record PreviewProject(int Id)
 }
 ```
 
+## A value contains a guarded step
+
+Foam cannot check a step's `[Requires]` condition when the step is created inside a value. This includes a collection or tuple, a step factory passed as a method group, and a lambda passed as data. Establish the condition, run the step with `from` or `Then`, and pass on its returned value instead.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Steps;
+
+public sealed record Project(string Name, bool IsWritable);
+public sealed record WriteDenied;
+public sealed class Writable;
+
+[Step]
+public sealed partial record CanWrite([Proves<Writable>] Project Project)
+{
+    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new WriteDenied());
+}
+
+[Step]
+public sealed partial record Rename([Requires<Writable>] Project Project, string Name)
+{
+    private Project Execute() => Project with { Name = Name };
+}
+
+[Step]
+public sealed partial record RenameProject(Project Project, string Name)
+{
+    private IStep<Project[]> Execute()
+        => from project in Ok(Project)
+           let work = new IStep<Project>[] { Rename(project, Name) }
+           from renamed in work[0]
+           select new[] { renamed };
+}
+```
+
+Keep the other declarations. Check the project, call `Rename` with `from` (or `Then` in fluent code), and put the returned project in the array instead of putting the step there:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Steps;
+
+[Step]
+public sealed partial record RenameProject(Project Project, string Name)
+{
+    private IStep<Project[]> Execute()
+        => from project in Ok(Project)
+           where CanWrite(project)
+           from renamed in Rename(project, Name)
+           select new[] { renamed };
+}
+```
+
 ## A composition stores a step in a local
 
 A local initializer such as `var work = ReadTitle(Id);` also creates work without running it. A statement before the composition's return can be rejected first with FOAM211. Return the call as the composition expression, or put it in `Then` if another step must run first.

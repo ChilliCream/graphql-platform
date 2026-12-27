@@ -27,7 +27,7 @@ internal static partial class GuardedStepUse
         TypeSyntax returned,
         KnownTypeSymbols symbols)
     {
-        if (ReadRequirements(step, symbols, context.CancellationToken) is not { } missing)
+        if (StepRequirement.Read(step, symbols, context.CancellationToken) is not { } missing)
         {
             return false;
         }
@@ -180,7 +180,7 @@ internal static partial class GuardedStepUse
             return;
         }
 
-        if (ReadRequirements(step, symbols, context.CancellationToken) is not { } missing)
+        if (StepRequirement.Read(step, symbols, context.CancellationToken) is not { } missing)
         {
             return;
         }
@@ -357,7 +357,7 @@ internal static partial class GuardedStepUse
     private static bool RemoveAssumed(
         OperationAnalysisContext context,
         IOperation value,
-        List<Requirement> missing,
+        List<StepRequirement> missing,
         KnownTypeSymbols symbols)
     {
         var hasAssumption = false;
@@ -488,111 +488,11 @@ internal static partial class GuardedStepUse
         return false;
     }
 
-    private static List<Requirement>? ReadRequirements(
-        INamedTypeSymbol step,
-        KnownTypeSymbols symbols,
-        CancellationToken cancellationToken)
-    {
-        List<Requirement>? requirements = null;
-        Read(step, input: null);
-        foreach (var constructor in step.InstanceConstructors)
-        {
-            if (constructor.Parameters.Any(parameter =>
-                    parameter.HasAttribute(symbols.RequiresAttribute)
-                    || parameter.HasAttribute(symbols.RequiresNameAttribute)
-                ) && IsPositional(constructor, step, symbols, cancellationToken))
-            {
-                foreach (var input in constructor.Parameters)
-                {
-                    Read(input, input.Name);
-                }
-                break;
-            }
-        }
-        return requirements;
-
-        void Read(ISymbol owner, string? input)
-        {
-            foreach (var attribute in owner.GetAttributes())
-            {
-                ITypeSymbol? condition = null;
-                if (attribute.AttributeClass is { } type
-                    && type.IsDefinition(symbols.RequiresAttribute))
-                {
-                    condition = type.TypeArguments[0];
-                }
-                else if (attribute.AttributeClass.IsDefinition(symbols.RequiresNameAttribute)
-                    && attribute.ConstructorArguments.FirstOrDefault().Value is string name)
-                {
-                    for (var i = 0; i < step.Arity; i++)
-                    {
-                        if (step.TypeParameters[i].Name == name)
-                        {
-                            condition = step.TypeArguments[i];
-                            break;
-                        }
-                    }
-                }
-                if (condition is { TypeKind: not TypeKind.Error })
-                {
-                    (requirements ??= []).Add(new(condition, input));
-                }
-            }
-        }
-    }
-
-    private static bool IsPositional(
-        IMethodSymbol constructor,
-        INamedTypeSymbol step,
-        KnownTypeSymbols symbols,
-        CancellationToken cancellationToken)
-    {
-        if (constructor.Parameters[0].DeclaringSyntaxReferences.FirstOrDefault() is { } declaration)
-        {
-            return declaration.GetSyntax(cancellationToken)
-                is ParameterSyntax { Parent.Parent: RecordDeclarationSyntax };
-        }
-
-        // Metadata does not distinguish a positional constructor from an authored one. Match the emitted factory.
-        foreach (var container in step.ContainingNamespace.GetTypeMembers("Steps", 0))
-        {
-            foreach (var member in container.GetMembers(step.Name))
-            {
-                if (member is not IMethodSymbol method
-                    || !CompositionOperations.IsFactory(method, symbols)
-                    || method.ReturnType is not INamedTypeSymbol returned
-                    || !SymbolEqualityComparer.Default.Equals(returned.OriginalDefinition, step.OriginalDefinition)
-                    || method.Parameters.Length != constructor.Parameters.Length)
-                {
-                    continue;
-                }
-                foreach (var candidate in returned.InstanceConstructors)
-                {
-                    if (SymbolEqualityComparer.Default.Equals(
-                            candidate.OriginalDefinition,
-                            constructor.OriginalDefinition)
-                        && candidate
-                            .Parameters.Zip(
-                                method.Parameters,
-                                static (input, factory) =>
-                                    CSharpIdentifier.GetParameterName(input.Name)
-                                        == CSharpIdentifier.Escape(factory.Name)
-                                    && SymbolEqualityComparer.Default.Equals(input.Type, factory.Type))
-                            .All(static match => match))
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
     private static void Report(
         OperationAnalysisContext context,
         INamedTypeSymbol step,
         SyntaxNode site,
-        List<Requirement> missing,
+        List<StepRequirement> missing,
         bool hasAssumption)
     {
         var name = step.Name;
@@ -646,7 +546,7 @@ internal static partial class GuardedStepUse
     private static FoamDiagnosticBuilder CreateDiagnostic(
         INamedTypeSymbol step,
         Location location,
-        List<Requirement> missing)
+        List<StepRequirement> missing)
     {
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.GuardedStepOutsideComposition, location)
@@ -658,10 +558,10 @@ internal static partial class GuardedStepUse
         return diagnostic;
     }
 
-    private static string FormatConditions(IEnumerable<Requirement> requirements)
+    private static string FormatConditions(IEnumerable<StepRequirement> requirements)
         => string.Join(", ", requirements.Select(static item => $"'{item.Condition}'").Distinct());
 
-    private static string FormatRequirements(List<Requirement> requirements)
+    private static string FormatRequirements(List<StepRequirement> requirements)
         => string.Join(
             ", ",
             requirements
@@ -671,6 +571,4 @@ internal static partial class GuardedStepUse
                     var facts = FormatConditions(group);
                     return group.Key is { } input ? $"{facts} on input '{input}'" : $"the scope {facts}";
                 }));
-
-    private readonly record struct Requirement(ITypeSymbol Condition, string? Input);
 }

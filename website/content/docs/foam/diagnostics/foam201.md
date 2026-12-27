@@ -683,6 +683,10 @@ When an argument has no input on your step, Foam reports [FOAM204](./foam204.md#
 
 If the message points to `new` on a step from another assembly, try its generated `Steps` factory. If the step is visible only through an assembly alias, make sure Foam can also resolve the types in its contract, such as its declared errors.
 
+## A hand-written step hides another step
+
+A hand-written step can be read from a field, input, property, or collection element. A constructor or index expression that creates a step inside another expression can hide a condition or an error from the plan. For example, Foam cannot verify the nested call in `new Forwarded(Rename(project, name))` when `Forwarded` is hand-written. Compose `Rename` directly or pass it as the `IStep<T>` child of a Foam wrapper.
+
 ## A composition has no plan
 
 If the message says the called step has no liftable composition plan, fix the underlying diagnostic on that step before changing the caller. If the message names your own `Execute`, check the other diagnostics for that composition. Recursion is supported, but a step that never returns or a wrapper that participates in a cycle can report [FOAM203: Endless recursion](./foam203.md). These missing-plan messages accompany an underlying diagnostic.
