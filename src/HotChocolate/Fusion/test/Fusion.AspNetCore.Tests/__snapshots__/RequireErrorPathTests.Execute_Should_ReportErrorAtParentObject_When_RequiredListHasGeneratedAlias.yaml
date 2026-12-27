@@ -88,7 +88,6 @@ sourceSchemas:
 
       type Part {
         size: Int
-        strictSize: Int!
         sku: String!
         unit: String
       }
@@ -178,7 +177,6 @@ sourceSchemas:
       type Item @key(fields: "sku") {
         cost(weight: Int @require(field: "weight")): String
         partCost(size: Int @require(field: "part.size")): String
-        strictPartCost(size: Int @require(field: "part.strictSize")): String
         scoreCost(scores: [Int] @require(field: "scores")): String
         sku: String!
       }

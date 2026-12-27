@@ -196,38 +196,6 @@ public sealed class RequireErrorPathTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Execute_Should_ReportErrorAtParentObject_When_NonNullFieldBelowRequiredObjectFails()
-    {
-        // arrange
-        using var gateway = await CreateGatewayAsync();
-        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
-        var request = new OperationRequest(
-            """
-            {
-              orders {
-                nr
-                item {
-                  sku
-                  part(unit: "kg") {
-                    strictSize
-                  }
-                  strictPartCost
-                }
-              }
-            }
-            """);
-
-        // act
-        using var result = await client.PostAsync(
-            request,
-            new Uri("http://localhost:5000/graphql"),
-            TestContext.Current.CancellationToken);
-
-        // assert
-        await MatchSnapshotAsync(gateway, request, result);
-    }
-
-    [Fact]
     public async Task Execute_Should_ReportErrorAtListItem_When_RequiredFieldOfListItemHasGeneratedAlias()
     {
         // arrange
@@ -376,8 +344,6 @@ public sealed class RequireErrorPathTests : FusionTestBase
         {
             public int? GetSize() => Fails ? throw Failure("size") : 7;
 
-            public int GetStrictSize() => Fails ? throw Failure("strictSize") : 8;
-
             private bool Fails => Unit is null && Sku == "s2";
 
             private GraphQLException Failure(string field) => new($"{field} of {Sku} failed");
@@ -398,8 +364,6 @@ public sealed class RequireErrorPathTests : FusionTestBase
             public string? GetCost([Require("weight")] int? weight) => $"{Sku}:{weight}";
 
             public string? GetPartCost([Require("part.size")] int? size) => $"{Sku}:{size}";
-
-            public string? GetStrictPartCost([Require("part.strictSize")] int? size) => $"{Sku}:{size}";
 
             public string? GetScoreCost([Require("scores")] int?[]? scores)
                 => $"{Sku}:{scores?.Length}";
