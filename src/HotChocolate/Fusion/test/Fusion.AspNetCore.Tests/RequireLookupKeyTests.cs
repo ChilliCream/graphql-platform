@@ -94,6 +94,74 @@ public sealed class RequireLookupKeyTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Execute_Should_ResolveEachItemWithItsOwnRequirement_When_RequiringSchemaHasTwoLookups()
+    {
+        // arrange
+        var orders = new ListOrders();
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "catalog",
+                b => b.AddQueryType<CatalogByIdAndSlug.Query>(),
+                configureServices: s => s.AddSingleton(orders)));
+
+        // act
+        using var response = await ExecuteAsync(gateway, "{ products { slug name } }");
+
+        // assert
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "products": [
+                  {
+                    "slug": "slug-1",
+                    "name": "name-1:10"
+                  },
+                  {
+                    "slug": "slug-2",
+                    "name": "name-2:20"
+                  },
+                  {
+                    "slug": "slug-3",
+                    "name": "name-3:30"
+                  }
+                ]
+              }
+            }
+            """);
+        Assert.Equal(1, orders.GetCalls("products"));
+    }
+
+    [Fact]
+    public async Task Execute_Should_ResolveRequirementOfTheSameObject_When_RequiringSchemaHasTwoLookups()
+    {
+        // arrange
+        var orders = new ListOrders();
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "catalog",
+                b => b.AddQueryType<CatalogByIdAndSlug.Query>(),
+                configureServices: s => s.AddSingleton(orders)));
+
+        // act
+        using var response = await ExecuteAsync(gateway, "{ featured { slug name } }");
+
+        // assert
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "featured": {
+                  "slug": "slug-1",
+                  "name": "name-1:10"
+                }
+              }
+            }
+            """);
+        Assert.Equal(1, orders.GetCalls("featured"));
+    }
+
+    [Fact]
     public async Task Execute_Should_ResolveEachItemWithItsOwnRequirement_When_KeyIsSelectedAfterRequiringField()
     {
         // arrange
@@ -494,6 +562,26 @@ public sealed class RequireLookupKeyTests : FusionTestBase
 
             public CatalogProduct[] GetProducts([Service] ListOrders orders)
                 => [.. orders.Next($"brand-{id}").Select(item => new CatalogProduct((id * 10) + item))];
+        }
+    }
+
+    public static class CatalogByIdAndSlug
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public CatalogProduct? GetProductById(int id) => new(id);
+
+            [Lookup]
+            [Internal]
+            public CatalogProduct? GetProductBySlug(string slug) => new(int.Parse(slug[5..]));
+
+            public CatalogProduct[] GetProducts([Service] ListOrders orders)
+                => [.. orders.Next("products").Select(id => new CatalogProduct(id))];
+
+            public CatalogProduct GetFeatured([Service] ListOrders orders)
+                => new(orders.Call("featured"));
         }
     }
 
