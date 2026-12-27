@@ -49,46 +49,45 @@ internal sealed class CreateMcpFeatureCollectionCommand : Command
         var name = await console
             .PromptAsync("Name", defaultValue: null, parseResult, Opt<McpFeatureCollectionNameOption>.Instance, cancellationToken);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Creating MCP feature collection '{name.EscapeMarkup()}' for API '{apiId.EscapeMarkup()}'",
-            "Failed to create the MCP feature collection."))
+            "Failed to create the MCP feature collection.");
+
+        var data = await client.CreateMcpFeatureCollectionAsync(
+            apiId,
+            name,
+            cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.CreateMcpFeatureCollectionAsync(
-                apiId,
-                name,
-                cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IUnauthorizedOperation err => err.Message,
-                        IDuplicateNameError => Messages.DuplicateName(name, "MCP Feature Collection"),
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IUnauthorizedOperation err => err.Message,
+                    IDuplicateNameError => Messages.DuplicateName(name, "MCP Feature Collection"),
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                return ExitCodes.Error;
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            if (data.McpFeatureCollection is not IMcpFeatureCollectionDetailPrompt_McpFeatureCollection detail)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Created MCP feature collection '{name.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(McpFeatureCollectionDetailPrompt.From(detail).ToObject()));
-
-            return ExitCodes.Success;
+            return ExitCodes.Error;
         }
+
+        if (data.McpFeatureCollection is not IMcpFeatureCollectionDetailPrompt_McpFeatureCollection detail)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Created MCP feature collection '{name.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(McpFeatureCollectionDetailPrompt.From(detail).ToObject()));
+
+        return ExitCodes.Success;
     }
 }

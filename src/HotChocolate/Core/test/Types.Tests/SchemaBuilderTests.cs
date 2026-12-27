@@ -224,9 +224,11 @@ public sealed class SchemaBuilderTests
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddQueryType(typeof(FooType))
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         schema.ToString().MatchSnapshot();
@@ -276,10 +278,12 @@ public sealed class SchemaBuilderTests
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
-            .AddQueryType(typeof(QueryType))
+            .AddQueryType<QueryType>()
             .AddMutationType(typeof(FooType))
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         schema.ToString().MatchSnapshot();
@@ -291,7 +295,7 @@ public sealed class SchemaBuilderTests
         // arrange
         // act
         var schema = SchemaBuilder.New()
-            .AddQueryType(typeof(QueryType))
+            .AddQueryType<QueryType>()
             .AddMutationType<FooType>()
             .Create();
 
@@ -305,7 +309,7 @@ public sealed class SchemaBuilderTests
         // arrange
         // act
         var schema = SchemaBuilder.New()
-            .AddQueryType(typeof(QueryType))
+            .AddQueryType<QueryType>()
             .AddMutationType<Foo>()
             .Create();
 
@@ -332,10 +336,12 @@ public sealed class SchemaBuilderTests
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
-            .AddQueryType(typeof(QueryType))
+            .AddQueryType<QueryType>()
             .AddSubscriptionType(typeof(FooType))
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         schema.ToString().MatchSnapshot();
@@ -347,7 +353,7 @@ public sealed class SchemaBuilderTests
         // arrange
         // act
         var schema = SchemaBuilder.New()
-            .AddQueryType(typeof(QueryType))
+            .AddQueryType<QueryType>()
             .AddSubscriptionType<FooType>()
             .Create();
 
@@ -361,7 +367,7 @@ public sealed class SchemaBuilderTests
         // arrange
         // act
         var schema = SchemaBuilder.New()
-            .AddQueryType(typeof(QueryType))
+            .AddQueryType<QueryType>()
             .AddSubscriptionType<Foo>()
             .Create();
 
@@ -1326,6 +1332,7 @@ public sealed class SchemaBuilderTests
         var convention = TestConvention.New();
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddConvention(typeof(ITestConvention), convention)
             .AddType<ConventionTestType>()
@@ -1334,6 +1341,7 @@ public sealed class SchemaBuilderTests
                 .Field("foo")
                 .Resolve("bar"))
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var testType = schema.Types.GetType<ConventionTestType>("ConventionTestType");
@@ -1368,6 +1376,7 @@ public sealed class SchemaBuilderTests
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddConvention(typeof(ITestConvention), typeof(TestConvention))
             .AddType<ConventionTestType>()
@@ -1376,6 +1385,7 @@ public sealed class SchemaBuilderTests
                 .Field("foo")
                 .Resolve("bar"))
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var testType = schema.Types.GetType<ConventionTestType>("ConventionTestType");
@@ -1396,9 +1406,7 @@ public sealed class SchemaBuilderTests
         // act
         var schema = SchemaBuilder.New()
             .AddServices(provider)
-            .AddConvention(
-                typeof(ITestConvention),
-                typeof(TestConventionServiceDependency))
+            .AddConvention<ITestConvention, TestConventionServiceDependency>()
             .AddType<ConventionTestType>()
             .AddQueryType(d => d
                 .Name("Query")
@@ -1653,6 +1661,7 @@ public sealed class SchemaBuilderTests
         IDescriptorContext context = null!;
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         SchemaBuilder.New()
             .AddQueryType(
                 d => d
@@ -1662,6 +1671,7 @@ public sealed class SchemaBuilderTests
                     .Extend().OnBeforeCreate((ctx, _) => context = ctx))
             .AddConvention(typeof(IMockConvention), convention)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
         var result = context.GetConventionOrDefault<IMockConvention>(
             () => throw new InvalidOperationException());
 
@@ -1677,6 +1687,7 @@ public sealed class SchemaBuilderTests
         IDescriptorContext context = null!;
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         SchemaBuilder.New()
             .AddQueryType(
                 d => d
@@ -1686,6 +1697,7 @@ public sealed class SchemaBuilderTests
                     .Extend().OnBeforeCreate((ctx, _) => context = ctx))
             .AddConvention(typeof(IMockConvention), _ => convention)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
         var result = context.GetConventionOrDefault<IMockConvention>(
             () => throw new InvalidOperationException());
 
@@ -1700,6 +1712,7 @@ public sealed class SchemaBuilderTests
         IDescriptorContext context = null!;
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         SchemaBuilder.New()
             .AddQueryType(
                 d => d
@@ -1709,6 +1722,7 @@ public sealed class SchemaBuilderTests
                     .Extend().OnBeforeCreate((ctx, _) => context = ctx))
             .AddConvention(typeof(IMockConvention), typeof(MockConvention))
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
         var result = context.GetConventionOrDefault<IMockConvention>(
             () => throw new InvalidOperationException());
 
@@ -1724,6 +1738,7 @@ public sealed class SchemaBuilderTests
         IDescriptorContext context = null!;
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         SchemaBuilder.New()
             .AddQueryType(
                 d => d
@@ -1733,6 +1748,7 @@ public sealed class SchemaBuilderTests
                     .Extend().OnBeforeCreate((ctx, _) => context = ctx))
             .TryAddConvention(typeof(IMockConvention), convention)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
         var result = context.GetConventionOrDefault<IMockConvention>(
             () => throw new InvalidOperationException());
 
@@ -1748,6 +1764,7 @@ public sealed class SchemaBuilderTests
         IDescriptorContext context = null!;
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         SchemaBuilder.New()
             .AddQueryType(
                 d => d
@@ -1757,6 +1774,7 @@ public sealed class SchemaBuilderTests
                     .Extend().OnBeforeCreate((ctx, _) => context = ctx))
             .TryAddConvention(typeof(IMockConvention), _ => convention)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
         var result = context.GetConventionOrDefault<IMockConvention>(
             () => throw new InvalidOperationException());
 
