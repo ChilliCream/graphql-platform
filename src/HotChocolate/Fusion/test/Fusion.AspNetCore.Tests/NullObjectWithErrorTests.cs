@@ -1111,7 +1111,9 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
     [Theory]
     [InlineData("weights", "labels")]
     [InlineData("labels", "weights")]
-    public async Task NullableList_Should_BeNull_When_EveryRequestToOneOfTwoSourceSchemasFails(string first, string second)
+    public async Task NullableList_Should_BeNull_When_EveryRequestToOneOfTwoSourceSchemasFails(
+        string first,
+        string second)
     {
         // arrange
         using var gateway = await CreateOutageGatewayAsync(first, second);
@@ -1250,7 +1252,9 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
     [Theory]
     [InlineData("weights", "labels")]
     [InlineData("labels", "weights")]
-    public async Task Item_Should_BeNull_When_EveryRequestToOneOfTwoSourceSchemasFailsForNonNullList(string first, string second)
+    public async Task Item_Should_BeNull_When_EveryRequestToOneOfTwoSourceSchemasFailsForNonNullList(
+        string first,
+        string second)
     {
         // arrange
         using var gateway = await CreateOutageGatewayAsync(first, second);
@@ -1385,7 +1389,9 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
     [Theory]
     [InlineData("weights", "labels")]
     [InlineData("labels", "weights")]
-    public async Task Holder_Should_KeepOtherFields_When_NullableFieldOfFailingSourceSchemaIsSelected(string first, string second)
+    public async Task Holder_Should_KeepOtherFields_When_NullableFieldOfFailingSourceSchemaIsSelected(
+        string first,
+        string second)
     {
         // arrange
         using var gateway = await CreateOutageGatewayAsync(first, second);
