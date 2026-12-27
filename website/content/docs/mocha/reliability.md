@@ -119,15 +119,8 @@ Publish an `OrderPlacedEvent` and check your RabbitMQ management console. The me
 Use `AddFailureCheck<TResponse>` on the message bus to undo a request handler's changes when it returns a failure instead of throwing. This example treats an `OrderResult` with `Success` set to `false` as a rejection:
 
 ```csharp
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Mocha;
-using Mocha.EntityFrameworkCore;
-using Mocha.Inbox;
-using Mocha.Outbox;
-
-var services = new ServiceCollection();
-services.AddMessageBus()
+builder.Services
+    .AddMessageBus()
     .AddFailureCheck<OrderResult>(static result => !result.Success)
     .AddEntityFramework<AppDbContext>(p =>
     {
@@ -148,7 +141,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 }
 ```
 
-Mocha creates a savepoint just before the handler runs. On rejection, it rolls back to that savepoint, undoing the handler's database changes and outbox messages. It also clears the change tracker on the `DbContext`.
+The [transactional outbox](#guarantee-delivery-with-the-transactional-outbox) stores outgoing messages, and the [transactional inbox](#deduplicate-messages-with-the-transactional-inbox) tracks which requests the handler has processed.
+
+Just before the handler runs, Mocha creates a savepoint, a marker for a partial rollback within the transaction. On rejection, Mocha rolls back to that savepoint, undoing the handler's database changes and outbox messages. It also clears the change tracker on the `DbContext`.
 
 Mocha keeps the inbox record, sends the typed reply, and acknowledges the request. The requester gets the `OrderResult`, not a `RemoteErrorException`. While the inbox holds that record, it skips duplicate deliveries with the same `MessageId` for that handler. Mocha sends no second reply.
 
@@ -156,6 +151,7 @@ You can register several checks. If any check returns `true`, Mocha rolls back t
 
 - Call `UseTransaction()` on the `DbContext` the handler writes to. Without a transaction, the check has no effect. With failure checks and a transaction, the request fails before the handler runs if the provider does not support savepoints or the connection disables them. For example, EF Core disables savepoints on SQL Server connections with Multiple Active Result Sets enabled.
 - Middleware that shares the handler's `DbContext` loses unsaved changes without an error when a rejection clears the change tracker. Save changes before calling `next` so they survive the rollback. After `next`, reload or reattach entities before changing them again.
+- If custom middleware runs the handler several times in one transaction, a rejection does not undo changes saved by earlier attempts. Mocha's built-in retry middleware uses a new transaction for each attempt.
 - Without an outbox, Mocha cannot take back messages the handler has already published.
 - The InMemory, Postgres, and Azure Service Bus transports store messages scheduled with `bus.SchedulePublishAsync` outside the transaction. Even with an outbox, these messages can arrive after the handler rejects the request or throws. To schedule within the transaction, [publish through the `DbContext` outbox with `ScheduledTime`](./scheduling.md#schedule-with-savechanges).
 - Checks apply only to request handlers that return a response, not to events, batches, `IConsumer<T>`, sagas, or requests without a response.
@@ -784,11 +780,11 @@ builder.Services
     .AddRabbitMQ();
 ```
 
-| Call                             | Purpose                                                                                            |
-| -------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `AddEntityFramework<TContext>()` | Registers your DbContext with the bus for persistence features.                                    |
-| `UsePostgresOutbox()`            | Registers the Postgres outbox processor, background worker, and `IMessageOutbox`.                  |
-| `UseTransaction()`               | Wraps each consumer invocation in a database transaction (commit on success, rollback on failure). |
+| Call                             | Purpose                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `AddEntityFramework<TContext>()` | Registers your DbContext with the bus for persistence features.                                                  |
+| `UsePostgresOutbox()`            | Registers the Postgres outbox processor, background worker, and `IMessageOutbox`.                                |
+| `UseTransaction()`               | Wraps each consumer invocation in a database transaction (commits when it completes, rolls back when it throws). |
 
 **4. Publish inside a transaction.**
 
@@ -1129,7 +1125,7 @@ builder.Services
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `AddEntityFramework<TContext>()` | Registers your DbContext with the bus for persistence features.                                                      |
 | `UsePostgresInbox()`             | Registers the Postgres inbox, background cleanup worker, and `IMessageInbox`. Inserts the inbox consumer middleware. |
-| `UseTransaction()`               | Wraps each consumer invocation in a database transaction (commit on success, rollback on failure).                   |
+| `UseTransaction()`               | Wraps each consumer invocation in a database transaction (commits when it completes, rolls back when it throws).     |
 
 **4. Combine outbox and inbox for full exactly-once processing.**
 

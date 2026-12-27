@@ -450,13 +450,8 @@ Your command handlers are responsible for calling `SaveChangesAsync` to persist 
 Use `AddFailureCheck<TResponse>` on the mediator to roll back a command's transaction when the handler returns a failure instead of throwing. In this example, if `Success` is `false`, the transaction rolls back and `SendAsync` returns the `OrderResult` to the caller.
 
 ```csharp
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Mocha.EntityFrameworkCore;
-using Mocha.Mediator;
-
-var services = new ServiceCollection();
-services.AddMediator()
+builder.Services
+    .AddMediator()
     .AddFailureCheck<OrderResult>(static result => !result.Success)
     .UseEntityFrameworkTransactions<AppDbContext>();
 
