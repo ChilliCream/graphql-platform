@@ -295,6 +295,193 @@ public sealed class ApolloSelfRequirementTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Execute_Should_PassOwnerToRequiringSubgraph_When_RequirementPathPassesInterfaceField()
+    {
+        // arrange
+        using var c = CreateSourceSchema(
+            "c",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<InterfaceC.Query>(d => d.Name("Query"))
+                .AddMutationType<InterfaceC.Mutation>(d => d.Name("Mutation"))
+                .AddType<InterfaceC.Photo>()
+                .AddType<InterfaceC.Video>());
+        using var b = CreateSourceSchema(
+            "b",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<InterfaceB.Query>(d => d.Name("Query"))
+                .AddType<InterfaceB.Photo>()
+                .AddType<InterfaceB.Owner>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("b", b), ("c", c)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Execute_Should_PassOwnerToRequiringSubgraph_When_ClientSelectsRequirementPathNextToRequiringField()
+    {
+        // arrange
+        using var c = CreateSourceSchema(
+            "c",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<InterfaceC.Query>(d => d.Name("Query"))
+                .AddMutationType<InterfaceC.Mutation>(d => d.Name("Mutation"))
+                .AddType<InterfaceC.Photo>()
+                .AddType<InterfaceC.Video>());
+        using var b = CreateSourceSchema(
+            "b",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<InterfaceB.Query>(d => d.Name("Query"))
+                .AddType<InterfaceB.Photo>()
+                .AddType<InterfaceB.Owner>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("b", b), ("c", c)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+                media {
+                  owner {
+                    name
+                  }
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Execute_Should_SendMutationOnce_When_RequirementPathPassesInterfaceField()
+    {
+        // arrange
+        using var c = CreateSourceSchema(
+            "c",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<InterfaceC.Query>(d => d.Name("Query"))
+                .AddMutationType<InterfaceC.Mutation>(d => d.Name("Mutation"))
+                .AddType<InterfaceC.Photo>()
+                .AddType<InterfaceC.Video>());
+        using var b = CreateSourceSchema(
+            "b",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<InterfaceB.Query>(d => d.Name("Query"))
+                .AddType<InterfaceB.Photo>()
+                .AddType<InterfaceB.Owner>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("b", b), ("c", c)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            mutation {
+              createItem(id: "i1") {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Execute_Should_PassOwnerToRequiringSubgraph_When_ListComesFromThirdSubgraph()
+    {
+        // arrange
+        using var c = CreateSourceSchema(
+            "c",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<InterfaceC.Query>(d => d.Name("Query"))
+                .AddMutationType<InterfaceC.Mutation>(d => d.Name("Mutation"))
+                .AddType<InterfaceC.Photo>()
+                .AddType<InterfaceC.Video>());
+        using var b = CreateSourceSchema(
+            "b",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<InterfaceB.Query>(d => d.Name("Query"))
+                .AddType<InterfaceB.Photo>()
+                .AddType<InterfaceB.Owner>());
+        using var a = CreateSourceSchema(
+            "a",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<InterfaceA.Query>(d => d.Name("Query")));
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("a", a), ("b", b), ("c", c)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              feed {
+                id
+                ownerLabel
+                title
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
     // requiring computes displayName from the account id it receives as an external key.
     public static class ExternalKeyRequiring
     {
@@ -816,6 +1003,133 @@ public sealed class ApolloSelfRequirementTests : FusionTestBase
             }
 
             private static Comment ResolveById(string id) => new() { Id = id };
+        }
+    }
+
+    // c lists the items i1 (a photo) and i2 (a video), serves Item.media and Video.owner and returns the owner
+    // name it receives in the representation as ownerLabel.
+    public static class InterfaceC
+    {
+        public sealed class Query
+        {
+            public List<Item> GetItems() => [new Item { Id = "i1" }, new Item { Id = "i2" }];
+        }
+
+        public sealed class Mutation
+        {
+            public Item CreateItem(string id) => new() { Id = id };
+        }
+
+        [Key("id")]
+        public sealed class Item
+        {
+            public required string Id { get; init; }
+
+            [GraphQLIgnore]
+            public string? OwnerName { get; init; }
+
+            public IMedia? GetMedia() => Id == "i1" ? new Photo { Id = "m1" } : new Video { Id = "m2" };
+
+            [Requires("media { owner { name } }")]
+            public string GetOwnerLabel() => OwnerName ?? "no owner name received";
+
+            public string GetTitle() => $"Title of {Id}";
+
+            [ReferenceResolver]
+            public static Item ResolveReference(string id, [Map("media.owner.name")] string? ownerName)
+                => new() { Id = id, OwnerName = ownerName };
+
+            [ReferenceResolver]
+            public static Item ResolveReference(string id) => new() { Id = id };
+        }
+
+        [InterfaceType("Media")]
+        public interface IMedia
+        {
+            string Id { get; }
+
+            Owner? Owner { get; }
+        }
+
+        [Key("id")]
+        public sealed class Photo : IMedia
+        {
+            public required string Id { get; init; }
+
+            [External]
+            public Owner? Owner => null;
+
+            [ReferenceResolver]
+            public static Photo ResolveReference(string id) => new() { Id = id };
+        }
+
+        [Key("id")]
+        public sealed class Video : IMedia
+        {
+            public required string Id { get; init; }
+
+            public Owner? Owner => new() { Id = "o2" };
+
+            [ReferenceResolver]
+            public static Video ResolveReference(string id) => new() { Id = id };
+        }
+
+        [Key("id")]
+        public sealed class Owner
+        {
+            public required string Id { get; init; }
+
+            [External]
+            public string? Name => null;
+
+            [ReferenceResolver]
+            public static Owner ResolveReference(string id) => new() { Id = id };
+        }
+    }
+
+    // b serves the owner of the photo m1 and the name of the owners o1 and o2.
+    public static class InterfaceB
+    {
+        public sealed class Query;
+
+        [Key("id")]
+        public sealed class Photo
+        {
+            public required string Id { get; init; }
+
+            public Owner? Owner => new() { Id = "o1" };
+
+            [ReferenceResolver]
+            public static Photo ResolveReference(string id) => new() { Id = id };
+        }
+
+        [Key("id")]
+        public sealed class Owner
+        {
+            public required string Id { get; init; }
+
+            public string? Name => Id == "o1" ? "Ola" : "Ada";
+
+            [ReferenceResolver]
+            public static Owner ResolveReference(string id) => new() { Id = id };
+        }
+    }
+
+    // a lists the items i1 and i2 as feed.
+    public static class InterfaceA
+    {
+        public sealed class Query
+        {
+            public List<Item> GetFeed() => [new Item { Id = "i1" }, new Item { Id = "i2" }];
+        }
+
+        [Key("id")]
+        public sealed class Item
+        {
+            public required string Id { get; init; }
+
+            [ReferenceResolver]
+            public static Item ResolveReference(string id) => new() { Id = id };
         }
     }
 }

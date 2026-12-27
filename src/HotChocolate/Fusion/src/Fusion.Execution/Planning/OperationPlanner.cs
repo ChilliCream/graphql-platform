@@ -4054,14 +4054,15 @@ public sealed partial class OperationPlanner
         List<(int Provider, int Dependent)>? depthUpdates,
         RequirementAliasContext requirementAliases)
     {
-        // A requirement of an Apollo Federation source schema is not expanded per implementing type.
-        // Below a deferred anchor, or in an operation with a deferred fragment below its root, only
-        // a field requirement of an object type that starts in the requiring schema is.
-        var requirements = ((current.DeferAnchorPath is null && !current.HasDeferredFragments)
-                || (!allowRequiringSchemaSteps
-                    && target.Type is FusionObjectTypeDefinition targetType
-                    && ServesAnySelection(requirementSelections, targetType, current.SchemaName)))
-            && _schema.GetSourceSchemaConnectorKind(current.SchemaName) != ConnectorKindNames.ApolloFederation
+        // A requirement is expanded per implementing type, except for an Apollo Federation source schema
+        // and below a deferred anchor or in an operation with a deferred fragment below its root. There
+        // only a field requirement of an object type that starts in the requiring schema is expanded.
+        var requirements = (current.DeferAnchorPath is null
+                && !current.HasDeferredFragments
+                && _schema.GetSourceSchemaConnectorKind(current.SchemaName) != ConnectorKindNames.ApolloFederation)
+            || (!allowRequiringSchemaSteps
+                && target.Type is FusionObjectTypeDefinition targetType
+                && ServesAnySelection(requirementSelections, targetType, current.SchemaName))
             ? ExpandDivergentRequirementFields(requirementSelections, target.Type)
             : requirementSelections;
 
