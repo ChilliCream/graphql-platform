@@ -243,4 +243,76 @@ public sealed class ApolloSelfRequirementPlanningTests : FusionTestBase
         // assert
         MatchSnapshot(plan);
     }
+
+    [Fact]
+    public void Plan_Should_FetchOwnerOfPhotoFromOtherSubgraph_When_RequirementPathPassesInterfaceField()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: c
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.11", import: ["@key", "@external", "@requires"])
+
+            type Query {
+              items: [Item!]!
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              media: Media
+              ownerLabel: String! @requires(fields: "media { owner { name } }")
+            }
+
+            interface Media {
+              id: ID!
+              owner: Owner
+            }
+
+            type Photo implements Media @key(fields: "id") {
+              id: ID!
+              owner: Owner @external
+            }
+
+            type Video implements Media @key(fields: "id") {
+              id: ID!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+              name: String @external
+            }
+            """,
+            """
+            # name: b
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.11", import: ["@key"])
+
+            type Photo @key(fields: "id") {
+              id: ID!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
 }
