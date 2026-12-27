@@ -78,7 +78,12 @@ sourceSchemas:
             query Op_2bff8025_1 {
               abstractTypes {
                 __typename
-                someId: id
+                ... on Discussion {
+                  __typename
+                }
+                ... on Author {
+                  someId: id
+                }
                 id
               }
               b: abstractTypes {
@@ -96,7 +101,6 @@ sourceSchemas:
                   "abstractTypes": [
                     {
                       "__typename": "Discussion",
-                      "someId": "RGlzY3Vzc2lvbjo4NDU0NzcwNDE=",
                       "id": "RGlzY3Vzc2lvbjo4NDU0NzcwNDE="
                     },
                     {
@@ -106,7 +110,6 @@ sourceSchemas:
                     },
                     {
                       "__typename": "Discussion",
-                      "someId": "RGlzY3Vzc2lvbjoyOTQ5OTQ1OTg1",
                       "id": "RGlzY3Vzc2lvbjoyOTQ5OTQ1OTg1"
                     }
                   ],
@@ -256,7 +259,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 4182beac089403096e3b6e2f4363ff499ddad9978698bce03f2c77adc15eacd6
+  id: e280c92fd99b75a2b787d3838fb3fd2ad7e272af73e9f21d1ed7da5d1a54e8a6
   operation:
     - document: |
         {
@@ -296,7 +299,12 @@ operationPlan:
           query Op_2bff8025_1 {
             abstractTypes {
               __typename
-              someId: id
+              ... on Discussion {
+                __typename
+              }
+              ... on Author {
+                someId: id
+              }
               id
             }
             b: abstractTypes {
@@ -306,11 +314,11 @@ operationPlan:
               }
             }
           }
-        hash: 942596d5d1be4f81b1a2c364fd7f6a6c7693a02b67bd1814ed0aa86be727e8f8
-        shortHash: 942596d5
-        xxHash: 13162229995450160163
+        hash: 2af1368884d88b4cdf99431882aedda5784bddd9f017ed601525de8614b17eb3
+        shortHash: 2af13688
+        xxHash: 7112263038187422677
       resultSelectionSet: >-
-        { abstractTypes { __typename someId id } b { __typename ... on Author { id } } }
+        { abstractTypes { __typename id ... on Discussion { __typename } ... on Author { someId } } b { __typename ... on Author { id } } }
     - id: 3
       type: Operation
       schema: B

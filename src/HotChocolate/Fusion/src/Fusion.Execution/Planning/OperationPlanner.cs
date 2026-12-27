@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 43, 0);
+    public static Version Version { get; } = new(2, 45, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1844,10 +1844,14 @@ public sealed partial class OperationPlanner
                 stepSelectionSet,
                 stepType,
                 index,
-                index.GetId(keySelections)) is not FusionInterfaceTypeDefinition interfaceType
-            || DeclaresAllFields(interfaceType, step.SchemaName!, keySelections))
+                index.GetId(keySelections)) is not FusionInterfaceTypeDefinition interfaceType)
         {
             return (keySelections, workItemSelectionSet.Type);
+        }
+
+        if (DeclaresAllFields(interfaceType, step.SchemaName!, keySelections))
+        {
+            return (keySelections, interfaceType);
         }
 
         var objectSelections = new SelectionSetNode(keySelections.Selections);

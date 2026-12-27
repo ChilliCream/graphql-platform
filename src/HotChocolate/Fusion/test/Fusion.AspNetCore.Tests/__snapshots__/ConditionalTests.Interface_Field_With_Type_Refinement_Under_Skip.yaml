@@ -74,6 +74,9 @@ sourceSchemas:
             query Op_2c04e967_1($skip1: Boolean!, $skip2: Boolean!) {
               abstractTypes {
                 __typename
+                ... on Discussion {
+                  __typename
+                }
                 ... @skip(if: $skip1) {
                   __typename
                   ... on Author @skip(if: $skip2) {
@@ -236,7 +239,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 90b593cf3272ded9615d442d0f278d03e2dc5123f8af47e7afe62b3f89f404ca
+  id: a62bc92e327cdd2414881c16215a15d13158232511cbe7725b279da7578bdf74
   operation:
     - document: |
         query($skip1: Boolean!, $skip2: Boolean!) {
@@ -271,6 +274,9 @@ operationPlan:
           query Op_2c04e967_1($skip1: Boolean!, $skip2: Boolean!) {
             abstractTypes {
               __typename
+              ... on Discussion {
+                __typename
+              }
               ... @skip(if: $skip1) {
                 __typename
                 ... on Author @skip(if: $skip2) {
@@ -280,11 +286,11 @@ operationPlan:
               id
             }
           }
-        hash: 8ca4adb1d51b401fc78a6ca16d935ac1156f1742051830d0497ceefda53fdb63
-        shortHash: 8ca4adb1
-        xxHash: 15283592963339187177
+        hash: 95c7703fb273f0768f48b892fd6d2156ba9d9a3ee4b38c30868a739bcfde00b2
+        shortHash: 95c7703f
+        xxHash: 364989220142532203
       resultSelectionSet: >-
-        { abstractTypes { __typename id ... { __typename ... on Author { __typename } } } }
+        { abstractTypes { __typename id ... on Discussion { __typename } ... { __typename ... on Author { __typename } } } }
       forwardedVariables:
         - skip1
         - skip2
