@@ -1,0 +1,318 @@
+title: Require_Should_ReportMissingValue_When_ValueOfOnlyOrderFailedOrIsNotReturned
+request:
+  document: |
+    {
+      orders(ids: ["o1"]) {
+        id
+        seal
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "id": "o1",
+            "seal": null
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "The badge could not be loaded.",
+          "path": [
+            "orders",
+            0,
+            "customer",
+            "badge"
+          ]
+        },
+        {
+          "message": "A value that this field requires is not available.",
+          "path": [
+            "orders",
+            0,
+            "seal"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: String!): Order @lookup @internal
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Customer @key(fields: "id") {
+        badge(bossId: String @require(field: "boss<Customer>.id")): String @shareable
+        id: String!
+        discount: Int
+      }
+
+      type Order @key(fields: "id") {
+        price(discount: Int @require(field: "customer.discount")): Int
+        holderPrice(discount: Int @require(field: "holder<Customer>.discount")): Int
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_7fb74284_3($__fusion_2_id: String!, $__fusion_3_bossId: String) {
+              customerById(id: $__fusion_2_id) {
+                badge(bossId: $__fusion_3_bossId)
+              }
+            }
+          variables: |
+            {
+              "__fusion_2_id": "c1",
+              "__fusion_3_bossId": "c1"
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "The badge could not be loaded.",
+                    "path": [
+                      "customerById",
+                      "badge"
+                    ]
+                  }
+                ],
+                "data": {
+                  "customerById": {
+                    "badge": null
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders(ids: [String!]): [Order!]!
+        orderById(id: String!): Order @lookup @internal
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Company implements Person {
+        id: String!
+      }
+
+      type Customer implements Person @key(fields: "id") {
+        boss: Person
+        id: String!
+      }
+
+      type Order @key(fields: "id") {
+        customer: Customer @shareable
+        holder: Person
+        id: String!
+      }
+
+      interface Person {
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_7fb74284_1 {
+              orders(ids: ["o1"]) {
+                id
+                customer {
+                  id
+                  boss {
+                    __typename
+                    ... on Customer {
+                      id
+                    }
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "id": "o1",
+                      "customer": {
+                        "id": "c1",
+                        "boss": {
+                          "__typename": "Customer",
+                          "id": "c1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: String!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        badgeNote(badge: String @require(field: "customer.badge")): String
+        sealNote(seal: String @require(field: "seal")): String
+        combo(
+          price: Int @require(field: "price")
+          holderPrice: Int @require(field: "holderPrice")
+        ): Int
+        id: String!
+      }
+  - name: e
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderByBadge(badge: String @is(field: "customer.badge")): Order
+          @lookup
+          @internal
+      }
+
+      type Customer {
+        badge: String @shareable
+      }
+
+      type Order @key(fields: "customer { badge }") {
+        customer: Customer @shareable
+        seal: String
+        sealRequired: String!
+      }
+operationPlan:
+  id: 5c00153b3ec9d76e9cebfb492c0118ceca91d68c4a6335ce836e606dfec5fe54
+  operation:
+    - document: |
+        {
+          orders(ids: ["o1"]) {
+            id
+            seal
+            customer @fusion__requirement {
+              badge @fusion__requirement
+              id @fusion__requirement
+              boss @fusion__requirement {
+                __typename @fusion__requirement
+                ... on Customer {
+                  id @fusion__requirement
+                }
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 7fb742841fcb2074e6d6580fac61b2e7
+      hash: 7fb742841fcb2074e6d6580fac61b2e7
+      shortHash: 7fb74284
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: b
+      operation:
+        name: Op_7fb74284_1
+        kind: Query
+        document: |
+          query Op_7fb74284_1 {
+            orders(ids: ["o1"]) {
+              id
+              customer {
+                id
+                boss {
+                  __typename
+                  ... on Customer {
+                    id
+                  }
+                }
+              }
+            }
+          }
+        hash: cd226edb99e1ad6759cac4bc623ff86d7ad4cc505f40622748e61fae6c7358b1
+        shortHash: cd226edb
+        xxHash: 14040960453350064864
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: e
+      operation:
+        name: Op_7fb74284_2
+        kind: Query
+        document: |
+          query Op_7fb74284_2($__fusion_1_badge: String) {
+            orderByBadge(badge: $__fusion_1_badge) {
+              seal
+            }
+          }
+        hash: d7c49dbc02c3803dc9dce68e263ae4ebf8b4a1e5382b4b8a45b869dd98e907dd
+        shortHash: d7c49dbc
+        xxHash: 9567122670860067405
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { seal }
+      source: $.orderByBadge
+      target: $.orders
+      requirements:
+        - name: __fusion_1_badge
+          type: String
+          path: $.orders
+          selectionMap: >-
+            customer.badge
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: a
+      operation:
+        name: Op_7fb74284_3
+        kind: Query
+        document: |
+          query Op_7fb74284_3($__fusion_2_id: String!, $__fusion_3_bossId: String) {
+            customerById(id: $__fusion_2_id) {
+              badge(bossId: $__fusion_3_bossId)
+            }
+          }
+        hash: 47fde9803d5e5344bc36c8d623419d967143cbd3f085a2fe5176657474d443b6
+        shortHash: 47fde980
+        xxHash: 11006405730469899668
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { badge }
+      source: $.customerById
+      target: $.orders.customer
+      requirements:
+        - name: __fusion_2_id
+          type: String!
+          path: $.orders.customer
+          selectionMap: >-
+            id
+        - name: __fusion_3_bossId
+          type: String
+          path: $.orders.customer
+          selectionMap: >-
+            boss<Customer>.id
+      dependencies:
+        - id: 1

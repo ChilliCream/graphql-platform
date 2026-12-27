@@ -53,6 +53,10 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
 
     private static readonly SelectionPath s_items = SelectionPath.Root.AppendField("items");
 
+    private static readonly ResultSelectionSet s_titleSelections = ResultSelectionSet.Create(
+        Utf8GraphQLParser.Syntax.ParseSelectionSet("{ title }"),
+        s_schema);
+
     private static readonly ResultSelectionSet s_lookupSelections = ResultSelectionSet.Create(
         Utf8GraphQLParser.Syntax.ParseSelectionSet("{ label }"),
         s_schema);
@@ -181,6 +185,111 @@ public sealed class FetchResultStoreMissingRequirementTests : FusionTestBase
                 "A value that this field requires is not available. items[0].label",
                 "A value that this field requires is not available. items[1].label"
             ],
+            scenario.Store.Errors!.Select(t => $"{t.Message} {t.Path?.Print()}"));
+    }
+
+    [Fact]
+    public void CreateLookupVariableValueSets_Should_NotReportMissingValue_When_LookupReadsFieldOfTypeWithheldTarget()
+    {
+        // arrange
+        using var scenario = new Scenario(ErrorHandlingMode.Propagate);
+        scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
+            [s_items],
+            [],
+            [CreateRequirement("__fusion_1_media", "media<Photo>.id", "String")],
+            candidates: null,
+            s_titleSelections,
+            out _);
+
+        // act
+        var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 2,
+            [s_items],
+            [],
+            [CreateRequirement("__fusion_2_title", "title", "String")],
+            candidates: null,
+            s_lookupSelections,
+            out _);
+        var canExecutionContinue = scenario.Store.CompleteUnmappedTargets();
+
+        // assert
+        Assert.Empty(variables);
+        Assert.True(canExecutionContinue);
+        Assert.Equal(
+            [
+                "A value that this field requires is not available. items[0].label",
+                "Cannot return null for non-nullable field. items[1].label"
+            ],
+            scenario.Store.Errors!.Select(t => $"{t.Message} {t.Path?.Print()}"));
+    }
+
+    [Fact]
+    public void CompleteSkippedTargets_Should_NotReportMissingValue_When_LookupReadsFieldOfTypeWithheldTarget()
+    {
+        // arrange
+        using var scenario = new Scenario(ErrorHandlingMode.Propagate);
+        scenario.Store.CompleteSkippedTargets(
+            [s_items],
+            [CreateRequirement("__fusion_1_media", "media<Photo>.id", "String")],
+            s_titleSelections,
+            hasFailedDependency: true);
+
+        // act
+        var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 2,
+            [s_items],
+            [],
+            [CreateRequirement("__fusion_2_title", "title", "String")],
+            candidates: null,
+            s_lookupSelections,
+            out _);
+        var canExecutionContinue = scenario.Store.CompleteUnmappedTargets();
+
+        // assert
+        Assert.Empty(variables);
+        Assert.True(canExecutionContinue);
+        Assert.Equal(
+            [
+                "A value that this field requires is not available. items[0].title",
+                "A value that this field requires is not available. items[0].label",
+                "Cannot return null for non-nullable field. items[1].label"
+            ],
+            scenario.Store.Errors!.Select(t => $"{t.Message} {t.Path?.Print()}"));
+    }
+
+    [Theory]
+    [InlineData(
+        "media<Photo>.id | media<Photo>.id",
+        "Cannot return null for non-nullable field. items[1].label")]
+    [InlineData(
+        "media<Photo>.id | title",
+        "A value that this field requires is not available. items[1].label")]
+    public void CreateLookupVariableValueSets_Should_ClassifyChoiceByItsBranches_When_NoBranchMaps(
+        string selectionMap,
+        string expectedError)
+    {
+        // arrange
+        using var scenario = new Scenario(ErrorHandlingMode.Null);
+
+        // act
+        var variables = scenario.Store.CreateLookupVariableValueSets(
+            operationId: 1,
+            [s_items],
+            [],
+            [CreateRequirement("__fusion_1_value", selectionMap, "String")],
+            candidates: null,
+            s_lookupSelections,
+            out _);
+        var canExecutionContinue = scenario.Store.CompleteUnmappedTargets();
+
+        // assert
+        Assert.True(canExecutionContinue);
+        Assert.Equal(
+            ["""items[0] {"__fusion_1_value":"m1"}"""],
+            variables.Select(t => $"{t.Path.ToPath(scenario.Operation).Print()} {RenderValues(t)}"));
+        Assert.Equal(
+            [expectedError],
             scenario.Store.Errors!.Select(t => $"{t.Message} {t.Path?.Print()}"));
     }
 

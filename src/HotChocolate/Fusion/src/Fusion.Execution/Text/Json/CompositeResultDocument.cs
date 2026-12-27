@@ -26,6 +26,7 @@ public sealed partial class CompositeResultDocument : IDisposable
     private int _layoutVersion;
     private int _shapeVersion;
     private int _disposed;
+    private HashSet<Cursor>? _typeWithheldValues;
 
     internal CompositeResultDocument(
         IMemoryArena arena,
@@ -406,6 +407,12 @@ public sealed partial class CompositeResultDocument : IDisposable
         var flags = _metaDb.GetFlags(propertyCursor);
         return (flags & ElementFlags.IsExcluded) == ElementFlags.IsExcluded;
     }
+
+    internal void MarkTypeWithheld(Cursor current)
+        => (_typeWithheldValues ??= []).Add(current);
+
+    internal bool IsTypeWithheld(Cursor current)
+        => _typeWithheldValues?.Contains(current) == true;
 
     internal bool IsEnumValueProperty(Cursor current)
     {
