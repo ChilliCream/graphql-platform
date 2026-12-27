@@ -43,20 +43,39 @@ internal static class CompositionOperations
                     && CompositionOperationTable.Has(method.Name, CompositionOperationFlags.Fluent)
             : !IsFramework(method, marker)
                 && (IsComputation(method.ReturnType, symbols) || method.ReturnType.IsDefinition(symbols.Result))
-                && !(IsAssumption(method, symbols) && IsRejectedComposition(context));
+                && !(IsRejectedComposition(context) && IsAssumption(method, symbols, context.CancellationToken));
 
     // The generator already reports an error on a composition without a plan. A plan can still read a value of a step
     // that is never run, where this is the only error.
     private static bool IsRejectedComposition(SyntaxNodeAnalysisContext context)
         => context.ContainingSymbol?.ContainingType.GetMembers("__FoamSharedPlan").IsEmpty is true;
 
-    private static bool IsAssumption(IMethodSymbol method, KnownTypeSymbols symbols)
-        => method is { Name: AssumptionInspector.MethodName, Arity: 1 }
-        && (method.ReducedFrom ?? method)
+    public static bool IsAssumption(IMethodSymbol method, KnownTypeSymbols symbols, CancellationToken cancellationToken)
+    {
+        method = method.ReducedFrom ?? method;
+        return method is { Name: AssumptionInspector.MethodName, Arity: 1 }
+            && (
+                method.DeclaringSyntaxReferences.FirstOrDefault() is not { } declaration
+                || GeneratedTree.IsFromFoam(declaration.SyntaxTree, "Foam.Assumptions.", cancellationToken))
+            && HasFoamGenerator(method, symbols)
+            && (
+                method.IsExtensionMethod
+                    ? SymbolEqualityComparer.Default.Equals(
+                        method.ContainingType,
+                        method.ContainingAssembly.GetTypeByMetadataName(WellKnownTypes.Assumptions))
+                    : !method.IsStatic
+                        && method.Parameters.IsEmpty
+                        && SymbolEqualityComparer.Default.Equals(method.ContainingType, method.ReturnType));
+    }
+
+    private static bool HasFoamGenerator(ISymbol symbol, KnownTypeSymbols symbols)
+        => symbol
             .GetAttributes()
             .Any(attribute =>
                 SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, symbols.GeneratedCodeAttribute)
-                && attribute.ConstructorArguments.FirstOrDefault().Value is WellKnownTypes.FactoryGenerator
+                && attribute.ConstructorArguments is { Length: 2 } arguments
+                && arguments[0].Value is WellKnownTypes.FactoryGenerator
+                && arguments[1].Value is WellKnownTypes.FactoryGeneratorVersion
             );
 
     public static bool IsFactory(IMethodSymbol method, KnownTypeSymbols symbols)

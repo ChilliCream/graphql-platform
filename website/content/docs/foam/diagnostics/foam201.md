@@ -715,6 +715,8 @@ Change the pattern as the message says. Do not move it into a leaf, because the 
 
 Do not cast the expression to `IStep<T>` to hide its shape. The cast changes the C# type at the call site; it does not give Foam a plan for the expression.
 
+`Assume` does not belong in a composition, and moving it into a leaf does not prove the condition: compose the check before the step that needs it.
+
 # Related
 
 - [FOAM102](./foam102.md): `Execute` is missing or has an unsupported member shape.

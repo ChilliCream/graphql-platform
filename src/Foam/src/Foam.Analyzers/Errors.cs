@@ -199,6 +199,15 @@ internal static class Errors
         "A step returns a bool, but its success alone is the proof.");
 
     /// <summary>
+    /// A guarded step becomes runnable where Foam cannot verify its requirements.
+    /// </summary>
+    public static readonly DiagnosticDescriptor GuardedStepOutsideComposition = Error(
+        "FOAM410",
+        "Guarded step outside of a composition",
+        "{0}",
+        "A guarded step becomes runnable where Foam cannot verify its requirements.");
+
+    /// <summary>
     /// The declaration does not expose a supported single-child wrapper contract.
     /// </summary>
     public static readonly DiagnosticDescriptor InvalidWrapperSignature = Error(

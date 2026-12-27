@@ -23,6 +23,10 @@ internal static class WellKnownTypes
     public const string ProvesAttribute = "Foam.ProvesAttribute`1";
     public const string ProvesNameAttribute = "Foam.ProvesAttribute";
     public const string Step = "Foam.IStep`1";
+    public const string StepWithError = "Foam.IStep`2";
+    public const string TypedStep = "Foam.ITypedStep`2";
+    public const string StepReplacement = "Foam.StepReplacement";
+    public const string Assumptions = "Foam.Testing.__FoamAssumptions";
     public const string Result = "Foam.Result`1";
     public const string Plan = "Foam.Plan`2";
     public const string Flow = "Foam.Flow";
@@ -35,6 +39,7 @@ internal static class WellKnownTypes
     public const string StepExecutor = "Foam.IStepExecutor";
     public const string CallLog = "Foam.Testing.CallLog";
     public const string Func = "System.Func`2";
+    public const string ReplacementCallback = "System.Func`3";
     public const string AsyncDisposable = "System.IAsyncDisposable";
     public const string Task = "System.Threading.Tasks.Task";
     public const string ValueTask = "System.Threading.Tasks.ValueTask";

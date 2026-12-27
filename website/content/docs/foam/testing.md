@@ -5,7 +5,7 @@ description: "Test a single Foam step, a whole operation and a retry, replace a 
 
 To test a step, you run it with an executor, as your application does, and check the value or the expected error it returns. An expected error is a failure returned as a value, such as `ProjectNotFound`, rather than an exception.
 
-This page shows how to test a single step, a whole operation and a retry, how to replace a step in a test, and how to test that a missing check causes the build to fail. The examples use xUnit v3. You only need a Foam testing package to pause a run, to record which steps ran and for the build test.
+This page shows how to test a single step, a whole operation and a retry, how to replace a step in a test, and how to test that a missing check causes the build to fail. The examples use xUnit v3. You only need a Foam testing package to run a guarded step on its own, to pause a run, to record which steps ran and for the build test.
 
 Most of the examples use the `RenameProject` operation from [Conditions](./conditions/index.md). It combines three steps: `GetProjectById` loads the project, `CanWrite` checks that it may be changed, and `Rename` saves the new name.
 
@@ -108,7 +108,37 @@ public class GetProjectByIdTests
 }
 ```
 
-You can run `Rename` on its own in the same way, without running `CanWrite` first. Foam checks conditions only inside operations, not when you execute an individual step.
+# Test a guarded step on its own
+
+A test that runs a step with `Requires` on its own must name each condition it takes for granted. Reference `Foam.Testing` and call `Assume<TCondition>()` for each condition before passing the step to the executor. If the step gains a requirement, the test fails to build until it names that condition too.
+
+This test checks that `Rename` saves the new name. The `CanWriteTests` above test the check itself.
+
+```csharp
+using Foam.Testing;
+
+public class RenameTests
+{
+    [Fact]
+    public async Task ExecuteAsync_Should_SaveTheName_When_TheProjectIsWritable()
+    {
+        var store = new ProjectStore();
+        var project = new Project(1, "Draft", Writable: true);
+        store.Save(project);
+        var executor = TestExecutor.Create(store);
+
+        var result = await executor.ExecuteAsync(
+            Rename(project, "Launch").Assume<Writable>(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Launch", result.Value.Name);
+        Assert.Equal("Launch", store.Find(1)?.Name);
+    }
+}
+```
+
+One `Assume` covers the named condition on all inputs of the step. It returns the same step, so the result type stays the same and `CallLog` still records the step. The assumption is not a check. Keep it out of compositions and call it on the guarded step, not on a chain.
+
+Call `Assume` on the step, for example `step.Assume<Writable>()` or, if the step can be null, `step?.Assume<Writable>()`. If a generic step from another project gets its type argument from a step in the test project or from a value that depends on `Assume`, write the type argument explicitly, as in `Echo<Project>(result.Value).Assume<Writable>()`. Foam cannot generate the method for a step from another project whose type argument is a private type or a type parameter of the test.
 
 # Test a whole operation
 

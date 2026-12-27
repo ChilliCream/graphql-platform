@@ -2,7 +2,7 @@
 
 Read [SKILL.md](SKILL.md) first. This page adds steps to its `Projects` project. For depth, see the [conditions guide](../conditions/index.md).
 
-A **fact** is a condition that a check has proved for one value, named by an empty class such as `Writable`. The build tracks facts through the plan and reports [FOAM401](../diagnostics/foam401.md) when a step needs a fact that is missing on some path. The check itself runs with the plan.
+A **fact** is a condition that a check has proved for one value, named by an empty class such as `Writable`. The build reports [FOAM401](../diagnostics/foam401.md) when a path reaches a step without the fact. Run a composition that establishes the conditions of its steps. A guarded step that becomes runnable outside a composition is [FOAM410](../diagnostics/foam410.md).
 
 ## Declare a fact
 

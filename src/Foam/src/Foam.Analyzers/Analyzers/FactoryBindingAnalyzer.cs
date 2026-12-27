@@ -667,6 +667,24 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         var name = method.Name;
         if (CompositionOperations.IsUnexpectedInvocation(context, call, method, marker, symbols))
         {
+            if (CompositionOperations.IsAssumption(method, symbols, context.CancellationToken))
+            {
+                var suffix =
+                    call.Expression is MemberAccessExpressionSyntax access
+                    && (!method.IsStatic || method.ReducedFrom is not null)
+                        ? $".{access.Name}{call.ArgumentList}"
+                        : call.ToString();
+                context.ReportDiagnostic(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.UnexpectedOperation, call.Expression.GetLocation())
+                        .Step(StepName(context))
+                        .What($"'{call}' in '{StepName(context)}' assumes a condition inside of a composition.")
+                        .Found("'Assume' works only in a test, outside of a composition.")
+                        .Guide($"Remove '{suffix}'.")
+                        .BuildDiagnostic());
+                return;
+            }
+
             ReportUnexpected(
                 context,
                 call.Expression.GetLocation(),

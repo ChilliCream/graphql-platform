@@ -27,6 +27,7 @@ internal sealed class KnownTypeSymbols
     private ResolvedType? _compilationStep;
     private ResolvedType? _compilationUnit;
     private ResolvedType? _func;
+    private ResolvedType? _replacementCallback;
     private ResolvedType? _asyncDisposable;
     private ResolvedType? _task;
     private ResolvedType? _valueTask;
@@ -46,6 +47,7 @@ internal sealed class KnownTypeSymbols
     private ResolvedTypes? _provesNameAttribute;
     private ResolvedTypes? _ensuringAttributes;
     private ResolvedTypes? _step;
+    private ResolvedTypes? _stepReplacement;
     private ResolvedTypes? _result;
     private ResolvedTypes? _plan;
     private ResolvedTypes? _flow;
@@ -113,6 +115,9 @@ internal sealed class KnownTypeSymbols
 
     public ImmutableArray<INamedTypeSymbol> Step => Resolve(ref _step, WellKnownTypes.Step, Lookup.Foam);
 
+    public ImmutableArray<INamedTypeSymbol> StepReplacement
+        => Resolve(ref _stepReplacement, WellKnownTypes.StepReplacement, Lookup.Foam);
+
     public ImmutableArray<INamedTypeSymbol> Result => Resolve(ref _result, WellKnownTypes.Result, Lookup.Foam);
 
     public ImmutableArray<INamedTypeSymbol> Plan => Resolve(ref _plan, WellKnownTypes.Plan, Lookup.Foam);
@@ -153,6 +158,9 @@ internal sealed class KnownTypeSymbols
     public INamedTypeSymbol? CompilationUnit => Resolve(ref _compilationUnit, WellKnownTypes.Unit, Lookup.Compilation);
 
     public INamedTypeSymbol? Func => Resolve(ref _func, WellKnownTypes.Func, Lookup.Compilation);
+
+    public INamedTypeSymbol? ReplacementCallback
+        => Resolve(ref _replacementCallback, WellKnownTypes.ReplacementCallback, Lookup.CoreLibrary);
 
     public INamedTypeSymbol? AsyncDisposable
         => Resolve(ref _asyncDisposable, WellKnownTypes.AsyncDisposable, Lookup.Compilation);
@@ -219,6 +227,23 @@ internal sealed class KnownTypeSymbols
 
     public INamedTypeSymbol? FindSourceType(string metadataName)
         => _compilation.Assembly.GetTypeByMetadataName(metadataName);
+
+    public ImmutableArray<INamedTypeSymbol> FindRunnableStepTypes()
+    {
+        var types = Step.ToBuilder();
+        foreach (var step in Step)
+        {
+            if (FindAssemblyType(step.ContainingAssembly, WellKnownTypes.StepWithError) is { } withError)
+            {
+                types.Add(withError);
+            }
+            if (FindAssemblyType(step.ContainingAssembly, WellKnownTypes.TypedStep) is { } typed)
+            {
+                types.Add(typed);
+            }
+        }
+        return types.ToImmutable();
+    }
 
     public INamedTypeSymbol? FindStepIn(IAssemblySymbol assembly) => FindAssemblyType(assembly, WellKnownTypes.Step);
 

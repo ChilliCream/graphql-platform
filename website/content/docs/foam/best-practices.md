@@ -306,16 +306,16 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-## Know what the build does not check
+## Run the operation, not one of its steps
 
-The build check covers steps inside an operation, not a step you run on its own. Both calls below compile, but the first renames the project without checking permissions. Your endpoint should run the whole `RenameProject` operation instead:
+Pass `RenameProject` to the executor so that its lookup and permission check run before the write. Passing the guarded `Rename` step directly is a build error, [FOAM410](./diagnostics/foam410.md).
 
 <DoDont>
-<Dont title="Renames without a permission check">
+<Dont title="Passes the guarded step directly">
 
 ```csharp
 var result = await executor.ExecuteAsync(
-    Rename(project, name), ct);
+    Rename(project, name), ct); // FOAM410
 ```
 
 </Dont>

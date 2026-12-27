@@ -42,23 +42,51 @@ internal static class AssumptionInspector
                 : model
                     .GetSpeculativeTypeInfo(receiver.SpanStart, plain, SpeculativeBindingOption.BindAsExpression)
                     .Type;
+        if (call is InvocationExpressionSyntax { Expression: MemberBindingExpressionSyntax }
+            && type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+        {
+            type = nullable.TypeArguments[0];
+        }
         return type is INamedTypeSymbol step && IsGuarded(step, symbols) && !HasMember(step, symbols, compilation)
             ? Name(step, compilation)
             : null;
     }
 
     private static ExpressionSyntax? FindReceiver(SyntaxNode node)
-        => node
-            is InvocationExpressionSyntax
-        {
-            ArgumentList.Arguments.Count: 0,
-            Expression: MemberAccessExpressionSyntax
+        => node is InvocationExpressionSyntax { ArgumentList.Arguments.Count: 0 } call
+            ? call.Expression switch
             {
-                Name: GenericNameSyntax { Identifier.ValueText: MethodName, TypeArgumentList.Arguments.Count: 1 }
-            } access
-        }
-            ? access.Expression
+                MemberAccessExpressionSyntax access when IsAssume(access.Name) => access.Expression,
+                MemberBindingExpressionSyntax binding when IsAssume(binding.Name) => FindConditionalReceiver(call),
+                _ => null
+            }
             : null;
+
+    private static bool IsAssume(SimpleNameSyntax name)
+        => name is GenericNameSyntax { Identifier.ValueText: MethodName, TypeArgumentList.Arguments.Count: 1 };
+
+    private static ExpressionSyntax? FindConditionalReceiver(InvocationExpressionSyntax call)
+    {
+        ExpressionSyntax arm = call;
+        while (true)
+        {
+            switch (arm.Parent)
+            {
+                case MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax next } access
+                    when access.Expression == arm && next.Expression == access:
+                    arm = next;
+                    break;
+                case PostfixUnaryExpressionSyntax suppression
+                    when suppression.IsKind(SyntaxKind.SuppressNullableWarningExpression):
+                    arm = suppression;
+                    break;
+                case ConditionalAccessExpressionSyntax conditional when conditional.WhenNotNull == arm:
+                    return conditional.Expression;
+                default:
+                    return null;
+            }
+        }
+    }
 
     private static bool IsGuarded(INamedTypeSymbol step, KnownTypeSymbols symbols)
         => (step.HasAttribute(symbols.StepAttribute) || step.HasAttribute(symbols.StepContractAttribute))
@@ -105,6 +133,8 @@ internal static class AssumptionInspector
     private sealed class CallRemover : CSharpSyntaxRewriter
     {
         public override SyntaxNode? VisitInvocationExpression(InvocationExpressionSyntax node)
-            => FindReceiver(node) is { } receiver ? Visit(receiver) : base.VisitInvocationExpression(node);
+            => node.Expression is MemberAccessExpressionSyntax && FindReceiver(node) is { } receiver
+                ? Visit(receiver)
+                : base.VisitInvocationExpression(node);
     }
 }

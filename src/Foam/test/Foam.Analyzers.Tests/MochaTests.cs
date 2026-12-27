@@ -652,6 +652,23 @@ public class MochaTests
     }
 
     [Theory]
+    [InlineData("[Step, Requires<Missing>] public readonly partial record struct Read(int Id)")]
+    [InlineData("[Step] public readonly partial record struct Read([Requires<Missing>] int Id)")]
+    public async Task Inspect_Should_ReportOnlyTheMessageError_When_AHandlerReceivesAGuardedMessage(string declaration)
+    {
+        // arrange
+        var test = new CompilationTest(
+            Steps + "\n" + declaration + " : M.ICommand<int> { private int Execute() => Id; }",
+            withMocha: true);
+
+        // act
+        var issues = await test.Run().AnalyzeAsync();
+
+        // assert
+        Assert.Equal("FOAM603", Assert.Single(issues).Id);
+    }
+
+    [Theory]
     [InlineData("Read<T>(int Id) : M.IQuery<string> { private int Execute() => Id; }")]
     [InlineData("Read<T>(int Id) : M.ICommand { private Result<int> Execute() => Error(new Missing()); }")]
     [InlineData("Read<T>([Requires(nameof(T))] int Id) : M.IQuery<string> { private Result<T> Execute() => default; }")]

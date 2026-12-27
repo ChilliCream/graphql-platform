@@ -1081,6 +1081,10 @@ public sealed partial record Find(string Text)
 
 Even a qualified call can bind differently once generated interfaces are present. For example, a record may become an `IStep<int>`, making an authored overload in a referenced assembly a better match than the generated factory taking `object`. Use argument types that match the intended factory's declared inputs. If the factory itself is correct but its inferred type arguments changed, specify the intended type arguments explicitly. This example needs a separate assembly that declares the factory and competing overload.
 
+## A composition calls `Assume`
+
+`Assume<TCondition>()` works only in a test, outside a composition. Remove the call from `Execute` and establish the condition in the plan before calling the guarded step. See [FOAM410](./foam410.md) for how to run that step on its own in a test.
+
 # What not to do
 
 Do not assume that changing a helper's return type to the intended step record fixes the call. The first example already returns that record, but C# still selects the helper, which can change the inputs or construct different work.

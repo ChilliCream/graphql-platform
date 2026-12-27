@@ -107,6 +107,7 @@ A required check does not run, or Foam cannot prove that it does.
 | [FOAM407](./foam407.md) | Open condition type                    | Error    |
 | [FOAM408](./foam408.md) | Proof without a `bool` answer          | Error    |
 | [FOAM409](./foam409.md) | Proof ignores the answer               | Warning  |
+| [FOAM410](./foam410.md) | Guarded step outside of a composition  | Error    |
 
 # Scopes and resources
 

@@ -41,7 +41,7 @@ public sealed class ProjectService(IStepExecutor executor)
 
 Foam collects the expected errors of the operation at build time, so the switch does not need a default case. If you add a step that can return another expected error, the compiler warns you that the switch is missing a case. If the value of the operation can be `null`, as in `IStep<Project?>`, the switch also needs an arm for `null`, which is a success and not an error.
 
-Always run the whole operation, not one of its steps. `Rename` requires a project that `CanWrite` has checked, but Foam verifies this only inside operations. If you pass `Rename` directly to the executor, the code builds and the new name is saved without the check. See [Conditions](./conditions/index.md) for how these checks work.
+Run the whole operation when a step requires a condition. `Rename` requires a project that `CanWrite` has checked, so passing `Rename` directly to the executor is a build error, [FOAM410](./diagnostics/foam410.md). See [Conditions](./conditions/index.md) for how Foam verifies the check.
 
 # Separate success from failure
 

@@ -7,7 +7,7 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 **A build reports in two rounds, so rebuild until it is clean.** While any step has an error of the first round, `dotnet build` prints nothing of the second, not even its warnings:
 
 - First round: most FOAM ids, such as FOAM201, FOAM211, FOAM212, FOAM221, FOAM222, FOAM308 and FOAM310.
-- Second round: FOAM205, FOAM207, FOAM208, FOAM209, FOAM220, FOAM227, FOAM301, FOAM307, FOAM504 and FOAM604, FOAM107 for a type that the generated `Error` hides, FOAM206 for a member that hides a step, FOAM210 for a step in another namespace that takes the arguments, and the C# errors, such as CS0029 and CS8121.
+- Second round: FOAM205, FOAM207, FOAM208, FOAM209, FOAM220, FOAM227, FOAM301, FOAM307, FOAM410, FOAM504 and FOAM604, FOAM107 for a type that the generated `Error` hides, FOAM206 for a member that hides a step, FOAM210 for a step in another namespace that takes the arguments, and the C# errors, such as CS0029 and CS8121.
 
 ## Find the page of an id
 
@@ -106,6 +106,8 @@ public sealed partial record RenameNow(int Id, string Name, IStepExecutor Execut
     private IStep<Project> Execute() => Ok(Executor.ExecuteAsync(GetProjectById(Id)).AsTask().Result.Value);
 }
 ```
+
+For [FOAM410](../diagnostics/foam410.md), call the guarded step in a composition that establishes its conditions. In an isolated test, name each condition with `Assume<TCondition>()`, see [testing](testing.md).
 
 A leaf has fewer rules, because its body is plain C#. These are the ones that the build checks:
 

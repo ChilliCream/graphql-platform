@@ -159,6 +159,31 @@ public partial class GuideTests
     }
 
     [Fact]
+    public async Task GuardedStepPage_Should_QuoteTheMessage_When_RunningOutsideAComposition()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM410");
+        var examples = ChapterBlock().Matches(page).Select(match => match.Groups["code"].Value).ToArray();
+        var quoted = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value.TrimEnd();
+        var issues = new List<Diagnostic[]>();
+
+        // act
+        foreach (var example in examples.Skip(1))
+        {
+            var test = new CompilationTest(examples[0], withTesting: true);
+            test.Add(example, "Example.cs");
+            var run = test.Run();
+            run.AssertValid();
+            issues.Add(await run.AnalyzeAsync());
+        }
+
+        // assert
+        Assert.Equal([1, 0, 1, 1, 0], issues.Select(static found => found.Length));
+        Assert.All(issues.SelectMany(static found => found), issue => Assert.Equal("FOAM410", issue.Id));
+        Assert.Equal(quoted, issues[0][0].GetMessage());
+    }
+
+    [Fact]
     public void LanguageVersionPage_Should_QuoteTheMessage_When_TheProjectUsesTheVersionOfThePage()
     {
         // arrange

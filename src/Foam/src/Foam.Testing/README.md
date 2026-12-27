@@ -74,7 +74,7 @@ var result = await executor.ExecuteAsync(
 - Foam generates `Assume` only in projects that reference `Foam.Testing` and only for steps that require a condition. Without that reference, your project can still see `Assume` if a project that uses the package shares its internals with yours.
 - `Assume` does not build in a composition. Run the check there.
 - Write `Assume` on the step, not on a chain: `Rename(project, "Launch").Assume<Writable>().Map(...)`.
-- For a step from another project, call `step.Assume<Writable>()` directly. Neither `step?.Assume<Writable>()` nor the method group `step.Assume<Writable>` builds unless your project also calls `Assume` directly on the same step type.
+- Call `Assume` on the step: `step.Assume<Writable>()`, or `step?.Assume<Writable>()` if the step can be null. Foam does not follow assumptions through delegates.
 - For a generic step or wrapper from another project, write the type argument if C# infers it from something Foam cannot see yet. This includes a step from the test project, a variable that holds the result of `Assume`, or a value from running such a step: `Echo<Project>(a.Value).Assume<Writable>()`.
 - A generic step from another project has no `Assume` if its type argument is a type parameter or a private type of the test.
 

@@ -92,7 +92,7 @@ error FOAM401: 'Rename(project, Name)' requires 'Writable' on input 'Project' wi
 
 In the [FOAM401](../diagnostics/foam401.md) error message, `Project` is the name of the input of `Rename`, while `project` is the variable passed to it in the operation.
 
-Foam checks preconditions only within an operation, where it can see which steps run before `Rename`. The call `executor.ExecuteAsync(Rename(project, name))` therefore builds and runs without checking the precondition. Your application should instead run the whole operation with `executor.ExecuteAsync(RenameProject(id, name))`.
+Foam verifies the requirements of `Rename` in a composition, where it can see which steps run before it. Passing `Rename(project, name)` straight to `ExecuteAsync` is a build error, [FOAM410](../diagnostics/foam410.md). Run the whole operation with `executor.ExecuteAsync(RenameProject(id, name))` instead.
 
 # Run the check before the write
 
