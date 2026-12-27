@@ -109,13 +109,13 @@ public sealed partial class StepRuntime
             }
             catch (Exception exception)
             {
-                ReportException(listener, step, exception, cancellationToken);
+                ReportException(listener, step, activity, exception, cancellationToken);
                 throw;
             }
 
             if (!result.IsOk)
             {
-                listener.StepError(step, result.Error);
+                ReportError(listener, step, activity, result.Error);
             }
 
             return result;
@@ -138,22 +138,33 @@ public sealed partial class StepRuntime
             }
             catch (Exception exception)
             {
-                ReportException(listener, step, exception, cancellationToken);
+                ReportException(listener, step, activity, exception, cancellationToken);
                 throw;
             }
 
             if (!result.IsOk)
             {
-                listener.StepError(step, result.Error);
+                ReportError(listener, step, activity, result.Error);
             }
 
             return result;
         }
     }
 
+    private static void ReportError(StepListener listener, StepInfo step, IDisposable activity, Failure failure)
+    {
+        if (activity is StepMeasurement measurement)
+        {
+            measurement.ErrorType = failure.Type;
+        }
+
+        listener.StepError(step, failure);
+    }
+
     private static void ReportException(
         StepListener listener,
         StepInfo step,
+        IDisposable activity,
         Exception exception,
         CancellationToken cancellationToken)
     {
@@ -164,6 +175,11 @@ public sealed partial class StepRuntime
         }
         else
         {
+            if (activity is StepMeasurement measurement)
+            {
+                measurement.ErrorType = exception.GetType();
+            }
+
             listener.StepError(step, exception);
         }
     }

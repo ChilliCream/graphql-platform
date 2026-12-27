@@ -10,8 +10,8 @@ using static Foam.Tests.Instrumentation.Steps;
 
 namespace Foam.Tests.Instrumentation;
 
-// Every activity listener of the process sees the Foam source, so only this class runs traced steps.
-public sealed class InstrumentationTests
+// Every activity and meter listener of the process sees what Foam records, so only this class runs traced steps.
+public sealed partial class InstrumentationTests
 {
     [Fact]
     public async Task AddInstrumentation_Should_NestTheSpans_When_TheStepsSuspend()

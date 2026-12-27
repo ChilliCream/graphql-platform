@@ -16,7 +16,8 @@ retry attempts.
 
 A listener that the app registers with `AddDiagnosticEventListener` selects a step below two
 compositions, a suspended step and a step input, and the app prints the calls that it sees. It also
-calls `AddInstrumentation` and prints the step types of the activities.
+calls `AddInstrumentation` and prints the step types of the activities and of the durations that the
+histogram `foam.step.duration` records.
 
 A host that asks for the startup check with `AddFoam().ValidateOnStart()` fails to start with FOAM928
 while the services of a step and of a generic step closed by a composition are missing. With the services

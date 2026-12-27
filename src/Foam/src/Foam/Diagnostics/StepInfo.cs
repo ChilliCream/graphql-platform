@@ -24,6 +24,9 @@ public sealed class StepInfo
     /// </summary>
     public string Name { get; }
 
+    // The full name for telemetry. It is the same for every run of the call, so it is built only once.
+    internal string TypeName => field ??= DiagnosticTypeName.Format(Type);
+
     /// <summary>
     /// Where a composition writes the call. Null when no composition writes it: for a step that the application
     /// runs, for a step input that the application passes in, and for a call of a chain that the application

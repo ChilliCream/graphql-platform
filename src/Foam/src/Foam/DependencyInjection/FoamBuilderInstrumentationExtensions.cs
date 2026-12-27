@@ -52,12 +52,13 @@ public static class FoamBuilderInstrumentationExtensions
 
     /// <summary>
     /// Adds the listener that gives each run of a selected step an activity on the <c>ActivitySource</c>
-    /// <c>ChilliCream.Foam</c>, which OpenTelemetry collects as a span.
+    /// <c>ChilliCream.Foam</c>, which OpenTelemetry collects as a span, and records its duration on the
+    /// <c>Meter</c> of the same name.
     /// </summary>
     /// <param name="builder">The builder returned by <c>AddFoam</c>.</param>
     /// <param name="canHandle">
-    /// Selects the calls to trace, in place of the default, which is every asynchronous step. It is asked as
-    /// <see cref="StepListener.CanHandle"/> is.
+    /// Selects the calls to trace and to measure, in place of the default, which is every asynchronous step. It is
+    /// asked as <see cref="StepListener.CanHandle"/> is.
     /// </param>
     /// <returns>The same builder.</returns>
     /// <remarks>
@@ -66,6 +67,11 @@ public static class FoamBuilderInstrumentationExtensions
     /// writes the call, <c>code.file.path</c> and <c>code.line.number</c>. It does not record the inputs or the
     /// result of a step. An exception adds an exception event, with its message, and sets the status to error,
     /// a declared error only sets <c>error.type</c>, and a cancellation is not an error.
+    /// </para>
+    /// <para>
+    /// The histogram <c>foam.step.duration</c> records the duration of each run in seconds, also when the run has
+    /// no activity. Its attributes are <c>foam.step.type</c> and, when the run ends with a declared error or an
+    /// exception, <c>error.type</c>, the type of that error. A cancellation is recorded without <c>error.type</c>.
     /// </para>
     /// <para>
     /// If this listener is already added, this call adds nothing, and the selection of the first call stays.
@@ -77,7 +83,8 @@ public static class FoamBuilderInstrumentationExtensions
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.Services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<StepListener, ActivityStepListener>(_ => new ActivityStepListener(canHandle)));
+            ServiceDescriptor.Singleton<StepListener, InstrumentationStepListener>(_ => new InstrumentationStepListener(
+                canHandle)));
         return builder;
     }
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
 using static Foam.AotTests.Steps;
 using static Foam.Flow;
@@ -45,6 +46,19 @@ internal static class ListenerProbe
             ActivityStopped = span => spans.Add($"{span.GetTagItem("foam.step.type")}")
         };
         ActivitySource.AddActivityListener(activities);
+        var measured = new List<string>();
+        using var durations = new MeterListener
+        {
+            InstrumentPublished = static (instrument, listener) =>
+            {
+                if (instrument is { Name: "foam.step.duration", Meter.Name: "ChilliCream.Foam" })
+                {
+                    listener.EnableMeasurementEvents(instrument);
+                }
+            }
+        };
+        durations.SetMeasurementEventCallback<double>((_, _, tags, _) => measured.Add($"{tags[0].Value}"));
+        durations.Start();
         await using var provider = services.BuildServiceProvider(
             new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         await using var scope = provider.CreateAsyncScope();
@@ -66,6 +80,9 @@ internal static class ListenerProbe
         var traced = string.Join(", ", spans);
         Check("Spans", "Foam.AotTests.ReadLater, Foam.AotTests.AddOne, Foam.AotTests.ObservedPipeline", traced);
         Console.WriteLine($"Spans: {traced}");
+        var recorded = string.Join(", ", measured);
+        Check("Durations", traced, recorded);
+        Console.WriteLine($"Durations: {recorded}");
     }
 
     private static void Check<TValue>(string scenario, TValue expected, TValue actual) where TValue : notnull
