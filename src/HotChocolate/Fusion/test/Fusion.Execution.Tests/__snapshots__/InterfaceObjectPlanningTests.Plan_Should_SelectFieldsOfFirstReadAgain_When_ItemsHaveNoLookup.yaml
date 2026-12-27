@@ -1,0 +1,108 @@
+id: 0309788e8bb8e9d7648d85d26a6c97d70f4332bf8e60b3196ad838e1223164fb
+operation:
+  - document: |
+      {
+        items {
+          __typename @fusion__requirement
+          id
+          id @fusion__requirement
+          parts {
+            id
+          }
+          ... on Car {
+            parts {
+              name
+            }
+            id @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+            parts {
+              id
+            }
+          }
+        }
+      hash: 69e166ad3ce0382af57147c6a1f9ca892987d72c72b2d6cc8dfebf8aca588386
+      shortHash: 69e166ad
+      xxHash: 9966703566049729628
+    resultSelectionSet: >-
+      { items { id parts { id } } }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          itemById(id: $__fusion_1_id) {
+            __typename
+            ... on Car {
+              id
+            }
+          }
+        }
+      hash: 658ca4c4274e19edb4343a9e82c01c06248cbb0e7456ea4b58df09b8689c9bce
+      shortHash: 658ca4c4
+      xxHash: 8443055301346129766
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { __typename ... on Car { id } }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.items
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_id: ID!) {
+          itemById(id: $__fusion_2_id) {
+            parts {
+              name
+              id
+            }
+          }
+        }
+      hash: 3880ca6e980f9fac00a85292f4de3e9609dc94ccbdca01c0b6bd36377e95d737
+      shortHash: 3880ca6e
+      xxHash: 4507558916457153226
+    lookupTypeName: Car
+    resultSelectionSet: >-
+      { parts }
+    source: $.itemById
+    target: $.items<Car>
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.items<Car>
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 2

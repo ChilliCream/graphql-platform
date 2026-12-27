@@ -336,6 +336,44 @@ public sealed class InterfaceObjectNestedListTests : FusionTestBase
     }
 
     [Fact]
+    public async Task NestedList_Should_KeepFieldsOfEachItem_When_ItemsHaveNoLookupAndOrderChanges()
+    {
+        // arrange
+        const string operation =
+            """
+            {
+              items {
+                id
+                reorderedParts {
+                  id
+                }
+                ... on Car {
+                  reorderedParts {
+                    name
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2
+            {"items":[{"id":"1","reorderedParts":[{"id":"2","name":"Part 2"},{"id":"1","name":"Part 1"}]},{"id":"2","reorderedParts":[{"id":"1"},{"id":"2"}]}]}
+            """,
+            """
+            A: 1, B: 2
+            {"items":[{"id":"2","reorderedParts":[{"id":"2"},{"id":"1"}]},{"id":"1","reorderedParts":[{"id":"1","name":"Part 1"},{"id":"2","name":"Part 2"}]}]}
+            """
+        ]);
+    }
+
+    [Fact]
     public async Task NestedList_Should_KeepData_When_SourceSchemaOfSplitFieldIsOffline()
     {
         // arrange
@@ -500,6 +538,9 @@ public sealed class InterfaceObjectNestedListTests : FusionTestBase
 
             // Returned in a stable order, because a list whose items have no lookup is still read a second time.
             public List<Part> GetParts() => [new Part("1"), new Part("2")];
+
+            public List<Part> GetReorderedParts([Service] ListOrder order)
+                => order.Apply($"parts of {Id}", [new Part("1"), new Part("2")]);
 
             public string GetLabel([Require("ownerName")] string? name) => $"Label[{name}]";
         }

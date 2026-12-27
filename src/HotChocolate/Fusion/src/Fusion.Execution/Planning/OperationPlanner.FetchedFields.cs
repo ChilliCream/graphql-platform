@@ -70,7 +70,7 @@ public sealed partial class OperationPlanner
             }
         }
 
-        if (split.WorkItems.Count == 0)
+        if (split.WorkItems.Count == 0 && !split.Widened)
         {
             return false;
         }
@@ -166,7 +166,7 @@ public sealed partial class OperationPlanner
             if (!CanDeliverOnItems(itemType, rest, keyStep.SchemaName!))
             {
                 split.WorkItems.RemoveRange(workItemCount, split.WorkItems.Count - workItemCount);
-                return field;
+                return WidenFetchedList(split, keyStep.SchemaName!, field, itemType, selectionSet, fetched);
             }
 
             var itemNode = selectionSet;
@@ -288,6 +288,52 @@ public sealed partial class OperationPlanner
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Adds the selections that the earlier read of the list fetches on its items to
+    /// <paramref name="field"/>, so that every item of the second read replaces the values of the first.
+    /// Returns <paramref name="field"/> unchanged when a field of the earlier read is an object or a list,
+    /// or when <paramref name="schemaName"/> cannot serve it by itself.
+    /// </summary>
+    private static FieldNode WidenFetchedList(
+        FetchedListSplit split,
+        string schemaName,
+        FieldNode field,
+        FusionComplexTypeDefinition itemType,
+        SelectionSetNode selectionSet,
+        SelectionSetNode fetched)
+    {
+        foreach (var selection in fetched.Selections)
+        {
+            if (selection is not FieldNode { SelectionSet: null } fetchedField
+                || !CanSelect(schemaName, itemType, new SelectionSetNode([fetchedField]), allowRequirements: false)
+                || (itemType.Fields.TryGetField(fetchedField.Name.Value, allowInaccessibleFields: true, out var definition)
+                    && definition.Type.IsListType()))
+            {
+                return field;
+            }
+        }
+
+        var selections = new List<ISelectionNode>(selectionSet.Selections);
+
+        foreach (var selection in fetched.Selections)
+        {
+            if (!selections.Contains(selection, SyntaxComparer.BySyntax))
+            {
+                selections.Add(selection);
+            }
+        }
+
+        if (selections.Count == selectionSet.Selections.Count)
+        {
+            return field;
+        }
+
+        var widened = new SelectionSetNode(selections);
+        split.Index.Register(selectionSet, widened);
+        split.Widened = true;
+        return field.WithSelectionSet(widened);
     }
 
     private static bool HasOnlyVariableConditions(IReadOnlyList<DirectiveNode> directives)
@@ -471,5 +517,8 @@ public sealed partial class OperationPlanner
         PlanNode Current,
         SelectionSetIndexBuilder Index,
         ImmutableHashSet<int> TypeStepIds,
-        List<OperationWorkItem> WorkItems);
+        List<OperationWorkItem> WorkItems)
+    {
+        public bool Widened { get; set; }
+    }
 }

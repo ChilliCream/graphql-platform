@@ -255,6 +255,57 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
         }
         """;
 
+    private const string ItemPartsSchemaB =
+        """
+        # name: b
+        type Query {
+          items: [Item!]!
+          itemById(id: ID!): Item @lookup @internal
+        }
+        type Item @interfaceObject @key(fields: "id") {
+          id: ID!
+          parts: [Part!]!
+        }
+        type Part {
+          id: ID!
+          name: String
+          owner: Owner
+        }
+        type Owner {
+          id: ID!
+        }
+        """;
+
+    private const string ProvidedItemSchemaB =
+        """
+        # name: b
+        extend schema @link(url: "https://specs.apollo.dev/federation/v2.5", import: ["@key", "@external", "@provides", "@interfaceObject", "@shareable"])
+        type Query {
+          items: [Item!]! @provides(fields: "bits { label }")
+        }
+        type Item @interfaceObject @key(fields: "id") {
+          id: ID!
+          bits: [Bit!]!
+        }
+        type Bit @key(fields: "id", resolvable: false) {
+          id: ID!
+          name: String
+          label: String @external
+        }
+        """;
+
+    private const string ProvidedItemSchemaC =
+        """
+        # name: c
+        type Query {
+          bitById(id: ID!): Bit @lookup @internal
+        }
+        type Bit @key(fields: "id") {
+          id: ID!
+          label: String
+        }
+        """;
+
     [Fact]
     public void Plan_Should_Route_Fragment_Narrowing_To_Covering_Lookup()
     {
@@ -682,6 +733,97 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
                     twins {
                       title
                     }
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_SelectFieldsOfFirstReadAgain_When_ItemsHaveNoLookup()
+    {
+        // arrange
+        var schema = ComposeSchema(ItemSchemaA, ItemPartsSchemaB);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                parts {
+                  id
+                }
+                ... on Car {
+                  parts {
+                    name
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadListAsItIs_When_FirstReadSelectsObjectOnItems()
+    {
+        // arrange
+        var schema = ComposeSchema(ItemSchemaA, ItemPartsSchemaB);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                parts {
+                  id
+                  owner {
+                    id
+                  }
+                }
+                ... on Car {
+                  parts {
+                    name
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadListAsItIs_When_FirstReadSelectsFieldThatItsSchemaOnlyProvides()
+    {
+        // arrange
+        var schema = ComposeSchema(ItemSchemaA, ProvidedItemSchemaB, ProvidedItemSchemaC);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                bits {
+                  id
+                  label
+                }
+                ... on Car {
+                  bits {
+                    name
                   }
                 }
               }
