@@ -661,6 +661,396 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task NullableList_Should_BeNullWithError_When_NonNullFieldOfElementFailsInOneOfTwoReplies(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateCrateGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label crates { name weight } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "label": "Label s1",
+                      "crates": [
+                        {
+                          "name": "Crate s4",
+                          "weight": 4
+                        },
+                        {
+                          "name": "Crate s1",
+                          "weight": 1
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": {
+                      "label": "Label s2",
+                      "crates": null
+                    }
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "label": "Label s3",
+                      "crates": [
+                        {
+                          "name": "Crate s4",
+                          "weight": 4
+                        },
+                        {
+                          "name": "Crate s3",
+                          "weight": 3
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "weight of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item",
+                    "crates"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task NullableList_Should_BeNullWithError_When_NonNullFieldOfElementOfLookupFailsInOneOfTwoReplies(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreatePalletGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ items { sku pallets { name weight } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "items": [
+                  {
+                    "sku": "s1",
+                    "pallets": [
+                      {
+                        "name": "Pallet s4",
+                        "weight": 4
+                      },
+                      {
+                        "name": "Pallet s1",
+                        "weight": 1
+                      }
+                    ]
+                  },
+                  {
+                    "sku": "s2",
+                    "pallets": null
+                  },
+                  {
+                    "sku": "s3",
+                    "pallets": [
+                      {
+                        "name": "Pallet s4",
+                        "weight": 4
+                      },
+                      {
+                        "name": "Pallet s3",
+                        "weight": 3
+                      }
+                    ]
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "weight of s2 failed",
+                  "path": [
+                    "items",
+                    1,
+                    "pallets"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task NullableList_Should_KeepElements_When_NullableFieldOfElementFailsInOneOfTwoReplies(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateCrateGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label crates { name note } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "label": "Label s1",
+                      "crates": [
+                        {
+                          "name": "Crate s4",
+                          "note": "Note s4"
+                        },
+                        {
+                          "name": "Crate s1",
+                          "note": "Note s1"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": {
+                      "label": "Label s2",
+                      "crates": [
+                        {
+                          "name": "Crate s4",
+                          "note": "Note s4"
+                        },
+                        {
+                          "name": "Crate s2",
+                          "note": null
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "label": "Label s3",
+                      "crates": [
+                        {
+                          "name": "Crate s4",
+                          "note": "Note s4"
+                        },
+                        {
+                          "name": "Crate s3",
+                          "note": "Note s3"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "note of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item",
+                    "crates",
+                    1,
+                    "note"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task NullableList_Should_BeNullWithError_When_OnlyFailedReplyHasList(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateCrateGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label spares { weight } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "label": "Label s1",
+                      "spares": [
+                        {
+                          "weight": 1
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": {
+                      "label": "Label s2",
+                      "spares": null
+                    }
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "label": "Label s3",
+                      "spares": [
+                        {
+                          "weight": 3
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "weight of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item",
+                    "spares"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task NullableList_Should_ReportErrorOnce_When_FailedReplyAlsoHasRequirement(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateCrateGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label crates { name weight } plainCost } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "label": "Label s1",
+                      "crates": [
+                        {
+                          "name": "Crate s4",
+                          "weight": 4
+                        },
+                        {
+                          "name": "Crate s1",
+                          "weight": 1
+                        }
+                      ],
+                      "plainCost": "s1:1"
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": {
+                      "label": "Label s2",
+                      "crates": null,
+                      "plainCost": null
+                    }
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "label": "Label s3",
+                      "crates": [
+                        {
+                          "name": "Crate s4",
+                          "weight": 4
+                        },
+                        {
+                          "name": "Crate s3",
+                          "weight": 3
+                        }
+                      ],
+                      "plainCost": "s3:3"
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "weight of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item"
+                  ]
+                },
+                {
+                  "message": "A value that this field requires is not available.",
+                  "path": [
+                    "orders",
+                    1,
+                    "item",
+                    "plainCost"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
     /// <summary>
     /// Creates a gateway that merges the reply of the source schema <paramref name="first"/>
     /// before the source schema <paramref name="second"/> answers.
@@ -733,6 +1123,54 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
             includeOperationPlan: false);
     }
 
+    /// <summary>
+    /// Creates a gateway for items with crates that merges the reply of the source schema
+    /// <paramref name="first"/> before the source schema <paramref name="second"/> answers.
+    /// </summary>
+    private async Task<Gateway> CreateCrateGatewayAsync(string first, string second)
+    {
+        var replyOrder = new ReplyOrder(first, second);
+        var weights = CreateSourceSchema(
+            "weights",
+            b => b.AddQueryType<CrateWeights.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var labels = CreateSourceSchema(
+            "labels",
+            b => b.AddQueryType<CrateLabels.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var costs = CreateSourceSchema("costs", b => b.AddQueryType<CrateCosts.Query>());
+
+        return await CreateCompositeSchemaAsync(
+            [("weights", weights), ("labels", labels), ("costs", costs)],
+            configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
+            enableGlobalObjectIdentification: false,
+            includeOperationPlan: false);
+    }
+
+    /// <summary>
+    /// Creates a gateway that looks up an item with pallets in two source schemas and merges the reply of the
+    /// source schema <paramref name="first"/> before the source schema <paramref name="second"/> answers.
+    /// </summary>
+    private async Task<Gateway> CreatePalletGatewayAsync(string first, string second)
+    {
+        var replyOrder = new ReplyOrder(first, second);
+        var catalog = CreateSourceSchema("catalog", b => b.AddQueryType<LookupCatalog.Query>());
+        var weights = CreateSourceSchema(
+            "weights",
+            b => b.AddQueryType<PalletWeights.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var labels = CreateSourceSchema(
+            "labels",
+            b => b.AddQueryType<PalletLabels.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+
+        return await CreateCompositeSchemaAsync(
+            [("catalog", catalog), ("weights", weights), ("labels", labels)],
+            configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
+            enableGlobalObjectIdentification: false,
+            includeOperationPlan: false);
+    }
+
     private static Task<GraphQLHttpResponse> PostAsync(GraphQLHttpClient client, OperationRequest request)
         => client.PostAsync(
             request,
@@ -762,6 +1200,14 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
             => schemaName == first
                 ? new Completion(_firstCompleted)
                 : base.ExecuteOperationNode(context, node, schemaName);
+
+        public override IDisposable ExecuteOperationBatchNode(
+            OperationPlanContext context,
+            OperationBatchExecutionNode node,
+            string schemaName)
+            => schemaName == first
+                ? new Completion(_firstCompleted)
+                : base.ExecuteOperationBatchNode(context, node, schemaName);
 
         private sealed class Completion(TaskCompletionSource source) : IDisposable
         {
@@ -1071,6 +1517,165 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
         public sealed record Item([property: Shareable] string Sku)
         {
             public string? GetCost([Require("holder.weight")] int? weight) => $"{Sku}:{weight}";
+        }
+    }
+
+    // weights and labels both list the orders with their items and select below the same crates.
+    // The weight of the crate s2 fails, and so do the spare weight and the size of s2.
+    public static class CrateWeights
+    {
+        public sealed class Query
+        {
+            [Shareable]
+            public async Task<List<Order>> GetOrders(
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("weights", cancellationToken);
+                return [new(1), new(2), new(3)];
+            }
+        }
+
+        [Shareable]
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            [Shareable]
+            public List<Crate>? Crates => [new("s4"), new(Sku)];
+
+            public List<Spare>? Spares => [new(Sku)];
+
+            public int Size => GetWeightOf(Sku);
+        }
+
+        [EntityKey("id")]
+        public sealed record Crate([property: Shareable] string Id)
+        {
+            public int Weight => GetWeightOf(Id);
+
+            public string? Note => Id is "s2" ? throw new GraphQLException("note of s2 failed") : $"Note {Id}";
+        }
+
+        public sealed record Spare([property: GraphQLIgnore] string Of)
+        {
+            public int Weight => GetWeightOf(Of);
+        }
+    }
+
+    public static class CrateLabels
+    {
+        public sealed class Query
+        {
+            [Shareable]
+            public async Task<List<Order>> GetOrders(
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("labels", cancellationToken);
+                return [new(1), new(2), new(3)];
+            }
+        }
+
+        [Shareable]
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? Label => $"Label {Sku}";
+
+            [Shareable]
+            public List<Crate>? Crates => [new("s4"), new(Sku)];
+        }
+
+        [EntityKey("id")]
+        public sealed record Crate([property: Shareable] string Id)
+        {
+            public string Name => $"Crate {Id}";
+        }
+    }
+
+    public static class CrateCosts
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? GetPlainCost([Require("size")] int size) => $"{Sku}:{size}";
+        }
+    }
+
+    // catalog lists the items, weights and labels both look up an item and select below the same
+    // pallets. The weight of the pallet s2 fails.
+    public static class PalletWeights
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public async Task<Item?> GetItemBySku(
+                string sku,
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("weights", cancellationToken);
+                return new Item(sku);
+            }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            [Shareable]
+            public List<Pallet>? Pallets => [new("s4"), new(Sku)];
+        }
+
+        public sealed record Pallet([property: GraphQLIgnore] string Of)
+        {
+            public int Weight => GetWeightOf(Of);
+        }
+    }
+
+    public static class PalletLabels
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public async Task<Item?> GetItemBySku(
+                string sku,
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("labels", cancellationToken);
+                return new Item(sku);
+            }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            [Shareable]
+            public List<Pallet>? Pallets => [new("s4"), new(Sku)];
+        }
+
+        public sealed record Pallet([property: GraphQLIgnore] string Of)
+        {
+            public string Name => $"Pallet {Of}";
         }
     }
 

@@ -1379,7 +1379,14 @@ internal sealed class ValueCompletion
             if (errorTrie?.FindFieldError() is { } error
                 && resultSelectionSet is not null)
             {
-                PocketErrors(target.Path, resultSelectionSet, error);
+                var path = target.Path;
+                PocketErrors(path, resultSelectionSet, error);
+
+                // Another result can still deliver the list, so it is completed with the response.
+                if (selection.UnwrappedKind is TypeKind.List)
+                {
+                    RememberFailedPath(selection, path, error);
+                }
             }
 
             // For shared parent types we keep the target untouched so that
