@@ -73,7 +73,18 @@ public sealed class UnreachedBranchTests
                 "Name is { } v ? Num(0) : Num(Id > 0 && false && v.Length > 1 ? 1 : 2)",
                 "(Name is { } v ? Num(0) : Num(1)).Map(n => Id > 0 && false ? v : n)",
                 "Id > 1 || Pick.Find(Id, out var v) ? Num(1) : Id > 0 && false ? Text(v) : Num(2)",
-                "Id switch { > 1 when Name is { } v || Id > 2 => Id > 0 && false ? Text(v) : Num(1), _ => Num(2) }"
+                "Id switch { > 1 when Name is { } v || Id > 2 => Id > 0 && false ? Text(v) : Num(1), _ => Num(2) }",
+                // The branch has parentheses or a cast around its operation.
+                "Name is { } v ? Num(0) : (Id > 0 && false ? Text(v) : Num(1))",
+                "Name is { } v ? Num(0) : (((Id > 0 && false ? (Text(v)) : (Num(1)))))",
+                "Name is not { } v ? (Id > 0 && false ? Text(v) : Num(1)) : Text(v)",
+                "Name is { } v ? Num(0) : (Id > 1 ? (Id > 0 && false ? Text(v) : Num(1)) : (Num(2)))",
+                "Name is { } v ? Num(0) : (IStep<string>)(Id > 0 && false ? Text(v) : Num(1))",
+                "Id switch { > 1 when Name is { } v || Id > 2 => (Id > 0 && false ? Text(v) : Num(1)), _ => Num(2) }",
+                "Id > 1 && Name is { } v ? Text(v) : (Id > 0 && false ? Text(v) : Num(1))",
+                "Id > 1 || Pick.Find(Id, out var v) ? (Id > 0 && false ? Text(v) : Num(2)) : Text(v)",
+                "Name is { } v ? Num(0) : (from x in Num(1) select Id > 0 && false ? v : x)",
+                "(Name is { } v ? Num(0) : (Num(1))).Map(n => Id > 0 && false ? v : n)"
             ],
             [false, true]);
 

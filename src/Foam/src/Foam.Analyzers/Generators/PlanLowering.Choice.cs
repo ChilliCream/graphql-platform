@@ -164,8 +164,9 @@ internal sealed partial class PlanLowering
                         {
                             Declaration = declaration,
                             // Only code that never runs reads a variable that the branch does not assign.
-                            IsUnassigned = branch.BranchBody is { } start
-                                && semantics.UnassignedVariables.Contains((start.Start, declaration))
+                            IsUnassigned =
+                                branch.Site is { } authored
+                                && semantics.UnassignedVariables.Contains((authored.Start, declaration))
                         });
                 }
             }

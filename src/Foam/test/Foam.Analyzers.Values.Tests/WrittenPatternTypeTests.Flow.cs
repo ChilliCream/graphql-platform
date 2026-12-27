@@ -40,7 +40,8 @@ public sealed partial class WrittenPatternTypeTests
                 // C# reads the variable nowhere that it can reach.
                 "Get.Base() is Late v ? Num(0) : Id > 0 && false ? TakeLate(v) : Num(1)",
                 "Get.Base() is Late { N: int v } ? Num(0) : Id > 0 && false ? Num(v) : Num(1)",
-                "Get.Base() is not Late { N: int v } ? Id > 0 && false ? Num(v) : Num(1) : Num(v)"
+                "Get.Base() is not Late { N: int v } ? Id > 0 && false ? Num(v) : Num(1) : Num(v)",
+                "Get.Base() is not Late { N: int v } ? (Id > 0 && false ? Num(v) : Num(1)) : Num(v)"
             ],
             [false, true]);
 

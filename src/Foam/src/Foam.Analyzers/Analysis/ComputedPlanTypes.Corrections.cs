@@ -357,23 +357,10 @@ internal partial class ComputedPlanTypes
             ? FlowTypeInspector.Read(model.Compilation, declared)?.DisplayName
             : null;
 
-    // The type that the pattern states for the variable. Another generator can supply it, so C# does not know it yet. The
-    // plan has no type for such a part of a dynamic value. A value that is known to have the written type needs no
-    // other one.
+    // The type that the pattern states for the variable. Another generator can supply it, so C# does not know it yet. A
+    // value that is known to have the written type needs no other one.
     private string? ReadWrittenType(SingleVariableDesignationSyntax variable, string? known)
     {
-        var tested = variable.Ancestors().FirstOrDefault(DeclaresPattern) switch
-        {
-            IsPatternExpressionSyntax match => match.Expression,
-            { Parent: SwitchExpressionSyntax match } => match.GoverningExpression,
-            _ => null
-        };
-        if (tested is null
-            || model.GetTypeInfo(tested, cancellationToken).Type is { TypeKind: TypeKind.Dynamic })
-        {
-            return null;
-        }
-
         var written = variable.Parent switch
         {
             DeclarationPatternSyntax pattern => pattern.Type,

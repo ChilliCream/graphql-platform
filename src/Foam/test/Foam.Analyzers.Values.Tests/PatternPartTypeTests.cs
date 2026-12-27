@@ -46,6 +46,13 @@ public sealed class PatternPartTypeTests
         [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {BODY}; }
         """;
 
+    // What C# needs for a dynamic value.
+    private static readonly MetadataReference[] s_dynamic =
+    [
+        MetadataReference.CreateFromFile(typeof(DynamicAttribute).Assembly.Location),
+        MetadataReference.CreateFromFile(typeof(Microsoft.CSharp.RuntimeBinder.Binder).Assembly.Location)
+    ];
+
     [Theory]
     [InlineData("Get.Boxed() is { Other: var t } ? Take(t) : Take(1)")]
     [InlineData("Get.Boxed() is { Other: { } t } ? Take(t) : Take(1)")]
@@ -116,15 +123,20 @@ public sealed class PatternPartTypeTests
         => AssertSameResultAsync(body);
 
     [Theory]
-    [InlineData("(dynamic)Get.Hidden() is Pair { A: var t } ? Take((object)t) : Take(1)")]
     [InlineData("(dynamic)Get.Hidden() is Pair { A: Late t } ? Take((object)t) : Take(1)")]
-    public void Generate_Should_Reject_When_TheWholeValueIsDynamic(string body)
+    [InlineData("(dynamic)Get.Hidden() is Pair { A: Late { } t } ? TakeLate(t) : Take(1)")]
+    [InlineData("(dynamic)Get.Hidden() is Pair(Late t, int n) ? Take((t, n)) : Take(1)")]
+    [InlineData("(dynamic)Get.Hidden() switch { Pair { A: Late t } => TakeLate(t), _ => Take(1) }")]
+    public Task Generate_Should_UseTheWrittenType_When_TheWholeValueIsDynamic(string body)
+        => AssertSameResultAsync(body, s_dynamic);
+
+    [Theory]
+    [InlineData("(dynamic)Get.Hidden() is Pair { A: var t } ? Take((object)t) : Take(1)")]
+    [InlineData("(dynamic)Get.Hidden() is Pair { A: { } t } ? Take((object)t) : Take(1)")]
+    public void Generate_Should_Reject_When_NothingStatesTheTypeOfAPartOfADynamicValue(string body)
     {
         // act
-        var (output, run) = Run(
-            body,
-            MetadataReference.CreateFromFile(typeof(DynamicAttribute).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(Microsoft.CSharp.RuntimeBinder.Binder).Assembly.Location));
+        var (output, run) = Run(body, s_dynamic);
 
         // assert
         Assert.Equal("FOAM201", Assert.Single(run.Diagnostics).Id);
@@ -156,10 +168,7 @@ public sealed class PatternPartTypeTests
     public void Generate_Should_Compose_When_AVariableBelowNotNamesTheWholeDynamicValue(string body)
     {
         // act
-        var (output, run) = Run(
-            body,
-            MetadataReference.CreateFromFile(typeof(DynamicAttribute).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(Microsoft.CSharp.RuntimeBinder.Binder).Assembly.Location));
+        var (output, run) = Run(body, s_dynamic);
 
         // assert
         Assert.Empty(run.Diagnostics);
@@ -167,9 +176,9 @@ public sealed class PatternPartTypeTests
         Assert.Empty(FindErrors(output));
     }
 
-    private static Task AssertSameResultAsync(string body)
+    private static Task AssertSameResultAsync(string body, params MetadataReference[] references)
     {
-        var (output, run) = Run(body);
+        var (output, run) = Run(body, references);
         Assert.Empty(run.Diagnostics);
         Assert.Empty(FindErrors(output));
         return AuthoredResult.AssertSameAsync<string>(output, "Probe.Caller", 5);

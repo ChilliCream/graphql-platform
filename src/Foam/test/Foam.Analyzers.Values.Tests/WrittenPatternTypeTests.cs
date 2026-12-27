@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CSharp.RuntimeBinder;
 
 namespace Foam.Analyzers.Tests;
 
@@ -47,6 +49,7 @@ public sealed partial class WrittenPatternTypeTests
             public static Late? Maybe(int id) => id > 1 ? new() : null;
             public static T Any<T>() where T : new() => new();
             public static object Hidden() => new Late();
+            public static dynamic Dyn() => new Late();
             public static LateBase Base() => new Late();
             public static object Heir() => new Heir();
             public static Known Known() => new Late();
@@ -272,6 +275,34 @@ public sealed partial class WrittenPatternTypeTests
     public Task Run_Should_GiveTheVariableTheWrittenType_When_ACompositionReadsIt(string body, bool isReferenced)
         => AssertSameAsync(body, isReferenced);
 
+    public static MatrixTheoryData<string, string, bool> DynamicValues
+        => new(
+            // C# does not know the first type while Foam runs, and knows the second one.
+            ["LateBase", "Known"],
+            [
+                "Get.Dyn() is {TYPE} t ? Text(Get.Pick(t) + Get.NameOf(t)) : Num(0)",
+                "Get.Dyn() is not {TYPE} { } t ? Num(0) : Text(Get.Pick(t) + Get.NameOf(t))",
+                "Get.Dyn() is {TYPE} t && Get.Pick(t) == \"known\" ? Text(Get.Pick(t)) : Num(0)",
+                "Get.Dyn() is {TYPE} t ? Num(1).Map(n => n + Get.Pick(t)) : Num(0)",
+                "Get.Dyn() is {TYPE} t ? Get.Pick(t) is { } u ? Text(u + Get.Pick(t)) : Num(1) : Num(0)",
+                "Get.Dyn() is {TYPE} t ? Num(0) : (Id > 0 && false ? Text(Get.Pick(t)) : Num(1))",
+                "Get.Dyn() switch { {TYPE} t => Text(Get.Pick(t) + Get.NameOf(t)), _ => Num(0) }",
+                "Get.Dyn() switch { {TYPE} t when Get.Pick(t) == \"known\" => Text(Get.Pick(t)), _ => Num(0) }",
+                "Id switch { > 1 when Get.Dyn() is {TYPE} t => Text(Get.Pick(t)), _ => Num(1) }",
+                "Keep<object>(Get.One()).Then<object, string>((dynamic x) => x is {TYPE} t ? Text(Get.Pick(t)) : Num(0))",
+                "Keep<object>(Get.One()).Then<object, string>((dynamic x) => x switch { {TYPE} t => Text(Get.Pick(t)), _ => Num(0) })"
+            ],
+            [false, true]);
+
+    // The value is a Late, which another overload takes. A call with a dynamic argument would pick that one at run time.
+    [Theory]
+    [MemberData(nameof(DynamicValues))]
+    public Task Run_Should_GiveTheVariableTheWrittenType_When_TheValueIsDynamic(
+        string type,
+        string body,
+        bool isReferenced)
+        => AssertSameAsync(body.Replace("{TYPE}", type), isReferenced);
+
     // The plan states the type of the value with its full name.
     [Theory]
     [InlineData("Get.Many()", false)]
@@ -321,6 +352,9 @@ public sealed partial class WrittenPatternTypeTests
         {
             test.Add(composition, "Composition.cs");
         }
+        // What C# needs for a dynamic value.
+        test.AddReference(MetadataReference.CreateFromFile(typeof(DynamicAttribute).Assembly.Location));
+        test.AddReference(MetadataReference.CreateFromFile(typeof(Binder).Assembly.Location));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [new FoamGenerator().AsSourceGenerator(), new LateTypeGenerator().AsSourceGenerator()],
