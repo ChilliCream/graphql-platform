@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 37, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1422,7 +1422,14 @@ public sealed partial class OperationPlanner
         foreach (var (step, stepIndex, _) in current.GetCandidateSteps(workItemSelectionSet.Id))
         {
             if (!IsEligibleLookupKeyProvider(
-                    step, workItemSelectionSet.Path, lookup, allowSourceSchemaReentry, consumerStep, steps, processed))
+                    step,
+                    workItemSelectionSet.Type,
+                    workItemSelectionSet.Path,
+                    lookup,
+                    allowSourceSchemaReentry,
+                    consumerStep,
+                    steps,
+                    processed))
             {
                 continue;
             }
@@ -1527,7 +1534,8 @@ public sealed partial class OperationPlanner
             && processed.Add(ancestorMatch.Step.SchemaName!)
             && (allowSourceSchemaReentry
                 || !lookup.SchemaName.Equals(ancestorMatch.Step.SchemaName)
-                || CanProvideRequirementLookupKey(ancestorMatch.Step, consumerStep, steps)))
+                || CanProvideRequirementLookupKey(
+                    ancestorMatch.Step, consumerStep, steps, workItemSelectionSet.Type, lookup.Requirements)))
         {
             if (TryInlineIntoAncestorStep(
                 ancestorMatch,
@@ -1613,6 +1621,7 @@ public sealed partial class OperationPlanner
 
     internal static bool IsEligibleLookupKeyProvider(
         OperationPlanStep step,
+        ITypeDefinition type,
         SelectionPath path,
         Lookup lookup,
         bool allowSourceSchemaReentry,
@@ -1624,7 +1633,7 @@ public sealed partial class OperationPlanner
             && processedSchemas.Add(step.SchemaName!)
             && (allowSourceSchemaReentry
                 || !lookup.SchemaName.Equals(step.SchemaName)
-                || CanProvideRequirementLookupKey(step, consumerStep, steps));
+                || CanProvideRequirementLookupKey(step, consumerStep, steps, type, lookup.Requirements));
 
     internal static SelectionSetPartitionerInput CreateLookupKeyPartitionerInput(
         OperationPlanStep step,
@@ -1641,18 +1650,26 @@ public sealed partial class OperationPlanner
         };
 
     /// <summary>
-    /// Determines whether <paramref name="step"/> can provide the key of a lookup into its own
-    /// source schema that resolves a field with requirements of <paramref name="consumerStep"/>,
-    /// which holds when <paramref name="step"/> is a node field branch.
+    /// Determines whether <paramref name="step"/> can provide the <paramref name="key"/> of a lookup
+    /// on <paramref name="type"/> into its own source schema that resolves a field with requirements of
+    /// <paramref name="consumerStep"/>, which holds when a field of the key is served by no other source
+    /// schema or when <paramref name="step"/> is a node field branch.
     /// </summary>
     private static bool CanProvideRequirementLookupKey(
         OperationPlanStep step,
         OperationPlanStep? consumerStep,
-        ImmutableList<PlanStep> steps)
+        ImmutableList<PlanStep> steps,
+        ITypeDefinition type,
+        SelectionSetNode key)
     {
         if (consumerStep is null)
         {
             return false;
+        }
+
+        if (HasFieldServedOnlyBy(step.SchemaName!, type, key))
+        {
+            return true;
         }
 
         // A node field branch is entered with the client's `id` argument, so no parent selection
@@ -1668,6 +1685,56 @@ public sealed partial class OperationPlanner
                         return true;
                     }
                 }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Determines whether a field of <paramref name="selectionSet"/> on <paramref name="type"/>, at any depth,
+    /// is served by no source schema other than <paramref name="schemaName"/>. External fields serve nothing.
+    /// </summary>
+    private static bool HasFieldServedOnlyBy(
+        string schemaName,
+        ITypeDefinition type,
+        SelectionSetNode selectionSet)
+    {
+        if (type is not FusionComplexTypeDefinition complexType)
+        {
+            return false;
+        }
+
+        var selections = selectionSet.Selections;
+
+        for (var i = 0; i < selections.Count; i++)
+        {
+            if (selections[i] is not FieldNode fieldNode
+                || !complexType.Fields.TryGetField(
+                    fieldNode.Name.Value,
+                    allowInaccessibleFields: true,
+                    out var field))
+            {
+                continue;
+            }
+
+            var hasOtherSource = false;
+
+            foreach (var source in field.Sources.Members)
+            {
+                if (!source.SchemaName.Equals(schemaName, StringComparison.Ordinal)
+                    && source is { IsExternal: false, IsSourceExternal: false })
+                {
+                    hasOtherSource = true;
+                    break;
+                }
+            }
+
+            if (!hasOtherSource
+                || (fieldNode.SelectionSet is { } child
+                    && HasFieldServedOnlyBy(schemaName, field.Type.NamedType(), child)))
+            {
+                return true;
             }
         }
 

@@ -1063,6 +1063,53 @@ public sealed class RequirementTests : FusionTestBase
         Assert.Equal("__fusion_2_id", requirement.Key);
     }
 
+    [Fact]
+    public void Plan_Should_FetchRootListOnce_When_LookupBackUsesAnotherKeyThanRequirementLookup()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: catalog
+            type Query {
+              productById(id: Int!): Product @lookup @internal
+              products: [Product!]!
+            }
+
+            type Product {
+              id: Int!
+              slug: String!
+              sku: String! @shareable
+              name(r: Float @require(field: "rating")): String!
+            }
+            """,
+            """
+            # name: reviews
+            type Query {
+              productBySku(sku: String!): Product @lookup @internal
+            }
+
+            type Product {
+              sku: String! @shareable
+              rating: Float!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              products {
+                slug
+                name
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static string DescribeRequirements(OperationPlan plan)
     {
         var lines = new List<string>();
