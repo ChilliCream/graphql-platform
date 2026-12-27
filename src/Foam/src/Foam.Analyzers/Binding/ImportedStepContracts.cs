@@ -74,6 +74,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 return CanNameNamedType(compilation.GetSpecialType(SpecialType.System_Object), kind, within);
             case INamedTypeSymbol named when named.TypeKind != TypeKind.Error:
                 return CanNameNamedType(named, kind, within);
+            case INamedTypeSymbol generated when kind == NameKind.Type && generated.IsGeneratedUnion(_symbols):
+                return CanNameNamedType(generated.ContainingType, kind, within);
             default:
                 return type.TypeKind is TypeKind.Dynamic or TypeKind.TypeParameter;
         }

@@ -110,7 +110,7 @@ internal sealed class ExtensionCallResolver(
                     new(call, record, constructor, receiverValue),
                     out var constructed))
             {
-                if (GetDeclaredValueType(constructed) is { } value)
+                if (GetDeclaredValueType(constructed, Symbols) is { } value)
                 {
                     _receivers[call.Span] = value;
                 }
@@ -201,7 +201,7 @@ internal sealed class ExtensionCallResolver(
             factory = factory.ConstructedFrom.Construct(constructedFactory.TypeArguments.ToArray());
         }
         var contract = _imports.ReadFactoryContract(factory, Owner);
-        if (GetValueType(factory.ReturnType) is { } importedValue)
+        if (GetValueType(factory.ReturnType, Symbols) is { } importedValue)
         {
             _receivers[call.Span] = importedValue;
             if (contract is { PreservesChildValue: false }
@@ -286,7 +286,7 @@ internal sealed class ExtensionCallResolver(
 
         var actual = Model.GetTypeInfo(expression, CancellationToken).Type;
         if (actual is not null
-            && GetValueType(actual) is { } actualValue
+            && GetValueType(actual, Symbols) is { } actualValue
             && HasUsableValue(expression, actualValue)
             && !UnboundValues.IsGuessed(Model, expression, CancellationToken)
             && !context.IsGuess(expression))
@@ -310,7 +310,7 @@ internal sealed class ExtensionCallResolver(
                     operation,
                     out var bound)
                     is not { } composed
-                || GetValueType(composed) is not { } composedValue
+                || GetValueType(composed, Symbols) is not { } composedValue
                 || !ComposedReceiverType.IsClosed(composedValue))
             {
                 return null;
@@ -324,7 +324,9 @@ internal sealed class ExtensionCallResolver(
         }
         if (call.Constructor is not null)
         {
-            return actual is INamedTypeSymbol created && IsSourceType(created) ? GetDeclaredValueType(created) : null;
+            return actual is INamedTypeSymbol created && IsSourceType(created)
+                ? GetDeclaredValueType(created, Symbols)
+                : null;
         }
         if (expression is not InvocationExpressionSyntax invocation || call.Extension is not null)
         {
@@ -344,7 +346,7 @@ internal sealed class ExtensionCallResolver(
     private ITypeSymbol? ReadFactoryValue(InvocationExpressionSyntax invocation, CallOperationInfo call)
     {
         if (FindFactoryRecord(call) is not { } record
-            || GetDeclaredValueType(record) is not { } value)
+            || GetDeclaredValueType(record, Symbols) is not { } value)
         {
             return null;
         }
@@ -370,7 +372,7 @@ internal sealed class ExtensionCallResolver(
         return
             !UnboundValues.IsGuessed(Model, invocation, CancellationToken)
             && LocalExtensionInference.TryConstruct(context, new(invocation, record, constructor), out var constructed)
-            && GetDeclaredValueType(constructed) is { } constructedValue
+            && GetDeclaredValueType(constructed, Symbols) is { } constructedValue
             && HasUsableValue(invocation, constructedValue)
             ? constructedValue
             : null;
@@ -434,7 +436,7 @@ internal sealed class ExtensionCallResolver(
             return null;
         }
         var constructed = definition.Construct(child);
-        return GetValueType(constructed.ReturnType);
+        return GetValueType(constructed.ReturnType, Symbols);
     }
 
     private bool IsGenericChild(ITypeSymbol parameter, ITypeSymbol typeParameter)
@@ -504,14 +506,14 @@ internal sealed class ExtensionCallResolver(
         => FindFactoryRecord(operation) is { IsGenericType: false } record
         && StepConstructorInspector.FindSourceConstructor(record, CancellationToken)
             is { Parameters.Length: 1 } constructor
-        && GetDeclaredValueType(record) is { } value
+        && GetDeclaredValueType(record, Symbols) is { } value
             ? (constructor.Parameters[0].Type, value)
             : null;
 
     private bool IsSourceType(INamedTypeSymbol type)
         => SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, _compilation.Assembly);
 
-    private ITypeSymbol? GetDeclaredValueType(INamedTypeSymbol record)
+    internal static ITypeSymbol? GetDeclaredValueType(INamedTypeSymbol record, KnownTypeSymbols symbols)
     {
         var methods = record.GetMembers("Execute");
         if (methods.Length != 1
@@ -525,37 +527,37 @@ internal sealed class ExtensionCallResolver(
         if (result is INamedTypeSymbol { Arity: 0 }
             && ExecutionMethod.TaskKind(result) != ExecutionMethodKind.Sync)
         {
-            return Symbols.CompilationUnit;
+            return symbols.CompilationUnit;
         }
         if (result.IsTask())
         {
             result = ((INamedTypeSymbol)result).TypeArguments[0];
         }
         if (result is INamedTypeSymbol named
-            && (named.IsDefinition(Symbols.Step) || named.IsDefinition(Symbols.Result)))
+            && (named.IsDefinition(symbols.Step) || named.IsDefinition(symbols.Result)))
         {
             return named.TypeArguments[0];
         }
         return
             ExecutionMethod.TaskKind(result) == ExecutionMethodKind.Sync
             && result.TypeKind is not (TypeKind.Error or TypeKind.Dynamic)
-            && GetValueType(result) is null
+            && GetValueType(result, symbols) is null
             ? execute.ReturnsVoid
-                ? Symbols.CompilationUnit
+                ? symbols.CompilationUnit
                 : result
             : null;
     }
 
-    private ITypeSymbol? GetValueType(ITypeSymbol type)
+    private static ITypeSymbol? GetValueType(ITypeSymbol type, KnownTypeSymbols symbols)
     {
-        if (type.IsDefinition(Symbols.Step))
+        if (type.IsDefinition(symbols.Step))
         {
             return ((INamedTypeSymbol)type).TypeArguments[0];
         }
         ITypeSymbol? value = null;
         foreach (var item in type.AllInterfaces)
         {
-            if (item.IsDefinition(Symbols.Step))
+            if (item.IsDefinition(symbols.Step))
             {
                 if (value is not null)
                 {

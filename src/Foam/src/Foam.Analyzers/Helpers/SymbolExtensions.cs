@@ -411,6 +411,21 @@ internal static class SymbolExtensions
     }
 
     /// <summary>
+    /// Gets whether the type is the <c>Error</c> or <c>Result</c> type that Foam generates in a step. C# does not know
+    /// it before the generator runs, but generated code can name it.
+    /// </summary>
+    public static bool IsGeneratedUnion(this ITypeSymbol type, KnownTypeSymbols symbols)
+        => type
+            is IErrorTypeSymbol
+        {
+            Name: "Error" or "Result",
+            Arity: 0,
+            CandidateSymbols.IsEmpty: true,
+            ContainingType: { } step
+        }
+        && step.HasAttribute(symbols.StepAttribute);
+
+    /// <summary>
     /// Gets whether the type, one of its array elements or one of its type arguments matches.
     /// </summary>
     public static bool HasTypePart(ITypeSymbol type, Func<ITypeSymbol, bool> matches)

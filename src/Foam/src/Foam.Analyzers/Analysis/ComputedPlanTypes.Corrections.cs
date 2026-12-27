@@ -66,9 +66,11 @@ internal partial class ComputedPlanTypes
         }
 
         // C# infers the type of a block from its returns when a lambda with that block is an argument.
-        var text = expression is BlockSyntax
-            ? $"global::System.Array.ConvertAll(new int[0], __foamItem => {expression})[0]"
-            : expression.ToString();
+        var text = StateSteps(expression) ?? expression.ToString();
+        if (expression is BlockSyntax)
+        {
+            text = $"global::System.Array.ConvertAll(new int[0], __foamItem => {text})[0]";
+        }
         var conditions = new List<SyntaxNode>();
         for (var node = expression; node != method; node = node.Parent!)
         {
@@ -193,7 +195,7 @@ internal partial class ComputedPlanTypes
             .Select(static type => $" where {CSharpIdentifier.Escape(type.Name)} : struct");
         return BindProbe(
             $"<{string.Join(", ", names)}>({string.Join(", ", parameters)}){string.Concat(constraints)}",
-            string.Join(", ", inputs.Select(static input => input.Argument)),
+            string.Join(", ", inputs.Select(input => StateSteps(input.Argument) ?? input.Argument.ToString())),
             slots.Select(static slot => $"{slot.Type} {CSharpIdentifier.Escape(slot.Name)}"))?.TypeArguments;
     }
 
@@ -273,24 +275,34 @@ internal partial class ComputedPlanTypes
         out bool mayContainNull)
     {
         mayContainNull = false;
-        return
-            ReadGuessedType(expression, known) is { } guessed
-            && ReadSlots(expression) is { } slots
-            && InferOrDynamic(expression, slots, out mayContainNull, preserveNullability) is { } type
-            && IsOtherType(type, guessed, expression.SpanStart)
-            ? type
-            : null;
+        var text = StateSteps(expression);
+        if (ReadGuessedType(expression, known, takesStep: text is not null) is not { } guessed
+            || ReadSlots(expression) is not { } slots)
+        {
+            return null;
+        }
+
+        var type = text is not null && slots.Count == 0
+            ? InferExpression(text, []) is { } inferred
+                ? ReadInferredType(inferred, expression.SpanStart, out _, requireWritableTuple: false)
+                : null
+            : InferOrDynamic(expression, slots, out mayContainNull, preserveNullability);
+        return type is not null && IsOtherType(type, guessed, expression.SpanStart) ? type : null;
     }
 
     // The type that the plan was built with. Without one of C#, it can come from a variable that is corrected.
-    private ITypeSymbol? ReadGuessedType(ExpressionSyntax expression, string? known)
+    private ITypeSymbol? ReadGuessedType(ExpressionSyntax expression, string? known, bool takesStep)
     {
         var authored = model.GetTypeInfo(expression, cancellationToken).Type;
         if (ValueExpressionInspector.IsUnbound(authored) || ContainsErrorType(authored!, expression.SpanStart))
         {
             return known is null || _corrected is null ? null : ReadLinkedType(known, expression.SpanStart);
         }
-        return UnboundValues.DecideType(model, expression, cancellationToken) ? authored : null;
+        return takesStep
+            || ReadsCorrectedValue(expression)
+            || UnboundValues.DecideType(model, expression, cancellationToken)
+                ? authored
+                : null;
     }
 
     private string? FindChangedPatternType(SingleVariableDesignationSyntax variable, string? known)
@@ -443,10 +455,12 @@ internal partial class ComputedPlanTypes
     }
 
     // The errors and the resources of a step are known before the plan is linked, so they cannot be corrected here. An
-    // operation that has no type yet did not take a guess.
+    // operation that has no type yet did not take a guess. A later check of the generated plan reports the overload that
+    // C# selects for a step.
     private bool RejectGuessedType(PlanOperationInfo node, ExpressionSyntax expression)
     {
-        if (FindChangedType(expression) is not { } type)
+        if (!UnboundValues.DecideType(model, expression, cancellationToken)
+            || FindChangedType(expression) is not { } type)
         {
             return false;
         }

@@ -228,7 +228,7 @@ internal sealed class ForEachSourceBinding(
     private static ITypeSymbol? ReadItem(Compilation compilation, MethodDeclarationSyntax method, ITypeSymbol? source)
         => ForEachTypes.ElementType(compilation, source) is { } item
         && GeneratedTypeNames.For(compilation).FindUnavailable(item) is null
-        && CanWrite(item, method)
+        && CanWrite(compilation, item, method)
             ? item
             : null;
 
@@ -295,17 +295,17 @@ internal sealed class ForEachSourceBinding(
     private static bool IsDeclaredIn(ISymbol symbol, TextSpan expression)
         => symbol.DeclaringSyntaxReferences.Any(reference => expression.Contains(reference.Span));
 
-    internal static bool CanWrite(ITypeSymbol type, MethodDeclarationSyntax method)
-        => type.TypeKind != TypeKind.Error
+    internal static bool CanWrite(Compilation compilation, ITypeSymbol type, MethodDeclarationSyntax method)
+        => (type.TypeKind != TypeKind.Error || type.IsGeneratedUnion(KnownTypeSymbols.GetOrCreate(compilation)))
         && type switch
         {
             ITypeParameterSymbol parameter => parameter.ContainingSymbol.DeclaringSyntaxReferences.Any(reference =>
                 reference.SyntaxTree == method.SyntaxTree && reference.Span.Contains(method.Span)
             ),
-            INamedTypeSymbol named => named.TypeArguments.All(argument => CanWrite(argument, method))
-                && (named.ContainingType is null || CanWrite(named.ContainingType, method)),
-            IArrayTypeSymbol array => CanWrite(array.ElementType, method),
-            IPointerTypeSymbol pointer => CanWrite(pointer.PointedAtType, method),
+            INamedTypeSymbol named => named.TypeArguments.All(argument => CanWrite(compilation, argument, method))
+                && (named.ContainingType is null || CanWrite(compilation, named.ContainingType, method)),
+            IArrayTypeSymbol array => CanWrite(compilation, array.ElementType, method),
+            IPointerTypeSymbol pointer => CanWrite(compilation, pointer.PointedAtType, method),
             _ => true
         };
 

@@ -551,6 +551,19 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     BindImportedWrapper(wrapper, call, symbol, ownerPosition + childSite.Start, computedValue)
                     ?? importedName;
             }
+            // The conditions of the wrapper were read with the type argument that C# guessed, so another one cannot
+            // replace it here.
+            else if (importedName is not null
+                && computedValue is not null
+                && BindImportedWrapper(wrapper, call, symbol, ownerPosition + childSite.Start, computedValue)
+                    is { } rebound
+                && NamesOtherType(importedName, rebound, wrapper.SpanStart))
+            {
+                return RejectedTarget(node, "unresolved factory construction") with
+                {
+                    TypeArgumentsExample = ShowExplicitTypeArguments(expression, symbol)
+                };
+            }
         }
         if (needsBinding && importedName is null)
         {
@@ -668,6 +681,11 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     is { } arguments)
             {
                 name += $"<{string.Join(", ", arguments)}>";
+                if (HasOpenValue(node, symbol, arguments, ownerPosition))
+                {
+                    openResult = node.ValueType;
+                    openExample = ShowExplicitTypeArguments(expression, symbol);
+                }
             }
             else
             {
@@ -707,6 +725,19 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             name,
             hasLocalServices);
     }
+
+    // Whether the plan has the value of the step with a type parameter of the step, although the call has another type
+    // for it. The plan does not take a type that an argument converts to.
+    private bool HasOpenValue(PlanOperationInfo node, INamedTypeSymbol step, string?[] arguments, int position)
+        => node.OpenValueType is { } value
+        && step.TypeParameters.Any(parameter =>
+            FlowTypeInspector.Read(Compilation, parameter) is { } open
+            && value.Contains(open)
+            && (arguments[parameter.Ordinal] is PlanNodeCallTargetInfo.ResultType
+                ? FindTypeParameter(parameter.Name, position) is null
+                : ComputedPlanTypes.WithoutNullability(arguments[parameter.Ordinal]!)
+                    != CSharpIdentifier.Escape(parameter.Name))
+        );
 
     private bool HasPublicPlan(INamedTypeSymbol step)
         => step.GetMembers("Plan")
@@ -1110,6 +1141,15 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         }
         return false;
     }
+
+    // The names of tuple elements and '?' make no other type. C# cannot compare a type that it does not know yet.
+    private bool NamesOtherType(string first, string second, int position)
+        => first != second
+        && _computed!.ReadLinkedType(first, position) is { } left
+        && _computed.ReadLinkedType(second, position) is { } right
+        && !SymbolExtensions.HasTypePart(left, static part => part.TypeKind == TypeKind.Error)
+        && !SymbolExtensions.HasTypePart(right, static part => part.TypeKind == TypeKind.Error)
+        && !Compilation.ClassifyCommonConversion(left, right).IsIdentity;
 
     // The plan takes the type arguments from what C# binds before generation. An extension method can hide the member
     // that an argument calls until then, so C# can infer other ones from the generated call.

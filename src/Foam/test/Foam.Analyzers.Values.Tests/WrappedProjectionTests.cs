@@ -222,7 +222,7 @@ public sealed class WrappedProjectionTests
     [InlineData("WhenAll(Provide({child}, new Resource()), Later(1))")]
     [InlineData("Using(Later(1), r => {child}, r => Ok())")]
     [InlineData("{child}.Finally(Ok())")]
-    public void Generate_Should_RejectTheValue_When_AnOperationPassesOnATypeThatFoamGenerates(string operation)
+    public async Task Generate_Should_PassTheValueOn_When_ItsTypeContainsATypeThatFoamGenerates(string operation)
     {
         // arrange
         var child = "Later(2).Map(v => (v, new System.Collections.Generic.List<Later.Error>()))";
@@ -232,8 +232,8 @@ public sealed class WrappedProjectionTests
         var run = test.Run();
 
         // assert
-        Assert.Equal("FOAM201", Assert.Single(run.GeneratorDiagnostics).Id);
-        AssertCompiles(run);
+        Assert.Empty(run.GeneratorDiagnostics);
+        await GenericCompositionTests.AssertRunsAsync(run, 5);
     }
 
     [Theory]

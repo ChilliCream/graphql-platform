@@ -380,7 +380,12 @@ internal sealed class CallAnalysis(
         result.Node = FlowOperationInfo.Create(PlanOperationKind.Call, contract.DisplayName, new([part.Node]));
         if (contract.PreservesChildValue)
         {
-            result.Value = part.Value;
+            // The type of the child can be unknown, and a tuple of the child can have other element names. A generic
+            // wrapper takes its type from the child, so the type in its contract can be a guess of C#.
+            result.Value =
+                contract is { Arity: 0, ResultType: { } declared } && part.Value.Type != declared.DisplayName
+                    ? part.Value.WithDeclaredType(declared)
+                    : part.Value;
         }
         else if (constructedResult is null && contract.UsesChildResultParameter(inputIndex))
         {

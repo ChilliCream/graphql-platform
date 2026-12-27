@@ -106,6 +106,15 @@ public sealed class PartlyBoundTupleTests
         => await AssertRunsAsync(body);
 
     [Theory]
+    // C# does not know the type Later.Error before the generator runs.
+    [InlineData("Boxed(Later(2).Then(v => Ok((v, new List<Later.Error>()))).Finally(Ok())).Map(p => p.v + 3)")]
+    [InlineData("Later(2).Then(v => Boxed(Ok((v, new List<Later.Error>())))).Map(p => p.v + 3)")]
+    // The wrapper declares the type of its value.
+    [InlineData("Pair(Later(2).Then(v => Ok((v, 3)))).Map(p => p.Item1 + p.Item2)")]
+    public async Task Generate_Should_PassTheTupleOn_When_ItsTypeIsKnownOnlyAfterGeneration(string body)
+        => await AssertRunsAsync(body);
+
+    [Theory]
     [InlineData("Boxed({loop}.Map(l => l)).Map(l => {sum})")]
     [InlineData("Boxed(from l in {loop} select l).Map(l => {sum})")]
     [InlineData("Boxed(from l in {loop} let m = l select m).Map(l => {sum})")]
@@ -129,26 +138,12 @@ public sealed class PartlyBoundTupleTests
     }
 
     [Theory]
-    // Foam generates the type Later.Error, so no plan can name it.
-    [InlineData(
-        "Boxed(Later(2).Then(v => Ok((v, new List<Later.Error>()))).Finally(Ok())).Map(p => p.v)",
-        "FOAM201",
-        "Ok((v, new List<Later.Error>()))")]
     [InlineData(
         "WhenAll(Later(2).Then(v => Ok((v, new { v }))), Later(1)).Map((p, n) => p.v)",
         "FOAM222",
         "(v, new { v })")]
     // The wrapper takes the tuple from Ok itself.
-    [InlineData(
-        "Later(2).Then(v => Boxed(Ok((v, new List<Later.Error>())))).Map(p => p.v)",
-        "FOAM201",
-        "Boxed(Ok((v, new List<Later.Error>())))")]
     [InlineData("Later(2).Then(v => Boxed(Ok((v, new { v })))).Map(p => p.v)", "FOAM222", "(v, new { v })")]
-    // A wrapper of one type reports every child whose type is computed.
-    [InlineData(
-        "Pair(Later(2).Then(v => Ok((v, 3)))).Map(p => p.Item1)",
-        "FOAM201",
-        "Pair(Later(2).Then(v => Ok((v, 3)))).Map(p => p.Item1)")]
     public void Generate_Should_ReportTheValue_When_TheTupleCannotBePassedOn(string body, string id, string site)
     {
         // arrange

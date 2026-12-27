@@ -512,6 +512,7 @@ internal partial class ComputedPlanTypes(
             {
                 item = _names.Format(linked);
                 (_types ??= []).Add(new(node.Address + ForEachTypes.ItemSuffix, item, null));
+                (_corrected ??= [with(StringComparer.Ordinal)]).Add(node.Address + ForEachTypes.ItemSuffix);
             }
         }
 
@@ -1076,7 +1077,7 @@ internal partial class ComputedPlanTypes(
         {
             return Infer(argument, slots, out _, out _);
         }
-        return InferExpression(argument.ToString(), []) is { } type
+        return InferExpression(StateSteps(argument) ?? argument.ToString(), []) is { } type
             ? ReadInferredType(type, argument.SpanStart, out _, requireWritableTuple: false)
             : null;
     }
@@ -2068,6 +2069,7 @@ internal partial class ComputedPlanTypes(
             return null;
         }
 
+        text ??= StateSteps(expression) ?? expression.ToString();
         // A naturally typed lambda supplies the earlier range and continuation variables.
         // Binding its return type needs only authored syntax and the linked result types.
         // Do not introduce a probe parameter for a name declared in the copied body.
@@ -2099,13 +2101,13 @@ internal partial class ComputedPlanTypes(
             && !readsOtherVariable
             && expression is ExpressionSyntax value
             && (model.GetNullableContext(value.SpanStart) & nullable) == nullable
-            && InferExpression(text ?? value.ToString(), parameters) is { } inferred)
+            && InferExpression(text, parameters) is { } inferred)
         {
             return ReadInferredType(inferred, value.SpanStart, out rejection, requireWritableTuple);
         }
 
         var probe = SyntaxFactory.ParseExpression(
-            $"new[] {{ ({string.Join(", ", parameters)}) => {text ?? expression.ToString()} }}");
+            $"new[] {{ ({string.Join(", ", parameters)}) => {text} }}");
         if (HasFailingPattern(SyntaxFactory.Block(SyntaxFactory.ExpressionStatement(probe))))
         {
             rejection = new(FailingPattern.Rejection);
@@ -2126,7 +2128,7 @@ internal partial class ComputedPlanTypes(
             && !readsOtherVariable
             && CanContainNullability(result)
             && HasNullableAnnotations(expression.SpanStart)
-            && InferNullable(text ?? expression.ToString(), expression.SpanStart, parameters) is { } annotated)
+            && InferNullable(text, expression.SpanStart, parameters) is { } annotated)
         {
             return annotated;
         }
@@ -2649,10 +2651,11 @@ internal partial class ComputedPlanTypes(
         return false;
     }
 
-    private bool IsWritableSlotType(ITypeSymbol type) => ForEachSourceBinding.CanWrite(type, method);
+    private bool IsWritableSlotType(ITypeSymbol type) => ForEachSourceBinding.CanWrite(model.Compilation, type, method);
 
     private bool ContainsErrorType(ITypeSymbol type, int position)
         => type.TypeKind == TypeKind.Error
+            && !type.IsGeneratedUnion(KnownTypeSymbols.GetOrCreate(model.Compilation))
         || type switch
         {
             ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } parameter => !model

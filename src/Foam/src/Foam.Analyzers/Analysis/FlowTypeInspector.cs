@@ -33,6 +33,7 @@ internal static class FlowTypeInspector
         {
             var names = GeneratedTypeNames.For(compilation);
             flow = Create(
+                KnownTypeSymbols.GetOrCreate(compilation),
                 type,
                 ReferenceExpansion.Include,
                 MaxVarianceDepth,
@@ -59,6 +60,7 @@ internal static class FlowTypeInspector
         + parameter.Ordinal;
 
     private static FlowTypeInfo Create(
+        KnownTypeSymbols symbols,
         ITypeSymbol type,
         ReferenceExpansion references,
         int varianceDepth,
@@ -92,6 +94,7 @@ internal static class FlowTypeInspector
                     var canVary = varianceDepth > 0 && named.TypeParameters[i].Variance != VarianceKind.None;
                     values.Add(
                         Create(
+                            symbols,
                             types[i],
                             canVary ? ReferenceExpansion.Include : ReferenceExpansion.Omit,
                             canVary ? varianceDepth - 1 : 0,
@@ -102,7 +105,10 @@ internal static class FlowTypeInspector
                     named.TypeParameters.Select(static parameter => new TypeVarianceInfo(parameter.Variance)));
                 if (named.ContainingType is { IsGenericType: true } containingType)
                 {
-                    arguments = new([Create(containingType, ReferenceExpansion.Omit, 0, ancestors), .. arguments]);
+                    arguments = new([
+                        Create(symbols, containingType, ReferenceExpansion.Omit, 0, ancestors),
+                        .. arguments
+                    ]);
                     variance = new([new(VarianceKind.None), .. variance]);
                 }
             }
@@ -118,6 +124,7 @@ internal static class FlowTypeInspector
         if (type is IArrayTypeSymbol arrayType)
         {
             var element = Create(
+                symbols,
                 arrayType.ElementType,
                 varianceDepth > 0 ? ReferenceExpansion.Include : ReferenceExpansion.Omit,
                 Math.Max(0, varianceDepth - 1),
@@ -130,11 +137,11 @@ internal static class FlowTypeInspector
         {
             for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
             {
-                (targets ??= []).Add(Create(baseType, ReferenceExpansion.Omit, varianceDepth, ancestors));
+                (targets ??= []).Add(Create(symbols, baseType, ReferenceExpansion.Omit, varianceDepth, ancestors));
             }
             foreach (var @interface in type.AllInterfaces)
             {
-                (targets ??= []).Add(Create(@interface, ReferenceExpansion.Omit, varianceDepth, ancestors));
+                (targets ??= []).Add(Create(symbols, @interface, ReferenceExpansion.Omit, varianceDepth, ancestors));
             }
             ancestors!.Remove(definitionToExpand);
         }
@@ -158,7 +165,7 @@ internal static class FlowTypeInspector
             ContainsTypeParameter =
                 type is ITypeParameterSymbol || arguments.Any(static argument => argument.ContainsTypeParameter),
             HasIncompleteIdentity =
-                type.TypeKind == TypeKind.Error
+                type.TypeKind == TypeKind.Error && !type.IsGeneratedUnion(symbols)
                 || type is INamedTypeSymbol { IsAnonymousType: true }
                 || arguments.Any(static argument => argument.HasIncompleteIdentity),
             WritingMembers = type.IsValueType ? new(WritingMembers.Read(type)) : default,

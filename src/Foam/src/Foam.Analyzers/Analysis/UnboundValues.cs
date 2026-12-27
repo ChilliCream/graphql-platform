@@ -503,7 +503,7 @@ internal static partial class UnboundValues
                 || invoke.Parameters.Length == ReadParameters(lambda).Count);
     }
 
-    private static IParameterSymbol? FindParameter(IMethodSymbol method, ArgumentSyntax argument)
+    internal static IParameterSymbol? FindParameter(IMethodSymbol method, ArgumentSyntax argument)
     {
         if (argument.NameColon is { } name)
         {

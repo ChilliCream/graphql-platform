@@ -111,6 +111,13 @@ public sealed class WrapperValueTypeTests
         => await AssertSameAsync($"({source}).Map(y => Data.Kind(y))");
 
     [Theory]
+    [InlineData("Id > 0 ? Within(Ok(new[] { n })) : Within(Ok(new[] { 2 }))")]
+    [InlineData("Id > 0 ? Within(Ok(new[] { 2 })) : Within(Ok(new[] { n }))")]
+    [InlineData("Id switch { > 0 => Within(Ok(new[] { n })), _ => Within(Ok(new[] { 2 })) }")]
+    public async Task Generate_Should_UseTheTypeOfTheArray_When_ABranchWrapsAnEarlierValue(string branches)
+        => await AssertSameAsync($"Count(Id).Then(n => {branches}).Map(y => Data.Kind(y[0]))");
+
+    [Theory]
     [InlineData("Lead(\"x\", FindName(Id)).Map(n => n ?? \"none\")")]
     [InlineData("Lead(\"x\", GetName(Id)).Map(n => n.Trim())")]
     public async Task Generate_Should_KeepTheNullability_When_TheValueAndTheChildAreReferences(string source)

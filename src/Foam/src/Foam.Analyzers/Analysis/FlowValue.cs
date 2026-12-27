@@ -112,6 +112,17 @@ internal sealed class FlowValue(
         };
 
     /// <summary>
+    /// The same value with the type that a wrapper declares for it.
+    /// </summary>
+    public FlowValue WithDeclaredType(FlowTypeInfo type)
+        => new(type.DisplayName, IsChild, type, Identity)
+        {
+            HasUnknownFacts = HasUnknownFacts,
+            HasDeclaredType = true,
+            TupleItems = TupleItems
+        };
+
+    /// <summary>
     /// The value with a type that follows from declared types. Lowering still computes the name that it writes.
     /// </summary>
     public FlowValue WithLinkedType(FlowTypeInfo type)

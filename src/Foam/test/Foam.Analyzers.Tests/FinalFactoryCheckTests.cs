@@ -209,6 +209,41 @@ public sealed class FinalFactoryCheckTests
     public async Task Analyze_Should_ReportFactoryMismatch_When_OnlyTheInferredTypeArgumentsChange(string path)
     {
         // arrange
+        var test = CreateInspect("IStep<int>[]", "new[] { new Token() }");
+        SetPath(test, path);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        var input = FindMethod(run.Input, "Inspect");
+        var output = FindMethod(run.Output, "Inspect");
+        Assert.Equal(input.OriginalDefinition, output.OriginalDefinition, SymbolEqualityComparer.Default);
+        Assert.Equal(SpecialType.System_Object, input.TypeArguments[1].SpecialType);
+        Assert.Equal(SpecialType.System_String, output.TypeArguments[1].SpecialType);
+        await AssertDiagnosticAsync(run, "FOAM206", "Library.Steps.Inspect");
+    }
+
+    [Fact]
+    public void Generate_Should_AskForTheTypeArguments_When_AStepSelectsAnotherOverload()
+    {
+        // arrange
+        var test = CreateInspect("IStep<int>", "new Token()");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        var issue = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal("FOAM206", issue.Id);
+        Assert.DoesNotContain(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
+            static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+    }
+
+    // The overload of Convert for the parameter type fits the argument only after the generator runs.
+    private static CompilationTest CreateInspect(string parameterType, string argument)
+    {
         var reference = new CompilationTest("""
             using Foam;
             namespace Library;
@@ -224,7 +259,7 @@ public sealed class FinalFactoryCheckTests
                 private IStep<TValue> Execute() => Steps.Refuse(typeof(TData).Name).Then(Next);
             }
             """, "FactoryLibrary").Run().EmitReference();
-        var test = new CompilationTest("""
+        return new CompilationTest($$"""
             using Foam;
             namespace Consumer;
 
@@ -236,22 +271,10 @@ public sealed class FinalFactoryCheckTests
             [Step] public sealed partial record Run
             {
                 private static object Convert(object value) => 1;
-                private static string Convert(IStep<int> value) => "changed";
-                private IStep<int> Execute() => Library.Steps.Inspect(data: Convert(new Token()), next: Flow.Ok(1));
+                private static string Convert({{parameterType}} value) => "changed";
+                private IStep<int> Execute() => Library.Steps.Inspect(data: Convert({{argument}}), next: Flow.Ok(1));
             }
             """, reference: reference);
-        SetPath(test, path);
-
-        // act
-        var run = test.Run();
-
-        // assert
-        var input = FindMethod(run.Input, "Inspect");
-        var output = FindMethod(run.Output, "Inspect");
-        Assert.Equal(input.OriginalDefinition, output.OriginalDefinition, SymbolEqualityComparer.Default);
-        Assert.Equal(SpecialType.System_Object, input.TypeArguments[1].SpecialType);
-        Assert.Equal(SpecialType.System_String, output.TypeArguments[1].SpecialType);
-        await AssertDiagnosticAsync(run, "FOAM206", "Library.Steps.Inspect");
     }
 
     [Fact]
