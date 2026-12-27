@@ -13,6 +13,8 @@ public sealed class FoamGenerator : IIncrementalGenerator
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        LanguageVersionGenerator.Register(context);
+
         var cache = context
             .CompilationProvider.Select(static (compilation, _) => new DeclarationSurface(compilation))
             .WithComparer(DeclarationSurface.Comparer)

@@ -8,7 +8,6 @@ using Foam.Analyzers.Inspectors;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Generators;
 
@@ -32,6 +31,12 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
     public InspectionBatch InspectBatch(Compilation compilation, CancellationToken cancellationToken)
     {
         var csharpCompilation = (CSharpCompilation)compilation;
+        if (!LanguageVersionInspector.IsSupported(csharpCompilation))
+        {
+            // LanguageVersionGenerator reports an error in place of these steps.
+            return new([], ForEach: null);
+        }
+
         EquatableArray<int> globalImportTreeIndices;
         lock (_importsLock)
         {
@@ -178,17 +183,8 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
         ImmutableArray<DeclarationInfo>.Builder? pendingLoops = null;
         var inspector = new DeclarationInspector(usingResolver, overloads);
         var symbols = KnownTypeSymbols.GetOrCreate(compilation);
-        var root = tree.GetRoot(cancellationToken);
-        foreach (
-            var node in root.DescendantNodes(static parent =>
-                parent is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax
-            ))
+        foreach (var syntax in DeclarationInspector.FindCandidates(tree.GetRoot(cancellationToken)))
         {
-            if (node is not TypeDeclarationSyntax { AttributeLists.Count: > 0 } syntax)
-            {
-                continue;
-            }
-
             cancellationToken.ThrowIfCancellationRequested();
             model ??= compilation.GetSemanticModel(tree);
             if (inspector.TryHandle(symbols, syntax, model, cancellationToken, out var info))

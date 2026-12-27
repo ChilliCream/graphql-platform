@@ -150,11 +150,12 @@ A method, resolver or endpoint outside of a step returns a step in a form that F
 
 # Build settings
 
-A setting of your project keeps Foam from checking your steps.
+A setting of your project keeps Foam from generating or checking your steps.
 
 | Code                    | Meaning                | Severity |
 | ----------------------- | ---------------------- | -------- |
 | [FOAM701](./foam701.md) | Analyzers switched off | Warning  |
+| [FOAM702](./foam702.md) | Unsupported C# version | Error    |
 
 # Runtime errors
 

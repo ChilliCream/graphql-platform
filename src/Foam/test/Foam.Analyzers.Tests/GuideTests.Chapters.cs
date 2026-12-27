@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Tests;
@@ -155,6 +156,23 @@ public partial class GuideTests
         Assert.Equal(wrong, reported);
         Assert.NotEmpty(quoted);
         Assert.Equal(quoted, messages.Take(quoted.Length));
+    }
+
+    [Fact]
+    public void LanguageVersionPage_Should_QuoteTheMessage_When_TheProjectUsesTheVersionOfThePage()
+    {
+        // arrange
+        var quoted = Assert.Single(OutputBlock().Matches(ReadDiagnosticPage("FOAM702"))).Groups["text"].Value.TrimEnd();
+        var test = new CompilationTest(
+            "[Foam.Step] public partial record Read { private int Execute() => 1; }",
+            languageVersion: LanguageVersion.CSharp14);
+
+        // act
+        var issue = Assert.Single(test.Run().GeneratorDiagnostics);
+
+        // assert
+        Assert.Equal("FOAM702", issue.Id);
+        Assert.Equal(quoted, issue.GetMessage());
     }
 
     [Fact]

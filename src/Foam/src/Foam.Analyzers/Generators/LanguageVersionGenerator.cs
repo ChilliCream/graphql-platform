@@ -1,0 +1,35 @@
+using System.Collections.Immutable;
+using System.Text;
+using Foam.Analyzers.FileBuilders;
+using Foam.Analyzers.Inspectors;
+using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Foam.Analyzers.Generators;
+
+/// <summary>
+/// Reports a language version that cannot compile the generated steps. It replaces all output for the steps.
+/// </summary>
+internal sealed class LanguageVersionGenerator : ISyntaxGenerator<UnsupportedLanguageVersionInfo>
+{
+    private static readonly ISyntaxGenerator<UnsupportedLanguageVersionInfo> s_generator =
+        new LanguageVersionGenerator();
+
+    public static void Register(IncrementalGeneratorInitializationContext context)
+        => context.RegisterSourceOutput(
+            context.CompilationProvider.SelectMany(static (compilation, token) =>
+                LanguageVersionInspector.Inspect((CSharpCompilation)compilation, token) is { } found
+                    ? ImmutableArray.Create(found)
+                    : []
+            ),
+            s_generator.Generate);
+
+    public void Generate(SourceProductionContext context, UnsupportedLanguageVersionInfo model)
+    {
+        context.ReportDiagnostic(RecordGenerator.ToDiagnostic(model.Issue, resolved: null));
+        using IFileBuilder builder = new EmptyFactoryFileBuilder(model.Namespaces);
+        context.AddSource("Foam.Steps.g.cs", SourceText.From(builder.Build(context.CancellationToken), Encoding.UTF8));
+    }
+}

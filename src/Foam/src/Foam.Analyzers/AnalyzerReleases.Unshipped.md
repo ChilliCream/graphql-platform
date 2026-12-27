@@ -74,3 +74,4 @@ FOAM604 | Foam | Error | Method that calls itself
 FOAM606 | Foam | Error | Resolver without a value
 FOAM607 | Foam | Error | Resolver that hides its step
 FOAM608 | Foam | Warning | Resolver type that Foam cannot use
+FOAM702 | Foam | Error | Unsupported C# version

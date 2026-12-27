@@ -39,9 +39,11 @@ internal sealed class CompilationTest
         bool withHotChocolate = false,
         bool withRuntimeAsync = false,
         bool withImplementationOutput = false,
-        string? projectReferences = null)
+        string? projectReferences = null,
+        LanguageVersion languageVersion = LanguageVersion.CSharp15)
     {
-        _parseOptions = withRuntimeAsync ? s_options.WithFeatures([new("runtime-async", "on")]) : s_options;
+        var options = s_options.WithLanguageVersion(languageVersion);
+        _parseOptions = withRuntimeAsync ? options.WithFeatures([new("runtime-async", "on")]) : options;
         _withHotChocolate = withHotChocolate;
         _withImplementationOutput = withImplementationOutput;
         _projectReferences = projectReferences;

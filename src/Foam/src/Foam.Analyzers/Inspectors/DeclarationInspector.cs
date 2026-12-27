@@ -21,6 +21,16 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
 
     public bool HasExternalParts { get; private set; }
 
+    /// <summary>
+    /// Finds the type declarations of a file that can have the step marker.
+    /// </summary>
+    public static IEnumerable<TypeDeclarationSyntax> FindCandidates(SyntaxNode root)
+        => root.DescendantNodes(static parent =>
+                parent is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax
+            )
+            .OfType<TypeDeclarationSyntax>()
+            .Where(static type => type.AttributeLists.Count > 0);
+
     public bool TryHandle(
         KnownTypeSymbols symbols,
         SyntaxNode node,

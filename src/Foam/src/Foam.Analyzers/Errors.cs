@@ -621,6 +621,15 @@ internal static class Errors
         "{0}",
         "The constant maxDegreeOfParallelism of ParallelForEach is neither positive nor -1.");
 
+    /// <summary>
+    /// The project sets a language version that cannot compile the generated code.
+    /// </summary>
+    public static readonly DiagnosticDescriptor UnsupportedLanguageVersion = Error(
+        "FOAM702",
+        "Unsupported C# version",
+        "{0}",
+        "The generated code needs C# 15, but the project sets an older language version.");
+
     public static bool IsPlanBindingError(string id)
         => id
             is "FOAM201"

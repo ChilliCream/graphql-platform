@@ -20,6 +20,8 @@ The diagnostic is the fastest feedback there is: build after every step you writ
 
 The warning [FOAM701](../diagnostics/foam701.md) means that the build ran without analyzers and skipped errors such as FOAM205, FOAM207, FOAM209, FOAM301 and FOAM504, so build again with `-p:RunAnalyzers=true` before you call the code clean.
 
+The error [FOAM702](../diagnostics/foam702.md) means that `LangVersion` is older than C# 15, so Foam generated no step of the project. Remove `LangVersion` from the project file or `Directory.Build.props`, and do not change the steps.
+
 ## Match what you wrote
 
 | You wrote | Id | Write |

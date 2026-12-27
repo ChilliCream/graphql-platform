@@ -324,39 +324,6 @@ public sealed class PlanNodeEmissionTests
         Assert.Equal(new TextSpan(header.Length, 0), diagnostic.Location.SourceSpan);
     }
 
-    // C# 14 made scoped a modifier in the parameter list of a lambda.
-    [Theory]
-    [InlineData(LanguageVersion.CSharp12)]
-    [InlineData(LanguageVersion.CSharp13)]
-    public async Task Emit_Should_BuildThePlan_When_AnOlderLanguageVersionNamesAParameterScoped(LanguageVersion version)
-    {
-        // arrange
-        const string source = """
-            using Foam;
-            using static App.Steps;
-            namespace App;
-            [Step] public sealed partial record Read(int Id)
-            {
-                private Result<int> Execute() => Flow.Ok(Id);
-            }
-            [Step] public sealed partial record Pipeline(int Id)
-            {
-                private IStep<int> Execute() => Read(Id).Then((scoped) => Read(scoped + 1));
-            }
-            """;
-        var options = new CSharpParseOptions(version);
-        var test = new CompilationTest(source);
-        test.SetParseOptions("Steps.cs", options);
-
-        // act
-        var assembly = Compile(test.Compilation, out var plan, options);
-        var result = await Run(assembly, "App.Pipeline", 10);
-
-        // assert
-        Assert.Contains("Read(scoped + 1)", plan, StringComparison.Ordinal);
-        Assert.Equal(11, result.Value);
-    }
-
     // Only a type argument that Foam names itself can lose a nullable annotation. The copies of other calls keep their
     // warnings.
     [Theory]
@@ -968,9 +935,9 @@ public sealed class PlanNodeEmissionTests
         Assert.Contains("contract: new() { DispatchedChildInput = 0 }", calls[0], StringComparison.Ordinal);
     }
 
-    private static Assembly Compile(CSharpCompilation compilation, out string plan, CSharpParseOptions? options = null)
+    private static Assembly Compile(CSharpCompilation compilation, out string plan)
     {
-        var result = Generate(compilation, out var output, options);
+        var result = Generate(compilation, out var output);
         Assert.Empty(
             result.Diagnostics.Where(diagnostic =>
                 diagnostic.Severity >= DiagnosticSeverity.Warning && diagnostic.Id is not ("FOAM208" or "FOAM304")
@@ -981,15 +948,12 @@ public sealed class PlanNodeEmissionTests
         return Load(output, new AssemblyLoadContext("Test composition", isCollectible: true));
     }
 
-    private static GeneratorRunResult Generate(
-        CSharpCompilation compilation,
-        out Compilation output,
-        CSharpParseOptions? options = null)
+    private static GeneratorRunResult Generate(CSharpCompilation compilation, out Compilation output)
     {
         var token = TestContext.Current.CancellationToken;
         var driver = CSharpGeneratorDriver.Create(
             [new FoamGenerator().AsSourceGenerator()],
-            parseOptions: options ?? s_parse,
+            parseOptions: s_parse,
             driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.Implementation));
         driver = (CSharpGeneratorDriver)driver.RunGeneratorsAndUpdateCompilation(compilation, out output, out _, token);
         var result = driver.GetRunResult().Results.Single();
