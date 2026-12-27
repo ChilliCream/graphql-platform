@@ -350,13 +350,14 @@ internal sealed class SatisfiabilityFactsBuilder
             return false;
         }
 
-        // A field-level @require may resolve the fields below the first level from the excluded
-        // schema, while a lookup key must avoid it at every level.
-        var childExcludeSchema = mode == SelectionSetResolutionMode.FieldRequire ? null : excludeSchema;
+        // A field-level @require may resolve fields from the excluded schema as long as every path
+        // takes a field from another schema, while a lookup key must avoid it at every level.
+        var isPathExclusion = mode == SelectionSetResolutionMode.FieldRequire;
 
         foreach (var schemaName in field.GetSchemaNames())
         {
-            if (schemaName == excludeSchema
+            if ((schemaName == excludeSchema
+                    && (!isPathExclusion || fieldNode.SelectionSet is null))
                 || !IsFieldAccessibleVia(contextType, field, schemaName, fromSchema))
             {
                 continue;
@@ -371,7 +372,7 @@ internal sealed class SatisfiabilityFactsBuilder
                 field,
                 schemaName,
                 fieldNode.SelectionSet,
-                childExcludeSchema,
+                isPathExclusion && schemaName != excludeSchema ? null : excludeSchema,
                 mode))
             {
                 return true;
