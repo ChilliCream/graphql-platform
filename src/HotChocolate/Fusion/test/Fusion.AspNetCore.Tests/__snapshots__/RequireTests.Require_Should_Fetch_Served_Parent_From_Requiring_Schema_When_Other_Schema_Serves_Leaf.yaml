@@ -55,6 +55,38 @@ sourceSchemas:
       }
     interactions:
       - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_532d15a0_1 {
+              feed {
+                id
+                author {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "feed": [
+                    {
+                      "id": 1,
+                      "author": {
+                        "id": 1
+                      }
+                    },
+                    {
+                      "id": 2,
+                      "author": {
+                        "id": 5
+                      }
+                    }
+                  ]
+                }
+              }
+      - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
             query Op_532d15a0_2($__fusion_1_yearsOfExperience: Int!, $__fusion_2_id: Int!) {
@@ -90,85 +122,6 @@ sourceSchemas:
                   "postById": {
                     "byNovice": false
                   }
-                }
-              }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_532d15a0_1 {
-                  feed {
-                    id
-                    author {
-                      id
-                    }
-                  }
-                }
-            - document: |
-                query Op_532d15a0_4 {
-                  feed {
-                    author {
-                      id
-                    }
-                  }
-                }
-            - document: |
-                query Op_532d15a0_5 {
-                  feed {
-                    id
-                  }
-                }
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "feed": [
-                    {
-                      "id": 1,
-                      "author": {
-                        "id": 1
-                      }
-                    },
-                    {
-                      "id": 2,
-                      "author": {
-                        "id": 5
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "feed": [
-                    {
-                      "author": {
-                        "id": 1
-                      }
-                    },
-                    {
-                      "author": {
-                        "id": 5
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "feed": [
-                    {
-                      "id": 1
-                    },
-                    {
-                      "id": 2
-                    }
-                  ]
                 }
               }
   - name: authors
@@ -223,7 +176,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 7ad72e82e620d8f515366ca633217bc9bfc543277438b121493f223ea5183dfe
+  id: b9cd644202d5de937bb9efcb3e6acc8777d8e20927ecfd5e38e65f58515a6c17
   operation:
     - document: |
         {
@@ -233,10 +186,10 @@ operationPlan:
             byNovice
             author {
               id
+              id @fusion__requirement
             }
             author @fusion__requirement {
               yearsOfExperience @fusion__requirement
-              id @fusion__requirement
             }
           }
         }
@@ -244,9 +197,29 @@ operationPlan:
       id: 4fb8ac950facce293e66a3b0b9399446
       hash: 532d15a0095701a363a042afe9e80177
       shortHash: 532d15a0
-  searchSpace: 3
-  expandedNodes: 9
+  searchSpace: 2
+  expandedNodes: 5
   nodes:
+    - id: 1
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_532d15a0_1
+        kind: Query
+        document: |
+          query Op_532d15a0_1 {
+            feed {
+              id
+              author {
+                id
+              }
+            }
+          }
+        hash: d77d0e897573f95727ccd66348cf885268f1c9a95b4567bf63d4b9992b46eb01
+        shortHash: d77d0e89
+        xxHash: 17411285873045304750
+      resultSelectionSet: >-
+        { feed }
     - id: 2
       type: Operation
       schema: posts
@@ -279,8 +252,8 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
+        - id: 1
         - id: 3
-        - id: 6
     - id: 3
       type: Operation
       schema: authors
@@ -308,63 +281,4 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 6
-    - id: 1
-      type: Operation
-      schema: posts
-      operation:
-        name: Op_532d15a0_1
-        kind: Query
-        document: |
-          query Op_532d15a0_1 {
-            feed {
-              id
-              author {
-                id
-              }
-            }
-          }
-        hash: d77d0e897573f95727ccd66348cf885268f1c9a95b4567bf63d4b9992b46eb01
-        shortHash: d77d0e89
-        xxHash: 17411285873045304750
-      resultSelectionSet: >-
-        { feed }
-      batchingGroupId: 6
-    - id: 4
-      type: Operation
-      schema: posts
-      operation:
-        name: Op_532d15a0_4
-        kind: Query
-        document: |
-          query Op_532d15a0_4 {
-            feed {
-              author {
-                id
-              }
-            }
-          }
-        hash: 5ce96213b90bcc81c555d7aac10a1d102a18119fa6824ceb61261b77874b4fc9
-        shortHash: 5ce96213
-        xxHash: 2869385593735880451
-      resultSelectionSet: >-
-        { feed }
-      batchingGroupId: 6
-    - id: 5
-      type: Operation
-      schema: posts
-      operation:
-        name: Op_532d15a0_5
-        kind: Query
-        document: |
-          query Op_532d15a0_5 {
-            feed {
-              id
-            }
-          }
-        hash: 21875835c7ea965d235cd822a2e612a0b5774d1b7b7631a968074feb5455381d
-        shortHash: "21875835"
-        xxHash: 17616257892863774053
-      resultSelectionSet: >-
-        { feed }
-      batchingGroupId: 6
+        - id: 1

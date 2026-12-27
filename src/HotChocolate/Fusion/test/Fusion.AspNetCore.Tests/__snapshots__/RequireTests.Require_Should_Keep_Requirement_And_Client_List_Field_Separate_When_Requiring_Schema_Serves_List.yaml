@@ -52,6 +52,48 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
+            query Op_23c7d45c_1 {
+              feed {
+                comments(limit: 1) {
+                  id
+                }
+                id
+                fusion__requirement_comments_0: comments(limit: 3) {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "feed": [
+                    {
+                      "comments": [
+                        {
+                          "id": 1
+                        }
+                      ],
+                      "id": 1,
+                      "fusion__requirement_comments_0": [
+                        {
+                          "id": 1
+                        },
+                        {
+                          "id": 2
+                        },
+                        {
+                          "id": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
             query Op_23c7d45c_2($__fusion_1_bodies: [String!]!, $__fusion_2_id: Int!) {
               postById(id: $__fusion_2_id) {
                 commentSummary(bodies: $__fusion_1_bodies)
@@ -74,79 +116,6 @@ sourceSchemas:
                   "postById": {
                     "commentSummary": "Comment 1, Comment 2, Comment 3"
                   }
-                }
-              }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_23c7d45c_1 {
-                  feed {
-                    comments(limit: 1) {
-                      id
-                    }
-                  }
-                }
-            - document: |
-                query Op_23c7d45c_4 {
-                  feed {
-                    fusion__requirement_comments_0: comments(limit: 3) {
-                      id
-                    }
-                  }
-                }
-            - document: |
-                query Op_23c7d45c_5 {
-                  feed {
-                    id
-                  }
-                }
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "feed": [
-                    {
-                      "comments": [
-                        {
-                          "id": 1
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "feed": [
-                    {
-                      "fusion__requirement_comments_0": [
-                        {
-                          "id": 1
-                        },
-                        {
-                          "id": 2
-                        },
-                        {
-                          "id": 3
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "feed": [
-                    {
-                      "id": 1
-                    }
-                  ]
                 }
               }
   - name: comments
@@ -212,7 +181,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 7e81ebd8ae13c81b8a7745acfb139a58d15f05f15946c09b563163c1f4016fe7
+  id: 7144c61ebba4d1d3400e951f2957f8a04cce64dd60ce5f447b7f4bc0856172ae
   operation:
     - document: |
         {
@@ -234,9 +203,32 @@ operationPlan:
       id: ab9f7cc23dbf97a063610b4b92b6e2c4
       hash: 23c7d45c5befa1c848ec216edc2d281d
       shortHash: 23c7d45c
-  searchSpace: 3
-  expandedNodes: 10
+  searchSpace: 2
+  expandedNodes: 6
   nodes:
+    - id: 1
+      type: Operation
+      schema: posts
+      operation:
+        name: Op_23c7d45c_1
+        kind: Query
+        document: |
+          query Op_23c7d45c_1 {
+            feed {
+              comments(limit: 1) {
+                id
+              }
+              id
+              fusion__requirement_comments_0: comments(limit: 3) {
+                id
+              }
+            }
+          }
+        hash: a3f663fc5c528531f86eae068e365fc57a10e3ae7ee08ac2cd916f16fc464bb1
+        shortHash: a3f663fc
+        xxHash: 17124612561398243280
+      resultSelectionSet: >-
+        { feed }
     - id: 2
       type: Operation
       schema: posts
@@ -270,66 +262,8 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 7
-        - id: 8
-    - id: 1
-      type: Operation
-      schema: posts
-      operation:
-        name: Op_23c7d45c_1
-        kind: Query
-        document: |
-          query Op_23c7d45c_1 {
-            feed {
-              comments(limit: 1) {
-                id
-              }
-            }
-          }
-        hash: aebf8e0eae84c31d41e0f100778e1d3bf4fa63eca3b13bb39e833f6afa5e809f
-        shortHash: aebf8e0e
-        xxHash: 1642812552115988405
-      resultSelectionSet: >-
-        { feed }
-      batchingGroupId: 7
-    - id: 4
-      type: Operation
-      schema: posts
-      operation:
-        name: Op_23c7d45c_4
-        kind: Query
-        document: |
-          query Op_23c7d45c_4 {
-            feed {
-              fusion__requirement_comments_0: comments(limit: 3) {
-                id
-              }
-            }
-          }
-        hash: e81e5fea022668e8781cd253e637139f071737975f2b395aa03b25c74f828043
-        shortHash: e81e5fea
-        xxHash: 14067763327455331631
-      resultSelectionSet: >-
-        { feed }
-      batchingGroupId: 7
-    - id: 5
-      type: Operation
-      schema: posts
-      operation:
-        name: Op_23c7d45c_5
-        kind: Query
-        document: |
-          query Op_23c7d45c_5 {
-            feed {
-              id
-            }
-          }
-        hash: c766028dd22514b5461a0d7223659a2fa91b7e36c2914d30130728707b6abf59
-        shortHash: c766028d
-        xxHash: 13927472375237375768
-      resultSelectionSet: >-
-        { feed }
-      batchingGroupId: 7
+        - id: 1
+        - id: 5
     - id: 3
       type: OperationBatch
       schema: comments
@@ -352,7 +286,7 @@ operationPlan:
       targets:
         - $.feed.fusion__requirement_comments_0
         - $.feed.comments
-      batchingGroupId: 8
+      batchingGroupId: 5
       requirements:
         - name: __fusion_3_id
           type: Int!
@@ -361,4 +295,3 @@ operationPlan:
             id
       dependencies:
         - id: 1
-        - id: 4

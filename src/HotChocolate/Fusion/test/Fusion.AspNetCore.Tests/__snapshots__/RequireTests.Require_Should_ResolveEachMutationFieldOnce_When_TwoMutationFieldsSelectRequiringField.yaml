@@ -1,0 +1,413 @@
+title: Require_Should_ResolveEachMutationFieldOnce_When_TwoMutationFieldsSelectRequiringField
+request:
+  document: |
+    mutation {
+      a: createItem(id: "i1") {
+        id
+        ownerLabel
+      }
+      b: createItem(id: "i2") {
+        id
+        ownerLabel
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "a": {
+          "id": "i1",
+          "ownerLabel": "Owner Ola"
+        },
+        "b": {
+          "id": "i2",
+          "ownerLabel": "Owner Ada"
+        }
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        ownerById(id: String!): Owner @lookup @internal
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_c397f8bd_3($__fusion_3_id: String!) {
+              ownerById(id: $__fusion_3_id) {
+                name
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "o1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ola"
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_c397f8bd_6($__fusion_6_id: String!) {
+              ownerById(id: $__fusion_6_id) {
+                name
+              }
+            }
+          variables: |
+            {
+              "__fusion_6_id": "o2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "ownerById": {
+                    "name": "Ada"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+        subscription: Subscription
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Mutation {
+        createItem(id: String!): Item!
+        createItemPayload(id: String!): Payload!
+      }
+
+      type Subscription {
+        onItem: Item!
+      }
+
+      type Item @key(fields: "id") {
+        owner: Owner
+        ownerLabel(name: String @require(field: "owner.name")): String!
+        id: String!
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+      }
+
+      type Payload {
+        query: Query!
+        item: Item!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            mutation Op_c397f8bd_1 {
+              a: createItem(id: "i1") {
+                id
+                owner {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "a": {
+                    "id": "i1",
+                    "owner": {
+                      "id": "o1"
+                    }
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_c397f8bd_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+              itemById(id: $__fusion_2_id) {
+                ownerLabel(name: $__fusion_1_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_name": "Ola",
+              "__fusion_2_id": "i1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ola"
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            mutation Op_c397f8bd_4 {
+              b: createItem(id: "i2") {
+                id
+                owner {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "b": {
+                    "id": "i2",
+                    "owner": {
+                      "id": "o2"
+                    }
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_c397f8bd_5($__fusion_4_name: String, $__fusion_5_id: String!) {
+              itemById(id: $__fusion_5_id) {
+                ownerLabel(name: $__fusion_4_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_4_name": "Ada",
+              "__fusion_5_id": "i2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ada"
+                  }
+                }
+              }
+operationPlan:
+  id: 34e12250d6929da92496a079cd6f5c4ba875cfba0d9c29f71190b69dbbd3c026
+  operation:
+    - document: |
+        mutation {
+          a: createItem(id: "i1") {
+            id
+            id @fusion__requirement
+            ownerLabel
+            owner @fusion__requirement {
+              name @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+          b: createItem(id: "i2") {
+            id
+            id @fusion__requirement
+            ownerLabel
+            owner @fusion__requirement {
+              name @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Mutation
+      id: 2052eccc5548f72a7eaaff891e5c7225
+      hash: c397f8bddd6188a75706c9763f2203a7
+      shortHash: c397f8bd
+  searchSpace: 2
+  expandedNodes: 9
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_c397f8bd_1
+        kind: Mutation
+        document: |
+          mutation Op_c397f8bd_1 {
+            a: createItem(id: "i1") {
+              id
+              owner {
+                id
+              }
+            }
+          }
+        hash: 4031e811c1eb1293b328de3749069f9c53f55af4ecf37d442da77427e3e70fd8
+        shortHash: "4031e811"
+        xxHash: 13736708367900210398
+      resultSelectionSet: >-
+        { a }
+    - id: 2
+      type: Operation
+      schema: c
+      operation:
+        name: Op_c397f8bd_2
+        kind: Query
+        document: |
+          query Op_c397f8bd_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+            itemById(id: $__fusion_2_id) {
+              ownerLabel(name: $__fusion_1_name)
+            }
+          }
+        hash: f692b1a41e41de5ee454d89eeb738aeb907e616262a0a3b6bcef8924ba5f43c1
+        shortHash: f692b1a4
+        xxHash: 1047790554229492207
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.itemById
+      target: $.a
+      requirements:
+        - name: __fusion_1_name
+          type: String
+          path: $.a
+          selectionMap: >-
+            owner.name
+        - name: __fusion_2_id
+          type: String!
+          path: $.a
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_c397f8bd_3
+        kind: Query
+        document: |
+          query Op_c397f8bd_3($__fusion_3_id: String!) {
+            ownerById(id: $__fusion_3_id) {
+              name
+            }
+          }
+        hash: bd71d8c1c23cc29166ee68c8923ff7bd6e73d37834cfa7ba4fa81085fdc03ca5
+        shortHash: bd71d8c1
+        xxHash: 13505683663815888635
+      lookupTypeName: Owner
+      resultSelectionSet: >-
+        { name }
+      source: $.ownerById
+      target: $.a.owner
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.a.owner
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: c
+      operation:
+        name: Op_c397f8bd_4
+        kind: Mutation
+        document: |
+          mutation Op_c397f8bd_4 {
+            b: createItem(id: "i2") {
+              id
+              owner {
+                id
+              }
+            }
+          }
+        hash: 263072f44406d46c6eab2c853d768888cdc2b403bb27ebcda2fb5be466390ec7
+        shortHash: 263072f4
+        xxHash: 6037551240889128302
+      resultSelectionSet: >-
+        { b }
+    - id: 5
+      type: Operation
+      schema: c
+      operation:
+        name: Op_c397f8bd_5
+        kind: Query
+        document: |
+          query Op_c397f8bd_5($__fusion_4_name: String, $__fusion_5_id: String!) {
+            itemById(id: $__fusion_5_id) {
+              ownerLabel(name: $__fusion_4_name)
+            }
+          }
+        hash: 0b3e2381cc6aa0b980b9c9b3c4510289f39c66173fa0793df35c16f0b9a8b46c
+        shortHash: 0b3e2381
+        xxHash: 1692345839092273743
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.itemById
+      target: $.b
+      requirements:
+        - name: __fusion_4_name
+          type: String
+          path: $.b
+          selectionMap: >-
+            owner.name
+        - name: __fusion_5_id
+          type: String!
+          path: $.b
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 4
+        - id: 6
+    - id: 6
+      type: Operation
+      schema: b
+      operation:
+        name: Op_c397f8bd_6
+        kind: Query
+        document: |
+          query Op_c397f8bd_6($__fusion_6_id: String!) {
+            ownerById(id: $__fusion_6_id) {
+              name
+            }
+          }
+        hash: ecca8a527bca5589a3009079fad9a371d1a73ba64f5d908a89e19b4e3e4326fe
+        shortHash: ecca8a52
+        xxHash: 6310111328187569225
+      lookupTypeName: Owner
+      resultSelectionSet: >-
+        { name }
+      source: $.ownerById
+      target: $.b.owner
+      requirements:
+        - name: __fusion_6_id
+          type: String!
+          path: $.b.owner
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 4

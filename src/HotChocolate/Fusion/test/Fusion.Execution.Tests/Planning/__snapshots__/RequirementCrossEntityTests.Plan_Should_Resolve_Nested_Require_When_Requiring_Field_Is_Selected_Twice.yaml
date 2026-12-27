@@ -1,4 +1,4 @@
-id: d7e390858e06c092f720ecd472b2203d23a18dbbd02aa067a060e25e97db0f2b
+id: d0134f60312f4000e090b3257187d0c0c2d884a972a6ac8d4b46fcb065dbe8e6
 operation:
   - document: |
       {
@@ -17,7 +17,7 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 2
-expandedNodes: 10
+expandedNodes: 9
 nodes:
   - id: 1
     type: Operation
@@ -79,10 +79,10 @@ nodes:
           product.discountedPrice
     dependencies:
       - id: 1
-      - id: 8
-      - id: 9
+      - id: 3
+      - id: 7
   - id: 3
-    type: OperationBatch
+    type: Operation
     schema: catalog
     operation:
       name: Op_123456789101112_3
@@ -102,10 +102,7 @@ nodes:
     resultSelectionSet: >-
       { product }
     source: $.cartItemById
-    targets:
-      - $.item
-      - $.item
-    batchingGroupId: 8
+    target: $.item
     requirements:
       - name: __fusion_3_id
         type: ID!
@@ -136,7 +133,7 @@ nodes:
     targets:
       - $.item.product
       - $.item.product
-    batchingGroupId: 9
+    batchingGroupId: 7
     requirements:
       - name: __fusion_4_id
         type: ID!

@@ -361,6 +361,62 @@ internal sealed class ValueCompletion
         return CompleteErrorResult(target, resultSelectionSet);
     }
 
+    /// <summary>
+    /// Completes a target that misses a value its lookup requires: every field of
+    /// <paramref name="resultSelectionSet"/> without a value reports <paramref name="error"/>.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution needs to be halted.
+    /// </returns>
+    public bool CompleteWithheldTarget(
+        CompositeResultElement target,
+        ResultSelectionSet resultSelectionSet,
+        IError error,
+        CompactPath path)
+    {
+        if (target.IsNullOrInvalidated)
+        {
+            return true;
+        }
+
+        var errorPath = path.ToPath(target.Operation);
+
+        // Every field reports the error before any null propagation runs, since a propagation can
+        // null the target and leave the remaining fields nowhere to land.
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (target.TryGetProperty(responseName, out var fieldResult)
+                && !fieldResult.IsInternal
+                && !fieldResult.IsExcluded
+                && fieldResult.ValueKind is JsonValueKind.Undefined)
+            {
+                ForwardError(error, errorPath.Append(responseName));
+            }
+        }
+
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (target.IsNullOrInvalidated)
+            {
+                return true;
+            }
+
+            if (target.TryGetProperty(responseName, out var fieldResult)
+                && !fieldResult.IsInternal
+                && !fieldResult.IsExcluded
+                && fieldResult.ValueKind is JsonValueKind.Undefined
+                && fieldResult.Selection is { IsNonNull: true }
+                && _errorHandlingMode is ErrorHandlingMode.Propagate
+                && PropagateNullValues(fieldResult))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public bool BuildErrorResult(Path path, IError error)
     {
         var reachablePath = path;
@@ -404,6 +460,67 @@ internal sealed class ValueCompletion
                 && PropagateNullValues(fieldResult))
             {
                 return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Completes a target that its lookup does not fetch: every non-null field of
+    /// <paramref name="resultSelectionSet"/> without a value and without a path in
+    /// <paramref name="errorPaths"/> reports a non-null violation, whose path is added when the field stays.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution needs to be halted.
+    /// </returns>
+    public bool CompleteUnmappedTarget(
+        CompositeResultElement target,
+        ResultSelectionSet resultSelectionSet,
+        ref HashSet<Path>? errorPaths)
+    {
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (target.IsNullOrInvalidated)
+            {
+                return true;
+            }
+
+            if (!target.TryGetProperty(responseName, out var fieldResult)
+                || fieldResult.IsInternal
+                || fieldResult.IsExcluded
+                || fieldResult.ValueKind is not JsonValueKind.Undefined
+                || fieldResult.Selection is not { IsNonNull: true } selection
+                || !IsLookupField(resultSelectionSet, selection))
+            {
+                continue;
+            }
+
+            Path? fieldPath = null;
+
+            if (errorPaths is not null)
+            {
+                fieldPath = fieldResult.CompactPath.ToPath(fieldResult.Operation);
+
+                if (errorPaths.Contains(fieldPath))
+                {
+                    continue;
+                }
+            }
+
+            if (!TryCompleteNullValue(JsonValueKind.Null, fieldResult, errorTrie: null, selection, null)
+                && _errorHandlingMode is ErrorHandlingMode.Propagate
+                && PropagateNullValues(fieldResult))
+            {
+                return false;
+            }
+
+            // A field whose null did not propagate stays reachable through the same target again.
+            if (!target.IsNullOrInvalidated)
+            {
+                errorPaths ??= [];
+                errorPaths.Add(fieldPath ?? fieldResult.CompactPath.ToPath(fieldResult.Operation));
             }
         }
 

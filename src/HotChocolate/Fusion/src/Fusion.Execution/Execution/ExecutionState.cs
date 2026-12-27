@@ -16,6 +16,7 @@ internal sealed class ExecutionState
 
     private readonly List<ExecutionNode> _stack = [];
     private readonly List<ExecutionNode> _ready = [];
+    private readonly List<IOperationPlanNode> _skippedDependents = [];
     private readonly List<int> _trackedNodeStateSlots = [];
     private readonly List<int> _trackedDependencySlots = [];
     private readonly ConcurrentQueue<ExecutionNodeResult> _completedResults = new();
@@ -23,10 +24,12 @@ internal sealed class ExecutionState
     private Dictionary<int, Exception?>? _mergeFailures;
     private ExceptionDispatchInfo? _failure;
     private ulong[] _failedOrSkippedBitset = [];
+    private ulong[] _failedBitset = [];
 
     private bool _collectTelemetry;
     private bool _processingCompletedEarly;
     private CancellationTokenSource _cts = default!;
+    private OperationPlanContext _context = default!;
     private byte[] _nodeStates = [];
     private int[] _remainingDependencies = [];
     private int _backlogCount;
@@ -35,8 +38,9 @@ internal sealed class ExecutionState
     public readonly OrderedDictionary<int, ExecutionNodeTrace> Traces = [];
     public readonly AsyncAutoResetEvent Signal = new();
 
-    public void Initialize(bool collectTelemetry, CancellationTokenSource cts)
+    public void Initialize(OperationPlanContext context, bool collectTelemetry, CancellationTokenSource cts)
     {
+        _context = context;
         _collectTelemetry = collectTelemetry;
         _cts = cts;
     }
@@ -59,6 +63,7 @@ internal sealed class ExecutionState
     {
         Reset();
         _cts = default!;
+        _context = default!;
     }
 
     public void Destroy()
@@ -80,15 +85,25 @@ internal sealed class ExecutionState
             ArrayPool<ulong>.Shared.Return(_failedOrSkippedBitset);
             _failedOrSkippedBitset = [];
         }
+
+        if (_failedBitset.Length > 0)
+        {
+            ArrayPool<ulong>.Shared.Return(_failedBitset);
+            _failedBitset = [];
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool IsNodeSkipped(int nodeId)
-    {
-        var index = nodeId >> 6;
-        return index < _failedOrSkippedBitset.Length
-            && (_failedOrSkippedBitset[index] & (1UL << (nodeId & 63))) != 0;
-    }
+        => IsSet(_failedOrSkippedBitset, nodeId);
+
+    /// <summary>
+    /// Gets whether the node failed, or was skipped because a dependency failed, directly or
+    /// through a chain of skipped dependencies.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsNodeFailed(int nodeId)
+        => IsSet(_failedBitset, nodeId);
 
     public void FillBacklog(IOperationPlan plan)
     {
@@ -147,6 +162,7 @@ internal sealed class ExecutionState
     {
         _stack.Clear();
         _ready.Clear();
+        _skippedDependents.Clear();
         _backlogCount = 0;
         ClearFailedOrSkippedBitset();
 
@@ -303,6 +319,8 @@ internal sealed class ExecutionState
                 });
         }
 
+        var hasFailed = result.Status is ExecutionStatus.Failed;
+
         // When a batch node executes it may skip some of its individual operations
         // because their specific dependencies failed. We record those operation
         // definition identifiers here so that downstream nodes that depend on a
@@ -311,11 +329,22 @@ internal sealed class ExecutionState
         {
             foreach (var def in result.SkippedDefinitions)
             {
-                MarkNodeAsSkipped(def.Id);
+                var hasFailedDependency = HasFailedDependency(def);
+                MarkNodeAsSkipped(def.Id, hasFailedDependency);
+
+                if (node is OperationBatchExecutionNode)
+                {
+                    _skippedDependents.Add(def);
+                }
+
+                hasFailed |= hasFailedDependency;
             }
         }
 
-        if (result.Status is ExecutionStatus.Success or ExecutionStatus.PartialSuccess)
+        // A node that had nothing to fetch completes like a successful one, so each
+        // dependent still runs and builds its variable sets from the results there are.
+        if (result.Status is ExecutionStatus.Success or ExecutionStatus.PartialSuccess
+            || result.HadNothingToFetch)
         {
             // a node can explicitly choose which of its dependents should run
             // by calling EnqueueDependentForExecution during execution.
@@ -330,7 +359,7 @@ internal sealed class ExecutionState
 
                     if (!ContainsDependent(dependentsToExecute, executionDependent))
                     {
-                        SkipNode(plan, executionDependent);
+                        SkipNode(plan, executionDependent, completeDependents: false, hasFailed: false);
                     }
                 }
             }
@@ -367,21 +396,96 @@ internal sealed class ExecutionState
                 }
             }
         }
-
-        if (result.Status is ExecutionStatus.Skipped or ExecutionStatus.Failed)
+        else if (result.Status is ExecutionStatus.Skipped or ExecutionStatus.Failed)
         {
-            SkipNode(plan, node);
+            // A batch that skipped all its operations passes on that a dependency of one of them failed.
+            SkipNode(plan, node, completeDependents: true, hasFailed);
         }
     }
 
-    public void SkipNode(IOperationPlan plan, ExecutionNode node)
+    /// <summary>
+    /// Gets whether a required dependency of <paramref name="node"/> failed, directly or through a
+    /// chain of skipped dependencies.
+    /// </summary>
+    public bool HasFailedDependency(IOperationPlanNode node)
+    {
+        foreach (var dependency in node.Dependencies)
+        {
+            if (IsNodeFailed(dependency.Id))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Completes the lookup targets that no node fetched. All started nodes must have completed,
+    /// since a field gets an error only when no other node delivered its value.
+    /// </summary>
+    public void CompleteRemainingTargets()
+    {
+        // The nodes complete in any order, the errors are reported in the order of the plan, and a
+        // missing requirement is reported before the non-null violations it leads to.
+        if (_skippedDependents.Count > 1)
+        {
+            _skippedDependents.Sort(
+                (a, b) => IsNodeFailed(a.Id) == IsNodeFailed(b.Id)
+                    ? a.Id.CompareTo(b.Id)
+                    : IsNodeFailed(a.Id) ? -1 : 1);
+        }
+
+        var index = 0;
+
+        for (; index < _skippedDependents.Count && IsNodeFailed(_skippedDependents[index].Id); index++)
+        {
+            if (!_cts.IsCancellationRequested)
+            {
+                _context.CompleteSkippedTargets(_skippedDependents[index]);
+            }
+        }
+
+        if (!_cts.IsCancellationRequested)
+        {
+            _context.CompleteUnmappedTargets();
+        }
+
+        for (; index < _skippedDependents.Count; index++)
+        {
+            if (!_cts.IsCancellationRequested)
+            {
+                _context.CompleteSkippedTargets(_skippedDependents[index]);
+            }
+        }
+
+        _skippedDependents.Clear();
+    }
+
+    /// <summary>
+    /// Skips <paramref name="node"/> and every dependent that requires it. With
+    /// <paramref name="completeDependents"/>, <see cref="CompleteRemainingTargets"/> completes the lookup
+    /// targets of each skipped dependent, and with <paramref name="hasFailed"/>, the skipped nodes count as failed.
+    /// </summary>
+    public void SkipNode(IOperationPlan plan, ExecutionNode node, bool completeDependents, bool hasFailed)
     {
         _stack.Clear();
         _stack.Push(node);
 
         while (_stack.TryPop(out var current))
         {
-            MarkNodeAsSkipped(current.Id);
+            // A dependent that two skipped nodes push is skipped by the first pop.
+            if (!ReferenceEquals(current, node) && !IsInBacklog(current.Id))
+            {
+                continue;
+            }
+
+            MarkNodeAsSkipped(current.Id, hasFailed);
+
+            if (completeDependents && !ReferenceEquals(current, node))
+            {
+                _skippedDependents.Add(current);
+            }
 
             // When a batch node is skipped without executing, every operation
             // definition inside it is also skipped. We mark each of their
@@ -391,7 +495,7 @@ internal sealed class ExecutionState
             {
                 foreach (var op in batchNode.Operations)
                 {
-                    MarkNodeAsSkipped(op.Id);
+                    MarkNodeAsSkipped(op.Id, hasFailed);
                 }
             }
 
@@ -399,7 +503,7 @@ internal sealed class ExecutionState
             {
                 foreach (var op in apolloBatchNode.Operations)
                 {
-                    MarkNodeAsSkipped(op.Id);
+                    MarkNodeAsSkipped(op.Id, hasFailed);
                 }
             }
 
@@ -431,7 +535,7 @@ internal sealed class ExecutionState
                 // whose dependencies failed.
                 if (dependent is not ExecutionNode)
                 {
-                    MarkNodeAsSkipped(dependent.Id);
+                    MarkNodeAsSkipped(dependent.Id, hasFailed);
                     continue;
                 }
 
@@ -766,22 +870,39 @@ internal sealed class ExecutionState
         _nodeStates = nodeStates;
     }
 
+    private void MarkNodeAsSkipped(int nodeId, bool hasFailed)
+    {
+        Set(ref _failedOrSkippedBitset, nodeId);
+
+        if (hasFailed)
+        {
+            Set(ref _failedBitset, nodeId);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void MarkNodeAsSkipped(int nodeId)
+    private static bool IsSet(ulong[] bitset, int nodeId)
+    {
+        var index = nodeId >> 6;
+        return index < bitset.Length && (bitset[index] & (1UL << (nodeId & 63))) != 0;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Set(ref ulong[] bitset, int nodeId)
     {
         var index = nodeId >> 6;
 
-        if (index >= _failedOrSkippedBitset.Length)
+        if (index >= bitset.Length)
         {
-            EnsureFailedOrSkippedCapacity(index + 1);
+            EnsureCapacity(ref bitset, index + 1);
         }
 
-        _failedOrSkippedBitset[index] |= 1UL << (nodeId & 63);
+        bitset[index] |= 1UL << (nodeId & 63);
     }
 
-    private void EnsureFailedOrSkippedCapacity(int minWordCount)
+    private static void EnsureCapacity(ref ulong[] bitset, int minWordCount)
     {
-        var newCapacity = _failedOrSkippedBitset.Length == 0 ? 2 : _failedOrSkippedBitset.Length;
+        var newCapacity = bitset.Length == 0 ? 2 : bitset.Length;
 
         while (newCapacity < minWordCount)
         {
@@ -791,13 +912,13 @@ internal sealed class ExecutionState
         var newBitset = ArrayPool<ulong>.Shared.Rent(newCapacity);
         newBitset.AsSpan().Clear();
 
-        if (_failedOrSkippedBitset.Length > 0)
+        if (bitset.Length > 0)
         {
-            _failedOrSkippedBitset.AsSpan().CopyTo(newBitset);
-            ArrayPool<ulong>.Shared.Return(_failedOrSkippedBitset);
+            bitset.AsSpan().CopyTo(newBitset);
+            ArrayPool<ulong>.Shared.Return(bitset);
         }
 
-        _failedOrSkippedBitset = newBitset;
+        bitset = newBitset;
     }
 
     private void ClearFailedOrSkippedBitset()
@@ -805,6 +926,11 @@ internal sealed class ExecutionState
         if (_failedOrSkippedBitset.Length > 0)
         {
             _failedOrSkippedBitset.AsSpan().Clear();
+        }
+
+        if (_failedBitset.Length > 0)
+        {
+            _failedBitset.AsSpan().Clear();
         }
     }
 }

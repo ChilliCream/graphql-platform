@@ -1,0 +1,403 @@
+title: Require_Should_ReturnCustomerAndPriceOfEachOrder_When_OrdersAreDeferred
+request:
+  document: |
+    {
+      ... @defer {
+        orders {
+          id
+          customer {
+            id
+          }
+          price
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {}
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": []
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [],
+        "data": {
+          "orders": [
+            {
+              "customer": {
+                "id": "c1"
+              },
+              "id": "o1",
+              "price": 110
+            },
+            {
+              "customer": {
+                "id": "c2"
+              },
+              "id": "o2",
+              "price": 220
+            },
+            {
+              "customer": {
+                "id": "c3"
+              },
+              "id": "o3",
+              "price": 330
+            }
+          ]
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "orders": [
+          {
+            "customer": {
+              "id": "c1"
+            },
+            "id": "o1",
+            "price": 110
+          },
+          {
+            "customer": {
+              "id": "c2"
+            },
+            "id": "o2",
+            "price": 220
+          },
+          {
+            "customer": {
+              "id": "c3"
+            },
+            "id": "o3",
+            "price": 330
+          }
+        ]
+      }
+    }
+  }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: String!): Order @lookup @internal
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Customer @key(fields: "id") {
+        id: String!
+        discount: Int!
+      }
+
+      type Order @key(fields: "id") {
+        price(discount: Int @require(field: "customer.discount")): Int!
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_2($__fusion_1_id: String!, $__fusion_2_discount: Int) {
+              orderById(id: $__fusion_1_id) {
+                price(discount: $__fusion_2_discount)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "o1",
+                "__fusion_2_discount": 10
+              },
+              {
+                "__fusion_1_id": "o2",
+                "__fusion_2_discount": 20
+              },
+              {
+                "__fusion_1_id": "o3",
+                "__fusion_2_discount": 30
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "price": 110
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "price": 220
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "price": 330
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_3($__fusion_3_id: String!) {
+              customerById(id: $__fusion_3_id) {
+                discount
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_id": "c1"
+              },
+              {
+                "__fusion_3_id": "c2"
+              },
+              {
+                "__fusion_3_id": "c3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 10
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 20
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 30
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+        subscription: Subscription
+      }
+
+      type Query {
+        orders: [Order!]!
+        orderGroups: [[Order!]!]!
+      }
+
+      type Mutation {
+        createOrders: [Order!]!
+      }
+
+      type Subscription {
+        onOrdersCreated: [Order!]!
+      }
+
+      type Customer @key(fields: "id") {
+        id: String!
+        name: String!
+      }
+
+      type Order @key(fields: "id") {
+        customer: Customer
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_1 {
+              orders {
+                id
+                customer {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "id": "o1",
+                      "customer": {
+                        "id": "c1"
+                      }
+                    },
+                    {
+                      "id": "o2",
+                      "customer": {
+                        "id": "c2"
+                      }
+                    },
+                    {
+                      "id": "o3",
+                      "customer": {
+                        "id": "c3"
+                      }
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: 73426a2113ad9a7a28ef148905b04fc67cbf3aa11823ffe84b1763ee3415f567
+  operation:
+    - document: |
+        {
+          __typename @fusion__empty
+        }
+      kind: Query
+      id: 744511b3e47aee34ed06273d9616e185
+      hash: 64e10cd9da30e696c9b82d9bad95a091
+      shortHash: 64e10cd9
+  searchSpace: 1
+  expandedNodes: 1
+  nodes: []
+  deliveryGroups:
+    - id: 0
+      path: $
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 0
+      operation:
+        - document: |
+            {
+              orders {
+                id
+                id @fusion__requirement
+                price
+                customer {
+                  id
+                  id @fusion__requirement
+                }
+                customer @fusion__requirement {
+                  discount @fusion__requirement
+                }
+              }
+            }
+          kind: Query
+          id: 744511b3e47aee34ed06273d9616e185#defer_0
+          hash: 64e10cd9da30e696c9b82d9bad95a091#defer_0
+          shortHash: 64e10cd9
+      nodes:
+        - id: 1
+          type: Operation
+          schema: b
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1 {
+                orders {
+                  id
+                  customer {
+                    id
+                  }
+                }
+              }
+            hash: 84ea7b9ba8be3c81256fb0830315d7fd5e8da9b2905158f24a4f8f4d1a7d0b9d
+            shortHash: 84ea7b9b
+            xxHash: 4141651435793871752
+          resultSelectionSet: >-
+            { orders }
+        - id: 2
+          type: Operation
+          schema: a
+          operation:
+            name: Op_defer_2
+            kind: Query
+            document: |
+              query Op_defer_2($__fusion_1_id: String!, $__fusion_2_discount: Int) {
+                orderById(id: $__fusion_1_id) {
+                  price(discount: $__fusion_2_discount)
+                }
+              }
+            hash: 45200199396b1c96581551f2732e781e8c58695b4d4a763810e543c6b5cd261f
+            shortHash: "45200199"
+            xxHash: 14164722073976056249
+          lookupTypeName: Order
+          resultSelectionSet: >-
+            { price }
+          source: $.orderById
+          target: $.orders
+          requirements:
+            - name: __fusion_1_id
+              type: String!
+              path: $.orders
+              selectionMap: >-
+                id
+            - name: __fusion_2_discount
+              type: Int
+              path: $.orders
+              selectionMap: >-
+                customer.discount
+          dependencies:
+            - id: 1
+            - id: 3
+        - id: 3
+          type: Operation
+          schema: a
+          operation:
+            name: Op_defer_3
+            kind: Query
+            document: |
+              query Op_defer_3($__fusion_3_id: String!) {
+                customerById(id: $__fusion_3_id) {
+                  discount
+                }
+              }
+            hash: 13c736b1cc67b110e1246cff5d386bcb2ec0e84cd682252c020c454b79e7b205
+            shortHash: 13c736b1
+            xxHash: 10891476775994213088
+          lookupTypeName: Customer
+          resultSelectionSet: >-
+            { discount }
+          source: $.customerById
+          target: $.orders.customer
+          requirements:
+            - name: __fusion_3_id
+              type: String!
+              path: $.orders.customer
+              selectionMap: >-
+                id
+          dependencies:
+            - id: 1

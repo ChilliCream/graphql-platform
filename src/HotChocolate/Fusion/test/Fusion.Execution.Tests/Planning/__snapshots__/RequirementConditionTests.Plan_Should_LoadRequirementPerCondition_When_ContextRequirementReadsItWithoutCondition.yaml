@@ -1,0 +1,216 @@
+id: 8cf52e4f1beca896d7798184578e1ab91823bc72c82020dd81dc160f7f566f2b
+operation:
+  - document: |
+      query($a: Boolean!, $b: Boolean!) {
+        me {
+          id
+          id @fusion__requirement
+          orders {
+            id
+            id @fusion__requirement
+            amount
+          }
+          tier @fusion__requirement
+          currency @fusion__requirement
+          name @skip(if: $a) @include(if: $b)
+          discount @include(if: $b)
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 3
+expandedNodes: 15
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          me {
+            id
+            orders {
+              id
+            }
+          }
+        }
+      hash: 818ba05755b16b43be0acc7fec8cd8ff0132a3a4f70383d15a19bf8c01e55cb1
+      shortHash: 818ba057
+      xxHash: 8124515061175123535
+    resultSelectionSet: >-
+      { me }
+  - id: 4
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_4_id: ID!) {
+          userById(id: $__fusion_4_id) {
+            tier
+          }
+        }
+      hash: 3043c54f869f84f557673cd231480b122da65260c9da671978399fdc982114f4
+      shortHash: 3043c54f
+      xxHash: 1281027328022456163
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { tier }
+    source: $.userById
+    target: $.me
+    batchingGroupId: 9
+    requirements:
+      - name: __fusion_4_id
+        type: ID!
+        path: $.me
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $b
+        passingValue: true
+    dependencies:
+      - id: 1
+  - id: 5
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_5_id: ID!) {
+          userById(id: $__fusion_5_id) {
+            name
+          }
+        }
+      hash: 4581080edaeeac29ae44f3698b0133c8fd3a7b30107835ea0a30c1c68f7e4f8a
+      shortHash: 4581080e
+      xxHash: 11846734315420037999
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { name }
+    source: $.userById
+    target: $.me
+    batchingGroupId: 9
+    requirements:
+      - name: __fusion_5_id
+        type: ID!
+        path: $.me
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: false
+      - variable: $b
+        passingValue: true
+    dependencies:
+      - id: 1
+  - id: 8
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_8
+      kind: Query
+      document: |
+        query Op_123456789101112_8($__fusion_9_id: ID!) {
+          userById(id: $__fusion_9_id) {
+            currency
+          }
+        }
+      hash: 3f6abf0b02a3637b2042849487ed48fbf49b1cbad589dbbea6fd3ee6168d7ea3
+      shortHash: 3f6abf0b
+      xxHash: 17657995840826367132
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { currency }
+    source: $.userById
+    target: $.me
+    batchingGroupId: 9
+    requirements:
+      - name: __fusion_9_id
+        type: ID!
+        path: $.me
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_tier: String, $__fusion_3_id: ID!) {
+          userById(id: $__fusion_3_id) {
+            discount(tier: $__fusion_2_tier)
+          }
+        }
+      hash: 1205117a3664457a950ea4d452208d21d012acfba2e4471d5e0be9e587af5edd
+      shortHash: 1205117a
+      xxHash: 9209621234827988676
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { discount }
+    source: $.userById
+    target: $.me
+    batchingGroupId: 10
+    requirements:
+      - name: __fusion_2_tier
+        type: String
+        path: $.me
+        selectionMap: >-
+          tier
+      - name: __fusion_3_id
+        type: ID!
+        path: $.me
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $b
+        passingValue: true
+    dependencies:
+      - id: 1
+      - id: 4
+  - id: 7
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_7
+      kind: Query
+      document: |
+        query Op_123456789101112_7($__fusion_7_currency: String, $__fusion_8_id: ID!) {
+          orderById(id: $__fusion_8_id) {
+            amount(currency: $__fusion_7_currency)
+          }
+        }
+      hash: 7cb4780d0194e8ee17092277ccaf319deb3cddc01ef4be0d961fe82dc6d734cd
+      shortHash: 7cb4780d
+      xxHash: 382115093994952823
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { amount }
+    source: $.orderById
+    target: $.me.orders
+    batchingGroupId: 10
+    requirements:
+      - name: __fusion_7_currency
+        type: String
+        path: $.me.orders
+        selectionMap: >-
+          $user.currency
+        contextRoots:
+          - name: user
+            path: $.me
+      - name: __fusion_8_id
+        type: ID!
+        path: $.me.orders
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 8

@@ -1041,6 +1041,11 @@ internal static partial class OperationPlanExecutor
                 await executionState.Signal;
             }
 
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                executionState.CompleteRemainingTargets();
+            }
+
             await DrainActiveNodesAsync(plan, executionState).ConfigureAwait(false);
             executionState.ThrowIfFailed();
 
@@ -1120,6 +1125,11 @@ internal static partial class OperationPlanExecutor
                     // The signal will be set every time a node completes and will release the
                     // executor from the async wait to go through the completed results.
                     await executionState.Signal;
+                }
+
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    executionState.CompleteRemainingTargets();
                 }
 
                 if (cancellationToken.IsCancellationRequested)
@@ -1227,7 +1237,8 @@ internal static partial class OperationPlanExecutor
                                 Exception: null,
                                 DependentsToExecute: eventArgs.DependentsToExecute,
                                 SkippedDefinitions: [],
-                                VariableValueSets: eventArgs.VariableValueSets));
+                                VariableValueSets: eventArgs.VariableValueSets,
+                                HadNothingToFetch: false));
 
                         while (!eventToken.IsCancellationRequested && executionState.IsProcessing())
                         {
@@ -1262,6 +1273,11 @@ internal static partial class OperationPlanExecutor
                             // The signal will be set every time a node completes and will release
                             // the executor from the async wait to go through the completed results.
                             await executionState.Signal;
+                        }
+
+                        if (!eventToken.IsCancellationRequested)
+                        {
+                            executionState.CompleteRemainingTargets();
                         }
 
                         // The context is shared across events and the next event resets the

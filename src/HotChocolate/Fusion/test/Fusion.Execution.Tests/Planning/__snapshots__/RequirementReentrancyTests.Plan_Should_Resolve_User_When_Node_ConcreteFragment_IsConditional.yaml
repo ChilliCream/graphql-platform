@@ -1,4 +1,4 @@
-id: 76bfd2b00fac65c00404d7e86dbb0149b2aa3c6946cd82fb0b968fae598481f4
+id: 8c256c4e0fe7ba6ac79589472d9843e28691b22efdc718b6adc54b1a4c517f08
 operation:
   - document: |
       query GetProduct($id: ID!, $include: Boolean!) {
@@ -119,6 +119,9 @@ nodes:
         path: $.node<Product>
         selectionMap: >-
           productId
+    conditions:
+      - variable: $include
+        passingValue: true
     dependencies:
       - id: 3
   - id: 6
@@ -147,5 +150,8 @@ nodes:
         path: $.node<Product>.reviews.author
         selectionMap: >-
           userId
+    conditions:
+      - variable: $include
+        passingValue: true
     dependencies:
       - id: 5

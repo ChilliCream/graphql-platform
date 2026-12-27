@@ -129,14 +129,34 @@ public sealed class OperationExecutionNode : ExecutionNode
     {
         var diagnosticEvents = context.DiagnosticEvents;
         var reusedCount = 0;
-        var variables = context.GetEntityReuseCandidates(Id) is { } candidates
-            ? context.CreateVariableValueSets([_target], _forwardedVariables, _requirements, candidates, out reusedCount)
-            : context.CreateVariableValueSets(_target, _forwardedVariables, _requirements);
+        ImmutableArray<VariableValues> variables;
+
+        if (_requirements.Length == 0)
+        {
+            variables = context.CreateVariableValueSets(_target, _forwardedVariables, _requirements);
+        }
+        else
+        {
+            variables = context.CreateLookupVariableValueSets(
+                Id,
+                [_target],
+                _forwardedVariables,
+                _requirements,
+                context.GetEntityReuseCandidates(Id),
+                _resultSelectionSet,
+                out reusedCount);
+        }
 
         if (variables.Length == 0 && (_requirements.Length > 0 || _forwardedVariables.Length > 0))
         {
             // When every entity was taken from the result, the node completed its work.
-            return reusedCount > 0 ? ExecutionStatus.Success : ExecutionStatus.Skipped;
+            if (reusedCount > 0)
+            {
+                return ExecutionStatus.Success;
+            }
+
+            context.TrackNothingToFetch(this);
+            return ExecutionStatus.Skipped;
         }
 
         var schemaName = _schemaName ?? context.GetDynamicSchemaName(this);

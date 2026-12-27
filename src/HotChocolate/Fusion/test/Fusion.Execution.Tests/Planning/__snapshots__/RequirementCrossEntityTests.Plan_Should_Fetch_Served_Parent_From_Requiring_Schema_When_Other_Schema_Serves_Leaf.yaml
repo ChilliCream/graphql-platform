@@ -1,4 +1,4 @@
-id: ba1c619b4f482267a4e4f757d3d8ef6ee6bb99861e67568cb3222f12cfa389bb
+id: b459822ba0f7c726cf34f9c2bbd02cf3c215a0f1128abb89ee8dd52fc40c97dd
 operation:
   - document: |
       {
@@ -16,7 +16,7 @@ operation:
     hash: "123456789101112"
     shortHash: "123456789101112"
 searchSpace: 2
-expandedNodes: 7
+expandedNodes: 6
 nodes:
   - id: 1
     type: Operation
@@ -35,6 +35,36 @@ nodes:
       xxHash: 8477123692868294708
     resultSelectionSet: >-
       { feed }
+  - id: 2
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          postById(id: $__fusion_1_id) {
+            author {
+              id
+            }
+          }
+        }
+      hash: 654f6142b92e200041af58b72ed7cb900d9b3369dd9cc41e6d3048bda9553577
+      shortHash: 654f6142
+      xxHash: 2314313869806187396
+    lookupTypeName: Post
+    resultSelectionSet: >-
+      { author }
+    source: $.postById
+    target: $.feed
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.feed
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
   - id: 3
     type: Operation
     schema: b
@@ -71,6 +101,7 @@ nodes:
           id
     dependencies:
       - id: 1
+      - id: 2
       - id: 4
   - id: 4
     type: Operation
@@ -99,34 +130,4 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 5
-  - id: 5
-    type: Operation
-    schema: b
-    operation:
-      name: Op_123456789101112_5
-      kind: Query
-      document: |
-        query Op_123456789101112_5($__fusion_5_id: ID!) {
-          postById(id: $__fusion_5_id) {
-            author {
-              id
-            }
-          }
-        }
-      hash: 7c849c7f917bb66202a8efb6f799c7087bed0e296f9bbb2de7e5ca0242d02753
-      shortHash: 7c849c7f
-      xxHash: 3869682840306935219
-    lookupTypeName: Post
-    resultSelectionSet: >-
-      { author }
-    source: $.postById
-    target: $.feed
-    requirements:
-      - name: __fusion_5_id
-        type: ID!
-        path: $.feed
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 1
+      - id: 2

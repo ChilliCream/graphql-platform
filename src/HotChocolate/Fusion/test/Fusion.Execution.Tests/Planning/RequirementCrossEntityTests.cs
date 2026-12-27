@@ -475,6 +475,167 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_Read_Photo_Owner_From_Other_Schema_When_Requiring_Schema_Keeps_It_External()
+    {
+        // arrange
+        // c keeps Photo.owner external, so the owner of a photo comes from b through photoById.
+        var schema = CreateInterfaceFieldServedForOneTypeSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Owner_In_Root_Fetch_When_Requirement_Path_Starts_In_Requiring_Schema()
+    {
+        // arrange
+        var schema = CreateOwnerLabelSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Send_Mutation_Field_Once_When_Requirement_Path_Starts_In_Requiring_Schema()
+    {
+        // arrange
+        var schema = CreateOwnerLabelSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createItem(id: "i1") {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Owner_In_Root_Fetch_When_Client_Selects_Owner_Next_To_Requirement()
+    {
+        // arrange
+        var schema = CreateOwnerLabelSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+                owner {
+                  id
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Owner_In_Root_Fetch_When_Two_Requiring_Fields_Have_Different_Paths()
+    {
+        // arrange
+        var schema = CreateOwnerLabelSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+                cityLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Interface_Requirement_From_Other_Schema_When_Requiring_Schema_Serves_None_Of_Its_Fields()
+    {
+        // arrange
+        // c declares the fields below the type condition external, so its root fetch reads none of them.
+        var schema = CreateInterfaceConditionRequirementSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ownerLabel
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Required_Key_From_Its_Owner_When_Requiring_Schema_Declares_It_External()
+    {
+        // arrange
+        // a only echoes the external key k, so the required k comes from b.
+        var schema = CreateApolloExternalKeyRequirementSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              things {
+                id
+                label
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Plan_Should_Resolve_Nested_Require_When_Requiring_Field_Is_Selected_Twice()
     {
         // arrange
@@ -770,6 +931,81 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_Reenter_Requiring_Schema_When_Client_Selects_Remote_First_Level_Below_Mutation()
+    {
+        // arrange
+        var schema = CreateNestedReentryRequireSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            mutation {
+              createOrders {
+                id
+                customer {
+                  id
+                }
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Read_Requirement_Unconditionally_When_Client_Selects_Remote_First_Level_Conditionally()
+    {
+        // arrange
+        var schema = CreateNestedReentryRequireSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                id
+                customer @include(if: $a) {
+                  id
+                }
+                price
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_Select_Remote_First_Level_Unconditionally_When_Requiring_Field_Is_Conditional()
+    {
+        // arrange
+        var schema = CreateNestedReentryRequireSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                id
+                customer {
+                  id
+                }
+                price @include(if: $a)
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Plan_Should_Reenter_Requiring_Schema_When_Abstract_First_Level_Has_No_Type_Condition()
     {
         // arrange
@@ -900,6 +1136,83 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Plan_Should_FetchBadgeFromItsOwner_When_LookupReturnsBadgeOnlyAsItsKey()
+    {
+        // arrange
+        var schema = CreateLookupByNestedKeySchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                ... @include(if: $a) {
+                  customer {
+                    badge
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchOrdersOnce_When_NestedLookupKeyIsAlsoSelectedByClient()
+    {
+        // arrange
+        var schema = CreateLookupByNestedKeySchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                id
+                customer {
+                  id
+                  badge
+                }
+                seal @include(if: $a)
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FetchBadgeFromItsOwner_When_LookupDoesNotServeTheFieldNextToItsKey()
+    {
+        // arrange
+        var schema = CreateLookupByNestedKeySchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              orders {
+                ... @include(if: $a) {
+                  customer {
+                    badge
+                    discount
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static FusionSchemaDefinition CreateApolloSelfReferenceRequiresSchema()
     {
         return ComposeSchema(
@@ -993,6 +1306,10 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
             # name: b
             type Query {
               orders: [Order]
+            }
+
+            type Mutation {
+              createOrders: [Order]
             }
 
             type Order {
@@ -1711,6 +2028,320 @@ public sealed class RequirementCrossEntityTests : FusionTestBase
             type Product @key(fields: "id") {
               id: ID!
               discountedPrice: Float!
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateInterfaceFieldServedForOneTypeSchema()
+    {
+        return ComposeSchema(
+            """
+            # name: b
+            schema {
+              query: Query
+            }
+
+            type Query {
+              photoById(id: ID! @is(field: "id")): Photo @lookup
+              ownerById(id: ID! @is(field: "id")): Owner @lookup
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+
+            type Photo @key(fields: "id") {
+              id: ID!
+              owner: Owner
+            }
+            """,
+            """
+            # name: c
+            schema {
+              query: Query
+            }
+
+            type Query {
+              items: [Item!]!
+              itemById(id: ID! @is(field: "id")): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              media: Media
+              ownerLabel(name: String @require(field: "media.owner.name")): String!
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+            }
+
+            type Photo implements Media @key(fields: "id") {
+              id: ID!
+              owner: Owner @external
+            }
+
+            type Video implements Media {
+              id: ID!
+              owner: Owner
+            }
+
+            interface Media {
+              id: ID!
+              owner: Owner
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateInterfaceConditionRequirementSchema()
+    {
+        return ComposeSchema(
+            """
+            # name: a
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemById(id: ID! @is(field: "id")): Item @lookup @internal
+            }
+
+            interface HasMedia {
+              media: Media
+            }
+
+            interface Media {
+              id: ID!
+              owner: Owner
+            }
+
+            type Item implements HasMedia @key(fields: "id") {
+              id: ID!
+              media: Media
+            }
+
+            type Photo implements Media @key(fields: "id") {
+              id: ID!
+              owner: Owner @external
+            }
+
+            type Video implements Media {
+              id: ID!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+            }
+            """,
+            """
+            # name: b
+            schema {
+              query: Query
+            }
+
+            type Query {
+              photoById(id: ID! @is(field: "id")): Photo @lookup
+              ownerById(id: ID! @is(field: "id")): Owner @lookup
+            }
+
+            type Photo @key(fields: "id") {
+              id: ID!
+              owner: Owner
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+              name: String
+            }
+            """,
+            """
+            # name: c
+            schema {
+              query: Query
+            }
+
+            type Query {
+              items: [Item!]!
+              itemById(id: ID! @is(field: "id")): Item @lookup @internal
+            }
+
+            interface HasMedia {
+              media: Media
+            }
+
+            interface Media {
+              id: ID!
+              owner: Owner
+            }
+
+            type Item implements HasMedia @key(fields: "id") {
+              id: ID!
+              media: Media @external
+              ownerLabel(name: String @require(field: "<HasMedia>.media.owner.name")): String
+            }
+
+            type Photo implements Media {
+              id: ID! @external
+              owner: Owner @external
+            }
+
+            type Video implements Media {
+              id: ID! @external
+              owner: Owner @external
+            }
+
+            type Owner {
+              name: String @external
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateApolloExternalKeyRequirementSchema()
+    {
+        return ComposeSchema(
+            """
+            # name: a
+            extend schema
+              @link(
+                url: "https://specs.apollo.dev/federation/v2.3",
+                import: ["@key", "@external", "@requires"])
+
+            type Query {
+              things: [Thing!]!
+            }
+
+            type Thing @key(fields: "id") @key(fields: "k") {
+              id: ID!
+              k: Int! @external
+              other: String @external
+              label: String @requires(fields: "k other")
+            }
+            """,
+            """
+            # name: b
+            extend schema
+              @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
+
+            type Thing @key(fields: "id") @key(fields: "k") {
+              id: ID!
+              k: Int!
+              other: String
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateOwnerLabelSchema()
+    {
+        return ComposeSchema(
+            """
+            # name: b
+            schema {
+              query: Query
+            }
+
+            type Query {
+              ownerById(id: ID! @is(field: "id")): Owner @lookup @internal
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+              name: String
+              address: Address
+            }
+
+            type Address @key(fields: "id") {
+              id: ID!
+            }
+            """,
+            """
+            # name: c
+            schema {
+              query: Query
+              mutation: Mutation
+            }
+
+            type Query {
+              items: [Item!]!
+              itemById(id: ID! @is(field: "id")): Item @lookup @internal
+              addressById(id: ID! @is(field: "id")): Address @lookup @internal
+            }
+
+            type Mutation {
+              createItem(id: ID!): Item!
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              owner: Owner
+              ownerLabel(name: String @require(field: "owner.name")): String!
+              cityLabel(city: String @require(field: "owner.address.city")): String!
+            }
+
+            type Owner @key(fields: "id") {
+              id: ID!
+            }
+
+            type Address @key(fields: "id") {
+              id: ID!
+              city: String!
+            }
+            """);
+    }
+
+    private static FusionSchemaDefinition CreateLookupByNestedKeySchema()
+    {
+        return ComposeSchema(
+            """
+            # name: a
+            type Query {
+              customerById(id: ID!): Customer @lookup @internal
+            }
+
+            type Customer {
+              id: ID! @shareable
+              badge(bossId: ID @require(field: "boss<Customer>.id")): String! @shareable
+              discount: Int
+            }
+            """,
+            """
+            # name: b
+            type Query {
+              orders: [Order]
+            }
+
+            type Order {
+              id: ID!
+              customer: Customer @shareable
+            }
+
+            interface Person {
+              id: ID!
+            }
+
+            type Customer implements Person {
+              id: ID! @shareable
+              boss: Person
+            }
+
+            type Company implements Person {
+              id: ID!
+            }
+            """,
+            """
+            # name: e
+            type Query {
+              orderByBadge(badge: String! @is(field: "customer.badge")): Order @lookup @internal
+            }
+
+            type Order {
+              customer: Customer @shareable
+              seal: String
+            }
+
+            type Customer {
+              badge: String! @shareable
             }
             """);
     }
