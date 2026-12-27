@@ -119,7 +119,7 @@ public sealed class RabbitMQMessagingTransportDescriptor
     {
         var name = Context.Naming.GetReceiveEndpointName(typeof(THandler), ReceiveEndpointKind.Default);
         var endpoint = Endpoint(name);
-        endpoint.Handler(typeof(THandler));
+        endpoint.Handler<THandler>();
         return new MessagingTransportHandlerDescriptor<IRabbitMQReceiveEndpointDescriptor>(endpoint);
     }
 
@@ -129,7 +129,7 @@ public sealed class RabbitMQMessagingTransportDescriptor
     {
         var name = Context.Naming.GetReceiveEndpointName(typeof(TConsumer), ReceiveEndpointKind.Default);
         var endpoint = Endpoint(name);
-        endpoint.Consumer(typeof(TConsumer));
+        endpoint.Consumer<TConsumer>();
         return new MessagingTransportConsumerDescriptor<IRabbitMQReceiveEndpointDescriptor>(endpoint);
     }
 
