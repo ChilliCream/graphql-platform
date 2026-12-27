@@ -7,7 +7,7 @@ public sealed class ReadTimeoutStreamTests
     {
         // arrange
         await using var inner = new StallingStream();
-        await using var stream = new ReadTimeoutStream(inner, TimeSpan.FromMilliseconds(100));
+        await using var stream = new ReadTimeoutStream(inner, TimeSpan.FromMilliseconds(100), TimeProvider.System);
         var buffer = new byte[16];
 
         // act
@@ -26,7 +26,7 @@ public sealed class ReadTimeoutStreamTests
     {
         // arrange
         await using var inner = new StallingStream();
-        await using var stream = new ReadTimeoutStream(inner, TimeSpan.FromSeconds(30));
+        await using var stream = new ReadTimeoutStream(inner, TimeSpan.FromSeconds(30), TimeProvider.System);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cts.CancelAfter(TimeSpan.FromMilliseconds(50));
         var buffer = new byte[16];
@@ -45,7 +45,7 @@ public sealed class ReadTimeoutStreamTests
         // arrange
         // both reads are served promptly; only the consumer pauses for longer than the timeout
         await using var inner = new MemoryStream([1, 2, 3, 4, 5, 6]);
-        await using var stream = new ReadTimeoutStream(inner, TimeSpan.FromMilliseconds(100));
+        await using var stream = new ReadTimeoutStream(inner, TimeSpan.FromMilliseconds(100), TimeProvider.System);
         var buffer = new byte[3];
 
         // act
@@ -69,7 +69,8 @@ public sealed class ReadTimeoutStreamTests
         using var inner = new MemoryStream();
 
         // act
-        var exception = Record.Exception(() => new ReadTimeoutStream(inner, TimeSpan.FromTicks(ticks)));
+        var exception = Record.Exception(
+            () => new ReadTimeoutStream(inner, TimeSpan.FromTicks(ticks), TimeProvider.System));
 
         // assert
         var argumentException = Assert.IsType<ArgumentOutOfRangeException>(exception);

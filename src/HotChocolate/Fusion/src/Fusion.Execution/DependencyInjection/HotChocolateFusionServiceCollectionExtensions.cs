@@ -89,7 +89,8 @@ public static class HotChocolateFusionServiceCollectionExtensions
         services.AddSingleton<ISourceSchemaClientFactory>(
             static sp => new HttpSourceSchemaClientFactory(
                 sp.GetRequiredService<IHttpClientFactory>(),
-                sp.GetService<IOptionsMonitor<HttpClientFactoryOptions>>()));
+                sp.GetService<IOptionsMonitor<HttpClientFactoryOptions>>(),
+                sp.GetRequiredService<TimeProvider>()));
 
         services.TryAddSingleton<ISourceSchemaClientScopeFactory>(
             static sp => new DefaultSourceSchemaClientScopeFactory(

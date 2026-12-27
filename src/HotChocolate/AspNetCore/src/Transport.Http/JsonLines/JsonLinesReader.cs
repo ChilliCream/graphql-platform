@@ -26,6 +26,7 @@ internal sealed class JsonLinesReader(
     HttpResponseMessage message,
     IMemoryArenaSource arenaSource,
     TimeSpan readTimeout,
+    TimeProvider timeProvider,
     SourceResultShapeSelector shapes)
     : IAsyncEnumerable<SourceResultDocument>
 {
@@ -49,7 +50,7 @@ internal sealed class JsonLinesReader(
             .ConfigureAwait(false);
         var stream = readTimeout == Timeout.InfiniteTimeSpan
             ? responseStream
-            : new ReadTimeoutStream(responseStream, readTimeout);
+            : new ReadTimeoutStream(responseStream, readTimeout, timeProvider);
         await using var streamDisposal = stream.ConfigureAwait(false);
 
         // An arena is the memory that parsed documents live in. A batch response keeps all its results
@@ -352,7 +353,10 @@ internal sealed class JsonLinesReader(
     }
 }
 #else
-internal sealed class JsonLinesReader(HttpResponseMessage message, TimeSpan readTimeout)
+internal sealed class JsonLinesReader(
+    HttpResponseMessage message,
+    TimeSpan readTimeout,
+    TimeProvider timeProvider)
     : IAsyncEnumerable<OperationResult>
 {
     private static readonly StreamPipeReaderOptions s_options = new(
@@ -370,7 +374,7 @@ internal sealed class JsonLinesReader(HttpResponseMessage message, TimeSpan read
             .ConfigureAwait(false);
         var stream = readTimeout == Timeout.InfiniteTimeSpan
             ? responseStream
-            : new ReadTimeoutStream(responseStream, readTimeout);
+            : new ReadTimeoutStream(responseStream, readTimeout, timeProvider);
         await using var streamDisposal = stream.ConfigureAwait(false);
         var reader = PipeReader.Create(stream, s_options);
 

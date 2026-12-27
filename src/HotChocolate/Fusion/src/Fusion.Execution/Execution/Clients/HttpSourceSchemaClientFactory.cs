@@ -23,14 +23,18 @@ internal sealed class HttpSourceSchemaClientFactory
     private readonly IOptionsMonitor<HttpClientFactoryOptions>? _httpClientFactoryOptions;
     private readonly IDisposable? _optionsChangeRegistration;
     private readonly bool _isDefaultHttpClientFactory;
+    private readonly TimeProvider _timeProvider;
 
     public HttpSourceSchemaClientFactory(
         IHttpClientFactory httpClientFactory,
-        IOptionsMonitor<HttpClientFactoryOptions>? httpClientFactoryOptions)
+        IOptionsMonitor<HttpClientFactoryOptions>? httpClientFactoryOptions,
+        TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(httpClientFactory);
+        ArgumentNullException.ThrowIfNull(timeProvider);
         _httpClientFactory = httpClientFactory;
         _httpClientFactoryOptions = httpClientFactoryOptions;
+        _timeProvider = timeProvider;
         _isDefaultHttpClientFactory =
             httpClientFactory.GetType().FullName == "Microsoft.Extensions.Http.DefaultHttpClientFactory";
         _optionsChangeRegistration = httpClientFactoryOptions?.OnChange((_, _) => InvalidateSharedClients());
@@ -47,7 +51,8 @@ internal sealed class HttpSourceSchemaClientFactory
             GraphQLHttpClient.Create(httpClient, disposeHttpClient: true),
             configuration,
             schema.GetRequestOptions().AnnotateOperationKind,
-            GetAliasBatchQueryCache(configuration));
+            GetAliasBatchQueryCache(configuration),
+            _timeProvider);
     }
 
     /// <summary>
@@ -144,7 +149,8 @@ internal sealed class HttpSourceSchemaClientFactory
             new DefaultGraphQLHttpClient(httpClient, handler),
             configuration,
             schema.GetRequestOptions().AnnotateOperationKind,
-            GetAliasBatchQueryCache(configuration));
+            GetAliasBatchQueryCache(configuration),
+            _timeProvider);
     }
 
     private void InvalidateSharedClients()

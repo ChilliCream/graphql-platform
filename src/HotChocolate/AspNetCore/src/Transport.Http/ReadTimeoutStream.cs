@@ -25,7 +25,8 @@ internal sealed class ReadTimeoutStream : Stream
 
     private readonly Stream _inner;
     private readonly TimeSpan _timeout;
-    private CancellationTokenSource _timeoutSource = new();
+    private readonly TimeProvider _timeProvider;
+    private CancellationTokenSource _timeoutSource;
     private bool _disposed;
 
     /// <summary>
@@ -36,9 +37,11 @@ internal sealed class ReadTimeoutStream : Stream
     /// The maximum time a single read may take. Must be between <see cref="MinTimeout"/> and
     /// <see cref="MaxTimeout"/>, inclusive.
     /// </param>
-    public ReadTimeoutStream(Stream inner, TimeSpan timeout)
+    /// <param name="timeProvider">The clock that measures the timeout of each read.</param>
+    public ReadTimeoutStream(Stream inner, TimeSpan timeout, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(inner);
+        ArgumentNullException.ThrowIfNull(timeProvider);
 
         if (!IsValidTimeout(timeout))
         {
@@ -50,6 +53,8 @@ internal sealed class ReadTimeoutStream : Stream
 
         _inner = inner;
         _timeout = timeout;
+        _timeProvider = timeProvider;
+        _timeoutSource = new CancellationTokenSource(Timeout.InfiniteTimeSpan, timeProvider);
     }
 
     /// <summary>
@@ -170,7 +175,7 @@ internal sealed class ReadTimeoutStream : Stream
         if (!timeoutSource.TryReset())
         {
             timeoutSource.Dispose();
-            _timeoutSource = new CancellationTokenSource();
+            _timeoutSource = new CancellationTokenSource(Timeout.InfiniteTimeSpan, _timeProvider);
         }
     }
 

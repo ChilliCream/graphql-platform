@@ -17,7 +17,7 @@ public sealed class HttpSourceSchemaClientFactoryTests
         bool expected)
     {
         // arrange
-        using var factory = new HttpSourceSchemaClientFactory(new HttpClientFactory(), null);
+        using var factory = new HttpSourceSchemaClientFactory(new HttpClientFactory(), null, TimeProvider.System);
         var configuration = CreateConfiguration(capabilities);
 
         // act
@@ -31,7 +31,7 @@ public sealed class HttpSourceSchemaClientFactoryTests
     public void GetAliasBatchQueryCache_Should_ReturnOneCachePerConfiguration_When_CalledAgain()
     {
         // arrange
-        using var factory = new HttpSourceSchemaClientFactory(new HttpClientFactory(), null);
+        using var factory = new HttpSourceSchemaClientFactory(new HttpClientFactory(), null, TimeProvider.System);
         var configuration = CreateConfiguration(SourceSchemaClientCapabilities.AliasBatching);
         var otherConfiguration = CreateConfiguration(SourceSchemaClientCapabilities.AliasBatching);
 

@@ -260,6 +260,7 @@ public sealed class JsonLinesReaderTests : IDisposable
             message,
             new FixedMemoryArenaSource(arena),
             Timeout.InfiniteTimeSpan,
+            TimeProvider.System,
             shapes: default);
         var values = new List<string>();
 
@@ -327,7 +328,12 @@ public sealed class JsonLinesReaderTests : IDisposable
         var record = CreateRecord("a") + "\n";
         var body = Encoding.UTF8.GetBytes(record + record);
         using var message = CreateMessage(new DripStream(new MemoryStream(body), record.Length));
-        var reader = new JsonLinesReader(message, CreateArenaSource(kind), Timeout.InfiniteTimeSpan, shapes: default);
+        var reader = new JsonLinesReader(
+            message,
+            CreateArenaSource(kind),
+            Timeout.InfiniteTimeSpan,
+            TimeProvider.System,
+            shapes: default);
         using var cts = new CancellationTokenSource();
         await using var enumerator = reader.GetAsyncEnumerator(cts.Token);
         var hasFirst = await enumerator.MoveNextAsync();
@@ -352,7 +358,12 @@ public sealed class JsonLinesReaderTests : IDisposable
         // arrange
         var body = CreateBody(recordCount: 10, maxValueLength: 100);
         using var message = CreateMessage(new DripStream(new MemoryStream(Encoding.UTF8.GetBytes(body)), 64));
-        var reader = new JsonLinesReader(message, CreateArenaSource(kind), Timeout.InfiniteTimeSpan, shapes: default);
+        var reader = new JsonLinesReader(
+            message,
+            CreateArenaSource(kind),
+            Timeout.InfiniteTimeSpan,
+            TimeProvider.System,
+            shapes: default);
         var values = new List<string>();
 
         // act
@@ -475,7 +486,12 @@ public sealed class JsonLinesReaderTests : IDisposable
     private static async Task ReadValuesAsync(Stream stream, IMemoryArenaSource arenaSource, List<string> values)
     {
         using var message = CreateMessage(stream);
-        var reader = new JsonLinesReader(message, arenaSource, Timeout.InfiniteTimeSpan, shapes: default);
+        var reader = new JsonLinesReader(
+            message,
+            arenaSource,
+            Timeout.InfiniteTimeSpan,
+            TimeProvider.System,
+            shapes: default);
 
         await foreach (var document in reader.WithCancellation(TestContext.Current.CancellationToken))
         {
