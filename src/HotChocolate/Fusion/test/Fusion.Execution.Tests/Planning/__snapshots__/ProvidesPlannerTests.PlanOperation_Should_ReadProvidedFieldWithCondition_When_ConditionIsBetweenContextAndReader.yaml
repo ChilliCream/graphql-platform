@@ -1,4 +1,4 @@
-id: edc6541e54840c09ff859c40cd2105cf3034fd8bc1f658b89cffa5d6a2c43276
+id: fdff75071c1a4bee4b10046e99d61a3ff576f40b7a7b1fc2cfa48d5dd2b3284a
 operation:
   - document: |
       query($withPart: Boolean!) {
@@ -174,6 +174,9 @@ nodes:
         path: $.orders.item.part.maker
         selectionMap: >-
           id
+    conditions:
+      - variable: $withPart
+        passingValue: true
     dependencies:
       - id: 1
       - id: 4

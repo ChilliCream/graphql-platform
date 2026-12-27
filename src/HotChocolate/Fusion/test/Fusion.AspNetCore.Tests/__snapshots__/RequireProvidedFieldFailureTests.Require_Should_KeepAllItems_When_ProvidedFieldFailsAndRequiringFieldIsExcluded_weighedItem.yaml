@@ -210,8 +210,8 @@ operationPlan:
       id: 13095a2ce51fa6eeae1a1da3ca8961bd
       hash: ce9863fe7127e5c50d01b2c7e13b5a65
       shortHash: ce9863fe
-  searchSpace: 2
-  expandedNodes: 5
+  searchSpace: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation
