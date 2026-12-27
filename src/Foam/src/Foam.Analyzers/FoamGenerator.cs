@@ -13,7 +13,7 @@ public sealed class FoamGenerator : IIncrementalGenerator
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        LanguageVersionGenerator.Register(context);
+        var isUnsupportedVersion = LanguageVersionGenerator.Register(context);
 
         var cache = context
             .CompilationProvider.Select(static (compilation, _) => new DeclarationSurface(compilation))
@@ -37,6 +37,6 @@ public sealed class FoamGenerator : IIncrementalGenerator
             .WithTrackingName("Foam.Declarations");
         var invalid = records.GetInvalidContracts(inspections);
         StepGenerator.Register(records, steps, invalid, forEach);
-        records.RegisterOutput("Foam.Steps", invalid);
+        records.RegisterOutput("Foam.Steps", invalid, isUnsupportedVersion);
     }
 }

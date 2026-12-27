@@ -145,7 +145,10 @@ internal sealed class RecordGenerator(
                 .Collect());
     }
 
-    public void RegisterOutput(string prefix, IncrementalValueProvider<ImmutableArray<StepContract>> invalidContracts)
+    public void RegisterOutput(
+        string prefix,
+        IncrementalValueProvider<ImmutableArray<StepContract>> invalidContracts,
+        IncrementalValueProvider<bool> isUnsupportedVersion)
     {
         var links = _drafts.Select(static drafts =>
             drafts
@@ -211,7 +214,7 @@ internal sealed class RecordGenerator(
             .Combine(planErrors)
             .Select(static (pair, token) => WithUnprojectableMessages(pair.Left, pair.Right, token));
         MochaModuleGenerator.Register(context, records);
-        HotChocolateGenerator.Register(context, records);
+        HotChocolateGenerator.Register(context, records, isUnsupportedVersion);
         StepListGenerator.Register(context, records);
 
         var files = records

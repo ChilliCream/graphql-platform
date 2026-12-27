@@ -40,7 +40,7 @@ To keep the property, set it to `15` or later. The values `default`, `latest`, `
 
 ## Keep an older version in one project
 
-Only a project that declares steps needs C# 15. Move the steps to a project of their own, and reference it from the project with the older version. That project can still create the steps and run them.
+Only a project that declares steps needs C# 15. Move the steps to a project of their own, and reference it from the project with the older version. That project can still create the steps and run them. If it has Hot Chocolate resolvers, it needs C# 12 or later.
 
 # What not to do
 

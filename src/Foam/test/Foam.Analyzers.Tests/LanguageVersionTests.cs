@@ -31,6 +31,17 @@ public sealed class LanguageVersionTests
         }
         """;
 
+    // The code that Hot Chocolate generates for a resolver with arguments needs C# 12, so this one has none.
+    private const string Mutations = """
+        using HotChocolate.Types;
+        namespace Api;
+        [MutationType]
+        public static partial class Mutations
+        {
+            public static Projects.Check CheckValue() => Projects.Steps.Check(1);
+        }
+        """;
+
     [Theory]
     [InlineData(LanguageVersion.CSharp10, "10.0")]
     [InlineData(LanguageVersion.CSharp11, "11.0")]
@@ -148,4 +159,86 @@ public sealed class LanguageVersionTests
         Assert.Empty(await run.AnalyzeAsync());
         Assert.Empty(run.Result.GeneratedSources);
     }
+
+    [Theory]
+    [InlineData(LanguageVersion.CSharp11)]
+    [InlineData(LanguageVersion.CSharp13)]
+    public async Task Generate_Should_ReportOnlyTheVersion_When_AnOlderProjectWithAStepHasResolvers(
+        LanguageVersion version)
+    {
+        // arrange
+        var library = new CompilationTest(Leaf, "Library").Run().EmitReference();
+        var test = new CompilationTest(
+            Mutations,
+            reference: library,
+            withHotChocolate: true,
+            languageVersion: version);
+        test.Add(
+            """
+            using Foam;
+            namespace Api;
+            [Step] public sealed partial record Count { private int Execute() => 1; }
+            """,
+            "Count.cs");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.Equal("FOAM702", Assert.Single(await run.AnalyzeAsync()).Id);
+        Assert.Equal(["Foam.Steps.g.cs"], GeneratedFiles(run));
+        Assert.DoesNotContain(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
+            static issue => issue.Severity == DiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public async Task Generate_Should_CompleteTheResolvers_When_AnOlderProjectDeclaresNoStep()
+    {
+        // arrange
+        var library = new CompilationTest(Leaf, "Library").Run().EmitReference();
+        var test = new CompilationTest(
+            Mutations,
+            reference: library,
+            withHotChocolate: true,
+            languageVersion: LanguageVersion.CSharp12);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+        Assert.Equal(["Foam.HotChocolate.g.cs"], GeneratedFiles(run));
+    }
+
+    [Fact]
+    public async Task Generate_Should_ReportOnlyTheVersion_When_AnOlderProjectDeclaresAMessage()
+    {
+        // arrange
+        var test = new CompilationTest(
+            """
+            using Foam;
+            namespace Api;
+            [Step] public sealed partial record Count(int Id) : Mocha.Mediator.IQuery<int>
+            {
+                private int Execute() => Id;
+            }
+            """,
+            withMocha: true,
+            languageVersion: LanguageVersion.CSharp11);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.Equal("FOAM702", Assert.Single(await run.AnalyzeAsync()).Id);
+        Assert.Equal(["Foam.Steps.g.cs"], GeneratedFiles(run));
+        Assert.DoesNotContain(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
+            static issue => issue.Severity == DiagnosticSeverity.Error);
+    }
+
+    private static IEnumerable<string> GeneratedFiles(RunResult run)
+        => run.Result.GeneratedSources.Select(static source => source.HintName);
 }

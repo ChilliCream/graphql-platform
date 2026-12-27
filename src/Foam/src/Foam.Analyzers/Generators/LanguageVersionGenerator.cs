@@ -17,14 +17,19 @@ internal sealed class LanguageVersionGenerator : ISyntaxGenerator<UnsupportedLan
     private static readonly ISyntaxGenerator<UnsupportedLanguageVersionInfo> s_generator =
         new LanguageVersionGenerator();
 
-    public static void Register(IncrementalGeneratorInitializationContext context)
-        => context.RegisterSourceOutput(
-            context.CompilationProvider.SelectMany(static (compilation, token) =>
-                LanguageVersionInspector.Inspect((CSharpCompilation)compilation, token) is { } found
-                    ? ImmutableArray.Create(found)
-                    : []
-            ),
-            s_generator.Generate);
+    /// <summary>
+    /// Registers the error and returns whether the project gets it.
+    /// </summary>
+    public static IncrementalValueProvider<bool> Register(IncrementalGeneratorInitializationContext context)
+    {
+        var unsupported = context.CompilationProvider.SelectMany(static (compilation, token) =>
+            LanguageVersionInspector.Inspect((CSharpCompilation)compilation, token) is { } found
+                ? ImmutableArray.Create(found)
+                : []
+        );
+        context.RegisterSourceOutput(unsupported, s_generator.Generate);
+        return unsupported.Collect().Select(static (found, _) => !found.IsEmpty);
+    }
 
     public void Generate(SourceProductionContext context, UnsupportedLanguageVersionInfo model)
     {

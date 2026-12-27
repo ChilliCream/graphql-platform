@@ -33,13 +33,20 @@ internal sealed class HotChocolateGenerator : ISyntaxGenerator<EquatableArray<Ho
 
     public static void Register(
         IncrementalGeneratorInitializationContext context,
-        IncrementalValueProvider<ImmutableArray<RecordOutput>> records)
+        IncrementalValueProvider<ImmutableArray<RecordOutput>> records,
+        IncrementalValueProvider<bool> isUnsupportedVersion)
     {
         var fields = FindResolvers(context)
             .Combine(records)
-            .SelectMany(
-                static (pair, _) =>
-                    ReadFields(pair.Left, pair.Right) is { Count: > 0 } found ? ImmutableArray.Create(found) : [])
+            .Combine(isUnsupportedVersion)
+            .SelectMany(static (input, _) =>
+            {
+                var ((resolvers, steps), isUnsupported) = input;
+                // The resolvers can return steps of a referenced project, which 'steps' does not contain.
+                return !isUnsupported && ReadFields(resolvers, steps) is { Count: > 0 } found
+                    ? ImmutableArray.Create(found)
+                    : [];
+            })
             .WithTrackingName("Foam.HotChocolate.Fields");
 
         context.RegisterSourceOutput(fields, s_generator.Generate);
