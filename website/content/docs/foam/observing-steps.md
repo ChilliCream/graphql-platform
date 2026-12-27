@@ -1,13 +1,13 @@
 ---
 title: "Observing Steps"
-description: "Trace Foam steps with OpenTelemetry, or write a listener that logs and times them, without changing your operations."
+description: "Collect OpenTelemetry traces and metrics for Foam steps, read run counts and error rates, or write a listener to log selected steps."
 ---
 
-Foam can show you which steps ran, how long each one took and which ones failed. Built-in **tracing** records your steps for OpenTelemetry. A **listener** is a class you write to log or measure steps in your own way.
+Foam provides OpenTelemetry traces and metrics for your steps. A **trace** shows which steps ran in one request. **Metrics** show how often a step runs, how long it takes and how often it fails. You can also write a **listener** to log or measure steps in your own way.
 
-You set up both where you register Foam, without changing your steps or operations.
+Set up tracing, metrics or your own listener where you register Foam, without changing your steps or operations.
 
-Run your steps with the `IStepExecutor` you inject from the service container. An executor created with `new StepExecutor(services)` does not use the tracing and listeners you registered there.
+Run your steps with the `IStepExecutor` you inject from the service container. An executor created with `new StepExecutor(services)` does not use the listeners you registered there, including the one for traces and metrics.
 
 # Trace with OpenTelemetry
 
@@ -38,7 +38,7 @@ NotifyRename          182 ms
 
 The 182 ms for `NotifyRename` already include the time spent in `FetchProject` and `SendRenameMail`.
 
-By default, Foam selects steps that do async work for tracing, along with the operations that contain such a step. Steps without async work are left out because recording a span can cost more than running a short step.
+By default, Foam selects steps that do async work for both traces and metrics, along with the operations that contain such a step. Steps without async work are left out because recording a span can cost more than running a short step.
 
 ## What a span records
 
@@ -57,9 +57,9 @@ When Foam knows where an operation calls a step, the span also records the sourc
 
 Foam never records the inputs or the result of a step because they can contain personal data. Exception messages, however, are recorded, so keep personal data out of your exception messages.
 
-## Trace only some steps
+## Select steps for traces and metrics
 
-A filter decides which steps Foam traces. An async step in a loop over 1,000 items can add up to 1,000 spans of the same step, making the rest of the trace hard to read.
+The same filter selects the steps for spans and for the duration histogram described below. An async step in a loop over 1,000 items can add up to 1,000 spans of the same step, making the rest of the trace hard to read.
 
 Pass the filter to your existing `AddInstrumentation()` call. If you add a second call instead, Foam keeps the first one and ignores your filter. This example filters by step type to trace only `FetchProject`, the step that loads a project over HTTP:
 
@@ -72,9 +72,30 @@ The filter replaces the default selection, so Foam traces `FetchProject` but not
 
 To leave out a single step and keep the rest of the default selection, use a condition such as `!step.IsSynchronous && step.Type != typeof(SendRenameMail)`. Without the first part of the condition, Foam would also trace steps that do no async work.
 
+# Measure with OpenTelemetry
+
+A trace shows one run. To see how long a step usually takes, Foam records its duration in seconds each time it runs. OpenTelemetry groups these values into ranges and counts how many fall in each range. This is a **histogram**, and Foam calls it `foam.step.duration`.
+
+Use `AddMeter` to collect the histogram from the `ChilliCream.Foam` meter. You can collect metrics, traces or both. If you already call `AddInstrumentation()` for tracing, keep that call and add `WithMetrics` to your OpenTelemetry registration.
+
+```csharp
+services.AddFoam().AddInstrumentation();
+
+services.AddOpenTelemetry()
+    .WithMetrics(metrics => metrics.AddMeter("ChilliCream.Foam"));
+```
+
+Each run of a selected step adds one value. The tag `foam.step.type` holds the full type name of the step. If the step returns an expected error or throws an exception, `error.type` holds the type of that error or exception. A span, in contrast, records `error.type` only for expected errors.
+
+To find the **number of runs**, choose one step type and read the count of all its values over the period you're interested in. There's no separate counter. For the **error rate**, divide the count of values with `error.type` by that total. A canceled run counts toward the total but has no `error.type`. With [`Retry`](./errors/retry.md), each attempt counts as a run of the step.
+
+For example, suppose `NotifyRename` runs twice. The first time it sends the email. The second time `FetchProject` returns `ProjectNotFound`, so `SendRenameMail` never runs. `FetchProject` has one error in two runs, an error rate of 50%. `SendRenameMail` has no errors in one run.
+
+`NotifyRename` also has one error in two runs. An unhandled error counts for the step that returned it and for each operation it passes through. Each operation's duration also includes the time spent in its steps. Compare runs of the same step type rather than adding up different types.
+
 # Write a listener
 
-A listener lets you run your own code when a step starts, fails or ends, for example to write a log entry or update a metric.
+A listener lets you run your own code when a step starts, fails or ends, for example to write a log entry or record a custom metric.
 
 The `FetchProject` step loads a project over HTTP and returns the expected error `ProjectNotFound` when the project does not exist. The listener below measures how long `FetchProject` takes to run and logs a warning whenever it returns an expected error.
 
@@ -168,6 +189,6 @@ The second argument is the service provider for the steps. To run something else
 
 Observing does not change how Foam runs an operation. The same generated code runs, with the same results, exceptions and stack traces. The cost is the call to your listener, or to the one that `AddInstrumentation()` adds, on every run of a selected step.
 
-Each run of a traced step creates one span, also in loops and in recursion. When nothing collects the spans, Foam creates none, but it still calls the listener.
+Each run of a traced step can create a span, including runs in loops and recursion. When nothing collects spans, Foam creates none, but it still calls the listener. If you collect metrics, Foam records a duration for every run of a selected step, even when the trace is not sampled.
 
-To limit the cost, select only the steps you want to know more about, using a filter for tracing or `CanHandle` in a listener. Foam asks `CanHandle` about a call when that call first runs and keeps the answer, so a call you do not select costs almost nothing afterward.
+To limit the cost, select only the steps you want to know more about, using a filter for traces and metrics or `CanHandle` in a listener. Foam asks `CanHandle` about a call when that call first runs and keeps the answer, so a call you do not select costs almost nothing afterward.

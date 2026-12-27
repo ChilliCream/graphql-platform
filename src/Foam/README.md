@@ -57,7 +57,7 @@ The example uses an in-memory store. The final title lookup prints `Launch` beca
 - [Retry](https://chillicream.com/docs/foam/errors/retry) when storage can be busy, and [manage resources](https://chillicream.com/docs/foam/resources) when work needs cleanup. The [Transactions example](examples/Transactions) does both. [Write a wrapper](https://chillicream.com/docs/foam/wrapping-steps) to share a resource boundary or count calls.
 - [Dispatch a step through Mocha](https://chillicream.com/docs/foam/hosting#mocha) if your app already uses its mediator.
 - [Return a step from a Hot Chocolate resolver](https://chillicream.com/docs/foam/hot-chocolate). The [GraphQL example](examples/HotChocolate) shows queries, mutations, object fields and a node resolver.
-- [Observe steps](https://chillicream.com/docs/foam/observing-steps) with a listener that times, logs or traces the calls you select.
+- [Observe steps](https://chillicream.com/docs/foam/observing-steps) with OpenTelemetry traces and metrics, or write a listener to log selected calls.
 - [Look up a build diagnostic](https://chillicream.com/docs/foam/diagnostics) by code.
 
 The source of these guides is in [`website/content/docs/foam`](../../website/content/docs/foam). The `Foam` package holds a copy in `docs/`. For work on Foam itself, see the [implementation guide](../../docs/foam/architecture.md), [how to write a diagnostic](../../docs/foam/diagnostic-messages.md) and the [benchmark instructions](../../docs/foam/benchmarks.md).

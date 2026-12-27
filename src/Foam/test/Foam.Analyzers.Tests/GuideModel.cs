@@ -236,9 +236,16 @@ internal static class GuideModel
         {
             public void Stage(Project project) { }
 
+            public void AddMessage(object message) { }
+
             public bool Commit() => true;
 
             public void Dispose() { }
+        }
+
+        public sealed class ProjectCache
+        {
+            public void Remove(int id) { }
         }
 
         public sealed class LeaseStore
@@ -415,6 +422,20 @@ internal static class GuideModel
             public Telemetry WithTracing(Action<Telemetry> configure) => this;
 
             public Telemetry AddSource(string name) => this;
+
+            public static string? MeterName { get; private set; }
+
+            public Telemetry WithMetrics(Action<Telemetry> configure)
+            {
+                configure(this);
+                return this;
+            }
+
+            public Telemetry AddMeter(string name)
+            {
+                MeterName = name;
+                return this;
+            }
         }
 
         public interface IDbContextTransaction : IDisposable, IAsyncDisposable

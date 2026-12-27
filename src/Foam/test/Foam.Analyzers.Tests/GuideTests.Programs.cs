@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
+using Xunit.Sdk;
+using Xunit.v3;
 
 namespace Foam.Analyzers.Tests;
 
@@ -510,8 +512,10 @@ public partial class GuideTests
     }
 
     [Theory]
-    [InlineData("AddOpenTelemetry", "FetchProject in NotifyRename: ok\nSendRenameMail in NotifyRename: ok\nNotifyRename in no span: ok\n"
-        + "FetchProject in NotifyRename: Projects.ProjectNotFound\nNotifyRename in no span: Projects.ProjectNotFound\n")]
+    [InlineData(
+        "WithTracing",
+        "FetchProject in NotifyRename: ok\nSendRenameMail in NotifyRename: ok\nNotifyRename in no span: ok\n"
+            + "FetchProject in NotifyRename: Projects.ProjectNotFound\nNotifyRename in no span: Projects.ProjectNotFound\n")]
     [InlineData("step => step.Type == typeof(FetchProject)", "FetchProject in no span: ok\nFetchProject in no span: Projects.ProjectNotFound\n")]
     public async Task Tracing_Should_RecordTheDescribedSpans_When_UsingTheDocumentedRegistration(string registration, string expected)
     {
@@ -547,6 +551,72 @@ public partial class GuideTests
 
         // assert
         Assert.Equal(expected, output);
+    }
+
+    [Fact]
+    public async Task Metrics_Should_CountRunsByStepAndError_When_UsingTheDocumentedRegistration()
+    {
+        // arrange
+        const string page = "observing-steps";
+        var project = CreateGuideProject(page, "Fluent")
+            .AddComposition(
+                "NotifyRename(int Id)",
+                "Unit",
+                "FetchProject(Id).Then(project => SendRenameMail(project))");
+
+        // act
+        var output = await RunAsync(
+            project,
+            $$"""
+            using System.Diagnostics.Metrics;
+
+            var store = new ProjectStore();
+            store.Save(new Project(1, "Draft", Writable: true));
+            var services = new ServiceCollection();
+            services.AddSingleton(store).AddSingleton<ProjectApi>().AddSingleton<ProjectMailer>();
+            {{Example(page, "", "WithMetrics")}}
+            using var provider = services.BuildServiceProvider();
+            using var scope = provider.CreateScope();
+            var executor = scope.ServiceProvider.GetRequiredService<IStepExecutor>();
+
+            // The meter is shared by every test in the process. Count only this program's runs.
+            var collecting = new AsyncLocal<bool>();
+            var runs = new List<string>();
+            using var listener = new MeterListener();
+            listener.InstrumentPublished = (instrument, listener) =>
+            {
+                if (instrument.Meter.Name == Telemetry.MeterName && instrument.Name == "foam.step.duration")
+                {
+                    listener.EnableMeasurementEvents(instrument);
+                }
+            };
+            listener.SetMeasurementEventCallback<double>((_, _, tags, _) =>
+            {
+                if (collecting.Value)
+                {
+                    var attributes = tags.ToArray().ToDictionary();
+                    runs.Add($"{attributes["foam.step.type"]}: {attributes.GetValueOrDefault("error.type") ?? "ok"}");
+                }
+            });
+            listener.Start();
+            collecting.Value = true;
+            await executor.ExecuteAsync(NotifyRename(1));
+            await executor.ExecuteAsync(NotifyRename(99));
+            collecting.Value = false;
+            foreach (var (outcome, count) in runs.CountBy(run => run).OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                Console.WriteLine($"{outcome}: {count}");
+            }
+            """);
+
+        // assert
+        Assert.Equal(
+            "Projects.FetchProject: Projects.ProjectNotFound: 1\n"
+                + "Projects.FetchProject: ok: 1\n"
+                + "Projects.NotifyRename: Projects.ProjectNotFound: 1\n"
+                + "Projects.NotifyRename: ok: 1\n"
+                + "Projects.SendRenameMail: ok: 1\n",
+            output);
     }
 
     [Theory]
@@ -654,8 +724,19 @@ public partial class GuideTests
             .ToArray();
         foreach (var test in tests)
         {
-            var rows = test.GetCustomAttributes<InlineDataAttribute>().Select(row => row.Data).DefaultIfEmpty([]);
-            foreach (var row in rows)
+            await using var tracker = new DisposalTracker();
+            var rows = new List<object?[]>();
+            foreach (var data in ExtensibilityPointFactory.GetMethodDataAttributes(test))
+            {
+                rows.AddRange((await data.GetData(test, tracker)).Select(row => row.GetData()));
+            }
+
+            if (test.IsDefined(typeof(TheoryAttribute)))
+            {
+                Assert.NotEmpty(rows);
+            }
+
+            foreach (var row in rows.DefaultIfEmpty([]))
             {
                 if (test.Invoke(Activator.CreateInstance(test.DeclaringType!), row) is Task task)
                 {

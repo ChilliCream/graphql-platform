@@ -91,7 +91,7 @@ public sealed partial record InsertOrder(string Order, string Line)
 ## Nest scopes
 
 - **The nearest `Provide` of a type wins, and the outer value is back after it.** `ReadTenants` below prints `outer, inner, outer`. **Nested `Using` releases the inner resource first.**
-- **A `Transaction` inside a `Transaction` is independent.** The inner one commits on its own, and its rows stay when the outer one fails.
+- **A `Transaction` inside a `Transaction` is independent.** The inner one commits on its own, and its rows stay when the outer one fails. Put [work that follows the commit](../resources/after-commit.md) after the outermost `Transaction`.
 - **To join the outer transaction, read its session.** `BeginSavepoint` takes it as a nullable `[Scoped]` parameter, which is `null` when no scope provides one. An error undoes only the work inside the savepoint, and the outer commit saves the rest.
 
 ```csharp

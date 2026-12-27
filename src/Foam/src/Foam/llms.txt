@@ -14,7 +14,7 @@ To run one step per item, use `ForEach` for items that need an order or do not w
 - [Agent skill: wrappers](agents/wrappers.md): Write behaviour around a step once, write a generic step, and share steps between projects.
 - [Agent skill: running](agents/running.md): Register Foam, give a leaf its services, cancel a run, and read a result.
 - [Agent skill: testing](agents/testing.md): Test a leaf or a use case, and replace a step in a test.
-- [Agent skill: observing](agents/observing.md): Time, log or trace steps with a listener or OpenTelemetry.
+- [Agent skill: observing](agents/observing.md): Collect OpenTelemetry traces and metrics or log steps with a listener.
 - [Agent skill: diagnostics](agents/diagnostics.md): Find the page of a FOAM id, and fix the frequent ones.
 - [Agent skill: Hot Chocolate](agents/hotchocolate.md): Return a step from a GraphQL resolver.
 - [Agent skill: Mocha](agents/mocha.md): Send a step as a Mocha message.
@@ -37,6 +37,7 @@ To run one step per item, use `ForEach` for items that need an order or do not w
 - [Timeout](errors/timeout.md): Set a time limit for a step.
 - [Resources](resources/index.md): Open a resource and release it on every exit.
 - [Transactions](resources/transactions.md): Share an open transaction with nested steps and retry it.
+- [After a Commit](resources/after-commit.md): Clear a cache entry after a commit or store a message with the change.
 - [Entity Framework Core](resources/entity-framework-core.md): Use a database transaction as a resource.
 - [Conditions](conditions/index.md): Make a write require a check.
 - [Losing a condition](conditions/losing-a-condition.md): See when a check has to run again.
@@ -45,7 +46,7 @@ To run one step per item, use `ForEach` for items that need an order or do not w
 - [Hosting](hosting.md): Run steps from an HTTP endpoint or as Mocha messages.
 - [Hot Chocolate](hot-chocolate.md): Return a step from a resolver and see which errors clients receive in a mutation payload.
 - [Wrapping steps](wrapping-steps.md): Write a step that runs another step, and require a scope.
-- [Observing steps](observing-steps.md): Time, log or trace selected steps.
+- [Observing steps](observing-steps.md): Trace or log selected steps and use metrics to read run counts and error rates.
 - [Testing](testing.md): Test steps, and replace a step in a test.
 - [Best practices](best-practices.md): Split, name and combine steps.
 

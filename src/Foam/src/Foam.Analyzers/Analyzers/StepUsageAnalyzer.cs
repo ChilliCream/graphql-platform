@@ -138,7 +138,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             switch (node)
             {
                 case SelectClauseSyntax select:
-                    CheckProjection(context, select.Expression, "select", symbols);
+                    CheckProjection(context, select.Expression, "select", symbols, allowResultAdvice: true);
                     break;
                 case LetClauseSyntax let:
                     CheckProjection(context, let.Expression, "let", symbols);
@@ -234,7 +234,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         {
             if (lambda.Body is ExpressionSyntax projection)
             {
-                CheckProjection(context, projection, name, symbols);
+                CheckProjection(context, projection, name, symbols, allowResultAdvice: true);
             }
             else if (lambda.Body is BlockSyntax block)
             {
@@ -491,7 +491,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         SyntaxNodeAnalysisContext context,
         ExpressionSyntax expression,
         string kind,
-        KnownTypeSymbols symbols)
+        KnownTypeSymbols symbols,
+        bool allowResultAdvice = false)
     {
         expression = SymbolExtensions.Unwrap(expression);
         while (
@@ -500,6 +501,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         )
         {
             expression = SymbolExtensions.Unwrap(suppression.Operand);
+            allowResultAdvice = false;
         }
 
         var typeInfo = context.SemanticModel.GetTypeInfo(expression, context.CancellationToken);
@@ -515,8 +517,14 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 .Step(step.TypeName())
                 .What($"'{expression}' creates an unexecuted step in '{step}'.")
                 .Found($"'{kind}' treats the '{stepType}' as data.");
-            AddProjectionFix(diagnostic, context, expression, kind, symbols);
-            context.ReportDiagnostic(diagnostic.Avoid("Do not wrap the step in Ok.").BuildDiagnostic());
+            AddProjectionFix(
+                diagnostic,
+                context,
+                expression,
+                kind,
+                symbols,
+                allowResultAdvice && typeInfo.Type.IsDefinition(symbols.Result));
+            context.ReportDiagnostic(diagnostic.BuildDiagnostic());
             return;
         }
 
@@ -609,9 +617,19 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         SyntaxNodeAnalysisContext context,
         ExpressionSyntax expression,
         string kind,
-        KnownTypeSymbols symbols)
+        KnownTypeSymbols symbols,
+        bool canContinueWithResult)
     {
-        diagnostic.Guide("Compose the step instead of returning it as data.");
+        if (canContinueWithResult && IsInlineResult(context, expression, symbols))
+        {
+            diagnostic.Guide(
+                kind == "Map"
+                    ? "Use 'Then' instead of 'Map' to continue with the result."
+                    : "Use 'from' to continue with the result, then select its value.");
+            return;
+        }
+
+        diagnostic.Guide("Compose the step instead of returning it as data.").Avoid("Do not wrap the step in Ok.");
         if (expression is not InvocationExpressionSyntax projected
             || context.SemanticModel.GetSymbolInfo(projected, context.CancellationToken).Symbol
                 is not IMethodSymbol factory
@@ -678,6 +696,24 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 sentence);
         }
     }
+
+    private static bool IsInlineResult(
+        SyntaxNodeAnalysisContext context,
+        ExpressionSyntax expression,
+        KnownTypeSymbols symbols)
+        => SymbolExtensions.Unwrap(expression) switch
+        {
+            ConditionalExpressionSyntax conditional => IsInlineResult(context, conditional.WhenTrue, symbols)
+                && IsInlineResult(context, conditional.WhenFalse, symbols),
+            SwitchExpressionSyntax match => match.Arms.Count > 0
+                && match.Arms.All(arm => IsInlineResult(context, arm.Expression, symbols)),
+            InvocationExpressionSyntax call => context
+                .SemanticModel.GetSymbolInfo(call, context.CancellationToken)
+                .Symbol
+                is IMethodSymbol { Name: "Ok" or "Error" } method
+                && method.ContainingType.IsDefinition(symbols.Flow),
+            _ => false
+        };
 
     private static bool ReturnsComputation(IMethodSymbol method, KnownTypeSymbols symbols)
         => CompositionOperations.IsComputation(

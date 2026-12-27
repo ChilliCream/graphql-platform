@@ -110,6 +110,78 @@ The other method, marked `[NodeResolver]`, reuses the original lookup. A client 
 }
 ```
 
+# Load many keys with a DataLoader
+
+A step can take a DataLoader as a parameter of `Execute`, like any other service. A DataLoader collects the keys that several fields ask for so it can load them in one call.
+
+A query for 50 projects and their tasks runs `GetProjectTasks` 50 times. If the step calls a task service directly, that's 50 calls. With a DataLoader, each step still asks for the tasks of one project, but the service gets a list of project IDs.
+
+Here, `ITaskClient` fetches the tasks for a list of IDs and returns them grouped by project. Hot Chocolate generates `ITasksByProjectIdDataLoader` from the method marked `[DataLoader]`. You can put that method in the same project as the step.
+
+```csharp
+using GreenDonut;
+
+namespace Projects;
+
+public interface ITaskClient
+{
+    Task<Dictionary<int, ProjectTask[]>> GetTasksAsync(
+        IReadOnlyList<int> projectIds, CancellationToken cancellationToken);
+}
+
+public static class TaskLoaders
+{
+    [DataLoader]
+    internal static async Task<Dictionary<int, ProjectTask[]>> GetTasksByProjectIdAsync(
+        IReadOnlyList<int> projectIds,
+        ITaskClient client,
+        CancellationToken cancellationToken)
+        => await client.GetTasksAsync(projectIds, cancellationToken);
+}
+```
+
+`AddProjectTypes()` registers the DataLoader. Register your own implementation of `ITaskClient`, then have `GetProjectTasks` pass the project ID to the loader. The resolver stays the same.
+
+```csharp
+using Foam;
+
+namespace Projects;
+
+[Step]
+public readonly partial record struct GetProjectTasks(int ProjectId)
+{
+    private async Task<ProjectTask[]> Execute(
+        ITasksByProjectIdDataLoader tasks,
+        CancellationToken cancellationToken)
+        => await tasks.LoadAsync(ProjectId, cancellationToken) ?? [];
+}
+```
+
+This query asks for the tasks of two projects. If Hot Chocolate batches the two lookups, `ITaskClient` gets IDs 1 and 2 in one call.
+
+```graphql
+{
+  draft: project(id: "UHJvamVjdDox") {
+    tasks {
+      title
+    }
+  }
+  locked: project(id: "UHJvamVjdDoy") {
+    tasks {
+      title
+    }
+  }
+}
+```
+
+Hot Chocolate batches keys that arrive close together. If one field is slow, the service may get two calls instead. The answer stays the same.
+
+Steps that run at the same time with `WhenAll` or `ParallelForEach` can share a batch too. `ForEach` waits for each item to finish before it starts the next, so it makes a separate call for each new key.
+
+A DataLoader caches what it loads until the request ends. If the same request changes the data, a later read can still return the old value. For a read before a write, use a step without a DataLoader.
+
+Outside a GraphQL request, for example in a background job, Green Donut sends each batch immediately by default. `ParallelForEach` can then make many small calls. Write a step that takes all the IDs instead.
+
 # Mutation fields and the error union
 
 Renaming a project starts with the same lookup, but finding the project isn't enough. The operation also needs to check that the project is writable before saving the new name. The [composition](./composition/index.md) keeps those steps together:
@@ -260,7 +332,7 @@ Give the resolver and the step different names. In the query, `GetProject` calls
 | Lists               | Return a step whose value is a collection. `[UsePaging]`, `[UseProjection]`, `[UseFiltering]` and `[UseSorting]` work on the value.                            |
 | Node resolvers      | Keep one `[NodeResolver]` per class. If there are several, Hot Chocolate uses the last one.                                                                    |
 | Services            | By default, each query field has its own service scope.                                                                                                        |
-| DataLoader          | Add `using GreenDonut;` in a file that uses a DataLoader. The Foam package turns off that global import to avoid a conflict over `Result<T>`.                  |
+| DataLoader          | Add `using GreenDonut;` for a [DataLoader](#load-many-keys-with-a-dataloader). Foam disables the global import to avoid a conflict over `Result<T>`.           |
 | Assembly references | A type available only through an `extern alias` in a type class fails to compile in Hot Chocolate's generated file, whether it's a step or an ordinary record. |
 | Nullability         | With the compiler feature `nullablePublicOnly`, a dictionary nested in a dictionary's value keeps a nullable inner key and value.                              |
 | Native AOT          | A step resolver has not been tested under Native AOT.                                                                                                          |

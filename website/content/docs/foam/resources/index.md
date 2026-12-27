@@ -11,7 +11,7 @@ Transactions, connections and locks have to be released after use, even when som
 | [`Provide`](./transactions.md#provide) | Makes a resource available to a step and to all the steps inside it          |
 | [`Finally`](#finally)                  | Runs a cleanup step after other steps have ended, without opening a resource |
 
-[Transactions](./transactions.md) uses `Provide` and shows how to try again when a commit fails. [Entity Framework Core](./entity-framework-core.md) shows the same steps for a `DbContext`.
+[Transactions](./transactions.md) uses `Provide` and shows how to try again when a commit fails. [Entity Framework Core](./entity-framework-core.md) shows the same steps for a `DbContext`. See [After a Commit](./after-commit.md) for when to clear a cache entry and how to store a message with the change.
 
 # Using
 

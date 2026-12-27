@@ -116,3 +116,105 @@ GetProjectById(Id)
 # Return an error from a branch
 
 You can pair `Error(...)` with `Ok(project)`, but not with a step such as `Rename(project, Name)`, because C# cannot convert `Error(...)` to `IStep<Project>`. When another branch runs a step, write a small [step](../writing-steps.md) that returns the error and call it in that branch.
+
+# Handle a missing value
+
+A step that returns `Project?` passes either a project or `null` to the next step. If every caller needs the project, return an error in the leaf, as `GetProjectById` does. If callers handle a missing project differently, let each operation decide what to do with `null`.
+
+This lookup returns `null` when the store has no project with the given ID:
+
+```csharp
+[Step]
+public readonly partial record struct FindProjectById(int Id)
+{
+    private Project? Execute(ProjectStore store) => store.Find(Id);
+}
+```
+
+## Return an error
+
+To count members, the operation needs a project. If the lookup returns `null`, `Error(...)` stops the operation before `CountMembers` runs. Otherwise, `Ok(...)` passes the project on.
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from found in FindProjectById(Id)
+from project in found is null
+    ? Error(new ProjectNotFound(Id))
+    : Ok(found)
+from members in CountMembers(project.Id)
+select members
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+FindProjectById(Id)
+    .Then(project => project is null
+        ? Error(new ProjectNotFound(Id))
+        : Ok(project))
+    .Then(project => CountMembers(project.Id))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+After the check, `project` is no longer nullable. Foam lists `ProjectNotFound` as an error of the operation.
+
+## Use a fallback value
+
+When the caller supplies a fallback project, use `??` to return it in place of `null`. Here `Unknown` is the fallback:
+
+```csharp
+[Step]
+public sealed partial record FindProjectOrDefault(int Id, Project Unknown)
+{
+    private IStep<Project> Execute()
+        => FindProjectById(Id).Map(project => project ?? Unknown);
+}
+```
+
+## Run a fallback step
+
+If the fallback takes work, put that work in a step. This leaf creates a project and saves it in the store:
+
+```csharp
+[Step]
+public readonly partial record struct CreateProject(int Id, string Name)
+{
+    private Project Execute(ProjectStore store)
+    {
+        var project = new Project(Id, Name, Writable: true);
+        store.Save(project);
+        return project;
+    }
+}
+```
+
+Run `CreateProject` only when the lookup returns `null`. Otherwise, keep the existing project without saving it again:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from found in FindProjectById(Id)
+from project in (IStep<Project>)(found is null
+    ? CreateProject(Id, Name)
+    : Ok(found))
+select project
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+FindProjectById(Id)
+    .Then(IStep<Project> (project) => project is null
+        ? CreateProject(Id, Name)
+        : Ok(project))
+```
+
+</Fluent>
+</SyntaxTabs>

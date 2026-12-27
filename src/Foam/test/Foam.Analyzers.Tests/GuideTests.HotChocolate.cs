@@ -7,16 +7,13 @@ public partial class GuideTests
     {
         // arrange
         var folder = Path.Combine(FindFoamRoot(), "examples", "HotChocolate");
-        var test = new CompilationTest(
-            "global using System.Collections.Generic;",
-            withHotChocolate: true,
-            withImplementationOutput: true);
+        var test = new CompilationTest(ImplicitUsings, withHotChocolate: true, withImplementationOutput: true);
         test.Add(File.ReadAllText(Path.Combine(folder, "Usings.cs")), "Usings.cs");
         foreach (var file in Directory.EnumerateFiles(Path.Combine(folder, "Model"), "*.cs")
             .Concat(Directory.EnumerateFiles(Path.Combine(folder, "Steps"), "*.cs")))
         {
-            // The guide supplies the composition and the resolvers that use it.
-            if (Path.GetFileName(file) != "RenameProject.cs")
+            // The guide supplies both steps and their resolvers.
+            if (Path.GetFileName(file) is not ("RenameProject.cs" or "GetProjectTasks.cs"))
             {
                 test.Add(File.ReadAllText(file), file);
             }

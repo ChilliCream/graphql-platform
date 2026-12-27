@@ -32,6 +32,210 @@ A generated step's static `Plan` property exposes the immutable tree that runs t
 
 Derive from `PlanVisitor` and override a protected `VisitXxx` method. Read the node's data, then return the base method's result to continue traversing. The default visitor descends into linked plans and stops at a node already active on the current path. Visiting a tree inspects its structure, not which branches will run for a particular request.
 
+### Worked example: no mail in a transaction
+
+A visitor can check a rule of your application on every operation, without running one. Here the rule is that no step that asks for `IMailClient` may run while a transaction (`Lease`) is open. A rollback can undo a database change, but it can't take back an email.
+
+Foam lists the services each step asks for in its plan. It doesn't know which services have effects outside the database. Your rule names the service to look for.
+
+This program reads the plans of all non-generic steps in one assembly. Two operations rename a project and send an email. `RenameAndMail` passes both steps to `Transaction`, so it breaks the rule. `RenameThenMail` waits until `Transaction` returns before it calls `SendRenameMail`.
+
+`VisitUsing` checks the body of a `Using` that opens a lease. It can't see the step passed to `Transaction` there. That step appears in the caller's plan as an `Invoke` node beside the wrapper call. `VisitThen` checks the `Invoke` when the wrapper opens a lease.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Foam;
+using static Foam.Flow;
+using static Steps;
+
+var operations = typeof(Transaction<>).Assembly.GetTypes()
+    .Where(type => type.IsDefined(typeof(StepAttribute)) && !type.ContainsGenericParameters)
+    .OrderBy(type => type.Name, StringComparer.Ordinal);
+foreach (var operation in operations)
+{
+    var plan = operation.GetProperty("Plan")!.GetValue(null)!;
+    var root = (PlanNode)plan.GetType().GetProperty("Root")!.GetValue(plan)!;
+    var rule = new NoMailInTransaction();
+    rule.Visit(root);
+    foreach (var step in rule.Violations)
+    {
+        Console.WriteLine($"{operation.Name} runs {step} in a transaction.");
+    }
+}
+
+// No step that asks for the mail client may run while a lease is open.
+sealed class NoMailInTransaction : PlanVisitor
+{
+    public SortedSet<string> Violations { get; } = [];
+
+    // Steps that the operation runs inside its own Using.
+    protected override PlanNode VisitUsing<TRoot, TResource, TResult>(
+        UsingNode<TRoot, TResource, TResult> node)
+    {
+        if (typeof(TResource) == typeof(Lease))
+        {
+            Violations.UnionWith(PlanFacts.Read(node.Body).MailSteps);
+        }
+
+        return base.VisitUsing(node);
+    }
+
+    // A step passed to a wrapper belongs to the caller's plan, not the wrapper's.
+    protected override PlanNode VisitThen<TRoot, TSource, TResult>(
+        ThenNode<TRoot, TSource, TResult> node)
+    {
+        if (node.Source.NodeType == PlanNodeType.Invoke
+            && PlanFacts.Read(node.Continuation).OpensLease)
+        {
+            Violations.UnionWith(PlanFacts.Read(node.Source).MailSteps);
+        }
+
+        return base.VisitThen(node);
+    }
+}
+
+sealed class PlanFacts : PlanVisitor
+{
+    public bool OpensLease { get; private set; }
+
+    public List<string> MailSteps { get; } = [];
+
+    public static PlanFacts Read(PlanNode node)
+    {
+        var facts = new PlanFacts();
+        facts.Visit(node);
+        return facts;
+    }
+
+    protected override PlanNode VisitUsing<TRoot, TResource, TResult>(
+        UsingNode<TRoot, TResource, TResult> node)
+    {
+        OpensLease |= typeof(TResource) == typeof(Lease);
+        return base.VisitUsing(node);
+    }
+
+    protected override PlanNode VisitCall<TRoot, TStep, TResult>(
+        CallNode<TRoot, TStep, TResult> node)
+    {
+        var step = (node.Contract?.StepType ?? typeof(TStep)).Name;
+        if (node.Contract?.LeafPlan is { } leaf)
+        {
+            // The plan of a leaf from another project lists its services.
+            Visit(leaf());
+        }
+        else if (node.Contract is not { HasCompleteServices: true })
+        {
+            MailSteps.Add($"{step} (services unknown)");
+        }
+        else if (node.Contract.Services.Contains(typeof(IMailClient)))
+        {
+            MailSteps.Add(step);
+        }
+
+        return base.VisitCall(node);
+    }
+}
+
+[Step]
+public sealed partial record RenameAndMail(int Id, string Name)
+{
+    private IStep<Project> Execute()
+        => Transaction(
+            from project in StageName(Id, Name)
+            where SendRenameMail(project)
+            select project);
+}
+
+[Step]
+public sealed partial record RenameThenMail(int Id, string Name)
+{
+    private IStep<Project> Execute()
+        => from project in Transaction(StageName(Id, Name))
+           where SendRenameMail(project)
+           select project;
+}
+
+[Step]
+public sealed partial record Transaction<T>(IStep<T> Next)
+{
+    private IStep<T> Execute()
+        => Using(
+            Begin(),
+            lease =>
+                from value in Provide(Next, lease)
+                where Commit(lease)
+                select value);
+}
+
+[Step]
+public readonly partial record struct SendRenameMail(Project Project)
+{
+    private async Task Execute(IMailClient mail, CancellationToken cancellationToken)
+        => await mail.SendAsync($"Renamed to {Project.Name}", cancellationToken);
+}
+
+[Step]
+public readonly partial record struct StageName(int Id, string Name)
+{
+    private Project Execute([Scoped] Lease lease) => lease.Stage(new Project(Id, Name));
+}
+
+[Step]
+public readonly partial record struct Begin
+{
+    private Lease Execute() => new();
+}
+
+[Step]
+public readonly partial record struct Commit(Lease Lease)
+{
+    private void Execute() => Lease.Commit();
+}
+
+public sealed record Project(int Id, string Name);
+
+public interface IMailClient
+{
+    Task SendAsync(string text, CancellationToken cancellationToken);
+}
+
+public sealed class Lease : IDisposable
+{
+    private readonly List<Project> _staged = [];
+
+    public Project Stage(Project project)
+    {
+        _staged.Add(project);
+        return project;
+    }
+
+    public void Commit() => _staged.Clear();
+
+    public void Dispose() => _staged.Clear();
+}
+```
+
+```text
+RenameAndMail runs SendRenameMail in a transaction.
+```
+
+In a test, assert that `Violations` is empty for each operation in your application. Keep one operation like `RenameAndMail` in the test project and assert that the rule reports it. That way the test also fails if the visitor stops finding violations.
+
+`PlanFacts.Read` starts a fresh visitor for each part of the plan. If an operation calls itself inside a transaction, the new visitor can enter the operation again to look for mail. The original visitor would skip it because it's already on the current path.
+
+The rule uses `Contract.StepType` to name the step because `TStep` can be `IStep<Unit>` for a step that returns no value. For a leaf from another project, `LeafPlan` supplies the plan that lists its services. If the service list is incomplete, the rule reports the step as `services unknown`.
+
+Keep these limits in mind:
+
+- The rule sees a step that asks for `IMailClient` directly. It can't see mail sent inside another service or steps a leaf starts in its own code.
+- The visitor checks every branch, not just the one a particular request takes. It checks generic operations such as `Transaction<T>` where another operation calls them.
+- The rule treats the whole `Using` body as a transaction, even after `Commit`. It also flags a mail step passed to a wrapper that opens a lease anywhere in its plan, even if the wrapper runs the step outside the lease.
+
 ## Compiled methods
 
 The immutable plan and its generated method complement each other. The plan describes the work as a tree you can inspect and rewrite. A compiled method implements the same work for a whole subtree and checks cancellation before each step. If a node carries a compiled method, the runtime runs that method instead of walking the subtree. Foam checks declared reads for unbound variables when it creates a `Plan`, not when it attaches a compiled method. Running a bare node with a compiled method through `PlanNode.RunAsync` does not perform that check.

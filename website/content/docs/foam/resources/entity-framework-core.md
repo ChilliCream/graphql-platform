@@ -35,6 +35,8 @@ Every attempt uses the same `DbContext`. Rolling back the transaction does not r
 
 But `Clear` makes the context forget everything it tracks, even on the first attempt. Do not use this version of `Begin` if the context holds unsaved changes from before the transaction.
 
+Open the transaction once, in the outermost operation. If you [nest `Transaction` calls](./transactions.md#nest-operations-in-a-transaction) on the same `AppDbContext`, the build does not report it, but `BeginTransactionAsync` throws an `InvalidOperationException` when the inner transaction starts.
+
 # Retry a commit in PostgreSQL
 
 The `Commit` step for Entity Framework Core throws an exception when the commit fails, so `Retry` does not react to it. The following version returns a `CommitFailed` error when PostgreSQL reports a serialization failure during the commit:

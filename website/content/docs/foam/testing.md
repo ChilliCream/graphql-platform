@@ -320,6 +320,53 @@ The log starts with the step you pass to the executor. A replaced step is in it 
 
 `Retry` and `Timeout` appear in the log as steps of their own, which a test cannot write in the expected list. If the operation uses them, compare only the steps you care about, for example with `log.Calls.OfType<GetProjectById>()`.
 
+## Test several failures with one test
+
+If a step fails before a write, the operation must return that step's error without writing anything. An xUnit theory lets you check both outcomes for every failure you list. Each entry pairs a replacement that fails with the error you expect the operation to return:
+
+```csharp
+public class RenameFailureTests
+{
+    private static readonly Dictionary<string, (StepReplacement Failure, object Error)>
+        s_failures = new()
+        {
+            ["The project is missing"] = (
+                Projects.GetProjectById.Replace(
+                    (step, _) => new(new ProjectNotFound(step.Id))),
+                new ProjectNotFound(1)),
+            ["The project is locked"] = (
+                Projects.CanWrite.Replace(
+                    (step, _) => new(new AccessDenied(step.Project.Id))),
+                new AccessDenied(1))
+        };
+
+    public static TheoryData<string> Failures => [.. s_failures.Keys];
+
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public async Task Returns_the_error_without_renaming(string failure)
+    {
+        var (failing, error) = s_failures[failure];
+        var found = Projects.GetProjectById.Replace(
+            (step, _) => new(new Project(step.Id, "Draft", Writable: true)));
+        var log = new CallLog();
+        var executor = new StepExecutor(new StepRuntime([log], [failing, found]));
+
+        var result = await executor.ExecuteAsync<Project>(
+            RenameProject(1, "Launch"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(error, result.Error.Value);
+        Assert.Empty(log.Calls.OfType<Rename>());
+    }
+}
+```
+
+Put `failing` before `found` because Foam uses the first replacement that matches. If only one of several calls should fail, narrow the replacement with [`In`](#replace-only-one-call).
+
+`ExecuteAsync<Project>` returns a `Result<Project>`. Its `Error.Value` holds any error as an `object`, so the same assertion works for every entry.
+
+Foam doesn't tell you when an error is missing from the list. Add an entry whenever a step gets a new error. Test exceptions separately with `Assert.ThrowsAsync` because `ExecuteAsync` throws instead of returning an error.
+
 ## Rules for a replacement
 
 - The step you pass to the executor always runs itself. Foam replaces only the steps that it calls.

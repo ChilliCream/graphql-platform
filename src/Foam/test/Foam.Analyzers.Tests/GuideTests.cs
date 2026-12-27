@@ -314,16 +314,23 @@ public partial class GuideTests
         return run with { Output = run.Output.AddSyntaxTrees(tree) };
     }
 
-    [Fact]
-    public async Task RuntimePlans_Should_PrintTheDocumentedResults_When_InspectingAndRewriting()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task RuntimePlans_Should_PrintTheDocumentedResults_When_InspectingAndRewriting(int index)
     {
         // arrange
         var chapter = File
             .ReadAllText(Path.Combine(s_repositoryRoot, "docs", "foam", "runtime-plans.md"))
             .ReplaceLineEndings("\n");
-        var example = Assert.Single(ChapterBlock().Matches(chapter)).Groups["code"].Value;
+        var programs = ChapterBlock().Matches(chapter);
+        var outputs = OutputBlock().Matches(chapter);
+        Assert.Equal(2, programs.Count);
+        Assert.Equal(2, outputs.Count);
+
+        var example = programs[index].Groups["code"].Value;
         var files = new Dictionary<string, string> { ["Program.cs"] = example };
-        var expected = Assert.Single(OutputBlock().Matches(chapter)).Groups["text"].Value;
+        var expected = outputs[index].Groups["text"].Value;
 
         // act
         var output = await CompileAndRunAsync(files);

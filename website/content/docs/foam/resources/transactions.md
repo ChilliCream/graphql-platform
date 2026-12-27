@@ -1,6 +1,6 @@
 ---
 title: "Transactions"
-description: "Share an open transaction with nested Foam steps, retry it when the commit fails, and check that a retry is safe."
+description: "Share a transaction across Foam steps, see what happens when you nest transactions, and check when it is safe to retry a failed commit."
 ---
 
 This page continues the example from [`Using`](./index.md#using), where `Begin` opens a transaction and `Commit` saves its changes. It shows how nested steps get the open transaction and how to try again when the commit fails.
@@ -148,13 +148,68 @@ Errors from the rename itself, such as `AccessDenied`, go straight to the caller
 
 With `Retry` outside `Transaction`, each attempt opens a new transaction, and the failed one is released before the next attempt starts. A retry inside the transaction would reuse a transaction that may already be broken or may still hold some of the changes.
 
+# Nest operations in a transaction
+
+The operation that opens a transaction owns it. To save several changes together, call `Transaction` only in the outermost operation. A reusable operation like `StageRename` uses the lease from the surrounding [`Provide`](#provide). It neither opens nor commits a transaction.
+
+`RenameBoth` gives two projects the same name in one transaction. If the second project is missing, `StageRename` returns `ProjectNotFound` and neither rename is saved.
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+[Step]
+public sealed partial record RenameBoth(int First, int Second, string Name)
+{
+    private IStep<Project> Execute()
+        => Transaction(
+            from first in StageRename(First, Name)
+            from second in StageRename(Second, Name)
+            select second);
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+[Step]
+public sealed partial record RenameBoth(int First, int Second, string Name)
+{
+    private IStep<Project> Execute()
+        => Transaction(
+            StageRename(First, Name)
+                .Then(StageRename(Second, Name)));
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+Nesting `Transaction` calls gives you two independent transactions. Foam does not join them, and the build does not report the nesting. In `RenameSeparately`, the inner `Transaction` opens its own lease and commits the first rename before the second one starts:
+
+```csharp
+[Step]
+public sealed partial record RenameSeparately(int First, int Second, string Name)
+{
+    private IStep<Project> Execute()
+        => Transaction(
+            Transaction(StageRename(First, Name))
+                .Then(StageRename(Second, Name)));
+}
+```
+
+If the second project is missing, the first project keeps its new name. Nest transactions only when the inner change must survive a failure of the outer transaction.
+
+With a database, the inner transaction needs its own connection. If it needs a row that the outer transaction has locked, it may have to wait for the outer transaction to release the lock. The outer transaction is already waiting for the inner one to finish, so neither can continue.
+
 # Check that a retry is safe
 
 Retry a transaction only when you know that it did not commit and that all of its work can safely run again.
 
 If the connection to the database is lost during a commit, you do not know whether the changes were saved. Retrying the transaction could save them twice.
 
-Rolling back a transaction does not undo effects outside the database. If a step sends an email, retrying the transaction could send that email again.
+Rolling back a transaction does not undo effects outside the database. If a step sends an email, retrying the transaction could send that email again. See [After a Commit](./after-commit.md) for how to store a message with the change and send it later.
 
 `Retry` lets exceptions go to the caller without making another attempt. If your database throws an exception that tells you the commit definitely did not happen, catch that specific exception in `Commit` and [turn it into an expected error](../errors/index.md#turn-an-exception-into-an-expected-error) so that `Retry` can react to it.
 

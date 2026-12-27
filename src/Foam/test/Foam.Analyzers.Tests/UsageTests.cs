@@ -920,6 +920,98 @@ public class UsageTests
         await run.GetSnapshot(caseName, diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData("Map", "Ok(id)")]
+    [InlineData("select", "Ok(id)")]
+    [InlineData("Map", "id == 1 ? Ok(id) : Error(new ProjectMissing(id))")]
+    [InlineData("select", "id == 1 ? Ok(id) : Error(new ProjectMissing(id))")]
+    [InlineData("Map", "id switch { 1 => Ok(id), _ => Error(new ProjectMissing(id)) }")]
+    [InlineData("select", "id switch { 1 => Ok(id), _ => Error(new ProjectMissing(id)) }")]
+    [InlineData("Map", "id == 1 ? (Ok(id)) : (id == 2 ? Ok(2) : Error(new ProjectMissing(id)))")]
+    [InlineData("select", "id == 1 ? (Ok(id)) : (id == 2 ? Ok(2) : Error(new ProjectMissing(id)))")]
+    public async Task Analyze_Should_SuggestContinuing_When_ProjectionReturnsAnInlineResult(string kind, string result)
+    {
+        // arrange
+        var map = kind == "Map";
+        var projection = map ? $"FindProject(Id).Map(id => {result})" : $"from id in FindProject(Id) select {result}";
+        var continuation = map
+            ? $"FindProject(Id).Then(id => {result})"
+            : $"from id in FindProject(Id) from value in {result} select value";
+        var advice = map
+            ? "Use 'Then' instead of 'Map' to continue with the result."
+            : "Use 'from' to continue with the result, then select its value.";
+
+        // act
+        var issues = await CreateResultProjection(projection, "Result<int>").Run().AnalyzeAsync();
+        var corrected = CreateResultProjection(continuation, "int").Run();
+
+        // assert
+        corrected.AssertValid();
+        Assert.Empty(await corrected.AnalyzeAsync());
+        var issue = Assert.Single(issues, issue => issue.Id == "FOAM205");
+        Assert.Equal(
+            result,
+            issue
+                .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                .ToString(issue.Location.SourceSpan));
+        Assert.Equal(
+            $"'{result}' creates an unexecuted step in 'PreviewProject'. '{kind}' treats the 'Foam.Result<int>' as data. "
+                + advice
+                + DiagnosticMessages.Docs("FOAM205"),
+            issue.GetMessage());
+        Assert.Equal("", issue.Properties["foam.fix"]);
+    }
+
+    [Theory]
+    [InlineData("Map", "{ return Ok(id); }", "Ok(id)", "Result<int>", "Foam.Result<int>")]
+    [InlineData("Map", "Error(new ProjectMissing(id))", "Error(new ProjectMissing(id))", "Failure", "Foam.Failure")]
+    [InlineData("select", "Error(new ProjectMissing(id))", "Error(new ProjectMissing(id))", "Failure", "Foam.Failure")]
+    [InlineData("Map", "Helpers.Ok(id)", "Helpers.Ok(id)", "Result<int>", "Foam.Result<int>")]
+    [InlineData("select", "Helpers.Ok(id)", "Helpers.Ok(id)", "Result<int>", "Foam.Result<int>")]
+    [InlineData("Map", "id == 1 ? Ok(id) : default", "id == 1 ? Ok(id) : default", "Result<int>", "Foam.Result<int>")]
+    [InlineData(
+        "select",
+        "id switch { 1 => Ok(id), _ => default }",
+        "id switch { 1 => Ok(id), _ => default }",
+        "Result<int>",
+        "Foam.Result<int>")]
+    [InlineData("Map", "(object)Ok(id)", "Ok(id)", "object", "Foam.Result<int>")]
+    [InlineData(
+        "Map",
+        "(id == 1 ? Ok(id) : Error(new ProjectMissing(id)))!",
+        "id == 1 ? Ok(id) : Error(new ProjectMissing(id))",
+        "Result<int>",
+        "Foam.Result<int>")]
+    public async Task Analyze_Should_KeepGenericAdvice_When_ProjectionCannotContinueWithAnInlineResult(
+        string kind,
+        string result,
+        string span,
+        string type,
+        string reportedType)
+    {
+        // arrange
+        var projection =
+            kind == "Map" ? $"FindProject(Id).Map(id => {result})" : $"from id in FindProject(Id) select {result}";
+        var test = CreateResultProjection(projection, type);
+
+        // act
+        var issues = await test.Run().AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(issues, issue => issue.Id == "FOAM205");
+        Assert.Equal(
+            span,
+            issue
+                .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                .ToString(issue.Location.SourceSpan));
+        Assert.Equal(
+            $"'{span}' creates an unexecuted step in 'PreviewProject'. '{kind}' treats the '{reportedType}' as data. "
+                + "Compose the step instead of returning it as data. Do not wrap the step in Ok."
+                + DiagnosticMessages.Docs("FOAM205"),
+            issue.GetMessage());
+        Assert.Equal("", issue.Properties["foam.fix"]);
+    }
+
     [Fact]
     public async Task Analyze_Should_DetectAHiddenProjection_When_TheValueWasWidened()
     {
@@ -1024,6 +1116,33 @@ public class UsageTests
         Assert.Equal(["FOAM201", "FOAM206"], issues.Select(static issue => issue.Id));
         await run.GetSnapshot(diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
+
+    private static CompilationTest CreateResultProjection(string body, string type)
+        => new(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+            using static Steps;
+
+            public sealed record ProjectMissing(int Id);
+
+            [Step]
+            public sealed partial record FindProject(int Id)
+            {
+                private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new ProjectMissing(Id));
+            }
+
+            public static class Helpers
+            {
+                public static Result<int> Ok(int id) => Flow.Ok(id);
+            }
+
+            [Step]
+            public sealed partial record PreviewProject(int Id)
+            {
+                private IStep<{{type}}> Execute() => {{body}};
+            }
+            """);
 
     private static CompilationTest Create(string body, string type, string extra = "", string accessibility = "private")
         => new($$"""

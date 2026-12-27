@@ -81,6 +81,40 @@ public sealed partial record PreviewProject(int Id)
 }
 ```
 
+## A `Map` or `select` returns a `Result<T>`
+
+`Map` treats the `Result<int>` as a value. It does not pass on the error or unwrap the success value.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Steps;
+
+[Step]
+public sealed partial record PreviewProject(int Id)
+{
+    private IStep<Result<int>> Execute()
+        => FindProject(Id).Map(id => id == 1 ? Ok(id) : Error(new ProjectMissing(id)));
+}
+```
+
+FOAM205 says: “Use 'Then' instead of 'Map' to continue with the result.” The composition returns the `int` on success and passes on the error on failure.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Steps;
+
+[Step]
+public sealed partial record PreviewProject(int Id)
+{
+    private IStep<int> Execute()
+        => FindProject(Id).Then(id => id == 1 ? Ok(id) : Error(new ProjectMissing(id)));
+}
+```
+
+If the result is in a query's `select`, the message says: “Use 'from' to continue with the result, then select its value.” Move the expression to a second `from` clause and select the value it binds.
+
 ## A projection hides a step behind another type
 
 Foam can see a step through a cast, an `as` conversion, or an arm of `??`, `?:`, or `switch`. It also checks user-defined conversions that produce a step in a data position.
