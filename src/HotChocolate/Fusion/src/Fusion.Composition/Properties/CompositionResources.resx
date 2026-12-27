@@ -439,6 +439,21 @@
   <data name="LogEntryHelper_ConnectorHeaderInvalid" xml:space="preserve">
     <value>The header '{0}' on '{1}' in schema '{2}' must set exactly one of 'value' or 'from'.</value>
   </data>
+  <data name="LogEntryHelper_ConnectorMapOnMutationRoot" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' uses '@map', but a root mutation field must be resolved by a call. Resolve it with a connector call or a source schema.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorMapOnMutationRootGrouping" xml:space="preserve">
+    <value>The field '{0}' in schema '{1}' uses '@map', but a root mutation field must be resolved by a call. Declare its fields directly on '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorMapOnMutationRootTranslated" xml:space="preserve">
+    <value>The Apollo connector on '{0}' in schema '{1}' omits 'http', but a root mutation field must be resolved by a call. Add 'http' to it, or resolve the field with a source schema.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorMapOnMutationRootTranslatedGrouping" xml:space="preserve">
+    <value>The Apollo connector on '{0}' in schema '{1}' omits 'http', but a root mutation field must be resolved by a call. Declare its fields directly on '{2}'.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorMutationFieldNotProvided" xml:space="preserve">
+    <value>No connector provides the field '{0}.{1}' in schema '{2}'. A root mutation field must be resolved by a call. Add '@http' to it, or remove it here and resolve it in a source schema.</value>
+  </data>
   <data name="LogEntryHelper_ConnectorOverrideFromConnectorSchema" xml:space="preserve">
     <value>The @override on '{0}' in schema '{1}' names the connector schema '{2}'. Overriding from a connector schema is not supported.</value>
   </data>
@@ -453,6 +468,9 @@
   </data>
   <data name="LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments" xml:space="preserve">
     <value>The selection of the connector on '{0}' in schema '{1}' provides '{2}', which declares arguments. A connector cannot provide a field with arguments.</value>
+  </data>
+  <data name="LogEntryHelper_ConnectorSelectionProvidesMutationField" xml:space="preserve">
+    <value>The selection of the connector on '{0}' in schema '{1}' provides the root mutation field '{2}'. Remove it from the selection; a root mutation field must be resolved by its own connector call or by a source schema.</value>
   </data>
   <data name="LogEntryHelper_ConnectorSourceDeclaredInOtherSchema" xml:space="preserve">
     <value>The source '{0}' in schema '{1}' is also declared in schema '{2}'. Source names share one namespace in the source schema settings, so they must be unique.</value>
