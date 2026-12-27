@@ -4056,7 +4056,7 @@ public sealed partial class OperationPlanner
     {
         // A requirement of an Apollo Federation source schema is not expanded per implementing type.
         // Below a deferred anchor, or in an operation with a deferred fragment below its root, only
-        // a field requirement that starts in the requiring schema is.
+        // a field requirement of an object type that starts in the requiring schema is.
         var requirements = ((current.DeferAnchorPath is null && !current.HasDeferredFragments)
                 || (!allowRequiringSchemaSteps
                     && target.Type is FusionObjectTypeDefinition targetType
@@ -4165,8 +4165,8 @@ public sealed partial class OperationPlanner
                 conditions,
                 index,
                 requirementAliases,
-                // the parent step is redirected to its merged selection sets, and its set of
-                // selection sets is updated, in every operation.
+                // the parts the parent step leaves are redirected to its merged selection sets,
+                // and its set of selection sets is updated, in every operation.
                 hasDeferredFragments: current.HasDeferredFragments && !isParentStep,
                 out var updatedStep,
                 out var unresolvable,
