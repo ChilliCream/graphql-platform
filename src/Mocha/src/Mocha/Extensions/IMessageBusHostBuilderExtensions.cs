@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mocha.Features;
 using Mocha.Middlewares;
 using Mocha.Sagas;
 
@@ -13,6 +14,22 @@ namespace Mocha;
 /// </summary>
 public static class MessageBusHostBuilderExtensions
 {
+    /// <summary>
+    /// Adds a check for non-null request responses assignable to <typeparamref name="TResponse"/>.
+    /// A response is a failure if any matching check returns <see langword="true"/>.
+    /// </summary>
+    public static IMessageBusHostBuilder AddFailureCheck<TResponse>(
+        this IMessageBusHostBuilder builder,
+        Func<TResponse, bool> isFailure)
+        where TResponse : notnull
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(isFailure);
+
+        builder.ConfigureMessageBus(b => b.ConfigureFeature(f => f.GetOrSet<FailureCheckFeature>().Add(isFailure)));
+        return builder;
+    }
+
     /// <summary>
     /// Registers an event handler with the message bus and adds it to the service collection.
     /// </summary>

@@ -412,6 +412,8 @@ Ryzen
 safelisted
 SASL
 Satisfiability
+savepoint
+savepoints
 scanline
 Senn
 servicebus

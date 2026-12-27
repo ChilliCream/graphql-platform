@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Mocha.Features;
 using Mocha.Outbox;
 using Mocha.Scheduling;
 using System.Runtime.ExceptionServices;
@@ -150,7 +151,27 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
             .ConfigureAwait(false);
         await using var transactionDisposal = transaction.ConfigureAwait(false);
 
-        await _sendAfterCommit.CommitAsync(context, next, dbContext, transaction, CommitAsync).ConfigureAwait(false);
+        if (context.Runtime.Features.Get<FailureCheckFeature>() is null)
+        {
+            await _sendAfterCommit
+                .CommitAsync(context, next, dbContext, transaction, CommitAsync)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        var outer = context.Features.Get<IConsumerSavepoint>();
+        context.Features.Set<IConsumerSavepoint>(new EntityFrameworkConsumerSavepoint(dbContext, transaction, outer));
+
+        try
+        {
+            await _sendAfterCommit
+                .CommitAsync(context, next, dbContext, transaction, CommitAsync)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            context.Features.Set(outer);
+        }
     }
 
     private static async ValueTask CommitAsync(
