@@ -39,10 +39,7 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
             return await enumerator.MoveNextAsync().ConfigureAwait(false) ? enumerator.Current : default;
         }
 
-        return await Task
-            .Run(source.FirstOrDefault, cancellationToken)
-            .WaitAsync(cancellationToken)
-            .ConfigureAwait(false);
+        return await RunQueryAsync(source.FirstOrDefault, cancellationToken).ConfigureAwait(false);
     }
 
     public override ValueTask<T?> SingleOrDefaultAsync(CancellationToken cancellationToken = default)
@@ -76,9 +73,7 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
             return default;
         }
 
-        return await Task
-            .Run(() => SingleOrDefaultSync(source), cancellationToken)
-            .WaitAsync(cancellationToken)
+        return await RunQueryAsync(() => SingleOrDefaultSync(source), cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -135,10 +130,7 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
             return result;
         }
 
-        return await Task
-            .Run(source.ToList, cancellationToken)
-            .WaitAsync(cancellationToken)
-            .ConfigureAwait(false);
+        return await RunQueryAsync(source.ToList, cancellationToken).ConfigureAwait(false);
     }
 
     public override async IAsyncEnumerable<T> ToAsyncEnumerable(
@@ -160,10 +152,7 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
         }
         else
         {
-            var list = await Task
-                .Run(() => source.ToList(), cancellationToken)
-                .WaitAsync(cancellationToken)
-                .ConfigureAwait(false);
+            var list = await RunQueryAsync(source.ToList, cancellationToken).ConfigureAwait(false);
 
             foreach (var element in list)
             {
@@ -184,10 +173,20 @@ internal sealed class DefaultQueryableExecutable<T>(IQueryable<T> source, Func<I
 
     private async ValueTask<int> CountFromDataSourceAsync(CancellationToken cancellationToken = default)
     {
-        return await Task
-            .Run(source.Count, cancellationToken)
-            .WaitAsync(cancellationToken)
-            .ConfigureAwait(false);
+        return await RunQueryAsync(source.Count, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs a synchronous query on the thread pool. The returned task never completes before
+    /// the query has ended, even when <paramref name="cancellationToken"/> is canceled.
+    /// </summary>
+    private static async Task<TResult> RunQueryAsync<TResult>(
+        Func<TResult> query,
+        CancellationToken cancellationToken)
+    {
+        var result = await Task.Run(query, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        return result;
     }
 
     public override string Print() => _printer(source);
