@@ -52,6 +52,7 @@ public sealed partial class OperationPlanner
 
         var split = new FetchedListSplit(workItem, current, current.SelectionSetIndex.ToBuilder(), typeStepIds, []);
         var rest = new List<ISelectionNode>();
+        var changed = false;
 
         foreach (var selection in workItem.SelectionSet.Node.Selections)
         {
@@ -59,7 +60,14 @@ public sealed partial class OperationPlanner
                 && type.Fields.TryGetField(field.Name.Value, allowInaccessibleFields: true, out var fieldDefinition)
                 && TryFindFetchedField(current, lookup.SchemaName, path, field) is { } keyStep)
             {
-                if (SplitFetchedField(split, keyStep, path, field, fieldDefinition, workItem.Conditions) is { } kept)
+                var kept = SplitFetchedField(split, keyStep, path, field, fieldDefinition, workItem.Conditions);
+
+                if (!ReferenceEquals(kept, field))
+                {
+                    changed = true;
+                }
+
+                if (kept is not null)
                 {
                     rest.Add(kept);
                 }
@@ -70,7 +78,7 @@ public sealed partial class OperationPlanner
             }
         }
 
-        if (split.WorkItems.Count == 0 && !split.Widened)
+        if (!changed)
         {
             return false;
         }
@@ -332,7 +340,6 @@ public sealed partial class OperationPlanner
 
         var widened = new SelectionSetNode(selections);
         split.Index.Register(selectionSet, widened);
-        split.Widened = true;
         return field.WithSelectionSet(widened);
     }
 
@@ -517,8 +524,5 @@ public sealed partial class OperationPlanner
         PlanNode Current,
         SelectionSetIndexBuilder Index,
         ImmutableHashSet<int> TypeStepIds,
-        List<OperationWorkItem> WorkItems)
-    {
-        public bool Widened { get; set; }
-    }
+        List<OperationWorkItem> WorkItems);
 }
