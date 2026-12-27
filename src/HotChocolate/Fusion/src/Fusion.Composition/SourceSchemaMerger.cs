@@ -2627,9 +2627,7 @@ internal sealed partial class SourceSchemaMerger
                 {
                     arguments.Add(new ArgumentAssignment(ArgumentNames.Origin, origin.SchemaName));
                     arguments.Add(
-                        new ArgumentAssignment(
-                            ArgumentNames.Coordinate,
-                            $"{origin.TypeName}.{origin.FieldName}#{origin.Index}"));
+                        new ArgumentAssignment(ArgumentNames.Coordinate, origin.Coordinate));
 
                     if (origin.Label is not null)
                     {

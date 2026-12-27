@@ -10,13 +10,18 @@ internal sealed class ConnectorOriginMetadata
     public ConnectorOriginMetadata(
         string schemaName,
         string typeName,
-        string fieldName,
+        string? fieldName,
         int index,
         string? label)
     {
         ArgumentException.ThrowIfNullOrEmpty(schemaName);
         ArgumentException.ThrowIfNullOrEmpty(typeName);
-        ArgumentException.ThrowIfNullOrEmpty(fieldName);
+
+        if (fieldName is not null)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(fieldName);
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(index);
 
         SchemaName = schemaName;
@@ -37,15 +42,22 @@ internal sealed class ConnectorOriginMetadata
     public string TypeName { get; }
 
     /// <summary>
-    /// Gets the name of the connected field.
+    /// Gets the name of the connected field, or <c>null</c> for a connector on a type.
     /// </summary>
-    public string FieldName { get; }
+    public string? FieldName { get; }
 
     /// <summary>
-    /// Gets the zero-based position of the connector directive among the <c>@http</c> and
-    /// <c>@map</c> directives on the field.
+    /// Gets the zero-based position of the connector among the connectors of the field, or
+    /// among the connectors of the type for a connector on a type.
     /// </summary>
     public int Index { get; }
+
+    /// <summary>
+    /// Gets the coordinate of the connector, <c>Type.field#index</c>, or <c>Type#index</c> for
+    /// a connector on a type.
+    /// </summary>
+    public string Coordinate
+        => FieldName is null ? $"{TypeName}#{Index}" : $"{TypeName}.{FieldName}#{Index}";
 
     /// <summary>
     /// Gets the id of the Apollo <c>@connect</c> directive, or <c>null</c> if it declares none.

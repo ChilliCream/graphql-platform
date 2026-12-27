@@ -278,14 +278,15 @@ internal static class ConnectorSchemaSplitter
 
             generatedSchema.Features.Set(
                 new ConnectorKindMetadata(occurrence.Directive.Name == Http ? HttpKind : MapKind));
+            var translated = schema.Features.Get<TranslatedConnectDirectives>();
+            var typeConnector = translated?.GetTypeConnector(occurrence.Directive);
             generatedSchema.Features.Set(
                 new ConnectorOriginMetadata(
                     schema.Name,
-                    occurrence.Type.Name,
-                    occurrence.Field.Name,
-                    occurrence.Index,
-                    schema.Features.Get<TranslatedConnectDirectives>()
-                        ?.GetLabel(occurrence.Directive)));
+                    typeConnector?.TypeName ?? occurrence.Type.Name,
+                    typeConnector is null ? occurrence.Field.Name : null,
+                    typeConnector?.Index ?? occurrence.Index,
+                    translated?.GetLabel(occurrence.Directive)));
             generatedSchema.Features.Set(new ConnectorRequirementMetadata(requirements));
 
             if (batchMaxSizes.TryGetValue(occurrence.Field, out var maxSize))

@@ -426,6 +426,101 @@ public sealed class ConnectSchemaTranslatorTests
     }
 
     [Theory]
+    [InlineData("id: \"first\",", "", "first", null)]
+    [InlineData("", "id: \"second\",", null, "second")]
+    public void Translate_Should_NameTypeConnectorsByTypeAndPosition_When_TypeHasTwoConnectors(
+        string firstId,
+        string secondId,
+        string? firstLabel,
+        string? secondLabel)
+    {
+        // arrange
+        var schema = $$"""
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id")
+            }
+            type User @key(fields: "id")
+              @connect({{firstId}} http: { GET: "https://example.com/first/{$this.id}" }, selection: "id name")
+              @connect({{secondId}} http: { GET: "https://example.com/second/{$this.id}" }, selection: "id name")
+            {
+              id: ID!
+              name: String
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        string[] expected =
+        [
+            "Query.user#0",
+            firstLabel is null ? "User#0" : $"User#0 {firstLabel}",
+            secondLabel is null ? "User#1" : $"User#1 {secondLabel}"
+        ];
+        Assert.Equal(expected, ReadCoordinatesWithLabels(output));
+    }
+
+    [Fact]
+    public void Translate_Should_NameTypeConnectorByTypeAndPosition_When_ConnectorReadsBatch()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id")
+            }
+            type User @connect(
+              http: { POST: "https://example.com/users", body: "$batch.id" }
+              selection: "id name"
+              batch: { maxSize: 10 }
+            ) { id: ID! name: String }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Equal(
+            ["Query.user#0", "User#0"],
+            ReadCoordinatesWithLabels(output));
+    }
+
+    [Fact]
+    public void Translate_Should_NameTheTypeInTheError_When_GeneratedSchemaOfTypeConnectorIsTaken()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              user: User @connect(http: { GET: "https://example.com/user" }, selection: "id")
+            }
+            type User @key(fields: "id")
+              @connect(http: { GET: "https://example.com/users/{$this.id}" }, selection: "id name")
+            { id: ID! name: String }
+            """;
+        var log = new CompositionLog();
+
+        // act
+        var result = new SchemaComposer(
+            [
+                new SourceSchemaText("users", Links + schema),
+                new SourceSchemaText("users_Query_fusion__lookup_User_0_0", "type Query { a: String }")
+            ],
+            new SchemaComposerOptions(),
+            log).Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log, entry => entry.Code == "CONFLICTING_SOURCE_SCHEMA_NAME");
+        Assert.Equal(
+            "The source schema 'users_Query_fusion__lookup_User_0_0' generated for the connector on "
+            + "'User' in schema 'users' conflicts with the source schema name "
+            + "'users_Query_fusion__lookup_User_0_0'.",
+            error.Message);
+    }
+
+    [Theory]
     [InlineData("find-user", "Apollo connector id 'find-user' is not a GraphQL name.")]
     [InlineData("findUser", "Apollo connector id 'findUser' is already used in schema 'users'.")]
     public void Translate_Should_RejectId_When_InvalidOrDuplicate(string id, string message)
@@ -2091,6 +2186,26 @@ public sealed class ConnectSchemaTranslatorTests
         => sdl.Split('\n')
             .Select(line => line.Trim())
             .Where(line => line.StartsWith(prefix, StringComparison.Ordinal));
+
+    private static string[] ReadCoordinatesWithLabels(string sdl)
+    {
+        var entries = new List<string>();
+
+        foreach (var line in sdl.Split('\n').Select(static line => line.Trim()))
+        {
+            if (line.StartsWith("coordinate: \"", StringComparison.Ordinal))
+            {
+                entries.Add(line["coordinate: \"".Length..^1]);
+            }
+            else if (line.StartsWith("label: \"", StringComparison.Ordinal))
+            {
+                entries[^1] += " " + line["label: \"".Length..^1];
+            }
+        }
+
+        entries.Sort(StringComparer.Ordinal);
+        return [.. entries];
+    }
 
     private static string[] GetFields(string output, string typeName)
         => Utf8GraphQLParser.Parse(output).Definitions
