@@ -707,12 +707,13 @@ internal sealed class ValueCompletion
     /// </summary>
     public void FinalizeFailedPaths()
     {
-        if (_failedPaths is null)
+        if (_failedPaths is not { Count: > 0 })
         {
             return;
         }
 
-        foreach (var (path, error) in _failedPaths)
+        // Completing an object or a list also nulls what is missing below it, so the innermost paths go first.
+        foreach (var (path, error) in _failedPaths.OrderByDescending(static t => t.Path.Length))
         {
             if (_store.TryGetResult(path, out var element)
                 && PropagateMissingValues(element))

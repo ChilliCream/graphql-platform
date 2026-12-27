@@ -1534,6 +1534,89 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
             """);
     }
 
+    [Theory]
+    [InlineData("sizes", "weights")]
+    [InlineData("weights", "sizes")]
+    public async Task List_Should_ReportItsError_When_ItemAroundItIsNulledWithError(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateDepthGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { label size crates { name weight } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": {
+                      "label": "Label s1",
+                      "size": 1,
+                      "crates": [
+                        {
+                          "name": "Crate s4",
+                          "weight": 4
+                        },
+                        {
+                          "name": "Crate s1",
+                          "weight": 1
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "nr": 2,
+                    "item": null
+                  },
+                  {
+                    "nr": 3,
+                    "item": {
+                      "label": "Label s3",
+                      "size": 3,
+                      "crates": [
+                        {
+                          "name": "Crate s4",
+                          "weight": 4
+                        },
+                        {
+                          "name": "Crate s3",
+                          "weight": 3
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "size of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item"
+                  ]
+                },
+                {
+                  "message": "weight of s2 failed",
+                  "path": [
+                    "orders",
+                    1,
+                    "item",
+                    "crates"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
     /// <summary>
     /// Creates a gateway that merges the reply of the source schema <paramref name="first"/>
     /// before the source schema <paramref name="second"/> answers.
@@ -1678,6 +1761,31 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
 
         return await CreateCompositeSchemaAsync(
             [("catalog", catalog), ("weights", weights), ("labels", labels)],
+            configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
+            enableGlobalObjectIdentification: false,
+            includeOperationPlan: false);
+    }
+
+    /// <summary>
+    /// Creates a gateway in which the source schema sizes fails the item and the source schema weights fails
+    /// the crates of the item, while the source schema labels delivers both. The reply of the source schema
+    /// <paramref name="first"/> is merged before the source schema <paramref name="second"/> answers.
+    /// </summary>
+    private async Task<Gateway> CreateDepthGatewayAsync(string first, string second)
+    {
+        var replyOrder = new ReplyOrder(first, second);
+        var sizes = CreateSourceSchema(
+            "sizes",
+            b => b.AddQueryType<DepthSizes.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var weights = CreateSourceSchema(
+            "weights",
+            b => b.AddQueryType<DepthWeights.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+        var labels = CreateSourceSchema("labels", b => b.AddQueryType<DepthLabels.Query>());
+
+        return await CreateCompositeSchemaAsync(
+            [("sizes", sizes), ("weights", weights), ("labels", labels)],
             configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
             enableGlobalObjectIdentification: false,
             includeOperationPlan: false);
@@ -2268,6 +2376,101 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
         public sealed record Box([property: GraphQLIgnore] string Of)
         {
             public string Name => $"Box {Of}";
+        }
+    }
+
+    // sizes, weights and labels all list the orders with their items, and labels looks an item up. The size of s2
+    // fails in sizes, and the weight of the crate s2 fails in weights.
+    public static class DepthSizes
+    {
+        public sealed class Query
+        {
+            [Shareable]
+            public async Task<List<Order>> GetOrders(
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("sizes", cancellationToken);
+                return [new(1), new(2), new(3)];
+            }
+        }
+
+        [Shareable]
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public int Size => Sku is "s2" ? throw new GraphQLException("size of s2 failed") : Sku[1] - '0';
+        }
+    }
+
+    public static class DepthWeights
+    {
+        public sealed class Query
+        {
+            [Shareable]
+            public async Task<List<Order>> GetOrders(
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("weights", cancellationToken);
+                return [new(1), new(2), new(3)];
+            }
+        }
+
+        [Shareable]
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            [Shareable]
+            public List<Crate>? Crates => [new("s4"), new(Sku)];
+        }
+
+        public sealed record Crate([property: GraphQLIgnore] string Of)
+        {
+            public int Weight => Of is "s2" ? throw new GraphQLException("weight of s2 failed") : Of[1] - '0';
+        }
+    }
+
+    public static class DepthLabels
+    {
+        public sealed class Query
+        {
+            [Shareable]
+            public List<Order> GetOrders() => [new(1), new(2), new(3)];
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+        }
+
+        [Shareable]
+        public sealed record Order(int Nr)
+        {
+            public Item? Item => new($"s{Nr}");
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            public string? Label => $"Label {Sku}";
+
+            [Shareable]
+            public List<Crate>? Crates => [new("s4"), new(Sku)];
+        }
+
+        public sealed record Crate([property: GraphQLIgnore] string Of)
+        {
+            public string Name => $"Crate {Of}";
         }
     }
 
