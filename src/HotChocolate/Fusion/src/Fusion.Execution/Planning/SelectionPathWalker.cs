@@ -131,9 +131,9 @@ internal static class SelectionPathWalker
     }
 
     /// <summary>
-    /// Reverses a selection path like <see cref="ReverseSelectionPath"/>, and when that way does
-    /// not end at the terminal selection set, searches every fragment of each type segment for one
-    /// that does.
+    /// Reverses a selection path through the fragments that lead to the terminal selection set.
+    /// When no way ends there, returns the result of <see cref="ReverseSelectionPath"/>, or the
+    /// first way that resolves the path when that result is <c>null</c>.
     /// </summary>
     /// <param name="operationDefinitionNode">The operation definition that owns the path.</param>
     /// <param name="path">The selection path to reverse.</param>

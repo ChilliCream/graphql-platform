@@ -163,8 +163,8 @@ public sealed class InterfaceTypeLookupRequirementTests : FusionTestBase
             TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Equal(1, orders.Calls);
         await MatchSnapshotAsync(gateway, request, result);
+        Assert.Equal(1, orders.Calls);
     }
 
     [Theory]
@@ -205,8 +205,8 @@ public sealed class InterfaceTypeLookupRequirementTests : FusionTestBase
             TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Equal(1, orders.Calls);
         await MatchSnapshotAsync(gateway, request, result, postFix: includeFragment ? "included" : "excluded");
+        Assert.Equal(1, orders.Calls);
     }
 
     [Fact]
