@@ -85,8 +85,8 @@ public static class EntityFrameworkCoreBuilderExtensions
     }
 
     /// <summary>
-    /// Wraps each consumer invocation in a database transaction, committing on success
-    /// and rolling back on failure.
+    /// Wraps each consumer invocation in a database transaction, committing when it completes
+    /// and rolling back when it throws.
     /// </summary>
     /// <param name="builder">The Entity Framework Core builder to configure.</param>
     /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>

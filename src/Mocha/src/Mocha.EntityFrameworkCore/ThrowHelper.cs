@@ -27,8 +27,8 @@ internal static class ThrowHelper
 
     public static InvalidOperationException SavepointsNotSupported(Type contextType)
         => new(
-            $"The database provider of '{contextType.FullName}' has no savepoints, so the message bus cannot undo "
-            + "the changes of a request handler that returns a failure. "
+            $"The transaction of '{contextType.FullName}' does not support savepoints, so the message bus cannot "
+            + "undo the changes of a request handler that returns a failure. "
             + $"Remove {nameof(Mocha.MessageBusHostBuilderExtensions.AddFailureCheck)} or "
             + $"{nameof(EntityFrameworkCoreBuilderExtensions.UseTransaction)}, or use a provider with savepoints.");
 

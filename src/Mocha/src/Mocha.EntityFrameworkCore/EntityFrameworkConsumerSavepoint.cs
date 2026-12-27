@@ -8,7 +8,7 @@ internal sealed class EntityFrameworkConsumerSavepoint(
     IDbContextTransaction transaction,
     IConsumerSavepoint? outer) : IConsumerSavepoint
 {
-    private const string Name = "MochaRequest";
+    private const string Name = "__MochaRequest";
 
     public async ValueTask CreateAsync(CancellationToken cancellationToken)
     {

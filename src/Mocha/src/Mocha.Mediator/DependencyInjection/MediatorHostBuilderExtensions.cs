@@ -10,8 +10,9 @@ namespace Mocha.Mediator;
 public static class MediatorHostBuilderExtensions
 {
     /// <summary>
-    /// Adds a check for non-null responses assignable to <typeparamref name="TResponse"/>.
-    /// A response is a failure if any matching check returns <see langword="true"/>.
+    /// Adds a check for non-null responses assignable to <typeparamref name="TResponse"/>; any matching check
+    /// returning <see langword="true"/> marks the response as a failure. With <c>UseEntityFrameworkTransactions</c>,
+    /// a failure rolls back the transaction and the caller still receives the response.
     /// </summary>
     public static IMediatorHostBuilder AddFailureCheck<TResponse>(
         this IMediatorHostBuilder builder,

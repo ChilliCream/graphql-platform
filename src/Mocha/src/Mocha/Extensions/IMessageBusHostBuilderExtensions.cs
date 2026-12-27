@@ -15,8 +15,9 @@ namespace Mocha;
 public static class MessageBusHostBuilderExtensions
 {
     /// <summary>
-    /// Adds a check for non-null request responses assignable to <typeparamref name="TResponse"/>.
-    /// A response is a failure if any matching check returns <see langword="true"/>.
+    /// Adds a check for non-null request responses assignable to <typeparamref name="TResponse"/>; any matching check
+    /// returning <see langword="true"/> marks the response as a failure. With <c>UseTransaction()</c> and savepoint
+    /// support, a failure undoes the handler's changes without suppressing the reply.
     /// </summary>
     public static IMessageBusHostBuilder AddFailureCheck<TResponse>(
         this IMessageBusHostBuilder builder,

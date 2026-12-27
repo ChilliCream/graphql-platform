@@ -10,8 +10,9 @@ namespace Mocha.EntityFrameworkCore;
 public static class MediatorBuilderEntityFrameworkExtensions
 {
     /// <summary>
-    /// Wraps commands in a database transaction using <typeparamref name="TContext"/> by default.
-    /// The transaction rolls back on exceptions or when a failure check rejects the final response.
+    /// Wraps only commands in a transaction using <typeparamref name="TContext"/> unless
+    /// <see cref="MediatorEntityFrameworkOptions.ShouldCreateTransaction"/> decides otherwise; handlers save their own
+    /// changes. The transaction rolls back on an exception or when a failure check rejects the final response.
     /// </summary>
     public static IMediatorHostBuilder UseEntityFrameworkTransactions<TContext>(
         this IMediatorHostBuilder builder,
@@ -23,8 +24,9 @@ public static class MediatorBuilderEntityFrameworkExtensions
     }
 
     /// <summary>
-    /// Wraps commands in a database transaction using <typeparamref name="TContext"/> by default.
-    /// The transaction rolls back on exceptions or when a failure check rejects the final response.
+    /// Wraps only commands in a transaction using <typeparamref name="TContext"/> unless
+    /// <see cref="MediatorEntityFrameworkOptions.ShouldCreateTransaction"/> decides otherwise; handlers save their own
+    /// changes. The transaction rolls back on an exception or when a failure check rejects the final response.
     /// </summary>
     public static IMediatorBuilder UseEntityFrameworkTransactions<TContext>(
         this IMediatorBuilder builder,

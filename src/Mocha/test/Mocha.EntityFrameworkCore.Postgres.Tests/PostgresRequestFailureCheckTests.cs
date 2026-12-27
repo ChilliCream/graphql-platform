@@ -38,27 +38,59 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         Assert.False(await HasDeliveryAsync(app.Recorder.Events));
     }
 
-    [Theory]
-    [InlineData(HandlerBehavior.Reject)]
-    [InlineData(HandlerBehavior.Throw)]
-    public async Task RequestAsync_Should_SkipADuplicate_When_TheFirstDeliveryWasRejected(HandlerBehavior firstBehavior)
+    [Fact]
+    public async Task RequestAsync_Should_DiscardTheScheduledOutboxMessage_When_TheHandlerRejects()
+    {
+        // arrange
+        var transportConnection = await fixture.CreateDatabaseAsync();
+        await using var app = await StartAsync(new Setup { TransportConnection = transportConnection });
+        var scheduledTime = DateTimeOffset.UtcNow.AddHours(1);
+
+        // act
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Reject, scheduledTime));
+        await ReadAsync(app.Recorder.Deliveries);
+        var outboxCount = await MessageRows.CountOutboxAsync(app.ConnectionString, TestToken);
+        var scheduledCount = await CountAsync(
+            transportConnection,
+            "SELECT count(*) FROM mocha_message WHERE scheduled_time > now()");
+
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
+        Assert.Equal(0, outboxCount);
+        Assert.Equal(0, scheduledCount);
+    }
+
+    [Fact]
+    public async Task RequestAsync_Should_SkipADuplicate_When_TheFirstDeliveryWasRejected()
     {
         // arrange
         const string messageId = "same-request";
         await using var app = await StartAsync(new Setup { UseOutbox = false, RequestMessageId = messageId });
-        var firstRejected = firstBehavior == HandlerBehavior.Reject;
 
         // act
-        var first = new StoreOrder(1, firstBehavior);
-        if (firstRejected)
-        {
-            await app.RequestAsync(first);
-        }
-        else
-        {
-            await Assert.ThrowsAsync<RemoteErrorException>(() => app.RequestAsync(first));
-        }
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Reject));
+        var firstDelivery = await ReadAsync(app.Recorder.Deliveries);
+        await app.SendAsync(new StoreOrder(2, HandlerBehavior.Accept));
+        var secondDelivery = await ReadAsync(app.Recorder.Deliveries);
 
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
+        Assert.Equal(messageId, firstDelivery.MessageId);
+        Assert.Equal(messageId, secondDelivery.MessageId);
+        Assert.Equal(1, app.Recorder.HandlerRuns);
+        Assert.Empty(await app.ReadOrdersAsync());
+    }
+
+    [Fact]
+    public async Task RequestAsync_Should_RunADuplicate_When_TheFirstDeliveryThrew()
+    {
+        // arrange
+        const string messageId = "same-request";
+        await using var app = await StartAsync(new Setup { UseOutbox = false, RequestMessageId = messageId });
+
+        // act
+        await Assert.ThrowsAsync<RemoteErrorException>(
+            () => app.RequestAsync(new StoreOrder(1, HandlerBehavior.Throw)));
         var firstDelivery = await ReadAsync(app.Recorder.Deliveries);
         await app.SendAsync(new StoreOrder(2, HandlerBehavior.Accept));
         var secondDelivery = await ReadAsync(app.Recorder.Deliveries);
@@ -67,8 +99,8 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         // assert
         Assert.Equal(messageId, firstDelivery.MessageId);
         Assert.Equal(messageId, secondDelivery.MessageId);
-        Assert.Equal(firstRejected ? 1 : 2, app.Recorder.HandlerRuns);
-        Assert.Equal(firstRejected ? [] : [2], orders);
+        Assert.Equal(2, app.Recorder.HandlerRuns);
+        Assert.Equal([2], orders);
     }
 
     [Fact]
@@ -245,31 +277,47 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
             error.ErrorMessage);
         var unsupported = Assert.IsType<InvalidOperationException>(delivery.Exception);
         Assert.Equal(
-            $"The database provider of '{typeof(MemoryOrderContext).FullName}' has no savepoints, so the message "
+            $"The transaction of '{typeof(MemoryOrderContext).FullName}' does not support savepoints, so the message "
             + "bus cannot undo the changes of a request handler that returns a failure. "
             + "Remove AddFailureCheck or UseTransaction, or use a provider with savepoints.",
             unsupported.Message);
     }
 
-    [Theory]
-    [InlineData(HandlerBehavior.Accept, true)]
-    [InlineData(HandlerBehavior.Reject, false)]
-    public async Task RequestAsync_Should_Commit_When_TheResponseIsASuccess(
-        HandlerBehavior behavior,
-        bool registerCheck)
+    [Fact]
+    public async Task RequestAsync_Should_Commit_When_TheResponseIsASuccess()
     {
         // arrange
-        await using var app = await StartAsync(new Setup { RegisterCheck = registerCheck });
+        await using var app = await StartAsync(new Setup());
 
         // act
-        var response = await app.RequestAsync(new StoreOrder(1, behavior));
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Accept));
         var firstEvent = await ReadAsync(app.Recorder.Events);
         var secondEvent = await ReadAsync(app.Recorder.Events);
         await ReadAsync(app.Recorder.Deliveries);
         var orders = await app.ReadOrdersAsync();
 
         // assert
-        Assert.Equal(behavior == HandlerBehavior.Accept, response.Success);
+        Assert.Equal(new OrderOutcome(true, "accepted"), response);
+        Assert.Equal([1], orders);
+        Assert.Equal(1, await app.CountClaimsAsync());
+        Assert.Equal(["published", "staged"], new[] { firstEvent.Source, secondEvent.Source }.Order());
+    }
+
+    [Fact]
+    public async Task RequestAsync_Should_Commit_When_TheResponseIsARejectionWithoutACheck()
+    {
+        // arrange
+        await using var app = await StartAsync(new Setup { RegisterCheck = false });
+
+        // act
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Reject));
+        var firstEvent = await ReadAsync(app.Recorder.Events);
+        var secondEvent = await ReadAsync(app.Recorder.Events);
+        await ReadAsync(app.Recorder.Deliveries);
+        var orders = await app.ReadOrdersAsync();
+
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
         Assert.Equal([1], orders);
         Assert.Equal(1, await app.CountClaimsAsync());
         Assert.Equal(["published", "staged"], new[] { firstEvent.Source, secondEvent.Source }.Order());
@@ -591,7 +639,8 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
 
     public sealed record OrderOutcome(bool Success, string Detail) : IOrderOutcome;
 
-    public sealed record StoreOrder(int Id, HandlerBehavior Behavior) : IEventRequest<OrderOutcome>;
+    public sealed record StoreOrder(int Id, HandlerBehavior Behavior, DateTimeOffset? ScheduledTime = null)
+        : IEventRequest<OrderOutcome>;
 
     public sealed record OrderEvent(string Source);
 
@@ -607,7 +656,10 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
             db.Orders.Add(new Order { Id = request.Id });
             if (services.GetService<IMessageOutbox>() is not null)
             {
-                await db.Outbox(bus).PublishAsync(new OrderEvent("staged"), cancellationToken);
+                await db.Outbox(bus).PublishAsync(
+                    new OrderEvent("staged"),
+                    new PublishOptions { ScheduledTime = request.ScheduledTime },
+                    cancellationToken);
             }
 
             if (request.Behavior == HandlerBehavior.RejectPending)

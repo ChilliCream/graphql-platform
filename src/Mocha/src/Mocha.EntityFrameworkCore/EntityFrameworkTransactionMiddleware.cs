@@ -6,8 +6,9 @@ using Mocha.Mediator;
 namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
-/// Wraps command handling in a database transaction by default. Rolls back if handling throws or a failure check
-/// rejects the final response.
+/// Wraps only commands in a database transaction unless
+/// <see cref="MediatorEntityFrameworkOptions.ShouldCreateTransaction"/> decides otherwise; handlers save their own
+/// changes. Rolls back on an exception or when a failure check rejects the final response.
 /// </summary>
 internal sealed class EntityFrameworkTransactionMiddleware(
     Type dbContextType,
