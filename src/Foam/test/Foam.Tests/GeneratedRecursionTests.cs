@@ -209,7 +209,7 @@ public sealed class GeneratedRecursionTests
             : typeof(T) == typeof(Right) ? Right.Plan.Root : Reader.Plan.Root;
         var search = new FindLeaf();
         search.Visit(root);
-        return Assert.IsAssignableFrom<PlanNode<T, int>>(search.Leaf);
+        return Assert.IsType<PlanNode<T, int>>(search.Leaf, exactMatch: false);
     }
 
     private sealed class RegisteredAttempts(Attempts service) : IServiceProvider, IServiceProviderIsService

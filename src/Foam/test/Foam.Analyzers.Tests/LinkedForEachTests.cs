@@ -154,7 +154,9 @@ public sealed class LinkedForEachTests
             attribute => attribute.AttributeClass?.Name == "StepContractAttribute");
         Assert.Equal(
             "Amount",
-            Assert.IsAssignableFrom<ITypeSymbol>(Assert.Single(contract.ConstructorArguments[2].Values).Value).Name);
+            Assert
+                .IsType<ITypeSymbol>(Assert.Single(contract.ConstructorArguments[2].Values).Value, exactMatch: false)
+                .Name);
 
         test.Replace("Order.cs", Order);
         var after = test.Run();
@@ -261,7 +263,9 @@ public sealed class LinkedForEachTests
         foreach (var step in new[] { "Collect", "Caller", "Caller2" })
         {
             var error =
-                Assert.IsAssignableFrom<INamedTypeSymbol>(run.Output.GetTypeByMetadataName($"Stock.{step}+Error"));
+                Assert.IsType<INamedTypeSymbol>(
+                    run.Output.GetTypeByMetadataName($"Stock.{step}+Error"),
+                    exactMatch: false);
             Assert.Contains(error.GetUnionCaseFactories(), ctor => ctor.Parameters is [{ Type.Name: "Rejected" }]);
         }
     }

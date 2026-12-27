@@ -234,7 +234,9 @@ public sealed class PlanContractTests
         var error = await Record.ExceptionAsync(async () => { _ = await plan.ExecuteAsync(runtime, step, context); });
 
         Assert.Equal(0, starts);
-        Assert.Equal(source.Token, Assert.IsAssignableFrom<OperationCanceledException>(error).CancellationToken);
+        Assert.Equal(
+            source.Token,
+            Assert.IsType<OperationCanceledException>(error, exactMatch: false).CancellationToken);
     }
 
     [Fact]

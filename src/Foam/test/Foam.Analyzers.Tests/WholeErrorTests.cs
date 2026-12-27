@@ -143,7 +143,7 @@ public sealed class WholeErrorTests
             ["Demo.Gone", "Demo.Missing"],
             contract
                 .ConstructorArguments[0]
-                .Values.Select(error => Assert.IsAssignableFrom<ITypeSymbol>(error.Value).ToDisplayString()));
+                .Values.Select(error => Assert.IsType<ITypeSymbol>(error.Value, exactMatch: false).ToDisplayString()));
         await run.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
@@ -324,7 +324,9 @@ public sealed class WholeErrorTests
                 ["Demo.Denied", "Demo.Offline"],
                 contract
                     .ConstructorArguments[0]
-                    .Values.Select(error => Assert.IsAssignableFrom<ITypeSymbol>(error.Value).ToDisplayString()));
+                    .Values.Select(error =>
+                        Assert.IsType<ITypeSymbol>(error.Value, exactMatch: false).ToDisplayString()
+                    ));
         }
     }
 
@@ -1263,9 +1265,12 @@ public sealed class WholeErrorTests
                 context.LoadFromStream(libraryImage);
             }
             var assembly = context.LoadFromStream(image);
-            var read = Assert.IsAssignableFrom<IStep<int>>(Activator.CreateInstance(assembly.GetType("Demo.Read")!));
+            var read =
+                Assert.IsType<IStep<int>>(Activator.CreateInstance(assembly.GetType("Demo.Read")!), exactMatch: false);
             var unhandled =
-                Assert.IsAssignableFrom<IStep<int>>(Activator.CreateInstance(assembly.GetType("Demo.Unhandled")!));
+                Assert.IsType<IStep<int>>(
+                    Activator.CreateInstance(assembly.GetType("Demo.Unhandled")!),
+                    exactMatch: false);
             var result = await TestExecutor.ExecuteAsync(read, cancellationToken: cancellationToken);
             var original = await TestExecutor.ExecuteAsync(unhandled, cancellationToken: cancellationToken);
 
@@ -1298,7 +1303,7 @@ public sealed class WholeErrorTests
         try
         {
             var type = context.LoadFromStream(image).GetType("Demo.Read", throwOnError: true)!;
-            var step = Assert.IsAssignableFrom<IStep<int>>(Activator.CreateInstance(type));
+            var step = Assert.IsType<IStep<int>>(Activator.CreateInstance(type), exactMatch: false);
             return (await TestExecutor.ExecuteAsync(step)).Value;
         }
         finally

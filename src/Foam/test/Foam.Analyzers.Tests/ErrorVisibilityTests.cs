@@ -232,7 +232,9 @@ public sealed class ErrorVisibilityTests
             var bounds = Assert.Single(contract.NamedArguments, static argument => argument.Key == "RuntimeTagBounds");
             Assert.Equal(
                 "Library.Bound",
-                Assert.IsAssignableFrom<ITypeSymbol>(Assert.Single(bounds.Value.Values).Value).ToDisplayString());
+                Assert
+                    .IsType<ITypeSymbol>(Assert.Single(bounds.Value.Values).Value, exactMatch: false)
+                    .ToDisplayString());
         }
     }
 

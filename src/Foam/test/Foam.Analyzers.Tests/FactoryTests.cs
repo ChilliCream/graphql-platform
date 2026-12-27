@@ -39,7 +39,7 @@ public class FactoryTests
         // assert
         run.AssertValid();
         var steps = run.Output.GetTypeByMetadataName("event.Steps")!;
-        var method = Assert.IsAssignableFrom<IMethodSymbol>(Assert.Single(steps.GetMembers("Read")));
+        var method = Assert.IsType<IMethodSymbol>(Assert.Single(steps.GetMembers("Read")), exactMatch: false);
         Assert.Equal(["class", "id", "ratio", "price", "empty", "high", "description", "setting"],
             method.Parameters.Select(p => p.Name));
         Assert.Equal(new object?[] { "line\nbreak", -5, 1.25f, 0.01m, double.NaN, float.PositiveInfinity, null, (byte)2 },

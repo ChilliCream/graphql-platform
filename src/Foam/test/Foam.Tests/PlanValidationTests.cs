@@ -562,7 +562,9 @@ public sealed class PlanValidationTests
         var invocation = Assert.IsType<ThenNode<ValidationWrapped, IStep<int>, int>>(childCapture.Continuation.Body);
         var capture = Assert.IsType<ThenNode<ValidationWrapped, ValidationWrapper, int>>(invocation.Continuation.Body);
         var original =
-            Assert.IsAssignableFrom<CallNode<ValidationWrapped, ValidationWrapper, int>>(capture.Continuation.Body);
+            Assert.IsType<CallNode<ValidationWrapped, ValidationWrapper, int>>(
+                capture.Continuation.Body,
+                exactMatch: false);
         var covered = PlanNode.CallWithChildArgument(
             original.Create,
             () => recursive,
@@ -1001,7 +1003,9 @@ public sealed class PlanValidationTests
         var childCapture = Assert.IsType<ThenNode<ValidationWrapped, ValidationRead<string>, int>>(plan.Root);
         var invocation = Assert.IsType<ThenNode<ValidationWrapped, IStep<int>, int>>(childCapture.Continuation.Body);
         var capture = Assert.IsType<ThenNode<ValidationWrapped, ValidationWrapper, int>>(invocation.Continuation.Body);
-        return Assert.IsAssignableFrom<CallNode<ValidationWrapped, ValidationWrapper, int>>(capture.Continuation.Body);
+        return Assert.IsType<CallNode<ValidationWrapped, ValidationWrapper, int>>(
+            capture.Continuation.Body,
+            exactMatch: false);
     }
 
     // The contract that the generator writes for a call of a leaf of another assembly.

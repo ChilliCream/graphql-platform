@@ -41,7 +41,8 @@ public sealed class CompiledCancellationTests
             return new(create(probe), StepRuntime.Default.CreateContext(cancellationToken: probe.Token))
             {
                 EventSnapshot = () => probe.Events,
-                ExceptionIdentity = error => Assert.IsAssignableFrom<OperationCanceledException>(error).GetType().Name
+                ExceptionIdentity = error =>
+                    Assert.IsType<OperationCanceledException>(error, exactMatch: false).GetType().Name
             };
         }
     }

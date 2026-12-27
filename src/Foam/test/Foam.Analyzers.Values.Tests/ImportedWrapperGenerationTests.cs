@@ -611,7 +611,7 @@ public class ImportedWrapperGenerationTests
         run.AssertValid();
         var factory = Assert.Single(
             run.Input.GetTypeByMetadataName("Library.Steps")!.GetMembers("Inspect").OfType<IMethodSymbol>());
-        var result = Assert.IsAssignableFrom<INamedTypeSymbol>(factory.ReturnType);
+        var result = Assert.IsType<INamedTypeSymbol>(factory.ReturnType, exactMatch: false);
         Assert.Equal(
             factory.TypeParameters.ToArray(),
             result.TypeArguments.OfType<ITypeParameterSymbol>().ToArray(),

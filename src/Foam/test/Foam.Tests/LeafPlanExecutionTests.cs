@@ -17,7 +17,7 @@ public class LeafPlanExecutionTests
         var result = await default(ReadInspectedLeaf).RunAsync(default);
 
         // assert
-        Assert.IsAssignableFrom<CallNode<ReadInspectedLeaf, ReadInspectedLeaf, int>>(info);
+        Assert.IsType<CallNode<ReadInspectedLeaf, ReadInspectedLeaf, int>>(info, exactMatch: false);
         Assert.Equal(1, initializationsBeforeExecution);
         Assert.Equal(1, result.Value);
     }
@@ -29,7 +29,7 @@ public class LeafPlanExecutionTests
         var definition = RejectNegative.Plan;
 
         // act
-        var root = Assert.IsAssignableFrom<CallNode<RejectNegative, RejectNegative, int>>(definition.Root);
+        var root = Assert.IsType<CallNode<RejectNegative, RejectNegative, int>>(definition.Root, exactMatch: false);
 
         // assert
         Assert.Same(root, RejectNegative.Plan.Root);

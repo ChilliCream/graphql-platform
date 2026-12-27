@@ -233,9 +233,11 @@ public sealed class RecursiveRewriteScopeTests
 
         // assert: the latest edge is the call back to the root, not the call into the second member.
         var conditional = Assert.IsType<ConditionalNode<Countdown, int>>(rewritten.Root);
-        var rewrittenForward = Assert.IsAssignableFrom<CallNode<Countdown, Countdown, int>>(conditional.IfFalse);
+        var rewrittenForward =
+            Assert.IsType<CallNode<Countdown, Countdown, int>>(conditional.IfFalse, exactMatch: false);
         Assert.StartsWith("CompositionCallNode", rewrittenForward.GetType().Name);
-        var rewrittenBack = Assert.IsAssignableFrom<CallNode<Countdown, Countdown, int>>(rewrittenForward.Plan);
+        var rewrittenBack =
+            Assert.IsType<CallNode<Countdown, Countdown, int>>(rewrittenForward.Plan, exactMatch: false);
         Assert.StartsWith("RecursiveCallNode", rewrittenBack.GetType().Name);
         Assert.Same(rewritten.Root, rewrittenBack.Plan);
     }

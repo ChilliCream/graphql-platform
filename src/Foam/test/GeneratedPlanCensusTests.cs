@@ -44,6 +44,6 @@ public sealed class GeneratedPlanCensusTests
                 .ToArray();
             type = type.MakeGenericType(arguments);
         }
-        return Assert.IsAssignableFrom<PlanNode>(type.GetProperty("__FoamSharedPlan")!.GetValue(null));
+        return Assert.IsType<PlanNode>(type.GetProperty("__FoamSharedPlan")!.GetValue(null), exactMatch: false);
     }
 }

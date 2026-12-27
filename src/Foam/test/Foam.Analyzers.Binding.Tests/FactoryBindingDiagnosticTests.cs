@@ -40,14 +40,15 @@ public sealed class FactoryBindingDiagnosticTests
                 tree.GetRoot(token).FindNode(issue.Location.SourceSpan, getInnermostNodeForTie: true));
         Assert.Equal("CanWrite", site.Identifier.ValueText);
         var actual =
-            Assert.IsAssignableFrom<INamedTypeSymbol>(
-                run.Output.GetSemanticModel(tree).GetSymbolInfo(site, token).Symbol);
+            Assert.IsType<INamedTypeSymbol>(
+                run.Output.GetSemanticModel(tree).GetSymbolInfo(site, token).Symbol,
+                exactMatch: false);
         var preview = run.Output.GetTypeByMetadataName("Projects.Preview")!;
         var witness = Assert.Single(
             preview.GetMembers().OfType<IMethodSymbol>(),
             method => method.Name.StartsWith("Execute_Call_", StringComparison.Ordinal));
         var factories = run.Output.GetTypeByMetadataName("Projects.Steps")!;
-        var expected = Assert.IsAssignableFrom<IMethodSymbol>(Assert.Single(factories.GetMembers("CanWrite")));
+        var expected = Assert.IsType<IMethodSymbol>(Assert.Single(factories.GetMembers("CanWrite")), exactMatch: false);
         Assert.Equal("Projects.CanWrite", actual.ToDisplayString());
         Assert.Equal(actual, witness.ReturnType, SymbolEqualityComparer.Default);
         Assert.Equal(expected.ReturnType, witness.ReturnType, SymbolEqualityComparer.Default);

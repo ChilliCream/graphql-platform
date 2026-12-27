@@ -56,7 +56,9 @@ public sealed partial class IncrementalTests
         }
 
         static Diagnostic FindIssue(ImmutableArray<PlanRejectionChecks.Result> checks, string step)
-            => Assert.IsAssignableFrom<Diagnostic>(Assert.Single(checks, item => item.Step.DisplayName == step).Report);
+            => Assert.IsType<Diagnostic>(
+                Assert.Single(checks, item => item.Step.DisplayName == step).Report,
+                exactMatch: false);
     }
 
     [Fact]

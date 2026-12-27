@@ -379,8 +379,9 @@ public class FileLocalScopeTests
                 tree.GetRoot(token).DescendantNodes().OfType<InvocationExpressionSyntax>(),
                 call => call.Expression is IdentifierNameSyntax { Identifier.ValueText: "Pick" });
             var method =
-                Assert.IsAssignableFrom<IMethodSymbol>(
-                    run.Output.GetSemanticModel(tree).GetSymbolInfo(call, token).Symbol);
+                Assert.IsType<IMethodSymbol>(
+                    run.Output.GetSemanticModel(tree).GetSymbolInfo(call, token).Symbol,
+                    exactMatch: false);
             return method.ContainingType.Name;
         }
     }
@@ -446,7 +447,9 @@ public class FileLocalScopeTests
             tree.GetRoot(token).DescendantNodes().OfType<InvocationExpressionSyntax>(),
             call => call.Expression is IdentifierNameSyntax { Identifier.ValueText: "Pick" });
         var method =
-            Assert.IsAssignableFrom<IMethodSymbol>(run.Output.GetSemanticModel(tree).GetSymbolInfo(call, token).Symbol);
+            Assert.IsType<IMethodSymbol>(
+                run.Output.GetSemanticModel(tree).GetSymbolInfo(call, token).Symbol,
+                exactMatch: false);
         Assert.Equal("Actual", method.ContainingType.Name);
     }
 

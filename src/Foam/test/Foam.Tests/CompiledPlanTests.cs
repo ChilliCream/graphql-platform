@@ -216,7 +216,7 @@ public sealed class CompiledPlanTests
         Assert.Equal([0], request.MethodCalls);
         Assert.True(original.Root.HasCompiledMethod);
         var conditional = Assert.IsType<ConditionalNode<Request, int>>(stripped.Root);
-        var link = Assert.IsAssignableFrom<CallNode<Request, Request, int>>(conditional.IfFalse);
+        var link = Assert.IsType<CallNode<Request, Request, int>>(conditional.IfFalse, exactMatch: false);
         Assert.Same(stripped.Root, link.Plan);
         Assert.False(stripped.Root.HasCompiledMethod);
 

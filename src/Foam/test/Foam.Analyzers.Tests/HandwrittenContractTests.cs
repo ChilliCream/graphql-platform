@@ -72,7 +72,10 @@ public sealed class HandwrittenContractTests
         Assert.Empty(emit.Diagnostics.Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning));
         Assert.True(emit.Success);
         var assembly = Assembly.Load(stream.ToArray());
-        var step = Assert.IsAssignableFrom<IStep<int>>(Activator.CreateInstance(assembly.GetType("Owner", throwOnError: true)!, 17));
+        var step =
+            Assert.IsType<IStep<int>>(
+                Activator.CreateInstance(assembly.GetType("Owner", throwOnError: true)!, 17),
+                exactMatch: false);
         Assert.Equal(
             17,
             (await TestExecutor.ExecuteAsync(step, cancellationToken: TestContext.Current.CancellationToken)).Value);
@@ -161,7 +164,7 @@ public sealed class HandwrittenContractTests
         var owner = result.Output.GetTypeByMetadataName("Owner")!;
         var contract = Assert.Single(owner.GetAttributes(), attribute => attribute.AttributeClass?.Name == nameof(StepContractAttribute));
         var error = Assert.Single(contract.ConstructorArguments[0].Values);
-        Assert.Equal("Library.Missing", Assert.IsAssignableFrom<ITypeSymbol>(error.Value).ToDisplayString());
+        Assert.Equal("Library.Missing", Assert.IsType<ITypeSymbol>(error.Value, exactMatch: false).ToDisplayString());
     }
 
     [Fact]
@@ -257,7 +260,7 @@ public sealed class HandwrittenContractTests
         Assert.All(before, diagnostic =>
         {
             Assert.Equal("FOAM224", diagnostic.Id);
-            var authored = Assert.IsAssignableFrom<SyntaxTree>(diagnostic.Location.SourceTree);
+            var authored = Assert.IsType<SyntaxTree>(diagnostic.Location.SourceTree, exactMatch: false);
             Assert.IsType<ObjectCreationExpressionSyntax>(authored.GetRoot(cancellationToken).FindNode(diagnostic.Location.SourceSpan));
         });
         Assert.Empty(result.Output.GetDiagnostics(cancellationToken).Where(issue => issue.Severity >= DiagnosticSeverity.Warning));

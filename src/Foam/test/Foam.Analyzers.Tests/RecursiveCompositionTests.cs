@@ -43,7 +43,7 @@ public sealed class RecursiveCompositionTests
         foreach (var name in new[] { "A", "B" })
         {
             var step = run.Output.GetTypeByMetadataName($"Recursion.{name}")!;
-            var error = Assert.IsAssignableFrom<INamedTypeSymbol>(Assert.Single(step.GetTypeMembers("Error")));
+            var error = Assert.IsType<INamedTypeSymbol>(Assert.Single(step.GetTypeMembers("Error")), exactMatch: false);
             Assert.Equal(
                 ["E1", "E2"],
                 error

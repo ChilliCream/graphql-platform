@@ -218,7 +218,7 @@ public class LeafPlanNameTests
         // assert
         run.AssertValid();
         var leaf = run.Output.GetTypeByMetadataName("Leaf")!;
-        var plan = Assert.IsAssignableFrom<IPropertySymbol>(Assert.Single(leaf.GetMembers("Plan")));
+        var plan = Assert.IsType<IPropertySymbol>(Assert.Single(leaf.GetMembers("Plan")), exactMatch: false);
         Assert.Equal("Foam.Plan<Leaf, string>", plan.Type.ToDisplayString());
         if (!metadata)
         {

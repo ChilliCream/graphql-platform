@@ -32,7 +32,7 @@ public class FiberTests
         // assert
         Assert.Equal(
             cancellation.Token,
-            Assert.IsAssignableFrom<OperationCanceledException>(exception).CancellationToken);
+            Assert.IsType<OperationCanceledException>(exception, exactMatch: false).CancellationToken);
         Assert.Equal(1, probe.Calls);
     }
 

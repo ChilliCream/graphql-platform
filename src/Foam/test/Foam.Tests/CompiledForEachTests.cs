@@ -169,10 +169,10 @@ public sealed class CompiledForEachTests
         {
             Assert.Equal(
                 compiled.Token,
-                Assert.IsAssignableFrom<OperationCanceledException>(first.Exception).CancellationToken);
+                Assert.IsType<OperationCanceledException>(first.Exception, exactMatch: false).CancellationToken);
             Assert.Equal(
                 walked.Token,
-                Assert.IsAssignableFrom<OperationCanceledException>(second.Exception).CancellationToken);
+                Assert.IsType<OperationCanceledException>(second.Exception, exactMatch: false).CancellationToken);
         }
         else
         {
@@ -231,7 +231,9 @@ public sealed class CompiledForEachTests
 
             if (action == "cancel" && item < 3)
             {
-                Assert.Equal(run.Token, Assert.IsAssignableFrom<OperationCanceledException>(thrown).CancellationToken);
+                Assert.Equal(
+                    run.Token,
+                    Assert.IsType<OperationCanceledException>(thrown, exactMatch: false).CancellationToken);
             }
             else
             {

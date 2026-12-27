@@ -151,7 +151,7 @@ public class TimeoutTests
         );
 
         // assert
-        var cancellation = Assert.IsAssignableFrom<OperationCanceledException>(actual);
+        var cancellation = Assert.IsType<OperationCanceledException>(actual, exactMatch: false);
         Assert.Equal(replacement.Token, cancellation.CancellationToken);
         Assert.Equal(2, clock.TimerCount);
     }
@@ -262,7 +262,7 @@ public class TimeoutTests
         );
 
         // assert
-        var cancellation = Assert.IsAssignableFrom<OperationCanceledException>(actual);
+        var cancellation = Assert.IsType<OperationCanceledException>(actual, exactMatch: false);
         Assert.Equal(caller.Token, cancellation.CancellationToken);
     }
 

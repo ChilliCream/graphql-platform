@@ -111,8 +111,9 @@ public sealed class ForEachDiagnosticTests
         object input =
             collection == "List<int>" ? lines.ToList() : System.Collections.Immutable.ImmutableList.CreateRange(lines);
         var step =
-            Assert.IsAssignableFrom<IStep<System.Collections.Immutable.ImmutableArray<int>>>(
-                Activator.CreateInstance(assembly.GetType("Stock.Change")!, input));
+            Assert.IsType<IStep<System.Collections.Immutable.ImmutableArray<int>>>(
+                Activator.CreateInstance(assembly.GetType("Stock.Change")!, input),
+                exactMatch: false);
         var result = await TestExecutor.ExecuteAsync(step, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal([20, 10], result.Value);
     }

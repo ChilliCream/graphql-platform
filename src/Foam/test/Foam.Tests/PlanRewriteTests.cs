@@ -416,7 +416,8 @@ public sealed class PlanRewriteTests
         Assert.Same(callee, IncrementTwice.Plan.Root);
         var root = Assert.IsType<ThenNode<IncrementAfterNested, IncrementTwice, int>>(rewritten.Root);
         var sequence = Assert.IsType<ThenNode<IncrementAfterNested, int, int>>(root.Continuation.Body);
-        var linked = Assert.IsAssignableFrom<CallNode<IncrementAfterNested, IncrementTwice, int>>(sequence.Source);
+        var linked =
+            Assert.IsType<CallNode<IncrementAfterNested, IncrementTwice, int>>(sequence.Source, exactMatch: false);
         Assert.NotNull(linked.Plan);
         Assert.NotSame(callee, linked.Plan);
     }
@@ -427,7 +428,7 @@ public sealed class PlanRewriteTests
         // arrange
         var gate = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var original = IncrementOnce.Plan;
-        var source = Assert.IsAssignableFrom<CallNode<IncrementOnce, Increment, int>>(original.Root);
+        var source = Assert.IsType<CallNode<IncrementOnce, Increment, int>>(original.Root, exactMatch: false);
         var request = new IncrementOnce(4, gate.Task);
 
         // act
@@ -447,7 +448,7 @@ public sealed class PlanRewriteTests
 
         Assert.Equal(7, (await pending).Value);
         Assert.Equal(5, (await StepRuntime.Default.ExecuteAsync(original, request, default)).Value);
-        var replacement = Assert.IsAssignableFrom<CallNode<IncrementOnce, AddOffset, int>>(rewritten.Root);
+        var replacement = Assert.IsType<CallNode<IncrementOnce, AddOffset, int>>(rewritten.Root, exactMatch: false);
         Assert.Equal(source.Location, replacement.Location);
         Assert.Equal(source.ParametersRead, replacement.ParametersRead);
         Assert.Null(replacement.Contract);

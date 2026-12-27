@@ -49,7 +49,7 @@ public sealed class RewrittenLinkTests
         Assert.Equal(21, result.Value);
         Assert.Equal([new Lookup(0)], visitor.Steps);
         var root = Assert.IsType<ThenNode<ReadTwice, int, int>>(rewritten.Root);
-        var rewrittenCall = Assert.IsAssignableFrom<CallNode<ReadTwice, Lookup, int>>(root.Continuation.Body);
+        var rewrittenCall = Assert.IsType<CallNode<ReadTwice, Lookup, int>>(root.Continuation.Body, exactMatch: false);
         Assert.NotSame(call, rewrittenCall);
         Assert.Same(callee, rewrittenCall.Plan);
     }

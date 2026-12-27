@@ -249,7 +249,7 @@ public class DeclarationCacheTests
         var repaired = test.Run();
 
         // assert
-        Assert.IsAssignableFrom<OperationCanceledException>(error);
+        Assert.IsType<OperationCanceledException>(error, exactMatch: false);
         Assert.Equal([("CS1026", ") expected")],
             DiagnosticMessages(broken.Output.GetParseDiagnostics(TestContext.Current.CancellationToken)));
         Assert.Equal([LeafSource], SourceNames(repaired));

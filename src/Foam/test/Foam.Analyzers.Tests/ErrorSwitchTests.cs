@@ -520,7 +520,7 @@ public sealed class ErrorSwitchTests
                 : library.GetType("Producer.Opened", throwOnError: true)!;
             var error = original.GetField("Error")!.GetValue(null);
             var type = consumer.GetType("Demo.Read", throwOnError: true)!;
-            var step = Assert.IsAssignableFrom<IStep<int>>(Activator.CreateInstance(type));
+            var step = Assert.IsType<IStep<int>>(Activator.CreateInstance(type), exactMatch: false);
 
             // act
             var result = await TestExecutor.ExecuteAsync(

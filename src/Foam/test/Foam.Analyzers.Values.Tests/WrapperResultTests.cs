@@ -98,7 +98,10 @@ public sealed class WrapperResultTests
         Assert.Equal(errors, type.GetTypeMembers("Error").SelectMany(ReadCases));
         var replacement =
             Assert.IsType<INamedTypeSymbol>(
-                Assert.IsAssignableFrom<IMethodSymbol>(Assert.Single(type.GetMembers("Replace"))).Parameters[0].Type,
+                Assert
+                    .IsType<IMethodSymbol>(Assert.Single(type.GetMembers("Replace")), exactMatch: false)
+                    .Parameters[0]
+                    .Type,
                 exactMatch: false);
         Assert.Equal(
             "System.Threading.Tasks.ValueTask<Foam.Result<T>>",

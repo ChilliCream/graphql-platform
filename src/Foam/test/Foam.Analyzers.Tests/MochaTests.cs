@@ -457,7 +457,8 @@ public class MochaTests
         run.AssertValid();
         Assert.Empty(await run.AnalyzeAsync());
         var handler = run.Output.GetTypeByMetadataName("Area.Read+Handler");
-        var handleMethod = Assert.IsAssignableFrom<IMethodSymbol>(Assert.Single(handler!.GetMembers("HandleAsync")));
+        var handleMethod =
+            Assert.IsType<IMethodSymbol>(Assert.Single(handler!.GetMembers("HandleAsync")), exactMatch: false);
         Assert.Equal("System.Threading.Tasks.ValueTask<Area.Read.Result>", handleMethod.ReturnType.ToString());
         await run.GetSnapshot(caseName).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }

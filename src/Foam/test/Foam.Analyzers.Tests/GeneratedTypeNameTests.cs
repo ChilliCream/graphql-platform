@@ -435,7 +435,7 @@ public class GeneratedTypeNameTests
         run.AssertValid();
         Assert.Empty(run.GeneratorDiagnostics);
         Assert.DoesNotContain("P::Library.Specific", run.GetSource("Foam.Root.Handle"));
-        var library = Assert.IsAssignableFrom<IAssemblySymbol>(run.Input.GetAssemblyOrModuleSymbol(reference));
+        var library = Assert.IsType<IAssemblySymbol>(run.Input.GetAssemblyOrModuleSymbol(reference), exactMatch: false);
         var error = ErrorTypeInfo.From(library.GetTypeByMetadataName("Library.Specific")!, run.Input);
         Assert.Equal("P::Library.Specific", error.Name);
         Assert.Contains("P::Library.BaseError", error.Bases);

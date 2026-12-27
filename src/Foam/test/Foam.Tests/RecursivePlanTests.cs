@@ -92,12 +92,12 @@ public sealed class RecursivePlanTests
         var resolutions = 0;
         var plan = new Plan<Countdown, int>(
             PlanNode.CallRecursive<Countdown, Countdown, int>(static (ref root, _) => root, Resolve));
-        var call = Assert.IsAssignableFrom<CallNode<Countdown, Countdown, int>>(plan.Root);
+        var call = Assert.IsType<CallNode<Countdown, Countdown, int>>(plan.Root, exactMatch: false);
 
         // act
         var rewritten = plan.RewriteWithoutCompiledMethods();
         var updatedFactory = call.Update(static (ref _, _) => new(0), []);
-        var stripped = Assert.IsAssignableFrom<CallNode<Countdown, Countdown, int>>(rewritten.Root);
+        var stripped = Assert.IsType<CallNode<Countdown, Countdown, int>>(rewritten.Root, exactMatch: false);
 
         // assert
         Assert.False(call.IsSynchronous);
@@ -274,7 +274,8 @@ public sealed class RecursivePlanTests
 
         // assert
         var conditional = Assert.IsType<ConditionalNode<Countdown, int>>(rewritten.Root);
-        var rewrittenForward = Assert.IsAssignableFrom<CallNode<Countdown, Countdown, int>>(conditional.IfFalse);
+        var rewrittenForward =
+            Assert.IsType<CallNode<Countdown, Countdown, int>>(conditional.IfFalse, exactMatch: false);
         Assert.Equal(forward.GetType(), rewrittenForward.GetType());
         Assert.NotSame(forward.Plan, rewrittenForward.Plan);
         Assert.Equal(7, result.Value);

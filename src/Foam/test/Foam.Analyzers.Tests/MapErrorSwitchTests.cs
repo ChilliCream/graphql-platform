@@ -41,9 +41,12 @@ public sealed class MapErrorSwitchTests
         run.AssertValid();
         var contract = Assert.Single(run.Output.GetTypeByMetadataName("Demo.Map")!.GetAttributes(),
             attribute => attribute.AttributeClass?.Name == "StepContractAttribute");
-        Assert.DoesNotContain(contract.NamedArguments, argument => argument.Key == "HasOpenErrors" && argument.Value.Value is true);
-        var errorTypes = contract.ConstructorArguments[0].Values.Select(type =>
-            Assert.IsAssignableFrom<ITypeSymbol>(type.Value).ToDisplayString());
+        Assert.DoesNotContain(
+            contract.NamedArguments,
+            argument => argument.Key == "HasOpenErrors" && argument.Value.Value is true);
+        var errorTypes = contract
+            .ConstructorArguments[0]
+            .Values.Select(type => Assert.IsType<ITypeSymbol>(type.Value, exactMatch: false).ToDisplayString());
         Assert.Equal(types.Split(',', StringSplitOptions.RemoveEmptyEntries), errorTypes);
     }
 

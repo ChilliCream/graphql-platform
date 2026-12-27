@@ -172,7 +172,7 @@ public class DispatchTests
 
         // assert
         Assert.Equal(1, version.Value);
-        Assert.IsAssignableFrom<IStep<int, Never>>(new Version());
+        Assert.IsType<IStep<int, Never>>(new Version(), exactMatch: false);
     }
 
     [Fact]
