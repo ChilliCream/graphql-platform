@@ -460,7 +460,13 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                 kind == ExecutionMethodKind.Composition ? null : LocationInfo.ReadMapped(body.Identifier.GetLocation()),
             ValueWithoutNullable = valueWithoutNullable,
             Flags =
-                (UsesReplaceName(context) ? RecordFlags.HasReplaceMember : RecordFlags.None)
+                (UsesName(context, ReplaceName) ? RecordFlags.HasReplaceMember : RecordFlags.None)
+                | (
+                    contract.HasRequirements
+                    && context.Symbols.ReferencesTesting
+                    && UsesName(context, AssumptionInspector.MethodName)
+                        ? RecordFlags.HasAssumeMember
+                        : RecordFlags.None)
                 | (HidesEntry(context) ? RecordFlags.HidesRunAsync : RecordFlags.None)
                 | basePlan
                 | (
@@ -598,21 +604,21 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
 
     // The generated Replace gives way to an authored one, and to code of the step that means another Replace by the
     // bare name, such as the factory of a step called Replace. That code can be in any part of the step. A generated
-    // base step can hide its Replace.
-    private static bool UsesReplaceName(InspectionContext context)
+    // base step can hide its Replace. The same holds for Assume.
+    private static bool UsesName(InspectionContext context, string name)
     {
         var type = context.Type;
-        return HasName(type, ReplaceName)
-            || HasInheritedReplace()
-            || type.DeclaringSyntaxReferences.Any(part => MentionsReplace(part.GetSyntax(context.CancellationToken)));
+        return HasName(type, name)
+            || HasInheritedMember()
+            || type.DeclaringSyntaxReferences.Any(part => MentionsName(part.GetSyntax(context.CancellationToken)));
 
-        bool HasInheritedReplace()
+        bool HasInheritedMember()
         {
             for (var parent = type.BaseType; parent is { SpecialType: SpecialType.None }; parent = parent.BaseType)
             {
                 if (!parent.HasAttribute(context.Symbols.StepContractAttribute)
                     && parent
-                        .GetMembers(ReplaceName)
+                        .GetMembers(name)
                         .Any(member => context.SemanticModel.Compilation.IsSymbolAccessibleWithin(member, type)))
                 {
                     return true;
@@ -622,15 +628,15 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             return false;
         }
 
-        static bool MentionsReplace(SyntaxNode node)
+        bool MentionsName(SyntaxNode node)
             => node.DescendantNodes()
                 .OfType<SimpleNameSyntax>()
-                .Any(static name =>
-                    name.Identifier.ValueText == ReplaceName
-                    && name.Parent switch
+                .Any(syntax =>
+                    syntax.Identifier.ValueText == name
+                    && syntax.Parent switch
                     {
-                        MemberAccessExpressionSyntax access => access.Expression == name,
-                        QualifiedNameSyntax qualified => qualified.Left == name,
+                        MemberAccessExpressionSyntax access => access.Expression == syntax,
+                        QualifiedNameSyntax qualified => qualified.Left == syntax,
                         MemberBindingExpressionSyntax or NameColonSyntax => false,
                         _ => true
                     }

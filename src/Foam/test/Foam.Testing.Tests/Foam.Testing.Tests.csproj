@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />
     <ProjectReference Include="../../src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj" />
+    <ProjectReference Include="../Foam.TestingFixtures/Foam.TestingFixtures.csproj" />
     <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="../Foam.Tests/Allocations.cs" Link="Allocations.cs" />

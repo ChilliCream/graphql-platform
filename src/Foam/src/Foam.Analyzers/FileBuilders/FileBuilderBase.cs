@@ -32,6 +32,17 @@ internal abstract class FileBuilderBase : IFileBuilder
 
     protected void EndType() => Writer.Close();
 
+    /// <summary>
+    /// Writes the attribute that hides a type from other assemblies. Several files of a project can declare it.
+    /// </summary>
+    protected void WriteEmbeddedAttribute()
+    {
+        Writer.Line();
+        BeginNamespace("Microsoft.CodeAnalysis");
+        Writer.Line("internal sealed partial class EmbeddedAttribute : global::System.Attribute { }");
+        EndNamespace();
+    }
+
     public string Build(CancellationToken cancellationToken)
     {
         WriteFile(cancellationToken);

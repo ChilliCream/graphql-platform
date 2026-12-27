@@ -10,6 +10,7 @@ namespace Foam.Analyzers;
 internal sealed class KnownTypeSymbols
 {
     private const string FoamAssemblyName = "Foam";
+    private const string TestingAssemblyName = "Foam.Testing";
     private const string MochaAbstractionsAssemblyName = "Mocha.Mediator.Abstractions";
     private const string MochaAssemblyName = "Mocha.Mediator";
 
@@ -21,6 +22,7 @@ internal sealed class KnownTypeSymbols
     private ResolvedType? _stepMarker;
     private ResolvedType? _generatedCodeAttribute;
     private ResolvedType? _stepListAttribute;
+    private ResolvedType? _callLog;
     private ResolvedType? _serviceCollection;
     private ResolvedType? _compilationStep;
     private ResolvedType? _compilationUnit;
@@ -138,6 +140,11 @@ internal sealed class KnownTypeSymbols
     public INamedTypeSymbol? StepListAttribute
         => Resolve(ref _stepListAttribute, WellKnownTypes.StepListAttribute, Lookup.FoamMarker);
 
+    /// <summary>
+    /// Gets whether the project references the package with the helpers for tests.
+    /// </summary>
+    public bool ReferencesTesting => Resolve(ref _callLog, WellKnownTypes.CallLog, Lookup.FoamTesting) is not null;
+
     public INamedTypeSymbol? ServiceCollection
         => Resolve(ref _serviceCollection, WellKnownTypes.ServiceCollection, Lookup.Compilation);
 
@@ -243,6 +250,7 @@ internal sealed class KnownTypeSymbols
                 type = scope switch
                 {
                     Lookup.FoamMarker when type?.ContainingAssembly.Name != FoamAssemblyName => null,
+                    Lookup.FoamTesting when type?.ContainingAssembly.Name != TestingAssemblyName => null,
                     Lookup.MochaMediator when type?.ContainingAssembly.Name != MochaAssemblyName => null,
                     Lookup.MochaAbstractions when type?.ContainingAssembly.Name != MochaAbstractionsAssemblyName =>
                         null,
@@ -322,6 +330,7 @@ internal sealed class KnownTypeSymbols
         Compilation,
         CoreLibrary,
         FoamMarker,
+        FoamTesting,
         Foam,
         MochaMediator,
         MochaAbstractions,

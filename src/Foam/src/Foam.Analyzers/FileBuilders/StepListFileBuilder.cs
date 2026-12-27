@@ -39,14 +39,6 @@ internal sealed class StepListFileBuilder(StepListInfo list) : FileBuilderBase
         WriteOverload(type is null ? [.. lists] : [$"global::Foam.Generated.{type}", .. lists]);
     }
 
-    private void WriteEmbeddedAttribute()
-    {
-        Writer.Line();
-        BeginNamespace("Microsoft.CodeAnalysis");
-        Writer.Line("internal sealed partial class EmbeddedAttribute : global::System.Attribute { }");
-        EndNamespace();
-    }
-
     private void WriteList(string type, CancellationToken cancellationToken)
     {
         Writer.Line();

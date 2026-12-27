@@ -285,10 +285,12 @@ var executor = new StepExecutor(new StepRuntime([log], [replacement]));
 // act
 var result = await executor.ExecuteAsync(Lookup(42));
 var parity = await PlanParity.CompareAsync(Lookup.Plan, () => new(Lookup(42), default));
+var assumed = await new StepExecutor().ExecuteAsync(Double(4).Assume<Even>());
 
 // assert
 parity.EnsureEquivalent();
 Console.WriteLine(result.Value);
+Console.WriteLine(assumed.Value);
 Console.WriteLine(string.Join(", ", log.Calls));
 Console.WriteLine($"Compiled: {parity.HasCompiledRoot}");
 
@@ -303,10 +305,18 @@ public sealed partial record Lookup(int Number)
 {
     private IStep<int> Execute() => ReadNumber(Number);
 }
+
+public sealed class Even;
+
+[Step]
+public sealed partial record Double([Requires<Even>] int Number)
+{
+    private int Execute() => Number * 2;
+}
 PROGRAM
 dotnet build --no-restore -m:1
 dotnet run --no-build > actual.txt
-printf '43\nLookup { Number = 42 }, ReadNumber { Number = 42 }\nCompiled: True\n' > expected.txt
+printf '43\n8\nLookup { Number = 42 }, ReadNumber { Number = 42 }\nCompiled: True\n' > expected.txt
 diff -u expected.txt actual.txt
 
 cd "$work"

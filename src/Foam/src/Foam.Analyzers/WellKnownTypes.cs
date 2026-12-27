@@ -33,6 +33,7 @@ internal static class WellKnownTypes
     public const string ValidationFailed = "Foam.ValidationFailed";
     public const string StepRuntime = "Foam.StepRuntime";
     public const string StepExecutor = "Foam.IStepExecutor";
+    public const string CallLog = "Foam.Testing.CallLog";
     public const string Func = "System.Func`2";
     public const string AsyncDisposable = "System.IAsyncDisposable";
     public const string Task = "System.Threading.Tasks.Task";

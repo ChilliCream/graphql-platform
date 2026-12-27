@@ -1,6 +1,6 @@
 # Foam.Testing
 
-`Foam.Testing` records which steps a test ran, prints plans and compares a generated method with its plan.
+`Foam.Testing` records which steps a test ran, runs a step without its checks, prints plans and compares a generated method with its plan.
 
 To run a function instead of a step, you do not need this package. Every generated step has a `Replace` method, see [Replace a step](https://chillicream.com/docs/foam/testing#replace-a-step) (`docs/testing.md` in the `Foam` package).
 
@@ -29,6 +29,25 @@ var result = await executor.ExecuteAsync(Lookup(42));
 - Steps that Foam builds for itself, such as those of `Then` and `WhenAll`, are not in the log. The steps they call are.
 - Reference inputs are not copied, so a later change to such an object shows in the log.
 - A log records every run of its runtime. Use a new log and a new runtime for each test.
+
+## Run a step without its checks
+
+A step with `[Requires<Writable>]` relies on a check that runs before it. In a test that runs the step on its own, name each condition that the test takes for granted:
+
+```csharp
+// Rename has [Requires<Writable>, Requires<Active>] Project
+var result = await executor.ExecuteAsync(
+    Rename(project, "Launch").Assume<Writable>().Assume<Active>());
+```
+
+`Assume` returns the step itself, so the result keeps its type and `log.Calls` holds `Rename(project, "Launch")`. One call covers the condition on all inputs of the step, or on its record.
+
+- Foam generates `Assume` only in projects that reference `Foam.Testing` and only for steps that require a condition. Without that reference, your project can still see `Assume` if a project that uses the package shares its internals with yours.
+- `Assume` does not build in a composition. Run the check there.
+- Write `Assume` on the step, not on a chain: `Rename(project, "Launch").Assume<Writable>().Map(...)`.
+- For a step from another project, call `step.Assume<Writable>()` directly. Neither `step?.Assume<Writable>()` nor the method group `step.Assume<Writable>` builds unless your project also calls `Assume` directly on the same step type.
+- For a generic step or wrapper from another project, write the type argument if C# infers it from something Foam cannot see yet. This includes a step from the test project, a variable that holds the result of `Assume`, or a value from running such a step: `Echo<Project>(a.Value).Assume<Writable>()`.
+- A generic step from another project has no `Assume` if its type argument is a type parameter or a private type of the test.
 
 ## Print a plan
 

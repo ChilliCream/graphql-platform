@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.CodeAnalysis;
@@ -43,6 +44,22 @@ internal sealed class GeneratedTypeNames(Compilation compilation)
         Dictionary<IAssemblySymbol, string>? aliases = null;
         unavailable = FindUnavailable(type, ref aliases);
         return unavailable is null && aliases is not null ? WriteAliased(type, aliases, runtime: false) : null;
+    }
+
+    /// <summary>
+    /// Writes a type without the nullability of its reference types, or returns null when generated code cannot name it.
+    /// </summary>
+    public string? WriteOblivious(ITypeSymbol type, out Dictionary<IAssemblySymbol, string>? aliases)
+    {
+        aliases = null;
+        if (FindUnavailable(type, ref aliases) is not null)
+        {
+            return null;
+        }
+
+        return aliases is null
+            ? type.ToDisplayString(SymbolExtensions.s_obliviousTypeFormat)
+            : WriteAliased(type.ToDisplayParts(SymbolExtensions.s_obliviousTypeFormat), aliases, runtime: false);
     }
 
     public ITypeSymbol? FindUnavailable(ITypeSymbol type)
@@ -200,8 +217,16 @@ internal sealed class GeneratedTypeNames(Compilation compilation)
     }
 
     private static string WriteAliased(ITypeSymbol type, Dictionary<IAssemblySymbol, string> aliases, bool runtime)
+        => WriteAliased(
+            type.ToDisplayParts(runtime ? SymbolExtensions.s_runtimeTypeFormat : SymbolExtensions.s_typeFormat),
+            aliases,
+            runtime);
+
+    private static string WriteAliased(
+        ImmutableArray<SymbolDisplayPart> parts,
+        Dictionary<IAssemblySymbol, string> aliases,
+        bool runtime)
     {
-        var parts = type.ToDisplayParts(runtime ? SymbolExtensions.s_runtimeTypeFormat : SymbolExtensions.s_typeFormat);
         var name = new StringBuilder();
         for (var i = 0; i < parts.Length; i++)
         {

@@ -21,6 +21,13 @@ internal static class SymbolExtensions
                 | SymbolDisplayMiscellaneousOptions.ExpandValueTuple);
 
     /// <summary>
+    /// Writes a type without the nullability of its reference types.
+    /// </summary>
+    internal static readonly SymbolDisplayFormat s_obliviousTypeFormat =
+        SymbolDisplayFormat.FullyQualifiedFormat.WithMiscellaneousOptions(
+            SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers);
+
+    /// <summary>
     /// Writes a type without its namespace but with its containing types, which can hold the open type parameter.
     /// </summary>
     internal static readonly SymbolDisplayFormat s_nestedTypeFormat = new(

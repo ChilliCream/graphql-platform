@@ -100,6 +100,13 @@ internal record StepContract(
 
     public EquatableArray<string> Requires { get; init; }
 
+    /// <summary>
+    /// Gets whether a caller must establish a condition, on an input or as a scope around the step.
+    /// </summary>
+    public bool HasRequirements
+        => Requires.Count != 0
+        || Inputs.Any(static input => input.Requires.Count != 0 || input.OpenRequires.Count != 0);
+
     // A non-generic wrapper can be named directly by a step-level Requires<T>.
     public string? ScopeType { get; init; }
 

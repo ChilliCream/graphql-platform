@@ -14,6 +14,8 @@ internal sealed class CompilationTest
     private static readonly MetadataReference[] s_references = CreateReferences();
     private static readonly MetadataReference s_resilience =
         MetadataReference.CreateFromFile(typeof(Resilience.Schedule).Assembly.Location);
+    private static readonly MetadataReference s_testing =
+        MetadataReference.CreateFromFile(typeof(Testing.CallLog).Assembly.Location);
     private static readonly Lazy<MetadataReference[]> s_mocha = new(() =>
         new[]
         {
@@ -37,6 +39,7 @@ internal sealed class CompilationTest
         bool withResilience = false,
         bool withMocha = false,
         bool withHotChocolate = false,
+        bool withTesting = false,
         bool withRuntimeAsync = false,
         bool withImplementationOutput = false,
         string? projectReferences = null,
@@ -59,6 +62,10 @@ internal sealed class CompilationTest
         if (withHotChocolate)
         {
             references = references.Concat(s_hotChocolate.Value);
+        }
+        if (withTesting)
+        {
+            references = references.Append(s_testing);
         }
         Compilation = CSharpCompilation.Create(
             name,

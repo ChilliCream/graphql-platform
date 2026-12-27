@@ -42,7 +42,22 @@ internal static class CompositionOperations
                     && call.ArgumentList.Arguments.Count == 1
                     && CompositionOperationTable.Has(method.Name, CompositionOperationFlags.Fluent)
             : !IsFramework(method, marker)
-                && (IsComputation(method.ReturnType, symbols) || method.ReturnType.IsDefinition(symbols.Result));
+                && (IsComputation(method.ReturnType, symbols) || method.ReturnType.IsDefinition(symbols.Result))
+                && !(IsAssumption(method, symbols) && IsRejectedComposition(context));
+
+    // The generator already reports an error on a composition without a plan. A plan can still read a value of a step
+    // that is never run, where this is the only error.
+    private static bool IsRejectedComposition(SyntaxNodeAnalysisContext context)
+        => context.ContainingSymbol?.ContainingType.GetMembers("__FoamSharedPlan").IsEmpty is true;
+
+    private static bool IsAssumption(IMethodSymbol method, KnownTypeSymbols symbols)
+        => method is { Name: AssumptionInspector.MethodName, Arity: 1 }
+        && (method.ReducedFrom ?? method)
+            .GetAttributes()
+            .Any(attribute =>
+                SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, symbols.GeneratedCodeAttribute)
+                && attribute.ConstructorArguments.FirstOrDefault().Value is WellKnownTypes.FactoryGenerator
+            );
 
     public static bool IsFactory(IMethodSymbol method, KnownTypeSymbols symbols)
         => (method.ReducedFrom ?? method).HasAttribute(symbols.StepFactoryAttribute);
