@@ -1,4 +1,4 @@
-id: ac633c84788419a16241749c4803c385e8818e15ef37d05a3bdcac071cc2a622
+id: 9b38282dd8dd1995538038859988eefb8a8232e3cc229e660b0315e6a9f77550
 operation:
   - document: |
       {
@@ -59,18 +59,23 @@ nodes:
             reviews {
               product {
                 __typename
-                reviewsCount
+                ... on Magazine {
+                  id
+                }
+                ... on Book {
+                  reviewsCount
+                }
                 id
               }
             }
           }
         }
-      hash: 1d84f280d4d878df5145dd0502d0fbb89ab46dcda53ebd39bc939ad101182469
-      shortHash: 1d84f280
-      xxHash: 11232871436440941999
+      hash: a602b459dc1c8dc34755b090183e548aca539016f4b7c905e445756b34743df4
+      shortHash: a602b459
+      xxHash: 5499965467358590435
     lookupTypeName: Magazine
     resultSelectionSet: >-
-      { reviews { product { __typename reviewsCount id } } }
+      { reviews { product { __typename id ... on Magazine { __typename id } ... on Book { reviewsCount } } } }
     source: $.magazineById
     target: $.products<Magazine>
     batchingGroupId: 10
@@ -94,18 +99,23 @@ nodes:
             reviews {
               product {
                 __typename
-                reviewsCount
+                ... on Magazine {
+                  id
+                }
+                ... on Book {
+                  reviewsCount
+                }
                 id
               }
             }
           }
         }
-      hash: 9219000230f5604dea58a8f47a5d9b04f5f18c86b082a95b924f06809a5e2333
-      shortHash: "92190002"
-      xxHash: 10083997751294899173
+      hash: 4b6f64387b13f28eaf53f695f7c789e38fc2a7ff74f3c0bb1c7587b4db761014
+      shortHash: 4b6f6438
+      xxHash: 12809198299841520524
     lookupTypeName: Book
     resultSelectionSet: >-
-      { reviews { product { __typename reviewsCount id } } }
+      { reviews { product { __typename id ... on Magazine { __typename id } ... on Book { reviewsCount } } } }
     source: $.bookById
     target: $.products<Book>
     batchingGroupId: 10
@@ -127,17 +137,14 @@ nodes:
         query Op_123456789101112_3($__fusion_2_id: ID!) {
           magazineById(id: $__fusion_2_id) {
             sku
-            ... on Magazine {
-              id
-            }
           }
         }
-      hash: 2b34bf89c87bbd86858607f34f928b1fbf9e3a6b462fcebf9cb4f64a53149665
-      shortHash: 2b34bf89
-      xxHash: 15791207171454717744
+      hash: 7b08ac8cc96ab93fea2ac6f9608d1cfeaef7e208069a6e0a4295cef912804204
+      shortHash: 7b08ac8c
+      xxHash: 397582160296889327
     lookupTypeName: Magazine
     resultSelectionSet: >-
-      { sku ... on Magazine { id } }
+      { sku }
     source: $.magazineById
     targets:
       - $.products<Magazine>.reviews.product<Magazine>
@@ -214,4 +221,5 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 3
+      - id: 2
+      - id: 6

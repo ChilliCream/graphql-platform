@@ -1,4 +1,4 @@
-id: f89e3bc811e00872ac1c4bd8794e7e92d2fa19f09ee10c0de0dbd9b9f90983fb
+id: 4c8010574b2a37b2465e30df4f05d091e9d2ec9bb6f854914128f5f5760d9508
 operation:
   - document: |
       query($title: Boolean = true) {
@@ -37,14 +37,20 @@ nodes:
           products {
             __typename
             id
-            sku
+            ... on Book {
+              sku
+              id
+            }
+            ... on Magazine {
+              sku
+            }
           }
         }
-      hash: f3ee78da8e621f897cafa95df69df1857d9b9513dc90d54b01ae4391a2b4d658
-      shortHash: f3ee78da
-      xxHash: 1842619977406662478
+      hash: 0217805df148eb90b89411dc0323e8f83393d87eb6495c500a608a98a0ccbbed
+      shortHash: 0217805d
+      xxHash: 12576531159995195525
     resultSelectionSet: >-
-      { products { __typename id sku } }
+      { products { __typename id ... on Book { sku id } ... on Magazine { sku } } }
   - id: 4
     type: Operation
     schema: books
@@ -75,7 +81,7 @@ nodes:
       - variable: $title
         passingValue: false
     dependencies:
-      - id: 5
+      - id: 1
   - id: 2
     type: Operation
     schema: r
@@ -119,17 +125,14 @@ nodes:
             reviews {
               id
             }
-            ... on Book {
-              id
-            }
           }
         }
-      hash: 11a10b953f7f9061c85b067ff86006714f4fc460ba77385c634c60408dfe2668
-      shortHash: 11a10b95
-      xxHash: 5014127385599174639
+      hash: a240e70157170fd18b09cc8504b0939bed945eec8eaff96d9e038c184c4c4d96
+      shortHash: a240e701
+      xxHash: 14175239849450652829
     lookupTypeName: Book
     resultSelectionSet: >-
-      { reviews ... on Book { id } }
+      { reviews }
     source: $.bookById
     target: $.products<Book>
     batchingGroupId: 5
