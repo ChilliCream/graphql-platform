@@ -7,6 +7,7 @@ using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using ShareableAttribute = HotChocolate.Types.Composite.ShareableAttribute;
 
 namespace HotChocolate.Fusion;
 
@@ -212,6 +213,42 @@ public sealed class RequireOnInterfaceFieldTests : FusionTestBase
         Assert.Equal(1, orderList.Calls);
     }
 
+    [Fact]
+    public async Task Require_Should_ReturnCostOfEachBox_When_AnotherSourceSchemaDeclaresTheRequiredFieldOnTheInterface()
+    {
+        // arrange
+        var orderList = new OrderList();
+        using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("orders", CreateOrdersSchema<SharedWeightOrders.Query>(orderList, b => b
+                    .AddType<SharedWeightOrders.Crate>()
+                    .AddType<SharedWeightOrders.Bag>())),
+                ("catalog", CreateSourceSchema("catalog", b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.IBox>()
+                    .AddType<Catalog.Crate>()
+                    .AddType<Catalog.Bag>())),
+                ("shipping", CreateSourceSchema("shipping", b => b
+                    .AddQueryType<TwoTypeShipping.Query>()
+                    .AddType<TwoTypeShipping.IBox>()
+                    .AddType<TwoTypeShipping.Crate>()
+                    .AddType<TwoTypeShipping.Bag>()))
+            ],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(BoxCostQuery);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+        Assert.Equal(1, orderList.Calls);
+    }
+
     private Task<Gateway> CreateGatewayAsync(OrderList orderList, TestServer shipping)
         => CreateCompositeSchemaAsync(
             [
@@ -379,6 +416,76 @@ public sealed class RequireOnInterfaceFieldTests : FusionTestBase
         public sealed record Tin(string Sku)
         {
             public int? Weight => 300 + int.Parse(Sku[1..]);
+        }
+    }
+
+    // The orders source schema owns the weight, its interface does not declare it.
+    public static class SharedWeightOrders
+    {
+        public sealed class Query
+        {
+            public Order[] GetOrders([Service] OrderList orderList)
+                => [.. orderList.GetNext().Select(nr => new Order(nr))];
+        }
+
+        public sealed record Order(int Nr)
+        {
+            public IBox? Box => Nr == 2 ? new Bag("b2") : new Crate($"c{Nr}");
+        }
+
+        [InterfaceType("Box")]
+        public interface IBox
+        {
+            string Sku { get; }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : IBox
+        {
+            [Shareable]
+            public int? Weight => 100 + int.Parse(Sku[1..]);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IBox
+        {
+            [Shareable]
+            public int? Weight => 200 + int.Parse(Sku[1..]);
+        }
+    }
+
+    // The interface declares the weight, which the orders source schema owns as well.
+    public static class Catalog
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Crate? GetCrateBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Bag? GetBagBySku(string sku) => new(sku);
+        }
+
+        [InterfaceType("Box")]
+        public interface IBox
+        {
+            int? Weight { get; }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : IBox
+        {
+            [Shareable]
+            public int? Weight => 900;
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IBox
+        {
+            [Shareable]
+            public int? Weight => 900;
         }
     }
 
