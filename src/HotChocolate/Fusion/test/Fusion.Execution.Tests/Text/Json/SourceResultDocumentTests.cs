@@ -1065,6 +1065,156 @@ public sealed class SourceResultDocumentTests
         Assert.Equal("1234567", Encoding.UTF8.GetString(value));
     }
 
+    [Fact]
+    public void WriteRawValueTo_Should_CopySourceBytes_When_ObjectHasWhiteSpaceAndEscapes()
+    {
+        // arrange
+        var json =
+            """
+            {"value": { "a" : [ 1 , null , "x\u00e9\/" ] ,
+             "b\u0041" : null , "n" : 1.0E+2 } }
+            """u8.ToArray();
+        using var document = SourceResultDocument.Parse(
+            CommonTestExtensions.CreateArena(),
+            json,
+            json.Length);
+        var output = new ArrayBufferWriter<byte>();
+        var writer = new JsonWriter(output, new JsonWriterOptions());
+
+        // act
+        document.Root.GetProperty("value").WriteRawValueTo(writer);
+
+        // assert
+        Assert.Equal(
+            """
+            { "a" : [ 1 , null , "x\u00e9\/" ] ,
+             "b\u0041" : null , "n" : 1.0E+2 }
+            """,
+            Encoding.UTF8.GetString(output.WrittenSpan));
+    }
+
+    [Fact]
+    public void WriteRawValueTo_Should_WriteSeparators_When_ValueIsPropertyValueAndLaterArrayItem()
+    {
+        // arrange
+        var json = """{"value": [ true , "a" ]}"""u8.ToArray();
+        using var document = SourceResultDocument.Parse(
+            CommonTestExtensions.CreateArena(),
+            json,
+            json.Length);
+        var value = document.Root.GetProperty("value");
+        var output = new ArrayBufferWriter<byte>();
+        var writer = new JsonWriter(output, new JsonWriterOptions());
+
+        // act
+        writer.WriteStartObject();
+        writer.WritePropertyName("first"u8);
+        value.WriteRawValueTo(writer);
+        writer.WritePropertyName("list"u8);
+        writer.WriteStartArray();
+        writer.WriteNumberValue(1);
+        value.WriteRawValueTo(writer);
+        writer.WriteNullValue();
+        writer.WriteEndArray();
+        writer.WritePropertyName("last"u8);
+        writer.WriteBooleanValue(false);
+        writer.WriteEndObject();
+
+        // assert
+        Assert.Equal(
+            """{"first":[ true , "a" ],"list":[1,[ true , "a" ],null],"last":false}""",
+            Encoding.UTF8.GetString(output.WrittenSpan));
+    }
+
+    [Theory]
+    [InlineData("\"a\\\"b\\u00e9\\/\"")]
+    [InlineData("1.0e2")]
+    [InlineData("-0.50E-3")]
+    [InlineData("true")]
+    [InlineData("false")]
+    [InlineData("null")]
+    public void WriteRawValueTo_Should_CopySourceSpelling_When_ValueIsScalar(string value)
+    {
+        // arrange
+        var json = Encoding.UTF8.GetBytes("{\"value\": " + value + " }");
+        using var document = SourceResultDocument.Parse(
+            CommonTestExtensions.CreateArena(),
+            json,
+            json.Length);
+        var element = document.Root.GetProperty("value");
+        var output = new ArrayBufferWriter<byte>();
+        var writer = new JsonWriter(output, new JsonWriterOptions());
+
+        // act
+        writer.WriteStartArray();
+        element.WriteRawValueTo(writer);
+        element.WriteRawValueTo(writer);
+        writer.WriteEndArray();
+
+        // assert
+        Assert.Equal($"[{value},{value}]", Encoding.UTF8.GetString(output.WrittenSpan));
+    }
+
+    [Theory]
+    [InlineData("{ \"a\" : [ 1 , \"b\\u0041\" ] ,\n \"c\" : null }")]
+    [InlineData("[ \"x\\/y\" , 2.50 , { } ]")]
+    [InlineData("\"abc\\u00e9 def\\n ghi\"")]
+    public void WriteRawValueTo_Should_CopySourceBytes_When_ValueSpansChunks(string value)
+    {
+        // arrange
+        // The first chunk of the document holds 1024 bytes.
+        const int valueStart = 1010;
+        var chunkEnd = SourceResultDocument.GetDataChunkSize(0);
+        var valueEnd = valueStart + Encoding.UTF8.GetByteCount(value);
+        using var document = ParseWithValueAt(valueStart, value);
+        var output = new ArrayBufferWriter<byte>();
+        var writer = new JsonWriter(output, new JsonWriterOptions());
+
+        // act
+        writer.WriteStartArray();
+        writer.WriteNumberValue(1);
+        document.Root.GetProperty("value").WriteRawValueTo(writer);
+        writer.WriteEndArray();
+
+        // assert
+        Assert.True(valueStart < chunkEnd && chunkEnd < valueEnd);
+        Assert.Equal($"[1,{value}]", Encoding.UTF8.GetString(output.WrittenSpan));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[ null ]")]
+    public void WriteRawValueTo_Should_WriteNull_When_WriterIgnoresNulls(string value)
+    {
+        // arrange
+        var json = Encoding.UTF8.GetBytes("{\"value\": " + value + " }");
+        using var document = SourceResultDocument.Parse(
+            CommonTestExtensions.CreateArena(),
+            json,
+            json.Length);
+        var element = document.Root.GetProperty("value");
+        var output = new ArrayBufferWriter<byte>();
+        var writer = new JsonWriter(
+            output,
+            new JsonWriterOptions(),
+            JsonNullIgnoreCondition.Fields | JsonNullIgnoreCondition.Lists);
+
+        // act
+        writer.WriteStartObject();
+        writer.WritePropertyName("a"u8);
+        element.WriteRawValueTo(writer);
+        writer.WritePropertyName("b"u8);
+        writer.WriteStartArray();
+        element.WriteRawValueTo(writer);
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+
+        // assert
+        Assert.Equal(
+            "{\"a\":" + value + ",\"b\":[" + value + "]}",
+            Encoding.UTF8.GetString(output.WrittenSpan));
+    }
+
     // Parses a document into the geometric chunks of an arena with the number property value
     // whose bytes start at valueStart.
     private static SourceResultDocument ParseWithValueAt(int valueStart, string value)
