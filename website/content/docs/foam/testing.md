@@ -5,7 +5,7 @@ description: "Test a single Foam step, a whole operation and a retry, replace a 
 
 To test a step, you run it with an executor, as your application does, and check the value or the expected error it returns. An expected error is a failure returned as a value, such as `ProjectNotFound`, rather than an exception.
 
-This page shows how to test a single step, a whole operation and a retry, how to replace a step in a test, and how to test that a missing check causes the build to fail. The examples use xUnit v3. You only need a Foam testing package to record which steps ran and for the build test.
+This page shows how to test a single step, a whole operation and a retry, how to replace a step in a test, and how to test that a missing check causes the build to fail. The examples use xUnit v3. You only need a Foam testing package to pause a run, to record which steps ran and for the build test.
 
 Most of the examples use the `RenameProject` operation from [Conditions](./conditions/index.md). It combines three steps: `GetProjectById` loads the project, `CanWrite` checks that it may be changed, and `Rename` saves the new name.
 
@@ -208,20 +208,63 @@ var slow = Projects.CanWrite.Replace(async (step, context) =>
 
 Pass on the token of the context, so that the test can cancel the run while the function waits.
 
-The function can also run the step it replaces. This one holds the check until the test lets it continue:
+The function can also run the step it replaces. `Pause` from the `Foam.Testing` package holds this run before the check until the test lets it continue:
 
 ```csharp
-var entered = new TaskCompletionSource();
-var release = new TaskCompletionSource();
+var pause = new Pause();
 var held = Projects.CanWrite.Replace(async (step, context) =>
 {
-    entered.TrySetResult();
-    await release.Task.WaitAsync(context.CancellationToken);
+    await pause.WaitAsync(context.CancellationToken);
     return Projects.CanWrite.Result.From(await step.RunAsync(context));
 });
 ```
 
-The test awaits `entered.Task`, checks what it wants to check, and calls `release.SetResult()`. Await `entered.Task` with a timeout, because it never completes if nothing calls the step.
+`pause.Reached` completes when the run gets to `WaitAsync`, and `pause.Release()` lets the run continue. To hold the run after the check instead, run the step first and wait before you return its result.
+
+This test cancels the run before the check and verifies that the project is not renamed. [`CallLog`](#check-which-steps-ran) records the steps that ran:
+
+```csharp
+using Foam.Testing;
+
+public class CanceledRenameTests
+{
+    [Fact]
+    public async Task Does_not_rename_after_the_caller_cancels()
+    {
+        var pause = new Pause();
+        var lookup = Projects.GetProjectById.Replace(
+            (step, _) => new(new Project(step.Id, "Draft", Writable: true)));
+        var held = Projects.CanWrite.Replace(async (step, context) =>
+        {
+            await pause.WaitAsync(context.CancellationToken);
+            return Projects.CanWrite.Result.From(await step.RunAsync(context));
+        });
+        var log = new CallLog();
+        var executor = new StepExecutor(new StepRuntime([log], [lookup, held]));
+        using var caller = new CancellationTokenSource();
+
+        var run = executor.ExecuteAsync(
+            RenameProject(1, "Launch"), caller.Token).AsTask();
+        try
+        {
+            await pause.Reached.WaitAsync(
+                TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            caller.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            Assert.Empty(log.Calls.OfType<Rename>());
+        }
+        finally
+        {
+            pause.Release();
+        }
+    }
+}
+```
+
+Await `Reached` with a timeout, because it never completes if nothing calls the step. Call `Release` in a `finally` block so a failed assertion does not leave the run waiting. You can call it more than once, even before the run reaches the pause.
+
+A `Pause` works once. After `Release`, no call waits anymore. Use a new `Pause` for each place and each test.
 
 `step.RunAsync(context)` runs the step as part of the replaced call. `context.InvokeAsync(step)` runs it as a separate call, so a [listener](./observing-steps.md#write-a-listener) sees two calls. If the function calls an operation that contains the replaced step again, the function runs for that call too. Avoid a function that does this every time, because the run would never end.
 

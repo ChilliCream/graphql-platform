@@ -1,6 +1,6 @@
 # Foam.Testing
 
-`Foam.Testing` records which steps a test ran, runs a step without its checks, prints plans and compares a generated method with its plan.
+`Foam.Testing` pauses a run, records which steps a test ran, runs a step without its checks, prints plans and compares a generated method with its plan.
 
 To run a function instead of a step, you do not need this package. Every generated step has a `Replace` method, see [Replace a step](https://chillicream.com/docs/foam/testing#replace-a-step) (`docs/testing.md` in the `Foam` package).
 
@@ -29,6 +29,35 @@ var result = await executor.ExecuteAsync(Lookup(42));
 - Steps that Foam builds for itself, such as those of `Then` and `WhenAll`, are not in the log. The steps they call are.
 - Reference inputs are not copied, so a later change to such an object shows in the log.
 - A log records every run of its runtime. Use a new log and a new runtime for each test.
+
+## Pause a run
+
+`Pause` holds a run inside a replacement until the test releases it. With the same imports as above, an xUnit test can hold the run before `Load` executes:
+
+```csharp
+var pause = new Pause();
+var held = YourNamespace.Load.Replace(async (step, context) =>
+{
+    await pause.WaitAsync(context.CancellationToken);
+    return YourNamespace.Load.Result.From(await step.RunAsync(context));
+});
+var executor = new StepExecutor(new StepRuntime(held));
+var run = executor.ExecuteAsync(Lookup(42), TestContext.Current.CancellationToken).AsTask();
+try
+{
+    await pause.Reached.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+    Assert.False(run.IsCompleted);
+}
+finally
+{
+    pause.Release();
+}
+var result = await run;
+```
+
+Await `Reached` with a timeout in case the run never calls the replacement. Pass the context's cancellation token to `WaitAsync` so canceling the run stops the wait without releasing other calls. Call `Release` in `finally` so the run can continue even if the assertion fails.
+
+`Release` frees current and future waits. You can call it early or more than once. Use a new `Pause` for each place and each test.
 
 ## Run a step without its checks
 

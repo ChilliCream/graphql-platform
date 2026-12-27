@@ -667,12 +667,18 @@ public partial class GuideTests
                 using Projects;
 
                 {{Example("testing", "", "Task.Delay(TimeSpan.FromSeconds(30)")}}
-                {{Example("testing", "", "var entered")}}
+                {{Example("testing", "", "new Pause()")}}
                 var lookup = Projects.GetProjectById.Replace((step, _) => new(new Project(step.Id, "Draft", Writable: false)));
                 var run = new StepExecutor(new StepRuntime(held, lookup)).ExecuteAsync(RenameProject(1, "Launch")).AsTask();
-                await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
-                Console.WriteLine($"{run.IsCompleted}");
-                release.SetResult();
+                try
+                {
+                    await pause.Reached.WaitAsync(TimeSpan.FromSeconds(30));
+                    Console.WriteLine($"{run.IsCompleted}");
+                }
+                finally
+                {
+                    pause.Release();
+                }
                 Console.WriteLine($"{await run is AccessDenied}");
 
                 using var cancellation = new CancellationTokenSource();
