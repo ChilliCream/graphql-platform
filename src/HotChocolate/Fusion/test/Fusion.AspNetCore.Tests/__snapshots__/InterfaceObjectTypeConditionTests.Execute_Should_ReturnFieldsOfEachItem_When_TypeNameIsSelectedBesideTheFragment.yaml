@@ -1,0 +1,371 @@
+title: Execute_Should_ReturnFieldsOfEachItem_When_TypeNameIsSelectedBesideTheFragment
+request:
+  document: |
+    {
+      items {
+        id
+        __typename
+        ... on Car {
+          title
+          rating
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "1",
+            "__typename": "Car",
+            "title": "Title 1",
+            "rating": "Rating 1"
+          },
+          {
+            "id": "2",
+            "__typename": "Bike"
+          },
+          {
+            "id": "3",
+            "__typename": "Car",
+            "title": "Title 3",
+            "rating": "Rating 3"
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item! @lookup @internal
+      }
+
+      type Bike implements Item @key(fields: "id") {
+        id: String!
+        stock: String
+      }
+
+      type Car implements Item @key(fields: "id") {
+        id: String!
+        stock: String
+      }
+
+      interface Item @key(fields: "id") {
+        id: String!
+        stock: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_aac73f3d_2($__fusion_1_id: String!) {
+              itemById(id: $__fusion_1_id) {
+                __typename
+                ... on Car {
+                  id
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "1"
+              },
+              {
+                "__fusion_1_id": "2"
+              },
+              {
+                "__fusion_1_id": "3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "__typename": "Car",
+                    "id": "1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "__typename": "Bike"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "__typename": "Car",
+                    "id": "3"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item! @lookup @internal
+      }
+
+      type Item @interfaceObject @key(fields: "id") {
+        id: String!
+        title: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_aac73f3d_1 {
+              items {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "1"
+                    },
+                    {
+                      "id": "2"
+                    },
+                    {
+                      "id": "3"
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_aac73f3d_3($__fusion_2_id: String!) {
+              itemById(id: $__fusion_2_id) {
+                title
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_2_id": "1"
+              },
+              {
+                "__fusion_2_id": "3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "title": "Title 1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "title": "Title 3"
+                  }
+                }
+              }
+  - name: d
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item! @lookup @internal
+      }
+
+      type Item @interfaceObject @key(fields: "id") {
+        id: String!
+        rating: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_aac73f3d_4($__fusion_3_id: String!) {
+              itemById(id: $__fusion_3_id) {
+                rating
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_id": "1"
+              },
+              {
+                "__fusion_3_id": "3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "rating": "Rating 1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "rating": "Rating 3"
+                  }
+                }
+              }
+operationPlan:
+  id: c92183fb3bd3c55c6dbf3b485f3ff30cd015dd11c1be41bc47b610fa4c96a13a
+  operation:
+    - document: |
+        {
+          items {
+            id
+            id @fusion__requirement
+            __typename
+            ... on Car {
+              title
+              rating
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: c5e2b00e3fbe9b357e157e12e0b8b1c2
+      hash: aac73f3d2f9a27d0c342db8085ea9c00
+      shortHash: aac73f3d
+  searchSpace: 2
+  expandedNodes: 6
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_aac73f3d_1
+        kind: Query
+        document: |
+          query Op_aac73f3d_1 {
+            items {
+              id
+            }
+          }
+        hash: 9b67fa25914af6fec105544b0c2a6db34412c9fccba74263f75746cdfeccf0ec
+        shortHash: 9b67fa25
+        xxHash: 18391812314282352565
+      resultSelectionSet: >-
+        { items { id } }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_aac73f3d_2
+        kind: Query
+        document: |
+          query Op_aac73f3d_2($__fusion_1_id: String!) {
+            itemById(id: $__fusion_1_id) {
+              __typename
+              ... on Car {
+                id
+              }
+            }
+          }
+        hash: 77892a29559ca6e251b0441bc29cc6bc1add46c6b0964045d7aa352b0d7b8753
+        shortHash: 77892a29
+        xxHash: 4824848659247257161
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { __typename ... on Car { id } }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: c
+      operation:
+        name: Op_aac73f3d_3
+        kind: Query
+        document: |
+          query Op_aac73f3d_3($__fusion_2_id: String!) {
+            itemById(id: $__fusion_2_id) {
+              title
+            }
+          }
+        hash: 654a7fba4107efaeb656288b54796be354e6e4f585afc09923b56fea116e3650
+        shortHash: 654a7fba
+        xxHash: 12392432569185399935
+      lookupTypeName: Car
+      resultSelectionSet: >-
+        { title }
+      source: $.itemById
+      target: $.items<Car>
+      requirements:
+        - name: __fusion_2_id
+          type: String!
+          path: $.items<Car>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 2
+    - id: 4
+      type: Operation
+      schema: d
+      operation:
+        name: Op_aac73f3d_4
+        kind: Query
+        document: |
+          query Op_aac73f3d_4($__fusion_3_id: String!) {
+            itemById(id: $__fusion_3_id) {
+              rating
+            }
+          }
+        hash: 21f1a5fafe2de1ee2db8cc04e5caed1ef2f3ed33f38087ff95805c5a218917fa
+        shortHash: 21f1a5fa
+        xxHash: 395235983777677279
+      lookupTypeName: Car
+      resultSelectionSet: >-
+        { rating }
+      source: $.itemById
+      target: $.items<Car>
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.items<Car>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 2

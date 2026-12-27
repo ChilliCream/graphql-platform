@@ -2,6 +2,7 @@ using HotChocolate.Execution;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
+using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Types;
 
@@ -206,6 +207,51 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
         }
         type Bread implements Product {
           id: ID!
+        }
+        """;
+
+    private const string ItemCatalogSchema =
+        """
+        # name: b
+        type Query {
+          itemById(id: ID!): Item @lookup @internal
+        }
+        interface Item {
+          id: ID!
+          stock: String
+        }
+        type Car implements Item @key(fields: "id") {
+          id: ID!
+          stock: String
+        }
+        type Bike implements Item @key(fields: "id") {
+          id: ID!
+          stock: String
+        }
+        """;
+
+    private const string ItemTitleSchema =
+        """
+        # name: c
+        type Query {
+          items: [Item!]!
+          itemById(id: ID!): Item @lookup @internal
+        }
+        type Item @interfaceObject @key(fields: "id") {
+          id: ID!
+          title: String!
+        }
+        """;
+
+    private const string ItemRatingSchema =
+        """
+        # name: d
+        type Query {
+          itemById(id: ID!): Item @lookup @internal
+        }
+        type Item @interfaceObject @key(fields: "id") {
+          id: ID!
+          rating: String
         }
         """;
 
@@ -576,6 +622,59 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
               }
             }
             """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_FinishPlanning_When_FragmentSelectsFieldsOfTwoInterfaceObjects()
+    {
+        // arrange
+        var schema = ComposeSchema(ItemCatalogSchema, ItemTitleSchema, ItemRatingSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              items {
+                id
+                ... on Car {
+                  rating
+                  title
+                }
+              }
+            }
+            """,
+            new OperationPlannerOptions { MaxExpandedNodes = 2_000 });
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_PlanThroughCatalog_When_FragmentAlsoSelectsCatalogField()
+    {
+        // arrange
+        var schema = ComposeSchema(ItemCatalogSchema, ItemTitleSchema, ItemRatingSchema);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query {
+              items {
+                id
+                ... on Car {
+                  title
+                  rating
+                  stock
+                }
+              }
+            }
+            """,
+            new OperationPlannerOptions { MaxExpandedNodes = 2_000 });
 
         // assert
         MatchSnapshot(plan);
