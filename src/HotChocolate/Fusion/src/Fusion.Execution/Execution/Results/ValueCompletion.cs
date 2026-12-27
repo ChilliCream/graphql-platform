@@ -445,7 +445,7 @@ internal sealed class ValueCompletion
 
             if (parentResult.ValueKind is JsonValueKind.Undefined)
             {
-                ForwardError(error, parentPath);
+                ForwardError(error, GetErrorPath(parentResult, parentPath));
                 parentResult.SetNullValue();
                 _store.RemovePocketedErrorsInSubtree(parentPath);
                 continue;
@@ -1000,7 +1000,7 @@ internal sealed class ValueCompletion
         IError error,
         Path path)
     {
-        ForwardError(error, path);
+        ForwardError(error, GetErrorPath(fieldResult, path));
 
         switch (_errorHandlingMode)
         {
@@ -1121,12 +1121,11 @@ internal sealed class ValueCompletion
             IError error;
             if (errorTrie?.FindFieldError() is { } errorFromPath)
             {
-                var path = target.CompactPath.ToPath(target.Operation);
-                error = errorFromPath.WithPath(path);
+                error = errorFromPath.WithPath(GetErrorPath(target));
             }
             else
             {
-                var path = target.CompactPath.ToPath(target.Operation);
+                var path = GetErrorPath(target);
                 error = ErrorBuilder.New()
                     .SetMessage(FusionExecutionResources.ErrorHelper_NonNullViolation)
                     .SetCode(ErrorCodes.Execution.NonNullViolation)
@@ -1160,7 +1159,7 @@ internal sealed class ValueCompletion
         // or with a path below it.
         if (errorTrie?.FindFieldError() is { } nullErrorFromPath)
         {
-            ForwardError(nullErrorFromPath, target.Path);
+            ForwardError(nullErrorFromPath, GetErrorPath(target));
         }
         else
         {
@@ -1172,7 +1171,7 @@ internal sealed class ValueCompletion
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void AddFieldError(IError fieldError, CompositeResultElement target)
-        => ForwardError(fieldError, target.Path);
+        => ForwardError(fieldError, GetErrorPath(target));
 
     /// <summary>
     /// Completes the elements of a nested list. The element shape of nested list
@@ -1281,7 +1280,7 @@ internal sealed class ValueCompletion
                     if (errorTrieForIndex?.FindFirstError() is null)
                     {
                         var item = targetEnumerator.Current;
-                        var error = ErrorHelper.NonNullViolation(item.CompactPath.ToPath(item.Operation));
+                        var error = ErrorHelper.NonNullViolation(GetErrorPath(item));
                         _store.AddError(_errorHandler.Handle(error));
                     }
 
@@ -1358,7 +1357,7 @@ internal sealed class ValueCompletion
                 goto TryCompleteList_MoveNext;
             }
 
-TryCompleteList_MoveNext:
+        TryCompleteList_MoveNext:
             i++;
         }
 
@@ -1393,7 +1392,7 @@ TryCompleteList_MoveNext:
         // null handling apply instead of silently misaligning elements.
         var error = ErrorBuilder.New()
             .SetMessage("Cannot merge shared list results with different lengths.")
-            .SetPath(target.CompactPath.ToPath(target.Operation))
+            .SetPath(GetErrorPath(target))
             .Build();
         error = _errorHandler.Handle(error);
         _store.AddError(error);
@@ -1415,7 +1414,7 @@ TryCompleteList_MoveNext:
 
         if (errorTrieForIndex?.Error is { } error)
         {
-            ForwardError(error, target.CompactPath.ToPath(target.Operation, index));
+            ForwardError(error, GetErrorPath(target, index));
         }
 
         return errorTrieForIndex;
@@ -1428,11 +1427,21 @@ TryCompleteList_MoveNext:
         int index,
         IType elementType,
         Selection selection)
-        => ForwardErrors(
+    {
+        // Below a generated alias no segment maps to a client selection, so every error
+        // stays at the object that the alias belongs to.
+        if (TryGetGeneratedAliasOwner(target, out var owner))
+        {
+            ForwardErrors(errorTrieForIndex, owner.Path, type: null, selection);
+            return;
+        }
+
+        ForwardErrors(
             errorTrieForIndex,
             target.CompactPath.ToPath(target.Operation, index),
             elementType,
             selection);
+    }
 
     /// <summary>
     /// Forwards every error below a null value at <paramref name="path"/>. Each error keeps
@@ -1486,6 +1495,49 @@ TryCompleteList_MoveNext:
                 stack.Push(new ErrorTrieFrame(childErrorTrie, childPath, childType, childSelection));
             }
         }
+    }
+
+    /// <summary>
+    /// Gets the path that an error at <paramref name="element"/> is reported at. An error at or below
+    /// an internal field with a generated alias is reported at the object that field belongs to.
+    /// </summary>
+    private static Path GetErrorPath(CompositeResultElement element)
+        => TryGetGeneratedAliasOwner(element, out var owner) ? owner.Path : element.Path;
+
+    private static Path GetErrorPath(CompositeResultElement element, Path path)
+        => TryGetGeneratedAliasOwner(element, out var owner) ? owner.Path : path;
+
+    private static Path GetErrorPath(CompositeResultElement element, int index)
+        => TryGetGeneratedAliasOwner(element, out var owner)
+            ? owner.Path
+            : element.CompactPath.ToPath(element.Operation, index);
+
+    /// <summary>
+    /// Finds the object that the outermost internal field with a generated alias at or above
+    /// <paramref name="element"/> belongs to. A generated alias is an internal selection whose
+    /// response name differs from its field name.
+    /// </summary>
+    private static bool TryGetGeneratedAliasOwner(
+        CompositeResultElement element,
+        out CompositeResultElement owner)
+    {
+        owner = default;
+        var found = false;
+        var current = element;
+
+        while (!current.IsRoot)
+        {
+            if (current.Selection is { IsInternal: true } selection
+                && !string.Equals(selection.ResponseName, selection.Field.Name, StringComparison.Ordinal))
+            {
+                owner = current.Parent;
+                found = true;
+            }
+
+            current = current.Parent;
+        }
+
+        return found;
     }
 
     private void ForwardError(IError? error, Path path)

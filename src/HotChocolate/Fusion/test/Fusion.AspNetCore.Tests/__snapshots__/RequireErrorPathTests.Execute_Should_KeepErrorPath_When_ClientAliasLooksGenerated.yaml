@@ -1,0 +1,194 @@
+title: Execute_Should_KeepErrorPath_When_ClientAliasLooksGenerated
+request:
+  document: |
+    {
+      orders {
+        nr
+        item {
+          sku
+          fusion__requirement_weight_0: weight
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 1,
+            "item": {
+              "sku": "s1",
+              "fusion__requirement_weight_0": 2
+            }
+          },
+          {
+            "nr": 2,
+            "item": {
+              "sku": "s2",
+              "fusion__requirement_weight_0": null
+            }
+          },
+          {
+            "nr": 3,
+            "item": {
+              "sku": "s3",
+              "fusion__requirement_weight_0": 2
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "weight of s2 failed",
+          "path": [
+            "orders",
+            1,
+            "item",
+            "fusion__requirement_weight_0"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Item @key(fields: "sku") {
+        weight(unit: String): Int
+        part(unit: String): Part
+        scores(unit: String): [Int]
+        sku: String!
+      }
+
+      type Order {
+        nr: Int!
+        item: Item
+        items: [Item!]!
+      }
+
+      type Part {
+        size: Int
+        strictSize: Int!
+        sku: String!
+        unit: String
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_3d134d3b_1 {
+              orders {
+                nr
+                item {
+                  sku
+                  fusion__requirement_weight_0: weight
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "weight of s2 failed",
+                    "path": [
+                      "orders",
+                      1,
+                      "item",
+                      "fusion__requirement_weight_0"
+                    ]
+                  }
+                ],
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 1,
+                      "item": {
+                        "sku": "s1",
+                        "fusion__requirement_weight_0": 2
+                      }
+                    },
+                    {
+                      "nr": 2,
+                      "item": {
+                        "sku": "s2",
+                        "fusion__requirement_weight_0": null
+                      }
+                    },
+                    {
+                      "nr": 3,
+                      "item": {
+                        "sku": "s3",
+                        "fusion__requirement_weight_0": 2
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        cost(weight: Int @require(field: "weight")): String
+        partCost(size: Int @require(field: "part.size")): String
+        strictPartCost(size: Int @require(field: "part.strictSize")): String
+        scoreCost(scores: [Int] @require(field: "scores")): String
+        sku: String!
+      }
+operationPlan:
+  id: 467203024996dee9640a74a4b91e9c799b8633b6b6aae18e457a61e3292a4009
+  operation:
+    - document: |
+        {
+          orders {
+            nr
+            item {
+              sku
+              fusion__requirement_weight_0: weight
+            }
+          }
+        }
+      kind: Query
+      id: e21513029200d4fc604c779a8093a86f
+      hash: 3d134d3bc4692da6aa4ea00ed1a2a767
+      shortHash: 3d134d3b
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_3d134d3b_1
+        kind: Query
+        document: |
+          query Op_3d134d3b_1 {
+            orders {
+              nr
+              item {
+                sku
+                fusion__requirement_weight_0: weight
+              }
+            }
+          }
+        hash: 20d018cb7a7591cb5a0b09cc524fd1fc103a12d20eb663486f55d79f6906cb1b
+        shortHash: 20d018cb
+        xxHash: 16137427537279747206
+      resultSelectionSet: >-
+        { orders }
