@@ -89,10 +89,12 @@ internal sealed class OperationDefinitionBuilder
             // The concrete target condition remains on the plan target path. It must not be sent
             // to an @interfaceObject stand-in, which neither defines the concrete type nor owns its
             // identity. The preceding concrete-aware lookup has already established that identity.
+            // An empty selection set, whose fields are written in later, gets the condition too.
             if (!isInterfaceObjectLookup
                 && _typeToLookup != _lookup.FieldType
-                && !selectionSet.Selections.All(s => s is InlineFragmentNode inlineFragment
-                    && inlineFragment.TypeCondition?.Name.Value == _typeToLookup.Name))
+                && (selectionSet.Selections.Count == 0
+                    || !selectionSet.Selections.All(s => s is InlineFragmentNode inlineFragment
+                        && inlineFragment.TypeCondition?.Name.Value == _typeToLookup.Name)))
             {
                 var typeRefinement =
                     new InlineFragmentNode(
