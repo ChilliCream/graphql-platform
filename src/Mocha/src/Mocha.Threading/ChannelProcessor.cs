@@ -13,8 +13,10 @@ namespace Mocha.Threading;
 /// <typeparam name="T">The type of item to process.</typeparam>
 public sealed class ChannelProcessor<T> : IAsyncDisposable
 {
+    private readonly Lock _lock = new();
     private readonly CancellationTokenSource _cts = new();
     private readonly ContinuousTask[] _workers;
+    private Task? _disposal;
 
     /// <summary>
     /// Creates a new channel processor and immediately starts the worker tasks.
@@ -47,7 +49,15 @@ public sealed class ChannelProcessor<T> : IAsyncDisposable
     /// <summary>
     /// Disposes all worker tasks.
     /// </summary>
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
+    {
+        lock (_lock)
+        {
+            return new ValueTask(_disposal ??= DisposeCoreAsync());
+        }
+    }
+
+    private async Task DisposeCoreAsync()
     {
         await _cts.CancelAsync().ConfigureAwait(false);
 

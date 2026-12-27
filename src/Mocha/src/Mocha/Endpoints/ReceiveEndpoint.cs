@@ -21,6 +21,8 @@ namespace Mocha;
 /// <param name="transport">The messaging transport that this endpoint receives messages from.</param>
 public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEndpoint, IFeatureProvider
 {
+    private readonly StopCoordinator _stopCoordinator = new();
+
     private ReceiveDelegate _pipeline = null!;
 
     private RuntimeState? _runtimeState;
@@ -308,6 +310,15 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     /// <param name="context">The messaging runtime context.</param>
     /// <param name="cancellationToken">Token to signal cancellation of the stop operation.</param>
     public async ValueTask StopAsync(IMessagingRuntimeContext context, CancellationToken cancellationToken)
+    {
+        await _stopCoordinator
+            .StopAsync(ct => StopCoreAsync(context, ct), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async ValueTask StopCoreAsync(
+        IMessagingRuntimeContext context,
+        CancellationToken cancellationToken)
     {
         if (!IsStarted)
         {
