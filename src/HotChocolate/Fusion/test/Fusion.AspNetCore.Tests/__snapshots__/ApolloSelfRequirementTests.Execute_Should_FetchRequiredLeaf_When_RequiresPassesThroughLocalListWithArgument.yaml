@@ -290,6 +290,79 @@ sourceSchemas:
             query($representations: [_Any!]!) {
               _entities(representations: $representations) {
                 ... on Post {
+                  comments(limit: 1) {
+                    id
+                  }
+                  fusion__requirement_comments_0: comments(limit: 3) {
+                    id
+                  }
+                }
+              }
+            }
+          variables: |
+            {
+              "representations": [
+                {
+                  "__typename": "Post",
+                  "id": "p1"
+                },
+                {
+                  "__typename": "Post",
+                  "id": "p2"
+                }
+              ]
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "comments": [
+                        {
+                          "id": "k1"
+                        }
+                      ],
+                      "fusion__requirement_comments_0": [
+                        {
+                          "id": "k1"
+                        },
+                        {
+                          "id": "k2"
+                        },
+                        {
+                          "id": "k3"
+                        }
+                      ]
+                    },
+                    {
+                      "comments": [
+                        {
+                          "id": "k5"
+                        }
+                      ],
+                      "fusion__requirement_comments_0": [
+                        {
+                          "id": "k5"
+                        },
+                        {
+                          "id": "k6"
+                        },
+                        {
+                          "id": "k7"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query($representations: [_Any!]!) {
+              _entities(representations: $representations) {
+                ... on Post {
                   author {
                     id
                     name
@@ -353,115 +426,8 @@ sourceSchemas:
                   ]
                 }
               }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query($representations: [_Any!]!) {
-                  _entities(representations: $representations) {
-                    ... on Post {
-                      comments(limit: 1) {
-                        id
-                      }
-                    }
-                  }
-                }
-              variables: |
-                {
-                  "representations": [
-                    {
-                      "__typename": "Post",
-                      "id": "p1"
-                    },
-                    {
-                      "__typename": "Post",
-                      "id": "p2"
-                    }
-                  ]
-                }
-            - document: |
-                query($representations: [_Any!]!) {
-                  _entities(representations: $representations) {
-                    ... on Post {
-                      fusion__requirement_comments_0: comments(limit: 3) {
-                        id
-                      }
-                    }
-                  }
-                }
-              variables: |
-                {
-                  "representations": [
-                    {
-                      "__typename": "Post",
-                      "id": "p1"
-                    },
-                    {
-                      "__typename": "Post",
-                      "id": "p2"
-                    }
-                  ]
-                }
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "_entities": [
-                    {
-                      "comments": [
-                        {
-                          "id": "k1"
-                        }
-                      ]
-                    },
-                    {
-                      "comments": [
-                        {
-                          "id": "k5"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "_entities": [
-                    {
-                      "fusion__requirement_comments_0": [
-                        {
-                          "id": "k1"
-                        },
-                        {
-                          "id": "k2"
-                        },
-                        {
-                          "id": "k3"
-                        }
-                      ]
-                    },
-                    {
-                      "fusion__requirement_comments_0": [
-                        {
-                          "id": "k5"
-                        },
-                        {
-                          "id": "k6"
-                        },
-                        {
-                          "id": "k7"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              }
 operationPlan:
-  id: 168e2d647f16a74fabe21c2147a10142d276c8caaf4ee295112af77fb8c5d860
+  id: efba1fb30e69873bb3e36d41d9f6d132705fec2e72200563086959aaa7c07005
   operation:
     - document: |
         {
@@ -486,7 +452,7 @@ operationPlan:
       hash: a2e444c380fa38720e44d6123bd8554c
       shortHash: a2e444c3
   searchSpace: 2
-  expandedNodes: 9
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation
@@ -505,6 +471,41 @@ operationPlan:
         xxHash: 6801940408532161352
       resultSelectionSet: >-
         { feed }
+    - id: 2
+      type: ApolloOperation
+      schema: d
+      operation:
+        name: Op_a2e444c3_2
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Post {
+                comments(limit: 1) {
+                  id
+                }
+                fusion__requirement_comments_0: comments(limit: 3) {
+                  id
+                }
+              }
+            }
+          }
+        hash: 948b17616a724fc2f08ed1d6b131efa1a45f4b5234b717bb45332009a68a9e95
+        shortHash: 948b1761
+        xxHash: 2830156965563295507
+      entityType: Post
+      resultSelectionSet: >-
+        { comments fusion__requirement_comments_0 }
+      source: $._entities
+      target: $.feed
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.feed
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
     - id: 3
       type: ApolloOperation
       schema: d
@@ -546,6 +547,7 @@ operationPlan:
             id
       dependencies:
         - id: 1
+        - id: 2
         - id: 4
     - id: 4
       type: ApolloOperation
@@ -576,70 +578,4 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 6
-    - id: 2
-      type: ApolloOperationBatch
-      schema: d
-      operation:
-        name: Op_a2e444c3_2
-        kind: Query
-        document: |
-          query($representations: [_Any!]!) {
-            _entities(representations: $representations) {
-              ... on Post {
-                comments(limit: 1) {
-                  id
-                }
-              }
-            }
-          }
-        hash: 3c67c7305aa658e16ce565326e34b43bddbf6224f6e5edf0baa013b4a523531d
-        shortHash: 3c67c730
-        xxHash: 12779209334505648625
-      entityType: Post
-      resultSelectionSet: >-
-        { comments }
-      source: $._entities
-      target: $.feed
-      batchingGroupId: 6
-      requirements:
-        - name: __fusion_1_id
-          type: ID!
-          path: $.feed
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
-    - id: 5
-      type: ApolloOperationBatch
-      schema: d
-      operation:
-        name: Op_a2e444c3_5
-        kind: Query
-        document: |
-          query($representations: [_Any!]!) {
-            _entities(representations: $representations) {
-              ... on Post {
-                fusion__requirement_comments_0: comments(limit: 3) {
-                  id
-                }
-              }
-            }
-          }
-        hash: 1d6d99677a67b0c9d0c66c1ac2e1d079a50d7f53456cf7d951cfc3f68319b8eb
-        shortHash: 1d6d9967
-        xxHash: 4602065600843210193
-      entityType: Post
-      resultSelectionSet: >-
-        { fusion__requirement_comments_0 }
-      source: $._entities
-      target: $.feed
-      batchingGroupId: 6
-      requirements:
-        - name: __fusion_5_id
-          type: ID!
-          path: $.feed
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
+        - id: 2
