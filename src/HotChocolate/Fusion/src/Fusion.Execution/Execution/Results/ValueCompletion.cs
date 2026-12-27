@@ -357,7 +357,14 @@ internal sealed class ValueCompletion
                 && !fieldResult.IsInternal
                 && !fieldResult.IsExcluded)
             {
-                ForwardError(error, errorPath.Append(responseName));
+                var fieldPath = errorPath.Append(responseName);
+                ForwardError(error, fieldPath);
+
+                // Another result can still deliver the object or list, so it is completed with the response.
+                if (fieldResult.Selection is { } selection)
+                {
+                    RememberFailedPath(selection, fieldPath, error: null);
+                }
             }
         }
 
@@ -700,12 +707,13 @@ internal sealed class ValueCompletion
     /// </summary>
     public void FinalizeFailedPaths()
     {
-        if (_failedPaths is null)
+        if (_failedPaths is not { Count: > 0 })
         {
             return;
         }
 
-        foreach (var (path, error) in _failedPaths)
+        // Completing an object or a list also nulls what is missing below it, so the innermost paths go first.
+        foreach (var (path, error) in _failedPaths.OrderByDescending(static t => t.Path.Length))
         {
             if (_store.TryGetResult(path, out var element)
                 && PropagateMissingValues(element))
@@ -1379,7 +1387,14 @@ internal sealed class ValueCompletion
             if (errorTrie?.FindFieldError() is { } error
                 && resultSelectionSet is not null)
             {
-                PocketErrors(target.Path, resultSelectionSet, error);
+                var path = target.Path;
+                PocketErrors(path, resultSelectionSet, error);
+
+                // Another result can still deliver the list, so it is completed with the response.
+                if (selection.UnwrappedKind is TypeKind.List)
+                {
+                    RememberFailedPath(selection, path, error);
+                }
             }
 
             // For shared parent types we keep the target untouched so that
