@@ -63,56 +63,55 @@ internal sealed class CreateApiCommand : Command
 
         var kind = GetApiKind(parseResult);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Creating API '{name.EscapeMarkup()}'",
-            "Failed to create the API."))
+            "Failed to create the API.");
+
+        var payload = await client.CreateApiAsync(workspaceId, path, name, kind, ct);
+
+        if (payload.Errors?.Count > 0)
         {
-            var payload = await client.CreateApiAsync(workspaceId, path, name, kind, ct);
+            await activity.FailAllAsync();
 
-            if (payload.Errors?.Count > 0)
+            foreach (var mutationError in payload.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var mutationError in payload.Errors)
+                var errorMessage = mutationError switch
                 {
-                    var errorMessage = mutationError switch
-                    {
-                        IError mutationErrorDetail => "Unexpected mutation error: " + mutationErrorDetail.Message,
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IError mutationErrorDetail => "Unexpected mutation error: " + mutationErrorDetail.Message,
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                    return ExitCodes.Error;
-                }
-            }
-
-            var changeResult = payload.Changes?.SingleOrDefault();
-            if (changeResult is null)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            if (changeResult.Error is IError error)
-            {
-                await activity.FailAllAsync();
-                console.Error.WriteErrorLine(error.Message);
+                console.Error.WriteErrorLine(errorMessage);
                 return ExitCodes.Error;
             }
-
-            if (changeResult.Result is not ICreateApiCommandMutation_Api result)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Created API '{name.EscapeMarkup()}'.");
-
-            if (result is IApiDetailPrompt_Api detail)
-            {
-                resultHolder.SetResult(new ObjectResult(ApiDetailPrompt.From(detail).ToObject()));
-            }
-
-            return ExitCodes.Success;
         }
+
+        var changeResult = payload.Changes?.SingleOrDefault();
+        if (changeResult is null)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        if (changeResult.Error is IError error)
+        {
+            await activity.FailAllAsync();
+            console.Error.WriteErrorLine(error.Message);
+            return ExitCodes.Error;
+        }
+
+        if (changeResult.Result is not ICreateApiCommandMutation_Api result)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Created API '{name.EscapeMarkup()}'.");
+
+        if (result is IApiDetailPrompt_Api detail)
+        {
+            resultHolder.SetResult(new ObjectResult(ApiDetailPrompt.From(detail).ToObject()));
+        }
+
+        return ExitCodes.Success;
     }
 
     private static ApiKind? GetApiKind(ParseResult parseResult)
