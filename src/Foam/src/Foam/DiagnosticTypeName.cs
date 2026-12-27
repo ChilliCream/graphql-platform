@@ -4,7 +4,7 @@ namespace Foam;
 
 internal static class DiagnosticTypeName
 {
-    private static void Append(StringBuilder name, Type type)
+    private static void Append(StringBuilder name, Type type, Func<Type, bool> qualify)
     {
         if (GetKeyword(type) is { } keyword)
         {
@@ -18,7 +18,7 @@ internal static class DiagnosticTypeName
                 element = element.GetElementType()!;
             }
 
-            Append(name, element);
+            Append(name, element, qualify);
             while (type.IsArray)
             {
                 name.Append('[').Append(',', type.GetArrayRank() - 1).Append(']');
@@ -27,7 +27,7 @@ internal static class DiagnosticTypeName
         }
         else if (Nullable.GetUnderlyingType(type) is { } underlying)
         {
-            Append(name, underlying);
+            Append(name, underlying, qualify);
             name.Append('?');
         }
         else if (type.IsGenericParameter)
@@ -36,29 +36,35 @@ internal static class DiagnosticTypeName
         }
         else if (type.IsPointer)
         {
-            Append(name, type.GetElementType()!);
+            Append(name, type.GetElementType()!, qualify);
             name.Append('*');
         }
         else if (type.IsByRef)
         {
             name.Append("ref ");
-            Append(name, type.GetElementType()!);
+            Append(name, type.GetElementType()!, qualify);
         }
         else
         {
-            AppendNamedType(name, type, type.GetGenericArguments());
+            AppendNamedType(name, type, type.GetGenericArguments(), qualify, qualifyContainingType: false);
         }
     }
 
-    private static int AppendNamedType(StringBuilder name, Type type, Type[] arguments)
+    private static int AppendNamedType(
+        StringBuilder name,
+        Type type,
+        Type[] arguments,
+        Func<Type, bool> qualify,
+        bool qualifyContainingType)
     {
+        var qualified = qualify(type) || qualifyContainingType;
         var firstArgument = 0;
         if (type.DeclaringType is { } declaringType)
         {
-            firstArgument = AppendNamedType(name, declaringType, arguments);
+            firstArgument = AppendNamedType(name, declaringType, arguments, qualify, qualified);
             name.Append('.');
         }
-        else if (type.Namespace is { Length: > 0 } typeNamespace)
+        else if (qualified && type.Namespace is { Length: > 0 } typeNamespace)
         {
             name.Append(typeNamespace).Append('.');
         }
@@ -79,7 +85,7 @@ internal static class DiagnosticTypeName
             {
                 name.Append(", ");
             }
-            Append(name, arguments[i]);
+            Append(name, arguments[i], qualify);
         }
         name.Append('>');
         return argumentCount;
@@ -134,10 +140,80 @@ internal static class DiagnosticTypeName
         return (arity < 0 ? name : name[..arity]).ToString();
     }
 
-    public static string Format(Type type)
+    public static string Format(Type type) => Format(type, static _ => true);
+
+    public static string Format(Type type, Func<Type, bool> qualify)
     {
         var name = new StringBuilder();
-        Append(name, type);
+        Append(name, type, qualify);
         return name.ToString();
     }
+
+    public static string Shorten(string typeName, Func<string, string, bool> qualify)
+    {
+        // Some contracts carry C# names as strings, including qualified names within type arguments.
+        var name = new StringBuilder(typeName.Length);
+        var index = 0;
+        var qualifiedStart = 0;
+        while (index < typeName.Length)
+        {
+            var start = index;
+            while (index < typeName.Length && (char.IsLetterOrDigit(typeName[index]) || typeName[index] is '_' or '@'))
+            {
+                index++;
+            }
+
+            if (index == start)
+            {
+                name.Append(typeName[index++]);
+            }
+            else if (index < typeName.Length && typeName[index] == '.')
+            {
+                index++;
+                continue;
+            }
+            else if (typeName.AsSpan(index).StartsWith("::", StringComparison.Ordinal))
+            {
+                index += 2;
+            }
+            else if (GetMetadataKeyword(typeName.AsSpan(qualifiedStart, index - qualifiedStart)) is { } keyword)
+            {
+                name.Append(keyword);
+            }
+            else
+            {
+                var shortName = typeName[start..index];
+                var fullName = typeName[qualifiedStart..index];
+                name.Append(qualify(shortName, fullName) ? fullName : shortName);
+            }
+
+            qualifiedStart = index;
+        }
+
+        return name.ToString();
+    }
+
+    private static string? GetMetadataKeyword(ReadOnlySpan<char> qualifiedName)
+        => qualifiedName switch
+        {
+            "System.Boolean" => "bool",
+            "System.Byte" => "byte",
+            "System.SByte" => "sbyte",
+            "System.Int16" => "short",
+            "System.UInt16" => "ushort",
+            "System.Int32" => "int",
+            "System.UInt32" => "uint",
+            "System.Int64" => "long",
+            "System.UInt64" => "ulong",
+            "System.IntPtr" => "nint",
+            "System.UIntPtr" => "nuint",
+            "System.Single" => "float",
+            "System.Double" => "double",
+            "System.Decimal" => "decimal",
+            "System.Char" => "char",
+            "System.String" => "string",
+            "System.Object" => "object",
+            "System.Void" => "void",
+            _ => null
+        };
 }

@@ -28,6 +28,18 @@ A generated step's static `Plan` property exposes the immutable tree that runs t
 | `ConditionalNode`     | Run `IfTrue` or `IfFalse` according to `Test`.                                                                                                                                                                                                |
 | `SwitchNode`          | Choose a matching case for `Value`, or `DefaultBody` if none matches.                                                                                                                                                                         |
 
+## Explain an operation
+
+`Explain()` in the `Foam` namespace describes a plan without running a step or resolving a service. Call `RenameProject.Plan.Explain()` to see the inputs, result, declared errors, calls, and branches. The report shows what each call requires or establishes and lists the services it declares. In a generated composition, Foam checks each `requires` line at build time.
+
+The report describes possible paths, not a particular run. `on failure`, `at the end, always`, and `on cancellation` apply to the steps above them in the same block. A `group:` line starts a separate block. In a `using` block, cleanup runs only after the resource has been acquired. With `Provide`, `on cancellation` refers to cancellation of the scoped token, not the enclosing token.
+
+A line such as `if (uses project)` names a value the condition reads, not the condition itself. A `fail` line does not name its error type. A `bool` check that proves a condition has no `establishes` line. A handwritten `int` switch with cases numbered consecutively from zero in order and a computed success default with no declared reads is printed without its default branch.
+
+The header describes the step as written, including the declared errors that can reach the caller. After a rewrite, use the lines below the header to see the rewritten plan. Reading the plan of a called step can run its static constructor.
+
+The text is for people and can change in any version. For the raw node tree, use `plan.ToText()` from `Foam.Testing`.
+
 ## Inspect with a visitor
 
 Derive from `PlanVisitor` and override a protected `VisitXxx` method. Read the node's data, then return the base method's result to continue traversing. The default visitor descends into linked plans and stops at a node already active on the current path. Visiting a tree inspects its structure, not which branches will run for a particular request.
