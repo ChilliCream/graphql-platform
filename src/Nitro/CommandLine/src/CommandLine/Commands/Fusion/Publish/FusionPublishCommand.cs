@@ -321,19 +321,18 @@ internal sealed class FusionPublishCommand : Command
                         requestDeploymentSlotActivity.Success("Deployment slot ready.");
                     }
 
-                    await using (var claimDeploymentSlotActivity = activity.StartChildActivity(
-                                     "Claiming deployment slot",
-                                     "Failed to claim the deployment slot."))
-                    {
-                        await FusionPublishHelpers.ClaimDeploymentSlotAsync(
-                            requestId,
-                            claimDeploymentSlotActivity,
-                            console,
-                            client,
-                            cancellationToken);
+                    await using var claimDeploymentSlotActivity = activity.StartChildActivity(
+                        "Claiming deployment slot",
+                        "Failed to claim the deployment slot.");
 
-                        claimDeploymentSlotActivity.Success("Claimed deployment slot.");
-                    }
+                    await FusionPublishHelpers.ClaimDeploymentSlotAsync(
+                        requestId,
+                        claimDeploymentSlotActivity,
+                        console,
+                        client,
+                        cancellationToken);
+
+                    claimDeploymentSlotActivity.Success("Claimed deployment slot.");
                 }
 
                 await using var archiveStream = await prepareArchive();

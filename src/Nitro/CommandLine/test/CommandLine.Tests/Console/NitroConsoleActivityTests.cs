@@ -196,12 +196,10 @@ public sealed class NitroConsoleActivityTests
         // act
         await using (var activity = console.StartActivity("Root", "Root failed"))
         {
-            await using (var child = activity.StartChildActivity("Child", "Child failed"))
-            {
-                // child is not completed — DisposeAsync will call FailAllAsync
-            }
+            await using var child = activity.StartChildActivity("Child", "Child failed");
 
-            // root is already failed via FailAllAsync, so this is a no-op
+            // child is not completed: disposing it fails child and root,
+            // so disposing root is a no-op
         }
 
         // assert
@@ -554,10 +552,8 @@ public sealed class NitroConsoleActivityTests
         // act
         await using (var activity = console.StartActivity("Root", "Root failed"))
         {
-            await using (var child = activity.StartChildActivity("Child", "Child failed"))
-            {
-                await child.FailAllAsync(new Text("Error detail line 1\nError detail line 2"));
-            }
+            await using var child = activity.StartChildActivity("Child", "Child failed");
+            await child.FailAllAsync(new Text("Error detail line 1\nError detail line 2"));
         }
 
         // assert
@@ -642,17 +638,11 @@ public sealed class NitroConsoleActivityTests
         // act
         await using (var activity = console.StartActivity("Root", "Root failed"))
         {
-            await using (var child = activity.StartChildActivity("Child", "Child failed"))
-            {
-                await using (var grandchild = child.StartChildActivity("Grandchild", "Grandchild failed"))
-                {
-                    // grandchild not completed — DisposeAsync cascades up
-                }
+            await using var child = activity.StartChildActivity("Child", "Child failed");
+            await using var grandchild = child.StartChildActivity("Grandchild", "Grandchild failed");
 
-                // child already failed via FailAllAsync
-            }
-
-            // root already failed via FailAllAsync
+            // grandchild is not completed: disposing it fails grandchild, child, and root,
+            // so disposing child and root is a no-op
         }
 
         // assert
@@ -705,10 +695,8 @@ public sealed class NitroConsoleActivityTests
                 first.Fail("First error");
             }
 
-            await using (var second = activity.StartChildActivity("Second", "Second failed"))
-            {
-                await second.FailAllAsync();
-            }
+            await using var second = activity.StartChildActivity("Second", "Second failed");
+            await second.FailAllAsync();
         }
 
         // assert — every sibling stays visible; none is dropped by the renderer

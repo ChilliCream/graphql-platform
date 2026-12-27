@@ -60,8 +60,8 @@ internal static class WolverineFactory
         builder.UseWolverine(opts =>
         {
             opts.Discovery.DisableConventionalDiscovery();
-            opts.Discovery.IncludeType(typeof(WolverineCommandHandler));
-            opts.Discovery.IncludeType(typeof(WolverineNotificationHandler));
+            opts.Discovery.IncludeType<WolverineCommandHandler>();
+            opts.Discovery.IncludeType<WolverineNotificationHandler>();
         });
         var host = builder.Build();
         host.StartAsync().GetAwaiter().GetResult();
