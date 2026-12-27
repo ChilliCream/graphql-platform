@@ -511,7 +511,12 @@ public abstract class FusionTestBase : IAsyncDisposable
         FusionSchemaDefinition schema,
         [StringSyntax("graphql")] string operationText,
         IPolicyResolver policyResolver)
-        => PlanOperation(schema, operationText, OperationPlannerOptions.Default, policyResolver);
+        => PlanOperation(
+            schema,
+            operationText,
+            OperationPlannerOptions.Default,
+            policyResolver,
+            CancellationToken.None);
 
     protected static OperationPlan PlanOperation(
         FusionSchemaDefinition schema,
@@ -521,13 +526,26 @@ public abstract class FusionTestBase : IAsyncDisposable
             schema,
             operationText,
             options ?? OperationPlannerOptions.Default,
-            TestPolicyResolver.Create());
+            TestPolicyResolver.Create(),
+            CancellationToken.None);
+
+    protected static OperationPlan PlanOperation(
+        FusionSchemaDefinition schema,
+        [StringSyntax("graphql")] string operationText,
+        CancellationToken cancellationToken)
+        => PlanOperation(
+            schema,
+            operationText,
+            OperationPlannerOptions.Default,
+            TestPolicyResolver.Create(),
+            cancellationToken);
 
     private static OperationPlan PlanOperation(
         FusionSchemaDefinition schema,
         string operationText,
         OperationPlannerOptions options,
-        IPolicyResolver policyResolver)
+        IPolicyResolver policyResolver,
+        CancellationToken cancellationToken)
     {
         var pool = new DefaultObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>(
             new DefaultPooledObjectPolicy<OrderedDictionary<string, List<FieldSelectionNode>>>());
@@ -541,7 +559,7 @@ public abstract class FusionTestBase : IAsyncDisposable
         var compiler = new OperationCompiler(schema, pool);
         var planner = new OperationPlanner(schema, compiler, options, policyResolver);
         const string id = "123456789101112";
-        return planner.CreatePlan(id, id, id, operation);
+        return planner.CreatePlan(id, id, id, operation, cancellationToken);
     }
 
     protected static void MatchInline(
