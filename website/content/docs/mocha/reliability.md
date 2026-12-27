@@ -114,6 +114,52 @@ public class OrderPlacedHandler : IEventHandler<OrderPlacedEvent>
 
 Publish an `OrderPlacedEvent` and check your RabbitMQ management console. The message appears in the error queue with fault headers attached.
 
+# Undo the changes of a rejected request
+
+Use `AddFailureCheck<TResponse>` on the message bus to undo a request handler's changes when it returns a failure instead of throwing. This example treats an `OrderResult` with `Success` set to `false` as a rejection:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Mocha;
+using Mocha.EntityFrameworkCore;
+using Mocha.Inbox;
+using Mocha.Outbox;
+
+var services = new ServiceCollection();
+services.AddMessageBus()
+    .AddFailureCheck<OrderResult>(static result => !result.Success)
+    .AddEntityFramework<AppDbContext>(p =>
+    {
+        p.UsePostgresOutbox();
+        p.UseTransaction();
+        p.UsePostgresInbox();
+    });
+
+public sealed record OrderResult(bool Success);
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.AddPostgresOutbox();
+        modelBuilder.AddPostgresInbox();
+    }
+}
+```
+
+Mocha creates a savepoint just before the handler runs. On rejection, it rolls back to that savepoint, undoing the handler's database changes and outbox messages. It also clears the change tracker on the `DbContext`.
+
+Mocha keeps the inbox record, sends the typed reply, and acknowledges the request. The requester gets the `OrderResult`, not a `RemoteErrorException`. While the inbox holds that record, it skips duplicate deliveries with the same `MessageId` for that handler. Mocha sends no second reply.
+
+You can register several checks. If any check returns `true`, Mocha rolls back to the savepoint. Otherwise it commits the handler's changes, even if no check matches the response type. A returned failure does not trigger a retry. Exceptions still follow the configured exception policy.
+
+- Call `UseTransaction()` on the `DbContext` the handler writes to. Without a transaction, the check has no effect. With a transaction and failure checks enabled, a provider without savepoint support causes the request to fail before the handler runs.
+- Without an outbox, Mocha cannot take back messages the handler has already published.
+- Checks apply only to request handlers that return a response, not to events, batches, `IConsumer<T>`, sagas, or requests without a response.
+
+The message bus and the [mediator](./mediator/pipeline-and-middleware.md#roll-back-when-a-handler-returns-a-failure) do not share failure checks. Register them separately on each builder.
+
 # Route unhandled messages to the dead-letter endpoint
 
 The dead-letter middleware is the pipeline's safety net. It runs early in the pipeline (before the fault middleware) and catches any message that reaches the end of the pipeline without being consumed. This covers scenarios the fault middleware does not: messages with no matching consumer, messages that fail during routing, or messages that fall through all middleware without being handled.
