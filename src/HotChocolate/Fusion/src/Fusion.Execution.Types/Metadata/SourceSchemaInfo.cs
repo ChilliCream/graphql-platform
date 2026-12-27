@@ -23,9 +23,9 @@ public sealed record SourceSchemaInfo(
     public string? Origin { get; init; }
 
     /// <summary>
-    /// The coordinate of the connector in the authored schema, in the form
-    /// <c>Type.field#index</c>, where the index is the position among the connectors of the field.
-    /// <c>null</c> if the source schema is not generated from a connector.
+    /// The coordinate of the connector, in the form <c>Type.field#index</c>, where the index is the
+    /// position among the connectors of the field. For a connector on a type, the field is the
+    /// lookup field that composition generates. <c>null</c> if the source is not a connector.
     /// </summary>
     public string? Coordinate { get; init; }
 
