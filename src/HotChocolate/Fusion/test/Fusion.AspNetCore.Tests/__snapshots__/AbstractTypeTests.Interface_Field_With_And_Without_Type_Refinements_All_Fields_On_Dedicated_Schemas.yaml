@@ -66,6 +66,12 @@ sourceSchemas:
             query Op_13354b96_1 {
               abstractTypes {
                 __typename
+                ... on Discussion {
+                  __typename
+                }
+                ... on Author {
+                  __typename
+                }
                 id
               }
             }
@@ -212,7 +218,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: f6e3b6432904a7bf4ee29d8c226456a7c49de64d2b1634a6e4d1220c0d857a65
+  id: b523c6c47b4ed98212b63694b6ecf42b8a66a168cf0ff7bb0eaad837e845d37b
   operation:
     - document: |
         {
@@ -245,14 +251,20 @@ operationPlan:
           query Op_13354b96_1 {
             abstractTypes {
               __typename
+              ... on Discussion {
+                __typename
+              }
+              ... on Author {
+                __typename
+              }
               id
             }
           }
-        hash: 8c337b2dedc62c3c12053cfbfea21b28431f1a4b5c8b803e7654ecf80951fac2
-        shortHash: 8c337b2d
-        xxHash: 14451985167330191540
+        hash: 3ebfd47d23c7ab115d9b00a66d31e9e76470b5baf7cd2df3be6a07fb4bb5a4c0
+        shortHash: 3ebfd47d
+        xxHash: 10257802711463840331
       resultSelectionSet: >-
-        { abstractTypes { __typename __typename id } }
+        { abstractTypes { __typename id ... on Discussion { __typename } ... on Author { __typename } } }
     - id: 2
       type: Operation
       schema: B
