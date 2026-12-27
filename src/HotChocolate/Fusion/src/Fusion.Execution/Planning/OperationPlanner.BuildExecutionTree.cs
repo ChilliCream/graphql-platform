@@ -574,7 +574,8 @@ public sealed partial class OperationPlanner
         {
             forwardVariableContext.Reset();
 
-            foreach (var (key, requirement) in step.Requirements.OrderBy(t => t.Key))
+            foreach (var (key, requirement) in step.Requirements
+                .OrderBy(t => t.Key, StringComparer.Ordinal))
             {
                 forwardVariableContext.Requirements[key] =
                     new VariableDefinitionNode(
@@ -873,7 +874,10 @@ public sealed partial class OperationPlanner
     {
         var requirements = operationStep.Requirements.IsEmpty
             ? []
-            : operationStep.Requirements.OrderBy(t => t.Key).Select(t => t.Value).ToArray();
+            : operationStep.Requirements
+                .OrderBy(t => t.Key, StringComparer.Ordinal)
+                .Select(t => t.Value)
+                .ToArray();
 
         var forwardedVariables = Array.Empty<string>();
 
