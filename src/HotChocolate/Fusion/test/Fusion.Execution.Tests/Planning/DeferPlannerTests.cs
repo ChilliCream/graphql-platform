@@ -3320,6 +3320,60 @@ public sealed class DeferPlannerTests : FusionTestBase
     }
 
     [Fact]
+    public void Defer_ListAnchor_Should_ThrowPlannerError_When_FragmentSelectsFieldWithRequirement()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: catalog
+            type Query {
+              products: [Product!]!
+              productBySku(sku: String!): Product @lookup @internal
+            }
+
+            type Product {
+              id: Int!
+              slug: String!
+              sku: String! @shareable
+              name(rating: Float @require(field: "rating")): String!
+              code: String!
+            }
+            """,
+            """
+            # name: reviews
+            type Query {
+              productBySku(sku: String!): Product @lookup @internal
+            }
+
+            type Product {
+              sku: String! @shareable
+              rating: Float!
+            }
+            """);
+
+        // act
+        var exception = Record.Exception(
+            () => PlanOperation(
+                schema,
+                """
+                {
+                  products {
+                    code
+                    ... @defer {
+                      name
+                      slug
+                    }
+                  }
+                }
+                """));
+
+        // assert
+        Assert.Equal(
+            "No plan was found for the @defer fragment at path '$.products'.",
+            exception?.Message);
+    }
+
+    [Fact]
     public void Defer_NodeField_Should_PlanLookupOfParentSchema_When_AnotherSchemaHasLookupForType()
     {
         // arrange

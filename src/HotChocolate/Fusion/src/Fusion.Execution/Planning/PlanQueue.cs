@@ -30,7 +30,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
 
     /// <summary>
     /// Whether the path walk may read a selection at the anchor of the planned deferred fragment
-    /// from the schema that the self-reentry rule excludes for it.
+    /// from the schema that the self-reentry rule excludes for it. A queue with this option plans no
+    /// field with a requirement.
     /// </summary>
     public bool AllowDeferAnchorReentry { get; init; }
 
@@ -104,6 +105,10 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
 
             case OperationWorkItem { Kind: OperationWorkItemKind.Lookup } wi:
                 EnqueueLookupPlanNodes(planNodeTemplate, wi, excludedSchema: null);
+                break;
+
+            // The second search of a deferred fragment plans no field with a requirement.
+            case FieldRequirementWorkItem when AllowDeferAnchorReentry:
                 break;
 
             case FieldRequirementWorkItem wi:
