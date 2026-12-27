@@ -19,6 +19,10 @@ public static class MessageBusHostBuilderExtensions
     /// returning <see langword="true"/> marks the response as a failure. With <c>UseTransaction()</c> and savepoint
     /// support, a failure undoes the handler's changes without suppressing the reply.
     /// </summary>
+    /// <typeparam name="TResponse">The response type the check applies to.</typeparam>
+    /// <param name="builder">The host builder.</param>
+    /// <param name="isFailure">Returns <see langword="true"/> when the response is a failure.</param>
+    /// <returns>The builder for method chaining.</returns>
     public static IMessageBusHostBuilder AddFailureCheck<TResponse>(
         this IMessageBusHostBuilder builder,
         Func<TResponse, bool> isFailure)

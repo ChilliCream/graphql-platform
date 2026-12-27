@@ -206,6 +206,21 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
     }
 
     [Fact]
+    public async Task RequestAsync_Should_KeepTheChanges_When_TheContextHasNoTransaction()
+    {
+        // arrange
+        await using var app = await StartAsync(new Setup { UseOutbox = false, UseTransaction = false });
+
+        // act
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Reject));
+        var orders = await app.ReadOrdersAsync();
+
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
+        Assert.Equal([1], orders);
+    }
+
+    [Fact]
     public async Task SendAsync_Should_UndoTheHandler_When_NobodyWaitsForAReply()
     {
         // arrange
@@ -455,7 +470,10 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
                 ef.UsePostgresOutbox();
             }
 
-            ef.UseTransaction().UsePostgresInbox();
+            if (setup.UseTransaction)
+            {
+                ef.UseTransaction().UsePostgresInbox();
+            }
         });
         if (setup.UseSecondContext)
         {
@@ -465,7 +483,7 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         builder.AddRequestHandler<StoreOrderHandler>();
         builder.AddEventHandler<OrderEventHandler>();
         builder.ConfigureMessageBus(bus => bus.UseConsume(
-            RecordDelivery(recorder), before: "EntityFrameworkTransaction"));
+            RecordDelivery(recorder), before: setup.UseTransaction ? "EntityFrameworkTransaction" : null));
         if (setup.Retry)
         {
             builder.AddResilience(policy => policy.On<TimeoutException>().Retry(2, TimeSpan.FromMilliseconds(10)));
@@ -539,6 +557,7 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
     {
         public bool RegisterCheck { get; init; } = true;
         public bool UseOutbox { get; init; } = true;
+        public bool UseTransaction { get; init; } = true;
         public bool Retry { get; init; }
         public bool SaveAroundHandler { get; init; }
         public bool UseSecondContext { get; init; }
