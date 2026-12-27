@@ -203,6 +203,49 @@ public sealed class ApolloSelfRequirementTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Execute_Should_FetchRequiredLeafFromOtherSubgraph_When_RequiresPassesThroughLocalField()
+    {
+        // arrange
+        using var a = CreateSourceSchema(
+            "a",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<CircularA.Query>(d => d.Name("Query"))
+                .AddType<CircularA.Post>()
+                .AddType<CircularA.Author>());
+        using var b = CreateSourceSchema(
+            "b",
+            builder => builder
+                .AddApolloFederation()
+                .AddQueryType<LocalAuthorB.Query>(d => d.Name("Query"))
+                .AddType<LocalAuthorB.Post>()
+                .AddType<LocalAuthorB.Author>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("a", a), ("b", b)],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              feed {
+                id
+                byExpert
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
     public async Task Execute_Should_FetchRequiredLeaf_When_RequiresPassesThroughLocalListWithArgument()
     {
         // arrange
@@ -795,6 +838,47 @@ public sealed class ApolloSelfRequirementTests : FusionTestBase
             }
 
             private static Comment ResolveById(string id) => new() { Id = id };
+        }
+    }
+
+    // b holds the author of each post, which it resolves itself, and computes byNovice from the
+    // experience of that author, which it only receives through the representation.
+    public static class LocalAuthorB
+    {
+        public sealed class Query;
+
+        [Key("id")]
+        public sealed class Post
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public required string Id { get; init; }
+
+            [GraphQLNonNullType]
+            public Author? Author { get; set; }
+
+            [Requires("author { yearsOfExperience }")]
+            public bool GetByNovice()
+                => Author?.YearsOfExperience is { } yearsOfExperience
+                    ? yearsOfExperience < 10
+                    : throw new GraphQLException($"post {Id} reached byNovice without an author");
+
+            [ReferenceResolver]
+            public static Post ResolveReference(string id)
+                => new() { Id = id, Author = new Author { Id = id == "p1" ? "u1" : "u2" } };
+        }
+
+        [Key("id")]
+        public sealed class Author
+        {
+            [GraphQLType<NonNullType<IdType>>]
+            public string? Id { get; set; }
+
+            [External]
+            [GraphQLType<NonNullType<IntType>>]
+            public int? YearsOfExperience { get; set; }
+
+            [ReferenceResolver]
+            public static Author ResolveReference(string id) => new() { Id = id };
         }
     }
 
