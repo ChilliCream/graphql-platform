@@ -150,7 +150,7 @@ internal static class SourceSchemaRanking
                             continue;
                         }
 
-                        foreach (var schemaName in fieldResolution.Schemas)
+                        foreach (var schemaName in fieldResolution.CandidateSchemas)
                         {
                             candidateSchemas.Add(schemaName);
                         }

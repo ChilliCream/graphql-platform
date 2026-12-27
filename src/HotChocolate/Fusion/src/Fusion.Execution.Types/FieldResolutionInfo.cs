@@ -4,7 +4,8 @@ namespace HotChocolate.Fusion.Types;
 
 internal readonly record struct FieldResolutionInfo(
     ImmutableArray<string> Schemas,
-    ImmutableArray<string> SchemasWithRequirements)
+    ImmutableArray<string> SchemasWithRequirements,
+    ImmutableArray<string> CandidateSchemas)
 {
     public bool ContainsSchema(string schemaName)
     {

@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using HotChocolate.Fusion.Types.Metadata;
+using HotChocolate.Language;
 using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Types;
@@ -102,6 +103,7 @@ internal sealed class PlannerTopologyCache
         IEnumerable<FusionComplexTypeDefinition> complexTypes)
     {
         var fieldResolutions = new Dictionary<FieldKey, FieldResolutionInfo>();
+        var providedFields = CollectProvidedFields(complexTypes);
 
         foreach (var complexType in complexTypes)
         {
@@ -118,12 +120,93 @@ internal sealed class PlannerTopologyCache
                         .OrderBy(static s => s, StringComparer.Ordinal)
                         .ToImmutableArray();
 
+                // A source schema can only resolve a field it declares as external when one
+                // of its @provides covers the field.
+                var candidateSchemas =
+                    field.Sources.Members
+                        .Where(s => !s.IsExternal
+                            || s.IsSourceExternal
+                            || providedFields.Contains(
+                                new ProvidedFieldKey(complexType.Name, field.Name, s.SchemaName)))
+                        .Select(static s => s.SchemaName)
+                        .OrderBy(static s => s, StringComparer.Ordinal)
+                        .ToImmutableArray();
+
                 fieldResolutions[new FieldKey(complexType.Name, field.Name)] =
-                    new FieldResolutionInfo(schemas, requirementSchemas);
+                    new FieldResolutionInfo(schemas, requirementSchemas, candidateSchemas);
             }
         }
 
         return fieldResolutions;
+    }
+
+    private static HashSet<ProvidedFieldKey> CollectProvidedFields(
+        IEnumerable<FusionComplexTypeDefinition> complexTypes)
+    {
+        var typesByName = complexTypes.ToDictionary(static t => t.Name, StringComparer.Ordinal);
+        var providedFields = new HashSet<ProvidedFieldKey>();
+
+        foreach (var complexType in typesByName.Values)
+        {
+            foreach (var field in complexType.Fields.AsEnumerable(allowInaccessibleFields: true))
+            {
+                foreach (var source in field.Sources.Members)
+                {
+                    if (source.Provides is { } provides)
+                    {
+                        Collect(field.Type.NamedType().Name, provides, source.SchemaName);
+                    }
+                }
+            }
+        }
+
+        return providedFields;
+
+        void Collect(string typeName, SelectionSetNode selectionSet, string schemaName)
+        {
+            foreach (var selection in selectionSet.Selections)
+            {
+                switch (selection)
+                {
+                    case FieldNode fieldNode when typesByName.TryGetValue(typeName, out var type):
+                        Add(type, fieldNode.Name.Value, schemaName);
+
+                        if (fieldNode.SelectionSet is { } childSelectionSet
+                            && type.Fields.TryGetField(
+                                fieldNode.Name.Value,
+                                allowInaccessibleFields: true,
+                                out var childField))
+                        {
+                            Collect(childField.Type.NamedType().Name, childSelectionSet, schemaName);
+                        }
+
+                        break;
+
+                    case InlineFragmentNode inlineFragment:
+                        Collect(
+                            inlineFragment.TypeCondition?.Name.Value ?? typeName,
+                            inlineFragment.SelectionSet,
+                            schemaName);
+                        break;
+                }
+            }
+        }
+
+        void Add(FusionComplexTypeDefinition type, string fieldName, string schemaName)
+        {
+            providedFields.Add(new ProvidedFieldKey(type.Name, fieldName, schemaName));
+
+            if (type.Kind is TypeKind.Interface)
+            {
+                foreach (var possibleType in typesByName.Values)
+                {
+                    if (possibleType.Implements.ContainsName(type.Name))
+                    {
+                        providedFields.Add(new ProvidedFieldKey(possibleType.Name, fieldName, schemaName));
+                    }
+                }
+            }
+        }
     }
 
     private static Dictionary<LookupKey, ImmutableArray<Lookup>> BuildOrderedLookups(
@@ -379,6 +462,8 @@ internal sealed class PlannerTopologyCache
     }
 
     private readonly record struct FieldKey(string TypeName, string FieldName);
+
+    private readonly record struct ProvidedFieldKey(string TypeName, string FieldName, string SchemaName);
 
     private readonly record struct LookupKey(string TypeName, string? SchemaName);
 

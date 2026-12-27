@@ -456,8 +456,8 @@ operationPlan:
       id: 489935a89c943b85e8302957c24751fb
       hash: 7a8ebb169cbd3e415c3e7607c1076509
       shortHash: 7a8ebb16
-  searchSpace: 4
-  expandedNodes: 17
+  searchSpace: 3
+  expandedNodes: 16
   nodes:
     - id: 1
       type: Operation
