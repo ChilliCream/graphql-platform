@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 24, 0);
+    public static Version Version { get; } = new(2, 43, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -4059,6 +4059,8 @@ public sealed partial class OperationPlanner
         // inlining performs must happen up front here.
         RegisterRequirementSelectionSets(requirements, index);
 
+        var stepTookWholeRequirement = false;
+
         foreach (var (step, stepIndex, schemaName) in current.GetCandidateSteps(target.SelectionSetId))
         {
             if (!RunsForConditions(step, conditions))
@@ -4095,6 +4097,8 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
+            var isWholeRequirement = ReferenceEquals(requirements, fullRequirements);
+
             if (!TryInlineSelectionSetIntoStep(
                 step,
                 target.SelectionSetId,
@@ -4106,6 +4110,7 @@ public sealed partial class OperationPlanner
                 index,
                 requirementAliases,
                 current.HasDeferredFragments,
+                isWholeRequirement && current.DeferAnchorPath is null,
                 out var updatedStep,
                 out var unresolvable,
                 out var nestedFieldsWithRequirements,
@@ -4125,6 +4130,7 @@ public sealed partial class OperationPlanner
             }
 
             requirements = null;
+            stepTookWholeRequirement = isWholeRequirement && unresolvable.IsEmpty;
 
             // fields of the inlined requirement that carry their own requirements are not
             // resolvable in the step yet, so they are planned on behalf of the step.
@@ -4182,12 +4188,43 @@ public sealed partial class OperationPlanner
 
         var internalRequirements = requirementAliases.ApplyAliases(fullRequirements);
         index.Register(target.SelectionSetId, internalRequirements);
+        var internalRequirementsType = target.Type;
+
+        // When one step took the whole requirement outside of a deferred part, the step selects
+        // it in a fragment on the object type, and so does the internal operation.
+        if (stepTookWholeRequirement
+            && current.DeferAnchorPath is null
+            && target.Type is FusionObjectTypeDefinition requirementObjectType
+            && FindSelectionSetType(
+                current.InternalOperationDefinition.SelectionSet,
+                _schema.GetOperationType(current.InternalOperationDefinition.Operation),
+                index,
+                index.TryGetOriginalIdFromCloned(target.SelectionSetId, out var originalTargetId)
+                    ? originalTargetId
+                    : target.SelectionSetId) is FusionInterfaceTypeDefinition interfaceType
+            && internalRequirements.Selections.Any(
+                selection => selection is not FieldNode field
+                    || !interfaceType.Fields.ContainsName(field.Name.Value, allowInaccessibleFields: true)))
+        {
+            var objectRequirements = new SelectionSetNode(internalRequirements.Selections);
+            index.Register(objectRequirements);
+            internalRequirements = new SelectionSetNode(
+            [
+                new InlineFragmentNode(
+                    null,
+                    new NamedTypeNode(requirementObjectType.Name),
+                    [],
+                    objectRequirements)
+            ]);
+            index.Register(target.SelectionSetId, internalRequirements);
+            internalRequirementsType = interfaceType;
+        }
 
         var internalOperation =
             InlineSelectionsIntoOverallOperation(
                 current.InternalOperationDefinition,
                 index,
-                target.Type,
+                internalRequirementsType,
                 target.SelectionSetId,
                 internalRequirements);
         current = current with { InternalOperationDefinition = internalOperation };
@@ -4283,6 +4320,7 @@ public sealed partial class OperationPlanner
         SelectionSetIndexBuilder index,
         RequirementAliasContext requirementAliases,
         bool hasDeferredFragments,
+        bool allowObjectTypeCondition,
         out OperationPlanStep updatedStep,
         out ImmutableStack<ConditionedSelectionSet> unresolvable,
         out ImmutableStack<ConditionedFieldSelection> fieldsWithRequirements,
@@ -4426,13 +4464,24 @@ public sealed partial class OperationPlanner
                 index,
                 hasDeferredFragments);
 
+        // A step that takes the whole requirement of an object type in a selection set of an
+        // interface selects it in a fragment on the object type.
+        var (selectionsToWrite, selectionsToWriteType) =
+            allowObjectTypeCondition && partitionUnresolvable.IsEmpty
+                ? CreateLookupKeySelections(
+                    step,
+                    new SelectionSet(targetSelectionSetId, resolvable, selectionSetType, path),
+                    index,
+                    resolvable)
+                : (resolvable, selectionSetType);
+
         var operation =
             InlineSelections(
                 step.Definition,
                 index,
-                selectionSetType,
+                selectionsToWriteType,
                 targetSelectionSetId,
-                resolvable);
+                selectionsToWrite);
 
         if (resolvableSelectionSets is not null)
         {
