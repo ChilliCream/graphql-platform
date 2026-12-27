@@ -154,8 +154,10 @@ Mocha keeps the inbox record, sends the typed reply, and acknowledges the reques
 
 You can register several checks. If any check returns `true`, Mocha rolls back to the savepoint. Otherwise it commits the handler's changes, even if no check matches the response type. A returned failure does not trigger a retry. Exceptions still follow the configured exception policy.
 
-- Call `UseTransaction()` on the `DbContext` the handler writes to. Without a transaction, the check has no effect. With a transaction and failure checks enabled, a provider without savepoint support causes the request to fail before the handler runs.
+- Call `UseTransaction()` on the `DbContext` the handler writes to. Without a transaction, the check has no effect. With failure checks and a transaction, the request fails before the handler runs if the provider does not support savepoints or the connection disables them. For example, EF Core disables savepoints on SQL Server connections with Multiple Active Result Sets enabled.
+- Middleware that shares the handler's `DbContext` loses unsaved changes without an error when a rejection clears the change tracker. Save changes before calling `next` so they survive the rollback. After `next`, reload or reattach entities before changing them again.
 - Without an outbox, Mocha cannot take back messages the handler has already published.
+- The InMemory, Postgres, and Azure Service Bus transports store messages scheduled with `bus.SchedulePublishAsync` outside the transaction. Even with an outbox, these messages can arrive after the handler rejects the request or throws. To schedule within the transaction, [publish through the `DbContext` outbox with `ScheduledTime`](./scheduling.md#schedule-with-savechanges).
 - Checks apply only to request handlers that return a response, not to events, batches, `IConsumer<T>`, sagas, or requests without a response.
 
 The message bus and the [mediator](./mediator/pipeline-and-middleware.md#roll-back-when-a-handler-returns-a-failure) do not share failure checks. Register them separately on each builder.
