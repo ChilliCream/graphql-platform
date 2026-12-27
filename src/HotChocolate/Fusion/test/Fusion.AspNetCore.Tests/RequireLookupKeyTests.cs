@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using CookieCrumble.HotChocolate.Formatters;
 using HotChocolate.ApolloFederation.Resolvers;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
@@ -339,115 +338,21 @@ public sealed class RequireLookupKeyTests : FusionTestBase
     {
         // arrange
         var orders = new ListOrders();
-        using var gateway = await CreateGatewayAsync(
-            CreateSourceSchema(
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("catalog", CreateSourceSchema(
                 "catalog",
                 b => b.AddQueryType<CatalogBySlug.Query>(),
-                configureServices: s => s.AddSingleton(orders)));
+                configureServices: s => s.AddSingleton(orders))),
+            ("reviews", CreateReviewsSchema())
+        ]);
+        var request = new OperationRequest("{ products { slug name ... @defer { code } } }");
 
         // act
-        using var response = await PostAsync(gateway, "{ products { slug name ... @defer { code } } }");
+        using var result = await PostAsync(gateway, request);
 
         // assert
-        response.MatchInlineSnapshot(
-            """
-            {
-              "kind": "stable-stream",
-              "payloadCount": 2,
-              "initial": {
-                "data": {
-                  "products": [
-                    {
-                      "name": "name-1:10",
-                      "slug": "slug-1"
-                    },
-                    {
-                      "name": "name-2:20",
-                      "slug": "slug-2"
-                    },
-                    {
-                      "name": "name-3:30",
-                      "slug": "slug-3"
-                    }
-                  ]
-                }
-              },
-              "pending": [
-                {
-                  "id": "0",
-                  "path": [
-                    "products"
-                  ]
-                }
-              ],
-              "incremental": [
-                {
-                  "id": "0",
-                  "path": [
-                    "products"
-                  ],
-                  "subPath": [
-                    0
-                  ],
-                  "data": {
-                    "code": "code-1"
-                  }
-                },
-                {
-                  "id": "0",
-                  "path": [
-                    "products"
-                  ],
-                  "subPath": [
-                    1
-                  ],
-                  "data": {
-                    "code": "code-2"
-                  }
-                },
-                {
-                  "id": "0",
-                  "path": [
-                    "products"
-                  ],
-                  "subPath": [
-                    2
-                  ],
-                  "data": {
-                    "code": "code-3"
-                  }
-                }
-              ],
-              "completed": [
-                {
-                  "id": "0"
-                }
-              ],
-              "final": {
-                "data": {
-                  "products": [
-                    {
-                      "code": "code-1",
-                      "name": "name-1:10",
-                      "slug": "slug-1"
-                    },
-                    {
-                      "code": "code-2",
-                      "name": "name-2:20",
-                      "slug": "slug-2"
-                    },
-                    {
-                      "code": "code-3",
-                      "name": "name-3:30",
-                      "slug": "slug-3"
-                    }
-                  ]
-                }
-              }
-            }
-
-            """,
-            SnapshotValueFormatters.GraphQLHttpStable);
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
         Assert.Equal(1, orders.GetCalls("products"));
     }
 
@@ -456,147 +361,46 @@ public sealed class RequireLookupKeyTests : FusionTestBase
     {
         // arrange
         var orders = new ListOrders();
-        using var gateway = await CreateGatewayAsync(
-            CreateSourceSchema(
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("catalog", CreateSourceSchema(
                 "catalog",
                 b => b
                     .AddQueryType<CatalogBySlug.Query>()
                     .AddTypeExtension<CatalogBySlug.ProductTitle>(),
-                configureServices: s => s.AddSingleton(orders)),
-            CreateSourceSchema(
-                "stocks",
-                b => b.AddQueryType<Stocks.Query>()));
+                configureServices: s => s.AddSingleton(orders))),
+            ("reviews", CreateReviewsSchema()),
+            ("stocks", CreateSourceSchema("stocks", b => b.AddQueryType<Stocks.Query>()))
+        ]);
+        var request = new OperationRequest("{ products { code name ... @defer { title } } }");
 
         // act
-        using var response = await PostAsync(gateway, "{ products { code name ... @defer { title } } }");
+        using var result = await PostAsync(gateway, request);
 
         // assert
-        response.MatchInlineSnapshot(
-            """
-            {
-              "kind": "stable-stream",
-              "payloadCount": 2,
-              "initial": {
-                "data": {
-                  "products": [
-                    {
-                      "code": "code-1",
-                      "name": "name-1:10"
-                    },
-                    {
-                      "code": "code-2",
-                      "name": "name-2:20"
-                    },
-                    {
-                      "code": "code-3",
-                      "name": "name-3:30"
-                    }
-                  ]
-                }
-              },
-              "pending": [
-                {
-                  "id": "0",
-                  "path": [
-                    "products"
-                  ]
-                }
-              ],
-              "incremental": [
-                {
-                  "id": "0",
-                  "path": [
-                    "products"
-                  ],
-                  "subPath": [
-                    0
-                  ],
-                  "data": {
-                    "title": "title-1:100"
-                  }
-                },
-                {
-                  "id": "0",
-                  "path": [
-                    "products"
-                  ],
-                  "subPath": [
-                    1
-                  ],
-                  "data": {
-                    "title": "title-2:200"
-                  }
-                },
-                {
-                  "id": "0",
-                  "path": [
-                    "products"
-                  ],
-                  "subPath": [
-                    2
-                  ],
-                  "data": {
-                    "title": "title-3:300"
-                  }
-                }
-              ],
-              "completed": [
-                {
-                  "id": "0"
-                }
-              ],
-              "final": {
-                "data": {
-                  "products": [
-                    {
-                      "code": "code-1",
-                      "name": "name-1:10",
-                      "title": "title-1:100"
-                    },
-                    {
-                      "code": "code-2",
-                      "name": "name-2:20",
-                      "title": "title-2:200"
-                    },
-                    {
-                      "code": "code-3",
-                      "name": "name-3:30",
-                      "title": "title-3:300"
-                    }
-                  ]
-                }
-              }
-            }
-
-            """,
-            SnapshotValueFormatters.GraphQLHttpStable);
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
         Assert.Equal(1, orders.GetCalls("products"));
     }
 
-    private async Task<Gateway> CreateGatewayAsync(TestServer catalog, TestServer? stocks = null)
-    {
-        var reviews = CreateSourceSchema(
-            "reviews",
-            b => b.AddQueryType<Reviews.Query>());
-
-        return await CreateCompositeSchemaAsync(
-            stocks is null
-                ? [("catalog", catalog), ("reviews", reviews)]
-                : [("catalog", catalog), ("reviews", reviews), ("stocks", stocks)],
+    private Task<Gateway> CreateGatewayAsync(TestServer catalog)
+        => CreateCompositeSchemaAsync(
+            [("catalog", catalog), ("reviews", CreateReviewsSchema())],
             includeOperationPlan: false);
-    }
+
+    private TestServer CreateReviewsSchema()
+        => CreateSourceSchema("reviews", b => b.AddQueryType<Reviews.Query>());
 
     private static async Task<OperationResult> ExecuteAsync(Gateway gateway, string operation)
     {
-        using var result = await PostAsync(gateway, operation);
+        using var result = await PostAsync(gateway, new OperationRequest(operation));
         return await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
     }
 
-    private static Task<GraphQLHttpResponse> PostAsync(Gateway gateway, string operation)
+    private static Task<GraphQLHttpResponse> PostAsync(Gateway gateway, OperationRequest request)
     {
         var client = GraphQLHttpClient.Create(gateway.CreateClient());
         return client.PostAsync(
-            new OperationRequest(operation),
+            request,
             new Uri("http://localhost:5000/graphql"),
             TestContext.Current.CancellationToken);
     }

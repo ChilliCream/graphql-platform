@@ -1,0 +1,477 @@
+title: Execute_Should_ResolveEachItemWithItsOwnRequirement_When_SiblingFieldIsDeferred
+request:
+  document: |
+    {
+      products {
+        slug
+        name
+        ... @defer {
+          code
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {
+        "products": [
+          {
+            "name": "name-1:10",
+            "slug": "slug-1"
+          },
+          {
+            "name": "name-2:20",
+            "slug": "slug-2"
+          },
+          {
+            "name": "name-3:30",
+            "slug": "slug-3"
+          }
+        ]
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "products"
+        ]
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "products"
+        ],
+        "subPath": [
+          0
+        ],
+        "data": {
+          "code": "code-1"
+        }
+      },
+      {
+        "id": "0",
+        "path": [
+          "products"
+        ],
+        "subPath": [
+          1
+        ],
+        "data": {
+          "code": "code-2"
+        }
+      },
+      {
+        "id": "0",
+        "path": [
+          "products"
+        ],
+        "subPath": [
+          2
+        ],
+        "data": {
+          "code": "code-3"
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "products": [
+          {
+            "code": "code-1",
+            "name": "name-1:10",
+            "slug": "slug-1"
+          },
+          {
+            "code": "code-2",
+            "name": "name-2:20",
+            "slug": "slug-2"
+          },
+          {
+            "code": "code-3",
+            "name": "name-3:30",
+            "slug": "slug-3"
+          }
+        ]
+      }
+    }
+  }
+sourceSchemas:
+  - name: catalog
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        productBySlug(slug: String!): Product @lookup @internal
+        products: [Product!]!
+        featured: Product!
+        brands: [Brand!]!
+      }
+
+      type Brand {
+        products: [Product!]!
+        id: Int!
+      }
+
+      type Product @key(fields: "slug") {
+        name(rating: Float! @require(field: "rating")): String!
+        id: Int!
+        slug: String!
+        code: String!
+        sku: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cc68e465_1 {
+              products {
+                slug
+                sku
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "products": [
+                    {
+                      "slug": "slug-1",
+                      "sku": "sku-1"
+                    },
+                    {
+                      "slug": "slug-2",
+                      "sku": "sku-2"
+                    },
+                    {
+                      "slug": "slug-3",
+                      "sku": "sku-3"
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_cc68e465_2($__fusion_1_rating: Float!, $__fusion_2_slug: String!) {
+              productBySlug(slug: $__fusion_2_slug) {
+                name(rating: $__fusion_1_rating)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_rating": 10,
+                "__fusion_2_slug": "slug-1"
+              },
+              {
+                "__fusion_1_rating": 20,
+                "__fusion_2_slug": "slug-2"
+              },
+              {
+                "__fusion_1_rating": 30,
+                "__fusion_2_slug": "slug-3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productBySlug": {
+                    "name": "name-1:10"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productBySlug": {
+                    "name": "name-2:20"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productBySlug": {
+                    "name": "name-3:30"
+                  }
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_1($__fusion_1_slug: String!) {
+              productBySlug(slug: $__fusion_1_slug) {
+                code
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_slug": "slug-1"
+              },
+              {
+                "__fusion_1_slug": "slug-2"
+              },
+              {
+                "__fusion_1_slug": "slug-3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productBySlug": {
+                    "code": "code-1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productBySlug": {
+                    "code": "code-2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productBySlug": {
+                    "code": "code-3"
+                  }
+                }
+              }
+  - name: reviews
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        productBySku(sku: String!): Product @lookup @internal
+      }
+
+      type Product @key(fields: "sku") {
+        sku: String! @shareable
+        rating: Float!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_cc68e465_3($__fusion_3_sku: String!) {
+              productBySku(sku: $__fusion_3_sku) {
+                rating
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_sku": "sku-1"
+              },
+              {
+                "__fusion_3_sku": "sku-2"
+              },
+              {
+                "__fusion_3_sku": "sku-3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "productBySku": {
+                    "rating": 10
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productBySku": {
+                    "rating": 20
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "productBySku": {
+                    "rating": 30
+                  }
+                }
+              }
+operationPlan:
+  id: 71026a7f4d53a043850177bd9a1aefe23b0ea406e600da5ab4c9dc8ffb1ea07c
+  operation:
+    - document: |
+        {
+          products {
+            slug
+            slug @fusion__requirement
+            name
+            rating @fusion__requirement
+            sku @fusion__requirement
+          }
+        }
+      kind: Query
+      id: cc68e46592d3575f622774ce68e3239a
+      hash: cc68e46592d3575f622774ce68e3239a
+      shortHash: cc68e465
+  searchSpace: 2
+  expandedNodes: 5
+  nodes:
+    - id: 1
+      type: Operation
+      schema: catalog
+      operation:
+        name: Op_cc68e465_1
+        kind: Query
+        document: |
+          query Op_cc68e465_1 {
+            products {
+              slug
+              sku
+            }
+          }
+        hash: cbc92caa4a700529d685fb7c2f17815a34b20b53b77c7408d316663ad0c5687e
+        shortHash: cbc92caa
+        xxHash: 8350957176941556574
+      resultSelectionSet: >-
+        { products }
+    - id: 2
+      type: Operation
+      schema: catalog
+      operation:
+        name: Op_cc68e465_2
+        kind: Query
+        document: |
+          query Op_cc68e465_2($__fusion_1_rating: Float!, $__fusion_2_slug: String!) {
+            productBySlug(slug: $__fusion_2_slug) {
+              name(rating: $__fusion_1_rating)
+            }
+          }
+        hash: 3ebc79307f6af998b0a1146a13a767c8310aca4fb1f257dca284651f076d1493
+        shortHash: 3ebc7930
+        xxHash: 12166901308859282233
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { name }
+      source: $.productBySlug
+      target: $.products
+      requirements:
+        - name: __fusion_1_rating
+          type: Float!
+          path: $.products
+          selectionMap: >-
+            rating
+        - name: __fusion_2_slug
+          type: String!
+          path: $.products
+          selectionMap: >-
+            slug
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: reviews
+      operation:
+        name: Op_cc68e465_3
+        kind: Query
+        document: |
+          query Op_cc68e465_3($__fusion_3_sku: String!) {
+            productBySku(sku: $__fusion_3_sku) {
+              rating
+            }
+          }
+        hash: 456b8193872c3fec043ca3cb338c3273d80ac1be45266c03c5ebde9eaa08b2fb
+        shortHash: 456b8193
+        xxHash: 11543688443597897988
+      lookupTypeName: Product
+      resultSelectionSet: >-
+        { rating }
+      source: $.productBySku
+      target: $.products
+      requirements:
+        - name: __fusion_3_sku
+          type: String!
+          path: $.products
+          selectionMap: >-
+            sku
+      dependencies:
+        - id: 1
+  deliveryGroups:
+    - id: 0
+      path: $.products
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 2
+      requirements:
+        - name: __fusion_1_slug
+          type: String!
+          path: $.products
+          selectionMap: >-
+            slug
+      operation:
+        - document: |
+            {
+              products {
+                code
+                slug @fusion__requirement
+              }
+            }
+          kind: Query
+          id: cc68e46592d3575f622774ce68e3239a#defer_0
+          hash: cc68e46592d3575f622774ce68e3239a#defer_0
+          shortHash: cc68e465
+      nodes:
+        - id: 1
+          type: Operation
+          schema: catalog
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1($__fusion_1_slug: String!) {
+                productBySlug(slug: $__fusion_1_slug) {
+                  code
+                }
+              }
+            hash: 4b6682e482214e4c954c8665460fbeefd5adcc0e7c56d98801f2d48d22d6af33
+            shortHash: 4b6682e4
+            xxHash: 15358871729911880819
+          lookupTypeName: Product
+          resultSelectionSet: >-
+            { code }
+          source: $.productBySlug
+          target: $.products
+          requirements:
+            - name: __fusion_1_slug
+              type: String!
+              path: $.products
+              selectionMap: >-
+                slug
+          dependencies:
+            - parentNodeId: 1
