@@ -357,7 +357,14 @@ internal sealed class ValueCompletion
                 && !fieldResult.IsInternal
                 && !fieldResult.IsExcluded)
             {
-                ForwardError(error, errorPath.Append(responseName));
+                var fieldPath = errorPath.Append(responseName);
+                ForwardError(error, fieldPath);
+
+                // Another result can still deliver the object or list, so it is completed with the response.
+                if (fieldResult.Selection is { } selection)
+                {
+                    RememberFailedPath(selection, fieldPath, error: null);
+                }
             }
         }
 

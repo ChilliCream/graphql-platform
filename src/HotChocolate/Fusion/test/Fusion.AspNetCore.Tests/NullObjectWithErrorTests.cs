@@ -1,3 +1,4 @@
+using System.Net;
 using System.Reflection;
 using HotChocolate.Fusion.Diagnostics;
 using HotChocolate.Fusion.Execution;
@@ -1006,7 +1007,7 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
                     "item": {
                       "label": "Label s2",
                       "crates": null,
-                      "plainCost": null
+                      "plainCost": "s2:2"
                     }
                   },
                   {
@@ -1034,16 +1035,492 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
                   "path": [
                     "orders",
                     1,
-                    "item"
+                    "item",
+                    "crates"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Holder_Should_BeNull_When_EveryRequestToOneOfTwoSourceSchemasFails(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateOutageGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ items { sku holder { name weight } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "items": [
+                  {
+                    "sku": "s1",
+                    "holder": null
+                  },
+                  {
+                    "sku": "s2",
+                    "holder": null
+                  },
+                  {
+                    "sku": "s3",
+                    "holder": null
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    0,
+                    "holder"
                   ]
                 },
                 {
-                  "message": "A value that this field requires is not available.",
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    1,
+                    "holder"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    2,
+                    "holder"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task NullableList_Should_BeNull_When_EveryRequestToOneOfTwoSourceSchemasFails(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateOutageGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ items { sku holders { name weight } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "items": [
+                  {
+                    "sku": "s1",
+                    "holders": null
+                  },
+                  {
+                    "sku": "s2",
+                    "holders": null
+                  },
+                  {
+                    "sku": "s3",
+                    "holders": null
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    0,
+                    "holders"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    1,
+                    "holders"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    2,
+                    "holders"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task NullableList_Should_BeNull_When_EveryRequestToOneOfTwoSourceSchemasFailsForNullableElements(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateOutageGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ items { sku nullableHolders { name weight } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "items": [
+                  {
+                    "sku": "s1",
+                    "nullableHolders": [
+                      null,
+                      null
+                    ]
+                  },
+                  {
+                    "sku": "s2",
+                    "nullableHolders": [
+                      null,
+                      null
+                    ]
+                  },
+                  {
+                    "sku": "s3",
+                    "nullableHolders": [
+                      null,
+                      null
+                    ]
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    0,
+                    "nullableHolders"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    1,
+                    "nullableHolders"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    2,
+                    "nullableHolders"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Item_Should_BeNull_When_EveryRequestToOneOfTwoSourceSchemasFailsForNonNullList(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateOutageGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { nr item { sku boxes { name weight } } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "orders": [
+                  {
+                    "nr": 1,
+                    "item": null
+                  },
+                  {
+                    "nr": 2,
+                    "item": null
+                  },
+                  {
+                    "nr": 3,
+                    "item": null
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "orders",
+                    0,
+                    "item",
+                    "boxes"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
                   "path": [
                     "orders",
                     1,
                     "item",
-                    "plainCost"
+                    "boxes"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "orders",
+                    2,
+                    "item",
+                    "boxes"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Holder_Should_BeNull_When_IncludedNonNullFieldBelongsToFailingSourceSchema(
+        string first,
+        string second)
+    {
+        // arrange
+        using var gateway = await CreateOutageGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            "query($include: Boolean!) { items { sku holder { name weight @include(if: $include) } } }",
+            variables: new Dictionary<string, object?> { ["include"] = true });
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "items": [
+                  {
+                    "sku": "s1",
+                    "holder": null
+                  },
+                  {
+                    "sku": "s2",
+                    "holder": null
+                  },
+                  {
+                    "sku": "s3",
+                    "holder": null
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    0,
+                    "holder"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    1,
+                    "holder"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    2,
+                    "holder"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Holder_Should_KeepOtherFields_When_NullableFieldOfFailingSourceSchemaIsSelected(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateOutageGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ items { sku holder { name note } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "items": [
+                  {
+                    "sku": "s1",
+                    "holder": {
+                      "name": "Box s1",
+                      "note": null
+                    }
+                  },
+                  {
+                    "sku": "s2",
+                    "holder": {
+                      "name": "Box s2",
+                      "note": null
+                    }
+                  },
+                  {
+                    "sku": "s3",
+                    "holder": {
+                      "name": "Box s3",
+                      "note": null
+                    }
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    0,
+                    "holder"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    1,
+                    "holder"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    2,
+                    "holder"
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("weights", "labels")]
+    [InlineData("labels", "weights")]
+    public async Task Field_Should_BeNullWithError_When_NoOtherSourceSchemaDeliversObject(string first, string second)
+    {
+        // arrange
+        using var gateway = await CreateOutageGatewayAsync(first, second);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ items { sku holder { name } wonly { weight } } }");
+
+        // act
+        using var result = await PostAsync(client, request);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "items": [
+                  {
+                    "sku": "s1",
+                    "holder": {
+                      "name": "Box s1"
+                    },
+                    "wonly": null
+                  },
+                  {
+                    "sku": "s2",
+                    "holder": {
+                      "name": "Box s2"
+                    },
+                    "wonly": null
+                  },
+                  {
+                    "sku": "s3",
+                    "holder": {
+                      "name": "Box s3"
+                    },
+                    "wonly": null
+                  }
+                ]
+              },
+              "errors": [
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    0,
+                    "wonly"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    1,
+                    "wonly"
+                  ]
+                },
+                {
+                  "message": "Unexpected Execution Error",
+                  "path": [
+                    "items",
+                    2,
+                    "wonly"
                   ]
                 }
               ]
@@ -1162,6 +1639,35 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
         var labels = CreateSourceSchema(
             "labels",
             b => b.AddQueryType<PalletLabels.Query>(),
+            configureServices: services => services.AddSingleton(replyOrder));
+
+        return await CreateCompositeSchemaAsync(
+            [("catalog", catalog), ("weights", weights), ("labels", labels)],
+            configureGatewayBuilder: b => b.AddDiagnosticEventListener(_ => replyOrder),
+            enableGlobalObjectIdentification: false,
+            includeOperationPlan: false);
+    }
+
+    /// <summary>
+    /// Creates a gateway that looks up an item in two source schemas, where every request to the
+    /// source schema weights answers with status 500 once the source schema <paramref name="first"/>
+    /// has completed before the source schema <paramref name="second"/> answers.
+    /// </summary>
+    private async Task<Gateway> CreateOutageGatewayAsync(string first, string second)
+    {
+        var replyOrder = new ReplyOrder(first, second);
+        var catalog = CreateSourceSchema("catalog", b => b.AddQueryType<LookupCatalog.Query>());
+        var weights = CreateSourceSchema(
+            "weights",
+            b => b.AddQueryType<OutageWeights.Query>(),
+            mockHttpResponse: async _ =>
+            {
+                await replyOrder.WaitForTurnAsync("weights", TestContext.Current.CancellationToken);
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            });
+        var labels = CreateSourceSchema(
+            "labels",
+            b => b.AddQueryType<OutageLabels.Query>(),
             configureServices: services => services.AddSingleton(replyOrder));
 
         return await CreateCompositeSchemaAsync(
@@ -1521,7 +2027,7 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
     }
 
     // weights and labels both list the orders with their items and select below the same crates.
-    // The weight of the crate s2 fails, and so do the spare weight and the size of s2.
+    // The weight of the crate s2 and the spare weight of s2 fail.
     public static class CrateWeights
     {
         public sealed class Query
@@ -1550,7 +2056,7 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
 
             public List<Spare>? Spares => [new(Sku)];
 
-            public int Size => GetWeightOf(Sku);
+            public int Size => Sku[1] - '0';
         }
 
         [EntityKey("id")]
@@ -1676,6 +2182,86 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
         public sealed record Pallet([property: GraphQLIgnore] string Of)
         {
             public string Name => $"Pallet {Of}";
+        }
+    }
+
+    // catalog lists the items, weights and labels both look up an item and select below the same
+    // holder, holders and boxes. Every request to weights fails with status 500.
+    public static class OutageWeights
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemBySku(string sku) => new(sku);
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            [Shareable]
+            public Box? Holder => new(Sku);
+
+            [Shareable]
+            public List<Box>? Holders => [new("s4"), new(Sku)];
+
+            [Shareable]
+            public List<Box?>? NullableHolders => [new("s4"), new(Sku)];
+
+            [Shareable]
+            public List<Box> Boxes => [new("s4"), new(Sku)];
+
+            public Only? Wonly => new(Sku);
+        }
+
+        public sealed record Box([property: GraphQLIgnore] string Of)
+        {
+            public int Weight => Of[1] - '0';
+
+            public string? Note => $"Note {Of}";
+        }
+
+        public sealed record Only([property: GraphQLIgnore] string Of)
+        {
+            public int Weight => Of[1] - '0';
+        }
+    }
+
+    public static class OutageLabels
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public async Task<Item?> GetItemBySku(
+                string sku,
+                [Service] ReplyOrder replyOrder,
+                CancellationToken cancellationToken)
+            {
+                await replyOrder.WaitForTurnAsync("labels", cancellationToken);
+                return new Item(sku);
+            }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Item([property: Shareable] string Sku)
+        {
+            [Shareable]
+            public Box? Holder => new(Sku);
+
+            [Shareable]
+            public List<Box>? Holders => [new("s4"), new(Sku)];
+
+            [Shareable]
+            public List<Box?>? NullableHolders => [new("s4"), new(Sku)];
+
+            [Shareable]
+            public List<Box> Boxes => [new("s4"), new(Sku)];
+        }
+
+        public sealed record Box([property: GraphQLIgnore] string Of)
+        {
+            public string Name => $"Box {Of}";
         }
     }
 
