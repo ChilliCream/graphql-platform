@@ -48,51 +48,50 @@ internal sealed class CreateWorkspaceCommand : Command
                 Prompts.SetAsDefaultWorkspace,
                 ct);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Creating workspace '{name.EscapeMarkup()}'",
-            "Failed to create the workspace."))
+            "Failed to create the workspace.");
+
+        var createdWorkspace = await client.CreateWorkspaceAsync(name, ct);
+
+        if (createdWorkspace.Errors?.Count > 0)
         {
-            var createdWorkspace = await client.CreateWorkspaceAsync(name, ct);
+            await activity.FailAllAsync();
 
-            if (createdWorkspace.Errors?.Count > 0)
+            foreach (var error in createdWorkspace.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in createdWorkspace.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IUnauthorizedOperation err => err.Message,
-                        IValidationError err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IUnauthorizedOperation err => err.Message,
+                    IValidationError err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                return ExitCodes.Error;
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            if (createdWorkspace.Workspace is not IWorkspaceDetailPrompt_Workspace workspaceDetail)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Created workspace '{name.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(WorkspaceDetailPrompt.From(workspaceDetail).ToObject()));
-
-            if (asDefault)
-            {
-                var workspace = new Workspace(workspaceDetail.Id, workspaceDetail.Name);
-
-                await sessionService.SelectWorkspaceAsync(workspace, ct);
-
-                console.WriteLine($"{workspaceDetail.Name.EscapeMarkup()} set as default workspace");
-            }
-
-            return ExitCodes.Success;
+            return ExitCodes.Error;
         }
+
+        if (createdWorkspace.Workspace is not IWorkspaceDetailPrompt_Workspace workspaceDetail)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Created workspace '{name.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(WorkspaceDetailPrompt.From(workspaceDetail).ToObject()));
+
+        if (asDefault)
+        {
+            var workspace = new Workspace(workspaceDetail.Id, workspaceDetail.Name);
+
+            await sessionService.SelectWorkspaceAsync(workspace, ct);
+
+            console.WriteLine($"{workspaceDetail.Name.EscapeMarkup()} set as default workspace");
+        }
+
+        return ExitCodes.Success;
     }
 }

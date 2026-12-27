@@ -5,14 +5,17 @@ using Mocha.Sagas;
 namespace AzureServiceBusTransport.OrderService.Sagas;
 
 /// <summary>
+/// <para>
 /// Orchestrates the end-to-end fulfillment of an order.
-///
+/// </para>
+/// <para>
 /// Flow:
 ///   1. Receives a FulfillOrderRequest (request-reply)
 ///   2. Sends PrepareShipmentCommand to the shipping service and waits
 ///   3. On ShipmentPreparedResponse, publishes OrderShippedEvent for
 ///      downstream subscribers (notifications, analytics)
 ///   4. Responds with FulfillOrderResponse to the original caller
+/// </para>
 /// </summary>
 public sealed class OrderFulfillmentSaga : Saga<OrderFulfillmentState>
 {

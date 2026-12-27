@@ -54,48 +54,47 @@ internal sealed class CreatePersonalAccessTokenCommand : Command
 
         var expiresAt = DateTimeOffset.UtcNow.AddDays(expires);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             "Creating personal access token",
-            "Failed to create the personal access token."))
+            "Failed to create the personal access token.");
+
+        var data = await client.CreatePersonalAccessTokenAsync(description, expiresAt, ct);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.CreatePersonalAccessTokenAsync(description, expiresAt, ct);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IUnauthorizedOperation err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IUnauthorizedOperation err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                return ExitCodes.Error;
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            var result = data.Result;
-            if (result is null)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Created personal access token '{description.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(
-                new CreatePersonalAccessTokenCommandResult
-                {
-                    Secret = result.Secret,
-                    Details = PersonalAccessTokenDetailPrompt.From(result.Token).ToObject()
-                }));
-
-            return ExitCodes.Success;
+            return ExitCodes.Error;
         }
+
+        var result = data.Result;
+        if (result is null)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Created personal access token '{description.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(
+            new CreatePersonalAccessTokenCommandResult
+            {
+                Secret = result.Secret,
+                Details = PersonalAccessTokenDetailPrompt.From(result.Token).ToObject()
+            }));
+
+        return ExitCodes.Success;
     }
 
     public sealed class CreatePersonalAccessTokenCommandResult
