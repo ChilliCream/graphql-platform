@@ -124,11 +124,9 @@ public class ProjectionVisitorTestBase : IAsyncLifetime
         descriptor.Use(
             next => async context =>
             {
-                using (var session = store.OpenAsyncSession())
-                {
-                    context.LocalContextData = context.LocalContextData.SetItem("session", session);
-                    await next(context);
-                }
+                using var session = store.OpenAsyncSession();
+                context.LocalContextData = context.LocalContextData.SetItem("session", session);
+                await next(context);
             });
         if (usePaging)
         {
