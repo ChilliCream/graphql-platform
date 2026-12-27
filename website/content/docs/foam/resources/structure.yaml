@@ -8,3 +8,5 @@ items:
     title: After a Commit
   - path: entity-framework-core
     title: Entity Framework Core
+  - path: locks
+    title: Locks

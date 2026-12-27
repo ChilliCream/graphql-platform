@@ -203,6 +203,124 @@ If the second project is missing, the first project keeps its new name. Nest tra
 
 With a database, the inner transaction needs its own connection. If it needs a row that the outer transaction has locked, it may have to wait for the outer transaction to release the lock. The outer transaction is already waiting for the inner one to finish, so neither can continue.
 
+If an operation also needs to run on its own, it can [join an open transaction](#join-an-open-transaction) instead of always opening a new one.
+
+# Join an open transaction
+
+An operation can open a transaction when it runs on its own and join the caller's transaction when one is already open. Your application makes that choice in the step that opens the transaction. Foam has no joining mode and does not join transactions on its own.
+
+In this example, `LeaseStore` opens a transaction in memory. `Join` returns a new lease that shares the list of staged changes. Only the outermost lease owns the transaction. On a joined lease, `Commit` records that the work finished, and `Dispose` checks that it did. Neither saves nor rolls back any changes.
+
+```csharp
+public sealed class LeaseStore(ProjectStore projects)
+{
+    public Lease? TryOpen() => new(projects);
+}
+
+public sealed class Lease(ProjectStore projects, Lease? outer = null)
+    : IDisposable
+{
+    private readonly List<Project> _staged = outer?._staged ?? [];
+    private bool _isCommitted;
+    private bool _mustRollBack;
+
+    public Lease Join() => new(projects, this);
+
+    public void Stage(Project project) => _staged.Add(project);
+
+    public bool Commit()
+    {
+        if (_mustRollBack)
+        {
+            return false;
+        }
+
+        if (outer is null)
+        {
+            _staged.ForEach(projects.Save);
+        }
+
+        _isCommitted = true;
+        return true;
+    }
+
+    public void Dispose()
+    {
+        if (outer is not null && !_isCommitted)
+        {
+            outer._mustRollBack = true;
+        }
+    }
+}
+```
+
+If the joined work returns an error, throws or is canceled before it commits, `Using` still disposes the joined lease. `Dispose` marks the outer lease so that its `Commit` step returns `CommitFailed`. Otherwise, an outer operation that handles the error and continues could save changes the failed operation left in the shared list.
+
+`BeginOrJoin` takes a [nullable scoped lease](#provide). If a surrounding `Provide` supplies one, the step calls `Join` on it. Otherwise it opens a transaction just like [`Begin`](./index.md#write-the-steps-that-open-and-commit).
+
+```csharp
+[Step]
+public readonly partial record struct BeginOrJoin
+{
+    private Result<Lease> Execute(LeaseStore store, [Scoped] Lease? outer)
+        => (outer?.Join() ?? store.TryOpen()) is { } lease
+            ? Ok(lease)
+            : Error(new StoreBusy());
+}
+```
+
+`JoinedTransaction` differs from `Transaction` only in the step it calls to get the lease:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+[Step]
+public sealed partial record JoinedTransaction<T>(IStep<T> Next)
+{
+    private IStep<T> Execute()
+        => Using(
+            BeginOrJoin(),
+            lease =>
+                from value in Provide(Next, lease)
+                where Commit(lease)
+                select value);
+}
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+[Step]
+public sealed partial record JoinedTransaction<T>(IStep<T> Next)
+{
+    private IStep<T> Execute()
+        => Using(
+            BeginOrJoin(),
+            lease => Provide(Next, lease)
+                .Do(_ => Commit(lease)));
+}
+```
+
+</Fluent>
+</SyntaxTabs>
+
+`RenameJoined` runs the same two renames as `RenameSeparately`, but the first rename now joins the outer transaction. If the second project is missing, neither rename is saved.
+
+```csharp
+[Step]
+public sealed partial record RenameJoined(int First, int Second, string Name)
+{
+    private IStep<Project> Execute()
+        => JoinedTransaction(
+            JoinedTransaction(StageRename(First, Name))
+                .Then(StageRename(Second, Name)));
+}
+```
+
+Put `Retry` outside the outermost transaction. Retrying only the joined part cannot undo the changes its first attempt staged. The joined part also finishes before the transaction commits, so put [work that follows the commit](./after-commit.md) after the outermost transaction too.
+
 # Check that a retry is safe
 
 Retry a transaction only when you know that it did not commit and that all of its work can safely run again.

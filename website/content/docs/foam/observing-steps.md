@@ -168,7 +168,7 @@ A listener is a singleton that lives as long as the application, so its construc
 
 Several steps can call the same listener at the same time. Keep the data for each run in the object that `Execute` returns, as `Timing` does with its start time. In a field of the listener, another step could overwrite that data.
 
-A listener must not throw exceptions. Foam does not catch an exception from a listener, so it ends the step as if the step itself had thrown.
+A listener must not throw exceptions. Foam does not catch an exception from a listener, so it ends the step as if the step itself had thrown. A listener can count calls, but to [limit calls](./wrapping-steps.md#limit-calls), use a wrapper that returns an expected error.
 
 If you register several listeners, the first one starts first and ends last. Calling `AddDiagnosticEventListener<FetchListener>()` twice adds one listener.
 

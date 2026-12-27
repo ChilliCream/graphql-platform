@@ -19,6 +19,149 @@ public partial class GuideTests
         Assert.Equal("ProjectNotFound: Launch, missing\nbegin, begin, commit, release, release\n", output);
     }
 
+    [Theory]
+    [MemberData(nameof(Syntaxes))]
+    public async Task JoinedTransaction_Should_SaveAllOrNothing_When_OperationsNest(string syntax)
+    {
+        var project = CreateGuideProject("resources/transactions", syntax)
+            .AddComposition(
+                "RenameWithFallback",
+                "Project",
+                """
+                JoinedTransaction(
+                    JoinedTransaction(StageRename(1, "Half").Then(StageRename(3, "Missing")))
+                        .OrElse(error => error switch
+                        {
+                            ProjectNotFound => StageRename(2, "Fallback"),
+                            _ => error
+                        }))
+                """);
+        var output = await RunAsync(
+            project,
+            """
+            var projects = new ProjectStore();
+            using var services = new ServiceCollection()
+                .AddSingleton(projects)
+                .AddSingleton<LeaseStore>()
+                .BuildServiceProvider();
+            var executor = new StepExecutor(services);
+            projects.Save(new Project(1, "One", Writable: true));
+            projects.Save(new Project(2, "Two", Writable: true));
+            var missing = await executor.ExecuteAsync(RenameJoined(1, 3, "Launch"));
+            Console.WriteLine($"{missing.Error is ProjectNotFound { Id: 3 }}: {projects.Find(1)?.Name}");
+            var handled = await executor.ExecuteAsync(RenameWithFallback());
+            Console.WriteLine($"{handled.Error is CommitFailed}: {projects.Find(1)?.Name}, {projects.Find(2)?.Name}");
+            var success = await executor.ExecuteAsync(RenameJoined(1, 2, "Launch"));
+            Console.WriteLine($"{success.IsOk}: {projects.Find(1)?.Name}, {projects.Find(2)?.Name}");
+            """);
+
+        Assert.Equal("True: One\nTrue: One, Two\nTrue: Launch, Launch\n", output);
+    }
+
+    [Theory]
+    [MemberData(nameof(Syntaxes))]
+    public async Task JoinedTransaction_Should_PreventCommit_When_TheJoinedWorkThrowsOrIsCanceled(string syntax)
+    {
+        var project = CreateGuideProject("resources/transactions", syntax);
+        Assert.True(project.TryAddDeclarations(
+            """
+            [Step]
+            public readonly partial record struct Interrupt(bool Cancel)
+            {
+                private void Execute(CancellationTokenSource source, CancellationToken cancellationToken)
+                {
+                    if (Cancel)
+                    {
+                        source.Cancel();
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+
+                    throw new InvalidOperationException("Interrupted");
+                }
+            }
+            """));
+        var output = await RunAsync(
+            project,
+            """
+            var projects = new ProjectStore();
+            projects.Save(new Project(1, "Draft", Writable: true));
+            var store = new LeaseStore(projects);
+            foreach (var cancel in new[] { false, true })
+            {
+                using var source = new CancellationTokenSource();
+                using var services = new ServiceCollection()
+                    .AddSingleton(projects)
+                    .AddSingleton(store)
+                    .AddSingleton(source)
+                    .BuildServiceProvider();
+                var executor = new StepExecutor(services);
+                using var outer = store.TryOpen()!;
+                var work = JoinedTransaction(StageRename(1, "Launch").Then(Interrupt(cancel)));
+                try
+                {
+                    await executor.ExecuteAsync(Provide(work, outer), source.Token);
+                }
+                catch (InvalidOperationException exception) when (exception.Message == "Interrupted")
+                {
+                    Console.WriteLine("Exception");
+                }
+                catch (OperationCanceledException) when (source.IsCancellationRequested)
+                {
+                    Console.WriteLine("Canceled");
+                }
+
+                var result = await executor.ExecuteAsync(Commit(outer));
+                Console.WriteLine($"{result.Error is CommitFailed}: {projects.Find(1)?.Name}");
+            }
+            """);
+
+        Assert.Equal("Exception\nTrue: Draft\nCanceled\nTrue: Draft\n", output);
+    }
+
+    [Fact]
+    public async Task JoinedTransaction_Should_StartFreshOnly_When_TheRetryWrapsTheOuterTransaction()
+    {
+        var project = CreateGuideProject("resources/transactions", "Fluent");
+        Assert.True(project.TryAddDeclarations(
+            """
+            [Step]
+            public readonly partial record struct FailOnce
+            {
+                private Result<Unit> Execute(Counter counter)
+                {
+                    counter.RecordCall();
+                    return counter.Calls == 1 ? Error(new StoreBusy()) : Ok();
+                }
+            }
+            """));
+        var output = await RunAsync(
+            project,
+            """
+            foreach (var retryOuter in new[] { false, true })
+            {
+                var projects = new ProjectStore();
+                projects.Save(new Project(1, "Draft", Writable: true));
+                var counter = new Counter();
+                using var services = new ServiceCollection()
+                    .AddSingleton(projects)
+                    .AddSingleton<LeaseStore>()
+                    .AddSingleton(counter)
+                    .BuildServiceProvider();
+                var executor = new StepExecutor(services);
+                var inner = JoinedTransaction(StageRename(1, "Launch").Do(FailOnce()));
+                var retry = On<StoreBusy>(Recurs(1));
+                IStep<Project> operation = retryOuter
+                    ? JoinedTransaction(inner.Then(GetProjectById(1))).Retry(retry)
+                    : JoinedTransaction(inner.Retry(retry).Then(GetProjectById(1)));
+                var result = await executor.ExecuteAsync(operation);
+                var outcome = result.IsOk ? result.Value.Name : result.Error.Value.GetType().Name;
+                Console.WriteLine($"{counter.Calls}: {outcome}, {projects.Find(1)?.Name}");
+            }
+            """);
+
+        Assert.Equal("2: CommitFailed, Draft\n2: Draft, Launch\n", output);
+    }
+
     [Fact]
     public async Task AfterCommit_Should_ClearTheCacheOnce_When_TheFirstCommitFails()
     {
@@ -79,6 +222,100 @@ public partial class GuideTests
         Assert.Equal("True: Draft, 0\nTrue: Launch, 1, Launch\n", output);
     }
 
+    [Fact]
+    public async Task ProjectLock_Should_LetOnlyOneRunIn_When_TheKeyIsTheSame()
+    {
+        var output = await RunWithProjectHeldAsync(
+            """
+            var second = executor.ExecuteAsync(TimedRename(1)).AsTask();
+            var other = await executor.ExecuteAsync(TimedRename(2));
+            Console.WriteLine($"{other.IsOk}, {second.IsCompleted}, {entries}");
+            release.SetResult();
+            Console.WriteLine($"{(await first).IsOk}, {(await second).IsOk}, {entries}");
+            """);
+
+        Assert.Equal("True, False, 1\nTrue, True, 2\n", output);
+    }
+
+    [Fact]
+    public async Task ProjectLock_Should_BeFreeAgain_When_TheWorkFailsOrTheWaitIsCanceled()
+    {
+        var output = await RunWithProjectHeldAsync(
+            """
+            using var source = new CancellationTokenSource();
+            var waiting = executor.ExecuteAsync(TimedRename(1), source.Token).AsTask();
+            source.Cancel();
+            try
+            {
+                await waiting;
+            }
+            catch (OperationCanceledException) when (source.IsCancellationRequested)
+            {
+                Console.WriteLine($"Canceled, {entries}");
+            }
+
+            release.SetResult();
+            await first;
+            writable = false;
+            var failed = await executor.ExecuteAsync(RenameLocked(1, "Denied"));
+            writable = true;
+            var next = await executor.ExecuteAsync(RenameLocked(1, "Launch"));
+            Console.WriteLine($"{failed.Error is AccessDenied}, {next.IsOk}, {entries}");
+            """);
+
+        Assert.Equal("Canceled, 1\nTrue, True, 3\n", output);
+    }
+
+    [Fact]
+    public async Task ProjectLock_Should_ReturnTimedOut_When_AnOperationTakesTheSameKeyTwice()
+    {
+        var project = CreateGuideProject("resources/locks", "Fluent")
+            .AddComposition("LockTwice(int Id)", "Project", "GetProjectById(Id).WithProjectLock(Id).WithProjectLock(Id)");
+        var output = await RunAsync(
+            project,
+            """
+            using var services = new ServiceCollection().AddSingleton<ProjectLocks>().BuildServiceProvider();
+            var clock = new FakeTimeProvider();
+            var executor = new StepExecutor(services);
+            var run = executor.ExecuteAsync(Provide(LockTwice(1), (TimeProvider)clock)).AsTask();
+            clock.Advance(TimeSpan.FromSeconds(1));
+            var result = await run.WaitAsync(TimeSpan.FromSeconds(30));
+            Console.WriteLine($"{result.Error.Value is TimedOut}");
+            """);
+
+        Assert.Equal("True\n", output);
+    }
+
+    private static Task<string> RunWithProjectHeldAsync(string program)
+        => RunAsync(
+            CreateGuideProject("resources/locks", "Fluent"),
+            $$"""
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var entries = 0;
+            var writable = true;
+            var lookup = Projects.GetProjectById.Replace(async (step, _) =>
+            {
+                if (step.Id == 1 && Interlocked.Increment(ref entries) == 1)
+                {
+                    entered.SetResult();
+                    await release.Task;
+                }
+
+                return new Project(step.Id, "Draft", writable);
+            });
+            using var services = new ServiceCollection()
+                .AddSingleton<ProjectLocks>()
+                .AddSingleton<LeaseStore>()
+                .BuildServiceProvider();
+            var executor = new StepExecutor(new StepRuntime(lookup), services);
+            var clock = new FakeTimeProvider();
+            IStep<Project> TimedRename(int id) => Provide(RenameLocked(id, "Launch"), (TimeProvider)clock);
+            var first = executor.ExecuteAsync(TimedRename(1)).AsTask();
+            await entered.Task;
+            {{program}}
+            """).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
     private static GuideProject CreateTransactionProject(string page, string syntax)
     {
         var project = CreateGuideProject(page, syntax);
@@ -87,6 +324,8 @@ public partial class GuideTests
             public sealed class Lease(LeaseStore store) : IDisposable
             {
                 private readonly List<Action> _changes = [];
+
+                public Lease Join() => throw new NotSupportedException();
 
                 public void Stage(Project project) => _changes.Add(() => store.Projects.Save(project));
 

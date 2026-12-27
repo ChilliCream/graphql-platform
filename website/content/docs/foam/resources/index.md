@@ -86,7 +86,7 @@ The `Lease` class in this example implements `IDisposable`, so Foam can call `Di
 
 ## Release a resource with your own step
 
-You can pass a third argument to `Using`: a lambda that receives the resource and returns the step that releases it. A lock, for example, may need to be handed back to the service that gave it out.
+You can pass a third argument to `Using`: a lambda that receives the resource and returns the step that releases it. A lock, for example, may need to be handed back to the service that gave it out. For a lock that you release by disposing its handle, see [Locks](./locks.md).
 
 The `LockProject` step prevents others from changing the project and returns a `ProjectLock`:
 

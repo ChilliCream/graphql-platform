@@ -37,6 +37,8 @@ But `Clear` makes the context forget everything it tracks, even on the first att
 
 Open the transaction once, in the outermost operation. If you [nest `Transaction` calls](./transactions.md#nest-operations-in-a-transaction) on the same `AppDbContext`, the build does not report it, but `BeginTransactionAsync` throws an `InvalidOperationException` when the inner transaction starts.
 
+To [join an open transaction](./transactions.md#join-an-open-transaction), have `Begin` check `database.Database.CurrentTransaction` instead of taking a `[Scoped]` lease. If a transaction is already open, do not call `ChangeTracker.Clear()`. Return a lease that neither commits nor disposes the transaction. The operation that opened it is responsible for both. As with the `Lease` in that example, joined work that does not finish must keep the outer transaction from committing. Otherwise an outer operation that handles the error saves the changes the joined work already wrote.
+
 # Retry a commit in PostgreSQL
 
 The `Commit` step for Entity Framework Core throws an exception when the commit fails, so `Retry` does not react to it. The following version returns a `CommitFailed` error when PostgreSQL reports a serialization failure during the commit:

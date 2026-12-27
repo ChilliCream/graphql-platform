@@ -348,6 +348,78 @@ public partial class GuideTests
     }
 
     [Theory]
+    [InlineData("LoadProjects([1, 2, 3, 4])")]
+    [InlineData("LoadProjectsAtOnce([1, 2, 3, 4])")]
+    [InlineData("LoadProjects([1, 2]).Then(_ => LoadProjectsAtOnce([3, 4]))")]
+    public async Task LimitCalls_Should_ReturnTheLimitError_When_ALoopMakesTooManyCalls(string expression)
+    {
+        // arrange
+        const string page = "wrapping-steps";
+        var project = CreateGuideProject(page, "Fluent")
+            .AddComposition("LoadAll", "ImmutableArray<Project>", expression);
+        var registration = Example(page, "", "new CallBudget(20)").Replace("(20)", "(3)");
+
+        // act
+        var output = await RunAsync(
+            project,
+            $$"""
+            var store = new ProjectStore();
+            foreach (var id in Enumerable.Range(1, 4))
+            {
+                store.Save(new Project(id, $"P{id}", Writable: true));
+            }
+
+            var services = new ServiceCollection();
+            services.AddSingleton(store).AddSingleton<ProjectApi>();
+            {{registration}}
+            using var provider = services.BuildServiceProvider();
+            using var scope = provider.CreateScope();
+            var log = new CallLog();
+            var executor = new StepExecutor(new StepRuntime(log), scope.ServiceProvider);
+            IStep<ImmutableArray<Project>> step = LoadAll();
+            var result = await executor.ExecuteAsync(step);
+            Console.WriteLine($"{result.Error.Value}: {log.Calls.OfType<FetchProject>().Count()}");
+            """);
+
+        // assert
+        Assert.Equal("CallLimitReached { Limit = 3 }: 3\n", output);
+    }
+
+    [Fact]
+    public async Task LimitCalls_Should_CountEachAttempt_When_PlacedBeforeRetry()
+    {
+        // arrange
+        const string page = "wrapping-steps";
+        var positions = Example(page, "", "// Limits each attempt.").Split("\n\n");
+        var project = CreateGuideProject(page, "Fluent")
+            .AddComposition("LimitAttempts", "Lease", positions[0])
+            .AddComposition("LimitOnce", "Lease", positions[1]);
+
+        // act
+        var output = await RunAsync(
+            project,
+            """
+            foreach (var step in new IStep<Lease>[] { LimitAttempts(), LimitOnce() })
+            {
+                var store = new LeaseStore { BusyTries = int.MaxValue };
+                using var services = new ServiceCollection()
+                    .AddSingleton(store)
+                    .AddScoped(_ => new CallBudget(3))
+                    .BuildServiceProvider();
+                using var scope = services.CreateScope();
+                var log = new CallLog();
+                var executor = new StepExecutor(new StepRuntime(log), scope.ServiceProvider);
+                var result = await executor.ExecuteAsync(step);
+                var checks = log.Calls.OfType<UseCall>().Count();
+                Console.WriteLine($"{result.Error.Value.GetType().Name}: calls={store.Tries}, checks={checks}");
+            }
+            """);
+
+        // assert
+        Assert.Equal("CallLimitReached: calls=3, checks=4\nStoreBusy: calls=5, checks=1\n", output);
+    }
+
+    [Theory]
     [MemberData(nameof(Syntaxes))]
     public async Task CountMiss_Should_KeepTheError_When_TheProjectIsMissing(string syntax)
     {
@@ -391,6 +463,8 @@ public partial class GuideTests
             """
             public sealed class Lease(LeaseStore store) : IDisposable
             {
+                public Lease Join() => throw new NotSupportedException();
+
                 public void Stage(Project project) => store.Trace.Add("stage");
 
                 public bool Commit()

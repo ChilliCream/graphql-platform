@@ -4,11 +4,11 @@ Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project.
 
 Reuse in Foam comes from small steps. A leaf is reused by calling it from many compositions. A **wrapper** reuses what happens around a step: it is a composition that receives the work as an input of type `IStep<T>` and decides what runs before it, after it, or while it runs.
 
-| To | Use |
-|---|---|
-| Add behaviour that is part of the program and that a reader should see at the call, such as a transaction, an audit entry or a lock | A wrapper |
-| Time, log or trace steps without a change to any call | A listener, see [observing](observing.md) |
-| Run two or three steps in a fixed order for one use case | A plain composition. It needs no `IStep<T>` input. |
+| To                                                                                                                                                | Use                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Add behaviour that is part of the program and that a reader should see at the call, such as a transaction, an audit entry, a lock or a call limit | A wrapper                                          |
+| Time, log or trace steps without a change to any call                                                                                             | A listener, see [observing](observing.md)          |
+| Run two or three steps in a fixed order for one use case                                                                                          | A plain composition. It needs no `IStep<T>` input. |
 
 ## Write a wrapper
 
@@ -67,14 +67,14 @@ public sealed partial record RenameAudited(int Id, string Name)
 
 Foam generates two ways to call a wrapper whose first input is the `IStep<T>`: the factory `Audited(work, "rename 1")`, and a method on the step, `work.Audited("rename 1")`. Both build the same plan. The method form is an extension method in the namespace of the wrapper, so a file outside of that namespace needs `using Projects;` for it.
 
-| The wrapper adds | Body of `Execute` |
-|---|---|
-| Work before the child | `Before().Then(Next)` |
-| Work after the child succeeded | `Next.Do(After())` |
-| Cleanup after every outcome | `Next.Finally(Cleanup())`. The cleanup step returns no value and cannot fail. |
-| A resource for the steps inside | `Provide(Next, resource)`, or `Using(Open(), resource => Provide(Next, resource))`, see [resources](resources.md) |
-| A retry or a deadline | `Next.Retry(...)`, `Next.Timeout(...)`, see [recovery](recovery.md) |
-| A changed value or type, in a wrapper that is not generic | `Next.Map(project => project.Name)`, as `NameOf` does |
+| The wrapper adds                                          | Body of `Execute`                                                                                                 |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Work before the child                                     | `Before().Then(Next)`                                                                                             |
+| Work after the child succeeded                            | `Next.Do(After())`                                                                                                |
+| Cleanup after every outcome                               | `Next.Finally(Cleanup())`. The cleanup step returns no value and cannot fail.                                     |
+| A resource for the steps inside                           | `Provide(Next, resource)`, or `Using(Open(), resource => Provide(Next, resource))`, see [resources](resources.md) |
+| A retry or a deadline                                     | `Next.Retry(...)`, `Next.Timeout(...)`, see [recovery](recovery.md)                                               |
+| A changed value or type, in a wrapper that is not generic | `Next.Map(project => project.Name)`, as `NameOf` does                                                             |
 
 Follow these rules. The build checks them:
 

@@ -85,6 +85,89 @@ Begin()
 
 The first attempt might return `StoreBusy` and the second might succeed. In this case, placing `CountCalls` before `Retry` gives a count of two because `Retry` repeats both `Begin` and `CountCalls`. With `CountCalls` after `Retry`, the count is one because `Retry` repeats only `Begin`.
 
+# Limit calls
+
+A wrapper can limit how many times a request calls a step. In this example, `CallBudget` keeps track of how many calls the request has used, and `LimitCalls` checks the budget before it runs `Next`. Both are part of your application, not Foam.
+
+When the budget runs out, `UseCall` returns `CallLimitReached` and `Next` does not run. The caller can handle `CallLimitReached` like any other [expected error](./errors/handling-errors.md).
+
+```csharp
+public sealed record CallLimitReached(int Limit);
+
+public sealed class CallBudget(int limit)
+{
+    private int _used;
+
+    public int Limit => limit;
+
+    public bool TryUse() => Interlocked.Increment(ref _used) <= limit;
+}
+
+[Step]
+public readonly partial record struct UseCall
+{
+    private Result<Unit> Execute(CallBudget budget)
+        => budget.TryUse()
+            ? Ok()
+            : Error(new CallLimitReached(budget.Limit));
+}
+
+[Step]
+public sealed partial record LimitCalls<T>(IStep<T> Next)
+{
+    private IStep<T> Execute() => UseCall().Then(Next);
+}
+```
+
+Register `CallBudget` as a scoped service to give each request its own budget. This registration allows up to 20 calls per request:
+
+```csharp
+services.AddScoped(_ => new CallBudget(20));
+```
+
+Put `LimitCalls` on the call you want to limit. Both operations below use one call for each project they fetch. `LoadProjects` fetches one project at a time, while `LoadProjectsAtOnce` lets the fetches overlap.
+
+```csharp
+[Step]
+public sealed partial record LoadProjects(ImmutableArray<int> Ids)
+{
+    private IStep<ImmutableArray<Project>> Execute()
+        => ForEach(Ids, id => FetchProject(id).LimitCalls());
+}
+
+[Step]
+public sealed partial record LoadProjectsAtOnce(ImmutableArray<int> Ids)
+{
+    private IStep<ImmutableArray<Project>> Execute()
+        => ParallelForEach(Ids, id => FetchProject(id).LimitCalls());
+}
+```
+
+All calls with `LimitCalls` in the same request scope share the budget, even in loops and nested operations. `Interlocked.Increment` lets overlapping steps update the count safely. Only the calls you wrap count. If a wrapped leaf sends five HTTP requests, it still uses just one call.
+
+As with `CountCalls`, the position of `LimitCalls` next to `Retry` matters. Here `Retry` allows up to four more attempts after the first:
+
+```csharp
+// Limits each attempt.
+Begin()
+    .LimitCalls()
+    .Retry(On<StoreBusy>(Recurs(4)))
+
+// Limits the whole call, including all its attempts.
+Begin()
+    .Retry(On<StoreBusy>(Recurs(4)))
+    .LimitCalls()
+```
+
+Suppose the budget has three calls left and `Begin` always returns `StoreBusy`. With `LimitCalls` before `Retry`, each attempt uses one call. The fourth attempt stops at `UseCall`. `Retry` only retries `StoreBusy`, so it returns `CallLimitReached` to the caller. With `LimitCalls` after `Retry`, all five attempts together use one call and the caller gets `StoreBusy`.
+
+| To                                           | Use                                                                                                                                          |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Count or time a step wherever it runs        | A [listener](./observing-steps.md#write-a-listener) or the [`foam.step.duration` histogram](./observing-steps.md#measure-with-opentelemetry) |
+| Count the calls at one place in an operation | A wrapper such as `CountCalls`                                                                                                               |
+| Stop after a number of calls                 | A wrapper that returns an error, such as `LimitCalls`                                                                                        |
+| Check the number of calls in a test          | [`CallLog`](./testing.md#check-which-steps-ran)                                                                                              |
+
 # Handle the errors of the child
 
 A wrapper can handle the errors of the step it runs. `OrNull` returns `null` when `Next` fails, whatever the error is:

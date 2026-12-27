@@ -39,6 +39,7 @@ To run one step per item, use `ForEach` for items that need an order or do not w
 - [Transactions](resources/transactions.md): Share an open transaction with nested steps and retry it.
 - [After a Commit](resources/after-commit.md): Clear a cache entry after a commit or store a message with the change.
 - [Entity Framework Core](resources/entity-framework-core.md): Use a database transaction as a resource.
+- [Locks](resources/locks.md): Run one operation at a time per key and limit the wait for the lock.
 - [Conditions](conditions/index.md): Make a write require a check.
 - [Losing a condition](conditions/losing-a-condition.md): See when a check has to run again.
 - [Branches and loops](conditions/branches-and-loops.md): Place a check so that it covers every path.
