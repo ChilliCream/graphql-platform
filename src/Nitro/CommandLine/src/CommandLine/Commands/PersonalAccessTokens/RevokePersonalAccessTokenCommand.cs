@@ -51,44 +51,43 @@ internal sealed class RevokePersonalAccessTokenCommand : Command
             }
         }
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Revoking personal access token '{patId.EscapeMarkup()}'",
-            "Failed to revoke the personal access token."))
+            "Failed to revoke the personal access token.");
+
+        var data = await client.RevokePersonalAccessTokenAsync(patId, cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.RevokePersonalAccessTokenAsync(patId, cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IPersonalAccessTokenNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IPersonalAccessTokenNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                return ExitCodes.Error;
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            if (data.PersonalAccessToken is not IPersonalAccessTokenDetailPrompt_PersonalAccessToken token)
-            {
-                await activity.FailAllAsync();
-                console.Error.WriteErrorLine("Could not revoke personal access token.");
-                return ExitCodes.Error;
-            }
-
-            activity.Success($"Revoked personal access token '{patId.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(PersonalAccessTokenDetailPrompt.From(token).ToObject()));
-
-            return ExitCodes.Success;
+            return ExitCodes.Error;
         }
+
+        if (data.PersonalAccessToken is not IPersonalAccessTokenDetailPrompt_PersonalAccessToken token)
+        {
+            await activity.FailAllAsync();
+            console.Error.WriteErrorLine("Could not revoke personal access token.");
+            return ExitCodes.Error;
+        }
+
+        activity.Success($"Revoked personal access token '{patId.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(PersonalAccessTokenDetailPrompt.From(token).ToObject()));
+
+        return ExitCodes.Success;
     }
 }

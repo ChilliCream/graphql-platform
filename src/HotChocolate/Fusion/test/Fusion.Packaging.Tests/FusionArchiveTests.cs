@@ -670,23 +670,21 @@ public sealed class FusionArchiveTests : IDisposable
         using var publicOnlyCert = X509CertificateLoader.LoadCertificate(cert.Export(X509ContentType.Cert));
 
         // Act & Assert
-        using (var archive = FusionArchive.Create(stream, leaveOpen: true))
-        {
-            var metadata = CreateTestMetadata();
-            await archive.SetArchiveMetadataAsync(metadata, TestContext.Current.CancellationToken);
-            await archive.SetGatewayConfigurationAsync(
-                "schema",
-                CreateSettingsJson(),
-                new Version("2.0.0"),
-                TestContext.Current.CancellationToken);
+        using var archive = FusionArchive.Create(stream, leaveOpen: true);
+        var metadata = CreateTestMetadata();
+        await archive.SetArchiveMetadataAsync(metadata, TestContext.Current.CancellationToken);
+        await archive.SetGatewayConfigurationAsync(
+            "schema",
+            CreateSettingsJson(),
+            new Version("2.0.0"),
+            TestContext.Current.CancellationToken);
 
-            // Sign with private key
-            await archive.SignArchiveAsync(cert, TestContext.Current.CancellationToken);
+        // Sign with private key
+        await archive.SignArchiveAsync(cert, TestContext.Current.CancellationToken);
 
-            // Verify with public key only
-            var result = await archive.VerifySignatureAsync(publicOnlyCert, TestContext.Current.CancellationToken);
-            Assert.Equal(SignatureVerificationResult.Valid, result);
-        }
+        // Verify with public key only
+        var result = await archive.VerifySignatureAsync(publicOnlyCert, TestContext.Current.CancellationToken);
+        Assert.Equal(SignatureVerificationResult.Valid, result);
     }
 
     [Fact]
@@ -775,26 +773,24 @@ public sealed class FusionArchiveTests : IDisposable
 
         // Assert - Reopen and verify persistence
         stream.Position = 0;
-        using (var readArchive = FusionArchive.Open(stream, leaveOpen: true))
-        {
-            var retrievedMetadata = await readArchive.GetArchiveMetadataAsync(TestContext.Current.CancellationToken);
-            Assert.NotNull(retrievedMetadata);
-            Assert.Equal(
-                metadata.SupportedGatewayFormats.ToArray(),
-                retrievedMetadata.SupportedGatewayFormats.ToArray());
+        using var readArchive = FusionArchive.Open(stream, leaveOpen: true);
+        var retrievedMetadata = await readArchive.GetArchiveMetadataAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(retrievedMetadata);
+        Assert.Equal(
+            metadata.SupportedGatewayFormats.ToArray(),
+            retrievedMetadata.SupportedGatewayFormats.ToArray());
 
-            var result = await readArchive.TryGetGatewayConfigurationAsync(
-                new Version("2.0.0"),
-                TestContext.Current.CancellationToken);
-            Assert.NotNull(result);
+        var result = await readArchive.TryGetGatewayConfigurationAsync(
+            new Version("2.0.0"),
+            TestContext.Current.CancellationToken);
+        Assert.NotNull(result);
 
-            using var streamReader = new StreamReader(await result.OpenReadSchemaAsync(
-                TestContext.Current.CancellationToken));
-            var retrievedSchema = await streamReader.ReadToEndAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(schema, retrievedSchema);
+        using var streamReader = new StreamReader(await result.OpenReadSchemaAsync(
+            TestContext.Current.CancellationToken));
+        var retrievedSchema = await streamReader.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(schema, retrievedSchema);
 
-            result.Dispose();
-        }
+        result.Dispose();
     }
 
     [Fact]
@@ -834,20 +830,18 @@ public sealed class FusionArchiveTests : IDisposable
 
         // Assert - Verify modification
         stream.Position = 0;
-        using (var readArchive = FusionArchive.Open(stream, leaveOpen: true))
-        {
-            var result = await readArchive.TryGetGatewayConfigurationAsync(
-                new Version("2.0.0"),
-                TestContext.Current.CancellationToken);
-            Assert.NotNull(result);
+        using var readArchive = FusionArchive.Open(stream, leaveOpen: true);
+        var result = await readArchive.TryGetGatewayConfigurationAsync(
+            new Version("2.0.0"),
+            TestContext.Current.CancellationToken);
+        Assert.NotNull(result);
 
-            using var streamReader = new StreamReader(await result.OpenReadSchemaAsync(
-                TestContext.Current.CancellationToken));
-            var retrievedSchema = await streamReader.ReadToEndAsync(TestContext.Current.CancellationToken);
-            Assert.Equal("modified schema", retrievedSchema);
+        using var streamReader = new StreamReader(await result.OpenReadSchemaAsync(
+            TestContext.Current.CancellationToken));
+        var retrievedSchema = await streamReader.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("modified schema", retrievedSchema);
 
-            result.Dispose();
-        }
+        result.Dispose();
     }
 
     [Fact]

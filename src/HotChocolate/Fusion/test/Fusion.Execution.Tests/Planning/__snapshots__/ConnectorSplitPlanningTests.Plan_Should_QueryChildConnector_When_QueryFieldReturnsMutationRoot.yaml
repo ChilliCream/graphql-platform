@@ -1,0 +1,32 @@
+id: 51cdfc978eeb2cc61c5352349cca6ba5240a9a80fbd05136c0c45090ef0c735e
+operation:
+  - document: |
+      {
+        last {
+          ping
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Mutation_ping_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          last {
+            ping
+          }
+        }
+      hash: 33494507e1e8d745c752c1b43e1f28d16539d28c99dfe8eef18303756fcc7526
+      shortHash: "33494507"
+      xxHash: 4032577514654308285
+    resultSelectionSet: >-
+      { last }
