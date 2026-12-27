@@ -4056,9 +4056,10 @@ public sealed partial class OperationPlanner
     {
         // A requirement of an Apollo Federation source schema is not expanded per implementing type.
         // Below a deferred anchor, or in an operation with a deferred fragment below its root, only
-        // a requirement that starts in the requiring schema is.
+        // a field requirement that starts in the requiring schema is.
         var requirements = ((current.DeferAnchorPath is null && !current.HasDeferredFragments)
-                || (target.Type is FusionObjectTypeDefinition targetType
+                || (!allowRequiringSchemaSteps
+                    && target.Type is FusionObjectTypeDefinition targetType
                     && ServesAnySelection(requirementSelections, targetType, current.SchemaName)))
             && _schema.GetSourceSchemaConnectorKind(current.SchemaName) != ConnectorKindNames.ApolloFederation
             ? ExpandDivergentRequirementFields(requirementSelections, target.Type)
@@ -4164,7 +4165,8 @@ public sealed partial class OperationPlanner
                 conditions,
                 index,
                 requirementAliases,
-                // merged selection sets of the parent step are redirected in every operation.
+                // the parent step is redirected to its merged selection sets, and its set of
+                // selection sets is updated, in every operation.
                 hasDeferredFragments: current.HasDeferredFragments && !isParentStep,
                 out var updatedStep,
                 out var unresolvable,
@@ -4360,18 +4362,15 @@ public sealed partial class OperationPlanner
 
         foreach (var selection in selections.Selections)
         {
-            switch (selection)
+            if (selection is FieldNode fieldNode
+                && type.Fields.TryGetField(
+                    fieldNode.Name.Value,
+                    allowInaccessibleFields: true,
+                    out var field)
+                && field.Sources.TryGetMember(schemaName, out var source)
+                && source is { IsExternal: false, IsSourceExternal: false })
             {
-                case FieldNode fieldNode
-                    when type.Fields.TryGetField(
-                            fieldNode.Name.Value,
-                            allowInaccessibleFields: true,
-                            out var field)
-                        && field.Sources.TryGetMember(schemaName, out var source)
-                        && source is { IsExternal: false, IsSourceExternal: false }:
-                case InlineFragmentNode inlineFragment
-                    when ServesAnySelection(inlineFragment.SelectionSet, type, schemaName):
-                    return true;
+                return true;
             }
         }
 

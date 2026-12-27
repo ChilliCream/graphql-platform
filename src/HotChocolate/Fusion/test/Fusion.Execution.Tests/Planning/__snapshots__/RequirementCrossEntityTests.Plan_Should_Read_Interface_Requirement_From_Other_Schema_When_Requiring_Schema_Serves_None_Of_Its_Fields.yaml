@@ -1,4 +1,4 @@
-id: fa5a201578f065397e6b528c321c2b55f9060e2872214e49ccdddf53a014e614
+id: 66633db566296a271e1ce0de214aff2c4985c4c547e2c1ae0fbe2225603efbb5
 operation:
   - document: |
       {
@@ -91,30 +91,25 @@ nodes:
       document: |
         query Op_123456789101112_3($__fusion_3_id: ID!) {
           itemById(id: $__fusion_3_id) {
-            ... on HasMedia {
+            media {
               __typename
-              ... on Item {
-                media {
-                  __typename
-                  ... on Photo {
-                    id
-                  }
-                  ... on Video {
-                    owner {
-                      id
-                    }
-                  }
+              ... on Photo {
+                id
+              }
+              ... on Video {
+                owner {
+                  id
                 }
               }
             }
           }
         }
-      hash: dab804de252ffb7a24275d0e915f8e7c19d3d144691372992f53e56912ffd4cf
-      shortHash: dab804de
-      xxHash: 11345551790758768462
+      hash: 9049b32c061fe6e7529d1003489fe121e01b5a03d3c55c6fd5393504f2219d0a
+      shortHash: 9049b32c
+      xxHash: 17432700833752476714
     lookupTypeName: Item
     resultSelectionSet: >-
-      { ... on HasMedia { __typename ... on Item { media { __typename ... on Photo { id } ... on Video { owner } } } } }
+      { media { __typename ... on Photo { id } ... on Video { owner } } }
     source: $.itemById
     target: $.items
     requirements:
@@ -144,12 +139,12 @@ nodes:
     resultSelectionSet: >-
       { name }
     source: $.ownerById
-    target: $.items<HasMedia><Item>.media<Video>.owner
+    target: $.items.media<Video>.owner
     batchingGroupId: 7
     requirements:
       - name: __fusion_4_id
         type: ID!
-        path: $.items<HasMedia><Item>.media<Video>.owner
+        path: $.items.media<Video>.owner
         selectionMap: >-
           id
     dependencies:
@@ -175,12 +170,12 @@ nodes:
     resultSelectionSet: >-
       { owner }
     source: $.photoById
-    target: $.items<HasMedia><Item>.media<Photo>
+    target: $.items.media<Photo>
     batchingGroupId: 7
     requirements:
       - name: __fusion_5_id
         type: ID!
-        path: $.items<HasMedia><Item>.media<Photo>
+        path: $.items.media<Photo>
         selectionMap: >-
           id
     dependencies:
