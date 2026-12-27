@@ -2,8 +2,8 @@ namespace HotChocolate.Fusion.Connectors;
 
 /// <summary>
 /// Records the connector a generated source schema was split from: the authored connector
-/// schema, the field that carries the connector directive and the position of that directive
-/// among the connector directives on the field.
+/// schema, the field that carries the connector directive, or only the type for a connector
+/// on a type, and the position of the connector among the connectors of the field or the type.
 /// </summary>
 internal sealed class ConnectorOriginMetadata
 {

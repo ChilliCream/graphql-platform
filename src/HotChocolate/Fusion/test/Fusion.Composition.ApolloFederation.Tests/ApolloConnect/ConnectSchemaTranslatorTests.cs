@@ -505,7 +505,9 @@ public sealed class ConnectSchemaTranslatorTests
         var result = new SchemaComposer(
             [
                 new SourceSchemaText("users", Links + schema),
-                new SourceSchemaText("users_Query_fusion__lookup_User_0_0", "type Query { a: String }")
+                new SourceSchemaText(
+                    "users_Query_fusion__lookup_User_0_0",
+                    "type Query { a: String }")
             ],
             new SchemaComposerOptions(),
             log).Compose();
