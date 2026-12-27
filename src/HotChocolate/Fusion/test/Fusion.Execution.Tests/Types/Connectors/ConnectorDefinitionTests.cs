@@ -15,7 +15,7 @@ public sealed class ConnectorDefinitionTests
         // arrange
         const string schemaText = """
             enum fusion__Schema {
-              CRM_USER_ORDERS_0 @fusion__schema_metadata(name: "crm_User_orders_0", kind: "Http", origin: "crm", label: "User.orders#0")
+              CRM_USER_ORDERS_0 @fusion__schema_metadata(name: "crm_User_orders_0", kind: "Http", origin: "crm", coordinate: "User.orders#0")
             }
             type Query { user: User }
             type User {
@@ -43,7 +43,7 @@ public sealed class ConnectorDefinitionTests
     {
         // arrange
         const string schemaText = """
-            enum fusion__Schema { CRM @fusion__schema_metadata(name: "crm_orders", kind: "Http", origin: "crm", label: "Query.orders#0") }
+            enum fusion__Schema { CRM @fusion__schema_metadata(name: "crm_orders", kind: "Http", origin: "crm", coordinate: "Query.orders#0") }
             type Query {
               orders: Int @fusion__http(
                 schema: CRM, method: "POST", route: "/orders", selection: "count", source: "api",
@@ -61,7 +61,7 @@ public sealed class ConnectorDefinitionTests
         var http = Assert.IsType<HttpConnectorDefinition>(connector);
         Assert.Equal(
             ("crm", "Query.orders#0", "api"),
-            (http.SourceSchema.Origin, http.SourceSchema.Label, http.Source));
+            (http.SourceSchema.Origin, http.SourceSchema.Coordinate, http.Source));
         Assert.Equal(("ids", "id", 10), (http.BatchArgument, http.BatchKey?.Text, http.BatchMaxSize));
         Assert.Equal("{ ids: $args.ids }", http.Body?.Text);
         Assert.Equal(
@@ -70,6 +70,35 @@ public sealed class ConnectorDefinitionTests
                 http.Requirements[0].Map.Text,
                 http.Headers[0].Name,
                 http.Headers[0].Value?.Text));
+    }
+
+    [Fact]
+    public void Create_Should_ExposeCoordinateAndLabel_When_MetadataHasBoth()
+    {
+        // arrange
+        const string schemaText = """
+            enum fusion__Schema {
+              CRM @fusion__schema_metadata(
+                name: "crm_orders",
+                kind: "Http",
+                origin: "crm",
+                coordinate: "Query.orders#1",
+                label: "my_orders")
+            }
+            type Query {
+              orders: Int
+                @fusion__http(schema: CRM, method: "GET", route: "/orders", selection: "count")
+            }
+            """;
+
+        // act
+        Create(schemaText).TryGetConnector("crm_orders", out var connector);
+
+        // assert
+        var http = Assert.IsType<HttpConnectorDefinition>(connector);
+        Assert.Equal(
+            ("crm", "Query.orders#1", "my_orders"),
+            (http.SourceSchema.Origin, http.SourceSchema.Coordinate, http.SourceSchema.Label));
     }
 
     [Theory]

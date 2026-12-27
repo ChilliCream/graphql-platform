@@ -1353,6 +1353,7 @@ internal static class CompositeSchemaBuilder
                     GetString(metadata, "kind"))
                 {
                     Origin = GetString(metadata, "origin"),
+                    Coordinate = GetString(metadata, "coordinate"),
                     Label = GetString(metadata, "label"),
                     AllowNonResolvableInterfaceObjects =
                         GetValue(metadata, "allowNonResolvableInterfaceObjects") is BooleanValueNode { Value: true }

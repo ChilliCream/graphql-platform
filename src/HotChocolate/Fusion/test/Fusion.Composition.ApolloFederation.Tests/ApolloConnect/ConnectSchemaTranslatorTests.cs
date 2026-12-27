@@ -375,8 +375,10 @@ public sealed class ConnectSchemaTranslatorTests
 
     [Theory]
     [InlineData("id: \"findUser\",", "label: \"findUser\"")]
-    [InlineData("", "label: \"Query.user#0\"")]
-    public void Translate_Should_EmitOriginLabel_When_ConnectorHasAnOptionalId(string id, string label)
+    [InlineData("", null)]
+    public void Translate_Should_EmitCoordinateAndOnlyTheIdAsLabel_When_ConnectorHasAnOptionalId(
+        string id,
+        string? label)
     {
         // arrange
         var schema = $$"""
@@ -389,7 +391,38 @@ public sealed class ConnectSchemaTranslatorTests
         var output = Compose(Links + schema);
 
         // assert
-        Assert.Equal(label, Assert.Single(ReadLines(output, "label: \"")));
+        string[] expectedLabels = label is null ? [] : [label];
+        Assert.Equal(["coordinate: \"Query.user#0\""], ReadLines(output, "coordinate: \""));
+        Assert.Equal(expectedLabels, ReadLines(output, "label: \""));
+    }
+
+    [Theory]
+    [InlineData("id: \"first\",", "id: \"second\",", "label: \"first\"", "label: \"second\"")]
+    [InlineData("", "", null, null)]
+    public void Translate_Should_EmitOneCoordinatePerConnector_When_FieldHasTwoConnectors(
+        string firstId,
+        string secondId,
+        string? firstLabel,
+        string? secondLabel)
+    {
+        // arrange
+        var schema = $$"""
+            type Query {
+              user: ID
+                @connect({{firstId}} http: { GET: "https://example.com/first" }, selection: "id")
+                @connect({{secondId}} http: { GET: "https://example.com/second" }, selection: "id")
+            }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        string[] expectedLabels = firstLabel is null ? [] : [firstLabel, secondLabel!];
+        Assert.Equal(
+            ["coordinate: \"Query.user#0\"", "coordinate: \"Query.user#1\""],
+            ReadLines(output, "coordinate: \""));
+        Assert.Equal(expectedLabels, ReadLines(output, "label: \""));
     }
 
     [Theory]

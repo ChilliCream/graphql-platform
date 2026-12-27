@@ -48,7 +48,7 @@ internal sealed class ConnectorOriginMetadata
     public int Index { get; }
 
     /// <summary>
-    /// Gets the optional display label of the connector.
+    /// Gets the id of the Apollo <c>@connect</c> directive, or <c>null</c> if it declares none.
     /// </summary>
     public string? Label { get; }
 }
