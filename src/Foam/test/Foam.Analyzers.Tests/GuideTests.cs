@@ -209,6 +209,7 @@ public partial class GuideTests
     [InlineData("FOAM204", "public sealed partial record Validate(string Order)")]
     [InlineData("FOAM204", "public sealed partial record FindTaskCount(int Id)")]
     [InlineData("FOAM206", "public static double Total(this Box box)")]
+    [InlineData("FOAM206", "GetProjectName.Error error")]
     [InlineData("FOAM210", "public sealed partial record CheckInitiative(")]
     [InlineData("FOAM210", "public sealed partial record CheckProject(")]
     [InlineData("FOAM505", "public sealed partial record Echo<T>(")]

@@ -82,8 +82,8 @@ public sealed class ConditionOperandTests
     [InlineData("Id.Known(1) && (bool)Id.Flag(1) ? Num(Id) : Num(0)")]
     // C# knows that the first branch never runs.
     [InlineData("false && Id.Flag(1) ? Num(Id) : Num(0)")]
-    [InlineData("from i in Load(Id) let b = i.Known(1) && i.Flag(1) from r in b ? Num(i) : Num(0) select r")]
-    [InlineData("from i in Load(Id) let b = i.Flag(1) from r in i.Known(1) && b ? Num(i) : Num(0) select r")]
+    [InlineData("from i in Load(Id) let b = i.Known(1) && (bool)i.Flag(1) from r in b ? Num(i) : Num(0) select r")]
+    [InlineData("from i in Load(Id) let b = (bool)i.Flag(1) from r in i.Known(1) && b ? Num(i) : Num(0) select r")]
     [InlineData("Load(Id).Map(i => i.Known(1) && i.Flag(1) ? \"a\" + i : \"b\")")]
     [InlineData("Id switch { > 0 when Id.Known(1) && Id.Flag(1) => Num(Id), _ => Num(0) }")]
     [InlineData("Id switch { var x when x.Known(1) && x.Flag(1) => Num(x), _ => Num(Id) }")]
@@ -132,8 +132,8 @@ public sealed class ConditionOperandTests
                 .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
                 .ToString(issue.Location.SourceSpan));
         Assert.Equal(
-            $"'{condition}' in 'global::App.Run' binds to the wrong operation. The condition has the type '{type}', not "
-                + $"'bool'. Another source generator changed the type of an operand. {advice} See "
+            $"'{condition}' in 'global::App.Run' binds to the wrong operation. The condition has the type '{type}', "
+                + $"but Foam read it as 'bool' before the generated code existed. {advice} See "
                 + "https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam "
                 + "package.",
             issue.GetMessage());

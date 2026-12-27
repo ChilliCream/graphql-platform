@@ -971,9 +971,9 @@ public sealed class AnswerMethodTests
                 issue.GetMessage(),
                 StringComparison.Ordinal);
             Assert.Contains(
-                "', whose answer does not prove 'Readable' on 'i'. Another source generator changed what C# selects. "
-                    + "Cast the arguments to the input types of the method that declares 'Proves', or call it through "
-                    + "its class.",
+                "', whose answer does not prove 'Readable' on 'i'. Before the generated code existed, C# selected "
+                    + "another method. Cast the arguments to the input types of the method that declares 'Proves', or "
+                    + "call it through its class.",
                 issue.GetMessage(),
                 StringComparison.Ordinal);
         }

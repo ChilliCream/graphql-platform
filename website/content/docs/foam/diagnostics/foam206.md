@@ -701,9 +701,9 @@ If the class is not `partial`, use a type that Foam knows. `Show` takes an `obje
 
 Foam reports FOAM206 only when the step belongs to the same project. If `Keep` comes from a referenced project, the call is reported as [FOAM201](./foam201.md) instead. Both fixes work there too.
 
-## Another source generator adds an overload of a check
+## Generated code changes which check a condition calls
 
-A method with [`Proves` on an input](../conditions/index.md#check-with-a-method) proves a condition when it returns `true`. Foam reads which method the call selects before it can see the code of other source generators. If another generator adds an overload that fits better, or gives an argument an interface that an overload takes, C# calls that method instead. When its answer does not prove the same condition on the same value, Foam reports FOAM206, because the guarded step would run without the check.
+A method with [`Proves` on an input](../conditions/index.md#check-with-a-method) proves a condition when it returns `true`. Foam reads which method the call selects before any generated code exists. That code can come from another source generator or from Foam itself. If it adds an overload that fits better, or a type that an overload takes, C# calls that method instead. When its answer does not prove the same condition on the same value, Foam reports FOAM206, because the guarded step would run without the check.
 
 Here another generator adds this method to your project:
 
@@ -759,7 +759,7 @@ public sealed partial record RenameProject(int Id, int User, string Name)
 ```
 
 ```text wrap
-'project.IsOwnedBy(User)' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects 'Projects.ProjectRules.IsOwnedBy(Projects.Project, int)', whose answer does not prove 'Writable' on 'project'. Another source generator changed what C# selects. Cast the arguments to the input types of the method that declares 'Proves', or call it through its class. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+'project.IsOwnedBy(User)' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects 'Projects.ProjectRules.IsOwnedBy(Projects.Project, int)', whose answer does not prove 'Writable' on 'project'. Before the generated code existed, C# selected another method. Cast the arguments to the input types of the method that declares 'Proves', or call it through its class. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
 Cast the argument to the type of the input. C# then selects your method again. A cast does not help when the generated method has the same inputs and its class is in a nearer namespace. In that case, call your method through its class, as in `ProjectRules.IsOwnedBy(project, User)`. If you can, give your method a name that the other generator does not use.
@@ -804,9 +804,9 @@ public sealed partial record RenameProject(int Id, int User, string Name)
 }
 ```
 
-## Another source generator changes the type of an operand
+## Generated code changes the type of an operand
 
-The answer of a leaf or a method proves a condition only when it decides which branch runs. In `allowed && other`, it does when both operands are a `bool`. A type can also declare operators that C# uses for `&&` and `||`, and these can have any result. If another generator changes an operand to such a type after Foam has read the condition, the guarded step could run although the check failed. Foam then reports FOAM206, also when the operators of that type work like those of `bool`, because it does not look into them.
+The answer of a leaf or a method proves a condition only when it decides which branch runs. In `allowed && other`, it does when both operands are a `bool`. A type can also declare operators that C# uses for `&&` and `||`, and these can have any result. If generated code changes an operand to such a type after Foam has read the condition, the guarded step could run although the check failed. Foam then reports FOAM206, also when the operators of that type work like those of `bool`, because it does not look into them.
 
 Here another generator adds an overload that returns a type of its own:
 
@@ -877,7 +877,7 @@ public sealed partial record RenameProject(int Id, string Name)
 ```
 
 ```text wrap
-'allowed && Features.IsEnabled("rename")' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects the '&&' of 'Projects.Feature', not of 'bool', so the condition can ignore the answer of 'allowed'. Another source generator changed the type of an operand. Cast the operands to 'bool'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+'allowed && Features.IsEnabled("rename")' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects the '&&' of 'Projects.Feature', but Foam read it as the one of 'bool' before the generated code existed. The condition can therefore ignore the answer of 'allowed'. Cast the operands to 'bool'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
 Cast the operand to `bool`. C# then uses the `&&` of `bool`, and the answer decides again.
@@ -930,9 +930,85 @@ public sealed partial record RenameProject(int Id, string Name)
 
 A type can have the operators and no conversion to `bool`. The cast then does not compile, and the message says so. Write `(Features.IsEnabled("rename") ? true : false)` instead.
 
-Foam also reports FOAM206 for a condition that tests no such answer when the generated plan cannot test the new type of the condition. That is a type without a conversion to `bool`, or `dynamic` when the plan repeats the condition for a branch. The message then says `The condition has the type 'dynamic', not 'bool'.` The fix is the same.
+Foam also reports FOAM206 for a condition that tests no such answer when the generated plan cannot test the new type of the condition. That is a type without a conversion to `bool`, or `dynamic` when the plan repeats the condition for a branch. The message then says `The condition has the type 'dynamic', but Foam read it as 'bool' before the generated code existed.` The fix is the same.
 
-The value of a `let` clause has the same limit. The plan keeps it in the type that Foam saw, so Foam reports FOAM206 when the new type does not convert to that type. If `i.Size(1)` returned an `int` and now returns a `long`, the message says `The value has the type 'long', not 'int'.` Write `let size = (long)i.Size(1)`. Foam cannot see a type that the other generator declares, so convert such a value to a type from your own code or a library.
+## Generated code changes the type of a value
+
+A composition must compute each value in the type that Foam read. This applies to the results of `let`, `select`, `Map` and `Ok`, the items of a loop, a resource, the arguments of a step before its child, and the variables that a condition passes to a branch. Foam reads these types before any generated code exists and writes them into the plan. If C# gives a value another type in the finished build, Foam reports FOAM206. It also does so when the new type converts to the old one, because later code can select another overload for it or print something else.
+
+The generated code can come from Foam itself. The part of a step that Foam generates implements the interface `IStep<T>`. For a step that can fail, Foam also generates a type named `Error`, which holds the errors of the step. C# cannot select a method that takes one of these types until that code exists.
+
+In this example, `GetProjectName` can fail with `ProjectNotFound`. Foam generates `GetProjectName.Error` for it, and a `ProjectNotFound` converts to that type:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+namespace Projects;
+
+public sealed record ProjectNotFound(int Id);
+
+[Step]
+public sealed partial record GetProjectName(int Id)
+{
+    private Result<string> Execute() => Id == 1 ? Ok("Foam") : Error(new ProjectNotFound(Id));
+}
+
+public static class Report
+{
+    public static object Create(object value) => value;
+    public static string Create(GetProjectName.Error error) => "The project was not found.";
+}
+
+[Step]
+public sealed partial record ShowReport(int Id)
+{
+    private IStep<string> Execute()
+        => Ok(Report.Create(new ProjectNotFound(Id))).Map(report => $"Report: {report}");
+}
+```
+
+When Foam reads `ShowReport`, `GetProjectName.Error` does not exist yet. Only the first `Create` fits, and it returns an `object`. In the finished build, C# selects the second one, which returns a `string`:
+
+```text wrap
+'Report.Create(new ProjectNotFound(Id))' in 'global::Projects.ShowReport' binds to the wrong operation. The value has the type 'string', but Foam read it as 'object' before the generated code existed. Cast the value to 'string', or to 'object' to keep the type that Foam read. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+Cast the value to the type that C# gives it. Foam then reads the same type:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+
+namespace Projects;
+
+public sealed record ProjectNotFound(int Id);
+
+[Step]
+public sealed partial record GetProjectName(int Id)
+{
+    private Result<string> Execute() => Id == 1 ? Ok("Foam") : Error(new ProjectNotFound(Id));
+}
+
+public static class Report
+{
+    public static object Create(object value) => value;
+    public static string Create(GetProjectName.Error error) => "The project was not found.";
+}
+
+[Step]
+public sealed partial record ShowReport(int Id)
+{
+    private IStep<string> Execute()
+        => Ok((string)Report.Create(new ProjectNotFound(Id))).Map(report => $"Report: {report}");
+}
+```
+
+The cast does not change which method runs. It only states the type of the result.
+
+Another source generator can cause the same error, for example when it adds an overload that returns a `long` instead of an `int`. The fix is the same. If that generator also declares the new type, Foam cannot see it, so cast the value to a type from your own code or a library. Foam cannot pass on a `dynamic` value either, so the message then names only the type that Foam read.
+
+For a variable in a condition, cast the value that it reads, as in `(long)GetSize(Id) is var size`, or declare the variable with its type, as in `GetSize(Id) is long size`.
 
 ## Another source generator declares a ref struct
 

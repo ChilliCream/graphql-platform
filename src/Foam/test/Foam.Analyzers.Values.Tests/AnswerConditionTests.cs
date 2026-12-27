@@ -119,7 +119,6 @@ public sealed class AnswerConditionTests
     [InlineData(LoadItem + "from r in !(!i.IsOwnedBy(1) || Id.No(1))" + ReadElseRefuse, "i.IsOwnedBy(1)", "||")]
     [InlineData(LoadItem + "from r in !i.IsOwnedBy(1) || Id.No(1)" + RefuseElseRead, "i.IsOwnedBy(1)", "||")]
     [InlineData(LoadItem + "where i.IsOwnedBy(1) && Id.Flag(1)" + PassThenRead, "i.IsOwnedBy(1)", "&&")]
-    [InlineData(LoadItem + "let f = Id.Flag(1) from r in i.IsOwnedBy(1) && f" + ReadElseRefuse, "i.IsOwnedBy(1)", "&&")]
     [InlineData(AskMethod + "from r in ok && Id.Flag(1)" + ReadElseRefuse, "ok", "&&")]
     [InlineData(AskMethod + "from r in Id.Flag(1) && ok" + ReadElseRefuse, "ok", "&&")]
     [InlineData(AskMethod + "from r in !(!ok || Id.No(1))" + ReadElseRefuse, "ok", "||")]
@@ -140,6 +139,24 @@ public sealed class AnswerConditionTests
         string answer,
         string sign)
         => AssertRejects(plan, Yes, answer, $"the '{sign}' of 'App.Yes'");
+
+    [Fact]
+    public async Task Analyze_Should_RejectOnlyTheValue_When_TheConditionReadsAChangedValue()
+    {
+        // act
+        var run = Run(
+            LoadItem + "let f = Id.Flag(1) from r in i.IsOwnedBy(1) && f" + ReadElseRefuse,
+            Yes,
+            fromReference: false);
+
+        // assert
+        var issue = Assert.Single(await run.AnalyzeAsync());
+        Assert.Equal("FOAM206", issue.Id);
+        Assert.Contains(
+            "The value has the type 'App.Yes', but Foam read it as 'bool' before",
+            issue.GetMessage(),
+            StringComparison.Ordinal);
+    }
 
     [Theory]
     // Foam cannot tell whether an operator keeps the answer, so it rejects this one too.
@@ -276,9 +293,9 @@ public sealed class AnswerConditionTests
             var issue = Assert.Single(await run.AnalyzeAsync());
             Assert.Equal(("FOAM206", DiagnosticSeverity.Error), (issue.Id, issue.Severity));
             Assert.Contains(
-                $"' in 'global::App.Run' binds to the wrong operation. C# selects {selected}, not of 'bool', so the "
-                    + $"condition can ignore the answer of '{answer}'. Another source generator changed the type of an "
-                    + $"operand. {advice ?? "Cast the operands to 'bool'."}",
+                $"' in 'global::App.Run' binds to the wrong operation. C# selects {selected}, but Foam "
+                    + "read it as the one of 'bool' before the generated code existed. The condition can therefore "
+                    + $"ignore the answer of '{answer}'. {advice ?? "Cast the operands to 'bool'."}",
                 issue.GetMessage(),
                 StringComparison.Ordinal);
         }

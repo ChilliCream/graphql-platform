@@ -197,10 +197,9 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             context.CancellationToken);
         var checks = new BindingChecks(marker, factories, errors, symbols);
         var diagnostics = new List<Diagnostic>();
+        CheckValues(context, syntax, owner, factories);
         var changedConditions = CheckAnswers(context, syntax, symbols, owner, factories);
         CheckConditions(context, syntax, factories, changedConditions);
-        CheckVariables(context, syntax, owner, factories);
-        CheckLetValues(context, syntax, owner, factories);
         foreach (var node in syntax.DescendantNodes())
         {
             context.CancellationToken.ThrowIfCancellationRequested();
@@ -230,7 +229,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // The plan took the proof from the method that C# selected before the other generators added their code. Returns the
+    // The plan took the proof from the method that C# selected before the generated code existed. Returns the
     // conditions that it reports.
     private static HashSet<SyntaxNode> CheckAnswers(
         SyntaxNodeAnalysisContext context,
@@ -246,15 +245,16 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             if (Find(test) is { } answer
                 && FindForeignOperator(context, answer) is var (condition, sign, type)
                 && !factories.HasCompilerErrorBefore(condition)
+                && !factories.HasChangedValueBefore(condition)
                 && changed.Add(condition))
             {
                 ReportMismatch(
                     context,
                     condition.GetLocation(),
                     condition.ToString(),
-                    $"C# selects the '{sign}' of '{type?.ToDisplayString() ?? "an unknown type"}', not of 'bool', so the "
-                        + $"condition can ignore the answer of '{answer}'. Another source generator changed the type of "
-                        + "an operand.",
+                    $"C# selects the '{sign}' of '{type?.ToDisplayString() ?? "an unknown type"}', but Foam read it as "
+                        + "the one of 'bool' before the generated code existed. The condition can therefore ignore the "
+                        + $"answer of '{answer}'.",
                     RecommendBool(context.Compilation, type));
             }
         }
@@ -281,7 +281,9 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             var lost = answers.FirstOrDefault(answer =>
                 !proofs.Any(proof => proof.Fact == answer.Fact && IsSameValue(proof.Value, Find(answer.Value)))
             );
-            if (lost is null || factories.HasCompilerErrorBefore(call))
+            if (lost is null
+                || factories.HasCompilerErrorBefore(call)
+                || factories.HasChangedValueBefore(call))
             {
                 continue;
             }
@@ -295,7 +297,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 call.Expression.GetLocation(),
                 call.ToString(),
                 $"C# selects '{selected}', whose answer does not prove '{PlanAnalysisState.DisplayType(lost.Fact)}' "
-                    + $"on '{value}'. Another source generator changed what C# selects.",
+                    + $"on '{value}'. Before the generated code existed, C# selected another method.",
                 "Cast the arguments to the input types of the method that declares 'Proves', or call it through its "
                     + "class.");
         }
@@ -379,14 +381,15 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 context.CancellationToken))
         {
             if (!reported.Any(node => condition.Span.Contains(node.Span))
-                && !factories.HasCompilerErrorBefore(condition))
+                && !factories.HasCompilerErrorBefore(condition)
+                && !factories.HasChangedValueBefore(condition))
             {
                 ReportMismatch(
                     context,
                     condition.GetLocation(),
                     condition.ToString(),
-                    $"The condition has the type '{type.ToDisplayString()}', not 'bool'. Another source generator "
-                        + "changed the type of an operand.",
+                    $"The condition has the type '{type.ToDisplayString()}', but Foam read it as 'bool' before the "
+                        + "generated code existed.",
                     RecommendBool(context.Compilation, type));
             }
         }
@@ -400,65 +403,85 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             : $"'{type.ToDisplayString()}' has no conversion to 'bool', so write '(x ? true : false)' for an operand "
                 + "'x' of that type.";
 
-    private static void CheckVariables(
+    private static void CheckValues(
         SyntaxNodeAnalysisContext context,
         MethodDeclarationSyntax syntax,
         INamedTypeSymbol owner,
         CompositionFactoryCheck factories)
     {
         foreach (
-            var (variable, type) in CompositionVariableCheck.FindRefStructs(
+            var (value, type, planType) in CompositionValueCheck.FindChanged(
                 context.SemanticModel,
                 syntax,
                 owner,
                 factories.PlanTree,
                 context.CancellationToken))
         {
-            if (!factories.HasCompilerErrorBefore(variable))
+            if (factories.HasCompilerErrorBefore(value))
+            {
+                continue;
+            }
+
+            if (type.IsRefLikeType)
             {
                 context.ReportDiagnostic(
                     FoamDiagnosticBuilder
-                        .Create(Errors.UnexpectedOperation, variable.GetLocation())
+                        .Create(Errors.UnexpectedOperation, value.GetLocation())
                         .Step(StepName(context))
-                        .What($"'{StepName(context)}' cannot compose the branch that reads '{variable}'.")
+                        .What($"'{StepName(context)}' cannot compose the branch that reads '{value}'.")
                         .Found(
-                            $"'{variable}' has the type '{type.ToDisplayString()}' from another source generator, and a "
+                            $"'{value}' has the type '{type.ToDisplayString()}' from another source generator, and a "
                                 + "branch cannot take a ref struct.")
                         .Guide("Compute what the branch needs with 'Map' first, and cast the result to its type.")
                         .BuildDiagnostic());
+                continue;
             }
+
+            factories.AddChangedValue(value);
+            var isVariable = value is SingleVariableDesignationSyntax;
+            // C# annotates the type of a variable that 'var' declares, and a pattern cannot declare that annotation.
+            var typeName = type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString();
+            var planTypeName = planType.ToDisplayString();
+            ReportMismatch(
+                context,
+                value.GetLocation(),
+                value.ToString(),
+                $"The {(isVariable ? "variable" : "value")} has the type '{typeName}', but Foam read it as "
+                    + $"'{planTypeName}' before the generated code existed.",
+                isVariable
+                    ? RecommendVariableCast(type, typeName, planTypeName)
+                    : RecommendValueCast(context.Compilation, type, planType));
         }
     }
 
-    private static void CheckLetValues(
-        SyntaxNodeAnalysisContext context,
-        MethodDeclarationSyntax syntax,
-        INamedTypeSymbol owner,
-        CompositionFactoryCheck factories)
+    // A pattern cannot declare a variable as 'dynamic'.
+    private static string RecommendVariableCast(ITypeSymbol type, string typeName, string planTypeName)
+        => type.TypeKind == TypeKind.Dynamic
+            ? $"Cast the value that the variable reads to '{planTypeName}'."
+            : $"Cast the value that the variable reads to '{typeName}', or declare the variable as '{typeName}'.";
+
+    private static string RecommendValueCast(Compilation compilation, ITypeSymbol type, ITypeSymbol planType)
     {
-        foreach (
-            var (value, type, planType) in CompositionLetCheck.FindRejected(
-                context.SemanticModel,
-                syntax,
-                owner,
-                factories.PlanTree,
-                context.CancellationToken))
+        // A plan cannot pass a 'dynamic' value on.
+        if (type.TypeKind == TypeKind.Dynamic)
         {
-            if (!factories.HasCompilerErrorBefore(value))
-            {
-                var typeName = type.ToDisplayString();
-                ReportMismatch(
-                    context,
-                    value.GetLocation(),
-                    value.ToString(),
-                    $"The value has the type '{typeName}', not '{planType.ToDisplayString()}'. Another source generator "
-                        + "changed the type of an operand.",
-                    planType.SpecialType == SpecialType.System_Boolean && IsTestable(type)
-                        ? RecommendBool(context.Compilation, type)
-                        : $"Cast the value to '{typeName}'. If another generator declares that type, cast to a type "
-                            + "that Foam can see.");
-            }
+            return $"Cast the value to '{planType.ToDisplayString()}'.";
         }
+
+        var conversion = compilation.ClassifyConversion(type, planType);
+        if (!conversion.Exists
+            && planType.SpecialType == SpecialType.System_Boolean
+            && IsTestable(type))
+        {
+            return RecommendBool(compilation, type);
+        }
+
+        // C# also allows a cast between reference types that fails at run time.
+        return $"Cast the value to '{type.ToDisplayString()}', or "
+            + (
+                conversion.Exists && (conversion.IsImplicit || !conversion.IsReference)
+                    ? $"to '{planType.ToDisplayString()}' to keep the type that Foam read."
+                    : "cast the operand that changed.");
 
         static bool IsTestable(ITypeSymbol type)
         {
@@ -491,6 +514,11 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         {
             return false;
         }
+        if (factories.HasChangedValueBefore(expression))
+        {
+            return true;
+        }
+
         var target = expression is InvocationExpressionSyntax call ? call.Expression : expression;
         var actual = context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken).Symbol;
         if (actual is null && factories.HasCompilerErrorBefore(expression))

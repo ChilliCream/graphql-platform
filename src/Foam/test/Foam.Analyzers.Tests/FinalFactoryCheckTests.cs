@@ -200,6 +200,7 @@ public sealed class FinalFactoryCheckTests
         }
     }
 
+    // The plan passes a value that comes after the child on without a method of its own.
     [Theory]
     [InlineData("P.cs")]
     [InlineData(@"C:\src\P.cs")]
@@ -209,7 +210,7 @@ public sealed class FinalFactoryCheckTests
     public async Task Analyze_Should_ReportFactoryMismatch_When_OnlyTheInferredTypeArgumentsChange(string path)
     {
         // arrange
-        var test = CreateInspect("IStep<int>[]", "new[] { new Token() }");
+        var test = CreateInspect("IStep<int>[]", "Flow.Ok(1), Convert(new[] { new Token() })");
         SetPath(test, path);
 
         // act
@@ -221,14 +222,47 @@ public sealed class FinalFactoryCheckTests
         Assert.Equal(input.OriginalDefinition, output.OriginalDefinition, SymbolEqualityComparer.Default);
         Assert.Equal(SpecialType.System_Object, input.TypeArguments[1].SpecialType);
         Assert.Equal(SpecialType.System_String, output.TypeArguments[1].SpecialType);
-        await AssertDiagnosticAsync(run, "FOAM206", "Library.Steps.Inspect");
+        Assert.Empty(run.GeneratorDiagnostics);
+        var issue = Assert.Single(await run.AnalyzeAsync());
+        Assert.Equal(("FOAM206", "Library.Steps.Inspect"), (issue.Id, ReadSource(issue)));
+        // The method in the plan returns the step with the type argument that Foam read.
+        Assert.Equal(
+            ["CS0029"],
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                .Select(static diagnostic => diagnostic.Id));
+    }
+
+    // The plan computes a value that comes before the child, so the value itself has the wrong type.
+    [Theory]
+    [InlineData("P.cs")]
+    [InlineData(@"C:\src\P.cs")]
+    [InlineData(@"sub\P.cs")]
+    [InlineData("dir/\"quoted\".cs")]
+    [InlineData("dir/line\nbreak.cs")]
+    public async Task Analyze_Should_RejectTheValue_When_ItChangesTheInferredTypeArguments(string path)
+    {
+        // arrange
+        var test = CreateInspect("IStep<int>[]", "data: Convert(new[] { new Token() }), next: Flow.Ok(1)");
+        SetPath(test, path);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        var input = FindMethod(run.Input, "Inspect");
+        var output = FindMethod(run.Output, "Inspect");
+        Assert.Equal(input.OriginalDefinition, output.OriginalDefinition, SymbolEqualityComparer.Default);
+        Assert.Equal(SpecialType.System_Object, input.TypeArguments[1].SpecialType);
+        Assert.Equal(SpecialType.System_String, output.TypeArguments[1].SpecialType);
+        await AssertDiagnosticAsync(run, "FOAM206", "Convert(new[] { new Token() })");
     }
 
     [Fact]
     public void Generate_Should_AskForTheTypeArguments_When_AStepSelectsAnotherOverload()
     {
         // arrange
-        var test = CreateInspect("IStep<int>", "new Token()");
+        var test = CreateInspect("IStep<int>", "data: Convert(new Token()), next: Flow.Ok(1)");
 
         // act
         var run = test.Run();
@@ -242,7 +276,7 @@ public sealed class FinalFactoryCheckTests
     }
 
     // The overload of Convert for the parameter type fits the argument only after the generator runs.
-    private static CompilationTest CreateInspect(string parameterType, string argument)
+    private static CompilationTest CreateInspect(string parameterType, string arguments)
     {
         var reference = new CompilationTest("""
             using Foam;
@@ -272,7 +306,7 @@ public sealed class FinalFactoryCheckTests
             {
                 private static object Convert(object value) => 1;
                 private static string Convert({{parameterType}} value) => "changed";
-                private IStep<int> Execute() => Library.Steps.Inspect(data: Convert({{argument}}), next: Flow.Ok(1));
+                private IStep<int> Execute() => Library.Steps.Inspect({{arguments}});
             }
             """, reference: reference);
     }
@@ -400,9 +434,12 @@ public sealed class FinalFactoryCheckTests
         run.AssertValid();
         var issue = Assert.Single(await run.AnalyzeAsync());
         Assert.Equal(id, issue.Id);
-        Assert.Equal(site, issue.Location.SourceTree!.GetText().ToString(issue.Location.SourceSpan));
+        Assert.Equal(site, ReadSource(issue));
         return issue;
     }
+
+    private static string ReadSource(Diagnostic issue)
+        => issue.Location.SourceTree!.GetText().ToString(issue.Location.SourceSpan);
 
     private static IMethodSymbol FindMethod(Compilation compilation, string name)
     {

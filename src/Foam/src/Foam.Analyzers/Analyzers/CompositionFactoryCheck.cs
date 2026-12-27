@@ -18,6 +18,7 @@ internal sealed class CompositionFactoryCheck
     private readonly KnownTypeSymbols _symbols;
     private readonly MethodDeclarationSyntax _syntax;
     private int? _firstCompilerError;
+    private int _firstChangedValue = int.MaxValue;
 
     public CompositionFactoryCheck(
         SemanticModel model,
@@ -116,6 +117,17 @@ internal sealed class CompositionFactoryCheck
             .Min();
         return _firstCompilerError < node.Span.End;
     }
+
+    /// <summary>
+    /// Records a value that is reported because generated code changed its type.
+    /// </summary>
+    public void AddChangedValue(SyntaxNode value) => _firstChangedValue = Math.Min(_firstChangedValue, value.SpanStart);
+
+    /// <summary>
+    /// Reads whether a reported value is in the node or before it. The value can change what C# selects for the node, so
+    /// the node needs no report of its own.
+    /// </summary>
+    public bool HasChangedValueBefore(SyntaxNode node) => _firstChangedValue < node.Span.End;
 
     public static bool IsFactory(IMethodSymbol method, Compilation compilation, KnownTypeSymbols symbols)
     {

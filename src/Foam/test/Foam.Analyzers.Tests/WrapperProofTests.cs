@@ -73,6 +73,8 @@ public sealed class WrapperProofTests
             public static LocalBox Loader = new(1);
             public static Item Take(object value) => new(9);
             public static Copy Take(IStep<Box> step) => new(9);
+            public static Item TakeAll(object value) => new(9);
+            public static Copy TakeAll(IStep<Box>[] steps) => new(9);
             public static Item Same(object value) => new(9);
             public static Copy Same(IStep<int> step) => new(9);
         }
@@ -403,6 +405,55 @@ public sealed class WrapperProofTests
                 await AuthoredResult.AssertSameAsync<int>(run.Output, library, "App.Caller", 5);
                 await AuthoredResult.AssertSameAsync<int>(run.Output, library, "App.Caller", -5);
             }
+        }
+    }
+
+    // Foam wrote the guessed type of the value into the plan. That is reported on its own, and the check still counts.
+    [Theory]
+    [InlineData("Ok({V}).Then(_ => GetItem(Id))")]
+    [InlineData("Ok({V}).Map(x => (Item)x)")]
+    [InlineData("GetNumber(Id).Then(n => Ok({V})).Map(_ => new Item(Id))")]
+    [InlineData("(Id > 0 ? Ok({V}).Then(_ => GetItem(Id)) : GetItem(Id))")]
+    [InlineData("WhenAll(GetItem(Id), Ok({V})).Map((a, b) => a)")]
+    [InlineData("(from i in GetItem(Id) let g = {V} select i)")]
+    [InlineData("(from g in Ok({V}) from i in GetItem(Id) select i)")]
+    public async Task Analyze_Should_RejectOnlyTheValue_When_TheChildDiscardsAWrongGuess(string child)
+    {
+        const string value = "Shared.TakeAll(new[] { Shared.Loader })";
+        foreach (var call in new[] { child + ".GuardedLast(p)", $"Guarded(p, {child})" })
+        {
+            var body = $"from p in GetItem(Id) where CanWrite(p) from y in {call} select y.Id";
+            foreach (var setup in Enum.GetValues<Setup>())
+            {
+                if (setup is Setup.Local or Setup.ReferencedWrapper)
+                {
+                    // act
+                    var (run, _) = Run(body.Replace("{V}", value, StringComparison.Ordinal), setup);
+
+                    // assert
+                    Assert.Empty(run.GeneratorDiagnostics);
+                    var issue = Assert.Single(await run.AnalyzeAsync());
+                    var site = issue
+                        .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                        .ToString(issue.Location.SourceSpan);
+                    Assert.Equal((setup, "FOAM206", value), (setup, issue.Id, site));
+                    Assert.Contains("Cast the value to 'Lib.Copy'", issue.GetMessage(), StringComparison.Ordinal);
+                }
+                else
+                {
+                    await AssertSameAsync(body.Replace("{V}", value, StringComparison.Ordinal), setup);
+                }
+                await AssertSameAsync(body.Replace("{V}", "(Copy)" + value, StringComparison.Ordinal), setup);
+            }
+        }
+
+        static async Task AssertSameAsync(string body, Setup setup)
+        {
+            var (run, library) = Run(body, setup);
+            Assert.Empty(await run.AnalyzeAsync());
+            run.AssertValid();
+            await AuthoredResult.AssertSameAsync<int>(run.Output, library, "App.Caller", 5);
+            await AuthoredResult.AssertSameAsync<int>(run.Output, library, "App.Caller", -5);
         }
     }
 

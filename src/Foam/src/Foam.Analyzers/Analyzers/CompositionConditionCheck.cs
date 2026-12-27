@@ -7,8 +7,8 @@ using Microsoft.CodeAnalysis.Text;
 namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
-/// Finds the conditions of a composition that the emitted plan cannot test, because another generator changed the type
-/// of an operand after Foam wrote the plan.
+/// Finds the conditions of a composition that the emitted plan cannot test, because generated code changed the type of
+/// an operand after Foam wrote the plan.
 /// </summary>
 internal static class CompositionConditionCheck
 {
