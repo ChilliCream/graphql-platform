@@ -9,9 +9,9 @@ public class ListFilterInputType<T>
 {
     protected override void Configure(IFilterInputTypeDescriptor descriptor)
     {
-        descriptor.Operation(DefaultFilterOperations.All).Type(typeof(T));
-        descriptor.Operation(DefaultFilterOperations.None).Type(typeof(T));
-        descriptor.Operation(DefaultFilterOperations.Some).Type(typeof(T));
+        descriptor.Operation(DefaultFilterOperations.All).Type<T>();
+        descriptor.Operation(DefaultFilterOperations.None).Type<T>();
+        descriptor.Operation(DefaultFilterOperations.Some).Type<T>();
         descriptor.Operation(DefaultFilterOperations.Any).Type<BooleanType>();
         descriptor.AllowAnd(false).AllowOr(false);
     }

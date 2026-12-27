@@ -100,11 +100,9 @@ public class SortVisitorTestBase : IAsyncLifetime
     {
         field.Use(next => async context =>
         {
-            using (var session = store.OpenAsyncSession())
-            {
-                context.LocalContextData = context.LocalContextData.SetItem("session", session);
-                await next(context);
-            }
+            using var session = store.OpenAsyncSession();
+            context.LocalContextData = context.LocalContextData.SetItem("session", session);
+            await next(context);
         });
         field.Use(
             next => async context =>

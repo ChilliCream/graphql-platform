@@ -47,28 +47,27 @@ internal sealed class FusionConfigurationPublishValidateCommand : Command
             throw new ExitException(Messages.ArchiveFileDoesNotExist(archiveFile));
         }
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             "Validating Fusion configuration",
-            "Failed to validate the Fusion configuration."))
+            "Failed to validate the Fusion configuration.");
+
+        await using var stream = fileSystem.OpenReadStream(archiveFile);
+
+        var isValidArchive = await FusionPublishHelpers.ValidateFusionConfigurationAsync(
+            requestId,
+            stream,
+            activity,
+            console,
+            fusionConfigurationClient,
+            cancellationToken);
+
+        if (!isValidArchive)
         {
-            await using var stream = fileSystem.OpenReadStream(archiveFile);
-
-            var isValidArchive = await FusionPublishHelpers.ValidateFusionConfigurationAsync(
-                requestId,
-                stream,
-                activity,
-                console,
-                fusionConfigurationClient,
-                cancellationToken);
-
-            if (!isValidArchive)
-            {
-                throw new ExitException("Fusion configuration failed validation.");
-            }
-
-            activity.Success("Fusion configuration passed validation.");
-
-            return ExitCodes.Success;
+            throw new ExitException("Fusion configuration failed validation.");
         }
+
+        activity.Success("Fusion configuration passed validation.");
+
+        return ExitCodes.Success;
     }
 }

@@ -283,7 +283,9 @@ public sealed class SchemaBuilderExtensionsTypeTests
         var builder = SchemaBuilder.New();
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         SchemaBuilderExtensions.AddQueryType(builder, typeof(FooType));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         builder.Create().ToString().MatchSnapshot();
@@ -323,7 +325,9 @@ public sealed class SchemaBuilderExtensionsTypeTests
         builder.AddQueryType<QueryType>();
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         SchemaBuilderExtensions.AddMutationType(builder, typeof(FooType));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         builder.Create().ToString().MatchSnapshot();
@@ -363,8 +367,10 @@ public sealed class SchemaBuilderExtensionsTypeTests
         builder.AddQueryType<QueryType>();
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         SchemaBuilderExtensions.AddSubscriptionType(
             builder, typeof(FooType));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         builder.Create().ToString().MatchSnapshot();
@@ -619,9 +625,11 @@ public sealed class SchemaBuilderExtensionsTypeTests
         var builder = SchemaBuilder.New();
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         Action action = () =>
             SchemaBuilderExtensions.AddDirectiveType(
                 builder, typeof(DirectiveType));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         Assert.Throws<ArgumentException>(action);
@@ -634,9 +642,11 @@ public sealed class SchemaBuilderExtensionsTypeTests
         var builder = SchemaBuilder.New();
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         Action action = () =>
             SchemaBuilderExtensions.AddDirectiveType(
                 builder, typeof(DirectiveType<Foo>));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         Assert.Throws<ArgumentException>(action);
@@ -650,8 +660,10 @@ public sealed class SchemaBuilderExtensionsTypeTests
         builder.AddQueryType<QueryType>();
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         SchemaBuilderExtensions.AddDirectiveType(
             builder, typeof(MyDirective));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         builder.Create().ToString().MatchSnapshot();
