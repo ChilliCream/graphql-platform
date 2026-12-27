@@ -274,7 +274,22 @@ internal sealed partial class PlanLowering
             }
             Slot[] arguments = [.. reads, .. preceding.Select(static item => item.Slot), parameter];
             var declaredValue = ExplicitOkWrapperValue(node, call);
-            var helperChild = declaredValue is null ? parameter : parameter with { Type = Step(declaredValue) };
+            // The deferred child is already an IStep with the inner plan's annotation. Use the authored
+            // conversion's annotation in the copy so it does not warn about the synthetic interface.
+            var enclosingType = call
+                .Arguments.FirstOrDefault(argument => argument.Span != childSite && argument.Span.Contains(childSite))
+                ?.Typed?.Type;
+            var convertedChild =
+                enclosingType is not null
+                && enclosingType != parameter.Type
+                && ComputedPlanTypes.WithoutNullability(enclosingType)
+                    == ComputedPlanTypes.WithoutNullability(parameter.Type)
+                    ? enclosingType
+                    : null;
+            var helperChild = parameter with
+            {
+                Type = convertedChild ?? (declaredValue is null ? parameter.Type : Step(declaredValue))
+            };
             var parenthesize = node.FlowChildren[0].HasParenthesizedSuppression;
             var childWidth = childSite.Length - (parenthesize ? 2 : 0);
             if (node.FlowChildren[0].FlowKind != Ok
@@ -309,7 +324,9 @@ internal sealed partial class PlanLowering
                 && node.Call?.Step.Arity > 0
                 && source.WarningsEnabled
                 && call is { IsInvocation: true, TypeArgumentCount: 0 }
-                && (target.ReturnType.EndsWith($"<{childType}?>", StringComparison.Ordinal)
+                && (
+                    convertedChild is not null
+                    || target.ReturnType.EndsWith($"<{childType}?>", StringComparison.Ordinal)
                     || call.Arguments.Count > 1
                         && (type != record.Contract.Value || type.EndsWith("?", StringComparison.Ordinal)));
             _helpers.Add(
@@ -322,14 +339,15 @@ internal sealed partial class PlanLowering
                     NullFacts = NullFacts(call.Expression, arguments)
                 });
             // Null forgiveness belongs at the synthetic step boundary. Nothing in the copied call is suppressed.
-            var create = declaredValue is null
-                ? ComputeHelper(helper, arguments)
-                : Compute(
-                    $"{ScopedCompute.Receiver}{helper}({string.Join(", ", arguments.Select(ReadArgument))}!)",
-                    arguments) with
-                {
-                    UsesReceiver = true
-                };
+            var create =
+                convertedChild is null && declaredValue is null
+                    ? ComputeHelper(helper, arguments)
+                    : Compute(
+                        $"{ScopedCompute.Receiver}{helper}({string.Join(", ", arguments.Select(ReadArgument))}!)",
+                        arguments) with
+                    {
+                        UsesReceiver = true
+                    };
             var capture = Capture(
                 inner,
                 CaptureAt(target, node.MappedLocation),

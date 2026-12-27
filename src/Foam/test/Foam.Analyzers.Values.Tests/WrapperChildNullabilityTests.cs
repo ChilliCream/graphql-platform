@@ -1,0 +1,151 @@
+using Microsoft.CodeAnalysis;
+
+namespace Foam.Analyzers.Tests;
+
+public sealed class WrapperChildNullabilityTests
+{
+    private const string Wrappers = """
+        using Foam;
+
+        namespace Wrappers;
+
+        [Step] public sealed partial record Pass<T>(IStep<T> Next)
+        {
+            private IStep<T> Execute() => Next;
+        }
+        """;
+
+    private const string ImportedWrapper = """
+        using System.Threading.Tasks;
+        using Foam;
+
+        namespace Wrappers;
+
+        [StepContract([])]
+        public sealed record PassFirst<T>(IStep<T> Next, IStep<int> Label) : IStep<T>
+        {
+            IPlan<T> IStep<T>.Plan => Next.Plan;
+
+            private ValueTask<Result<T>> Execute(StepContext context) => Next.RunAsync(context);
+        }
+
+        public static partial class Steps
+        {
+            [StepFactory]
+            public static PassFirst<T> PassFirst<T>(IStep<T> next, IStep<int> label) => new(next, label);
+        }
+        """;
+
+    [Theory]
+    [InlineData("Pass((IStep<Project?>)(Ok(project)))", false)]
+    [InlineData("Pass((IStep<Project?>)(Ok(project)))", true)]
+    [InlineData("Pass(Match<Project?>(Ok(project)))", false)]
+    [InlineData("Pass(Match<Project?>(Ok(project)))", true)]
+    [InlineData("Pass(Match<Project>(Id < 3 ? Find(Id) : Ok(project)))", false)]
+    [InlineData("Pass(Match<Project>(Id < 3 ? Find(Id) : Ok(project)))", true)]
+    [InlineData("Pass(Match<Project?>(Open(Id)))", false, "CS8620")]
+    [InlineData("Pass(Match<Project?>(Open(Id)))", true, "CS8620")]
+    [InlineData("Pass((IStep<Project?>)(Open(Id)))", false, "CS8619")]
+    [InlineData("Pass((IStep<Project?>)(Open(Id)))", true, "CS8619")]
+    // The copy repeats the real warning on the nested conversion.
+    [InlineData("Pass(Match<Project>((IStep<Project?>)Ok(project)))", false, "CS8620", true)]
+    [InlineData("Pass(Match<Project>((IStep<Project?>)Ok(project)))", true, "CS8620", true)]
+    [InlineData("Pass(Match<List<Project?>>(Ok(new List<Project> { project }))).Map(list => list[0])", false)]
+    [InlineData("Pass(Match<List<Project?>>(Ok(new List<Project> { project }))).Map(list => list[0])", true)]
+    [InlineData("PassFirst(Match<Project?>(Ok(project)), Ok(Id))", true)]
+    public void Generate_Should_NotIntroduceWarnings_When_AWrapperChildChangesNullability(
+        string wrapper,
+        bool imported,
+        string? expectedWarning = null,
+        bool copiedWarning = false)
+    {
+        // arrange
+        MetadataReference? reference = null;
+        if (imported)
+        {
+            var producer = new CompilationTest(Wrappers, "Wrappers");
+            producer.Add(ImportedWrapper, "ImportedWrapper.cs");
+            reference = producer.Run().EmitReference();
+        }
+
+        // act
+        var expected = ReadWarnings(Compile("      "));
+        var actual = ReadWarnings(Compile("[Step]"));
+
+        // assert
+        if (expectedWarning is null)
+        {
+            Assert.Empty(expected);
+            Assert.Empty(actual);
+            return;
+        }
+
+        var authored = Assert.Single(expected);
+        Assert.Equal(expectedWarning, authored.Id);
+        Assert.Equal(copiedWarning ? 2 : 1, actual.Length);
+        var site = authored.Location.GetLineSpan();
+        var original = Assert.Single(actual, warning => warning.Location.GetLineSpan().Path == site.Path);
+        Assert.Equal(authored.Id, original.Id);
+        Assert.Equal(site, original.Location.GetLineSpan());
+        Assert.Equal(authored.GetMessage(), original.GetMessage());
+        if (copiedWarning)
+        {
+            var copy = Assert.Single(actual, warning => warning.Location.GetLineSpan().Path != site.Path);
+            var mapped = copy.Location.GetMappedLineSpan();
+            Assert.Equal(authored.Id, copy.Id);
+            Assert.Equal(authored.GetMessage(), copy.GetMessage());
+            Assert.Equal(site.Path, mapped.Path);
+            Assert.Equal(site.StartLinePosition, mapped.StartLinePosition);
+        }
+
+        RunResult Compile(string marker)
+        {
+            var test = new CompilationTest(
+                $$"""
+                using System.Collections.Generic;
+                using Foam;
+                using static App.Steps;
+                using static Foam.Flow;
+                using static Wrappers.Steps;
+
+                namespace App;
+
+                public sealed record Project(int Id);
+
+                [Step] public readonly partial record struct Find(int Id)
+                {
+                    private Project? Execute() => Id > 0 ? new(Id) : null;
+                }
+
+                [Step] public sealed partial record Open(int Id)
+                {
+                    private Project Execute() => new(Id);
+                }
+
+                {{marker}} public sealed partial record Run(int Id)
+                {
+                    private IStep<Project> Execute()
+                        => from project in Ok(new Project(Id))
+                           from result in {{wrapper}}.Map(p => p ?? project)
+                           select result;
+                }
+                """,
+                reference: reference,
+                withImplementationOutput: true);
+            if (!imported)
+            {
+                test.Add(Wrappers, "Wrapper.cs");
+            }
+
+            return test.Run();
+        }
+    }
+
+    private static Diagnostic[] ReadWarnings(RunResult run)
+    {
+        Assert.Empty(run.GeneratorDiagnostics);
+        var diagnostics = run.Output.GetDiagnostics(TestContext.Current.CancellationToken);
+        Assert.Empty(diagnostics.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+        return [.. diagnostics.Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning)];
+    }
+}
