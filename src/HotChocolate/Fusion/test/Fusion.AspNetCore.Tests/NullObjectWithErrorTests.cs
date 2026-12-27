@@ -617,13 +617,13 @@ public sealed class NullObjectWithErrorTests : FusionTestBase
             [("depots", depots), ("parts", parts), ("tags", tags)],
             enableGlobalObjectIdentification: false);
         using var client = GraphQLHttpClient.Create(gateway.CreateClient());
-        var request = new OperationRequest("{ depots { nr holder { sku part { cost } } } }");
+        var request = new OperationRequest("{ depots { nr ... @defer { holder { sku part { cost } } } } }");
 
         // act
         using var result = await PostAsync(client, request);
 
         // assert
-        await MatchSnapshotAsync(gateway, request, result);
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
     }
 
     [Fact]

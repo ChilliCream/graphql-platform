@@ -100,40 +100,27 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_df1e9355_1 {
-                  orders {
-                    item {
-                      sku
-                      holder {
-                        __typename
-                        sku
-                        ... on Crate {
-                          sku
-                        }
-                      }
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_df1e9355_1 {
+              orders {
+                item {
+                  sku
+                  holder {
+                    __typename
+                    sku
+                    ... on Crate {
                       weight
                     }
-                  }
-                }
-            - document: |
-                query Op_df1e9355_5 {
-                  orders {
-                    item {
-                      holder {
-                        __typename
-                        ... on Crate {
-                          weight
-                        }
-                      }
+                    ... on Crate {
+                      sku
                     }
                   }
+                  weight
                 }
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
@@ -144,7 +131,8 @@ sourceSchemas:
                         "sku": "s1",
                         "holder": {
                           "__typename": "Crate",
-                          "sku": "c1"
+                          "sku": "c1",
+                          "weight": 101
                         },
                         "weight": 1
                       }
@@ -154,7 +142,8 @@ sourceSchemas:
                         "sku": "s2",
                         "holder": {
                           "__typename": "Crate",
-                          "sku": "c2"
+                          "sku": "c2",
+                          "weight": 102
                         },
                         "weight": 2
                       }
@@ -164,40 +153,10 @@ sourceSchemas:
                         "sku": "s3",
                         "holder": {
                           "__typename": "Crate",
-                          "sku": "c3"
+                          "sku": "c3",
+                          "weight": 103
                         },
                         "weight": 3
-                      }
-                    }
-                  ]
-                }
-              }
-            - |
-              {
-                "data": {
-                  "orders": [
-                    {
-                      "item": {
-                        "holder": {
-                          "__typename": "Crate",
-                          "weight": 102
-                        }
-                      }
-                    },
-                    {
-                      "item": {
-                        "holder": {
-                          "__typename": "Crate",
-                          "weight": 103
-                        }
-                      }
-                    },
-                    {
-                      "item": {
-                        "holder": {
-                          "__typename": "Crate",
-                          "weight": 101
-                        }
                       }
                     }
                   ]
@@ -425,7 +384,7 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query Op_df1e9355_8($__fusion_9_sku: String!) {
+            query Op_df1e9355_7($__fusion_9_sku: String!) {
               crateBySku(sku: $__fusion_9_sku) {
                 weight
               }
@@ -470,7 +429,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 0c12087330486a7d321b0cce641929bc298a362b5ac37f714f9d741c928410d2
+  id: 3c989656f4ce026cd11fe519e2764f4ca3a12204f61a972062ebd20d7643d772
   operation:
     - document: |
         {
@@ -488,7 +447,6 @@ operationPlan:
                   id @fusion__requirement
                   partCost
                 }
-                weight @fusion__requirement
                 ... on Crate {
                   weight @fusion__requirement
                   sku @fusion__requirement
@@ -505,34 +463,6 @@ operationPlan:
   searchSpace: 2
   expandedNodes: 6
   nodes:
-    - id: 8
-      type: Operation
-      schema: inventory
-      operation:
-        name: Op_df1e9355_8
-        kind: Query
-        document: |
-          query Op_df1e9355_8($__fusion_9_sku: String!) {
-            crateBySku(sku: $__fusion_9_sku) {
-              weight
-            }
-          }
-        hash: ecf72ab71c9402fed95c027a6654c9fbaacad5c10f398c230d4ba5074b884ffd
-        shortHash: ecf72ab7
-        xxHash: 17105525548299449930
-      lookupTypeName: Crate
-      resultSelectionSet: >-
-        { weight }
-      source: $.crateBySku
-      target: $.orders.item.holder<Crate>
-      requirements:
-        - name: __fusion_9_sku
-          type: String!
-          path: $.orders.item.holder<Crate>
-          selectionMap: >-
-            sku
-      dependencies:
-        - id: 9
     - id: 1
       type: Operation
       schema: orders
@@ -548,6 +478,9 @@ operationPlan:
                   __typename
                   sku
                   ... on Crate {
+                    weight
+                  }
+                  ... on Crate {
                     sku
                   }
                 }
@@ -555,37 +488,39 @@ operationPlan:
               }
             }
           }
-        hash: 57431ef0d4a2131626619a3fbc5fd37d1c1d0fcc2a700341c57e12beca1f2d98
-        shortHash: 57431ef0
-        xxHash: 2875483514698118054
+        hash: 2c54d68e50e761666a2159ea3b408e5fbf072f4bca75a2ca07a27c27afbac98e
+        shortHash: 2c54d68e
+        xxHash: 9424584735542437996
       resultSelectionSet: >-
-        { orders { item { sku holder { __typename sku ... on Crate { __typename sku } } weight } } }
-      batchingGroupId: 9
-    - id: 5
+        { orders { item { sku holder { __typename sku ... on Crate { weight } ... on Crate { __typename sku } } weight } } }
+    - id: 7
       type: Operation
-      schema: orders
+      schema: inventory
       operation:
-        name: Op_df1e9355_5
+        name: Op_df1e9355_7
         kind: Query
         document: |
-          query Op_df1e9355_5 {
-            orders {
-              item {
-                holder {
-                  __typename
-                  ... on Crate {
-                    weight
-                  }
-                }
-              }
+          query Op_df1e9355_7($__fusion_9_sku: String!) {
+            crateBySku(sku: $__fusion_9_sku) {
+              weight
             }
           }
-        hash: 0b59368e37ad67217538654846af84ae809eab15c55edd633773796bc91a171f
-        shortHash: 0b59368e
-        xxHash: 486701447591779687
+        hash: 284f1ceaa418a2792fd55ea8ada4ae2d62371cb38af9c1993fe4d6648a19fc67
+        shortHash: 284f1cea
+        xxHash: 13916153133366628920
+      lookupTypeName: Crate
       resultSelectionSet: >-
-        { orders { item { holder { __typename ... on Crate { weight } } } } }
-      batchingGroupId: 9
+        { weight }
+      source: $.crateBySku
+      target: $.orders.item.holder<Crate>
+      requirements:
+        - name: __fusion_9_sku
+          type: String!
+          path: $.orders.item.holder<Crate>
+          selectionMap: >-
+            sku
+      dependencies:
+        - id: 1
     - id: 2
       type: Operation
       schema: shipping
@@ -606,7 +541,7 @@ operationPlan:
         { shippingCost }
       source: $.itemBySku
       target: $.orders.item
-      batchingGroupId: 10
+      batchingGroupId: 8
       requirements:
         - name: __fusion_1_sku
           type: String!
@@ -642,7 +577,7 @@ operationPlan:
         { part }
       source: $.crateBySku
       target: $.orders.item.holder<Crate>
-      batchingGroupId: 10
+      batchingGroupId: 8
       requirements:
         - name: __fusion_3_sku
           type: String!
@@ -651,29 +586,29 @@ operationPlan:
             sku
       dependencies:
         - id: 1
-    - id: 6
+    - id: 5
       type: Operation
       schema: shipping
       operation:
-        name: Op_df1e9355_6
+        name: Op_df1e9355_5
         kind: Query
         document: |
-          query Op_df1e9355_6($__fusion_6_sku: String!) {
+          query Op_df1e9355_5($__fusion_6_sku: String!) {
             bagBySku(sku: $__fusion_6_sku) {
               part {
                 id
               }
             }
           }
-        hash: 1193a3457af8193dc802b90bd746b46d298b733dd0042ae83f441417ce4b448c
-        shortHash: 1193a345
-        xxHash: 5925573870041712514
+        hash: 60ac05b7a071e0e7844c926befd553694860d83ee2ae4b3251f40eb8dd2c7fbc
+        shortHash: 60ac05b7
+        xxHash: 10513941797613544457
       lookupTypeName: Bag
       resultSelectionSet: >-
         { part }
       source: $.bagBySku
       target: $.orders.item.holder<Bag>
-      batchingGroupId: 10
+      batchingGroupId: 8
       requirements:
         - name: __fusion_6_sku
           type: String!
@@ -702,7 +637,7 @@ operationPlan:
         { partCost }
       source: $.partById
       target: $.orders.item.holder<Crate>.part
-      batchingGroupId: 11
+      batchingGroupId: 9
       requirements:
         - name: __fusion_4_weight
           type: Int!
@@ -718,29 +653,29 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
+        - id: 1
         - id: 3
-        - id: 5
-    - id: 7
+    - id: 6
       type: Operation
       schema: shipping
       operation:
-        name: Op_df1e9355_7
+        name: Op_df1e9355_6
         kind: Query
         document: |
-          query Op_df1e9355_7($__fusion_7_weight: Int!, $__fusion_8_id: String!) {
+          query Op_df1e9355_6($__fusion_7_weight: Int!, $__fusion_8_id: String!) {
             partById(id: $__fusion_8_id) {
               partCost(weight: $__fusion_7_weight)
             }
           }
-        hash: 23e83819529a917c99729809758b61710659dc63ae337aa7bafb90a139eb6a91
-        shortHash: "23e83819"
-        xxHash: 5143560481699021439
+        hash: 45e75c72c51d385c260556e90cd564df13ed8435bff701c08bc63f876e4c34d4
+        shortHash: 45e75c72
+        xxHash: 437539015661193539
       lookupTypeName: Part
       resultSelectionSet: >-
         { partCost }
       source: $.partById
       target: $.orders.item.holder<Bag>.part
-      batchingGroupId: 11
+      batchingGroupId: 9
       requirements:
         - name: __fusion_7_weight
           type: Int!
@@ -761,5 +696,5 @@ operationPlan:
             id
       dependencies:
         - id: 1
-        - id: 6
-        - id: 8
+        - id: 5
+        - id: 7

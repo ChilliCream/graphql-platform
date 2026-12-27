@@ -74,7 +74,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 43, 0);
+    public static Version Version { get; } = new(2, 48, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -4150,6 +4150,7 @@ public sealed partial class OperationPlanner
         // response name through partitioning, leftover re-rooting and the internal
         // operation.
         MintSiblingCollisionAliases(requirements, target.SelectionSetId, index, requirementAliases);
+        MintTypeConditionAliases(requirements, target, current, index, requirementAliases);
 
         // Applies the aliases settled for the context.
         requirements = requirementAliases.ApplyAliases(requirements);
@@ -4166,8 +4167,6 @@ public sealed partial class OperationPlanner
         // (aliases are minted during inlining), so the identifier registration that
         // inlining performs must happen up front here.
         RegisterRequirementSelectionSets(requirements, index);
-
-        var stepTookWholeRequirement = false;
 
         foreach (var (step, stepIndex, schemaName) in current.GetCandidateSteps(target.SelectionSetId))
         {
@@ -4205,8 +4204,6 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
-            var isWholeRequirement = ReferenceEquals(requirements, fullRequirements);
-
             if (!TryInlineSelectionSetIntoStep(
                 step,
                 target.SelectionSetId,
@@ -4219,7 +4216,7 @@ public sealed partial class OperationPlanner
                 requirementAliases,
                 GetProvidesScope(current, step, target, index),
                 current.HasDeferredFragments,
-                isWholeRequirement && current.DeferAnchorPath is null,
+                current.DeferAnchorPath is null,
                 out var updatedStep,
                 out var unresolvable,
                 out var nestedFieldsWithRequirements,
@@ -4239,7 +4236,6 @@ public sealed partial class OperationPlanner
             }
 
             requirements = null;
-            stepTookWholeRequirement = isWholeRequirement && unresolvable.IsEmpty;
 
             // fields of the inlined requirement that carry their own requirements are not
             // resolvable in the step yet, so they are planned on behalf of the step.
@@ -4299,10 +4295,9 @@ public sealed partial class OperationPlanner
         index.Register(target.SelectionSetId, internalRequirements);
         var internalRequirementsType = target.Type;
 
-        // When one step took the whole requirement outside of a deferred part, the step selects
-        // it in a fragment on the object type, and so does the internal operation.
-        if (stepTookWholeRequirement
-            && current.DeferAnchorPath is null
+        // Outside of a deferred part, a requirement of an object type in a selection set of an
+        // interface is selected in a fragment on the object type.
+        if (current.DeferAnchorPath is null
             && target.Type is FusionObjectTypeDefinition requirementObjectType
             && !target.Path.IsRoot
             && target.Path[target.Path.Length - 1].Kind is SelectionPathSegmentKind.InlineFragment
@@ -4575,11 +4570,10 @@ public sealed partial class OperationPlanner
                 index,
                 hasDeferredFragments);
 
-        // A step that takes the whole requirement of an object type in a selection set of an
-        // interface selects it in a fragment on the object type.
+        // A requirement of an object type in a selection set of an interface is selected in a
+        // fragment on the object type.
         var (selectionsToWrite, selectionsToWriteType) =
             allowObjectTypeCondition
-            && partitionUnresolvable.IsEmpty
             && !path.IsRoot
             && path[path.Length - 1].Kind is SelectionPathSegmentKind.InlineFragment
             && selectionSetType is FusionObjectTypeDefinition
@@ -4659,7 +4653,10 @@ public sealed partial class OperationPlanner
     {
         var provided = GetProvidedFields(current, step, target.SelectionSetId, index, out var type);
 
-        return _partitioner.GetFieldsProvidedOnType(type, provided) is { } fields
+        // Inside a deferred part the provided fields of a type condition stay out of reach.
+        var readerType = current.DeferAnchorPath is null ? target.Type : type;
+
+        return _partitioner.GetFieldsProvidedOnType(type, readerType, provided) is { } fields
             ? CreateProvidesScope(current, fields, target, step, target.SelectionSetId, index)
             : null;
     }
@@ -4671,7 +4668,7 @@ public sealed partial class OperationPlanner
         AncestorStepMatch match,
         RequirementTarget target,
         SelectionSetIndexBuilder index)
-        => GetProvidedFields(current, match, index) is { } fields
+        => GetProvidedFields(current, match, target.Type, index) is { } fields
             ? CreateProvidesScope(current, fields, target, match.Step, match.SelectionSetId, index)
             : null;
 
@@ -4985,6 +4982,58 @@ public sealed partial class OperationPlanner
         }
     }
 
+    // Mints an alias for each requirement field of an object type that is selected below its type
+    // condition in a selection set of an abstract type, when another possible type of that selection
+    // set has a field of the same name with another type.
+    private void MintTypeConditionAliases(
+        SelectionSetNode requirements,
+        RequirementTarget target,
+        PlanNode current,
+        SelectionSetIndexBuilder index,
+        RequirementAliasContext requirementAliases)
+    {
+        if (current.DeferAnchorPath is not null
+            || target.Type is not FusionObjectTypeDefinition objectType
+            || target.Path.IsRoot
+            || target.Path[target.Path.Length - 1].Kind is not SelectionPathSegmentKind.InlineFragment
+            || FindSelectionSetType(
+                current.InternalOperationDefinition.SelectionSet,
+                _schema.GetOperationType(current.InternalOperationDefinition.Operation),
+                index,
+                index.TryGetOriginalIdFromCloned(target.SelectionSetId, out var originalTargetId)
+                    ? originalTargetId
+                    : target.SelectionSetId) is not { } selectionSetType
+            || !selectionSetType.IsAbstractType())
+        {
+            return;
+        }
+
+        var possibleTypes = _schema.GetPossibleTypes(selectionSetType, includeInaccessible: true);
+
+        foreach (var selection in requirements.Selections)
+        {
+            if (selection is not FieldNode field
+                || !objectType.Fields.TryGetField(field.Name.Value, allowInaccessibleFields: true, out var ownField))
+            {
+                continue;
+            }
+
+            foreach (var possibleType in possibleTypes)
+            {
+                if (!ReferenceEquals(possibleType, objectType)
+                    && possibleType.Fields.TryGetField(
+                        field.Name.Value,
+                        allowInaccessibleFields: true,
+                        out var otherField)
+                    && !ownField.Type.Equals(otherField.Type, TypeComparison.Structural))
+                {
+                    requirementAliases.MintAlias(field, objectType.Name + "." + field.Name.Value);
+                    break;
+                }
+            }
+        }
+    }
+
     // Mints and applies the aliases of requirement fields that collide with client selections. With
     // aliasTypeConditions set, fields inside inline fragments with a type condition are aliased too.
     private sealed class RequirementAliasContext(
@@ -5007,7 +5056,10 @@ public sealed partial class OperationPlanner
         public string? GetInternalAlias(IValueSelectionNode fieldSelectionMap)
             => _aliasesByMap.GetValueOrDefault(fieldSelectionMap);
 
-        public string MintAlias(FieldNode field)
+        public string MintAlias(FieldNode field) => MintAlias(field, field.Name.Value);
+
+        // Mints an alias that the registry shares between the fields of the given registry name.
+        public string MintAlias(FieldNode field, string registryName)
         {
             for (var i = 0; i < _aliases.Count; i++)
             {
@@ -5017,7 +5069,7 @@ public sealed partial class OperationPlanner
                 }
             }
 
-            _registry = _registry.GetOrAdd(field, out var alias);
+            _registry = _registry.GetOrAdd(registryName, field, out var alias);
             var key = new RequirementFieldSelectionKey(field);
             _aliases.Add(new RequirementFieldAlias(key, alias));
             RecordMapAliases(key, alias);
@@ -5232,12 +5284,16 @@ public sealed partial class OperationPlanner
         public bool IsEmpty => _entries.IsDefaultOrEmpty;
 
         public RequirementAliasRegistry GetOrAdd(FieldNode field, out string alias)
+            => GetOrAdd(field.Name.Value, field, out alias);
+
+        public RequirementAliasRegistry GetOrAdd(string registryName, FieldNode field, out string alias)
         {
             var entries = _entries;
+            var key = new RequirementFieldSelectionKey(registryName, field.Arguments);
 
             for (var i = 0; i < entries.Length; i++)
             {
-                if (entries[i].Key.Matches(field))
+                if (entries[i].Key.Equals(key))
                 {
                     alias = entries[i].Alias;
                     return this;
@@ -5245,7 +5301,7 @@ public sealed partial class OperationPlanner
             }
 
             alias = $"fusion__requirement_{field.Name.Value}_{entries.Length}";
-            return new(entries.Add(new RequirementFieldAlias(new RequirementFieldSelectionKey(field), alias)));
+            return new(entries.Add(new RequirementFieldAlias(key, alias)));
         }
     }
 
@@ -6223,6 +6279,7 @@ public sealed partial class OperationPlanner
     private SelectionSetNode? GetProvidedFields(
         PlanNode current,
         AncestorStepMatch match,
+        ITypeDefinition readerType,
         SelectionSetIndexBuilder index)
     {
         var schemaName = match.Step.SchemaName!;
@@ -6252,7 +6309,10 @@ public sealed partial class OperationPlanner
             type = childType;
         }
 
-        return _partitioner.GetFieldsProvidedOnType(type, fields);
+        return _partitioner.GetFieldsProvidedOnType(
+            type,
+            current.DeferAnchorPath is null ? readerType : type,
+            fields);
     }
 
     private static SelectionSetNode WrapSelectionsInConnectors(

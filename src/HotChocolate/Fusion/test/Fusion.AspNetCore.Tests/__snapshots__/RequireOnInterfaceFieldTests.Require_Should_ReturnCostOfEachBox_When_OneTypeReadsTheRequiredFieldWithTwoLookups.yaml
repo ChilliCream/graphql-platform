@@ -260,7 +260,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 1ff222e42d4f3149d1e8ec0837768880b3e6b2f74f38e9f89904d474b3802190
+  id: 57f2b8de65ab32bf017ec89e4f89973c2cf7da735ce7703ee25e14b8a72539a2
   operation:
     - document: |
         {
@@ -271,7 +271,9 @@ operationPlan:
               sku
               sku @fusion__requirement
               boxCost
-              weight @fusion__requirement
+              ... on Tin {
+                weight @fusion__requirement
+              }
               ... on Crate {
                 weight @fusion__requirement
               }

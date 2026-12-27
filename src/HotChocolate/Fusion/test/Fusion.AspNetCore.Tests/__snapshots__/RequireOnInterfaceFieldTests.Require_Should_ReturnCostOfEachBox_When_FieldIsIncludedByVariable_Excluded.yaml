@@ -169,7 +169,7 @@ sourceSchemas:
         boxCost: String
       }
 operationPlan:
-  id: acba8bbf4bfd5d57a6e2d7cdadf8bb4b88ac83d8ebbdffb71fce97c1cd30303b
+  id: 41b113c4b3cc7d86c0bf83c788bed925bae087439637f2a41470ededa9bf3524
   operation:
     - document: |
         query($x: Boolean!) {
@@ -179,7 +179,9 @@ operationPlan:
               __typename @fusion__requirement
               sku
               sku @fusion__requirement
-              weight @fusion__requirement
+              ... on Tin {
+                weight @fusion__requirement
+              }
               ... on Crate {
                 weight @fusion__requirement
               }

@@ -1,4 +1,4 @@
-id: 3d4bc6658ee08945115e3fb0068c92e0ed713d044384efc877296b23042b00cb
+id: 3e4d060b39c178b218982475f8ff9e80f94d8545b5295fad67b9aaa6d4f64fa5
 operation:
   - document: |
       {
@@ -9,7 +9,9 @@ operation:
             sku
             sku @fusion__requirement
             boxCost
-            weight @fusion__requirement
+            ... on Crate {
+              weight @fusion__requirement
+            }
           }
         }
       }

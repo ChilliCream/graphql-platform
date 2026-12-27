@@ -99,14 +99,21 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
     /// can select itself, or <c>null</c> if there are none. A field provided below a type condition
     /// for a narrower type is not one of them.
     /// </summary>
-    public SelectionSetNode? GetFieldsProvidedOnType(ITypeDefinition type, SelectionSetNode? provided)
+    public SelectionSetNode? GetFieldsProvidedOnType(
+        ITypeDefinition type,
+        ITypeDefinition readerType,
+        SelectionSetNode? provided)
     {
         if (provided is null || !type.IsAbstractType())
         {
             return provided;
         }
 
-        var fields = GetProvidedSelectionSet(type, provided)!.Selections.OfType<FieldNode>().ToArray();
+        // A reader of an object type also reads the fields provided below its type condition.
+        var providedType = readerType.Kind is TypeKind.Object && type.IsAssignableFrom(readerType)
+            ? readerType
+            : type;
+        var fields = GetProvidedSelectionSet(providedType, provided)!.Selections.OfType<FieldNode>().ToArray();
         return fields.Length > 0 ? new SelectionSetNode(fields) : null;
     }
 
