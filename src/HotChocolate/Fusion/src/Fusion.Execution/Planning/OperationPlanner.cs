@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 46, 0);
+    public static Version Version { get; } = new(2, 47, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1527,7 +1527,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, step);
@@ -2490,7 +2491,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = current.OperationStepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, provider: null);
@@ -2820,7 +2822,8 @@ public sealed partial class OperationPlanner
                 OperationStepDepths = current.OperationStepDepths,
                 EventStreamDirective = current.EventStreamDirective,
                 DeferAnchorPath = current.DeferAnchorPath,
-                HasDeferredFragments = current.HasDeferredFragments
+                HasDeferredFragments = current.HasDeferredFragments,
+                HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
             };
 
             if (depthUpdates is not null)
@@ -2919,7 +2922,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, step);
@@ -3516,7 +3520,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates: null, operationPlanStep);
@@ -3731,7 +3736,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         possiblePlans.EnqueueBranches(next);

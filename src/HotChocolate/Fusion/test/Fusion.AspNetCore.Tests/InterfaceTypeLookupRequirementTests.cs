@@ -1,8 +1,10 @@
+using HotChocolate.ApolloFederation.Resolvers;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using Microsoft.Extensions.DependencyInjection;
+using Apollo = HotChocolate.ApolloFederation.Types;
 
 namespace HotChocolate.Fusion;
 
@@ -109,6 +111,163 @@ public sealed class InterfaceTypeLookupRequirementTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result, postFix: rotated ? "rotated" : "stable");
     }
 
+    [Fact]
+    public async Task ContextRequirement_Should_ResolveForEveryType_When_AProvidedFieldIsSelectedNextToIt()
+    {
+        // arrange
+        var orders = new ChangingOrderList();
+        using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("orders", CreateSourceSchema(
+                    "orders",
+                    b => b
+                        .AddApolloFederation()
+                        .AddQueryType<ProvidingOrders.Query>()
+                        .AddType<ProvidingOrders.Crate>()
+                        .AddType<ProvidingOrders.Bag>(),
+                    configureServices: s => s.AddSingleton(orders))),
+                ("inventory", CreateSourceSchema(
+                    "inventory",
+                    b => b.AddQueryType<ContextInventory.Query>().AddType<ContextInventory.IBox>())),
+                ("shipping", CreateSourceSchema(
+                    "shipping",
+                    b => b.AddQueryType<ContextShipping.Query>().AddType<ContextShipping.IBox>()))
+            ],
+            enableGlobalObjectIdentification: false);
+
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              orders {
+                nr
+                box {
+                  sku
+                  part {
+                    size
+                  }
+                  piece {
+                    id
+                    pieceCost
+                  }
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(1, orders.Calls);
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ContextRequirement_Should_ResolveForEveryType_When_AConditionalTypeFragmentIsSelectedNextToIt(
+        bool includeFragment)
+    {
+        // arrange
+        var orders = new ChangingOrderList();
+        using var gateway = await CreateTaggedOrdersGatewayAsync(orders);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!) {
+              orders {
+                nr
+                box {
+                  sku
+                  ... on Crate @include(if: $a) {
+                    tag
+                  }
+                  piece {
+                    id
+                    pieceCost
+                  }
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = includeFragment });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Equal(1, orders.Calls);
+        await MatchSnapshotAsync(gateway, request, result, postFix: includeFragment ? "included" : "excluded");
+    }
+
+    [Fact]
+    public async Task ContextRequirement_Should_DeferForEveryType_When_ATypeFragmentIsSelectedNextToIt()
+    {
+        // arrange
+        var orders = new ChangingOrderList();
+        using var gateway = await CreateTaggedOrdersGatewayAsync(orders);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              ... @defer {
+                orders {
+                  nr
+                  box {
+                    sku
+                    ... on Crate {
+                      tag
+                    }
+                    piece {
+                      id
+                      pieceCost
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+        Assert.Equal(1, orders.Calls);
+    }
+
+    private Task<Gateway> CreateTaggedOrdersGatewayAsync(ChangingOrderList orders)
+        => CreateCompositeSchemaAsync(
+            [
+                ("orders", CreateSourceSchema(
+                    "orders",
+                    b => b
+                        .AddQueryType<TaggedOrders.Query>()
+                        .AddType<TaggedOrders.Crate>()
+                        .AddType<TaggedOrders.Bag>(),
+                    configureServices: s => s.AddSingleton(orders))),
+                ("inventory", CreateSourceSchema(
+                    "inventory",
+                    b => b.AddQueryType<ContextInventory.Query>().AddType<ContextInventory.IBox>())),
+                ("shipping", CreateSourceSchema(
+                    "shipping",
+                    b => b.AddQueryType<ContextShipping.Query>().AddType<ContextShipping.IBox>()))
+            ],
+            enableGlobalObjectIdentification: false);
+
     public sealed class OrderList(bool rotated)
     {
         private int _calls;
@@ -120,6 +279,21 @@ public sealed class InterfaceTypeLookupRequirementTests : FusionTestBase
             Interlocked.Increment(ref _calls);
             return rotated ? [2, 3, 1] : [1, 2, 3];
         }
+    }
+
+    public sealed class ChangingOrderList
+    {
+        private int _calls;
+
+        public int Calls => _calls;
+
+        public int[] Next()
+            => (Interlocked.Increment(ref _calls) % 3) switch
+            {
+                1 => [2, 3, 1],
+                2 => [3, 1, 2],
+                _ => [1, 2, 3]
+            };
     }
 
     public static class Orders
@@ -145,6 +319,82 @@ public sealed class InterfaceTypeLookupRequirementTests : FusionTestBase
 
         [EntityKey("sku")]
         public sealed record Bag(string Sku) : IBox;
+    }
+
+    public static class TaggedOrders
+    {
+        public sealed class Query
+        {
+            public Order[] GetOrders([Service] ChangingOrderList list) => [.. list.Next().Select(n => new Order(n))];
+        }
+
+        public sealed record Order(int Nr)
+        {
+            public IBox? Box => Nr == 2 ? new Bag("b2") : new Crate($"c{Nr}");
+        }
+
+        [InterfaceType("Box")]
+        public interface IBox
+        {
+            string Sku { get; }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : IBox
+        {
+            public string Tag => $"C:{Sku}";
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : IBox;
+    }
+
+    public static class ProvidingOrders
+    {
+        public sealed class Query
+        {
+            public Order[] GetOrders([Service] ChangingOrderList list) => [.. list.Next().Select(n => new Order(n))];
+        }
+
+        public sealed record Order(int Nr)
+        {
+            [Apollo.Provides("part { size }")]
+            public IBox? Box => Nr == 2 ? new Bag { Sku = "b2" } : new Crate { Sku = $"c{Nr}" };
+        }
+
+        [InterfaceType("Box")]
+        public interface IBox
+        {
+            string Sku { get; }
+
+            Part Part { get; }
+        }
+
+        [Apollo.Key("sku")]
+        public sealed class Crate : IBox
+        {
+            public required string Sku { get; init; }
+
+            [Apollo.External]
+            public Part Part => new(100 + int.Parse(Sku[1..]));
+
+            [ReferenceResolver]
+            public static Crate Resolve(string sku) => new() { Sku = sku };
+        }
+
+        [Apollo.Key("sku")]
+        public sealed class Bag : IBox
+        {
+            public required string Sku { get; init; }
+
+            [Apollo.External]
+            public Part Part => new(200 + int.Parse(Sku[1..]));
+
+            [ReferenceResolver]
+            public static Bag Resolve(string sku) => new() { Sku = sku };
+        }
+
+        public sealed record Part([property: Apollo.External] int Size);
     }
 
     public static class Inventory
