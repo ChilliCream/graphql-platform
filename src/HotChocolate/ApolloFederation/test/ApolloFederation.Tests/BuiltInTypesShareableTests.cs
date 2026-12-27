@@ -29,7 +29,7 @@ public sealed class BuiltInTypesShareableTests
             .AddGraphQL()
             .AddApolloFederation()
             .AddQueryType<Query>()
-            .AddType(typeof(ShareableDirective))
+            .AddType<ShareableDirective>()
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act/assert

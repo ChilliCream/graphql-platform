@@ -72,44 +72,43 @@ internal sealed class DeleteOpenApiCollectionCommand : Command
             }
         }
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Deleting OpenAPI collection '{openApiCollectionId.EscapeMarkup()}'",
-            "Failed to delete the OpenAPI collection."))
+            "Failed to delete the OpenAPI collection.");
+
+        var data = await client.DeleteOpenApiCollectionAsync(
+            openApiCollectionId,
+            cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.DeleteOpenApiCollectionAsync(
-                openApiCollectionId,
-                cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IOpenApiCollectionNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IUnauthorizedOperation err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IOpenApiCollectionNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IUnauthorizedOperation err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                    return ExitCodes.Error;
-                }
+                console.Error.WriteErrorLine(errorMessage);
+                return ExitCodes.Error;
             }
-
-            if (data.OpenApiCollection is not IOpenApiCollectionDetailPrompt_OpenApiCollection detail)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Deleted OpenAPI collection '{openApiCollectionId.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(OpenApiCollectionDetailPrompt.From(detail).ToObject()));
-
-            return ExitCodes.Success;
         }
+
+        if (data.OpenApiCollection is not IOpenApiCollectionDetailPrompt_OpenApiCollection detail)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Deleted OpenAPI collection '{openApiCollectionId.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(OpenApiCollectionDetailPrompt.From(detail).ToObject()));
+
+        return ExitCodes.Success;
     }
 }
