@@ -21,7 +21,8 @@ internal static class SourceSchemaRanking
             compositeSchema,
             selectionSet.Type,
             selectionSet.Selections,
-            candidateSchemas);
+            candidateSchemas,
+            opaqueSchemas: null);
 
         if (additionalCandidateSchemas is not null)
         {
@@ -103,7 +104,8 @@ internal static class SourceSchemaRanking
             FusionSchemaDefinition compositeSchema,
             ITypeDefinition type,
             IReadOnlyList<ISelectionNode> selections,
-            HashSet<string> candidateSchemas)
+            HashSet<string> candidateSchemas,
+            HashSet<string>? opaqueSchemas)
         {
             if (type is not FusionComplexTypeDefinition complexType)
             {
@@ -152,7 +154,10 @@ internal static class SourceSchemaRanking
 
                         foreach (var schemaName in fieldResolution.CandidateSchemas)
                         {
-                            candidateSchemas.Add(schemaName);
+                            if (opaqueSchemas?.Contains(schemaName) != true)
+                            {
+                                candidateSchemas.Add(schemaName);
+                            }
                         }
 
                         break;
@@ -173,8 +178,10 @@ internal static class SourceSchemaRanking
                         // interface is not a stand-in) must recover it through its covering
                         // interface lookup. Mirrors the interface-level __typename handling above so
                         // a fragment that selects only __typename still yields a candidate schema.
+                        var fragmentOpaqueSchemas = opaqueSchemas;
+
                         if (complexType is FusionInterfaceTypeDefinition fragmentParentInterface
-                            && typeCondition is FusionObjectTypeDefinition
+                            && typeCondition is FusionObjectTypeDefinition fragmentObjectType
                             && fragmentParentInterface.Sources.Any(t => t.IsInterfaceObject))
                         {
                             foreach (var source in fragmentParentInterface.Sources)
@@ -183,6 +190,17 @@ internal static class SourceSchemaRanking
                                 {
                                     candidateSchemas.Add(source.SchemaName);
                                 }
+                                else if (!fragmentObjectType.Sources.TryGetMember(source.SchemaName, out _))
+                                {
+                                    // A stand-in schema cannot evaluate the type condition, so the
+                                    // fields below it do not make the stand-in a candidate.
+                                    if (ReferenceEquals(fragmentOpaqueSchemas, opaqueSchemas))
+                                    {
+                                        fragmentOpaqueSchemas = opaqueSchemas is null ? [] : [.. opaqueSchemas];
+                                    }
+
+                                    fragmentOpaqueSchemas!.Add(source.SchemaName);
+                                }
                             }
                         }
 
@@ -190,7 +208,8 @@ internal static class SourceSchemaRanking
                             compositeSchema,
                             typeCondition,
                             inlineFragmentNode.SelectionSet.Selections,
-                            candidateSchemas);
+                            candidateSchemas,
+                            fragmentOpaqueSchemas);
                         break;
                 }
             }

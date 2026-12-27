@@ -1,0 +1,128 @@
+id: 936480706bbdd00f36244c662509058dd489acfa0b36518f20ba7376601def69
+operation:
+  - document: |
+      {
+        items {
+          __typename @fusion__requirement
+          id
+          id @fusion__requirement
+          ... on Car {
+            title
+            rating
+            stock
+            id @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 6
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+          }
+        }
+      hash: efd9f65c8271fd13995bb7f4dd46e9ad1866548b471f11f9d71703e6370d0319
+      shortHash: efd9f65c
+      xxHash: 8425488985817744940
+    resultSelectionSet: >-
+      { items { id } }
+  - id: 2
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          itemById(id: $__fusion_1_id) {
+            __typename
+            ... on Car {
+              stock
+              id
+            }
+          }
+        }
+      hash: c6d4fa13ea68b30cfd60c9c524d71ceaf060e98edbcb7ba6f88d572fcf0f3090
+      shortHash: c6d4fa13
+      xxHash: 18414497082774352378
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { __typename ... on Car { stock id } }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.items
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_id: ID!) {
+          itemById(id: $__fusion_2_id) {
+            title
+          }
+        }
+      hash: 08d387ad3a42242599ef55c68247f0d58cd183ceb59455143936ebfb5091aef8
+      shortHash: 08d387ad
+      xxHash: 11810802186661151620
+    lookupTypeName: Car
+    resultSelectionSet: >-
+      { title }
+    source: $.itemById
+    target: $.items<Car>
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.items<Car>
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 2
+  - id: 4
+    type: Operation
+    schema: d
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_3_id: ID!) {
+          itemById(id: $__fusion_3_id) {
+            rating
+          }
+        }
+      hash: 4492a876fca1e197b063eafd121f09a123e5274c40defc038a28c779230f59ed
+      shortHash: 4492a876
+      xxHash: 15206174186475521124
+    lookupTypeName: Car
+    resultSelectionSet: >-
+      { rating }
+    source: $.itemById
+    target: $.items<Car>
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.items<Car>
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 2
