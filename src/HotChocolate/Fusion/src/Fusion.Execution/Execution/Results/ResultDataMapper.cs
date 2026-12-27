@@ -30,7 +30,7 @@ internal static class ResultDataMapper
     /// only classifies it when <paramref name="writer"/> is <c>null</c>; a nullable <paramref name="type"/>
     /// receives <c>null</c> when no alternative accepts the element that sets a typed context reference.
     /// Whatever was written is incomplete unless the result is <see cref="RequirementMapResult.Mapped"/>,
-    /// and a part that is not applicable outweighs a missing value.
+    /// and the parts are combined as <see cref="Combine"/> does.
     /// </summary>
     public static RequirementMapResult Map(
         CompositeResultElement result,
@@ -45,7 +45,7 @@ internal static class ResultDataMapper
         {
             if (IsNonNullPosition(type))
             {
-                return RequirementMapResult.NotApplicable;
+                return RequirementMapResult.TypeNotApplicable;
             }
 
             writer?.WriteNullValue();
@@ -53,6 +53,26 @@ internal static class ResultDataMapper
         }
 
         return Visit(valueSelection, result, type, schema, contextRoots, internalAlias, writer);
+    }
+
+    /// <summary>
+    /// Combines the results of two parts of one requirement or element. A part that is not applicable
+    /// outweighs a part that is <see cref="RequirementMapResult.TypeNotApplicable"/>, which outweighs a
+    /// missing value.
+    /// </summary>
+    public static RequirementMapResult Combine(RequirementMapResult first, RequirementMapResult second)
+    {
+        if (first is RequirementMapResult.NotApplicable || second is RequirementMapResult.NotApplicable)
+        {
+            return RequirementMapResult.NotApplicable;
+        }
+
+        if (first is RequirementMapResult.TypeNotApplicable || second is RequirementMapResult.TypeNotApplicable)
+        {
+            return RequirementMapResult.TypeNotApplicable;
+        }
+
+        return first is RequirementMapResult.Missing ? first : second;
     }
 
     private static bool Applies(
@@ -170,8 +190,9 @@ internal static class ResultDataMapper
         JsonWriter? writer)
     {
         // A branch that does not apply leaves the choice to the next one, so the choice is only
-        // missing a value when no branch maps and one of them is missing a value.
-        var choiceResult = RequirementMapResult.NotApplicable;
+        // missing a value when no branch maps and one of them is missing a value. It is only
+        // not applicable because of a type condition when every branch is.
+        var choiceResult = RequirementMapResult.TypeNotApplicable;
 
         foreach (var branch in node.Branches)
         {
@@ -182,7 +203,9 @@ internal static class ResultDataMapper
                 return branchResult;
             }
 
-            if (branchResult is RequirementMapResult.Missing)
+            if (branchResult is RequirementMapResult.Missing
+                || (branchResult is RequirementMapResult.NotApplicable
+                    && choiceResult is RequirementMapResult.TypeNotApplicable))
             {
                 choiceResult = branchResult;
             }
@@ -340,9 +363,9 @@ internal static class ResultDataMapper
 
             // The remaining fields are only classified, so that a field that is not applicable
             // still rules the object out.
-            if (fieldResult is RequirementMapResult.Missing)
+            if (fieldResult is not RequirementMapResult.Mapped)
             {
-                objectResult = fieldResult;
+                objectResult = Combine(objectResult, fieldResult);
                 writer = null;
             }
         }
@@ -469,9 +492,9 @@ internal static class ResultDataMapper
 
             // The remaining elements are only classified, so that an element that is not
             // applicable still rules the list out.
-            if (itemResult is RequirementMapResult.Missing)
+            if (itemResult is not RequirementMapResult.Mapped)
             {
-                listResult = itemResult;
+                listResult = Combine(listResult, itemResult);
                 writer = null;
             }
         }
@@ -542,7 +565,7 @@ internal static class ResultDataMapper
 
             if (!type.IsAssignableFrom(result.AssertSelectionSet().Type))
             {
-                return RequirementMapResult.NotApplicable;
+                return RequirementMapResult.TypeNotApplicable;
             }
         }
 
@@ -563,7 +586,9 @@ internal static class ResultDataMapper
             // failed or could not be called, has no value for any of the segments below it.
             if (fieldResultValueKind is JsonValueKind.Undefined)
             {
-                return RequirementMapResult.Missing;
+                return fieldResult.IsTypeWithheld
+                    ? RequirementMapResult.TypeNotApplicable
+                    : RequirementMapResult.Missing;
             }
 
             if (fieldResultValueKind is JsonValueKind.Null)
@@ -583,7 +608,7 @@ internal static class ResultDataMapper
 
                 if (!type.IsAssignableFrom(fieldResult.AssertSelectionSet().Type))
                 {
-                    return RequirementMapResult.NotApplicable;
+                    return RequirementMapResult.TypeNotApplicable;
                 }
             }
 

@@ -713,16 +713,22 @@ AddErrors_Next:
             }
 
             var targets = _collectTargetCombined.AsSpan(0, targetCount);
-            HashSet<CompactPath>? withheldPaths = null;
+            var withheld = default(WithheldTargets);
             var variableValueSets = BuildVariableValueSetsUnsafe(
                 targets,
                 selectionSets[0],
                 requestVariables,
                 requiredData,
-                ref withheldPaths);
+                ref withheld);
             var mappedPaths = CollectMappedPathsUnsafe(targets, variableValueSets, resultSelectionSet);
 
-            TrackUnmappedTargetsUnsafe(operationId, selectionSets, mappedPaths, withheldPaths, resultSelectionSet);
+            withheld.MarkTypeWithheldFields(resultSelectionSet);
+            TrackUnmappedTargetsUnsafe(
+                operationId,
+                selectionSets,
+                mappedPaths,
+                withheld.MissingPaths,
+                resultSelectionSet);
             return variableValueSets;
         }
     }
@@ -750,11 +756,12 @@ AddErrors_Next:
         {
             var targetCount = CollectCombinedElementsUnsafe(selectionSets, ref _collectTargetCombined);
             var targets = _collectTargetCombined.AsSpan(0, targetCount);
-            var withheldPaths = hasFailedDependency && targetCount > 0
-                ? CollectWithheldTargetPathsUnsafe(targets, selectionSets[0], requiredData)
-                : null;
+            var withheld = hasFailedDependency && targetCount > 0
+                ? CollectWithheldTargetsUnsafe(targets, selectionSets[0], requiredData)
+                : default;
 
-            return CompleteUnmappedTargetsUnsafe(targets, [], withheldPaths, resultSelectionSet);
+            withheld.MarkTypeWithheldFields(resultSelectionSet);
+            return CompleteUnmappedTargetsUnsafe(targets, [], withheld.MissingPaths, resultSelectionSet);
         }
     }
 
@@ -1547,13 +1554,13 @@ AddErrors_Next:
                 return [];
             }
 
-            HashSet<CompactPath>? withheldPaths = null;
+            var withheld = default(WithheldTargets);
             return BuildVariableValueSetsUnsafe(
                 elements,
                 selectionSet,
                 requestVariables,
                 requiredData,
-                ref withheldPaths);
+                ref withheld);
         }
     }
 
@@ -1589,13 +1596,13 @@ AddErrors_Next:
                 return [];
             }
 
-            HashSet<CompactPath>? withheldPaths = null;
+            var withheld = default(WithheldTargets);
             return BuildVariableValueSetsUnsafe(
                 _collectTargetCombined.AsSpan(0, combinedCount),
                 selectionSets[0],
                 requestVariables,
                 requiredData,
-                ref withheldPaths);
+                ref withheld);
         }
     }
 
@@ -1659,7 +1666,7 @@ AddErrors_Next:
             return [];
         }
 
-        HashSet<CompactPath>? withheldPaths = null;
+        var withheld = default(WithheldTargets);
 
         // Entities are only reused while the result has no errors and the requirements
         // read no context roots.
@@ -1675,13 +1682,14 @@ AddErrors_Next:
                 selectionSets[0],
                 requestVariables,
                 requiredData,
-                ref withheldPaths);
+                ref withheld);
 
+            withheld.MarkTypeWithheldFields(resultSelectionSet);
             TrackUnmappedTargetsUnsafe(
                 operationId,
                 selectionSets,
                 CollectMappedPathsUnsafe(allTargets, allValueSets, resultSelectionSet),
-                withheldPaths,
+                withheld.MissingPaths,
                 resultSelectionSet);
             return allValueSets;
         }
@@ -1711,10 +1719,12 @@ AddErrors_Next:
             selectionSets[0],
             requestVariables,
             requiredData,
-            ref withheldPaths);
+            ref withheld);
 
         // The mapped paths are taken before the reuse compacts the value sets.
         var mappedPaths = CollectMappedPathsUnsafe(targets, variableValueSets, resultSelectionSet);
+
+        withheld.MarkTypeWithheldFields(resultSelectionSet);
 
         if (!variableValueSets.IsEmpty)
         {
@@ -1723,13 +1733,13 @@ AddErrors_Next:
             if (producerCount > 0)
             {
                 // A producer that misses a required value is not reused, and it is not a target.
-                HashSet<CompactPath>? withheldProducerPaths = null;
+                var withheldProducers = default(WithheldTargets);
                 var producerValueSets = BuildVariableValueSetsUnsafe(
                     producers[..producerCount],
                     selectionSets[0],
                     requestVariables,
                     requiredData,
-                    ref withheldProducerPaths);
+                    ref withheldProducers);
 
                 variableValueSets = ReuseEntitiesUnsafe(
                     variableValueSets,
@@ -1739,7 +1749,7 @@ AddErrors_Next:
             }
         }
 
-        TrackUnmappedTargetsUnsafe(operationId, selectionSets, mappedPaths, withheldPaths, resultSelectionSet);
+        TrackUnmappedTargetsUnsafe(operationId, selectionSets, mappedPaths, withheld.MissingPaths, resultSelectionSet);
         return variableValueSets;
     }
 
@@ -2867,13 +2877,14 @@ AddErrors_Next:
         return FinalizeVariableValueSetsUnsafe(variableValueSets, ref additionalPaths, nextIndex);
     }
 
-    // Adds the path of each element that misses a required value to withheldPaths.
+    // Adds each element that has no variable set because it misses a required value, or because a type
+    // condition of a requirement does not match, to withheld.
     private ImmutableArray<VariableValues> BuildVariableValueSetsUnsafe(
         ReadOnlySpan<CompositeResultElement> elements,
         SelectionPath targetPath,
         IReadOnlyList<ObjectFieldNode> requestVariables,
         ReadOnlySpan<OperationRequirement> requiredData,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         _variableDedupTable.Initialize(elements.Length);
         PooledArrayWriter? buffer = null;
@@ -2890,20 +2901,20 @@ AddErrors_Next:
                 1 => BuildVariableValueSetsSingleRequirementUnsafe(
                     elements,
                     requiredData[0],
-                    ref withheldPaths),
+                    ref withheld),
 
                 2 => BuildVariableValueSetsTwoRequirementsUnsafe(
                     elements,
                     requiredData[0],
                     requiredData[1],
-                    ref withheldPaths),
+                    ref withheld),
 
                 3 => BuildVariableValueSetsThreeRequirementsUnsafe(
                     elements,
                     requiredData[0],
                     requiredData[1],
                     requiredData[2],
-                    ref withheldPaths),
+                    ref withheld),
                 _ => default
             };
 
@@ -2950,7 +2961,7 @@ AddErrors_Next:
             if (mapResult is not RequirementMapResult.Mapped)
             {
                 _variableWriter.ResetTo(startPosition);
-                AddWithheldPath(mapResult, result, ref withheldPaths);
+                withheld.Add(mapResult, result);
                 continue;
             }
 
@@ -2985,8 +2996,9 @@ AddErrors_Next:
 
     /// <summary>
     /// Maps the requirements of <paramref name="result"/> as properties to <paramref name="writer"/>, or only
-    /// classifies them when <paramref name="writer"/> is <c>null</c>. Requirements after a missing value are only
-    /// classified, and a requirement that is not applicable ends the mapping.
+    /// classifies them when <paramref name="writer"/> is <c>null</c>. Requirements after a missing value or a
+    /// requirement that is not applicable because of a type condition are only classified, and a requirement
+    /// that is not applicable for another reason ends the mapping.
     /// </summary>
     private RequirementMapResult MapRequirementsUnsafe(
         CompositeResultElement result,
@@ -3022,9 +3034,9 @@ AddErrors_Next:
                 return requirementResult;
             }
 
-            if (requirementResult is RequirementMapResult.Missing)
+            if (requirementResult is not RequirementMapResult.Mapped)
             {
-                mapResult = requirementResult;
+                mapResult = ResultDataMapper.Combine(mapResult, requirementResult);
                 writer = null;
             }
         }
@@ -3053,16 +3065,17 @@ AddErrors_Next:
             : RequirementMapResult.NotApplicable;
     }
 
-    // Gets whether a target below a failed dependency misses a required value; a requirement that is not
-    // applicable does not hide a missing one.
-    private bool IsWithheldTargetUnsafe(
+    // Classifies a target below a failed dependency as Missing when it misses a required value (a requirement
+    // that is not applicable does not hide it) or when every requirement applies, and otherwise by why a
+    // requirement is not applicable.
+    private RequirementMapResult ClassifyWithheldTargetUnsafe(
         CompositeResultElement target,
         ReadOnlySpan<OperationRequirement> requiredData,
         int targetPathLength,
         RequirementAnchorSegment[] anchorSegments,
         ContextRootResolver?[]? contextRootResolvers)
     {
-        var isApplicable = true;
+        var notApplicableResult = RequirementMapResult.Mapped;
         var anchorSegmentOffset = 0;
 
         for (var i = 0; i < requiredData.Length; i++)
@@ -3083,18 +3096,23 @@ AddErrors_Next:
 
             if (requirementResult is RequirementMapResult.Missing)
             {
-                return true;
+                return requirementResult;
             }
 
-            isApplicable &= requirementResult is not RequirementMapResult.NotApplicable;
+            if (requirementResult is not RequirementMapResult.Mapped)
+            {
+                notApplicableResult = ResultDataMapper.Combine(notApplicableResult, requirementResult);
+            }
         }
 
-        return isApplicable;
+        return notApplicableResult is RequirementMapResult.Mapped
+            ? RequirementMapResult.Missing
+            : notApplicableResult;
     }
 
-    // Gets the paths of the targets below a failed dependency that miss a requirement, or null when there
-    // is none; a target whose requirements all apply counts even where the result holds the values.
-    private HashSet<CompactPath>? CollectWithheldTargetPathsUnsafe(
+    // Collects the targets below a failed dependency that miss a requirement, or are not applicable because of
+    // a type condition; a target whose requirements all apply counts as missing even where the result holds values.
+    private WithheldTargets CollectWithheldTargetsUnsafe(
         ReadOnlySpan<CompositeResultElement> targets,
         SelectionPath targetPath,
         ReadOnlySpan<OperationRequirement> requiredData)
@@ -3105,19 +3123,20 @@ AddErrors_Next:
         var contextRootResolvers = HasContextRoots(requiredData)
             ? CreateContextRootResolvers(requiredData, targetPath)
             : null;
-        HashSet<CompactPath>? withheldPaths = null;
+        var withheld = default(WithheldTargets);
 
         foreach (var target in targets)
         {
-            if (target.ValueKind is JsonValueKind.Object
-                && IsWithheldTargetUnsafe(
-                    target,
-                    requiredData,
-                    targetPathLength,
-                    anchorSegments,
-                    contextRootResolvers))
+            if (target.ValueKind is JsonValueKind.Object)
             {
-                (withheldPaths ??= []).Add(target.CompactPath);
+                withheld.Add(
+                    ClassifyWithheldTargetUnsafe(
+                        target,
+                        requiredData,
+                        targetPathLength,
+                        anchorSegments,
+                        contextRootResolvers),
+                    target);
             }
         }
 
@@ -3126,7 +3145,7 @@ AddErrors_Next:
             ArrayPool<RequirementAnchorSegment>.Shared.Return(anchorSegments, clearArray: true);
         }
 
-        return withheldPaths;
+        return withheld;
     }
 
     [Conditional("DEBUG")]
@@ -3287,7 +3306,7 @@ AddErrors_Next:
     private ImmutableArray<VariableValues> BuildVariableValueSetsSingleRequirementUnsafe(
         ReadOnlySpan<CompositeResultElement> elements,
         OperationRequirement requirement,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         // The fast path copies values verbatim and only guards top-level nulls,
         // so list-typed requirements take the slow path where the mapper checks
@@ -3299,17 +3318,17 @@ AddErrors_Next:
                 elements,
                 requirement,
                 fieldName,
-                ref withheldPaths);
+                ref withheld);
         }
 
-        return BuildVariableValueSetsSingleRequirementSlowPathUnsafe(elements, requirement, ref withheldPaths);
+        return BuildVariableValueSetsSingleRequirementSlowPathUnsafe(elements, requirement, ref withheld);
     }
 
     private ImmutableArray<VariableValues> BuildVariableValueSetsSingleRequirementFastPathUnsafe(
         ReadOnlySpan<CompositeResultElement> elements,
         OperationRequirement requirement,
         string fieldName,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         ResetLeafKeysUnsafe(elements.Length);
         VariableValues[]? variableValueSets = null;
@@ -3325,7 +3344,7 @@ AddErrors_Next:
 
             if (mapResult is not RequirementMapResult.Mapped)
             {
-                AddWithheldPath(mapResult, result, ref withheldPaths);
+                withheld.Add(mapResult, result);
                 continue;
             }
 
@@ -3373,7 +3392,7 @@ AddErrors_Next:
     private ImmutableArray<VariableValues> BuildVariableValueSetsSingleRequirementSlowPathUnsafe(
         ReadOnlySpan<CompositeResultElement> elements,
         OperationRequirement requirement,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         VariableValues[]? variableValueSets = null;
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
@@ -3392,7 +3411,7 @@ AddErrors_Next:
             if (mapResult is not RequirementMapResult.Mapped)
             {
                 _variableWriter.ResetTo(startPosition);
-                AddWithheldPath(mapResult, result, ref withheldPaths);
+                withheld.Add(mapResult, result);
                 continue;
             }
 
@@ -3416,7 +3435,7 @@ AddErrors_Next:
         ReadOnlySpan<CompositeResultElement> elements,
         OperationRequirement requirement1,
         OperationRequirement requirement2,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         // The fast path copies values verbatim and only guards top-level nulls,
         // so list-typed requirements take the slow path where the mapper checks
@@ -3432,14 +3451,14 @@ AddErrors_Next:
                 fieldName1,
                 requirement2,
                 fieldName2,
-                ref withheldPaths);
+                ref withheld);
         }
 
         return BuildVariableValueSetsTwoRequirementsSlowPathUnsafe(
             elements,
             requirement1,
             requirement2,
-            ref withheldPaths);
+            ref withheld);
     }
 
     private ImmutableArray<VariableValues> BuildVariableValueSetsTwoRequirementsFastPathUnsafe(
@@ -3448,7 +3467,7 @@ AddErrors_Next:
         string fieldName1,
         OperationRequirement requirement2,
         string fieldName2,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         ResetLeafKeysUnsafe(elements.Length);
         VariableValues[]? variableValueSets = null;
@@ -3461,13 +3480,13 @@ AddErrors_Next:
 
         foreach (var result in elements)
         {
-            var mapResult = CombineRequirementResults(
+            var mapResult = ResultDataMapper.Combine(
                 ResolveSimpleRequirement(result, requirement1, lookupName1, ref lookupMemo1, out var value1),
                 ResolveSimpleRequirement(result, requirement2, lookupName2, ref lookupMemo2, out var value2));
 
             if (mapResult is not RequirementMapResult.Mapped)
             {
-                AddWithheldPath(mapResult, result, ref withheldPaths);
+                withheld.Add(mapResult, result);
                 continue;
             }
 
@@ -3511,7 +3530,7 @@ AddErrors_Next:
         ReadOnlySpan<CompositeResultElement> elements,
         OperationRequirement requirement1,
         OperationRequirement requirement2,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         VariableValues[]? variableValueSets = null;
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
@@ -3531,7 +3550,7 @@ AddErrors_Next:
             if (mapResult is not RequirementMapResult.Mapped)
             {
                 _variableWriter.ResetTo(startPosition);
-                AddWithheldPath(mapResult, result, ref withheldPaths);
+                withheld.Add(mapResult, result);
                 continue;
             }
 
@@ -3555,7 +3574,7 @@ AddErrors_Next:
         OperationRequirement requirement1,
         OperationRequirement requirement2,
         OperationRequirement requirement3,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         // The fast path copies values verbatim and only guards top-level nulls,
         // so list-typed requirements take the slow path where the mapper checks
@@ -3575,7 +3594,7 @@ AddErrors_Next:
                 fieldName2,
                 requirement3,
                 fieldName3,
-                ref withheldPaths);
+                ref withheld);
         }
 
         return BuildVariableValueSetsThreeRequirementsSlowPathUnsafe(
@@ -3583,7 +3602,7 @@ AddErrors_Next:
             requirement1,
             requirement2,
             requirement3,
-            ref withheldPaths);
+            ref withheld);
     }
 
     private ImmutableArray<VariableValues> BuildVariableValueSetsThreeRequirementsFastPathUnsafe(
@@ -3594,7 +3613,7 @@ AddErrors_Next:
         string fieldName2,
         OperationRequirement requirement3,
         string fieldName3,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         ResetLeafKeysUnsafe(elements.Length);
         VariableValues[]? variableValueSets = null;
@@ -3609,15 +3628,15 @@ AddErrors_Next:
 
         foreach (var result in elements)
         {
-            var mapResult = CombineRequirementResults(
-                CombineRequirementResults(
+            var mapResult = ResultDataMapper.Combine(
+                ResultDataMapper.Combine(
                     ResolveSimpleRequirement(result, requirement1, lookupName1, ref lookupMemo1, out var value1),
                     ResolveSimpleRequirement(result, requirement2, lookupName2, ref lookupMemo2, out var value2)),
                 ResolveSimpleRequirement(result, requirement3, lookupName3, ref lookupMemo3, out var value3));
 
             if (mapResult is not RequirementMapResult.Mapped)
             {
-                AddWithheldPath(mapResult, result, ref withheldPaths);
+                withheld.Add(mapResult, result);
                 continue;
             }
 
@@ -3665,7 +3684,7 @@ AddErrors_Next:
         OperationRequirement requirement1,
         OperationRequirement requirement2,
         OperationRequirement requirement3,
-        ref HashSet<CompactPath>? withheldPaths)
+        ref WithheldTargets withheld)
     {
         VariableValues[]? variableValueSets = null;
         var additionalPaths = new AdditionalPathAccumulator(elements.Length);
@@ -3686,7 +3705,7 @@ AddErrors_Next:
             if (mapResult is not RequirementMapResult.Mapped)
             {
                 _variableWriter.ResetTo(startPosition);
-                AddWithheldPath(mapResult, result, ref withheldPaths);
+                withheld.Add(mapResult, result);
                 continue;
             }
 
@@ -3707,8 +3726,8 @@ AddErrors_Next:
 
     /// <summary>
     /// Maps <paramref name="requirement"/> of <paramref name="result"/> after the previous requirements
-    /// of the element produced <paramref name="previousResult"/>. A requirement after a missing value is
-    /// only classified, and none is mapped after one that is not applicable.
+    /// of the element produced <paramref name="previousResult"/>. A requirement after a missing value or a
+    /// requirement that is not applicable is only classified.
     /// </summary>
     private RequirementMapResult MapNextRequirementUnsafe(
         RequirementMapResult previousResult,
@@ -3737,12 +3756,13 @@ AddErrors_Next:
             requirement.InternalAlias,
             writer);
 
-        return mapResult is RequirementMapResult.Mapped ? previousResult : mapResult;
+        return ResultDataMapper.Combine(previousResult, mapResult);
     }
 
     /// <summary>
     /// Reads the value of a requirement that selects the field <paramref name="lookupName"/> of
-    /// <paramref name="result"/>, which is missing when the field was never written.
+    /// <paramref name="result"/>, which is missing when the field was never written, unless it was not
+    /// written because of a type condition.
     /// </summary>
     private static RequirementMapResult ResolveSimpleRequirement(
         CompositeResultElement result,
@@ -3760,7 +3780,9 @@ AddErrors_Next:
 
         if (valueKind is JsonValueKind.Undefined)
         {
-            return RequirementMapResult.Missing;
+            return value.IsTypeWithheld
+                ? RequirementMapResult.TypeNotApplicable
+                : RequirementMapResult.Missing;
         }
 
         if (valueKind is JsonValueKind.Null && requirement.Type.Kind is SyntaxKind.NonNullType)
@@ -3769,33 +3791,6 @@ AddErrors_Next:
         }
 
         return RequirementMapResult.Mapped;
-    }
-
-    /// <summary>
-    /// Combines the results of two requirements of one element: a requirement that is not applicable
-    /// rules the element out, and otherwise a missing value withholds it.
-    /// </summary>
-    private static RequirementMapResult CombineRequirementResults(
-        RequirementMapResult first,
-        RequirementMapResult second)
-    {
-        if (first is RequirementMapResult.NotApplicable || second is RequirementMapResult.NotApplicable)
-        {
-            return RequirementMapResult.NotApplicable;
-        }
-
-        return first is RequirementMapResult.Missing ? first : second;
-    }
-
-    private static void AddWithheldPath(
-        RequirementMapResult mapResult,
-        CompositeResultElement result,
-        ref HashSet<CompactPath>? withheldPaths)
-    {
-        if (mapResult is RequirementMapResult.Missing)
-        {
-            (withheldPaths ??= []).Add(result.CompactPath);
-        }
     }
 
     /// <summary>

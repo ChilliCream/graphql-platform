@@ -298,6 +298,14 @@ public readonly partial struct CompositeResultElement
     }
 
     /// <summary>
+    /// Gets a value indicating whether this property value was not written because a type condition
+    /// of a requirement of its lookup does not match.
+    /// </summary>
+    internal bool IsTypeWithheld => _parent.IsTypeWithheld(_cursor);
+
+    internal void MarkTypeWithheld() => _parent.MarkTypeWithheld(_cursor);
+
+    /// <summary>
     /// Gets a value indicating whether this element represents an enum value.
     /// </summary>
     public bool IsEnumValue
