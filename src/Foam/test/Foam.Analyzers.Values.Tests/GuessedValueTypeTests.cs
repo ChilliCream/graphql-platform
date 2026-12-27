@@ -10,6 +10,8 @@ namespace Foam.Analyzers.Tests;
 public sealed class GuessedValueTypeTests
 {
     private const string Steps = """
+        using System;
+        using System.Collections.Generic;
         using Foam;
         using static Foam.Flow;
 
@@ -23,29 +25,50 @@ public sealed class GuessedValueTypeTests
             public static implicit operator Copy(Item item) => new(item.Id);
         }
 
+        public abstract record Query;
+
         [Step] public partial record Load(int Id) { private int Execute() => Id; }
+        [Step] public partial record Count(int Id) : Query { private int Execute() => Id; }
         [Step] public partial record Deny(int Id)
         {
             private Result<string> Execute() => Id < 0 ? Error(new Denied(Id)) : Ok("d" + Id);
         }
+        [Step] public partial record GetErrors { private List<Deny.Error> Execute() => [new Denied(1)]; }
         [Step] public partial record Read<T>([Requires(nameof(T))] T Value)
         {
             private string Execute() => typeof(T).Name;
         }
         [Step] public partial record Rename([Requires<Item>] Item Item) { private string Execute() => "r" + Item.Id; }
 
-        // C# selects the second overload of each pair once the generated code exists.
+        // C# selects the last overload of each name once the generated code exists.
         public static class Late
         {
             public static Load Step = new(1);
+            public static Count Counter = new(1);
             public static Item FromStep(object value) => new(8);
             public static Copy FromStep(IStep<int>[] value) => new(9);
+            public static Item FromTuple(object value) => new(8);
+            public static Copy FromTuple((IStep<int>, int) value) => new(9);
+            public static Item FromLambda(Func<object> read) => new(8);
+            public static Copy FromLambda(Func<IStep<int>> read) => new(9);
+            public static Item FromGeneric(object value, int other) => new(8);
+            public static Copy FromGeneric<T>(IStep<T> value, int other) => new(9);
+            public static Item FromTyped(object value) => new(8);
+            public static Copy FromTyped(IStep<int, Never> value) => new(9);
+            public static Item FromDynamic(dynamic value) => new(8);
+            public static Copy FromDynamic(IStep<int> value) => new(9);
+            public static Item FromBase(object value, int other) => new(8);
+            public static Item FromBase(Query value, string other) => new(7);
+            public static Copy FromBase(IStep<int> value, int other) => new(9);
             public static Item FromError(object value) => new(8);
             public static Copy FromError(Deny.Error value) => new(9);
             public static int Size(object value) => 1;
             public static long Size(Deny.Error value) => 2;
+            public static string Text(object value) => "ab";
+            public static ReadOnlySpan<char> Text(Deny.Error value) => "abc";
             public static bool Flag(object value) => false;
             public static Flag Flag(Deny.Error value) => new(true);
+            public static string Kind<T>(T value) => typeof(T).Name + value;
             public static string Name(Item item) => "item" + item.Id;
             public static string Name(Copy copy) => "copy" + copy.Id;
         }
@@ -64,8 +87,19 @@ public sealed class GuessedValueTypeTests
         }
         """;
 
+    // C# marks a 'dynamic' parameter with an attribute of this assembly.
+    private static readonly MetadataReference s_dynamic = MetadataReference.CreateFromFile(
+        typeof(System.Runtime.CompilerServices.DynamicAttribute).Assembly.Location);
+
     [Theory]
     [InlineData("Ok({V}).Map(i => Late.Name(i))", "Late.FromStep(new[] { Late.Step })")]
+    [InlineData("Ok({V}).Map(i => Late.Name(i))", "Late.FromTuple((Late.Step, 1))")]
+    [InlineData("Ok({V}).Map(i => Late.Name(i))", "Late.FromLambda(() => Late.Step)")]
+    [InlineData("Load(Id).Map(i => {V}).Map(i => Late.Name(i))", "Late.FromGeneric(Late.Step, i)")]
+    [InlineData("Ok({V}).Map(i => Late.Name(i))", "Late.FromTyped(Late.Step)")]
+    [InlineData("Ok({V}).Map(i => Late.Name(i))", "Late.FromDynamic(Late.Step)")]
+    [InlineData("Load(Id).Map(i => {V}).Map(i => Late.Name(i))", "Late.FromBase(Late.Counter, i)")]
+    [InlineData("from i in Load(Id) let c = {V} select Late.Name(c)", "Late.FromBase(Late.Counter, i)")]
     [InlineData("Ok({V}).Map(i => Late.Name(i))", "Late.FromError(new Denied(1))")]
     [InlineData("Load(Id).Map(i => {V}).Map(i => Late.Name(i))", "Late.FromError(new Denied(1))")]
     [InlineData(
@@ -86,6 +120,73 @@ public sealed class GuessedValueTypeTests
                 await AssertSameAsync(plan.Replace("{V}", $"({type}){value}", StringComparison.Ordinal), isReferenced);
             }
         }
+    }
+
+    // The plan cannot return a 'long' as the 'int' that Foam read.
+    [Theory]
+    [InlineData("Load(Id).Map(i => {V}).Map(s => Late.Kind(s))")]
+    [InlineData("from i in Load(Id) let s = {V} from r in Deny(i) select r + Late.Kind(s)")]
+    public async Task Analyze_Should_RejectTheValue_When_ItsFinalTypeDoesNotConvert(string plan)
+    {
+        // arrange
+        const string value = "Late.Size(new Denied(1))";
+
+        // act
+        var guessed = Run(plan.Replace("{V}", value, StringComparison.Ordinal), isReferenced: false);
+
+        // assert
+        await AssertRejectsTheValueAsync(guessed.Run, value, "long", "int");
+        await AssertSameAsync(plan.Replace("{V}", value, StringComparison.Ordinal), isReferenced: true);
+        foreach (var type in new[] { "long", "int" })
+        {
+            foreach (var isReferenced in new[] { false, true })
+            {
+                await AssertSameAsync(plan.Replace("{V}", $"({type}){value}", StringComparison.Ordinal), isReferenced);
+            }
+        }
+    }
+
+    // The type of the value selects the method, and only the one for an 'int' proves 'Item'. No step proves it.
+    [Fact]
+    public async Task Analyze_Should_RejectTheValue_When_ItsFinalTypeSelectsAMethodWithoutTheCheck()
+    {
+        // arrange
+        const string value = "Late.Size(new Denied(1))";
+        const string plan =
+            "from i in Ok(new Item(Id)) let s = {V} from r in Checks.Fits(i, s) "
+            + "? Rename(i) : (IStep<string>)Deny(-1) select r";
+
+        // act
+        var guessed = Run(plan.Replace("{V}", value, StringComparison.Ordinal), isReferenced: false);
+
+        // assert
+        await AssertRejectsTheValueAsync(guessed.Run, value, "long", "int");
+        foreach (var isReferenced in new[] { false, true })
+        {
+            var (run, _) = Run(plan.Replace("{V}", "(long)" + value, StringComparison.Ordinal), isReferenced);
+            Assert.Equal("FOAM403", Assert.Single(await run.AnalyzeAsync()).Id);
+            await AssertSameAsync(plan.Replace("{V}", "(int)" + value, StringComparison.Ordinal), isReferenced);
+        }
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportTheVariable_When_TheGeneratedErrorMakesItARefStruct()
+    {
+        // act
+        var (run, _) = Run(
+            "Late.Text(new Denied(1)) is var x && x.Length > 0 ? Deny(x.Length) : Deny(0)",
+            isReferenced: false);
+
+        // assert
+        Assert.Empty(run.GeneratorDiagnostics);
+        var issue = Assert.Single(await run.AnalyzeAsync());
+        Assert.Equal(("FOAM206", "x"), (issue.Id, ReadSource(run, issue)));
+        Assert.Contains(
+            "cannot compose the branch that reads 'x'. 'x' has the type 'System.ReadOnlySpan<char>'. Foam did not see "
+                + "this ref struct before the generated code existed, and a branch cannot take one. Compute what the "
+                + "branch needs with 'Map' first, and cast the result to its type. See ",
+            issue.GetMessage(),
+            StringComparison.Ordinal);
     }
 
     // The check proves 'Item', and 'Read' requires the final type of its input, which is 'Copy'.
@@ -171,6 +272,7 @@ public sealed class GuessedValueTypeTests
     [InlineData(
         "from i in Ok(new Item(Id)) from r in Checks.Fits(i, (int)Late.Size(new Denied(1))) "
             + "? Rename(i) : (IStep<string>)Deny(-1) select r")]
+    [InlineData("Load(Id).Map(i => (int)(Late.Text(new Denied(1)) is var x ? x.Length : 0)).Then(n => Deny(n))")]
     // A step that the project implements itself is not a value. The plan returns it as an 'IStep<string>'.
     [InlineData("from r in new Handwritten(1) select r")]
     [InlineData("from a in new Handwritten(Id) from r in new Handwritten(1) select a + r")]
@@ -188,14 +290,38 @@ public sealed class GuessedValueTypeTests
         }
     }
 
-    private static async Task AssertRejectsTheValueAsync(RunResult run, string value)
+    // The list of a step holds the errors that Foam generates.
+    [Theory]
+    [InlineData("ForEach(new[] { Id }, i => Deny(\"x\")).Map(r => string.Join(\",\", r))")]
+    [InlineData("from e in GetErrors() from r in ForEach(e, i => Deny(\"x\")) select string.Join(\",\", r)")]
+    public async Task Analyze_Should_LeaveTheErrorToCSharp_When_TheBodyOfALoopDoesNotCompile(string plan)
+    {
+        foreach (var isReferenced in new[] { false, true })
+        {
+            // act
+            var (run, _) = Run(plan, isReferenced);
+
+            // assert
+            Assert.Empty(run.GeneratorDiagnostics);
+            Assert.Empty(await run.AnalyzeAsync());
+            Assert.Contains(
+                run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
+                static issue => issue.Id == "CS1503");
+        }
+    }
+
+    private static async Task AssertRejectsTheValueAsync(
+        RunResult run,
+        string value,
+        string type = "Shop.Copy",
+        string planned = "Shop.Item")
     {
         Assert.Empty(run.GeneratorDiagnostics);
         var issue = Assert.Single(await run.AnalyzeAsync());
         Assert.Equal(("FOAM206", value), (issue.Id, ReadSource(run, issue)));
         Assert.Contains(
-            "The value has the type 'Shop.Copy', but Foam read it as 'Shop.Item' before the generated code existed. "
-                + "Cast the value to 'Shop.Copy', or to 'Shop.Item' to keep the type that Foam read.",
+            $"The value has the type '{type}', but Foam read it as '{planned}' before the generated code existed. "
+                + $"Cast the value to '{type}', or to '{planned}' to keep the type that Foam read.",
             issue.GetMessage(),
             StringComparison.Ordinal);
     }
@@ -247,16 +373,17 @@ public sealed class GuessedValueTypeTests
             }
             """,
             reference: library is null ? null : MetadataReference.CreateFromImage(library));
+        test.AddReference(s_dynamic);
         if (!isReferenced)
         {
             test.Add(Steps, "Shop.cs");
         }
-        return (test.Run(), library);
+        return (test.Run(allowAuthoredErrors: true), library);
     }
 
     private static byte[] Emit()
     {
-        var run = new CompilationTest(Steps, "Shop").Run();
+        var run = new CompilationTest(Steps, "Shop", s_dynamic).Run();
         run.AssertValid();
         using var image = new MemoryStream();
         Assert.True(run.Output.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);

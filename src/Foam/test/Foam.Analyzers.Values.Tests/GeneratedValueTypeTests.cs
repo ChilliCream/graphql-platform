@@ -58,6 +58,20 @@ public sealed class GeneratedValueTypeTests
     [InlineData("BeforeObject({V}, Num(1))", "Id.Size(1)")]
     // The items of a loop
     [InlineData("ForEach(new[] { Id }, x => Ok({V})).Map(x => string.Join(\",\", x))", "x.Size(1)")]
+    // The branches of a conditional
+    [InlineData("Id > 1 ? Ok({V}).Map(s => \"m\" + s) : Num(0)", "Id.Size(1)")]
+    // C# binds the call around the value, so an error in another call does not hide the change.
+    [InlineData("Before({V}, Num(\"x\"))", "Id.Size(1)")]
+    [InlineData("Load(Id).Map(i => {V}).Then(s => Num(\"x\"))", "i.Size(1)")]
+    [InlineData("Load(Id).Then(i => Ok({V})).Then(s => Num(\"x\"))", "i.Size(1)")]
+    [InlineData("from i in Load(Id) let s = {V} from r in Num(\"x\") select r + s", "i.Size(1)")]
+    [InlineData("(Id > 1 ? Ok({V}) : Load(\"x\")).Map(s => \"m\" + s)", "Id.Size(1)")]
+    [InlineData("WhenAll(Ok({V}), ForEach(new[] { 1 }, x => Num(\"x\"))).Map((a, b) => \"m\" + a)", "Id.Size(1)")]
+    // Only the outer call has the error.
+    [InlineData("Sized(Ok({V}), \"x\").Map(s => \"m\" + s)", "Id.Size(1)")]
+    [InlineData("Sized(Load(Id).Map(i => {V}), \"x\").Map(s => \"m\" + s)", "i.Size(1)")]
+    [InlineData("Sized(Provide(Num(1), {V}), \"x\")", "Id.Size(1)")]
+    [InlineData("Sized(from i in Load(Id) let s = {V} select s, \"x\").Map(s => \"m\" + s)", "i.Size(1)")]
     public async Task Analyze_Should_RejectTheValueOnce_When_ItsTypeChanged(string plan, string value)
     {
         foreach (var (generated, type) in new[] { (Long, "long"), (Short, "short") })
@@ -99,6 +113,16 @@ public sealed class GeneratedValueTypeTests
         "long[]",
         "System.Collections.Generic.IEnumerable<int>")]
     [InlineData(
+        "from i in Load(Id) let xs = {V} from r in ForEach(xs, x => Num(1)) select string.Join(\",\", r)",
+        "i.Many(1)",
+        "long[]",
+        "int[]")]
+    [InlineData(
+        "Sized(ForEach({V}, x => Num(1)), \"x\").Map(x => string.Join(\",\", x))",
+        "Id.Many(1)",
+        "long[]",
+        "System.Collections.Generic.IEnumerable<int>")]
+    [InlineData(
         "from xs in Ok({V}) from r in ForEach(xs, x => Text(\"\" + x)) select string.Join(\",\", r)",
         "new[] { Id.Size(1) }",
         "long[]",
@@ -130,6 +154,56 @@ public sealed class GeneratedValueTypeTests
             "Cast the value to 'App.Cents', or to 'App.IAmount' to keep the type that Foam read.");
 
     [Theory]
+    [InlineData("ForEach({V}, p => Text(Look.At(p))).Map(x => string.Join(\",\", x))")]
+    [InlineData("ParallelForEach({V}, p => Slow(1)).Map(x => string.Join(\",\", x))")]
+    public Task Analyze_Should_RejectTheSource_When_ItsNewTypeConvertsToTheTypeOfThePlan(string plan)
+        => AssertRejectsAsync(
+            plan,
+            "new[] { Id.Price(1) }",
+            Cents,
+            "The value has the type 'App.Cents[]', but Foam read it as "
+                + "'System.Collections.Generic.IEnumerable<App.IAmount>'",
+            "Cast the value to 'App.Cents[]', or to 'System.Collections.Generic.IEnumerable<App.IAmount>' to keep the "
+                + "type that Foam read.");
+
+    [Theory]
+    // The source of a loop
+    [InlineData("ForEach(new[] { 1, 2 }, x => Num(\"x\")).Map(x => string.Join(\",\", x))", "CS1503")]
+    [InlineData("ForEach(Id.Many(1), x => Num(x.Foo)).Map(x => string.Join(\",\", x))", "CS1061")]
+    [InlineData("ForEach(Id.Many(1), x => Num()).Map(x => string.Join(\",\", x))", "CS7036")]
+    [InlineData("ForEach((Id.Many(1)), x => Num(\"x\")).Map(x => string.Join(\",\", x))", "CS1503")]
+    [InlineData("ForEach(Id > 1 ? Id.Many(1) : Id.Many(2), x => Num(\"x\")).Map(x => string.Join(\",\", x))", "CS1503")]
+    [InlineData("ForEach(new[] { Id.Price(1) }, x => Num(\"x\")).Map(x => string.Join(\",\", x))", "CS1503")]
+    [InlineData("ParallelForEach(Id.Many(1), x => Slow(\"x\")).Map(x => string.Join(\",\", x))", "CS1503")]
+    [InlineData(
+        "from i in Load(Id) let xs = i.Many(1) from r in ForEach(xs, x => Num(\"x\")) select string.Join(\",\", r)",
+        "CS1503")]
+    [InlineData("from e in GetErrors() from r in ForEach(e, x => Num(\"x\")) select string.Join(\",\", r)", "CS1503")]
+    [InlineData(
+        "ForEach(Id.Many(1), x => ForEach(new[] { 1 }, y => Num(\"x\")).Map(y => \"a\"))"
+            + ".Map(x => string.Join(\",\", x))",
+        "CS1503")]
+    // The other places
+    [InlineData("Using(Ok(Id.Price(1)), p => Num(\"x\"))", "CS1503")]
+    [InlineData("Before(Id.Size(1), Num(\"x\"))", "CS1503")]
+    [InlineData("Before<string>(Id.Size(1), Load(1))", "CS1503")]
+    [InlineData("Before(Id.Size(1), Num())", "CS7036")]
+    [InlineData("Sized(Ok(Id.Size(1)), \"x\").Map(s => \"m\" + s)", "CS1503")]
+    [InlineData("Sized(Provide(Num(1), Id.Size(1)), \"x\")", "CS1503")]
+    [InlineData("Load(Id).Map(i => i.Size(1)).Map(s => s.Foo)", "CS1061")]
+    [InlineData("Load(Id).Then(i => Ok(i.Size(1))).Then(s => Num(\"x\"))", "CS1503")]
+    [InlineData("(Id > 1 ? Ok(Id.Size(1)) : Load(\"x\")).Map(s => \"m\" + s)", "CS1503")]
+    public Task Analyze_Should_LeaveTheErrorToCSharp_When_NoTypeChanged(string plan, string error)
+        => AssertOnlyCSharpRejectsAsync(plan, "", error);
+
+    // The value is reported once C# binds the call.
+    [Theory]
+    [InlineData("ForEach(Id.Many(1), x => Num(\"x\")).Map(x => string.Join(\",\", x))")]
+    [InlineData("Before<string>(Id.Size(1), Load(1))")]
+    public Task Analyze_Should_LeaveTheErrorToCSharp_When_ItKeepsTheCallFromBinding(string plan)
+        => AssertOnlyCSharpRejectsAsync(plan, Long, "CS1503");
+
+    [Theory]
     [InlineData("WhenAll(Load(Id), Load(1)).Map((a, b) => {V}).Map(s => \"m\" + s)", "a.Size(1) + b")]
     // The other results of the block convert to the new type.
     [InlineData("Load(Id).Map(i => { if (i > 1) { return 0; } return {V}; }).Map(s => \"m\" + s)", "i.Size(1)")]
@@ -144,6 +218,8 @@ public sealed class GeneratedValueTypeTests
     [Theory]
     [InlineData("Load(Id).Map(i => {V}).Then(Num(1))", "i.Size(1)")]
     [InlineData("Provide(Num(Id), {V})", "Id.Size(1)")]
+    // C# selects between the two steps at run time.
+    [InlineData("Tag({V}, Num(1))", "Id.Size(1)")]
     public Task Analyze_Should_RejectTheValue_When_ItBecameDynamic(string plan, string value)
         => AssertRejectsAsync(
             plan,
@@ -288,6 +364,26 @@ public sealed class GeneratedValueTypeTests
             issue.GetMessage());
     }
 
+    private static async Task AssertOnlyCSharpRejectsAsync(string plan, string generated, string error)
+    {
+        // act
+        var run = Run(plan, generated);
+
+        // assert
+        Assert.Empty(run.GeneratorDiagnostics);
+        Assert.Contains(run.Output.SyntaxTrees, static tree => tree.ToString().Contains("__FoamSharedPlan"));
+        Assert.Empty(await run.AnalyzeAsync());
+        Assert.Equal(
+            error,
+            Assert
+                .Single(
+                    run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
+                    issue =>
+                        issue.Severity == DiagnosticSeverity.Error
+                        && run.Input.ContainsSyntaxTree(issue.Location.SourceTree))
+                .Id);
+    }
+
     private static string Read(Diagnostic issue)
         => issue
             .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
@@ -318,6 +414,10 @@ public sealed class GeneratedValueTypeTests
             [Step] public partial record Load(int Id) { private int Execute() => Id; }
             [Step] public partial record LoseOne(int Id) { private Result<int> Execute() => Error(new Gone(Id)); }
             [Step] public partial record LoseText(int Id) { private Result<string> Execute() => Error(new Gone(Id)); }
+            [Step] public partial record GetErrors
+            {
+                private System.Collections.Generic.List<LoseOne.Error> Execute() => [new Gone(1)];
+            }
             [Step] public partial record Slow(int Id)
             {
                 private async System.Threading.Tasks.ValueTask<string> Execute()
@@ -328,6 +428,9 @@ public sealed class GeneratedValueTypeTests
             }
             [Step] public partial record Wrap<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
             [Step] public partial record Before<T>(long Size, IStep<T> Next) { private IStep<T> Execute() => Next; }
+            [Step] public partial record Tag(int Size, IStep<string> Next) { private IStep<string> Execute() => Next; }
+            [Step] public partial record Tag<T>(int Size, IStep<T> Next) { private IStep<T> Execute() => Next; }
+            [Step] public partial record Sized<T>(IStep<T> Next, int Size) { private IStep<T> Execute() => Next; }
             [Step] public partial record BeforeObject<T>(object Size, IStep<T> Next)
             {
                 private IStep<T> Execute() => Next;
@@ -352,7 +455,7 @@ public sealed class GeneratedValueTypeTests
         test.AddReference(
             MetadataReference.CreateFromFile(typeof(Microsoft.CSharp.RuntimeBinder.Binder).Assembly.Location));
 
-        var run = test.Run();
+        var run = test.Run(allowAuthoredErrors: true);
         // Foam does not see what another generator adds.
         return run with
         {

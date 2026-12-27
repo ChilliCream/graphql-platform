@@ -1010,9 +1010,9 @@ Another source generator can cause the same error, for example when it adds an o
 
 For a variable in a condition, cast the value that it reads, as in `(long)GetSize(Id) is var size`, or declare the variable with its type, as in `GetSize(Id) is long size`.
 
-## Another source generator declares a ref struct
+## Generated code makes a variable a ref struct
 
-A branch cannot read a variable of a ref struct type from the condition, because Foam stores its value in the plan until the branch runs. For a type that Foam knows, this is [FOAM201](./foam201.md#a-branch-reads-a-span-from-the-condition). When another generator declares the type, Foam cannot see that it is a ref struct while it writes the plan. The build then reports FOAM206 at the variable, next to C# errors in the generated file.
+A branch cannot read a variable of a ref struct type from the condition, because Foam stores its value in the plan until the branch runs. For a type that Foam knows, this is [FOAM201](./foam201.md#a-branch-reads-a-span-from-the-condition). While Foam writes the plan, it cannot see a ref struct that another generator declares. It also cannot see that C# will select an overload that returns a ref struct, when that overload takes a generated type such as the `Error` type of a step. In both cases, the build reports FOAM206 at the variable, next to C# errors in the generated file.
 
 Here another generator adds this type to your project:
 
@@ -1049,7 +1049,7 @@ public sealed partial record Find(string Text)
 ```
 
 ```text wrap
-'global::Projects.Find' cannot compose the branch that reads 'key'. 'key' has the type 'Projects.ProjectKey' from another source generator, and a branch cannot take a ref struct. Compute what the branch needs with 'Map' first, and cast the result to its type. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+'global::Projects.Find' cannot compose the branch that reads 'key'. 'key' has the type 'Projects.ProjectKey'. Foam did not see this ref struct before the generated code existed, and a branch cannot take one. Compute what the branch needs with 'Map' first, and cast the result to its type. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
 Read the value in `Map`, where the variable does not leave the expression. Foam does not know the type of `key.Number`, so the cast states it.

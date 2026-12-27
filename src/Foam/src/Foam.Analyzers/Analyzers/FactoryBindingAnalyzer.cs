@@ -430,8 +430,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         .Step(StepName(context))
                         .What($"'{StepName(context)}' cannot compose the branch that reads '{value}'.")
                         .Found(
-                            $"'{value}' has the type '{type.ToDisplayString()}' from another source generator, and a "
-                                + "branch cannot take a ref struct.")
+                            $"'{value}' has the type '{type.ToDisplayString()}'. Foam did not see this ref struct "
+                                + "before the generated code existed, and a branch cannot take one.")
                         .Guide("Compute what the branch needs with 'Map' first, and cast the result to its type.")
                         .BuildDiagnostic());
                 continue;

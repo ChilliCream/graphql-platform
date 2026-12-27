@@ -416,7 +416,7 @@ public sealed partial record Find(string Key)
 }
 ```
 
-The same rule applies to a span from an `out` argument. A span that only the condition reads is fine, as in `Key.AsSpan() is var text && text.Length > 2`. When another source generator declares the ref struct, the build reports [FOAM206](./foam206.md#another-source-generator-declares-a-ref-struct) instead.
+The same rule applies to a span from an `out` argument. A span that only the condition reads is fine, as in `Key.AsSpan() is var text && text.Length > 2`. When the variable becomes a ref struct only through generated code, the build reports [FOAM206](./foam206.md#generated-code-makes-a-variable-a-ref-struct) instead.
 
 ## A call does not resolve to a plan operation
 

@@ -134,6 +134,7 @@ internal sealed class CompositionValueCheck
                 && (
                     item.Info.Type is null
                     || IsSameType(Plan.GetTypeInfo(item.Copy, _cancellationToken).Type, item.Info.Type))
+                && !IsInRejectedCall(item.Authored)
             )
             .Select(item => new ChangedValue(
                 item.Authored,
@@ -141,6 +142,19 @@ internal sealed class CompositionValueCheck
                 helper.ReturnType))
             .FirstOrDefault();
     }
+
+    // C# converts a value to the type of the plan when it binds the call around it, as for the source of a loop. While
+    // an error keeps C# from binding that call, the value has no converted type, and the C# error is enough. An outer
+    // call does not matter, because C# binds the inner one without it. A dynamic call has no symbol and no error.
+    private bool IsInRejectedCall(ExpressionSyntax value)
+        => value
+            .Ancestors()
+            .FirstOrDefault(static node =>
+                node is InvocationExpressionSyntax or QueryClauseSyntax or SelectOrGroupClauseSyntax
+            )
+            is InvocationExpressionSyntax call
+        && _model.GetSymbolInfo(call, _cancellationToken)
+            is { Symbol: null, CandidateReason: not CandidateReason.LateBound };
 
     // The copy of a choice returns the variables that a branch reads next to the index of the branch.
     private ChangedValue? FindChangedVariable(ExpressionSyntax choice, INamedTypeSymbol passed)

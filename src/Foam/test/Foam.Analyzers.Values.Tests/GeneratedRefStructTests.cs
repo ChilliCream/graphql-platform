@@ -71,8 +71,9 @@ public sealed class GeneratedRefStructTests
                 (issue.Id, issue.Severity, issue.Location.SourceSpan));
             Assert.Equal(
                 $"'global::App.Run' cannot compose the branch that reads '{variable}'. '{variable}' has the type "
-                    + $"'App.{type}' from another source generator, and a branch cannot take a ref struct. Compute what "
-                    + "the branch needs with 'Map' first, and cast the result to its type. See "
+                    + $"'App.{type}'. Foam did not see this ref struct before the generated code existed, and a branch "
+                    + "cannot take one. Compute what the branch needs with 'Map' first, and cast the result to its type. "
+                    + "See "
                     + "https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam "
                     + "package.",
                 issue.GetMessage());
