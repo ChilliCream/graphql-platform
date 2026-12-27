@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
+using Mocha.Features;
 
 namespace Mocha.Mediator;
 
@@ -8,6 +9,22 @@ namespace Mocha.Mediator;
 /// </summary>
 public static class MediatorHostBuilderExtensions
 {
+    /// <summary>
+    /// Adds a check for non-null responses assignable to <typeparamref name="TResponse"/>.
+    /// A response is a failure if any matching check returns <see langword="true"/>.
+    /// </summary>
+    public static IMediatorHostBuilder AddFailureCheck<TResponse>(
+        this IMediatorHostBuilder builder,
+        Func<TResponse, bool> isFailure)
+        where TResponse : notnull
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(isFailure);
+
+        builder.ConfigureMediator(b => b.ConfigureFeature(f => f.GetOrSet<FailureCheckFeature>().Add(isFailure)));
+        return builder;
+    }
+
     /// <summary>
     /// Adds a middleware to the pipeline. When neither <paramref name="before"/> nor <paramref name="after"/>
     /// is specified the middleware is appended to the end of the pipeline.
