@@ -478,14 +478,14 @@ public sealed class WholeErrorTests
     public void Generate_Should_RejectTheAuthoredMap_When_RecoveryConsumesAnAnonymousValue(string recovery)
     {
         // arrange
-        const string projection = "Load(Id).Map(x => new { A = x })";
+        const string projection = "new { A = x }";
         var test = new CompilationTest(
             Source
                 + $$"""
 
                 [Step] public partial record Read(int Id)
                 {
-                    private IStep<int> Execute() => {{projection}}.{{recovery}}.Map(v => v.A);
+                    private IStep<int> Execute() => Load(Id).Map(x => {{projection}}).{{recovery}}.Map(v => v.A);
                 }
                 """);
 

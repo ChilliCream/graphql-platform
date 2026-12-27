@@ -14,7 +14,10 @@ internal partial class ComputedPlanTypes
         IReadOnlyList<Slot> Scope,
         bool NeedsType,
         bool RecoverySource,
-        IReadOnlyList<Slot>? WriteScope);
+        IReadOnlyList<Slot>? WriteScope)
+    {
+        public bool DiscardsValue { get; init; }
+    }
 
     // An operation that has no type to supply of its own passes on to its children.
     private sealed class Walk(ComputedPlanTypes types) : PlanOperationVisitor<TypeSite, (string? Type, bool IsRebound)>

@@ -85,11 +85,12 @@ internal partial class ComputedPlanTypes(
         IReadOnlyList<Slot> scope,
         bool needsType = true,
         bool recoverySource = false,
-        IReadOnlyList<Slot>? writeScope = null)
+        IReadOnlyList<Slot>? writeScope = null,
+        bool discardsValue = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         CheckCopiedExpressions(node, writeScope ?? scope);
-        return node.Accept(Walker, new(scope, needsType, recoverySource, writeScope));
+        return node.Accept(Walker, new(scope, needsType, recoverySource, writeScope) { DiscardsValue = discardsValue });
     }
 
     private (string? Type, bool IsRebound) VisitChildren(PlanOperationInfo node, TypeSite context)
@@ -187,7 +188,8 @@ internal partial class ComputedPlanTypes(
                     inner,
                     needsType,
                     projection.ValueType,
-                    writeScope: innerWrites),
+                    writeScope: innerWrites,
+                    discardsValue: context.DiscardsValue),
                 IsCorrected(node));
         }
 
@@ -206,7 +208,8 @@ internal partial class ComputedPlanTypes(
             inner,
             needsType || node.FlowKind == Do,
             recoverySource && node.FlowKind == Bind,
-            innerWrites);
+            innerWrites,
+            discardsValue: node is { FlowKind: Do, Form: PlanForm.Lambda });
         var result = node.FlowKind == Do ? input : output;
         if (result.IsRebound || tupleItems is not null && known is null && result.Type is not null)
         {
@@ -1348,7 +1351,8 @@ internal partial class ComputedPlanTypes(
         bool needsType = true,
         string? projectionType = null,
         bool preserveNullability = true,
-        IReadOnlyList<Slot>? writeScope = null)
+        IReadOnlyList<Slot>? writeScope = null,
+        bool discardsValue = false)
     {
         var known = node.ValueType ?? projectionType;
         if (expression is null)
@@ -1483,10 +1487,14 @@ internal partial class ComputedPlanTypes(
         if (target is null && authored is { TypeKind: not TypeKind.Error } && !hasErrors)
         {
             var aliased = _names.WriteAlias(authored, out var unavailable);
+            // A different nullability annotation is not a conversion to a nameable type.
             if (unavailable is not null
-                && (!unavailable.IsAnonymousType || known is null || known == authored.TypeName()))
+                && (
+                    !unavailable.IsAnonymousType
+                    || known is null
+                    || WithoutNullability(known) == WithoutNullability(authored.TypeName())))
             {
-                RejectType(node, expression, unavailable);
+                RejectType(node, expression, unavailable, discardsValue);
                 return null;
             }
             if (needsType && aliased is not null)
@@ -1520,9 +1528,9 @@ internal partial class ComputedPlanTypes(
         }
 
         var result = Infer(expression, scope, out var rejection, out var mayContainNull, preserveNullability);
-        if (rejection?.Reason == TypeNameDiagnostic.Dynamic)
+        if (rejection is { Reason: TypeNameDiagnostic.Dynamic or TypeNameDiagnostic.Anonymous } unnameable)
         {
-            AddTypeRejection(node, expression, TypeNameDiagnostic.Dynamic, "");
+            AddTypeRejection(node, expression, unnameable.Reason, "", discardsValue);
             return null;
         }
         if (rejection is { Type: { } rejected })
@@ -1547,24 +1555,17 @@ internal partial class ComputedPlanTypes(
         return result;
     }
 
-    private void RejectType(PlanOperationInfo node, SyntaxNode expression, ITypeSymbol unavailable)
-    {
-        if (unavailable.IsAnonymousType)
-        {
-            if (node.FlowKind is Let or Ok)
-            {
-                AddTypeRejection(node, expression, TypeNameDiagnostic.Anonymous, "");
-            }
-            else
-            {
-                (_types ??= []).Add(new(node.Address, null, TypeNameDiagnostic.Anonymous));
-            }
-        }
-        else
-        {
-            AddTypeRejection(node, expression, TypeNameDiagnostic.Reason(unavailable), unavailable.TypeName());
-        }
-    }
+    private void RejectType(
+        PlanOperationInfo node,
+        SyntaxNode expression,
+        ITypeSymbol unavailable,
+        bool discardsValue = false)
+        => AddTypeRejection(
+            node,
+            expression,
+            TypeNameDiagnostic.Reason(unavailable),
+            unavailable.IsAnonymousType ? "" : unavailable.TypeName(),
+            discardsValue);
 
     private void RejectItem(
         PlanOperationInfo loop,
@@ -1593,12 +1594,25 @@ internal partial class ComputedPlanTypes(
             loop.FlowKind == ParallelForEach ? "ParallelForEach" : "ForEach");
     }
 
-    private void AddTypeRejection(PlanOperationInfo node, SyntaxNode expression, string reason, string detail)
-        => (_types ??= []).Add(
-            new(node.Address, null, reason)
+    private void AddTypeRejection(
+        PlanOperationInfo node,
+        SyntaxNode expression,
+        string reason,
+        string detail,
+        bool discardsValue = false)
+    {
+        var rejection = new ComputedPlanTypeInfo(node.Address, null, reason);
+        // A discarded Map result can be boxed by lowering without changing its authored type.
+        if (!discardsValue || reason != TypeNameDiagnostic.Anonymous)
+        {
+            rejection = rejection with
             {
                 RejectionSite = (new(expression.SpanStart - method.SpanStart, expression.Span.Length), detail)
-            });
+            };
+        }
+
+        (_types ??= []).Add(rejection);
+    }
 
     private (TextSpan Span, string Name)? FindHiddenSlot(SyntaxNode projection, IReadOnlyList<Slot> scope)
     {

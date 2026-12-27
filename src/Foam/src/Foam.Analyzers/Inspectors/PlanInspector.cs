@@ -1432,6 +1432,26 @@ internal sealed partial class PlanInspector(
             && method is { ReturnType: INamedTypeSymbol returned }
             && method.HasAttribute(Symbols.StepFactoryAttribute))
         {
+            var names = GeneratedTypeNames.For(Model.Compilation);
+            // A constructed factory can bind in C# but have no nameable step contract.
+            if (names.FindUnavailable(returned) is { IsAnonymousType: true } anonymous)
+            {
+                var site = call.DescendantNodes()
+                    .OfType<AnonymousObjectCreationExpressionSyntax>()
+                    .FirstOrDefault(creation =>
+                        SymbolEqualityComparer.Default.Equals(
+                            anonymous,
+                            Model.GetTypeInfo(creation, CancellationToken).Type)
+                    );
+                return TypeNameDiagnostic
+                    .Build(
+                        (site ?? call).GetLocation(),
+                        Owner.GetStepIdentity().DisplayName,
+                        TypeNameDiagnostic.Anonymous,
+                        null)
+                    .Build();
+            }
+
             inaccessibleError = _imports.FindInaccessibleError(returned);
         }
         if (inaccessibleError is not null)

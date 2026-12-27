@@ -255,7 +255,7 @@ public sealed class WrappedProjectionTests
         var issue = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("FOAM222", issue.Id);
         Assert.Equal(
-            "Later(5).Map(v => new { v })",
+            "new { v }",
             issue
                 .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
                 .ToString(issue.Location.SourceSpan));
