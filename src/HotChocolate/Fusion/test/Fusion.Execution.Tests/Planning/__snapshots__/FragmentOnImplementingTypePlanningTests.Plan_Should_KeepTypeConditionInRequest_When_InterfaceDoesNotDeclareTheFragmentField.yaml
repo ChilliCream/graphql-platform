@@ -1,0 +1,106 @@
+id: 394de397af5aeda9ed7751dc4a256949b81f98a499713ff4e74fcfe2f8869503
+operation:
+  - document: |
+      {
+        orders {
+          nr
+          box {
+            __typename @fusion__requirement
+            sku
+            sku @fusion__requirement
+            label
+            ... on Crate {
+              weight
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            nr
+            box {
+              __typename
+              sku
+              ... on Crate {
+                weight
+              }
+            }
+          }
+        }
+      hash: fa7532270f880c48fa23a5af702e25a3d99971bce16b923f45ca7481a5dc3139
+      shortHash: fa753227
+      xxHash: 9837059371011796187
+    resultSelectionSet: >-
+      { orders { nr box { __typename sku ... on Crate { weight } } } }
+  - id: 2
+    type: Operation
+    schema: labels
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_sku: String!) {
+          crateBySku(sku: $__fusion_1_sku) {
+            label
+          }
+        }
+      hash: 4d56413997ff50cade3ef19f4cf7821868e1492e406d6dca65d847a2fc406862
+      shortHash: 4d564139
+      xxHash: 14854094219543987818
+    lookupTypeName: Crate
+    resultSelectionSet: >-
+      { label }
+    source: $.crateBySku
+    target: $.orders.box<Crate>
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_1_sku
+        type: String!
+        path: $.orders.box<Crate>
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: labels
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_sku: String!) {
+          bagBySku(sku: $__fusion_2_sku) {
+            label
+          }
+        }
+      hash: c532d633983a9da0acb1cdb126fbcd5b9b43c59d9d4002b091f684e98b9ddd53
+      shortHash: c532d633
+      xxHash: 18218560660707211358
+    lookupTypeName: Bag
+    resultSelectionSet: >-
+      { label }
+    source: $.bagBySku
+    target: $.orders.box<Bag>
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_2_sku
+        type: String!
+        path: $.orders.box<Bag>
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1
