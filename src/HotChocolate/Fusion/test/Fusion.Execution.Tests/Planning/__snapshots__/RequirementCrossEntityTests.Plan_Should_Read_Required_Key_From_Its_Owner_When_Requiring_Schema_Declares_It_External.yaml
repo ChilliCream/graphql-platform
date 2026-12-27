@@ -1,0 +1,139 @@
+id: 224442b78ae49a1d22e1a6722e22629e4e1c0a584918b169754b4bb2eb69745f
+operation:
+  - document: |
+      {
+        things {
+          id
+          id @fusion__requirement
+          label
+          k @fusion__requirement
+          other @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 3
+expandedNodes: 8
+nodes:
+  - id: 1
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          things {
+            id
+          }
+        }
+      hash: f7f8d3f3cf00c3476c71cb820372081dd90ed9d3d0e9a06e116d49913f3001ab
+      shortHash: f7f8d3f3
+      xxHash: 14519997441600362992
+    resultSelectionSet: >-
+      { things }
+  - id: 2
+    type: ApolloOperation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Thing {
+              label
+            }
+          }
+        }
+      hash: 11c9795ed2b33090d1e4891ee3d8ab904fea4c70d1f85e31ffb5f4dac81b919e
+      shortHash: 11c9795e
+      xxHash: 5309719038500578876
+    entityType: Thing
+    resultSelectionSet: >-
+      { label }
+    source: $._entities
+    target: $.things
+    requirements:
+      - name: __fusion_1_k
+        type: Int
+        path: $.things
+        selectionMap: >-
+          k
+      - name: __fusion_1_other
+        type: String
+        path: $.things
+        selectionMap: >-
+          other
+      - name: __fusion_2_k
+        type: Int!
+        path: $.things
+        selectionMap: >-
+          k
+    dependencies:
+      - id: 5
+  - id: 3
+    type: ApolloOperationBatch
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Thing {
+              k
+              other
+            }
+          }
+        }
+      hash: 58ae4c7af9fbed9650d44f1f5d4a7499b72cee176915c674b3df36e3453c385f
+      shortHash: 58ae4c7a
+      xxHash: 2439543924198685820
+    entityType: Thing
+    resultSelectionSet: >-
+      { k other }
+    source: $._entities
+    target: $.things
+    batchingGroupId: 5
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.things
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 4
+    type: ApolloOperationBatch
+    schema: b
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Thing {
+              k
+            }
+          }
+        }
+      hash: f04be1913667420018fbc914e9530afea387df9f83518604a2cb6b4b8c904066
+      shortHash: f04be191
+      xxHash: 2164047086323989539
+    entityType: Thing
+    resultSelectionSet: >-
+      { k }
+    source: $._entities
+    target: $.things
+    batchingGroupId: 5
+    requirements:
+      - name: __fusion_4_id
+        type: ID!
+        path: $.things
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
