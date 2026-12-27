@@ -72,44 +72,43 @@ internal sealed class DeleteMcpFeatureCollectionCommand : Command
             }
         }
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Deleting MCP feature collection '{mcpFeatureCollectionId.EscapeMarkup()}'",
-            "Failed to delete the MCP feature collection."))
+            "Failed to delete the MCP feature collection.");
+
+        var data = await client.DeleteMcpFeatureCollectionAsync(
+            mcpFeatureCollectionId,
+            cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.DeleteMcpFeatureCollectionAsync(
-                mcpFeatureCollectionId,
-                cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IMcpFeatureCollectionNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IUnauthorizedOperation err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IMcpFeatureCollectionNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IUnauthorizedOperation err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                    return ExitCodes.Error;
-                }
+                console.Error.WriteErrorLine(errorMessage);
+                return ExitCodes.Error;
             }
-
-            if (data.McpFeatureCollection is not IMcpFeatureCollectionDetailPrompt_McpFeatureCollection detail)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Deleted MCP feature collection '{mcpFeatureCollectionId.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(McpFeatureCollectionDetailPrompt.From(detail).ToObject()));
-
-            return ExitCodes.Success;
         }
+
+        if (data.McpFeatureCollection is not IMcpFeatureCollectionDetailPrompt_McpFeatureCollection detail)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Deleted MCP feature collection '{mcpFeatureCollectionId.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(McpFeatureCollectionDetailPrompt.From(detail).ToObject()));
+
+        return ExitCodes.Success;
     }
 }
