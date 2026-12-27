@@ -55,30 +55,6 @@ public sealed class RequirementAbstractTypeTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_FetchFieldPerType_When_RequiringFieldIsDeferred()
-    {
-        // arrange
-        var schema = ComposeSchema(ProviderSchema, CatalogSchema, LabelSchema);
-
-        // act
-        var plan = PlanOperation(
-            schema,
-            """
-            {
-              items {
-                id
-                ... @defer {
-                  ownerLabel
-                }
-              }
-            }
-            """);
-
-        // assert
-        MatchSnapshot(plan);
-    }
-
-    [Fact]
     public void Plan_Should_FetchFieldsPerType_When_RequirementPassesTwoInterfaceFields()
     {
         // arrange

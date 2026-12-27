@@ -278,7 +278,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: d7627d9c66b17e1add993ca8e0dec4902cd57fbad37373d7308562f37a4daf03
+  id: 5fe60f409d756dd992ea19d401f9699bffc05c2557d0de8cc9c64282d1a5ac98
   operation:
     - document: |
         {
@@ -293,7 +293,6 @@ operationPlan:
                   __typename @fusion__requirement
                   ... on Company {
                     name @fusion__requirement
-                    id @fusion__requirement
                   }
                   ... on Person {
                     name @fusion__requirement

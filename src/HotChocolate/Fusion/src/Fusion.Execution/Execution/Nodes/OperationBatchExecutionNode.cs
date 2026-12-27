@@ -304,13 +304,7 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
 
         foreach (var operation in _operations)
         {
-            if (IsSkipped(context, operation))
-            {
-                context.TrackSkippedDefinition(this, operation);
-                continue;
-            }
-
-            if (HasSkippedDependencies(context, operation))
+            if (IsSkipped(context, operation) || HasSkippedDependencies(context, operation))
             {
                 context.TrackSkippedDefinition(this, operation);
                 continue;
@@ -451,34 +445,36 @@ public sealed class OperationBatchExecutionNode : ExecutionNode
         OperationDefinition operation,
         out int reusedCount)
     {
-        reusedCount = 0;
-
-        if (context.GetEntityReuseCandidates(operation.Id) is not { } candidates)
+        if (operation.Requirements.Length == 0)
         {
+            reusedCount = 0;
             return CreateVariableValueSets(context, operation);
         }
 
-        if (operation is SingleOperationDefinition single)
-        {
-            return context.CreateVariableValueSets(
-                [single.Target],
-                single.ForwardedVariables,
-                single.Requirements,
-                candidates,
-                out reusedCount);
-        }
+        var candidates = context.GetEntityReuseCandidates(operation.Id);
 
-        if (operation is BatchOperationDefinition batch)
+        return operation switch
         {
-            return context.CreateVariableValueSets(
-                batch.Targets,
-                batch.ForwardedVariables,
-                batch.Requirements,
-                candidates,
-                out reusedCount);
-        }
-
-        return CreateVariableValueSets(context, operation);
+            SingleOperationDefinition single
+                => context.CreateLookupVariableValueSets(
+                    operation.Id,
+                    [single.Target],
+                    single.ForwardedVariables,
+                    single.Requirements,
+                    candidates,
+                    single.ResultSelectionSet,
+                    out reusedCount),
+            BatchOperationDefinition batch
+                => context.CreateLookupVariableValueSets(
+                    operation.Id,
+                    batch.Targets,
+                    batch.ForwardedVariables,
+                    batch.Requirements,
+                    candidates,
+                    batch.ResultSelectionSet,
+                    out reusedCount),
+            _ => throw ThrowHelper.UnknownOperationDefinition(operation.GetType())
+        };
     }
 
     private static ImmutableArray<VariableValues> CreateVariableValueSets(

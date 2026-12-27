@@ -1,4 +1,6 @@
+using System.Net;
 using System.Reflection;
+using HotChocolate.ApolloFederation.Resolvers;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
@@ -6,6 +8,9 @@ using HotChocolate.Types.Composite;
 using HotChocolate.Types.Descriptors;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using ApolloExternalAttribute = HotChocolate.ApolloFederation.Types.ExternalAttribute;
+using ApolloKeyAttribute = HotChocolate.ApolloFederation.Types.KeyAttribute;
+using ApolloRequiresAttribute = HotChocolate.ApolloFederation.Types.RequiresAttribute;
 
 namespace HotChocolate.Fusion;
 
@@ -49,6 +54,168 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_WithholdOnlyPhotoItem_When_PhotoLookupReturnsNoEntity()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<ProviderWithoutPhoto.Query>()),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema("r", b => b.AddQueryType<NullableLabels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_WithholdOnlyPhotoItem_When_PhotoLookupFails()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "b",
+                b => b.AddQueryType<ProviderWithoutPhoto.FailingQuery>(d => d.Name("Query"))),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema("r", b => b.AddQueryType<NullableLabels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_WithholdOnlyPhotoItem_When_PhotoSchemaIsOffline()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>(), isOffline: true),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema("r", b => b.AddQueryType<NullableLabels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_WithholdOnlyPhotoItem_When_PhotoSchemaAnswersInternalServerError()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema(
+                "b",
+                b => b.AddQueryType<Provider.Query>(),
+                mockHttpResponse: _ => Task.FromResult(
+                    new HttpResponseMessage(HttpStatusCode.InternalServerError))),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema("r", b => b.AddQueryType<NullableLabels.Query>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(OwnerLabelQuery);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Require_Should_ReturnTitleOfEachItem_When_ApolloSchemaRequiresOwnerOfMissingPhoto()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<ProviderWithoutPhoto.Query>()),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()),
+            CreateSourceSchema(
+                "r",
+                b => b
+                    .AddApolloFederation()
+                    .AddQueryType(d => d.Name("Query"))
+                    .AddType<ApolloLabels.Item>()
+                    .AddType<ApolloLabels.Photo>()
+                    .AddType<ApolloLabels.Video>()));
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+                title
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        var titles = response.Data
+            .GetProperty("items")
+            .EnumerateArray()
+            .Select(item => item.GetProperty("title").GetString());
+        Assert.Equal(["Title of i1", "Title of i2"], titles);
+    }
+
+    [Fact]
     public async Task Require_Should_ReadEachOwner_When_ExternalFieldIsRequiredInSameSchema()
     {
         // arrange
@@ -76,17 +243,19 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Require_Should_ReadEachOwner_When_RequiringFieldIsDeferred()
+    public async Task Require_Should_FetchListOnce_When_RequiringFieldIsDeferredAndListChangesOrder()
     {
         // arrange
+        var counter = new CatalogMutation.CallCounter();
         using var gateway = await CreateGatewayAsync(
             CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()),
             CreateSourceSchema(
                 "c",
                 b => b
-                    .AddQueryType<Catalog.Query>()
+                    .AddQueryType<RotatingVideoCatalog.Query>()
                     .AddType<Catalog.Photo>()
-                    .AddType<Catalog.Video>()),
+                    .AddType<RotatingVideoCatalog.Video>(),
+                configureServices: services => services.AddSingleton(counter)),
             CreateSourceSchema("r", b => b.AddQueryType<Labels.Query>()));
 
         // act
@@ -110,6 +279,7 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
 
         // assert
         await MatchSnapshotAsync(gateway, request, result, stableStream: true);
+        Assert.Equal(1, counter.Calls);
     }
 
     [Fact]
@@ -472,6 +642,36 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
         public sealed record Owner(string Id, [property: Shareable] string? Name);
     }
 
+    // c lists i1 with the video of Ola and i2 with the video of Ada, in another order on every call.
+    public static class RotatingVideoCatalog
+    {
+        public sealed class Query
+        {
+            public List<Item> GetItems([Service] CatalogMutation.CallCounter counter)
+            {
+                counter.Increment();
+                return counter.Calls % 2 == 1
+                    ? [new("i1"), new("i2")]
+                    : [new("i2"), new("i1")];
+            }
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public Catalog.IMedia? GetMedia() => new Video(Id == "i1" ? "m1" : "m2");
+        }
+
+        public sealed record Video(string Id) : Catalog.IMedia
+        {
+            public Catalog.Owner? Owner => Id == "m1" ? new("o1", "Ola") : new("o2", "Ada");
+        }
+    }
+
     // c creates the item i1 with the photo m1 and counts the calls of createItem.
     public static class CatalogMutation
     {
@@ -776,6 +976,29 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
         public sealed record Owner(string Id, [property: Shareable] string? Name);
     }
 
+    // Like Provider, but the lookup of b delivers no photo.
+    public static class ProviderWithoutPhoto
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            public Provider.Photo? GetPhotoById(string id) => null;
+
+            [Lookup]
+            public Provider.Owner? GetOwnerById(string id) => new(id, id == "o1" ? "Ola" : "Ada");
+        }
+
+        public sealed class FailingQuery
+        {
+            [Lookup]
+            public Provider.Photo? GetPhotoById(string id)
+                => throw new GraphQLException("The photo could not be loaded.");
+
+            [Lookup]
+            public Provider.Owner? GetOwnerById(string id) => new(id, id == "o1" ? "Ola" : "Ada");
+        }
+    }
+
     // Like Provider, and b also serves Item.photo.
     public static class ProviderWithItemPhoto
     {
@@ -852,6 +1075,73 @@ public sealed class RequireAbstractTypeTests : FusionTestBase
         {
             public string GetOwnerLabel([Require("media.owner.name")] string? name)
                 => name is null ? "no owner name received" : $"Owner {name}";
+        }
+    }
+
+    // Like Labels, but a missing label does not remove the item.
+    public static class NullableLabels
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public string? GetOwnerLabel([Require("media.owner.name")] string? name)
+                => name is null ? "no owner name received" : $"Owner {name}";
+        }
+    }
+
+    // The Apollo Federation variant of Labels, which also serves the title of each item.
+    public static class ApolloLabels
+    {
+        [ApolloKey("id")]
+        public sealed record Item(string Id, [property: GraphQLIgnore] string? OwnerName)
+        {
+            [ApolloExternal]
+            public IMedia? Media => null;
+
+            public string? GetTitle() => $"Title of {Id}";
+
+            [ApolloRequires("media { owner { name } }")]
+            public string? GetOwnerLabel()
+                => OwnerName is null ? "no owner name received" : $"Owner {OwnerName}";
+
+            [ReferenceResolver]
+            public static Item ResolveReference(string id, [Map("media.owner.name")] string? ownerName)
+                => new(id, ownerName);
+        }
+
+        [InterfaceType("Media")]
+        public interface IMedia
+        {
+            [GraphQLType<ObjectType<Owner>>]
+            Owner? Owner { get; }
+        }
+
+        public sealed record Photo : IMedia
+        {
+            [ApolloExternal]
+            [GraphQLType<ObjectType<Owner>>]
+            public Owner? Owner => null;
+        }
+
+        public sealed record Video : IMedia
+        {
+            [ApolloExternal]
+            [GraphQLType<ObjectType<Owner>>]
+            public Owner? Owner => null;
+        }
+
+        public sealed record Owner
+        {
+            [ApolloExternal]
+            [GraphQLType<StringType>]
+            public string? Name => null;
         }
     }
 

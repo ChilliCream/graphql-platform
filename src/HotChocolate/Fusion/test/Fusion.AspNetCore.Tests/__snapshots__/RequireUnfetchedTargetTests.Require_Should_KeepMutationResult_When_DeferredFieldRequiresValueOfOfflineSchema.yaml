@@ -1,0 +1,210 @@
+title: Require_Should_KeepMutationResult_When_DeferredFieldRequiresValueOfOfflineSchema
+request:
+  document: |
+    mutation {
+      createItem(id: "2") {
+        id
+        ... @defer {
+          id
+          label
+          tax
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {
+        "createItem": {
+          "id": "2"
+        }
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "createItem"
+        ]
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "createItem"
+        ],
+        "data": {
+          "label": "Label: Owner of 2",
+          "tax": null
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "createItem": {
+          "id": "2",
+          "label": "Label: Owner of 2",
+          "tax": null
+        }
+      }
+    }
+  }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") @key(fields: "sku") {
+        id: String! @shareable
+        ownerName: String
+        sku: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_3($__fusion_3_id: String!) {
+              itemById(id: $__fusion_3_id) {
+                ownerName
+                sku
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerName": "Owner of 2",
+                    "sku": "sku-2"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Mutation {
+        createItem(id: String!): Item!
+      }
+
+      type Item @key(fields: "id") {
+        label(name: String @require(field: "ownerName")): String!
+        vendor(name: String @require(field: "ownerName")): Vendor!
+        id: String! @shareable
+      }
+
+      type Vendor {
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            mutation Op_88ef4b58_1 {
+              createItem(id: "2") {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "createItem": {
+                    "id": "2"
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+              itemById(id: $__fusion_2_id) {
+                label(name: $__fusion_1_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_name": "Owner of 2",
+              "__fusion_2_id": "2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "label": "Label: Owner of 2"
+                  }
+                }
+              }
+  - name: e
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        tax(price: String @require(field: "price")): String
+        id: String! @shareable
+      }
+  - name: h
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String! @shareable
+        price: String
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_6($__fusion_7_sku: String!) {
+              itemBySku(sku: $__fusion_7_sku) {
+                price
+              }
+            }
+          variables: |
+            {
+              "__fusion_7_sku": "sku-2"
+            }
+        response:
+          statusCode: 500

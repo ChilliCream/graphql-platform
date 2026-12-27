@@ -23,6 +23,7 @@ public sealed partial class OperationPlanner
         PlanContextGraph contextGraph,
         FrozenSet<uint> reservedRequirementIds,
         PlanningBudget budget,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
         if (splitResult.IncrementalPlanDescriptors.IsEmpty)
@@ -58,13 +59,15 @@ public sealed partial class OperationPlanner
                 i,
                 reservedRequirementIds,
                 budget,
+                hasDeferredFragments,
                 cancellationToken);
 
             var rewrittenIncrementalPlan = ApplyDeferRequirementsToParent(
                 descriptor,
                 incrementalPlanResult.Steps,
                 parentContext,
-                contextGraph);
+                contextGraph,
+                hasDeferredFragments);
 
             // A mutation-typed step surviving ApplyDeferRequirementsToParent carries real
             // deferred output of its own, meaning the only way to have produced it was to
@@ -127,6 +130,7 @@ public sealed partial class OperationPlanner
         ImmutableArray<DeferRoutingState> routingStates,
         PlanContextGraph contextGraph,
         PolicyPlanContext? policyContext,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
         if (routingStates.IsDefaultOrEmpty)
@@ -161,10 +165,12 @@ public sealed partial class OperationPlanner
                 : PolicyMarker.TryCreate(_schema, policyContext, deferredOperation);
 
             var (rootNodes, allNodes) = BuildDeferredExecutionNodes(
+                deferredOperation,
                 registeredInternalOp,
                 finalSteps,
                 finalSteps.NextId(),
                 marker,
+                hasDeferredFragments,
                 cancellationToken);
 
             if (policyContext is not null && marker is not null)
@@ -205,6 +211,7 @@ public sealed partial class OperationPlanner
         int incrementalPlanId,
         FrozenSet<uint> reservedRequirementIds,
         PlanningBudget budget,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
         var deferredOperation = descriptor.Operation;
@@ -212,8 +219,8 @@ public sealed partial class OperationPlanner
 
         var index = SelectionSetIndexer.Create(deferredOperation);
 
-        var possiblePlans = new PlanQueue(_schema);
         PlanNode node;
+        SelectionSet? selectionSet = null;
 
         // The anchor type for the mutation, non-root branch below, used to report
         // DeferredMutationLookupRequiredException when no incremental plan is found.
@@ -233,7 +240,6 @@ public sealed partial class OperationPlanner
 
             // A defer anchored at the operation root has nothing to key a lookup off of;
             // it is planned like a normal root-rooted operation.
-            SelectionSet selectionSet;
             (node, selectionSet) = CreateQueryPlanBase(
                 deferredOperation,
                 "defer",
@@ -244,16 +250,6 @@ public sealed partial class OperationPlanner
             if (node.Backlog.IsEmpty)
             {
                 return new DeferIncrementalPlanResult([], null);
-            }
-
-            foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(selectionSet))
-            {
-                possiblePlans.Enqueue(
-                    node with
-                    {
-                        SchemaName = schemaName,
-                        ResolutionCost = resolutionCost
-                    });
             }
         }
         else if (TryLocateNodeFieldAnchor(deferredOperation, descriptor.Path, out var nodeFieldNode))
@@ -275,7 +271,6 @@ public sealed partial class OperationPlanner
                 index,
                 backlog,
                 reservedRequirementIds);
-            possiblePlans.EnqueueBranches(node);
         }
         else
         {
@@ -298,8 +293,7 @@ public sealed partial class OperationPlanner
                 // operation root to source a lookup key, so the incremental plan is seeded as
                 // a normal mutation root fetch instead. The resulting key-only producer step is
                 // later dropped and routed to the parent scope so the mutation runs exactly once.
-                SelectionSet mutationSelectionSet;
-                (node, mutationSelectionSet) = CreateMutationPlanBase(
+                (node, selectionSet) = CreateMutationPlanBase(
                     deferredOperation,
                     "defer",
                     index,
@@ -309,16 +303,6 @@ public sealed partial class OperationPlanner
                 if (node.Backlog.IsEmpty)
                 {
                     return new DeferIncrementalPlanResult([], null);
-                }
-
-                foreach (var (schemaName, resolutionCost) in _schema.GetPossibleSchemas(mutationSelectionSet))
-                {
-                    possiblePlans.Enqueue(
-                        node with
-                        {
-                            SchemaName = schemaName,
-                            ResolutionCost = resolutionCost
-                        });
                 }
             }
             else
@@ -345,16 +329,15 @@ public sealed partial class OperationPlanner
                     index,
                     backlog,
                     reservedRequirementIds);
-                possiblePlans.EnqueueBranches(node);
             }
         }
 
-        if (possiblePlans.Count < 1)
-        {
-            possiblePlans.Enqueue(node);
-        }
-
-        var plan = Plan(operationId + "#defer_" + incrementalPlanId, possiblePlans, budget, cancellationToken);
+        var plan = Plan(
+            operationId + "#defer_" + incrementalPlanId,
+            node with { HasDeferredFragments = hasDeferredFragments },
+            selectionSet,
+            budget,
+            cancellationToken);
 
         if (!plan.HasValue)
         {
@@ -420,6 +403,7 @@ public sealed partial class OperationPlanner
         out SelectionSetNode anchorSelectionSet,
         out ITypeDefinition anchorType)
         => TryLocateSelectionSetAtPath(
+            _schema,
             operation.SelectionSet,
             _schema.GetOperationType(operation.Operation),
             path,
@@ -482,7 +466,8 @@ public sealed partial class OperationPlanner
         IncrementalPlanDescriptor descriptor,
         ImmutableList<PlanStep> incrementalPlanSteps,
         ParentPlanContext parentContext,
-        PlanContextGraph contextGraph)
+        PlanContextGraph contextGraph,
+        bool hasDeferredFragments)
     {
         // Route each requirement through a scope-walker: at each scope, try
         // same-subgraph inline first, then cross-subgraph promote; on both
@@ -504,13 +489,19 @@ public sealed partial class OperationPlanner
             {
                 if (!enclosingScopeStates.TryGetValue(owner, out var enclosingState))
                 {
-                    enclosingState = new ScopeState(scope.ParentSteps, scope.ParentInternalOperation);
+                    enclosingState = new ScopeState(
+                        scope.ParentSteps,
+                        scope.ParentInternalOperation,
+                        hasDeferredFragments);
                     enclosingScopeStates[owner] = enclosingState;
                 }
                 return enclosingState;
             }
 
-            rootScopeState ??= new ScopeState(scope.ParentSteps, scope.ParentInternalOperation);
+            rootScopeState ??= new ScopeState(
+                scope.ParentSteps,
+                scope.ParentInternalOperation,
+                hasDeferredFragments);
             return rootScopeState;
         }
 
@@ -632,6 +623,7 @@ public sealed partial class OperationPlanner
                         targetType => resolver.Rewrite(sourceRequirement.Map, targetType),
                         schemaHint,
                         scopeState,
+                        allowTypeConditions: false,
                         out var parentStepId,
                         out var isPartiallyResolvable))
                     {
@@ -680,7 +672,7 @@ public sealed partial class OperationPlanner
                         }
 
                         if (TryLocateDeferRequirementTarget(
-                            promotedStep, sourceRequirement.Path, out _, out var targetType))
+                            _schema, promotedStep, sourceRequirement.Path, out _, out var targetType))
                         {
                             InlineDeferRequirementIntoInternalOperation(
                                 scopeState,
@@ -768,6 +760,7 @@ public sealed partial class OperationPlanner
                         targetType => resolver.Rewrite(requirement.Map, targetType),
                         candidateSchema!,
                         scopeState,
+                        allowTypeConditions: false,
                         out var parentStepId,
                         out _))
                     {
@@ -942,8 +935,9 @@ public sealed partial class OperationPlanner
         }
 
         if (!TryLocateSelectionSetAtPath(
+            _schema,
             GetStepEntitySelectionSet(onlyStep),
-            GetStepEntityType(onlyStep),
+            GetStepEntityType(_schema, onlyStep),
             descriptor.Path,
             onlyStep.Target.Length,
             out var deferredFieldsSelectionSet,
@@ -958,8 +952,9 @@ public sealed partial class OperationPlanner
         }
 
         if (!TryLocateSelectionSetAtPath(
+            _schema,
             GetStepEntitySelectionSet(parentStep),
-            GetStepEntityType(parentStep),
+            GetStepEntityType(_schema, parentStep),
             descriptor.Path,
             parentStep.Target.Length,
             out var parentTargetSelectionSet,
@@ -1311,13 +1306,16 @@ public sealed partial class OperationPlanner
     /// compiled parent Operation carries the field (the runtime composite
     /// result document relies on that field being preserved during result
     /// merging). Nothing is injected and <paramref name="isPartiallyResolvable"/> is set
-    /// when the step can host only part of the selections.
+    /// when the step can host only part of the selections. A step that leaves out entities
+    /// because of a type condition only takes the selections when
+    /// <paramref name="allowTypeConditions"/> is set.
     /// </summary>
     private bool TryInlineDeferRequirementInScope(
         SelectionPath path,
         Func<ITypeDefinition, SelectionSetNode> createSelections,
         string schemaName,
         ScopeState scopeState,
+        bool allowTypeConditions,
         out int parentStepId,
         out bool isPartiallyResolvable)
     {
@@ -1341,7 +1339,19 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
+            if (!allowTypeConditions
+                && !RequirementTypeConditions.CanProvideValues(
+                    _schema,
+                    parentStep,
+                    path,
+                    path.Length,
+                    scopeState.HasDeferredFragments))
+            {
+                continue;
+            }
+
             if (!TryLocateDeferRequirementTarget(
+                _schema,
                 parentStep,
                 path,
                 out _,
@@ -1359,8 +1369,6 @@ public sealed partial class OperationPlanner
             {
                 continue;
             }
-
-            injectionSelections = ExpandDivergentRequirementFields(injectionSelections, targetType);
 
             var stepIndex = SelectionSetIndexer.Create(parentStep.Definition).ToBuilder();
             var targetId = stepIndex.GetId(
@@ -1380,12 +1388,13 @@ public sealed partial class OperationPlanner
                 path,
                 injectionSelections,
                 dependentStepId: 0,
+                readerConditions: null,
                 stepIndex,
                 new RequirementAliasContext(
                     [],
                     RequirementAliasRegistry.Empty,
                     aliasTypeConditions: false),
-                redirectMergedSelectionSets: false,
+                scopeState.HasDeferredFragments,
                 out var updatedParentStep,
                 out var unresolvable,
                 out var fieldsWithRequirements))
@@ -1399,7 +1408,11 @@ public sealed partial class OperationPlanner
                 return false;
             }
 
-            updatedParentStep = updatedParentStep with { Dependents = dependentsBeforeInline };
+            updatedParentStep = updatedParentStep with
+            {
+                Dependents = dependentsBeforeInline,
+                SelectionSets = SelectionSetIndexer.CreateIdSet(updatedParentStep.Definition.SelectionSet, stepIndex)
+            };
 
             scopeState.Steps = scopeState.Steps.SetItem(i, updatedParentStep);
 
@@ -1418,11 +1431,14 @@ public sealed partial class OperationPlanner
     /// </summary>
     private sealed class ScopeState(
         ImmutableList<PlanStep> steps,
-        OperationDefinitionNode internalOperation)
+        OperationDefinitionNode internalOperation,
+        bool hasDeferredFragments)
     {
         public ImmutableList<PlanStep> Steps { get; set; } = steps;
 
         public OperationDefinitionNode InternalOperation { get; set; } = internalOperation;
+
+        public bool HasDeferredFragments { get; } = hasDeferredFragments;
     }
 
     private void InlineDeferRequirementIntoInternalOperation(
@@ -2050,24 +2066,26 @@ public sealed partial class OperationPlanner
     /// Returns the GraphQL type of <paramref name="step"/>'s own entity-level selection
     /// set (see <see cref="GetStepEntitySelectionSet"/>).
     /// </summary>
-    private ITypeDefinition GetStepEntityType(OperationPlanStep step)
+    private static ITypeDefinition GetStepEntityType(FusionSchemaDefinition schema, OperationPlanStep step)
         => step.Lookup is not null
             && step.Definition.SelectionSet.Selections is [FieldNode { SelectionSet: not null }]
                 ? step.Type
-                : _schema.GetOperationType(step.Definition.Operation);
+                : schema.GetOperationType(step.Definition.Operation);
 
     /// <summary>
     /// Walks <paramref name="parentStep"/>'s definition to locate the selection
     /// set at <paramref name="path"/> and resolves its GraphQL type.
     /// </summary>
-    private bool TryLocateDeferRequirementTarget(
+    internal static bool TryLocateDeferRequirementTarget(
+        FusionSchemaDefinition schema,
         OperationPlanStep parentStep,
         SelectionPath path,
         out SelectionSetNode targetSelectionSet,
         out ITypeDefinition targetType)
         => TryLocateSelectionSetAtPath(
+            schema,
             GetStepEntitySelectionSet(parentStep),
-            GetStepEntityType(parentStep),
+            GetStepEntityType(schema, parentStep),
             path,
             startIndex: parentStep.Target.Length,
             out targetSelectionSet,
@@ -2078,7 +2096,8 @@ public sealed partial class OperationPlanner
     /// segment onward, following fields and inline fragments, to locate the selection set at
     /// <paramref name="path"/> and resolve its GraphQL type.
     /// </summary>
-    private bool TryLocateSelectionSetAtPath(
+    private static bool TryLocateSelectionSetAtPath(
+        FusionSchemaDefinition schema,
         SelectionSetNode startSet,
         ITypeDefinition startType,
         SelectionPath path,
@@ -2136,7 +2155,7 @@ public sealed partial class OperationPlanner
                     }
 
                     if (fragment is null
-                        || !_schema.Types.TryGetType(
+                        || !schema.Types.TryGetType(
                             segment.Name,
                             allowInaccessibleFields: true,
                             out var fragmentType))
@@ -2279,10 +2298,12 @@ public sealed partial class OperationPlanner
     /// Builds execution nodes for an incremental plan's plan steps.
     /// </summary>
     private (ImmutableArray<ExecutionNode> RootNodes, ImmutableArray<ExecutionNode> AllNodes) BuildDeferredExecutionNodes(
+        Operation operation,
         OperationDefinitionNode deferredOperation,
         ImmutableList<PlanStep> planSteps,
         int nextNodeId,
         PolicyMarker? marker,
+        bool hasDeferredFragments,
         CancellationToken cancellationToken)
     {
         if (planSteps.Count == 0)
@@ -2290,9 +2311,9 @@ public sealed partial class OperationPlanner
             return ([], []);
         }
 
-        var ctx = new ExecutionPlanBuildContext(nextNodeId);
+        var ctx = new ExecutionPlanBuildContext(nextNodeId, hasDeferredFragments);
 
-        planSteps = TransformPlanSteps(planSteps, deferredOperation, marker);
+        planSteps = TransformPlanSteps(planSteps, deferredOperation, marker, hasDeferredFragments);
 
         var hasVariables = deferredOperation.VariableDefinitions.Count > 0
             || marker is { HasVariables: true };
@@ -2301,12 +2322,13 @@ public sealed partial class OperationPlanner
         BuildExecutionNodes(planSteps, ctx, _schema, hasVariables, cancellationToken);
         MergeAndBatchOperations(
             ctx,
+            operation,
             _options.EnableRequestGrouping,
             _options.MergePolicy,
             splitForEntityReuse: false,
             serialScopes: null,
             _schema);
-        WireExecutionDependencies(ctx);
+        WireExecutionDependencies(ctx, operation);
 
         var rootNodes = planSteps
             .Select(t => ResolveRedirectedStepId(t.Id, ctx.RedirectedStepIds))

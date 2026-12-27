@@ -1,0 +1,493 @@
+title: Lookup_Should_ReturnVendorName_When_OtherSelectionOfVendorIsExcluded
+request:
+  document: |
+    query($includeFirst: Boolean!, $includeSecond: Boolean!) {
+      items {
+        id
+        vendor @include(if: $includeFirst) {
+          id
+          name
+        }
+        vendor @include(if: $includeSecond) {
+          id
+          name
+        }
+      }
+    }
+  variables: |
+    {
+      "includeFirst": true,
+      "includeSecond": false
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "1",
+            "vendor": {
+              "id": "Vendor: Owner of 1",
+              "name": "Name of Vendor: Owner of 1"
+            }
+          },
+          {
+            "id": "2",
+            "vendor": {
+              "id": "Vendor: Owner of 2",
+              "name": "Name of Vendor: Owner of 2"
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") @key(fields: "sku") {
+        id: String! @shareable
+        ownerName: String
+        sku: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_29e6aa6f_7($__fusion_8_id: String!) {
+              itemById(id: $__fusion_8_id) {
+                ownerName
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_8_id": "1"
+              },
+              {
+                "__fusion_8_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerName": "Owner of 1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerName": "Owner of 2"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Mutation {
+        createItem(id: String!): Item!
+      }
+
+      type Item @key(fields: "id") {
+        label(name: String @require(field: "ownerName")): String!
+        vendor(name: String @require(field: "ownerName")): Vendor!
+        id: String! @shareable
+      }
+
+      type Vendor {
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_29e6aa6f_1 {
+              items {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "1"
+                    },
+                    {
+                      "id": "2"
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_29e6aa6f_5($__fusion_5_name: String, $__fusion_6_id: String!) {
+              itemById(id: $__fusion_6_id) {
+                vendor(name: $__fusion_5_name) {
+                  id
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_5_name": "Owner of 1",
+                "__fusion_6_id": "1"
+              },
+              {
+                "__fusion_5_name": "Owner of 2",
+                "__fusion_6_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "vendor": {
+                      "id": "Vendor: Owner of 1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "vendor": {
+                      "id": "Vendor: Owner of 2"
+                    }
+                  }
+                }
+              }
+  - name: d
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        vendorById(id: String!): Vendor @lookup @internal
+      }
+
+      type Vendor @key(fields: "id") {
+        id: String! @shareable
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_29e6aa6f_6($__fusion_7_id: String!) {
+              vendorById(id: $__fusion_7_id) {
+                name
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_7_id": "Vendor: Owner of 1"
+              },
+              {
+                "__fusion_7_id": "Vendor: Owner of 2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "vendorById": {
+                    "name": "Name of Vendor: Owner of 1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "vendorById": {
+                    "name": "Name of Vendor: Owner of 2"
+                  }
+                }
+              }
+operationPlan:
+  id: da5dab9ed99b9531380376d4041c0eb386776937c6e2b75639fed51709bb645b
+  operation:
+    - document: |
+        query($includeFirst: Boolean!, $includeSecond: Boolean!) {
+          items {
+            id
+            id @fusion__requirement
+            ownerName @fusion__requirement
+            vendor @include(if: $includeFirst) {
+              id
+              id @fusion__requirement
+              name
+            }
+            vendor @include(if: $includeSecond) {
+              id
+              id @fusion__requirement
+              name
+            }
+          }
+        }
+      kind: Query
+      id: 51cf05e828c51cc77ed081eac037b69f
+      hash: 29e6aa6f280eb039acb9202e0305229a
+      shortHash: 29e6aa6f
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_29e6aa6f_1
+        kind: Query
+        document: |
+          query Op_29e6aa6f_1 {
+            items {
+              id
+            }
+          }
+        hash: 672237fe5fd13502bf59076ddf5812ed939c268b5ad7ae332bef5d499eceda84
+        shortHash: 672237fe
+        xxHash: 8415094091720413142
+      resultSelectionSet: >-
+        { items }
+    - id: 4
+      type: Operation
+      schema: b
+      operation:
+        name: Op_29e6aa6f_4
+        kind: Query
+        document: |
+          query Op_29e6aa6f_4($__fusion_4_id: String!) {
+            itemById(id: $__fusion_4_id) {
+              ownerName
+            }
+          }
+        hash: 5609cda5e52aa2aa9742f51209bdc92b20986ce30a344be7c18c26be33c26411
+        shortHash: 5609cda5
+        xxHash: 12519858232801248139
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerName }
+      source: $.itemById
+      target: $.items
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_4_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $includeSecond
+          passingValue: true
+      dependencies:
+        - id: 1
+    - id: 7
+      type: Operation
+      schema: b
+      operation:
+        name: Op_29e6aa6f_7
+        kind: Query
+        document: |
+          query Op_29e6aa6f_7($__fusion_8_id: String!) {
+            itemById(id: $__fusion_8_id) {
+              ownerName
+            }
+          }
+        hash: a0f82cea2f842e0f2b153f43fb10edc565bdb0d4ffba6bbb67c93f8b5009182a
+        shortHash: a0f82cea
+        xxHash: 6936128178692865053
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerName }
+      source: $.itemById
+      target: $.items
+      batchingGroupId: 8
+      requirements:
+        - name: __fusion_8_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $includeFirst
+          passingValue: true
+      dependencies:
+        - id: 1
+    - id: 2
+      type: Operation
+      schema: c
+      operation:
+        name: Op_29e6aa6f_2
+        kind: Query
+        document: |
+          query Op_29e6aa6f_2($__fusion_1_name: String, $__fusion_2_id: String!) {
+            itemById(id: $__fusion_2_id) {
+              vendor(name: $__fusion_1_name) {
+                id
+              }
+            }
+          }
+        hash: 4781dd9f9c244f605683f1db8b77ac0274c0483456661d5868d51a9f19a01cc7
+        shortHash: 4781dd9f
+        xxHash: 11635925383167836571
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { vendor }
+      source: $.itemById
+      target: $.items
+      batchingGroupId: 9
+      requirements:
+        - name: __fusion_1_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            ownerName
+        - name: __fusion_2_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $includeSecond
+          passingValue: true
+      dependencies:
+        - id: 1
+        - id: 4
+    - id: 5
+      type: Operation
+      schema: c
+      operation:
+        name: Op_29e6aa6f_5
+        kind: Query
+        document: |
+          query Op_29e6aa6f_5($__fusion_5_name: String, $__fusion_6_id: String!) {
+            itemById(id: $__fusion_6_id) {
+              vendor(name: $__fusion_5_name) {
+                id
+              }
+            }
+          }
+        hash: f7834dec239cccba92b7f47713863a20aae505efe020caa886addfd02f703148
+        shortHash: f7834dec
+        xxHash: 1088874188719592183
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { vendor }
+      source: $.itemById
+      target: $.items
+      batchingGroupId: 9
+      requirements:
+        - name: __fusion_5_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            ownerName
+        - name: __fusion_6_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $includeFirst
+          passingValue: true
+      dependencies:
+        - id: 1
+        - id: 7
+    - id: 3
+      type: Operation
+      schema: d
+      operation:
+        name: Op_29e6aa6f_3
+        kind: Query
+        document: |
+          query Op_29e6aa6f_3($__fusion_3_id: String!) {
+            vendorById(id: $__fusion_3_id) {
+              name
+            }
+          }
+        hash: 961a1d1243f15a7d54815341ae48e7112eb69f4463a88bb201a22d03d3b9fc9e
+        shortHash: 961a1d12
+        xxHash: 10445524268833404561
+      lookupTypeName: Vendor
+      resultSelectionSet: >-
+        { name }
+      source: $.vendorById
+      target: $.items.vendor
+      batchingGroupId: 10
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.items.vendor
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $includeSecond
+          passingValue: true
+      dependencies:
+        - id: 2
+    - id: 6
+      type: Operation
+      schema: d
+      operation:
+        name: Op_29e6aa6f_6
+        kind: Query
+        document: |
+          query Op_29e6aa6f_6($__fusion_7_id: String!) {
+            vendorById(id: $__fusion_7_id) {
+              name
+            }
+          }
+        hash: cd6d902fd249a230b17ff562e36bba583eb46da54cb756cafb2e8e5463993654
+        shortHash: cd6d902f
+        xxHash: 3627406580324899850
+      lookupTypeName: Vendor
+      resultSelectionSet: >-
+        { name }
+      source: $.vendorById
+      target: $.items.vendor
+      batchingGroupId: 10
+      requirements:
+        - name: __fusion_7_id
+          type: String!
+          path: $.items.vendor
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $includeFirst
+          passingValue: true
+      dependencies:
+        - id: 5
