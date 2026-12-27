@@ -1,0 +1,525 @@
+title: Require_Should_ReturnDeferredField_When_OtherDeferredFieldIsExcluded
+request:
+  document: |
+    query($a: Boolean!) {
+      items {
+        id
+        ... @defer {
+          x: banner @include(if: $a)
+          y: tag
+        }
+      }
+    }
+  variables: |
+    {
+      "a": false
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {
+        "items": [
+          {
+            "id": "1"
+          },
+          {
+            "id": "2"
+          }
+        ]
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ]
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ],
+        "subPath": [
+          0
+        ],
+        "data": {
+          "y": "T[O1]"
+        }
+      },
+      {
+        "id": "0",
+        "path": [
+          "items"
+        ],
+        "subPath": [
+          1
+        ],
+        "data": {
+          "y": "T[O2]"
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "items": [
+          {
+            "id": "1",
+            "y": "T[O1]"
+          },
+          {
+            "id": "2",
+            "y": "T[O2]"
+          }
+        ]
+      }
+    }
+  }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: String!
+        ownerName: String
+        stock: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_5($__fusion_7_id: String!) {
+              itemById(id: $__fusion_7_id) {
+                ownerName
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_7_id": "1"
+              },
+              {
+                "__fusion_7_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerName": "O1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerName": "O2"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+      }
+
+      type Query {
+        items: [Item!]!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Mutation {
+        createItem(id: String!): Item!
+      }
+
+      type Item @key(fields: "id") {
+        label(name: String @require(field: "ownerName")): String!
+        code(stock: String @require(field: "stock")): String!
+        grade(rating: String @require(field: "rating")): String!
+        seal(banner: String @require(field: "banner")): String!
+        vendor(name: String @require(field: "ownerName")): Vendor!
+        id: String!
+        title: String!
+        twin: Item!
+      }
+
+      type Vendor @key(fields: "id") {
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_9e6fe9bc_1 {
+              items {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "1"
+                    },
+                    {
+                      "id": "2"
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_4($__fusion_5_name: String, $__fusion_6_id: String!) {
+              itemById(id: $__fusion_6_id) {
+                label(name: $__fusion_5_name)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_5_name": "O1",
+                "__fusion_6_id": "1"
+              },
+              {
+                "__fusion_5_name": "O2",
+                "__fusion_6_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "label": "L[O1]"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "label": "L[O2]"
+                  }
+                }
+              }
+  - name: d
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+        vendorById(id: String!): Vendor @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: String!
+        rating: String
+      }
+
+      type Vendor @key(fields: "id") {
+        id: String!
+        name: String
+      }
+  - name: e
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        tag(name: String @require(field: "ownerName")): String!
+        banner(label: String @require(field: "label")): String!
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_defer_7($__fusion_8_name: String, $__fusion_9_id: String!) {
+              itemById(id: $__fusion_9_id) {
+                y: tag(name: $__fusion_8_name)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_8_name": "O1",
+                "__fusion_9_id": "1"
+              },
+              {
+                "__fusion_8_name": "O2",
+                "__fusion_9_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "y": "T[O1]"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "y": "T[O2]"
+                  }
+                }
+              }
+operationPlan:
+  id: 405a975c020c6f3d7ea65ecb5c70aa019618b241c9afd197320e43c5b0832af4
+  operation:
+    - document: |
+        query($a: Boolean!) {
+          items {
+            id
+            id @fusion__requirement
+            ownerName @fusion__requirement
+            label @fusion__requirement
+          }
+        }
+      kind: Query
+      id: f587f830eef30af96a2ceeaac6ce728e
+      hash: 9e6fe9bc33427168c0c57c4b0c90adf5
+      shortHash: 9e6fe9bc
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_9e6fe9bc_1
+        kind: Query
+        document: |
+          query Op_9e6fe9bc_1 {
+            items {
+              id
+            }
+          }
+        hash: 19e7aba00adb7e98d643f4747f2205bba8c0ad7941cf26389f5b89e7f72889b6
+        shortHash: 19e7aba0
+        xxHash: 8448087667322311402
+      resultSelectionSet: >-
+        { items }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_defer_5
+        kind: Query
+        document: |
+          query Op_defer_5($__fusion_7_id: String!) {
+            itemById(id: $__fusion_7_id) {
+              ownerName
+            }
+          }
+        hash: 6bdd44439a1afc1a363f93d27872950fab67092e04b03aa5f6a684b5512f5abd
+        shortHash: 6bdd4443
+        xxHash: 17868451768176225862
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerName }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_7_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: c
+      operation:
+        name: Op_defer_4
+        kind: Query
+        document: |
+          query Op_defer_4($__fusion_5_name: String, $__fusion_6_id: String!) {
+            itemById(id: $__fusion_6_id) {
+              label(name: $__fusion_5_name)
+            }
+          }
+        hash: 6401c6019f00d173b32d194ea433329963983a2df6fa70150e3eeecfe78efa3e
+        shortHash: 6401c601
+        xxHash: 5051583440798459933
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { label }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_5_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            ownerName
+        - name: __fusion_6_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 2
+  deliveryGroups:
+    - id: 0
+      path: $.items
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 2
+      requirements:
+        - name: __fusion_2_label
+          type: String
+          path: $.items
+          selectionMap: >-
+            label
+        - name: __fusion_3_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_4_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_8_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            ownerName
+        - name: __fusion_9_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+      operation:
+        - document: |
+            query($a: Boolean!) {
+              items {
+                y: tag
+                id @fusion__requirement
+                label @fusion__requirement
+                ownerName @fusion__requirement
+                x: banner @include(if: $a)
+              }
+            }
+          kind: Query
+          id: f587f830eef30af96a2ceeaac6ce728e#defer_0
+          hash: 9e6fe9bc33427168c0c57c4b0c90adf5#defer_0
+          shortHash: 9e6fe9bc
+      nodes:
+        - id: 1
+          type: Operation
+          schema: e
+          operation:
+            name: Op_defer_2
+            kind: Query
+            document: |
+              query Op_defer_2($__fusion_2_label: String, $__fusion_3_id: String!) {
+                itemById(id: $__fusion_3_id) {
+                  x: banner(label: $__fusion_2_label)
+                }
+              }
+            hash: c176508c1af8b227bc826958d62a042f46128f22e0500d468a42500b57cc0a40
+            shortHash: c176508c
+            xxHash: 7307273388936327832
+          lookupTypeName: Item
+          resultSelectionSet: >-
+            { x }
+          source: $.itemById
+          target: $.items
+          batchingGroupId: 4
+          requirements:
+            - name: __fusion_2_label
+              type: String
+              path: $.items
+              selectionMap: >-
+                label
+            - name: __fusion_3_id
+              type: String!
+              path: $.items
+              selectionMap: >-
+                id
+          conditions:
+            - variable: $a
+              passingValue: true
+          dependencies:
+            - parentNodeId: 1
+            - parentNodeId: 3
+        - id: 3
+          type: Operation
+          schema: e
+          operation:
+            name: Op_defer_7
+            kind: Query
+            document: |
+              query Op_defer_7($__fusion_8_name: String, $__fusion_9_id: String!) {
+                itemById(id: $__fusion_9_id) {
+                  y: tag(name: $__fusion_8_name)
+                }
+              }
+            hash: 75f34f9ad4ab7739309decf4540dd8c0482f5a847ada60c0cca832886317cc0d
+            shortHash: 75f34f9a
+            xxHash: 3079302449884334966
+          lookupTypeName: Item
+          resultSelectionSet: >-
+            { y }
+          source: $.itemById
+          target: $.items
+          batchingGroupId: 4
+          requirements:
+            - name: __fusion_8_name
+              type: String
+              path: $.items
+              selectionMap: >-
+                ownerName
+            - name: __fusion_9_id
+              type: String!
+              path: $.items
+              selectionMap: >-
+                id
+          dependencies:
+            - parentNodeId: 1
+            - parentNodeId: 2
