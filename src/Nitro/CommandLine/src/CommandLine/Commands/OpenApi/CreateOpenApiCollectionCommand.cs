@@ -49,46 +49,45 @@ internal sealed class CreateOpenApiCollectionCommand : Command
         var name = await console
             .PromptAsync("Name", defaultValue: null, parseResult, Opt<OpenApiCollectionNameOption>.Instance, cancellationToken);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Creating OpenAPI collection '{name.EscapeMarkup()}' for API '{apiId.EscapeMarkup()}'",
-            "Failed to create the OpenAPI collection."))
+            "Failed to create the OpenAPI collection.");
+
+        var data = await client.CreateOpenApiCollectionAsync(
+            apiId,
+            name,
+            cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.CreateOpenApiCollectionAsync(
-                apiId,
-                name,
-                cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IUnauthorizedOperation err => err.Message,
-                        IDuplicateNameError => Messages.DuplicateName(name, "OpenAPI Collection"),
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IUnauthorizedOperation err => err.Message,
+                    IDuplicateNameError => Messages.DuplicateName(name, "OpenAPI Collection"),
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                return ExitCodes.Error;
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            if (data.OpenApiCollection is not IOpenApiCollectionDetailPrompt_OpenApiCollection detail)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Created OpenAPI collection '{name.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(OpenApiCollectionDetailPrompt.From(detail).ToObject()));
-
-            return ExitCodes.Success;
+            return ExitCodes.Error;
         }
+
+        if (data.OpenApiCollection is not IOpenApiCollectionDetailPrompt_OpenApiCollection detail)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Created OpenAPI collection '{name.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(OpenApiCollectionDetailPrompt.From(detail).ToObject()));
+
+        return ExitCodes.Success;
     }
 }

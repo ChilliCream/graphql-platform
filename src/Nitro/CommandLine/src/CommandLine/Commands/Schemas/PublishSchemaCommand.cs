@@ -65,179 +65,178 @@ internal sealed class PublishSchemaCommand : Command
 
         var source = SourceMetadataParser.Parse(sourceMetadataJson);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Publishing new schema version '{tag.EscapeMarkup()}' of API '{apiId.EscapeMarkup()}' to stage '{stage.EscapeMarkup()}'",
-            "Failed to publish a new schema version."))
+            "Failed to publish a new schema version.");
+
+        if (force)
         {
-            if (force)
+            activity.Update(Messages.ForcePushEnabled, ActivityUpdateKind.Warning);
+        }
+
+        var publishRequest = await client.StartSchemaPublishAsync(
+            apiId,
+            stage,
+            tag,
+            force,
+            waitForApproval,
+            source,
+            ct);
+
+        if (publishRequest.Errors?.Count > 0)
+        {
+            await activity.FailAllAsync();
+
+            foreach (var error in publishRequest.Errors)
             {
-                activity.Update(Messages.ForcePushEnabled, ActivityUpdateKind.Warning);
+                var errorMessage = error switch
+                {
+                    IUnauthorizedOperation err => err.Message,
+                    IInvalidSourceMetadataInputError err => err.Message,
+                    IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IStageNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    ISchemaNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
+
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            var publishRequest = await client.StartSchemaPublishAsync(
-                apiId,
-                stage,
-                tag,
-                force,
-                waitForApproval,
-                source,
-                ct);
+            return ExitCodes.Error;
+        }
 
-            if (publishRequest.Errors?.Count > 0)
+        if (publishRequest.Id is not { } id)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Update($"Publication request created. {$"(ID: {id})".Dim()}");
+
+        await foreach (var update in client.SubscribeToSchemaPublishAsync(id, ct))
+        {
+            switch (update)
             {
-                await activity.FailAllAsync();
+                case IProcessingTaskIsQueued v:
+                    activity.Update(Messages.QueuedAtPosition(v.QueuePosition), ActivityUpdateKind.Waiting);
+                    break;
 
-                foreach (var error in publishRequest.Errors)
-                {
-                    var errorMessage = error switch
+                case ISchemaVersionPublishFailed { Errors: var schemaErrors }:
+                    var errorTree = new Tree("");
+
+                    foreach (var error in schemaErrors)
                     {
-                        IUnauthorizedOperation err => err.Message,
-                        IInvalidSourceMetadataInputError err => err.Message,
-                        IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IStageNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        ISchemaNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                        switch (error)
+                        {
+                            case ISchemaVersionChangeViolationError e:
+                                errorTree.AddSchemaVersionChangeViolations(e);
+                                break;
+                            case IInvalidGraphQLSchemaError e:
+                                errorTree.AddGraphQLSchemaErrors(e);
+                                break;
+                            case IPersistedQueryValidationError e:
+                                errorTree.AddPersistedQueryValidationErrorsWithClients(e);
+                                break;
+                            case IOpenApiCollectionValidationError e:
+                                errorTree.AddOpenApiCollectionValidationErrors(e);
+                                break;
+                            case IMcpFeatureCollectionValidationError e:
+                                errorTree.AddMcpFeatureCollectionValidationErrors(e);
+                                break;
+                            case IConcurrentOperationError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                            case IOperationsAreNotAllowedError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                            case ISchemaVersionSyntaxError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                            case IProcessingTimeoutError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                            case IUnexpectedProcessingError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                            case IError e:
+                                errorTree.AddErrorMessage("Unexpected error: " + e.Message);
+                                break;
+                        }
+                    }
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
+                    await activity.FailAllAsync(errorTree, "Schema version was rejected.");
 
-                return ExitCodes.Error;
-            }
+                    throw new ExitException("Schema version was rejected.");
 
-            if (publishRequest.Id is not { } id)
-            {
-                throw MutationReturnedNoData();
-            }
+                case ISchemaVersionPublishSuccess:
+                    activity.Success($"Published new schema version '{tag.EscapeMarkup()}' to stage '{stage.EscapeMarkup()}'.");
 
-            activity.Update($"Publication request created. {$"(ID: {id})".Dim()}");
+                    return ExitCodes.Success;
 
-            await foreach (var update in client.SubscribeToSchemaPublishAsync(id, ct))
-            {
-                switch (update)
-                {
-                    case IProcessingTaskIsQueued v:
-                        activity.Update(Messages.QueuedAtPosition(v.QueuePosition), ActivityUpdateKind.Waiting);
-                        break;
+                case IProcessingTaskIsReady:
+                    activity.Update(Messages.RequestReadyForProcessing);
+                    break;
 
-                    case ISchemaVersionPublishFailed { Errors: var schemaErrors }:
-                        var errorTree = new Tree("");
+                case IOperationInProgress:
+                    activity.Update(Messages.RequestBeingProcessed);
+                    break;
 
-                        foreach (var error in schemaErrors)
+                case IWaitForApproval waitForApprovalEvent:
+                    if (waitForApprovalEvent.Deployment is ISchemaDeployment deployment)
+                    {
+                        var deploymentErrorTree = new Tree("");
+
+                        foreach (var error in deployment.Errors)
                         {
                             switch (error)
                             {
-                                case ISchemaVersionChangeViolationError e:
-                                    errorTree.AddSchemaVersionChangeViolations(e);
-                                    break;
-                                case IInvalidGraphQLSchemaError e:
-                                    errorTree.AddGraphQLSchemaErrors(e);
-                                    break;
-                                case IPersistedQueryValidationError e:
-                                    errorTree.AddPersistedQueryValidationErrorsWithClients(e);
-                                    break;
-                                case IOpenApiCollectionValidationError e:
-                                    errorTree.AddOpenApiCollectionValidationErrors(e);
-                                    break;
-                                case IMcpFeatureCollectionValidationError e:
-                                    errorTree.AddMcpFeatureCollectionValidationErrors(e);
-                                    break;
-                                case IConcurrentOperationError e:
-                                    errorTree.AddErrorMessage(e.Message);
-                                    break;
                                 case IOperationsAreNotAllowedError e:
-                                    errorTree.AddErrorMessage(e.Message);
+                                    deploymentErrorTree.AddNode(e.Message);
                                     break;
                                 case ISchemaVersionSyntaxError e:
-                                    errorTree.AddErrorMessage(e.Message);
+                                    deploymentErrorTree.AddNode(e.Message);
                                     break;
-                                case IProcessingTimeoutError e:
-                                    errorTree.AddErrorMessage(e.Message);
+                                case ISchemaChangeViolationError e:
+                                    deploymentErrorTree.AddSchemaVersionChangeViolations(e);
                                     break;
-                                case IUnexpectedProcessingError e:
-                                    errorTree.AddErrorMessage(e.Message);
+                                case IInvalidGraphQLSchemaError e:
+                                    deploymentErrorTree.AddGraphQLSchemaErrors(e);
                                     break;
-                                case IError e:
-                                    errorTree.AddErrorMessage("Unexpected error: " + e.Message);
+                                case IPersistedQueryValidationError e:
+                                    deploymentErrorTree.AddPersistedQueryValidationErrorsWithClients(e);
+                                    break;
+                                case IOpenApiCollectionValidationError e:
+                                    deploymentErrorTree.AddOpenApiCollectionValidationErrors(e);
+                                    break;
+                                case IMcpFeatureCollectionValidationError e:
+                                    deploymentErrorTree.AddMcpFeatureCollectionValidationErrors(e);
                                     break;
                             }
                         }
 
-                        await activity.FailAllAsync(errorTree, "Schema version was rejected.");
-
-                        throw new ExitException("Schema version was rejected.");
-
-                    case ISchemaVersionPublishSuccess:
-                        activity.Success($"Published new schema version '{tag.EscapeMarkup()}' to stage '{stage.EscapeMarkup()}'.");
-
-                        return ExitCodes.Success;
-
-                    case IProcessingTaskIsReady:
-                        activity.Update(Messages.RequestReadyForProcessing);
-                        break;
-
-                    case IOperationInProgress:
-                        activity.Update(Messages.RequestBeingProcessed);
-                        break;
-
-                    case IWaitForApproval waitForApprovalEvent:
-                        if (waitForApprovalEvent.Deployment is ISchemaDeployment deployment)
-                        {
-                            var deploymentErrorTree = new Tree("");
-
-                            foreach (var error in deployment.Errors)
-                            {
-                                switch (error)
-                                {
-                                    case IOperationsAreNotAllowedError e:
-                                        deploymentErrorTree.AddNode(e.Message);
-                                        break;
-                                    case ISchemaVersionSyntaxError e:
-                                        deploymentErrorTree.AddNode(e.Message);
-                                        break;
-                                    case ISchemaChangeViolationError e:
-                                        deploymentErrorTree.AddSchemaVersionChangeViolations(e);
-                                        break;
-                                    case IInvalidGraphQLSchemaError e:
-                                        deploymentErrorTree.AddGraphQLSchemaErrors(e);
-                                        break;
-                                    case IPersistedQueryValidationError e:
-                                        deploymentErrorTree.AddPersistedQueryValidationErrorsWithClients(e);
-                                        break;
-                                    case IOpenApiCollectionValidationError e:
-                                        deploymentErrorTree.AddOpenApiCollectionValidationErrors(e);
-                                        break;
-                                    case IMcpFeatureCollectionValidationError e:
-                                        deploymentErrorTree.AddMcpFeatureCollectionValidationErrors(e);
-                                        break;
-                                }
-                            }
-
-                            activity.Update(
-                                Messages.ValidationFailed,
-                                ActivityUpdateKind.Warning,
-                                deploymentErrorTree);
-                        }
-
                         activity.Update(
-                            Messages.WaitingForApproval,
-                            ActivityUpdateKind.Waiting);
-                        break;
+                            Messages.ValidationFailed,
+                            ActivityUpdateKind.Warning,
+                            deploymentErrorTree);
+                    }
 
-                    case IProcessingTaskApproved:
-                        activity.Update(Messages.RequestApproved);
-                        break;
+                    activity.Update(
+                        Messages.WaitingForApproval,
+                        ActivityUpdateKind.Waiting);
+                    break;
 
-                    default:
-                        activity.Update(
-                            Messages.UnknownServerResponse, ActivityUpdateKind.Warning);
-                        break;
-                }
+                case IProcessingTaskApproved:
+                    activity.Update(Messages.RequestApproved);
+                    break;
+
+                default:
+                    activity.Update(
+                        Messages.UnknownServerResponse, ActivityUpdateKind.Warning);
+                    break;
             }
-
-            await activity.FailAllAsync();
         }
+
+        await activity.FailAllAsync();
 
         return ExitCodes.Error;
     }
