@@ -275,13 +275,15 @@ internal sealed partial class PlanLowering
             Slot[] arguments = [.. reads, .. preceding.Select(static item => item.Slot), parameter];
             var declaredValue = ExplicitOkWrapperValue(node, call);
             var helperChild = declaredValue is null ? parameter : parameter with { Type = Step(declaredValue) };
+            var parenthesize = node.FlowChildren[0].HasParenthesizedSuppression;
+            var childWidth = childSite.Length - (parenthesize ? 2 : 0);
             if (node.FlowChildren[0].FlowKind != Ok
                 && node.Call?.Step.Arity > 0
                 && childSite.Length <= MaxPaddedChildWidth
-                && childSite.Length > parameter.Name.Length
+                && childWidth > parameter.Name.Length
                 && _text.Lines.GetLineFromPosition(childSite.Start).End >= childSite.End)
             {
-                helperChild = helperChild with { Name = PadChildName(parameter.Name, childSite.Length) };
+                helperChild = helperChild with { Name = PadChildName(parameter.Name, childWidth) };
             }
             arguments[arguments.Length - 1] = helperChild;
             var parameters = string.Join(", ", arguments.Select(DeclareCopy));
@@ -293,7 +295,9 @@ internal sealed partial class PlanLowering
                 var item = preceding[index];
                 changes[index] = new(item.Span, item.Slot.Name);
             }
-            changes[preceding.Length] = new(childSite, helperChild.Name);
+            // In '(child)!', a bare identifier followed by ')' and '!' can parse as a cast.
+            var replacement = parenthesize ? $"({helperChild.Name})" : helperChild.Name;
+            changes[preceding.Length] = new(childSite, replacement);
             var construction = RewriteMappedCall(site, changes, call.FirstTokenEnd);
             var target = GetTarget(node, site, type, childType);
             var helper = UniqueName("Execute_Call_" + ShortName(node.Call?.Step.Name ?? type));

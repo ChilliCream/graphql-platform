@@ -99,6 +99,18 @@ internal sealed partial class PlanInspector(
             return new FailureReadOperationInfo(site, failure);
         }
 
+        // Keep the suppression when the authored reference is copied into the generated plan.
+        if (expression is PostfixUnaryExpressionSyntax suppression
+            && suppression.IsKind(SyntaxKind.SuppressNullableWarningExpression)
+            && SymbolExtensions.Unwrap(suppression.Operand)
+                is not (IdentifierNameSyntax or MemberAccessExpressionSyntax or ElementAccessExpressionSyntax))
+        {
+            var operation = Read(suppression.Operand, orElseResult);
+            return suppression.Operand is ParenthesizedExpressionSyntax
+                ? operation with { HasParenthesizedSuppression = true }
+                : operation;
+        }
+
         if (Model.GetTypeInfo(expression, CancellationToken).Type is { } type)
         {
             if (type.TypeKind == TypeKind.Dynamic)
@@ -123,24 +135,9 @@ internal sealed partial class PlanInspector(
                     : type.AllInterfaces.FirstOrDefault(candidate => candidate.IsDefinition(Symbols.Step));
                 if (step is not null && !CanNameChild(expression))
                 {
-                    if (expression is PostfixUnaryExpressionSyntax suppression
-                        && suppression.Parent
-                            is LambdaExpressionSyntax
-                        {
-                            Parent: ArgumentSyntax
-                            {
-                                Parent.Parent: InvocationExpressionSyntax
-                                {
-                                    Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Do" }
-                                }
-                            }
-                        }
-                        && SymbolExtensions.Unwrap(suppression.Operand) is InvocationExpressionSyntax invocation
-                        && SymbolExtensions.HasOpenType(step.TypeArguments[0])
-                        && !PlanNodeSemanticInspector.CanNameHere(Model, step.TypeArguments[0], expression.SpanStart))
+                    if (ContainsStepCreation(expression))
                     {
-                        // Inspect the call instead of copying an out-of-scope callback result type.
-                        return Read(invocation);
+                        return Unsupported(expression);
                     }
 
                     return new HandwrittenCallOperationInfo(
@@ -187,6 +184,14 @@ internal sealed partial class PlanInspector(
                 return Unsupported(expression);
         }
     }
+
+    private bool ContainsStepCreation(ExpressionSyntax expression)
+        => expression
+            .DescendantNodes()
+            .Any(node =>
+                node is (InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax or WithExpressionSyntax)
+                && CreatesStep((ExpressionSyntax)node)
+            );
 
     private bool CanNameChild(ExpressionSyntax expression)
     {
@@ -508,6 +513,11 @@ internal sealed partial class PlanInspector(
                 || SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, Model.Compilation.Assembly))
             && type.AllInterfaces.FirstOrDefault(item => item.IsDefinition(Symbols.Step)) is { } step)
         {
+            if (ContainsStepCreation(creation))
+            {
+                return Unsupported(creation);
+            }
+
             if (hasContract)
             {
                 var owner = Owner.GetStepIdentity().DisplayName;

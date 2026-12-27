@@ -775,6 +775,177 @@ public class ImportedWrapperGenerationTests
         await AssertParityAsync(producer, repaired, 42);
     }
 
+    public static MatrixTheoryData<string, bool> SuppressedFactoryPlaces
+        => new(
+            [
+                "CALL",
+                "WRAPPERS.Pair<int>(CALL, OTHER)",
+                "WRAPPERS.FixedPair(CALL, OTHER)",
+                "Flow.Ok(0).Then(_ => CALL)",
+                "Flow.Ok(0).Then(_ => WRAPPERS.Pair<int>(CALL, OTHER))",
+                "from n in Flow.Ok(0) from value in CALL select value",
+                "from n in Flow.Ok(0) from value in WRAPPERS.Pair<int>(CALL, OTHER) select value",
+                "UseOther ? Flow.Ok(0) : CALL",
+                "UseOther ? Flow.Ok(0) : WRAPPERS.Pair<int>(CALL, OTHER)",
+                "new Fails().OrElse(f => CALL)",
+                "new Fails().OrElse(f => WRAPPERS.Pair<int>(CALL, OTHER))",
+                "new Fails().OrElse(f => f switch { Lost => WRAPPERS.Pair<int>(CALL, OTHER), _ => f })"
+            ],
+            [false, true]);
+
+    [Theory]
+    [MemberData(nameof(SuppressedFactoryPlaces))]
+    public void Generate_Should_KeepTheSameTypeAdvice_When_AFactoryCallIsSuppressed(string plan, bool imported)
+    {
+        // arrange
+        const string library = """
+            using Foam;
+            namespace Wrappers;
+
+            [Step] public sealed partial record Guarded<T>(IStep<T> Body)
+            {
+                private IStep<T> Execute() => Body;
+            }
+            [Step] public sealed partial record Pair<T>(IStep<T> Body, int Label)
+            {
+                private IStep<T> Execute() => Body;
+            }
+            [Step] public sealed partial record FixedPair(IStep<int> Body, int Label)
+            {
+                private IStep<int> Execute() => Body;
+            }
+            """;
+        var reference = imported ? CreateProducer().EmitReference(metadataOnly: true) : null;
+        var composition = plan.Replace("WRAPPERS", "Wrappers.Steps", StringComparison.Ordinal)
+            .Replace("OTHER", imported ? "new Read()" : "1", StringComparison.Ordinal);
+        const string call = "Wrappers.Steps.Guarded(new Read())";
+
+        // act
+        var plain = Compile(composition.Replace("CALL", call, StringComparison.Ordinal));
+        var suppressed = Compile(composition.Replace("CALL", "(" + call + ")!", StringComparison.Ordinal));
+
+        // assert
+        var expected = Diagnostics(plain);
+        Assert.Equal(expected, Diagnostics(suppressed));
+        if (imported && plan.Contains("WRAPPERS", StringComparison.Ordinal))
+        {
+            Assert.Equal(
+                (
+                    "FOAM206",
+                    $"Foam cannot infer the type arguments for '{call}' in 'Application.Report'. "
+                        + "Specify the type arguments explicitly: 'Wrappers.Steps.Guarded<int>(new Read())'. "
+                        + "See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package."),
+                Assert.Single(expected));
+        }
+        else
+        {
+            plain.AssertValid();
+            suppressed.AssertValid();
+        }
+
+        RunResult Compile(string execution)
+        {
+            var test = new CompilationTest(
+                $$"""
+                using Foam;
+                namespace Application;
+
+                public sealed record Lost;
+                [Step] public sealed partial record Fails { private Result<int> Execute() => Flow.Error(new Lost()); }
+                [Step] public sealed partial record Read { private int Execute() => 42; }
+                [Step] public sealed partial record Report(bool UseOther)
+                {
+                    private IStep<int> Execute() => {{execution}};
+                }
+                """,
+                reference: reference);
+            if (!imported)
+            {
+                test.Add(library, "Wrappers.cs");
+            }
+            return test.Run(allowAuthoredErrors: true);
+        }
+
+        static (string Id, string Message)[] Diagnostics(RunResult run)
+            => run.GeneratorDiagnostics.Select(static diagnostic => (diagnostic.Id, diagnostic.GetMessage())).ToArray();
+    }
+
+    [Theory]
+    [MemberData(nameof(SuppressedFactoryPlaces))]
+    public void Generate_Should_RejectTheSameCall_When_AnUncheckedFactoryCannotInferItsType(string plan, bool imported)
+    {
+        // arrange
+        const string library = """
+            using Foam;
+            namespace Wrappers;
+
+            public sealed class Writable;
+            public sealed record Project(int Id);
+            [Step] public sealed partial record Check([Proves<Writable>] Project Project)
+            {
+                private Result<Unit> Execute() => Flow.Ok();
+            }
+            [Step] public sealed partial record ReadAs<T>([Requires<Writable>] Project Project)
+            {
+                private T Execute() => default!;
+            }
+            [Step] public sealed partial record Pair<T>(IStep<T> Body, int Label)
+            {
+                private IStep<T> Execute() => Body;
+            }
+            [Step] public sealed partial record FixedPair(IStep<int> Body, int Label)
+            {
+                private IStep<int> Execute() => Body;
+            }
+            """;
+        var reference = imported ? new CompilationTest(library, "Wrappers").Run().EmitReference() : null;
+        var composition = plan.Replace("WRAPPERS", "Wrappers.Steps", StringComparison.Ordinal)
+            .Replace("OTHER", "1", StringComparison.Ordinal);
+        const string call = "Wrappers.Steps.ReadAs(Project)";
+
+        // act
+        var plain = Compile(composition.Replace("CALL", call, StringComparison.Ordinal));
+        var suppressed = Compile(composition.Replace("CALL", call + "!", StringComparison.Ordinal));
+        var repaired = Compile(
+            composition.Replace("CALL", "Wrappers.Steps.ReadAs<int>(Project)!", StringComparison.Ordinal));
+
+        // assert
+        Assert.Equal(["CS0411", "FOAM206", "FOAM401"], plain);
+        Assert.Equal(plain, suppressed);
+        Assert.Equal(["FOAM401"], repaired);
+
+        string[] Compile(string execution)
+        {
+            var test = new CompilationTest(
+                $$"""
+                using Foam;
+                using Wrappers;
+                namespace Application;
+
+                public sealed record Lost;
+                [Step] public sealed partial record Fails { private Result<int> Execute() => Flow.Error(new Lost()); }
+                [Step] public sealed partial record Read { private int Execute() => 42; }
+                [Step] public sealed partial record Report(Project Project, bool UseOther)
+                {
+                    private IStep<int> Execute() => {{execution}};
+                }
+                """,
+                reference: reference);
+            if (!imported)
+            {
+                test.Add(library, "Wrappers.cs");
+            }
+            var run = test.Run(allowAuthoredErrors: true);
+            return run
+                .GeneratorDiagnostics.Concat(run.Output.GetDiagnostics(TestContext.Current.CancellationToken))
+                .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                .Select(static diagnostic => diagnostic.Id)
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+        }
+    }
+
     [Fact]
     public async Task Generate_Should_ReportTheCall_When_ADoCallbackSuppressesAnUnresolvedType()
     {
@@ -1346,6 +1517,18 @@ public class ImportedWrapperGenerationTests
             }
 
             [StepContract([])]
+            public sealed record FixedPair(IStep<int> Body, IStep<int> Other) : IStep<int>
+            {
+                private static readonly Plan<FixedPair, int> s_plan = new(
+                    PlanNode.LeafAsync<FixedPair, int>(
+                        static (ref step, context) => step.Body.RunAsync(context),
+                        CallContract.Empty,
+                        []));
+
+                IPlan<int> IStep<int>.Plan => s_plan;
+            }
+
+            [StepContract([])]
             public readonly record struct Pick<T>(IStep<T> Primary, IStep<T> Label) : IStep<T>
             {
                 private static readonly Plan<Pick<T>, T> s_plan = new(
@@ -1556,6 +1739,9 @@ public class ImportedWrapperGenerationTests
             {
                 [StepFactory]
                 public static Pair<T> Pair<T>(IStep<T> body, IStep<T> other) => new(body, other);
+
+                [StepFactory]
+                public static FixedPair FixedPair(IStep<int> body, IStep<int> other) => new(body, other);
 
                 [StepFactory]
                 public static Pick<T> Pick<T>(IStep<T> primary, IStep<T> label) => new(primary, label);

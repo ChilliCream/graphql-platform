@@ -14,6 +14,8 @@ internal abstract record PlanOperationInfo(LocationInfo Location)
 
     public ExpressionOperandsInfo? ExpressionOperands { get; init; }
 
+    public bool HasParenthesizedSuppression { get; init; }
+
     public virtual EquatableArray<PlanOperationInfo> Children => default;
 
     public abstract TResult Accept<TArg, TResult>(PlanOperationVisitor<TArg, TResult> visitor, TArg argument);
@@ -84,6 +86,7 @@ internal abstract record PlanOperationInfo(LocationInfo Location)
             var node = value.Node;
             Syntax = node.Syntax is { Locals.Count: > 0 } syntax ? syntax with { Locals = default } : node.Syntax;
             ExpressionOperands = node.ExpressionOperands;
+            HasParenthesizedSuppression = node.HasParenthesizedSuppression;
             FlowKind = node.FlowKind;
             FlowName = node.FlowName;
             FlowChildren = value.Children;

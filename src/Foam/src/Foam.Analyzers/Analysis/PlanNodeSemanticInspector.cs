@@ -145,7 +145,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
 
             if (importedArguments is not null
                 && importedArguments.TryGetValue(span, out var importedType)
-                && UnwrapArgument(expression) is InvocationExpressionSyntax)
+                && UnwrapArgument(expression) is InvocationExpressionSyntax
+                && (captures?.Contains(span) != true || !IsUnboundFactoryCapture(expression, type, method.SpanStart)))
             {
                 ReadAlias(importedType);
                 types.Add(new(span, importedType));
@@ -409,6 +410,26 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         }
 
         return false;
+    }
+
+    private bool IsUnboundFactoryCapture(ExpressionSyntax expression, ITypeSymbol? type, int position)
+    {
+        if (type is not INamedTypeSymbol step
+            || !step.HasAttribute(_symbols.StepContractAttribute)
+            || CanNameHere(model, step, position)
+            || expression.Parent is not ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax receiving })
+        {
+            return false;
+        }
+
+        // A receiving factory with fixed type arguments does not bind a factory copied as a separate argument.
+        if (FindWrittenTypeArguments(receiving) is not null)
+        {
+            return true;
+        }
+        var binding = model.GetSymbolInfo(receiving, cancellationToken);
+        return (binding.Symbol ?? (binding.CandidateSymbols.Length == 1 ? binding.CandidateSymbols[0] : null))
+            is IMethodSymbol { IsGenericMethod: false };
     }
 
     private static ExpressionSyntax UnwrapArgument(ExpressionSyntax expression)
