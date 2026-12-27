@@ -1932,6 +1932,22 @@ public sealed partial class OperationPlanner
         }
     }
 
+    private static bool HasSelectionOutsideInterface(
+        FusionInterfaceTypeDefinition interfaceType,
+        SelectionSetNode selections)
+    {
+        foreach (var selection in selections.Selections)
+        {
+            if (selection is not FieldNode field
+                || !interfaceType.Fields.ContainsName(field.Name.Value, allowInaccessibleFields: true))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // Returns the type of the selection set with the given id below the selection set of the
     // given type, or null if the selection set is not found.
     private ITypeDefinition? FindSelectionSetType(
@@ -4195,6 +4211,8 @@ public sealed partial class OperationPlanner
         if (stepTookWholeRequirement
             && current.DeferAnchorPath is null
             && target.Type is FusionObjectTypeDefinition requirementObjectType
+            && !target.Path.IsRoot
+            && target.Path[target.Path.Length - 1].Kind is SelectionPathSegmentKind.InlineFragment
             && FindSelectionSetType(
                 current.InternalOperationDefinition.SelectionSet,
                 _schema.GetOperationType(current.InternalOperationDefinition.Operation),
@@ -4202,9 +4220,7 @@ public sealed partial class OperationPlanner
                 index.TryGetOriginalIdFromCloned(target.SelectionSetId, out var originalTargetId)
                     ? originalTargetId
                     : target.SelectionSetId) is FusionInterfaceTypeDefinition interfaceType
-            && internalRequirements.Selections.Any(
-                selection => selection is not FieldNode field
-                    || !interfaceType.Fields.ContainsName(field.Name.Value, allowInaccessibleFields: true)))
+            && HasSelectionOutsideInterface(interfaceType, internalRequirements))
         {
             var objectRequirements = new SelectionSetNode(internalRequirements.Selections);
             index.Register(objectRequirements);
@@ -4467,7 +4483,11 @@ public sealed partial class OperationPlanner
         // A step that takes the whole requirement of an object type in a selection set of an
         // interface selects it in a fragment on the object type.
         var (selectionsToWrite, selectionsToWriteType) =
-            allowObjectTypeCondition && partitionUnresolvable.IsEmpty
+            allowObjectTypeCondition
+            && partitionUnresolvable.IsEmpty
+            && !path.IsRoot
+            && path[path.Length - 1].Kind is SelectionPathSegmentKind.InlineFragment
+            && selectionSetType is FusionObjectTypeDefinition
                 ? CreateLookupKeySelections(
                     step,
                     new SelectionSet(targetSelectionSetId, resolvable, selectionSetType, path),
