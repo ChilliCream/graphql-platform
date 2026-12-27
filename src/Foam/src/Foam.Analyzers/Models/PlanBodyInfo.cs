@@ -17,6 +17,11 @@ internal sealed record PlanBodyInfo(
     /// </summary>
     public bool HasUnresolvedValues { get; init; }
 
+    /// <summary>
+    /// Whether the plan tests the answer of a method that can prove a fact.
+    /// </summary>
+    public bool HasAnswerCalls { get; init; }
+
     public bool HasUnresolvedTypes => HasUnresolvedForEach || HasUnresolvedValues;
 
     public EquatableArray<ValueWrite> Writes { get; init; }

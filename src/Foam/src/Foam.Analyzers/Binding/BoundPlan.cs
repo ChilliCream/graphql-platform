@@ -85,10 +85,11 @@ internal record BoundPlan(DeclarationInfo Owner, EquatableArray<StepBinding> Cal
 
     /// <summary>
     /// Whether a call can prove a fact about one of its arguments, or is a wrapper with a condition, which can take its
-    /// type argument from the value of the child.
+    /// type argument from the value of the child. The call can also be one of a method whose answer the plan tests.
     /// </summary>
     public bool ChecksValues
-        => Calls.Any(static call =>
+        => Owner.Body?.HasAnswerCalls == true
+        || Calls.Any(static call =>
             call.Contract is { } contract
             && (
                 contract.Inputs.Any(static input =>

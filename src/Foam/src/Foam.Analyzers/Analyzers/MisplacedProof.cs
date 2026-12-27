@@ -1,0 +1,129 @@
+using Foam.Analyzers.Analysis;
+using Foam.Analyzers.Helpers;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+namespace Foam.Analyzers.Analyzers;
+
+/// <summary>
+/// Finds <c>Proves</c> outside a step where Foam follows no answer. The generator checks the attributes of steps.
+/// </summary>
+internal static class MisplacedProof
+{
+    public static void Analyze(SyntaxNodeAnalysisContext context, KnownTypeSymbols symbols)
+    {
+        // The syntax rules out almost every attribute before it is bound.
+        var attribute = (AttributeSyntax)context.Node;
+        if (attribute.Parent is not AttributeListSyntax { Parent: { } owner } list
+            || (owner is not ParameterSyntax
+                && !IsOnAccessorValue(owner, list)
+                && list.Target?.Identifier.IsKind(SyntaxKind.ReturnKeyword) != true)
+            || context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken).Symbol?.ContainingType
+                is not { } type
+            || (!type.IsDefinition(symbols.ProvesAttribute) && !type.IsDefinition(symbols.ProvesNameAttribute)))
+        {
+            return;
+        }
+
+        // C# declares no symbol for a lambda.
+        var target = owner is LambdaExpressionSyntax
+            ? context.SemanticModel.GetSymbolInfo(owner, context.CancellationToken).Symbol
+            : context.SemanticModel.GetDeclaredSymbol(owner, context.CancellationToken);
+        if (target is IMethodSymbol accessor && IsOnAccessorValue(owner, list))
+        {
+            target = accessor.Parameters.Last();
+        }
+        var declaring = target is IParameterSymbol ? target.ContainingSymbol : target;
+        if (declaring is null || IsPartOfStep(declaring, symbols))
+        {
+            return;
+        }
+
+        var problem = target is IParameterSymbol input
+            ? DescribeInput(input, declaring)
+            : $"{DescribeOwner(declaring)} is no step, and Foam reads 'return: Proves' only on a leaf.";
+        if (problem is not null)
+        {
+            context.ReportDiagnostic(
+                FoamDiagnosticBuilder
+                    .Create(Errors.ProofWithoutAnswer, attribute.GetLocation())
+                    .What(problem)
+                    .Guide("Declare it on an input of a method or leaf that returns 'bool'.")
+                    .BuildDiagnostic());
+        }
+    }
+
+    // The value of an accessor has no declaration of its own. A 'get' has none, and C# ignores the attribute there.
+    private static bool IsOnAccessorValue(SyntaxNode owner, AttributeListSyntax list)
+        => owner is AccessorDeclarationSyntax
+        && !owner.IsKind(SyntaxKind.GetAccessorDeclaration)
+        && list.Target?.Identifier.IsKind(SyntaxKind.ParamKeyword) == true;
+
+    private static string? DescribeInput(IParameterSymbol input, ISymbol declaring)
+    {
+        var block = declaring as INamedTypeSymbol;
+        var method = declaring as IMethodSymbol;
+        if (block is null && method?.MethodKind != MethodKind.Ordinary)
+        {
+            return $"'Proves' on '{input.Name}' has no effect, because Foam follows only the answer of a method.";
+        }
+
+        var declaration =
+            $"{(block is null ? $"'{declaring.Name}'" : "The extension block")} declares 'Proves' on '{input.Name}'";
+        if (input.RefKind is RefKind.Ref or RefKind.Out)
+        {
+            return $"{declaration}, but the method can replace that value.";
+        }
+        if (input.IsParams)
+        {
+            return $"{declaration}, but Foam does not follow a 'params' input.";
+        }
+        if (block is not null)
+        {
+            // The accessors of a property are members too.
+            var other = block
+                .GetMembers()
+                .FirstOrDefault(static member =>
+                    member is not IMethodSymbol { AssociatedSymbol: not null }
+                    && (member is not IMethodSymbol item || item.IsStatic || !AnswerProofInspector.IsAnswer(item))
+                );
+            return other switch
+            {
+                null => null,
+                IMethodSymbol { IsStatic: true, MethodKind: MethodKind.Ordinary } =>
+                    $"{declaration}, but '{other.Name}' is static and does not take that value.",
+                _ => $"{declaration}, but '{other.Name}' is no method that returns 'bool'."
+            };
+        }
+        return AnswerProofInspector.IsAnswer(method!)
+            ? null
+            : $"{declaration}, but it returns '{DescribeReturn(method!)}', not 'bool'.";
+    }
+
+    private static string DescribeReturn(IMethodSymbol method)
+    {
+        var type = method.ReturnType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+        return method.ReturnsByRef ? "ref " + type
+            : method.ReturnsByRefReadonly ? "ref readonly " + type
+            : type;
+    }
+
+    // An accessor has the name of its property, and a lambda has none.
+    private static string DescribeOwner(ISymbol declaring)
+        => declaring switch
+        {
+            IMethodSymbol { AssociatedSymbol: { } member } => $"'{member.Name}'",
+            { Name.Length: 0 } => "A lambda",
+            _ => $"'{declaring.Name}'"
+        };
+
+    // A factory repeats the attributes of its step.
+    private static bool IsPartOfStep(ISymbol declaring, KnownTypeSymbols symbols)
+        => declaring is IMethodSymbol { ContainingType: { } type } method
+        && (
+            method.HasAttribute(symbols.StepFactoryAttribute)
+            || (method.MethodKind == MethodKind.Constructor || method.Name == "Execute")
+                && (type.HasAttribute(symbols.StepAttribute) || type.HasAttribute(symbols.StepContractAttribute)));
+}

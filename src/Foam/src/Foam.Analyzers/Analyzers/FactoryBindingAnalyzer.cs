@@ -1,15 +1,19 @@
 using System.Collections.Immutable;
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
-/// Checks final operation, factory and per-site error bindings against the plan.
+/// Checks final operation, factory, answer and per-site error bindings against the plan.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
@@ -193,6 +197,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             context.CancellationToken);
         var checks = new BindingChecks(marker, factories, errors, symbols);
         var diagnostics = new List<Diagnostic>();
+        CheckAnswers(context, syntax, symbols, owner, factories);
         foreach (var node in syntax.DescendantNodes())
         {
             context.CancellationToken.ThrowIfCancellationRequested();
@@ -220,6 +225,51 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     break;
             }
         }
+    }
+
+    // The plan took the proof from the method that C# selected before the other generators added their code.
+    private static void CheckAnswers(
+        SyntaxNodeAnalysisContext context,
+        MethodDeclarationSyntax syntax,
+        KnownTypeSymbols symbols,
+        INamedTypeSymbol owner,
+        CompositionFactoryCheck factories)
+    {
+        foreach (var answers in CountedAnswerInfo.Read(owner).GroupBy(static answer => answer.Call))
+        {
+            // An editor can still have the plan of an older text.
+            var span = Locate(answers.Key);
+            if (!syntax.Span.Contains(span)
+                || syntax.FindNode(span, getInnermostNodeForTie: true) is not InvocationExpressionSyntax call)
+            {
+                continue;
+            }
+
+            var bound = context.SemanticModel.GetOperation(call, context.CancellationToken) as IInvocationOperation;
+            var proofs =
+                bound is null ? [] : AnswerProofInspector.ReadCall(bound, symbols, context.Compilation).ToArray();
+            var lost = answers.FirstOrDefault(answer =>
+                !proofs.Any(proof => proof.Fact == answer.Fact && proof.Value.Span.Contains(Locate(answer.Value)))
+            );
+            if (lost is null || factories.HasCompilerErrorBefore(call))
+            {
+                continue;
+            }
+
+            var selected = bound is null
+                ? "no operation"
+                : (bound.TargetMethod.ReducedFrom ?? bound.TargetMethod).ToDisplayString();
+            var value = syntax.SyntaxTree.GetText(context.CancellationToken).ToString(Locate(lost.Value));
+            ReportMismatch(
+                context,
+                call.Expression.GetLocation(),
+                call.ToString(),
+                $"C# selects '{selected}', whose answer does not prove '{PlanAnalysisState.DisplayType(lost.Fact)}' "
+                    + $"on '{value}'. Another source generator changed what C# selects.",
+                "Cast the arguments to the input types of the method that declares 'Proves'.");
+        }
+
+        TextSpan Locate(TextSpan span) => new(syntax.SpanStart + span.Start, span.Length);
     }
 
     private static void ReportErrorBindings(SyntaxNodeAnalysisContext context, List<Diagnostic> diagnostics)

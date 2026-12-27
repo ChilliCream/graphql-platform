@@ -37,6 +37,8 @@ internal sealed partial class PlanInspector(
     private int _calls;
     private bool _hasUnresolvedForEach;
     private bool _hasUnresolvedValues;
+    private bool _hasAnswerCalls;
+    private bool _testsAnswers;
     private int _methodStart;
 
     public bool TryHandle(
@@ -68,7 +70,8 @@ internal sealed partial class PlanInspector(
         {
             Writes = writes,
             HasUnresolvedForEach = _hasUnresolvedForEach,
-            HasUnresolvedValues = _hasUnresolvedValues
+            HasUnresolvedValues = _hasUnresolvedValues,
+            HasAnswerCalls = _hasAnswerCalls && _testsAnswers
         };
         return true;
     }
@@ -286,6 +289,7 @@ internal sealed partial class PlanInspector(
         var tests = new List<AnswerTestInfo>();
         AddTests(condition, branch: true, outcome: true);
         AddTests(condition, branch: false, outcome: false);
+        _testsAnswers |= tests.Count > 0;
         return tests.Count > 0 && ReadUnresolvedOperands(condition) is { } operands ? (new(tests), operands) : default;
 
         // When 'a && b' is true, both are true. When 'a || b' is false, both are false. The other outcome does not
@@ -297,6 +301,9 @@ internal sealed partial class PlanInspector(
                 case IdentifierNameSyntax name when _values.FindReference(name) is { } reference:
                     tests.Add(new(reference, branch, outcome));
                     break;
+                case InvocationExpressionSyntax call when ReadAnswerCall(call) is { } span:
+                    tests.Add(new(null, branch, outcome) { Call = span });
+                    break;
                 case PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalNotExpression } not:
                     AddTests(not.Operand, branch, !outcome);
                     break;
@@ -307,6 +314,29 @@ internal sealed partial class PlanInspector(
                     break;
             }
         }
+    }
+
+    // Reads the call of a method whose answer can prove a fact. C# binds a call that takes the value of a step only
+    // after linking, so until then every such call counts.
+    private TextSpan? ReadAnswerCall(ExpressionSyntax expression)
+    {
+        if (SymbolExtensions.Unwrap(expression) is not InvocationExpressionSyntax call)
+        {
+            return null;
+        }
+
+        var canProve = Model.GetSymbolInfo(call, CancellationToken).Symbol is IMethodSymbol method
+            && !AnswerProofInspector.IsUncertainCall(Model, call, CancellationToken)
+                ? AnswerProofInspector.HasProof(method, Symbols)
+                : ForEachSourceBinding.ReadsSlot(Model, call, CancellationToken);
+        if (!canProve)
+        {
+            return null;
+        }
+
+        _hasUnresolvedValues = true;
+        _hasAnswerCalls = true;
+        return new(call.SpanStart - _methodStart, call.Span.Length);
     }
 
     // A type that declares '&' or '|', 'true' and a conversion from bool can take over '&&' and '||', and its 'true'
@@ -690,6 +720,7 @@ internal sealed partial class PlanInspector(
                 _values.Read(let.Expression, mode: TypeRead.InferBinding))
             {
                 ValueOperand = OperandInspector.ReadProjection(let.Expression, _methodStart),
+                AnswerCall = ReadAnswerCall(let.Expression),
                 Syntax = new()
                 {
                     RangeVariable = let.Identifier.Text,

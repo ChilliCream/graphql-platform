@@ -162,6 +162,16 @@ public sealed partial class IncrementalTests
                 Leaf("Check([Ensures<Readable>] Item Item)", "IStep<Unit>", "CanRead(Item)"),
                 Leaf("Check(Item Item)", "IStep<Unit>", "Ok()"));
             Add(
+                "Proves of a method removed",
+                Guard("Other", check: "i.IsFirst() ? Ok() : Error(new Denied())"),
+                Pick("public static bool IsFirst([Proves<Readable>] this Item item) => item.Id == 1;"),
+                Pick("public static bool IsFirst(this Item item) => item.Id == 1;"));
+            Add(
+                "nameof in Proves of a method",
+                Guard("Other", check: "i.Has<Readable, Writable>() ? Ok() : Error(new Denied())"),
+                Pick("public static bool Has<T, P>([Proves(nameof(T))] this Item item) => item.Id == 1;"),
+                Pick("public static bool Has<T, P>([Proves(nameof(P))] this Item item) => item.Id == 1;"));
+            Add(
                 "constant priority of an overload",
                 Guard("Pick.Of(Other)"),
                 Pick(Prioritized(0) + aliasOfAny + "public static Item Of(Item item) => item;"),

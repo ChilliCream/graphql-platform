@@ -25,6 +25,11 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     /// </summary>
     public List<AnswerProof> AnswerProofs { get; } = [];
 
+    /// <summary>
+    /// The calls of methods whose answer proves a fact in a branch.
+    /// </summary>
+    public List<CountedAnswerInfo> CountedAnswers { get; } = [];
+
     public SortedSet<string> Resources { get; set; } = [with(StringComparer.Ordinal)];
     public SortedSet<string>? Services { get; set; }
     public SortedSet<string>? OptionalResources { get; set; }

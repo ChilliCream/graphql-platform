@@ -11,11 +11,11 @@ In [Your First Step](../first-step.md), `RenameProject` loads a project with `Ge
 
 A **leaf** is a step that does work itself, like `CanWrite`, and an **operation** is a step that combines other steps, like `RenameProject`.
 
-| Attribute              | Where you put it                      | What the step says                             | Who makes sure                                    |
-| ---------------------- | ------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
-| `[Requires<Writable>]` | On an input of a leaf or an operation | I need a writable project.                     | Foam checks every operation that calls the step.  |
-| `[Ensures<Writable>]`  | On an operation                       | I guarantee a writable project when I succeed. | Foam verifies the operation's body at build time. |
-| `[Proves<Writable>]`   | On a leaf                             | My code checks that the project is writable.   | You test the code. Foam trusts it.                |
+| Attribute              | Where you put it                                                 | What the step says                             | Who makes sure                                    |
+| ---------------------- | ---------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
+| `[Requires<Writable>]` | On an input of a leaf or an operation                            | I need a writable project.                     | Foam checks every operation that calls the step.  |
+| `[Ensures<Writable>]`  | On an operation                                                  | I guarantee a writable project when I succeed. | Foam verifies the operation's body at build time. |
+| `[Proves<Writable>]`   | On a leaf or an input of a [`bool` method](#check-with-a-method) | My code checks that the project is writable.   | You test the code. Foam trusts it.                |
 
 For the rename, you need only `Proves` on `CanWrite` and `Requires` on `Rename`. You'll use `Ensures` later to [combine checks in an operation](#guarantee-a-condition-from-an-operation). If you put `Ensures` on a leaf or `Proves` on an operation, [FOAM405](../diagnostics/foam405.md) tells you which attribute to use instead.
 
@@ -393,6 +393,50 @@ public class HasWriteAccessTests
     }
 }
 ```
+
+# Check with a method
+
+A plain C# method that returns a `bool` can prove a condition too, so a check that only computes something does not have to be a step. Put `Proves` on the input that the method checks:
+
+```csharp
+public static class ProjectRules
+{
+    public static bool IsWritable([Proves<Writable>] this Project project)
+        => project.Writable;
+}
+```
+
+Only the answer `true` proves `Writable`, so there is no `When` to write. Test the call in a conditional, as you would test the answer of `HasWriteAccess`:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+where project.IsWritable()
+    ? Ok()
+    : Error(new AccessDenied(project.Id))
+from renamed in Rename(project, Name)
+select renamed
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Do(project => project.IsWritable()
+        ? Ok()
+        : Error(new AccessDenied(project.Id)))
+    .Then(project => Rename(project, Name))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+You can also name the answer first, as in `let allowed = project.IsWritable()`. Foam trusts the method as it trusts a leaf, so test it with a writable and a read-only project.
+
+The method must return exactly `bool`. A method that returns `Task<bool>` or `bool?`, an indexer, a delegate, a lambda and a local function prove nothing, and `Proves` on one of their inputs is the error [FOAM408](../diagnostics/foam408.md). If the check has to wait for something, write a leaf. The attribute also has to be on the method that C# calls: when you call it through an interface, that is the method of the interface.
 
 # Use one check for many conditions
 

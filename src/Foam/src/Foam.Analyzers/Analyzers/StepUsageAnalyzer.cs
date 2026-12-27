@@ -11,7 +11,7 @@ namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
 /// Checks execution declarations, unexecuted work, direct execution, discarded values and hidden names in steps,
-/// and methods outside steps that call themselves instead of a factory.
+/// methods outside steps that call themselves instead of a factory, and proofs outside steps that have no effect.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
@@ -29,7 +29,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         Errors.StepsThatNeverRun,
         Errors.InvalidMaxDegreeOfParallelism,
         Errors.ReservedStepMember,
-        Errors.SelfCallingMethod
+        Errors.SelfCallingMethod,
+        Errors.ProofWithoutAnswer
     ];
 
     /// <inheritdoc />
@@ -56,6 +57,9 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 start.RegisterSyntaxNodeAction(
                     context => SelfCallingMethod.Analyze(context, symbols),
                     SyntaxKind.MethodDeclaration);
+                start.RegisterSyntaxNodeAction(
+                    context => MisplacedProof.Analyze(context, symbols),
+                    SyntaxKind.Attribute);
             }
         });
     }

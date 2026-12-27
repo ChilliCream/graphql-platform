@@ -18,6 +18,11 @@ internal sealed record ProjectionOperationInfo(
     /// </summary>
     public TextSpan? LinkedSource { get; init; }
 
+    /// <summary>
+    /// The call of a method whose answer the variable names.
+    /// </summary>
+    public TextSpan? AnswerCall { get; init; }
+
     public override PlanOperationKind Kind => OperationKind;
 
     public override TResult Accept<TArg, TResult>(PlanOperationVisitor<TArg, TResult> visitor, TArg argument)

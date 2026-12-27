@@ -117,7 +117,7 @@ public partial class GuideTests
     [InlineData("FOAM405", 0, 2)]
     [InlineData("FOAM406", 0, 2)]
     [InlineData("FOAM407", 0)]
-    [InlineData("FOAM408", 0, 2)]
+    [InlineData("FOAM408", 0, 2, 4)]
     [InlineData("FOAM409", 0, 2)]
     public async Task ConditionAttributePage_Should_ReportOnlyTheWrongExamples_When_CompilingEachExample(
         string id,

@@ -4,13 +4,14 @@ using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Analysis;
 
 /// <summary>
-/// Reads the types of loop items, projected values and pattern variables that depend on the value of a step, against the
-/// current method and without retaining symbols in analyzed plans.
+/// Reads the types of loop items, projected values and pattern variables that depend on the value of a step, and the
+/// answers of methods, against the current method and without retaining symbols in analyzed plans.
 /// </summary>
 internal sealed class ForEachSourceBinding(
     SemanticModel model,
@@ -45,6 +46,66 @@ internal sealed class ForEachSourceBinding(
     {
         var (type, isDeclared) = ReadCertainType(FindSource(source), state);
         return (FlowTypeInspector.Read(model.Compilation, type), isDeclared);
+    }
+
+    /// <summary>
+    /// Reads what the answer <c>true</c> of a method proves about the variables that the call passes. It proves nothing
+    /// when C# can still select another method.
+    /// </summary>
+    public List<AnswerProof>? ReadAnswer(TextSpan source, FlowState state)
+    {
+        if (FindSource(source) is not InvocationExpressionSyntax authored)
+        {
+            return null;
+        }
+
+        var (linked, value) =
+            BindLinked(authored, static value => value, state, static slot => slot.CertainType) ?? (model, authored);
+        var call = (InvocationExpressionSyntax)value;
+        if (linked.GetOperation(call, cancellationToken) is not IInvocationOperation bound
+            || AnswerProofInspector.IsUncertainCall(linked, call, cancellationToken))
+        {
+            return null;
+        }
+
+        var symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
+        var values = new ValueExpressionInspector(
+            model,
+            symbols,
+            method.SpanStart,
+            static _ => false,
+            cancellationToken);
+        List<AnswerProof>? proofs = null;
+        foreach (var (argument, fact) in AnswerProofInspector.ReadCall(bound, symbols, model.Compilation))
+        {
+            if (FindAuthored(argument) is { } variable
+                && state.Lookup(values.FindReference(variable)) is { } subject)
+            {
+                var read = ValueExpressionInspector.UnwrapRead(variable).Span;
+                var span = new TextSpan(read.Start - method.SpanStart, read.Length);
+                (proofs ??= []).Add(
+                    new(subject, fact, When: true, authored.ToString()) { MethodCall = new(source, span, fact) });
+            }
+        }
+        return proofs;
+
+        // The linked call differs from the authored one only in its variables. The operation of an argument can have the
+        // syntax of the value in it.
+        ExpressionSyntax? FindAuthored(SyntaxNode argument)
+        {
+            var index = call.ArgumentList.Arguments.IndexOf(item => item.Span.Contains(argument.Span));
+            var expression =
+                index >= 0 ? authored.ArgumentList.Arguments[index].Expression
+                : (call.Expression as MemberAccessExpressionSyntax)?.Expression.Span.Contains(argument.Span) == true
+                    ? ((MemberAccessExpressionSyntax)authored.Expression).Expression
+                : null;
+            while (expression is not null
+                && ValueExpressionInspector.UnwrapRead(expression) is CastExpressionSyntax cast)
+            {
+                expression = cast.Expression;
+            }
+            return expression;
+        }
     }
 
     private (ITypeSymbol? Type, bool IsDeclared) ReadCertainType(SyntaxNode? source, FlowState state)

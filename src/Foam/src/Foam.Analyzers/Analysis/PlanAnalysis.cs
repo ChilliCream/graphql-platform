@@ -87,7 +87,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             aliases.UnionWith(shape.ExternAliases);
             shape = shape with { ExternAliases = new(aliases) };
         }
-        var output = new RecordGenerationInfo(shape, linked, tree) { Authored = body.Authored };
+        var output = new RecordGenerationInfo(shape, linked, tree)
+        {
+            Authored = body.Authored,
+            CountedAnswers = new(_state.CountedAnswers)
+        };
         return new(output, new(_state.Diagnostics));
 
         void ReadAliases(EquatableArray<string> types)
@@ -638,6 +642,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 if (isTrueBranch == (i == 0))
                 {
                     branch.Establish(proof.Subject, new([proof.Fact]));
+                    if (proof.MethodCall is { } call && !_state.CountedAnswers.Contains(call))
+                    {
+                        _state.CountedAnswers.Add(call);
+                    }
                 }
             }
             if (operation.FailureBinding is not { } binding || possible is null)
@@ -706,14 +714,13 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private List<(bool Branch, AnswerProof Proof)> ReadAnswerProofs(ChoiceOperationInfo operation, FlowState state)
     {
         var proofs = new List<(bool Branch, AnswerProof Proof)>();
-        foreach (var test in operation.Tests)
+        // Both branches can test the same call, which is bound once.
+        foreach (var tests in operation.Tests.GroupBy(static test => (test.Name, test.Call)))
         {
-            foreach (var proof in state.Lookup(test.Name)?.AnswerProofs ?? [])
+            var (name, call) = tests.Key;
+            foreach (var proof in (call is { } span ? ReadAnswer(span, state) : state.Lookup(name)?.AnswerProofs) ?? [])
             {
-                if (proof.When == test.Answer)
-                {
-                    proofs.Add((test.Branch, proof));
-                }
+                proofs.AddRange(tests.Where(test => test.Answer == proof.When).Select(test => (test.Branch, proof)));
             }
         }
         return proofs.Count == 0 || operation.UnresolvedOperands.All(IsBool) ? proofs : [];
@@ -721,6 +728,16 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         bool IsBool(TextSpan operand)
             => _linkedTypes?.ReadValue(operand, state).Type
                 is { IsBuiltInValue: true, Name: "global::System.Boolean" };
+    }
+
+    private List<AnswerProof>? ReadAnswer(TextSpan call, FlowState state)
+    {
+        var proofs = _linkedTypes?.ReadAnswer(call, state);
+        if (proofs is not null)
+        {
+            _state.AnswerProofs.AddRange(proofs);
+        }
+        return proofs;
     }
 
     internal static FlowResult Join(

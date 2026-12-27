@@ -246,15 +246,17 @@ public partial class GuideTests
         Assert.Empty(await repaired.AnalyzeAsync());
     }
 
-    [Fact]
-    public async Task UnexpectedOperationPage_Should_RecommendTheCast_When_AnotherGeneratorDeclaresTheArgument()
+    [Theory]
+    [InlineData("Drafts")]
+    [InlineData("ProjectRules")]
+    public async Task UnexpectedOperationPage_Should_RecommendTheCast_When_AnotherGeneratorAddsCode(string marker)
     {
         // arrange
         var page = ReadDiagnosticPage("FOAM206");
         var snippets = ChapterBlock()
             .Matches(page)
             .Select(m => m.Groups["code"].Value)
-            .Where(code => code.Contains("Drafts", StringComparison.Ordinal))
+            .Where(code => code.Contains(marker, StringComparison.Ordinal))
             .ToArray();
         Assert.Equal(3, snippets.Length);
 

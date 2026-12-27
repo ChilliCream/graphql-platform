@@ -701,6 +701,109 @@ If the class is not `partial`, use a type that Foam knows. `Show` takes an `obje
 
 Foam reports FOAM206 only when the step belongs to the same project. If `Keep` comes from a referenced project, the call is reported as [FOAM201](./foam201.md) instead. Both fixes work there too.
 
+## Another source generator adds an overload of a check
+
+A method with [`Proves` on an input](../conditions/index.md#check-with-a-method) proves a condition when it returns `true`. Foam reads which method the call selects before it can see the code of other source generators. If another generator adds an overload that fits better, or gives an argument an interface that an overload takes, C# calls that method instead. When its answer does not prove the same condition on the same value, Foam reports FOAM206, because the guarded step would run without the check.
+
+Here another generator adds this method to your project:
+
+```csharp
+namespace Projects;
+
+public static partial class ProjectRules
+{
+    public static bool IsOwnedBy(this Project project, int user) => true;
+}
+```
+
+`RenameProject` relies on the method with `Proves`, which takes an `object`:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Project(int Id, int OwnerId);
+public sealed record AccessDenied(int Id);
+public sealed class Writable;
+
+public static partial class ProjectRules
+{
+    public static bool IsOwnedBy([Proves<Writable>] this Project project, object user)
+        => project.OwnerId.Equals(user);
+}
+
+[Step]
+public readonly partial record struct GetProjectById(int Id)
+{
+    private Project Execute() => new(Id, 1);
+}
+
+[Step]
+public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+{
+    private string Execute() => $"{Project.Id}: {Name}";
+}
+
+[Step]
+public sealed partial record RenameProject(int Id, int User, string Name)
+{
+    private IStep<string> Execute()
+        => from project in GetProjectById(Id)
+           where project.IsOwnedBy(User) ? Ok() : Error(new AccessDenied(project.Id))
+           from renamed in Rename(project, Name)
+           select renamed;
+}
+```
+
+```text wrap
+'project.IsOwnedBy(User)' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects 'Projects.ProjectRules.IsOwnedBy(Projects.Project, int)', whose answer does not prove 'Writable' on 'project'. Another source generator changed what C# selects. Cast the arguments to the input types of the method that declares 'Proves'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+Cast the argument to the type of the input. C# then selects your method again. If you can, give your method a name that the other generator does not use.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Project(int Id, int OwnerId);
+public sealed record AccessDenied(int Id);
+public sealed class Writable;
+
+public static partial class ProjectRules
+{
+    public static bool IsOwnedBy([Proves<Writable>] this Project project, object user)
+        => project.OwnerId.Equals(user);
+}
+
+[Step]
+public readonly partial record struct GetProjectById(int Id)
+{
+    private Project Execute() => new(Id, 1);
+}
+
+[Step]
+public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+{
+    private string Execute() => $"{Project.Id}: {Name}";
+}
+
+[Step]
+public sealed partial record RenameProject(int Id, int User, string Name)
+{
+    private IStep<string> Execute()
+        => from project in GetProjectById(Id)
+           where project.IsOwnedBy((object)User) ? Ok() : Error(new AccessDenied(project.Id))
+           from renamed in Rename(project, Name)
+           select renamed;
+}
+```
+
 ## A factory overload or its inferred types change after generation
 
 Even a qualified call can bind differently once generated interfaces are present. For example, a record may become an `IStep<int>`, making an authored overload in a referenced assembly a better match than the generated factory taking `object`. Use argument types that match the intended factory's declared inputs. If the factory itself is correct but its inferred type arguments changed, specify the intended type arguments explicitly. This example needs a separate assembly that declares the factory and competing overload.

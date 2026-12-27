@@ -1,11 +1,14 @@
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Foam.Analyzers.Analysis;
 
 /// <summary>
-/// Reads the proofs of a leaf that depend on its answer.
+/// Reads the proofs that depend on an answer, which a leaf or a method gives.
 /// </summary>
 internal static class AnswerProofInspector
 {
@@ -55,6 +58,140 @@ internal static class AnswerProofInspector
             }
         }
         return proofs is null ? default : new(proofs);
+    }
+
+    /// <summary>
+    /// Whether the answer of a method can prove a fact. The declaration must return exactly <c>bool</c>, so a type
+    /// parameter that stands for <c>bool</c> in one call does not count.
+    /// </summary>
+    public static bool IsAnswer(IMethodSymbol method)
+        => method.MethodKind is MethodKind.Ordinary or MethodKind.ReducedExtension
+        && !method.ReturnsByRef
+        && !method.ReturnsByRefReadonly
+        && method.OriginalDefinition.ReturnType.SpecialType == SpecialType.System_Boolean;
+
+    /// <summary>
+    /// Whether the answer of a method proves a fact about one of its inputs.
+    /// </summary>
+    public static bool HasProof(IMethodSymbol method, KnownTypeSymbols symbols)
+        => IsAnswer(method)
+        && (
+            method.ContainingType?.ExtensionParameter is { } receiver && ReadProofs(receiver, symbols).Any()
+            || (method.ReducedFrom ?? method).Parameters.Any(input => ReadProofs(input, symbols).Any()));
+
+    /// <summary>
+    /// Reads what the answer <c>true</c> of a bound call proves, and the authored value that each fact is about.
+    /// </summary>
+    public static IEnumerable<(SyntaxNode Value, string Fact)> ReadCall(
+        IInvocationOperation call,
+        KnownTypeSymbols symbols,
+        Compilation compilation)
+    {
+        if (!IsAnswer(call.TargetMethod))
+        {
+            return [];
+        }
+
+        // The call passes no value for an omitted input.
+        var inputs =
+            call
+                .Arguments.Where(static argument => argument.ArgumentKind == ArgumentKind.Explicit)
+                .Select(static argument => (Input: argument.Parameter, argument.Syntax, argument.Value));
+        if (call is { Instance: { } instance, TargetMethod.ContainingType.ExtensionParameter: { } receiver })
+        {
+            inputs = inputs.Prepend((receiver, instance.Syntax, instance));
+        }
+        return
+            from item in inputs
+            where item.Input is not null && KeepsIdentity(item.Value)
+            from attribute in ReadProofs(item.Input, symbols)
+            let fact = ReadFact(attribute, item.Input, symbols, compilation)
+            where fact is not null
+            select (item.Syntax, fact);
+
+        // A conversion that creates another object, such as boxing or a declared one, loses the value.
+        static bool KeepsIdentity(IOperation value)
+        {
+            while (value is IConversionOperation conversion)
+            {
+                if (!ValueExpressionInspector.PreservesIdentity(conversion))
+                {
+                    return false;
+                }
+                value = conversion.Operand;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Whether C# can select another method once the plan knows the types of its values and the steps are generated.
+    /// </summary>
+    public static bool IsUncertainCall(
+        SemanticModel model,
+        InvocationExpressionSyntax call,
+        CancellationToken cancellationToken)
+    {
+        // C# can also select an overload that takes a step, once an argument has its interface, or one that takes a
+        // type of another generator.
+        var overloads = UnboundValues.FindOverloads(model, call.Expression, call.ArgumentList, cancellationToken);
+        return UnboundValues.IsUncertain(model, call, cancellationToken)
+            || overloads
+                .SelectMany(static method => method.Parameters)
+                .Any(static input => OpenConditions.IsErrorType(input.Type))
+            || call.ArgumentList.Arguments.Any(argument =>
+                IsOpen(argument.Expression)
+                || overloads.Length > 1 && UnboundValues.IsUncertain(model, argument, cancellationToken)
+            )
+            || call.Expression is MemberAccessExpressionSyntax { Expression: var receiver }
+                && model.GetSymbolInfo(receiver, cancellationToken).Symbol is not INamespaceOrTypeSymbol
+                && IsOpen(receiver);
+
+        // A literal such as 'null' and a lambda have no type of their own, only that of the input.
+        bool IsOpen(ExpressionSyntax value)
+        {
+            var info = model.GetTypeInfo(value, cancellationToken);
+            return ValueExpressionInspector.IsUnbound(info.Type ?? info.ConvertedType)
+                || UnboundValues.IsUncertain(model, value, cancellationToken);
+        }
+    }
+
+    // On a method, only the answer 'true' proves a fact, and there is no 'When'. A method can replace the value that it
+    // takes by reference, and C# can put the values for 'params' into a new array.
+    private static IEnumerable<AttributeData> ReadProofs(IParameterSymbol input, KnownTypeSymbols symbols)
+        => input.RefKind is RefKind.Ref or RefKind.Out || input.IsParams
+            ? []
+            : input
+                .GetAttributes()
+                .Where(attribute =>
+                    (attribute.AttributeClass.IsDefinition(symbols.ProvesAttribute)
+                        || attribute.AttributeClass.IsDefinition(symbols.ProvesNameAttribute))
+                    && !DependsOnAnswer(attribute)
+                );
+
+    private static string? ReadFact(
+        AttributeData attribute,
+        IParameterSymbol input,
+        KnownTypeSymbols symbols,
+        Compilation compilation)
+    {
+        if (attribute.AttributeClass.IsDefinition(symbols.ProvesAttribute))
+        {
+            var type = attribute.AttributeClass!.TypeArguments[0];
+            return ImportedStepContracts.For(compilation).CanNameType(type)
+                ? GeneratedTypeNames.For(compilation).Format(type)
+                : null;
+        }
+        if (OpenConditions.ReadName(attribute) is not { } name)
+        {
+            return null;
+        }
+
+        // The receiver of an extension block belongs to the block and not to a method.
+        var (facts, _) = input.ContainingSymbol is INamedTypeSymbol block
+            ? OpenConditions.Read([name], block.TypeParameters, block.TypeArguments, compilation, skipErrorTypes: true)
+            : OpenConditions.Read(input.ContainingSymbol, [name], compilation, skipErrorTypes: true);
+        return facts.Count == 0 ? null : facts[0];
     }
 
     private static TypedConstant? FindWhen(AttributeData attribute)

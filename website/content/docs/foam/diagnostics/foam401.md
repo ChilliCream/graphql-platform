@@ -310,6 +310,8 @@ Foam follows `allowed`, `!allowed` and conditions that combine them with `&&`, `
 
 A comparison such as `allowed == true`, a pattern such as `allowed is true`, a `switch` and the operators `&` and `|` do not count. If the type of an operand is not known to be `bool`, test the answer in a conditional of its own.
 
+The same rules apply to a [method with `Proves` on an input](../conditions/index.md#check-with-a-method). Test the call itself, as in `project.IsWritable() ? ... : ...`, or name its answer with `let`. The call proves nothing if the method that C# calls does not have the attribute, if you pass another value than the one `Rename` receives, or if C# could still pick another overload. In the last case, [state the type](#foam-cannot-be-sure-of-the-type) of the argument.
+
 The answer also has to be the one that the check gave. A `bool` that `Map` computes, that `OrElse` returns in place of an error, or that another operation returns does not count. A wrapper that returns the value of its child, such as a transaction around the check, keeps the answer, so you can test its `bool`.
 
 # The check receives a boxed struct

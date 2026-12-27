@@ -463,8 +463,10 @@ internal static partial class UnboundValues
             ? invoke.ReturnType
             : FindParameter(method, argument)?.Type;
 
-    // The overloads that take arguments of this number and shape.
-    private static IMethodSymbol[] FindOverloads(
+    /// <summary>
+    /// Finds the overloads that take arguments of this number and shape.
+    /// </summary>
+    public static IMethodSymbol[] FindOverloads(
         SemanticModel model,
         ExpressionSyntax callee,
         ArgumentListSyntax list,

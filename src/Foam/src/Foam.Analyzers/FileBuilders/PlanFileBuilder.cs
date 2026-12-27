@@ -1,6 +1,7 @@
 using System.Globalization;
 using Foam.Analyzers.Generators;
 using Foam.Analyzers.Inspectors;
+using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.FileBuilders;
 
@@ -68,6 +69,10 @@ internal sealed class PlanFileBuilder(PlanFileInfo model) : FileBuilderBase
             {
                 Writer.Line(member);
             }
+        }
+        if (model.Record.CountedAnswers.Count != 0)
+        {
+            Writer.Line(CountedAnswerInfo.Write(model.Record.CountedAnswers));
         }
         WritePlanHolder();
         var planType = $"global::Foam.PlanNode<{model.Owner}, {model.Record.Contract.Value}>";

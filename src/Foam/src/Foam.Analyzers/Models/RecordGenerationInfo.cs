@@ -10,4 +10,6 @@ internal record RecordGenerationInfo(RecordInfo Shape, StepContract Contract, Pl
     public EquatableArray<DiagnosticInfo> BindingErrors { get; init; }
 
     public PlanNodeSourceInfo? Authored { get; init; }
+
+    public EquatableArray<CountedAnswerInfo> CountedAnswers { get; init; }
 }

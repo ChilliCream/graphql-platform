@@ -223,6 +223,40 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
+If the check is a [method with `Proves` on its input](./index.md#check-with-a-method), you can call it directly in the test, and with `&&` C# calls it only when the name would change:
+
+```csharp
+public static class ProjectRules
+{
+    public static bool IsWritable([Proves<Writable>] this Project project)
+        => project.Writable;
+}
+```
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from result in (IStep<Project>)(project.Name != Name && project.IsWritable()
+    ? Rename(project, Name)
+    : Ok(project))
+select result
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Then(IStep<Project> (project) => project.Name != Name && project.IsWritable()
+        ? Rename(project, Name)
+        : Ok(project))
+```
+
+</Fluent>
+</SyntaxTabs>
+
 # Check each item in a loop
 
 When each item needs its own check, put the check inside the loop. In this example, `ForEach` goes through the list of project IDs in `Ids`. For each ID, it loads the project, checks whether it can be written to and renames it.

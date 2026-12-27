@@ -44,6 +44,10 @@ internal sealed partial class PlanAnalysis
     {
         var declared = node.Syntax is { Locals: { Count: 1 } locals } ? site.State.Lookup(locals[0].Reference) : null;
         var projected = declared ?? ReadProjectedValue(node, site.State);
+        if (node.AnswerCall is { } call && ReadAnswer(call, site.State) is { } proofs)
+        {
+            projected = projected.WithAnswerProofs(proofs);
+        }
         site.State.Bind(node, projected);
         return FlowResult.Leaf(node.Kind, node.Binding, projected);
     }

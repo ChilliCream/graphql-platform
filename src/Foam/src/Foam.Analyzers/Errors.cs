@@ -181,13 +181,13 @@ internal static class Errors
         "The call does not decide the type argument that a condition of the step names.");
 
     /// <summary>
-    /// A proof depends on the answer of a step that does not return a bool.
+    /// A proof depends on an answer, but the method or the step gives no bool that Foam can follow.
     /// </summary>
     public static readonly DiagnosticDescriptor ProofWithoutAnswer = Error(
         "FOAM408",
-        "When without a bool answer",
+        "Proof without a bool answer",
         "{0}",
-        "A proof depends on the answer of a step that does not return a bool.");
+        "A proof depends on an answer, but the method or the step gives no bool that Foam can follow.");
 
     /// <summary>
     /// A step returns a bool, but its success alone is the proof.
