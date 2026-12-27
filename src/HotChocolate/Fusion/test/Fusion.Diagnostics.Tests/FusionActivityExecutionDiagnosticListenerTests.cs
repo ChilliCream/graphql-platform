@@ -15,6 +15,9 @@ using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.ObjectPool;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
+using Newtonsoft.Json.Linq;
 using static CookieCrumble.TestEnvironment;
 using static HotChocolate.Fusion.Diagnostics.ActivityTestHelper;
 
@@ -268,7 +271,7 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
             await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
 
             // assert
-            activities.MatchSnapshot(Postfix([NET11_0]));
+            MatchSnapshotWithoutStackFrames(activities);
         }
     }
 
@@ -1347,5 +1350,25 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
             new PolicyResolver(new BuiltInPolicyProvider(), []));
 
         return planner.CreatePlan("123456789101112", "123456789101112", "123456789101112", operation);
+    }
+
+    private static void MatchSnapshotWithoutStackFrames(Capture activities)
+    {
+        // The frames of an exception stack trace depend on the build configuration, on runtime
+        // async (net11.0 only) and on code coverage instrumentation. The snapshot keeps the
+        // first line of each stack trace, which is the exception type and message.
+        var serializer = Newtonsoft.Json.JsonSerializer.Create(
+            new JsonSerializerSettings { Converters = { new StringEnumConverter() } });
+        var capture = JObject.FromObject(activities, serializer);
+
+        foreach (var tag in capture
+            .SelectTokens("$..Tags[?(@.Key == 'exception.stacktrace')]")
+            .ToList())
+        {
+            var stackTrace = (string)tag["Value"]!;
+            tag["Value"] = stackTrace.Split(Environment.NewLine)[0];
+        }
+
+        capture.ToString(Formatting.Indented).MatchSnapshot();
     }
 }

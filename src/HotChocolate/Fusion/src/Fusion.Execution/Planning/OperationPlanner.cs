@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 45, 0);
+    public static Version Version { get; } = new(2, 46, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -4103,6 +4103,12 @@ public sealed partial class OperationPlanner
                 // the required data is not natively resolvable in the requiring field's schema
                 // (composition forbids declaring the required leaves there), so a step of that
                 // schema could only carry the path, adding a dead selection and a spurious dependency.
+                continue;
+            }
+
+            if (!step.Target.IsParentOfOrSame(target.Path))
+            {
+                // a step provides required values only for the objects it fetches.
                 continue;
             }
 

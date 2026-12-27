@@ -81,42 +81,41 @@ internal sealed class DeleteClientCommand : Command
             }
         }
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Deleting client '{clientId.EscapeMarkup()}'",
-            "Failed to delete the client."))
+            "Failed to delete the client.");
+
+        var deletedClient = await client.DeleteClientAsync(clientId, cancellationToken);
+
+        if (deletedClient.Errors?.Count > 0)
         {
-            var deletedClient = await client.DeleteClientAsync(clientId, cancellationToken);
+            await activity.FailAllAsync();
 
-            if (deletedClient.Errors?.Count > 0)
+            foreach (var error in deletedClient.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in deletedClient.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IDeleteClientByIdCommandMutation_DeleteClientById_Errors_ClientNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IDeleteClientByIdCommandMutation_DeleteClientById_Errors_UnauthorizedOperation err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IDeleteClientByIdCommandMutation_DeleteClientById_Errors_ClientNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IDeleteClientByIdCommandMutation_DeleteClientById_Errors_UnauthorizedOperation err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                    return ExitCodes.Error;
-                }
+                console.Error.WriteErrorLine(errorMessage);
+                return ExitCodes.Error;
             }
-
-            if (deletedClient.Client is not IClientDetailPrompt_Client clientModel)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Deleted client '{clientId.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(ClientDetailPrompt.From(clientModel).ToObject()));
-
-            return ExitCodes.Success;
         }
+
+        if (deletedClient.Client is not IClientDetailPrompt_Client clientModel)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Deleted client '{clientId.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(ClientDetailPrompt.From(clientModel).ToObject()));
+
+        return ExitCodes.Success;
     }
 }

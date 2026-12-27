@@ -816,7 +816,7 @@ public sealed class ProjectableDataLoaderTests(PostgreSqlResource resource)
             .AddGraphQLServer()
             .ModifyCostOptions(o => o.DefaultListSize = 1)
             .AddQueryType<BrandsQuery>()
-            .AddTypeExtension(typeof(BrandListExtensions))
+            .AddTypeExtension<BrandListExtensions>()
             .ExecuteRequestAsync(
                 """
                 {

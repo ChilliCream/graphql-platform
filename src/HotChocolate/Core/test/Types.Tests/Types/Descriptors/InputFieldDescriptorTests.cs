@@ -95,7 +95,9 @@ public sealed class InputFieldDescriptorTests
             typeof(ObjectField).GetProperty("Arguments")!);
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         descriptor.Type(typeof(StringType));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var description = descriptor.CreateConfiguration();
