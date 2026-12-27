@@ -13,15 +13,15 @@ response:
       "data": {
         "orders": [
           {
-            "id": "o2",
-            "combo": null
-          },
-          {
             "id": "o3",
             "combo": 3300330
           },
           {
             "id": "o1",
+            "combo": null
+          },
+          {
+            "id": "o2",
             "combo": null
           }
         ]
@@ -31,7 +31,7 @@ response:
           "message": "A value that this field requires is not available.",
           "path": [
             "orders",
-            2,
+            1,
             "combo"
           ]
         },
@@ -39,7 +39,7 @@ response:
           "message": "The holder price could not be loaded.",
           "path": [
             "orders",
-            2,
+            1,
             "holderPrice"
           ]
         }
@@ -227,15 +227,6 @@ sourceSchemas:
                 "data": {
                   "orders": [
                     {
-                      "id": "o2",
-                      "holder": {
-                        "__typename": "Company"
-                      },
-                      "customer": {
-                        "id": "c2"
-                      }
-                    },
-                    {
                       "id": "o3",
                       "holder": {
                         "__typename": "Customer",
@@ -253,6 +244,15 @@ sourceSchemas:
                       },
                       "customer": {
                         "id": "c1"
+                      }
+                    },
+                    {
+                      "id": "o2",
+                      "holder": {
+                        "__typename": "Company"
+                      },
+                      "customer": {
+                        "id": "c2"
                       }
                     }
                   ]

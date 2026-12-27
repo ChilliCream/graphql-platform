@@ -13,16 +13,16 @@ response:
       "data": {
         "orders": [
           {
-            "id": "o2",
-            "badgeNote": "note badge2"
-          },
-          {
             "id": "o3",
             "badgeNote": null
           },
           {
             "id": "o1",
             "badgeNote": null
+          },
+          {
+            "id": "o2",
+            "badgeNote": "note badge2"
           }
         ]
       },
@@ -31,7 +31,7 @@ response:
           "message": "A value that this field requires is not available.",
           "path": [
             "orders",
-            2,
+            1,
             "badgeNote"
           ]
         }
@@ -72,12 +72,12 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_3_id": "c2",
-                "__fusion_4_bossId": "c2"
-              },
-              {
                 "__fusion_3_id": "c1",
                 "__fusion_4_bossId": "c1"
+              },
+              {
+                "__fusion_3_id": "c2",
+                "__fusion_4_bossId": "c2"
               }
             ]
         response:
@@ -86,15 +86,15 @@ sourceSchemas:
             - |
               {
                 "data": {
-                  "customerById": {
-                    "badge": "badge2"
-                  }
+                  "customerById": null
                 }
               }
             - |
               {
                 "data": {
-                  "customerById": null
+                  "customerById": {
+                    "badge": "badge2"
+                  }
                 }
               }
   - name: b
@@ -152,16 +152,6 @@ sourceSchemas:
                 "data": {
                   "orders": [
                     {
-                      "id": "o2",
-                      "customer": {
-                        "id": "c2",
-                        "boss": {
-                          "__typename": "Customer",
-                          "id": "c2"
-                        }
-                      }
-                    },
-                    {
                       "id": "o3",
                       "customer": {
                         "id": "c3",
@@ -177,6 +167,16 @@ sourceSchemas:
                         "boss": {
                           "__typename": "Customer",
                           "id": "c1"
+                        }
+                      }
+                    },
+                    {
+                      "id": "o2",
+                      "customer": {
+                        "id": "c2",
+                        "boss": {
+                          "__typename": "Customer",
+                          "id": "c2"
                         }
                       }
                     }

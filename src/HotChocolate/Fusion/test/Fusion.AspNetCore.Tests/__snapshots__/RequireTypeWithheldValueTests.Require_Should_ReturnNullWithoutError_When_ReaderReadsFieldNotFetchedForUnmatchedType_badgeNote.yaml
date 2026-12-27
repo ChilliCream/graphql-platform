@@ -13,16 +13,16 @@ response:
       "data": {
         "orders": [
           {
-            "id": "o2",
-            "badgeNote": "note badge2"
-          },
-          {
             "id": "o3",
             "badgeNote": null
           },
           {
             "id": "o1",
             "badgeNote": "note badge1"
+          },
+          {
+            "id": "o2",
+            "badgeNote": "note badge2"
           }
         ]
       }
@@ -62,12 +62,12 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_3_id": "c2",
-                "__fusion_4_bossId": "c2"
-              },
-              {
                 "__fusion_3_id": "c1",
                 "__fusion_4_bossId": "c1"
+              },
+              {
+                "__fusion_3_id": "c2",
+                "__fusion_4_bossId": "c2"
               }
             ]
         response:
@@ -77,7 +77,7 @@ sourceSchemas:
               {
                 "data": {
                   "customerById": {
-                    "badge": "badge2"
+                    "badge": "badge1"
                   }
                 }
               }
@@ -85,7 +85,7 @@ sourceSchemas:
               {
                 "data": {
                   "customerById": {
-                    "badge": "badge1"
+                    "badge": "badge2"
                   }
                 }
               }
@@ -144,16 +144,6 @@ sourceSchemas:
                 "data": {
                   "orders": [
                     {
-                      "id": "o2",
-                      "customer": {
-                        "id": "c2",
-                        "boss": {
-                          "__typename": "Customer",
-                          "id": "c2"
-                        }
-                      }
-                    },
-                    {
                       "id": "o3",
                       "customer": {
                         "id": "c3",
@@ -169,6 +159,16 @@ sourceSchemas:
                         "boss": {
                           "__typename": "Customer",
                           "id": "c1"
+                        }
+                      }
+                    },
+                    {
+                      "id": "o2",
+                      "customer": {
+                        "id": "c2",
+                        "boss": {
+                          "__typename": "Customer",
+                          "id": "c2"
                         }
                       }
                     }
@@ -206,12 +206,12 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_1_id": "o2",
-                "__fusion_2_badge": "badge2"
-              },
-              {
                 "__fusion_1_id": "o1",
                 "__fusion_2_badge": "badge1"
+              },
+              {
+                "__fusion_1_id": "o2",
+                "__fusion_2_badge": "badge2"
               }
             ]
         response:
@@ -221,7 +221,7 @@ sourceSchemas:
               {
                 "data": {
                   "orderById": {
-                    "badgeNote": "note badge2"
+                    "badgeNote": "note badge1"
                   }
                 }
               }
@@ -229,7 +229,7 @@ sourceSchemas:
               {
                 "data": {
                   "orderById": {
-                    "badgeNote": "note badge1"
+                    "badgeNote": "note badge2"
                   }
                 }
               }

@@ -13,16 +13,16 @@ response:
       "data": {
         "orders": [
           {
-            "id": "o2",
-            "combo": null
-          },
-          {
             "id": "o3",
             "combo": 3300330
           },
           {
             "id": "o1",
             "combo": 1100110
+          },
+          {
+            "id": "o2",
+            "combo": null
           }
         ]
       }
@@ -200,15 +200,6 @@ sourceSchemas:
                 "data": {
                   "orders": [
                     {
-                      "id": "o2",
-                      "holder": {
-                        "__typename": "Company"
-                      },
-                      "customer": {
-                        "id": "c2"
-                      }
-                    },
-                    {
                       "id": "o3",
                       "holder": {
                         "__typename": "Customer",
@@ -226,6 +217,15 @@ sourceSchemas:
                       },
                       "customer": {
                         "id": "c1"
+                      }
+                    },
+                    {
+                      "id": "o2",
+                      "holder": {
+                        "__typename": "Company"
+                      },
+                      "customer": {
+                        "id": "c2"
                       }
                     }
                   ]

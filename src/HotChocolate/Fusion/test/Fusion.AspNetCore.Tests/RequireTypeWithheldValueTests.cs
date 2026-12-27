@@ -44,6 +44,7 @@ public sealed class RequireTypeWithheldValueTests : FusionTestBase
     public async Task Require_Should_ReturnNullWithoutError_When_LookupKeyIsSelectedNextToItsReader()
     {
         // arrange
+        // The order stays the same, because this operation fetches the orders twice.
         using var gateway = await CreateGatewayAsync(Fault.None, changingOrder: false);
         using var client = GraphQLHttpClient.Create(gateway.CreateClient());
         var request = new OperationRequest(
@@ -75,7 +76,7 @@ public sealed class RequireTypeWithheldValueTests : FusionTestBase
         string reader)
     {
         // arrange
-        using var gateway = await CreateGatewayAsync(Fault.None, changingOrder: false);
+        using var gateway = await CreateGatewayAsync(Fault.None, changingOrder: true);
         using var client = GraphQLHttpClient.Create(gateway.CreateClient());
         var request = new OperationRequest("{ orders { id " + reader + " } }");
 
@@ -96,7 +97,7 @@ public sealed class RequireTypeWithheldValueTests : FusionTestBase
         Fault fault)
     {
         // arrange
-        using var gateway = await CreateGatewayAsync(fault, changingOrder: false);
+        using var gateway = await CreateGatewayAsync(fault, changingOrder: true);
         using var client = GraphQLHttpClient.Create(gateway.CreateClient());
         var request = new OperationRequest("{ orders { id " + reader + " } }");
 

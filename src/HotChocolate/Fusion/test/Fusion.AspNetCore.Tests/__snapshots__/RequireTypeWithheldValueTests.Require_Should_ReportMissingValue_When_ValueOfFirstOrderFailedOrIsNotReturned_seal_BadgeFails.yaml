@@ -13,16 +13,16 @@ response:
       "data": {
         "orders": [
           {
-            "id": "o2",
-            "seal": "seal badge2"
-          },
-          {
             "id": "o3",
             "seal": null
           },
           {
             "id": "o1",
             "seal": null
+          },
+          {
+            "id": "o2",
+            "seal": "seal badge2"
           }
         ]
       },
@@ -31,7 +31,7 @@ response:
           "message": "The badge could not be loaded.",
           "path": [
             "orders",
-            2,
+            1,
             "customer",
             "badge"
           ]
@@ -40,7 +40,7 @@ response:
           "message": "A value that this field requires is not available.",
           "path": [
             "orders",
-            2,
+            1,
             "seal"
           ]
         }
@@ -81,25 +81,17 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_2_id": "c2",
-                "__fusion_3_bossId": "c2"
-              },
-              {
                 "__fusion_2_id": "c1",
                 "__fusion_3_bossId": "c1"
+              },
+              {
+                "__fusion_2_id": "c2",
+                "__fusion_3_bossId": "c2"
               }
             ]
         response:
           contentType: application/jsonl; charset=utf-8
           results:
-            - |
-              {
-                "data": {
-                  "customerById": {
-                    "badge": "badge2"
-                  }
-                }
-              }
             - |
               {
                 "errors": [
@@ -114,6 +106,14 @@ sourceSchemas:
                 "data": {
                   "customerById": {
                     "badge": null
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "badge": "badge2"
                   }
                 }
               }
@@ -172,16 +172,6 @@ sourceSchemas:
                 "data": {
                   "orders": [
                     {
-                      "id": "o2",
-                      "customer": {
-                        "id": "c2",
-                        "boss": {
-                          "__typename": "Customer",
-                          "id": "c2"
-                        }
-                      }
-                    },
-                    {
                       "id": "o3",
                       "customer": {
                         "id": "c3",
@@ -197,6 +187,16 @@ sourceSchemas:
                         "boss": {
                           "__typename": "Customer",
                           "id": "c1"
+                        }
+                      }
+                    },
+                    {
+                      "id": "o2",
+                      "customer": {
+                        "id": "c2",
+                        "boss": {
+                          "__typename": "Customer",
+                          "id": "c2"
                         }
                       }
                     }

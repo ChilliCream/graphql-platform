@@ -13,16 +13,16 @@ response:
       "data": {
         "orders": [
           {
-            "id": "o2",
-            "sealNote": "seal note seal badge2"
-          },
-          {
             "id": "o3",
             "sealNote": null
           },
           {
             "id": "o1",
             "sealNote": "seal note seal badge1"
+          },
+          {
+            "id": "o2",
+            "sealNote": "seal note seal badge2"
           }
         ]
       }
@@ -62,12 +62,12 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_5_id": "c2",
-                "__fusion_6_bossId": "c2"
-              },
-              {
                 "__fusion_5_id": "c1",
                 "__fusion_6_bossId": "c1"
+              },
+              {
+                "__fusion_5_id": "c2",
+                "__fusion_6_bossId": "c2"
               }
             ]
         response:
@@ -77,7 +77,7 @@ sourceSchemas:
               {
                 "data": {
                   "customerById": {
-                    "badge": "badge2"
+                    "badge": "badge1"
                   }
                 }
               }
@@ -85,7 +85,7 @@ sourceSchemas:
               {
                 "data": {
                   "customerById": {
-                    "badge": "badge1"
+                    "badge": "badge2"
                   }
                 }
               }
@@ -144,16 +144,6 @@ sourceSchemas:
                 "data": {
                   "orders": [
                     {
-                      "id": "o2",
-                      "customer": {
-                        "id": "c2",
-                        "boss": {
-                          "__typename": "Customer",
-                          "id": "c2"
-                        }
-                      }
-                    },
-                    {
                       "id": "o3",
                       "customer": {
                         "id": "c3",
@@ -169,6 +159,16 @@ sourceSchemas:
                         "boss": {
                           "__typename": "Customer",
                           "id": "c1"
+                        }
+                      }
+                    },
+                    {
+                      "id": "o2",
+                      "customer": {
+                        "id": "c2",
+                        "boss": {
+                          "__typename": "Customer",
+                          "id": "c2"
                         }
                       }
                     }
@@ -206,12 +206,12 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_2_seal": "seal badge2",
-                "__fusion_3_id": "o2"
-              },
-              {
                 "__fusion_2_seal": "seal badge1",
                 "__fusion_3_id": "o1"
+              },
+              {
+                "__fusion_2_seal": "seal badge2",
+                "__fusion_3_id": "o2"
               }
             ]
         response:
@@ -221,7 +221,7 @@ sourceSchemas:
               {
                 "data": {
                   "orderById": {
-                    "sealNote": "seal note seal badge2"
+                    "sealNote": "seal note seal badge1"
                   }
                 }
               }
@@ -229,7 +229,7 @@ sourceSchemas:
               {
                 "data": {
                   "orderById": {
-                    "sealNote": "seal note seal badge1"
+                    "sealNote": "seal note seal badge2"
                   }
                 }
               }
@@ -266,10 +266,10 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_4_badge": "badge2"
+                "__fusion_4_badge": "badge1"
               },
               {
-                "__fusion_4_badge": "badge1"
+                "__fusion_4_badge": "badge2"
               }
             ]
         response:
@@ -279,7 +279,7 @@ sourceSchemas:
               {
                 "data": {
                   "orderByBadge": {
-                    "seal": "seal badge2"
+                    "seal": "seal badge1"
                   }
                 }
               }
@@ -287,7 +287,7 @@ sourceSchemas:
               {
                 "data": {
                   "orderByBadge": {
-                    "seal": "seal badge1"
+                    "seal": "seal badge2"
                   }
                 }
               }
