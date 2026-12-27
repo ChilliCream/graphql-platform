@@ -286,12 +286,14 @@ public sealed class FusionSourceSchemaArchiveTests : IDisposable
 
         // act & assert - Open in read mode and try to commit
         stream.Position = 0;
-        using (var readArchive = FusionSourceSchemaArchive.Open(stream, FusionSourceSchemaArchiveMode.Read, leaveOpen: true))
-        {
-            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => readArchive.CommitAsync(TestContext.Current.CancellationToken));
-            Assert.Equal("Cannot commit changes to a read-only archive.", exception.Message);
-        }
+        using var readArchive = FusionSourceSchemaArchive.Open(
+            stream,
+            FusionSourceSchemaArchiveMode.Read,
+            leaveOpen: true);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => readArchive.CommitAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Cannot commit changes to a read-only archive.", exception.Message);
     }
 
     [Fact]
@@ -314,21 +316,19 @@ public sealed class FusionSourceSchemaArchiveTests : IDisposable
 
         // assert - Reopen and verify persistence
         stream.Position = 0;
-        using (var readArchive = FusionSourceSchemaArchive.Open(stream, leaveOpen: true))
-        {
-            var retrievedMetadata = await readArchive.GetArchiveMetadataAsync(TestContext.Current.CancellationToken);
-            Assert.NotNull(retrievedMetadata);
-            Assert.Equal(metadata.FormatVersion, retrievedMetadata.FormatVersion);
+        using var readArchive = FusionSourceSchemaArchive.Open(stream, leaveOpen: true);
+        var retrievedMetadata = await readArchive.GetArchiveMetadataAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(retrievedMetadata);
+        Assert.Equal(metadata.FormatVersion, retrievedMetadata.FormatVersion);
 
-            var retrievedSchema = await readArchive.TryGetSchemaAsync(TestContext.Current.CancellationToken);
-            Assert.NotNull(retrievedSchema);
-            Assert.Equal(schema, retrievedSchema.Value.ToArray());
+        var retrievedSchema = await readArchive.TryGetSchemaAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(retrievedSchema);
+        Assert.Equal(schema, retrievedSchema.Value.ToArray());
 
-            using var retrievedSettings = await readArchive.TryGetSettingsAsync(TestContext.Current.CancellationToken);
-            Assert.NotNull(retrievedSettings);
-            Assert.Equal("1.0", retrievedSettings.RootElement.GetProperty("version").GetString());
-            Assert.Equal("users", retrievedSettings.RootElement.GetProperty("name").GetString());
-        }
+        using var retrievedSettings = await readArchive.TryGetSettingsAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(retrievedSettings);
+        Assert.Equal("1.0", retrievedSettings.RootElement.GetProperty("version").GetString());
+        Assert.Equal("users", retrievedSettings.RootElement.GetProperty("name").GetString());
     }
 
     [Fact]
@@ -360,12 +360,10 @@ public sealed class FusionSourceSchemaArchiveTests : IDisposable
 
         // assert - Verify updated schema
         stream.Position = 0;
-        using (var readArchive = FusionSourceSchemaArchive.Open(stream, leaveOpen: true))
-        {
-            var retrievedSchema = await readArchive.TryGetSchemaAsync(TestContext.Current.CancellationToken);
-            Assert.NotNull(retrievedSchema);
-            Assert.Equal(schema2, retrievedSchema.Value.ToArray());
-        }
+        using var readArchive = FusionSourceSchemaArchive.Open(stream, leaveOpen: true);
+        var retrievedSchema = await readArchive.TryGetSchemaAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(retrievedSchema);
+        Assert.Equal(schema2, retrievedSchema.Value.ToArray());
     }
 
     private Stream CreateStream()

@@ -167,11 +167,13 @@ public sealed class ExtensionTests
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var builder = SchemaBuilder.New()
             .AddSorting()
             .AddQueryType<Query>(
                 c =>
                     c.Field(x => x.GetFoos()).UseSorting(typeof(Bar)));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         var schema = builder.Create();
 
@@ -184,11 +186,13 @@ public sealed class ExtensionTests
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var builder = SchemaBuilder.New()
             .AddSorting()
             .AddQueryType<Query>(
                 c =>
                     c.Field(x => x.GetFoos()).UseSorting(typeof(BarSortType)));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         var schema = builder.Create();
 

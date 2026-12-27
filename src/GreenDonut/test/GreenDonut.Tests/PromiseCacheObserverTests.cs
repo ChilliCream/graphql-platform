@@ -130,7 +130,8 @@ public sealed class PromiseCacheObserverTests
 
         // assert
         Assert.Equal([1, 2, 3], result.Select(o => o!.Id));
-        Assert.Collection(store.NameBatches, keys => Assert.Equal(["org-2", "org-3"], keys));
+        var keys = Assert.Single(store.NameBatches);
+        Assert.Equal(["org-2", "org-3"], keys);
     }
 
     [Fact]
@@ -165,7 +166,8 @@ public sealed class PromiseCacheObserverTests
 
         // assert
         Assert.Equal([5, 2, 3], result);
-        Assert.Collection(fetched, keys => Assert.Equal(["ab", "abc"], keys));
+        var keys = Assert.Single(fetched);
+        Assert.Equal(["ab", "abc"], keys);
     }
 
     [Fact]
@@ -266,7 +268,8 @@ public sealed class PromiseCacheObserverTests
 
         // assert
         Assert.Equal([5, 2, 3], result);
-        Assert.Collection(fetched, keys => Assert.Equal(["ab", "abc"], keys));
+        var keys = Assert.Single(fetched);
+        Assert.Equal(["ab", "abc"], keys);
     }
 
     [Fact]

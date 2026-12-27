@@ -60,50 +60,49 @@ internal sealed class UploadSchemaCommand : Command
             throw new ExitException(Messages.SchemaFileDoesNotExist(schemaFilePath));
         }
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Uploading new schema version '{tag.EscapeMarkup()}' of API '{apiId.EscapeMarkup()}'",
-            "Failed to upload a new schema version."))
+            "Failed to upload a new schema version.");
+
+        await using var stream = fileSystem.OpenReadStream(schemaFilePath);
+
+        var data = await client.UploadSchemaAsync(
+            apiId,
+            tag,
+            stream,
+            source,
+            cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            await using var stream = fileSystem.OpenReadStream(schemaFilePath);
+            await activity.FailAllAsync();
 
-            var data = await client.UploadSchemaAsync(
-                apiId,
-                tag,
-                stream,
-                source,
-                cancellationToken);
-
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IUnauthorizedOperation err => err.Message,
-                        IInvalidSourceMetadataInputError err => err.Message,
-                        IDuplicatedTagError err => err.Message,
-                        IConcurrentOperationError err => err.Message,
-                        IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IUnauthorizedOperation err => err.Message,
+                    IInvalidSourceMetadataInputError err => err.Message,
+                    IDuplicatedTagError err => err.Message,
+                    IConcurrentOperationError err => err.Message,
+                    IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                return ExitCodes.Error;
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            if (data.SchemaVersion is null)
-            {
-                throw new ExitException("Could not upload schema.");
-            }
-
-            activity.Success($"Uploaded new schema version '{tag.EscapeMarkup()}'.");
-
-            return ExitCodes.Success;
+            return ExitCodes.Error;
         }
+
+        if (data.SchemaVersion is null)
+        {
+            throw new ExitException("Could not upload schema.");
+        }
+
+        activity.Success($"Uploaded new schema version '{tag.EscapeMarkup()}'.");
+
+        return ExitCodes.Success;
     }
 }
