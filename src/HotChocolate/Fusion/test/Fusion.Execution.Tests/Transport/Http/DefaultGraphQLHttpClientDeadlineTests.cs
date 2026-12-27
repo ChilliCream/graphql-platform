@@ -52,27 +52,22 @@ public sealed class DefaultGraphQLHttpClientDeadlineTests
     public async Task SendAsync_Should_IgnoreHttpClientTimeout_When_RequestHasDeadline()
     {
         // arrange
-        // the handler answers after the HTTP client timeout has elapsed
-        var handler = new RecordingHandler(TimeSpan.FromMilliseconds(300));
+        // the request with a deadline is answered only after the request without one has timed out,
+        // so its answer always comes later than the HTTP client timeout
+        var handler = new ReleasingHandler();
         var httpClient = new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromMilliseconds(50) };
         using var client = new DefaultGraphQLHttpClient(httpClient, handler);
-        var results = new List<string>();
+        using var guard = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        guard.CancelAfter(TimeSpan.FromSeconds(10));
 
         // act
-        foreach (var hasDeadline in new[] { true, false })
-        {
-            try
-            {
-                using var response = await client.SendAsync(
-                    CreateRequest(hasDeadline),
-                    TestContext.Current.CancellationToken);
-                results.Add($"deadline={hasDeadline}: {response.StatusCode}");
-            }
-            catch (OperationCanceledException ex)
-            {
-                results.Add($"deadline={hasDeadline}: {ex.GetType().Name} ({ex.InnerException?.GetType().Name})");
-            }
-        }
+        var withDeadline = client.SendAsync(CreateRequest(hasDeadline: true), guard.Token);
+        await handler.WaitForFirstRequestAsync().WaitAsync(guard.Token);
+        var withoutDeadline = await DescribeAsync(
+            client.SendAsync(CreateRequest(hasDeadline: false), guard.Token),
+            hasDeadline: false);
+        handler.Release();
+        string[] results = [await DescribeAsync(withDeadline, hasDeadline: true), withoutDeadline];
 
         // assert
         results.MatchInlineSnapshots(
@@ -148,6 +143,54 @@ public sealed class DefaultGraphQLHttpClientDeadlineTests
             extensions: JsonSegment.Empty);
 
         return new GraphQLHttpRequest(operation, s_requestUri) { HasDeadline = hasDeadline };
+    }
+
+    private static async Task<string> DescribeAsync(Task<GraphQLHttpResponse> send, bool hasDeadline)
+    {
+        try
+        {
+            using var response = await send;
+            return $"deadline={hasDeadline}: {response.StatusCode}";
+        }
+        catch (OperationCanceledException ex)
+        {
+            return $"deadline={hasDeadline}: {ex.GetType().Name} ({ex.InnerException?.GetType().Name})";
+        }
+    }
+
+    // Answers the first request once it is released and never answers a later one.
+    private sealed class ReleasingHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource _firstRequestReceived =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _requestCount;
+
+        public Task WaitForFirstRequestAsync() => _firstRequestReceived.Task;
+
+        public void Release() => _released.TrySetResult();
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _requestCount) > 1)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            _firstRequestReceived.TrySetResult();
+            await _released.Task.WaitAsync(cancellationToken);
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"data":{"number":1}}""",
+                    Encoding.UTF8,
+                    "application/graphql-response+json")
+            };
+        }
     }
 
     private sealed class RecordingHandler(TimeSpan? delay = null) : HttpMessageHandler
