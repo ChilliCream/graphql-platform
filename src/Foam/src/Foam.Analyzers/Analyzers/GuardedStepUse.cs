@@ -20,6 +20,42 @@ internal static partial class GuardedStepUse
         start.RegisterOperationAction(context => CheckInvocation(context, symbols), OperationKind.Invocation);
     }
 
+    public static bool ReportResolverReturn(
+        SyntaxNodeAnalysisContext context,
+        IMethodSymbol resolver,
+        INamedTypeSymbol step,
+        TypeSyntax returned,
+        KnownTypeSymbols symbols)
+    {
+        if (ReadRequirements(step, symbols, context.CancellationToken) is not { } missing)
+        {
+            return false;
+        }
+
+        var name = step.WithNullableAnnotation(NullableAnnotation.None)
+            .ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+        var member = $"{resolver.ContainingType.Name}.{resolver.Name}";
+        var conditions = FormatConditions(missing.Where(static item => item.Input is not null));
+        var scopes = FormatConditions(missing.Where(static item => item.Input is null));
+        var remedy = (conditions.Length > 0, scopes.Length > 0) switch
+        {
+            (true, true) => $"establishes {conditions} and provides the scope {scopes} before calling '{name}'.",
+            (true, false) => $"establishes {conditions} first and then calls '{name}'.",
+            _ => $"provides the scope {scopes} first and then calls '{name}'."
+        };
+        context.ReportDiagnostic(
+            CreateDiagnostic(step, returned.GetLocation(), missing)
+                .What($"'{member}' returns '{name}', which requires {FormatRequirements(missing)}.")
+                .Found(
+                    missing.Count == 1
+                        ? "Hot Chocolate runs the step without proving it."
+                        : "Hot Chocolate runs the step without proving its conditions.")
+                .Guide($"Return a [Step] whose Execute {remedy}")
+                .Avoid($"Do not remove the {(missing.Count == 1 ? "condition" : "conditions")} from '{name}'.")
+                .BuildDiagnostic());
+        return true;
+    }
+
     private static void CheckMethodReference(OperationAnalysisContext context, KnownTypeSymbols symbols)
     {
         var reference = (IMethodReferenceOperation)context.Operation;
@@ -560,24 +596,8 @@ internal static partial class GuardedStepUse
         bool hasAssumption)
     {
         var name = step.Name;
-        var diagnostic = FoamDiagnosticBuilder
-            .Create(Errors.GuardedStepOutsideComposition, site.GetLocation())
-            .Step(step.ToDisplayString());
-        if (missing.Count == 1)
-        {
-            diagnostic.Input(missing[0].Input ?? "").Fact(missing[0].Condition.ToDisplayString());
-        }
-
-        var conditions = string.Join(", ", missing.Select(static item => $"'{item.Condition}'").Distinct());
-        var requirements = string.Join(
-            ", ",
-            missing
-                .GroupBy(static item => item.Input)
-                .Select(static group =>
-                {
-                    var facts = string.Join(", ", group.Select(static item => $"'{item.Condition}'").Distinct());
-                    return group.Key is { } input ? $"{facts} on input '{input}'" : $"the scope {facts}";
-                }));
+        var diagnostic = CreateDiagnostic(step, site.GetLocation(), missing);
+        var conditions = FormatConditions(missing);
         if (hasAssumption)
         {
             var assumptions = string.Join(
@@ -613,7 +633,7 @@ internal static partial class GuardedStepUse
             else
             {
                 diagnostic
-                    .What($"'{site}' requires {requirements}.")
+                    .What($"'{site}' requires {FormatRequirements(missing)}.")
                     .Guide($"Call '{name}' in a [Step] that establishes {conditions} first, and run that step.");
             }
             diagnostic
@@ -622,6 +642,35 @@ internal static partial class GuardedStepUse
         }
         context.ReportDiagnostic(diagnostic.BuildDiagnostic());
     }
+
+    private static FoamDiagnosticBuilder CreateDiagnostic(
+        INamedTypeSymbol step,
+        Location location,
+        List<Requirement> missing)
+    {
+        var diagnostic = FoamDiagnosticBuilder
+            .Create(Errors.GuardedStepOutsideComposition, location)
+            .Step(step.ToDisplayString());
+        if (missing.Count == 1)
+        {
+            diagnostic.Input(missing[0].Input ?? "").Fact(missing[0].Condition.ToDisplayString());
+        }
+        return diagnostic;
+    }
+
+    private static string FormatConditions(IEnumerable<Requirement> requirements)
+        => string.Join(", ", requirements.Select(static item => $"'{item.Condition}'").Distinct());
+
+    private static string FormatRequirements(List<Requirement> requirements)
+        => string.Join(
+            ", ",
+            requirements
+                .GroupBy(static item => item.Input)
+                .Select(static group =>
+                {
+                    var facts = FormatConditions(group);
+                    return group.Key is { } input ? $"{facts} on input '{input}'" : $"the scope {facts}";
+                }));
 
     private readonly record struct Requirement(ITypeSymbol Condition, string? Input);
 }

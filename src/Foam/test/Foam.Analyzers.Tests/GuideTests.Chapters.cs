@@ -164,13 +164,16 @@ public partial class GuideTests
         // arrange
         var page = ReadDiagnosticPage("FOAM410");
         var examples = ChapterBlock().Matches(page).Select(match => match.Groups["code"].Value).ToArray();
-        var quoted = Assert.Single(OutputBlock().Matches(page)).Groups["text"].Value.TrimEnd();
+        var quoted = OutputBlock().Matches(page).Select(match => match.Groups["text"].Value.TrimEnd()).ToArray();
         var issues = new List<Diagnostic[]>();
 
         // act
         foreach (var example in examples.Skip(1))
         {
-            var test = new CompilationTest(examples[0], withTesting: true);
+            var test = new CompilationTest(
+                examples[0],
+                withTesting: true,
+                withHotChocolate: example.Contains("[MutationType]", StringComparison.Ordinal));
             test.Add(example, "Example.cs");
             var run = test.Run();
             run.AssertValid();
@@ -178,9 +181,9 @@ public partial class GuideTests
         }
 
         // assert
-        Assert.Equal([1, 0, 1, 1, 0], issues.Select(static found => found.Length));
+        Assert.Equal([1, 0, 1, 1, 0, 1, 0], issues.Select(static found => found.Length));
         Assert.All(issues.SelectMany(static found => found), issue => Assert.Equal("FOAM410", issue.Id));
-        Assert.Equal(quoted, issues[0][0].GetMessage());
+        Assert.Equal(quoted, new[] { issues[0][0].GetMessage(), issues[5][0].GetMessage() });
     }
 
     [Fact]

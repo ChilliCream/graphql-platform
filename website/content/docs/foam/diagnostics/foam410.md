@@ -4,7 +4,7 @@ metaTitle: "FOAM410: Guarded step outside of a composition - Foam"
 description: "Run a step that declares Requires in a composition that establishes its conditions."
 ---
 
-FOAM410 reports uses of a step with `Requires` outside a composition's `Execute` when Foam sees the concrete step type at a direct run, a conversion to a runnable interface, or a delegate binding. Run the step in a composition that establishes its conditions, or name the assumptions when testing the step on its own.
+FOAM410 reports uses of a step with `Requires` outside a composition's `Execute` when Foam sees the concrete type at a direct run, a conversion to a runnable interface, a delegate binding, or a Hot Chocolate resolver return. Run the step in a composition that establishes its conditions, or name the assumptions when testing the step on its own.
 
 # What you saw
 
@@ -26,6 +26,11 @@ namespace Projects;
 public sealed record Project(int Id, string Name, bool Writable);
 public sealed record AccessDenied(int Id);
 public sealed class Writable;
+
+public interface IProjectStore
+{
+    Project Get(int id);
+}
 
 [Step]
 public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
@@ -136,6 +141,53 @@ public static class Example
 ```
 
 Use `Assume` only in tests. It does not count in `Execute` or in any other member of a composition's type. See [Test a guarded step on its own](../testing.md#test-a-guarded-step-on-its-own) for a complete test.
+
+# A Hot Chocolate resolver returns a guarded step
+
+Hot Chocolate runs the step a resolver returns. If the step declares `Requires`, Foam reports FOAM410 at the resolver's return type, including when the step is returned in a `Task<T>` or `ValueTask<T>`. Calling `Assume` in the resolver does not count.
+
+```csharp
+using HotChocolate;
+using HotChocolate.Types;
+using static Projects.Steps;
+
+namespace Projects;
+
+[MutationType]
+internal static partial class ProjectMutations
+{
+    public static Rename RenameProject([Service] IProjectStore store, int id, string name)
+        => Rename(store.Get(id), name);
+}
+```
+
+```text wrap
+'ProjectMutations.RenameProject' returns 'Rename', which requires 'Projects.Writable' on input 'Project'. Hot Chocolate runs the step without proving it. Return a [Step] whose Execute establishes 'Projects.Writable' first and then calls 'Rename'. Do not remove the condition from 'Rename'. See https://chillicream.com/docs/foam/diagnostics/foam410 or docs/diagnostics/foam410.md in the Foam package.
+```
+
+Return a composition instead. It establishes the condition before it calls `Rename`:
+
+```csharp
+using Foam;
+using HotChocolate;
+using HotChocolate.Types;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record RenameAfterCheck(Project Project, string Name)
+{
+    private IStep<Project> Execute() => CanWrite(Project).Then(_ => Rename(Project, Name));
+}
+
+[MutationType]
+internal static partial class ProjectMutations
+{
+    public static RenameAfterCheck RenameProject([Service] IProjectStore store, int id, string name)
+        => RenameAfterCheck(store.Get(id), name);
+}
+```
 
 # Run the original step in a replacement
 

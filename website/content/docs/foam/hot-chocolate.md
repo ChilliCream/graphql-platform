@@ -205,6 +205,8 @@ public sealed partial record RenameProject(int Id, string Name)
 
 `Execute` returns a plan of type `IStep<Project>`. The resolver returns `RenameProject` itself. That distinction matters because the record tells Foam which errors the operation can return. The lookup can fail with `ProjectNotFound`, and the check can fail with `AccessDenied`. The resolver doesn't need to list either one.
 
+Return the composition rather than `Rename`: returning a step that declares `Requires` directly from a resolver reports [FOAM410](./diagnostics/foam410.md#a-hot-chocolate-resolver-returns-a-guarded-step).
+
 ```csharp
 using static Projects.Steps;
 

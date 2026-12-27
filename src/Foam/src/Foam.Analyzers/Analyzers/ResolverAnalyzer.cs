@@ -9,14 +9,19 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
-/// Checks that the step a Hot Chocolate resolver returns can be a GraphQL field.
+/// Checks where guarded steps become runnable and that steps returned by Hot Chocolate resolvers can be GraphQL fields.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ResolverAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-    [Errors.ResolverWithoutValue, Errors.ResolverHidesStep, Errors.ResolverTypeNotUsable];
+    [
+        Errors.ResolverWithoutValue,
+        Errors.ResolverHidesStep,
+        Errors.ResolverTypeNotUsable,
+        Errors.GuardedStepOutsideComposition
+    ];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -27,6 +32,10 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
         context.RegisterCompilationStartAction(static start =>
         {
             var symbols = KnownTypeSymbols.GetOrCreate(start.Compilation);
+            if (symbols.StepMarker is not null)
+            {
+                GuardedStepUse.Register(start, symbols);
+            }
             if (symbols.HotChocolate is { } types)
             {
                 start.RegisterSyntaxNodeAction(
@@ -72,6 +81,15 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
                     .Found("A GraphQL field needs one.")
                     .Guide("Return a value from the step, such as the deleted entity or its id.")
                     .BuildDiagnostic());
+            return;
+        }
+
+        if (member is IMethodSymbol method
+            && step is { TypeKind: TypeKind.Class or TypeKind.Struct }
+            && step.HasAttribute(symbols.StepContractAttribute)
+            && !HotChocolateResolverInspector.IsReplacedNodeResolver(method, types)
+            && GuardedStepUse.ReportResolverReturn(context, method, step, returned, symbols))
+        {
             return;
         }
 

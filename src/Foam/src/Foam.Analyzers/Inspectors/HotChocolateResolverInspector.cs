@@ -121,6 +121,15 @@ internal static class HotChocolateResolverInspector
                 .OfType<string>(),
             StringComparer.Ordinal);
 
+    public static bool IsReplacedNodeResolver(IMethodSymbol method, HotChocolateTypeSymbols types)
+        => HasAttribute(method, types.NodeResolver)
+        && GetKind(method, types) is HotChocolateResolverKind.ObjectType
+        && IsReplacedNodeResolver(
+            method,
+            FindMethods(method.ContainingType),
+            HotChocolateResolverKind.ObjectType,
+            types);
+
     // An object type has one node resolver. Hot Chocolate's generator takes the last one and skips the others.
     private static bool IsReplacedNodeResolver(
         IMethodSymbol method,

@@ -30,8 +30,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         Errors.InvalidMaxDegreeOfParallelism,
         Errors.ReservedStepMember,
         Errors.SelfCallingMethod,
-        Errors.ProofWithoutAnswer,
-        Errors.GuardedStepOutsideComposition
+        Errors.ProofWithoutAnswer
     ];
 
     /// <inheritdoc />
@@ -48,7 +47,6 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 SyntaxKind.InvocationExpression);
             if (symbols.StepMarker is { } marker)
             {
-                GuardedStepUse.Register(start, symbols);
                 start.RegisterSyntaxNodeAction(
                     context => AnalyzeMethod(context, symbols, marker),
                     SyntaxKind.MethodDeclaration);

@@ -86,6 +86,315 @@ public sealed class ResolverTests
         }
         """;
 
+    private const string GuardedSteps = """
+
+        public sealed class Writable;
+        public sealed class Active;
+        public sealed class ProjectScope;
+
+        [Step]
+        public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+        {
+            private Result<Unit> Execute() => Project.Id > 0 ? Ok() : Error(new AccessDenied(Project.Id));
+        }
+
+        public sealed record AccessDenied(int Id);
+
+        [Step]
+        public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+        {
+            private Project Execute() => Project;
+        }
+
+        [Step]
+        public sealed partial record RenameProject([Requires<Writable>] Project Project, string Name)
+        {
+            private IStep<Project> Execute() => Rename(Project, Name);
+        }
+
+        [Step]
+        public sealed partial record RenameAfterCheck(Project Project, string Name)
+        {
+            private IStep<Project> Execute() => CanWrite(Project).Then(_ => Rename(Project, Name));
+        }
+
+        [Step, Requires<ProjectScope>]
+        public readonly partial record struct LoadScoped(int Id)
+        {
+            private Project Execute() => new(Id);
+        }
+
+        [Step]
+        public readonly partial record struct Update<T>([Requires(nameof(T))] Project Project)
+        {
+            private Project Execute() => Project;
+        }
+
+        [Step]
+        public readonly partial record struct DeleteGuarded([Requires<Writable>] Project Project)
+        {
+            private Result<Unit> Execute() => Ok();
+        }
+
+        [Step, Requires<ProjectScope>]
+        public readonly partial record struct Move(
+            [Requires<Writable>, Requires<Active>] Project Source, [Requires<Writable>] Project Target)
+        {
+            private Project Execute() => Target;
+        }
+        """;
+
+    public static TheoryData<string, string, string, bool, bool> GuardedResolverCases
+    {
+        get
+        {
+            var rows = new TheoryData<string, string, string, bool, bool>();
+            foreach (
+                var (source, returned, step, generated) in new (string, string, string, bool)[]
+                {
+                    (
+                        "[QueryType] public static partial class C { public static Rename Run(int id) => Rename(new(id), \"x\"); }",
+                        "Rename",
+                        "Rename",
+                        true),
+                    (
+                        "[MutationType] public static partial class C { public static Rename Run(int id) => Rename(new(id), \"x\"); }",
+                        "Rename",
+                        "Rename",
+                        true),
+                    (
+                        "public static class C { [Query] public static Rename Run(int id) => Rename(new(id), \"x\"); }",
+                        "Rename",
+                        "Rename",
+                        true),
+                    (
+                        "public static class C { [Mutation] public static Rename Run(int id) => Rename(new(id), \"x\"); }",
+                        "Rename",
+                        "Rename",
+                        true),
+                    (
+                        "[ObjectType<Project>] public static partial class C { public static Rename Run([Parent] Project project) => Rename(project, \"x\"); }",
+                        "Rename",
+                        "Rename",
+                        true),
+                    (
+                        "[ObjectType<Project>] public static partial class C { [NodeResolver] public static Rename Run(int id) => Rename(new(id), \"x\"); }",
+                        "Rename",
+                        "Rename",
+                        true),
+                    (
+                        "[QueryType] public static partial class C { public static Task<Rename> Run(int id) => Task.FromResult(Rename(new(id), \"x\")); }",
+                        "Task<Rename>",
+                        "Rename",
+                        true),
+                    (
+                        "[QueryType] public static partial class C { public static ValueTask<Rename> Run(int id) => new(Rename(new(id), \"x\")); }",
+                        "ValueTask<Rename>",
+                        "Rename",
+                        true),
+                    (
+                        "[QueryType] public static partial class C { public static Rename? Run(int id) => id > 0 ? Rename(new(id), \"x\") : null; }",
+                        "Rename?",
+                        "Rename",
+                        false),
+                    (
+                        "[QueryType] public static partial class C { public static Task<Rename?> Run(int id) => Task.FromResult<Rename?>(Rename(new(id), \"x\")); }",
+                        "Task<Rename?>",
+                        "Rename",
+                        false),
+                    (
+                        "[QueryType] public static partial class C { public static RenameProject? Run(int id) => id > 0 ? RenameProject(new(id), \"x\") : null; }",
+                        "RenameProject?",
+                        "RenameProject",
+                        true),
+                    (
+                        "[QueryType] public static partial class C { public static Update<Writable> Run(int id) => Update<Writable>(new(id)); }",
+                        "Update<Writable>",
+                        "Update<Writable>",
+                        false),
+                    (
+                        "[QueryType] public static partial class C { public static LoadScoped Run(int id) => LoadScoped(id); }",
+                        "LoadScoped",
+                        "LoadScoped",
+                        true),
+                    (
+                        "[QueryType] public static partial class C { public static partial Rename Run(int id); public static partial Rename Run(int id) => Rename(new(id), \"x\"); }",
+                        "Rename",
+                        "Rename",
+                        true),
+                    (
+                        "[MutationType] public static partial class C { public static Rename Run(int id) => Rename(new(id), \"x\").Assume<Writable>(); }",
+                        "Rename",
+                        "Rename",
+                        true)
+                })
+            {
+                rows.Add(source, returned, step, generated, false);
+                rows.Add(source, returned, step, generated, true);
+            }
+            return rows;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(GuardedResolverCases))]
+    public async Task Analyze_Should_ReportTheReturnType_When_AResolverReturnsAGuardedStep(
+        string source,
+        string returned,
+        string step,
+        bool generated,
+        bool reference)
+    {
+        // arrange
+        var run = Create(source, withGuardedSteps: true, reference: reference).Run();
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        var issue = Assert.Single(issues);
+        Assert.Equal("FOAM410", issue.Id);
+        Assert.Equal(DiagnosticSeverity.Error, issue.Severity);
+        Assert.Equal(returned, ReportedCode(issue));
+        Assert.Equal("Resolvers.cs", issue.Location.SourceTree!.FilePath);
+        Assert.StartsWith($"'C.Run' returns '{step}', which requires ", issue.GetMessage(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Assume", issue.GetMessage(), StringComparison.Ordinal);
+        Assert.Equal(
+            generated,
+            run.Result.GeneratedSources.Any(static file => file.HintName == "Foam.HotChocolate.g.cs"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Analyze_Should_NameEachInputAndScope_When_AResolverReturnsAStepWithSeveralRequirements(
+        bool reference)
+    {
+        // arrange
+        var run = Create(
+                """
+                [MutationType] public static partial class C
+                {
+                    public static Move Run(int id) => Move(new(id), new(id));
+                }
+                """,
+                withGuardedSteps: true,
+                reference: reference)
+            .Run();
+
+        // act
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        run.AssertValid();
+        Assert.Equal("FOAM410", issue.Id);
+        Assert.Equal(
+            "'C.Run' returns 'Move', which requires the scope 'Projects.ProjectScope', "
+                + "'Projects.Writable', 'Projects.Active' on input 'Source', 'Projects.Writable' on input 'Target'. "
+                + "Hot Chocolate runs the step without proving its conditions. "
+                + "Return a [Step] whose Execute establishes 'Projects.Writable', 'Projects.Active' and provides "
+                + "the scope 'Projects.ProjectScope' before calling 'Move'. Do not remove the conditions from 'Move'."
+                + DiagnosticMessages.Docs("FOAM410"),
+            issue.GetMessage());
+    }
+
+    [Theory]
+    [InlineData("DeleteGuarded Run(int id) => DeleteGuarded(new(id));", "FOAM606")]
+    [InlineData("IStep<Project> Run(int id) => Rename(new(id), \"x\");", "FOAM607,FOAM410")]
+    [InlineData("Rename Value => Rename(new(1), \"x\");", "FOAM607")]
+    public async Task Analyze_Should_PreserveOtherDiagnostics_When_TheGuardedResolverHasAnotherIssue(
+        string member,
+        string expected)
+    {
+        // arrange
+        var run = Create(
+                $"[QueryType] public static partial class C {{ public static {member} }}",
+                withGuardedSteps: true)
+            .Run();
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        Assert.Equal(expected.Split(','), issues.Select(static issue => issue.Id));
+        Assert.All(issues, issue => Assert.Equal("Resolvers.cs", issue.Location.SourceTree!.FilePath));
+    }
+
+    [Theory]
+    [InlineData("", "FOAM608")]
+    [InlineData("[Requires<Writable>]", "FOAM410")]
+    public async Task Analyze_Should_PreferTheGuardedStepError_When_TheResolverCannotUseAnErrorType(
+        string requirement,
+        string expected)
+    {
+        // arrange
+        var run = Create(
+                $$"""
+                [Obsolete] public sealed record OldFailure;
+
+                [Obsolete, Step] public sealed partial record Read({{requirement}} Project Project)
+                {
+                    private Result<Project> Execute() => Error(new OldFailure());
+                }
+
+                [QueryType] public static partial class C
+                {
+                    [Obsolete] public static Read Run(int id) => new(new Project(id));
+                }
+                """,
+                withGuardedSteps: true)
+            .Run();
+
+        // act
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        run.AssertValid();
+        Assert.Equal(expected, issue.Id);
+        Assert.Equal("Read", ReportedCode(issue));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Analyze_Should_StaySilent_When_TheResolverRunsACheckedOrUnguardedStep(bool reference)
+        => await AssertSilent(
+            Create(
+                """
+                [QueryType] public static partial class C
+                {
+                    public static RenameAfterCheck Checked(int id) => RenameAfterCheck(new(id), "x");
+                    public static GetProjectById Unguarded(int id) => GetProjectById(id);
+                    public static Project Value(int id) => new(id);
+                    [GraphQLIgnore] public static Rename Ignored(int id) => Rename(new(id), "x");
+                    [GreenDonut.DataLoader] public static Task<Rename> LoadAsync(int id)
+                        => Task.FromResult(Rename(new(id), "x"));
+                    private static Rename Helper(int id) => Rename(new(id), "x");
+                }
+
+                public static class HelperClass
+                {
+                    public static Rename Make(int id) => Rename(new(id), "x");
+                }
+                """,
+                withGuardedSteps: true,
+                reference: reference));
+
+    [Fact]
+    public async Task Analyze_Should_StaySilent_When_AnotherNodeResolverReplacesTheGuardedMethod()
+        => await AssertSilent(
+            Create(
+                """
+                [ObjectType<Project>] public static partial class C
+                {
+                    [NodeResolver] public static Rename First(int id) => Rename(new(id), "x");
+                    [NodeResolver] public static GetProjectById Last(int id) => GetProjectById(id);
+                }
+                """,
+                withGuardedSteps: true));
+
     [Fact]
     public async Task Analyze_Should_AskForAValue_When_AMutationReturnsAStepWithoutOne()
     {
@@ -631,9 +940,16 @@ public sealed class ResolverTests
             }
             """);
 
-    private static CompilationTest Create(string source)
+    private static CompilationTest Create(string source, bool withGuardedSteps = false, bool reference = false)
     {
-        var test = new CompilationTest(Steps, withHotChocolate: true);
+        var steps = withGuardedSteps ? Steps + GuardedSteps : Steps;
+        var test = reference
+            ? new CompilationTest(
+                "",
+                reference: new CompilationTest(steps, "Domain").Run().EmitReference(),
+                withHotChocolate: true,
+                withTesting: withGuardedSteps)
+            : new CompilationTest(steps, withHotChocolate: true, withTesting: withGuardedSteps);
         test.Add(
             $$"""
             using System;
@@ -643,6 +959,7 @@ public sealed class ResolverTests
             using System.Reflection;
             using System.Threading.Tasks;
             using Foam;
+            {{(withGuardedSteps ? "using Foam.Testing;" : "")}}
             using HotChocolate;
             using HotChocolate.Types;
             using HotChocolate.Types.Descriptors;
