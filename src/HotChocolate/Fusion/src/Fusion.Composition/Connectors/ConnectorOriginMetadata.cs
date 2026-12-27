@@ -37,7 +37,8 @@ internal sealed class ConnectorOriginMetadata
     public string SchemaName { get; }
 
     /// <summary>
-    /// Gets the name of the type that declares the connected field.
+    /// Gets the name of the type that declares the connected field, or the type that carries
+    /// the connector for a connector on a type.
     /// </summary>
     public string TypeName { get; }
 
