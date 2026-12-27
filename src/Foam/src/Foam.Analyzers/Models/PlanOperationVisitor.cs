@@ -44,5 +44,7 @@ internal abstract class PlanOperationVisitor<TArg, TResult>
 
     public abstract TResult VisitWhen(WhenOperationInfo node, TArg argument);
 
+    public abstract TResult VisitIfNull(IfNullOperationInfo node, TArg argument);
+
     public abstract TResult VisitFlow(FlowOperationInfo node, TArg argument);
 }

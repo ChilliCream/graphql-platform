@@ -119,6 +119,47 @@ internal sealed partial class PlanLowering
             ? WriteWhen(node, site.Type, site.Scope, predicate, site.Next)
             : PrepareDefault(node, site);
 
+    private LoweredNode? PrepareIfNull(IfNullOperationInfo node, PrepareSite site)
+    {
+        var (type, scope, next) = site;
+        if (ValueType(node.FlowChildren[0]) is not { } input)
+        {
+            return null;
+        }
+        return Prepare(
+            node.FlowChildren[0],
+            input,
+            scope,
+            new(
+                next.Type,
+                (source, inner) => next.Apply(final => WriteIfNull(node, (input, type), final, source), inner)));
+    }
+
+    private LoweredNode? WriteIfNull(
+        IfNullOperationInfo node,
+        (string Input, string Output) types,
+        IReadOnlyList<Slot> scope,
+        PreparedOperand source)
+    {
+        if (source(scope) is not { } first)
+        {
+            return null;
+        }
+        var slot = Parameter(UniqueName("__value"), types.Input, node.MappedLocation);
+        var test = AddComputed("bool", Compute($"{Read(slot)} is null", slot));
+        if (Lower(node.FlowChildren[1], types.Output, [.. scope, slot]) is not { } missing)
+        {
+            return null;
+        }
+        // The pattern converts a Nullable<T> and a nullable reference alike.
+        var present = UniqueName("__present");
+        var value = AddComputed(
+            types.Output,
+            Compute($"{Read(slot)} is {{ }} {present} ? {present} : default({types.Output})!", slot));
+        var checkedValue = AddConditional(types.Output, test, (missing, value), node.MappedLocation);
+        return AddSequence("Then", first, slot, checkedValue, (node.MappedLocation, node.MappedLocation));
+    }
+
     private LoweredNode? PrepareRecovery(PlanOperationInfo node, PrepareSite site)
     {
         var (type, scope, next) = site;

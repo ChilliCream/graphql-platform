@@ -110,6 +110,9 @@ internal sealed class PlanBuilder : PlanOperationVisitor<AnalyzedNodeInfo, PlanO
     public override PlanOperationInfo VisitWhen(WhenOperationInfo node, AnalyzedNodeInfo analyzed)
         => new WhenOperationInfo(default, default) { ConditionOperand = node.ConditionOperand, Analyzed = analyzed };
 
+    public override PlanOperationInfo VisitIfNull(IfNullOperationInfo node, AnalyzedNodeInfo analyzed)
+        => new IfNullOperationInfo(default, default) { Analyzed = analyzed };
+
     public override PlanOperationInfo VisitWhenAll(WhenAllOperationInfo node, AnalyzedNodeInfo analyzed)
         => new WhenAllOperationInfo(default, default, null) { Analyzed = analyzed };
 

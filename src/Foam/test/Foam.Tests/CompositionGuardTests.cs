@@ -82,6 +82,22 @@ public sealed class CompositionGuardTests
     }
 
     [Fact]
+    public void IfNull_Should_RejectArguments_When_Null()
+    {
+        // arrange
+        IStep<string?> missingReference = null!;
+        IStep<int?> missingValue = null!;
+        IStep<string?> reference = Ok<string?>("value");
+        IStep<int?> value = Ok<int?>(1);
+
+        // act and assert
+        Assert.Throws<ArgumentNullException>("source", () => missingReference.IfNull(() => Error(0)));
+        Assert.Throws<ArgumentNullException>("source", () => missingValue.IfNull(() => Error(0)));
+        Assert.Throws<ArgumentNullException>("failure", () => reference.IfNull(null!));
+        Assert.Throws<ArgumentNullException>("failure", () => value.IfNull(null!));
+    }
+
+    [Fact]
     public void Select_Should_RejectArguments_When_Null()
     {
         // arrange

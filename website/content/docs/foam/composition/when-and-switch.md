@@ -141,16 +141,13 @@ public readonly partial record struct FindProjectById(int Id)
 
 ## Return an error
 
-To count members, the operation needs a project. If the lookup returns `null`, `Error(...)` stops the operation before `CountMembers` runs. Otherwise, `Ok(...)` passes the project on.
+`IfNull` turns a `null` value into an expected error and passes any other value to the next step. Here the operation counts members only if the lookup finds a project:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
-from found in FindProjectById(Id)
-from project in found is null
-    ? Error(new ProjectNotFound(Id))
-    : Ok(found)
+from project in FindProjectById(Id).IfNull(() => Error(new ProjectNotFound(Id)))
 from members in CountMembers(project.Id)
 select members
 ```
@@ -160,16 +157,32 @@ select members
 
 ```csharp
 FindProjectById(Id)
-    .Then(project => project is null
-        ? Error(new ProjectNotFound(Id))
-        : Ok(project))
+    .IfNull(() => Error(new ProjectNotFound(Id)))
     .Then(project => CountMembers(project.Id))
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-After the check, `project` is no longer nullable. Foam lists `ProjectNotFound` as an error of the operation.
+After `IfNull`, `project` is no longer nullable. Foam lists `ProjectNotFound` as an error of the operation. The lambda runs only when the lookup returns `null`.
+
+Use `IfNull` when `null` is the only problem. If the operation also needs to distinguish a read-only project from a writable one, use a `switch` expression:
+
+```csharp
+public sealed record ProjectLocked(int Id);
+
+[Step]
+public sealed partial record OpenProject(int Id)
+{
+    private IStep<Project> Execute()
+        => FindProjectById(Id).Then(project => project switch
+        {
+            null => Error(new ProjectNotFound(Id)),
+            { Writable: false } => Error(new ProjectLocked(Id)),
+            _ => Ok(project)
+        });
+}
+```
 
 ## Use a fallback value
 

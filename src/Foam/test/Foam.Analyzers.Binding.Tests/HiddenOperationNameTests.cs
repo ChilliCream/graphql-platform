@@ -67,6 +67,20 @@ public sealed class HiddenOperationNameTests
 
     private const string Inherited = """protected static bool OPERATION(string value) => value != "";""";
 
+    private const string IfNullExtension = """
+        public static class UserExtensions
+        {
+            public static IStep<int> IfNull(this IStep<string?> source, int n) => Flow.Ok(n);
+        }
+        """;
+
+    private const string IfNullMember = """
+        public sealed partial record ParseEmail
+        {
+            public IStep<int> IfNull(int n) => Flow.Ok(n);
+        }
+        """;
+
     private static readonly string[] s_operationNames =
     [
         "Ok",
@@ -1446,6 +1460,45 @@ public sealed class HiddenOperationNameTests
 
         // assert
         Assert.Contains(Errors(run), static diagnostic => diagnostic.Id == "CS0121");
+    }
+
+    [Theory]
+    [InlineData("Flow.Ok<string?>(E).IfNull(1)", IfNullExtension, true)]
+    [InlineData("ParseEmail(E).IfNull(1)", IfNullExtension)]
+    [InlineData("new ParseEmail(E).IfNull(1)", IfNullMember, true)]
+    [InlineData("ParseEmail(E).IfNull(1)", IfNullMember)]
+    [InlineData(
+        "ParseEmail(E).IfNull(1)",
+        """
+            public static class UserExtensions
+            {
+                public static IStep<int> IfNull(this ParseEmail source, int n) => Flow.Ok(n);
+            }
+            """)]
+    [InlineData(
+        "ParseEmail(E).IfNull(1).Map(value => value.Length)",
+        """
+            [Step] public sealed partial record IfNull<T>(IStep<T> Next, int Count)
+            {
+                private IStep<T> Execute() => Next;
+            }
+            """)]
+    public async Task Generate_Should_NotReportTheFrameworkDiagnostic_When_IfNullBindsToAUserMethod(
+        string body,
+        string declaration,
+        bool boundBeforeGeneration = false)
+    {
+        // arrange
+        var test = Compile("IfNull", declaration + "\n" + Place(body));
+
+        // act
+        var run = test.Run(allowAuthoredErrors: true);
+
+        // assert
+        var diagnostics = await run.AnalyzeAsync();
+        string[] expected = boundBeforeGeneration ? ["FOAM201", "FOAM206", "FOAM212"] : ["FOAM201", "FOAM206"];
+        Assert.Equal(expected, diagnostics.Select(static diagnostic => diagnostic.Id).Order());
+        Assert.Empty(Errors(run));
     }
 
     private static CompilationTest Compile(

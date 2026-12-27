@@ -37,6 +37,9 @@ internal sealed partial class PlanLowering
         public override LoweredNode? VisitWhen(WhenOperationInfo node, PrepareSite site)
             => lowering.PrepareWhen(node, site);
 
+        public override LoweredNode? VisitIfNull(IfNullOperationInfo node, PrepareSite site)
+            => lowering.PrepareIfNull(node, site);
+
         public override LoweredNode? VisitRecovery(RecoveryOperationInfo node, PrepareSite site)
             => lowering.PrepareRecovery(node, site);
 

@@ -97,6 +97,9 @@ internal partial class ComputedPlanTypes
         public override (string? Type, bool IsRebound) VisitWhen(WhenOperationInfo node, TypeSite site)
             => types.VisitChildren(node, site);
 
+        public override (string? Type, bool IsRebound) VisitIfNull(IfNullOperationInfo node, TypeSite site)
+            => types.ReadIfNull(node, site);
+
         public override (string? Type, bool IsRebound) VisitQueryClause(QueryClauseOperationInfo node, TypeSite site)
             => types.VisitChildren(node, site);
 

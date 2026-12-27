@@ -120,6 +120,28 @@ public static partial class StepExtensions
     }
 
     /// <summary>
+    /// Fails when the source succeeds with null. The value that follows is not null. The function runs only then.
+    /// </summary>
+    public static IStep<T> IfNull<T>(this IStep<T?> source, Func<Failure> failure) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(failure);
+
+        return new ThenStep<T?, Result<T>, T>(source, value => value is null ? failure() : Flow.Ok(value));
+    }
+
+    /// <summary>
+    /// Fails when the source succeeds with null. The value that follows is not null. The function runs only then.
+    /// </summary>
+    public static IStep<T> IfNull<T>(this IStep<T?> source, Func<Failure> failure) where T : struct
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(failure);
+
+        return new ThenStep<T?, Result<T>, T>(source, value => value is { } present ? Flow.Ok(present) : failure());
+    }
+
+    /// <summary>
     /// Projects the result of a query.
     /// </summary>
     public static IStep<TResult> Select<TSource, TResult>(this IStep<TSource> source, Func<TSource, TResult> project)

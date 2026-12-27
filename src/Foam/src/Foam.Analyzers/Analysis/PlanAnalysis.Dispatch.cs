@@ -105,6 +105,9 @@ internal sealed partial class PlanAnalysis
     public override FlowResult VisitWhen(WhenOperationInfo node, FlowSite site)
         => AnalyzeWhen(node, site.State, site.Region);
 
+    public override FlowResult VisitIfNull(IfNullOperationInfo node, FlowSite site)
+        => AnalyzeIfNull(node, site.State, site.Region);
+
     public override FlowResult VisitUnknown(UnknownOperationInfo node, FlowSite site) => AnalyzeUnsupported(node);
 
     // Analysis builds this record itself and never analyzes it.

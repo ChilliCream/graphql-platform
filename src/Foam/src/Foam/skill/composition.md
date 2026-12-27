@@ -61,7 +61,7 @@ public sealed partial record RenameIfNeededQuery(int Id, string Name)
 ```
 
 - **When the steps have different types, wrap the `?:` or `switch` expression in [`Match<T>`](../composition/when-and-switch.md#choose-between-two-steps).** Write the result type explicitly in both styles, as in `Match<Project>(...)`.
-- **`Ok(value)` is the arm that does nothing**, and `Error(new X())` is the arm that fails.
+- **When only `null` should fail, use `step.IfNull(() => Error(new X()))`.** Write the lambda inline and call `Error` directly. To choose between different errors, use a `switch` with `Ok(value)` to pass the value on and `Error(new X())` to fail.
 - **A check in one arm proves nothing for the code after the branch.** A write after the branch needs the check on every arm, or after the branch. See [conditions](conditions.md).
 - **`When(false)` skips the step and succeeds.** It exists for steps that return no value, such as a notification. Never use it on a check.
 

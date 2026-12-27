@@ -9,6 +9,10 @@ public sealed class DeclarationCallMessageTests
     [InlineData("Statements", "FOAM211", "[Step] partial record Job(int Id) { private IStep<int> Execute() { var next = Id +\n    1; return Flow.Ok(next); } }")]
     [InlineData("Dynamic", "FOAM213", "[Step] partial record Job(dynamic Work) { private IStep<int> Execute() => Work; }")]
     [InlineData("QueryClause", "FOAM219", "[Step] partial record Job { private IStep<int> Execute() => from n in Flow.Ok(1) orderby n select n; }")]
+    [InlineData(
+        "IfNull",
+        "FOAM229",
+        "[Step] partial record Job(string? Name) { private static Failure Missing() => Flow.Error(1); private IStep<string> Execute() => Flow.Ok<string?>(Name).IfNull(Missing); }")]
     [InlineData("Resource", "FOAM509", "[Step] partial record Job { private IStep<int> Execute() => Flow.Provide(Flow.Ok(1), missing); }")]
     [InlineData("Using", "FOAM510", "[Step] partial record Job { private static IStep<int> Work(int id) => Flow.Ok(id); private IStep<int> Execute() => Flow.Using(Flow.Ok(1), Work); }")]
     [InlineData("Cancellation", "FOAM511", "[Step] partial record Job { private static Failure Cancel() => Flow.Error(1); private IStep<int> Execute() => Flow.Provide(Flow.Ok(1), default, Cancel); }")]

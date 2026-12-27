@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Foam.Analyzers.Binding;
 
 /// <summary>
-/// Lets C# bind a call whose name belongs to several steps, against the factories that are not generated yet.
+/// Binds calls against the step interfaces and factories that generation will add.
 /// </summary>
 internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDeclarations? declarations)
 {
@@ -26,18 +26,12 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
         ExpressionSyntax expression,
         CancellationToken cancellationToken)
     {
-        if (declarations is null)
+        if (GetModel(expression) is not { } model)
         {
-            NeedsDeclarations = true;
             return default;
         }
 
-        _compilation ??= compilation.AddSyntaxTrees(declarations.Tree);
-        if (_model?.SyntaxTree != expression.SyntaxTree)
-        {
-            _model = _compilation.GetSemanticModel(expression.SyntaxTree);
-        }
-        var info = _model.GetSymbolInfo(expression, cancellationToken);
+        var info = model.GetSymbolInfo(expression, cancellationToken);
         if (info.Symbol is not null)
         {
             return (IsFactory(info.Symbol) ? (IMethodSymbol)info.Symbol : null, default);
@@ -50,7 +44,7 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
             info.CandidateReason is CandidateReason.LateBound or CandidateReason.Ambiguous
             || candidates.Length > 1
                 && expression.FirstAncestorOrSelf<InvocationExpressionSyntax>() is { Expression: var called }
-                && _model
+                && model
                     .GetDiagnostics(
                         (called as MemberAccessExpressionSyntax)?.Name.Span ?? called.Span,
                         cancellationToken)
@@ -77,8 +71,27 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
         return _model.GetSymbolInfo(target, cancellationToken).Symbol;
     }
 
+    public IMethodSymbol? BindInvocation(InvocationExpressionSyntax call, CancellationToken cancellationToken)
+        => GetModel(call)?.GetSymbolInfo(call, cancellationToken).Symbol as IMethodSymbol;
+
     public bool IsLocal(IMethodSymbol factory)
         => SymbolEqualityComparer.Default.Equals(factory.ContainingAssembly, _compilation!.Assembly);
+
+    private SemanticModel? GetModel(ExpressionSyntax expression)
+    {
+        if (declarations is null)
+        {
+            NeedsDeclarations = true;
+            return null;
+        }
+
+        _compilation ??= compilation.AddSyntaxTrees(declarations.Tree);
+        if (_model?.SyntaxTree != expression.SyntaxTree)
+        {
+            _model = _compilation.GetSemanticModel(expression.SyntaxTree);
+        }
+        return _model;
+    }
 
     private bool IsFactory(ISymbol symbol)
         => symbol is IMethodSymbol method

@@ -35,6 +35,7 @@ FOAM222 | Foam | Error | Type cannot be named in generated code
 FOAM224 | Foam | Warning | Step contract not used
 FOAM226 | Foam | Warning | ParallelForEach without asynchronous work
 FOAM227 | Foam | Error | Invalid maxDegreeOfParallelism
+FOAM229 | Foam | Error | Unsupported IfNull error
 FOAM301 | Foam | Error | Unclear leaf outcome
 FOAM302 | Foam | Error | Unknown error type
 FOAM304 | Foam | Warning | Untyped error fallback

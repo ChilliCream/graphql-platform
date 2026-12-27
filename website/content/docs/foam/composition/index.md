@@ -55,11 +55,12 @@ The first error stops the operation and becomes its result unless you [handle it
 
 You can mix LINQ and fluent method calls in the same operation.
 
-| What you want                  | LINQ                                    | Fluent                        |
-| ------------------------------ | --------------------------------------- | ----------------------------- |
-| Run a step and use its value   | `from renamed in Rename(project, Name)` | `.Then(x => Rename(x, Name))` |
-| Run a check and keep the value | `where CanWrite(project)`               | `.Do(x => CanWrite(x))`       |
-| Compute a value                | `select project.Name`                   | `.Map(x => x.Name)`           |
+| What you want                                                              | LINQ                                                                               | Fluent                                                             |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Run a step and use its value                                               | `from renamed in Rename(project, Name)`                                            | `.Then(x => Rename(x, Name))`                                      |
+| Run a check and keep the value                                             | `where CanWrite(project)`                                                          | `.Do(x => CanWrite(x))`                                            |
+| [Turn a missing value into an error](./when-and-switch.md#return-an-error) | `from project in FindProjectById(Id).IfNull(() => Error(new ProjectNotFound(Id)))` | `FindProjectById(Id).IfNull(() => Error(new ProjectNotFound(Id)))` |
+| Compute a value                                                            | `select project.Name`                                                              | `.Map(x => x.Name)`                                                |
 
 In the last row, both `select` and `Map` compute a value without running a step.
 

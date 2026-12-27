@@ -78,6 +78,7 @@ public sealed class PlanBuilderTests
         "ForEachOperationInfo.Operands",
         "ForEachOperationInfo.SourceText",
         "HandwrittenCallOperationInfo.Name",
+        "IfNullOperationInfo.Operands",
         "PlanOperationInfo.Location",
         "PlanOperationInfo.StaticValueType",
         "PlanOperationInfo.Target",

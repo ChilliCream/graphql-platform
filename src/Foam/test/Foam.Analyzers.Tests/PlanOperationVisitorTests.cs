@@ -108,5 +108,7 @@ public sealed class PlanOperationVisitorTests
         public override string VisitWhen(WhenOperationInfo node, int argument) => nameof(VisitWhen);
 
         public override string VisitWhenAll(WhenAllOperationInfo node, int argument) => nameof(VisitWhenAll);
+
+        public override string VisitIfNull(IfNullOperationInfo node, int argument) => nameof(VisitIfNull);
     }
 }

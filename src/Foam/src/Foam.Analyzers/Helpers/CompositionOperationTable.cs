@@ -39,6 +39,11 @@ internal static class CompositionOperationTable
         PlanOperationKind.When,
         Fluent | Combinator | ComposedArgument);
 
+    private static readonly CompositionOperation s_ifNull = new(
+        "IfNull",
+        PlanOperationKind.IfNull,
+        Fluent | Combinator);
+
     private static readonly CompositionOperation s_finally = new(
         "Finally",
         PlanOperationKind.Finally,
@@ -106,6 +111,7 @@ internal static class CompositionOperationTable
         s_mapError,
         s_orElse,
         s_when,
+        s_ifNull,
         s_finally,
         s_where,
         s_select,
@@ -130,6 +136,7 @@ internal static class CompositionOperationTable
             "MapError" => s_mapError,
             "OrElse" => s_orElse,
             "When" => s_when,
+            "IfNull" => s_ifNull,
             "Finally" => s_finally,
             "Where" => s_where,
             "Select" => s_select,

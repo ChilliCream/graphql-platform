@@ -62,6 +62,8 @@ internal sealed class PlanNormalizer : PlanOperationVisitor<NoArgument, PlanOper
 
     public override PlanOperationInfo VisitWhen(WhenOperationInfo node, NoArgument argument) => Rebuild(node);
 
+    public override PlanOperationInfo VisitIfNull(IfNullOperationInfo node, NoArgument argument) => Rebuild(node);
+
     public override PlanOperationInfo VisitWhenAll(WhenAllOperationInfo node, NoArgument argument) => Rebuild(node);
 
     public override PlanOperationInfo VisitFlow(FlowOperationInfo node, NoArgument argument) => Rebuild(node);

@@ -116,6 +116,17 @@ internal partial class ComputedPlanTypes(
         return (node.FlowChildren.Count == 0 ? null : ReadCorrection(node, 0)) ?? PassOn(node, body);
     }
 
+    private (string? Type, bool IsRebound) ReadIfNull(IfNullOperationInfo node, TypeSite context)
+    {
+        var (scope, _, _, writeScope) = context;
+        var source = Visit(node.FlowChildren[0], scope, writeScope: writeScope).Type;
+        Visit(node.FlowChildren[1], scope, writeScope: writeScope);
+        var type =
+            source?.EndsWith("?", StringComparison.Ordinal) == true ? source.Substring(0, source.Length - 1) : source;
+        return type is null || type == node.ValueType ? (node.ValueType, false)
+            : IsCorrected(node.FlowChildren[0]) ? SaveCorrection(node, type) : SaveResult(node, type);
+    }
+
     private (string? Type, bool IsRebound) ReadChoice(PlanOperationInfo node, TypeSite context)
     {
         var (scope, _, _, writeScope) = context;

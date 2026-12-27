@@ -212,6 +212,7 @@ public partial class GuideTests
     [InlineData("FOAM206", "GetProjectName.Error error")]
     [InlineData("FOAM210", "public sealed partial record CheckInitiative(")]
     [InlineData("FOAM210", "public sealed partial record CheckProject(")]
+    [InlineData("FOAM229", "public sealed partial record Job(string? Name)")]
     [InlineData("FOAM505", "public sealed partial record Echo<T>(")]
     [InlineData("FOAM505", "public sealed partial record CheckOwner<T>(")]
     [InlineData("FOAM505", "public sealed partial record GetTypeName<T>")]
@@ -245,6 +246,30 @@ public partial class GuideTests
         Assert.Contains($"\n{diagnostics.First().GetMessage()}\n", page, StringComparison.Ordinal);
         repaired.AssertValid();
         Assert.Empty(await repaired.AnalyzeAsync());
+    }
+
+    [Theory]
+    [InlineData("BlockJob")]
+    [InlineData("HelperJob")]
+    [InlineData("ConditionalJob")]
+    public async Task IfNullPage_Should_ShowTheRepair_When_TheFactoryHidesTheError(string marker)
+    {
+        // arrange
+        var snippets = ChapterBlock()
+            .Matches(ReadDiagnosticPage("FOAM229"))
+            .Select(match => match.Groups["code"].Value)
+            .Where(code => code.Contains($"record {marker}(", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(2, snippets.Length);
+
+        // act
+        var wrong = new CompilationTest(snippets[0]).Run();
+        var correct = new CompilationTest(snippets[1]).Run();
+
+        // assert
+        Assert.Equal(["FOAM229"], (await wrong.AnalyzeAsync()).Select(static issue => issue.Id));
+        correct.AssertValid();
+        Assert.Empty(await correct.AnalyzeAsync());
     }
 
     [Theory]

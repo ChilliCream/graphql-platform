@@ -630,6 +630,11 @@ internal static class Errors
         "{0}",
         "The constant maxDegreeOfParallelism of ParallelForEach is neither positive nor -1.");
 
+    public static readonly DiagnosticDescriptor UnsupportedIfNullError = PlanError(
+        "FOAM229",
+        "Unsupported IfNull error",
+        "IfNull needs a parameterless expression lambda whose body calls Foam's Error directly.");
+
     /// <summary>
     /// The project sets a language version that cannot compile the generated code.
     /// </summary>
@@ -653,6 +658,7 @@ internal static class Errors
                 or "FOAM219"
                 or "FOAM221"
                 or "FOAM222"
+                or "FOAM229"
                 or "FOAM306"
                 or "FOAM308"
                 or "FOAM310"

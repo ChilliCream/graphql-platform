@@ -1057,10 +1057,69 @@ internal sealed partial class PlanInspector(
                 {
                     ConditionOperand = OperandInspector.ReadExpression(arg, _methodStart)
                 };
+            case "IfNull":
+                return ReadIfNull(call, site, member, arg);
             case "Finally":
                 return new FinallyOperationInfo(site, new([Read(source), Read(arg)]));
         }
         return null;
+    }
+
+    private PlanOperationInfo? ReadIfNull(
+        InvocationExpressionSyntax call,
+        LocationInfo site,
+        MemberAccessExpressionSyntax member,
+        ExpressionSyntax arg)
+    {
+        var binding = Model.GetSymbolInfo(call, CancellationToken);
+        if (binding.Symbol is IMethodSymbol method && !method.ContainingType.IsDefinition(Symbols.StepExtensions)
+            || !binding.CandidateSymbols.IsEmpty
+                && binding.CandidateSymbols.All(candidate =>
+                    !candidate.ContainingType.IsDefinition(Symbols.StepExtensions)
+                ))
+        {
+            return null;
+        }
+
+        var source = member.Expression;
+        if (SymbolExtensions.Unwrap(arg) is ParenthesizedLambdaExpressionSyntax lambda
+            && lambda.AsyncKeyword.RawKind == 0
+            && lambda.ParameterList.Parameters.Count == 0
+            && lambda.ExpressionBody is { } body
+            && SymbolExtensions.Unwrap(body) is InvocationExpressionSyntax failure
+            && SymbolExtensions.NameOf(failure.Expression) == "Error"
+            && _factories.IsFlowCall(failure))
+        {
+            return new IfNullOperationInfo(site, new([Read(source), Read(failure)]));
+        }
+
+        if (binding is { Symbol: null, CandidateSymbols.IsEmpty: true }
+            && Symbols.CompilationStep is { } step)
+        {
+            // The source's concrete step type and wrapper extensions are available after factory generation.
+            if (overloads.BindInvocation(call, CancellationToken) is { } target
+                && !target.ContainingType.IsDefinition(Symbols.StepExtensions))
+            {
+                return Unsupported(call);
+            }
+
+            var operation = Read(source);
+            _extensions ??= new(context, _factories, usingResolver, IsStableInferenceSource);
+            if (_extensions.ReadStepValue(source, operation) is { } value)
+            {
+                var type = SyntaxFactory.ParseTypeName(step.Construct(value).TypeName());
+                var invocation = call.WithExpression(member.WithExpression(SyntaxFactory.DefaultExpression(type)));
+                if (Model
+                        .GetSpeculativeSymbolInfo(call.SpanStart, invocation, SpeculativeBindingOption.BindAsExpression)
+                        .Symbol
+                        is IMethodSymbol selected
+                    && !selected.ContainingType.IsDefinition(Symbols.StepExtensions))
+                {
+                    return null;
+                }
+            }
+        }
+        return Unsupported(arg, Errors.UnsupportedIfNullError.Id, Source(arg));
     }
 
     private PlanOperationInfo ReadContinuation(

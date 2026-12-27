@@ -60,6 +60,9 @@ public sealed class CompositionOperationTableTests
     [InlineData("Where", "Combinator", true)]
     [InlineData("Select", "ComposedArgument", false)]
     [InlineData("SelectMany", "ComposedArgument", true)]
+    [InlineData("IfNull", "Fluent", true)]
+    [InlineData("IfNull", "Combinator", true)]
+    [InlineData("IfNull", "ComposedArgument", false)]
     [InlineData("Recover", "Fluent", false)]
     [InlineData(null, "Fluent", false)]
     public void Has_Should_AnswerTheSitesQuestion_When_ANameIsAsked(string? name, string flags, bool expected)

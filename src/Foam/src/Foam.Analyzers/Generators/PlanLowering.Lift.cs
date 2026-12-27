@@ -99,6 +99,8 @@ internal sealed partial class PlanLowering : PlanOperationVisitor<LowerSite, Low
             ? WriteWhen(node, site.Type, site.Scope, condition, PrepareContinuation.Identity(site.Type))
             : null;
 
+    public override LoweredNode? VisitIfNull(IfNullOperationInfo node, LowerSite site) => PrepareChild(node, site);
+
     public override LoweredNode? VisitQueryClause(QueryClauseOperationInfo node, LowerSite site) => null;
 
     public override LoweredNode? VisitUnknown(UnknownOperationInfo node, LowerSite site) => null;

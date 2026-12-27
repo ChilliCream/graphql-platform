@@ -506,6 +506,19 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         return work;
     }
 
+    private FlowResult AnalyzeIfNull(IfNullOperationInfo operation, FlowState state, Region region)
+    {
+        var source = Analyze(operation.Children[0], state, region);
+        var failure = AnalyzeContinuation(operation.Children[1], state, region, source);
+        if (source.CanSucceed)
+        {
+            source.Include(failure);
+        }
+        source.Value = source.Value.WithoutNull();
+        source.Node = FlowOperationInfo.Create(IfNull, null, new([source.Node, failure.Node]));
+        return source;
+    }
+
     private FlowResult AnalyzeSequence(SequenceOperationInfo operation, FlowState state, Region region)
     {
         using var scope = state.EnterScope();
@@ -879,6 +892,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                     .What($"'{args[0]}' in '{step}' does not run steps.")
                     .Found($"C# selects '{args[1]}'.")
                     .FixWithMessage(args[3], $"Write 'ForEach({args[2]}, ...)'."),
+                "FOAM229" => diagnostic
+                    .Input("failure")
+                    .What($"'{step}' cannot compose the IfNull error '{args[0]}'.")
+                    .Found("The argument does not show a direct Foam error.")
+                    .Guide("Write '() => Error(error)', with the error for the missing value."),
                 "FOAM306" => diagnostic
                     .What($"'{args[0]}' in '{step}' uses the error '{args[1]}' directly.")
                     .Guide($"Switch on '{args[1]}' or return it unchanged. To read an error's data, match its type."),

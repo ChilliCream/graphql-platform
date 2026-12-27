@@ -73,6 +73,7 @@ Foam cannot read or run the way you put steps together in `Execute`.
 | [FOAM224](./foam224.md) | Step contract not used                    | Warning  |
 | [FOAM226](./foam226.md) | ParallelForEach without asynchronous work | Warning  |
 | [FOAM227](./foam227.md) | Invalid maxDegreeOfParallelism            | Error    |
+| [FOAM229](./foam229.md) | Unsupported IfNull error                  | Error    |
 
 # Outcomes and errors
 
