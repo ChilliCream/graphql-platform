@@ -162,7 +162,7 @@ internal sealed partial class PlanInspector
         {
             var tag = SymbolExtensions.FindFailureType(Model, wrapper, CancellationToken);
             var tagName = FindContractErrorName(tag);
-            return new FailOperationInfo(At(expression), tagName)
+            return new FailOperationInfo(At(wrapper), tagName)
             {
                 ConversionType = "global::Foam.Failure",
                 ErrorType = tagName is not null && tag is not null ? ErrorTypeInfo.From(tag, Model.Compilation) : null,
@@ -337,7 +337,7 @@ internal sealed partial class PlanInspector
     private string? FailureBinding(ExpressionSyntax expression, bool includeTypedAliases = false)
     {
         if (_failureParameters is not { Count: > 0 } parameters
-            || SymbolExtensions.Unwrap(expression) is not IdentifierNameSyntax identifier)
+            || UntargetedArm(expression) is not IdentifierNameSyntax identifier)
         {
             return null;
         }
@@ -370,7 +370,7 @@ internal sealed partial class PlanInspector
     }
 
     private InvocationExpressionSyntax? ReadErrorWrapper(ExpressionSyntax expression)
-        => SymbolExtensions.Unwrap(expression) is InvocationExpressionSyntax { ArgumentList.Arguments.Count: 1 } call
+        => UntargetedArm(expression) is InvocationExpressionSyntax { ArgumentList.Arguments.Count: 1 } call
         && SymbolExtensions.NameOf(call.Expression) == "Error"
         && _factories.IsFlowCall(call)
             ? call
@@ -389,7 +389,7 @@ internal sealed partial class PlanInspector
     // Boxing a reference type to object keeps the same instance.
     private ExpressionSyntax UnwrapObjectCasts(ExpressionSyntax expression)
     {
-        expression = SymbolExtensions.Unwrap(expression);
+        expression = UntargetedArm(expression);
         return expression is CastExpressionSyntax cast && HandlerRules.IsObjectCast(cast, Model, CancellationToken)
             ? UnwrapObjectCasts(cast.Expression)
             : expression;
@@ -399,11 +399,7 @@ internal sealed partial class PlanInspector
     // switch, and the plan cannot read an error wrapper around a cast.
     private bool IsFailurePosition(ExpressionSyntax expression, bool isCast = false)
     {
-        var value = expression;
-        while (value.Parent is ParenthesizedExpressionSyntax parentheses)
-        {
-            value = parentheses;
-        }
+        var value = OutermostHandlerOperand(expression);
         return value.Parent switch
         {
             CastExpressionSyntax cast => HandlerRules.IsObjectCast(cast, Model, CancellationToken)
@@ -421,14 +417,23 @@ internal sealed partial class PlanInspector
 
     private static bool IsHandlerResultPosition(ExpressionSyntax result)
     {
-        while (result.Parent is ParenthesizedExpressionSyntax parentheses)
-        {
-            result = parentheses;
-        }
+        result = OutermostHandlerOperand(result);
         return result.Parent is LambdaExpressionSyntax
             || result.Parent is SwitchExpressionArmSyntax { Expression: var arm } && arm == result
             || result.Parent is ConditionalExpressionSyntax conditional
                 && (conditional.WhenTrue == result || conditional.WhenFalse == result);
+    }
+
+    private static ExpressionSyntax OutermostHandlerOperand(ExpressionSyntax expression)
+    {
+        while (
+            expression.Parent is ExpressionSyntax parent
+            && (parent is ParenthesizedExpressionSyntax || parent.IsKind(SyntaxKind.SuppressNullableWarningExpression))
+        )
+        {
+            expression = parent;
+        }
+        return expression;
     }
 
     private bool IsExhaustiveErrorSwitch(SwitchExpressionSyntax match, EquatableArray<ErrorPatternInfo> patterns)
