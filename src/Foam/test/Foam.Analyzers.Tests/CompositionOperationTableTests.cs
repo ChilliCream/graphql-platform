@@ -66,6 +66,20 @@ public sealed class CompositionOperationTableTests
         => Assert.Equal(expected, CompositionOperationTable.Has(name, Enum.Parse<CompositionOperationFlags>(flags)));
 
     [Fact]
+    public void Table_Should_RecognizeMatch_AsAChoiceWithAComposedArgument()
+    {
+        // act
+        var operation = CompositionOperationTable.Find("Match");
+
+        // assert
+        Assert.NotNull(operation);
+        Assert.Equal(PlanOperationKind.Choice, operation.Value.Kind);
+        Assert.Equal(
+            CompositionOperationFlags.FlowFunction | CompositionOperationFlags.ComposedArgument,
+            operation.Value.Flags);
+    }
+
+    [Fact]
     public void Table_Should_GiveEachOperationItsPlanKind_When_ItIsRead()
     {
         // act

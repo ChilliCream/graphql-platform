@@ -1375,6 +1375,79 @@ public sealed class HiddenOperationNameTests
                 .Where(static message => message.StartsWith("FOAM204", StringComparison.Ordinal)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Generate_Should_KeepANonGenericMatchStepDistinctFromFlowMatch(bool imported)
+    {
+        // arrange
+        const string body =
+            "from text in Match<string>(E == P ? ParseEmail(E) : ParsePassword(P)) "
+            + "from length in Match(text) select length.Length";
+        var test = imported
+            ? Compile("Match", Place(body), EmitLibrary("Match", UserStep))
+            : Compile("Match", UserStep + "\n" + Place(body));
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+    }
+
+    [Theory]
+    [InlineData("Match<string>", "Match", ", bool Match", "")]
+    [InlineData("Match<string>", "Match(E)", "", Inherited)]
+    [InlineData("Flow.Match<string>", "Match(E)", "", Inherited)]
+    [InlineData("Match<string>", "System.Text.RegularExpressions.Regex.Match(E, P).Success", "", "")]
+    public void Generate_Should_KeepOtherNamesInTheCondition_When_MatchSuppliesTheTargetType(
+        string target,
+        string condition,
+        string input,
+        string inherited)
+    {
+        // arrange
+        var test = Compile(
+            "Match",
+            Place(
+                $"{target}({condition} ? ParseEmail(E) : ParsePassword(P)).Map(value => value.Length)",
+                input: input,
+                baseList: inherited.Length > 0 ? " : Rules" : ""),
+            inherited: inherited);
+        test.AddReference(
+            MetadataReference.CreateFromFile(typeof(System.Text.RegularExpressions.Regex).Assembly.Location));
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Generate_Should_LeaveSameSignatureAmbiguous_When_BothMatchFactoriesAreImported(bool imported)
+    {
+        // arrange
+        const string step = """
+            [Step] public sealed partial record OPERATION<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next;
+            }
+            """;
+        var place = Place("Match<string>(E == P ? ParseEmail(E) : ParsePassword(P)).Map(value => value.Length)");
+        var test = imported
+            ? Compile("Match", place, EmitLibrary("Match", step))
+            : Compile("Match", step + "\n" + place);
+
+        // act
+        var run = test.Run(allowAuthoredErrors: true);
+
+        // assert
+        Assert.Contains(Errors(run), static diagnostic => diagnostic.Id == "CS0121");
+    }
+
     private static CompilationTest Compile(
         string operation,
         string declarations,

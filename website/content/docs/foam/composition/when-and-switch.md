@@ -3,7 +3,7 @@ title: "When and Switch"
 description: "Run a Foam step only if a condition is true, or choose the next step with a C# conditional or switch expression."
 ---
 
-`When` runs a step or skips it. To choose between several steps, use a normal C# conditional expression (`?:`) or a `switch` expression.
+`Match<T>` gives the steps in a C# conditional expression (`?:`) or a `switch` expression a common type. The expression chooses which step runs. To run a step or skip it, use `When`.
 
 # When
 
@@ -51,7 +51,7 @@ This example skips the save when the project already has the requested name:
 ```csharp
 from project in GetProjectById(Id)
 where CanWrite(project)
-from result in (IStep<Project>)(project.Name == Name
+from result in Match<Project>(project.Name == Name
     ? Ok(project)
     : Rename(project, Name))
 select result
@@ -63,9 +63,9 @@ select result
 ```csharp
 GetProjectById(Id)
     .Do(project => CanWrite(project))
-    .Then(IStep<Project> (project) => project.Name == Name
+    .Then(project => Match<Project>(project.Name == Name
         ? Ok(project)
-        : Rename(project, Name))
+        : Rename(project, Name)))
 ```
 
 </Fluent>
@@ -73,7 +73,11 @@ GetProjectById(Id)
 
 `Ok(project)` is a step that does no work and returns `project` as its value.
 
-The two branches have different C# types, so the code only compiles if you specify their common type, `IStep<Project>`. In LINQ, you write this as a cast around the conditional expression. In the fluent version, you write it as the return type of the lambda, before its parameter.
+`Match<Project>` tells C# that both branches are steps that return a `Project`. The steps themselves have different types: `Ok(project)` returns a `Result<Project>`, while `Rename(project, Name)` returns a `Rename`. Write `<Project>` explicitly. Without it, C# cannot infer the type from these two steps and reports `CS0411`.
+
+`Match` only names the common type. The conditional expression still chooses the step, and Foam can still see every step in both branches.
+
+You can give C# the same information with a cast around the expression, `(IStep<Project>)(...)`, or an explicit return type on the lambda, `IStep<Project> (project) => ...`.
 
 # Choose between several steps
 
@@ -87,7 +91,7 @@ In this example, the operation has an input named `Change`, an enum with three p
 ```csharp
 from project in GetProjectById(Id)
 where CanWrite(project)
-from result in (IStep<Project>)(Change switch
+from result in Match<Project>(Change switch
 {
     Change.Rename => Rename(project, Name),
     Change.Archive => Archive(project),
@@ -102,12 +106,12 @@ select result
 ```csharp
 GetProjectById(Id)
     .Do(project => CanWrite(project))
-    .Then(IStep<Project> (project) => Change switch
+    .Then(project => Match<Project>(Change switch
     {
         Change.Rename => Rename(project, Name),
         Change.Archive => Archive(project),
         _ => Ok(project)
-    })
+    }))
 ```
 
 </Fluent>
@@ -115,7 +119,11 @@ GetProjectById(Id)
 
 # Return an error from a branch
 
-You can pair `Error(...)` with `Ok(project)`, but not with a step such as `Rename(project, Name)`, because C# cannot convert `Error(...)` to `IStep<Project>`. When another branch runs a step, write a small [step](../writing-steps.md) that returns the error and call it in that branch.
+You can pair `Error(...)` with `Ok(project)` without `Match`. You cannot pair `Error(...)` with a step such as `Rename(project, Name)` because C# cannot convert `Error(...)` to `IStep<Project>`.
+
+With `Match<Project>`, the compiler points to the whole conditional expression rather than the branch that returns the error: `CS1503: cannot convert from 'target-typed conditional expression' to 'Foam.IStep<Project>'`.
+
+Write a small [step](../writing-steps.md) that returns the error and call it in that branch instead.
 
 # Handle a missing value
 
@@ -200,7 +208,7 @@ Run `CreateProject` only when the lookup returns `null`. Otherwise, keep the exi
 
 ```csharp
 from found in FindProjectById(Id)
-from project in (IStep<Project>)(found is null
+from project in Match<Project>(found is null
     ? CreateProject(Id, Name)
     : Ok(found))
 select project
@@ -211,9 +219,9 @@ select project
 
 ```csharp
 FindProjectById(Id)
-    .Then(IStep<Project> (project) => project is null
+    .Then(project => Match<Project>(project is null
         ? CreateProject(Id, Name)
-        : Ok(project))
+        : Ok(project)))
 ```
 
 </Fluent>

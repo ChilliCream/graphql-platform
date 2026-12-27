@@ -885,6 +885,8 @@ internal sealed partial class PlanInspector(
                 return ReadWhenAll(call, site, args);
             case "Validate" when args.Count is >= 2 and <= 8:
                 return ReadValidate(call, site, args);
+            case "Match" when args.Count == 1:
+                return Read(args[0].Expression);
         }
         return null;
     }

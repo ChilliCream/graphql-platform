@@ -25,6 +25,25 @@ public sealed class CompositionStyleDetectorTests
     }
 
     [Theory]
+    [InlineData("Match<int>")]
+    [InlineData("Flow.Match<int>")]
+    public void At_Should_KeepQueryStyle_When_TheQueryIsAMatchArm(string call)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var tree = CSharpSyntaxTree.ParseText(
+            $$"""
+            record Read(bool Flag)
+            {
+                IStep<int> Execute() => {{call}}(Flag ? from item in Load() select item : Recover());
+            }
+            """,
+            cancellationToken: token);
+        var query = tree.GetRoot(token).DescendantNodes().OfType<QueryExpressionSyntax>().Single();
+
+        Assert.Equal(CompositionStyle.Query, CompositionStyleDetector.At(query.FromClause.Expression.GetLocation()));
+    }
+
+    [Theory]
     [InlineData("ForEach")]
     [InlineData("ParallelForEach")]
     public void At_Should_KeepQueryStyle_When_TheQueryIsALoopBody(string operation)

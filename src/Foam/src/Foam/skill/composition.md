@@ -6,16 +6,16 @@ A composition is one expression, and that expression is all Foam sees. Each shap
 
 ## Pick the shape
 
-| The use case | Shape | Steps run | Errors of the result |
-|---|---|---|---|
-| A step needs the value or the check of an earlier one | `from` clauses, or `Then` and `Do` | In order. The first error ends the plan. | Each step's errors |
-| The next step depends on a value | A conditional or a `switch` inside `Then` or `from` | The branch that matches | The errors of all branches |
-| A step that returns no value runs only sometimes | `step.When(condition)` | The step, or nothing | The step's errors |
-| The same step for each item, in order | `ForEach(items, item => ...)` | One item after the other. The first error ends the loop. | The item step's errors |
-| The same step for each item, and each waits for I/O | `ParallelForEach(items, item => ..., maxDegreeOfParallelism: n)` | Up to `n` at a time. An error cancels the others. | The item step's errors |
-| Two to four different steps that wait for I/O | `WhenAll(a, b)` | At the same time. An error cancels the others. | Each step's errors |
-| The caller should see every problem at once, such as the fields of a form | `Validate(a, b)`, two to eight steps | All of them, in order | One `ValidationFailed` that holds all errors |
-| The data is a tree | A composition that calls itself | Until a branch returns without the call | Found by Foam |
+| The use case                                                              | Shape                                                            | Steps run                                                | Errors of the result                         |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------- |
+| A step needs the value or the check of an earlier one                     | `from` clauses, or `Then` and `Do`                               | In order. The first error ends the plan.                 | Each step's errors                           |
+| The next step depends on a value                                          | A conditional or a `switch` inside `Then` or `from`              | The branch that matches                                  | The errors of all branches                   |
+| A step that returns no value runs only sometimes                          | `step.When(condition)`                                           | The step, or nothing                                     | The step's errors                            |
+| The same step for each item, in order                                     | `ForEach(items, item => ...)`                                    | One item after the other. The first error ends the loop. | The item step's errors                       |
+| The same step for each item, and each waits for I/O                       | `ParallelForEach(items, item => ..., maxDegreeOfParallelism: n)` | Up to `n` at a time. An error cancels the others.        | The item step's errors                       |
+| Two to four different steps that wait for I/O                             | `WhenAll(a, b)`                                                  | At the same time. An error cancels the others.           | Each step's errors                           |
+| The caller should see every problem at once, such as the fields of a form | `Validate(a, b)`, two to eight steps                             | All of them, in order                                    | One `ValidationFailed` that holds all errors |
+| The data is a tree                                                        | A composition that calls itself                                  | Until a branch returns without the call                  | Found by Foam                                |
 
 ## Branch on a value
 
@@ -41,11 +41,11 @@ public sealed partial record RenameIfNeeded(int Id, string Name, bool Notify)
 {
     private IStep<Project> Execute()
         => GetProjectById(Id)
-            .Then(IStep<Project> (project) => project.Name == Name
+            .Then(project => Match<Project>(project.Name == Name
                 ? Ok(project)
                 : CanWrite(project)
                     .Then(_ => Rename(project, Name))
-                    .Do(renamed => NotifyOwner(renamed).When(Notify)));
+                    .Do(renamed => NotifyOwner(renamed).When(Notify))));
 }
 
 [Step]
@@ -53,14 +53,14 @@ public sealed partial record RenameIfNeededQuery(int Id, string Name)
 {
     private IStep<Project> Execute()
         => from project in GetProjectById(Id)
-           from result in (IStep<Project>)(project.Name == Name
+           from result in Match<Project>(project.Name == Name
                ? Ok(project)
                : CanWrite(project).Then(_ => Rename(project, Name)))
            select result;
 }
 ```
 
-- **Name the result type when the arms have different types.** `Ok(project)` is a `Result<Project>` and `Rename(...)` is a `Rename`, so C# finds no common type. Write the lambda as `IStep<Project> (project) => ...`, or cast the branch in a query to `(IStep<Project>)(...)`.
+- **When the steps have different types, wrap the `?:` or `switch` expression in [`Match<T>`](../composition/when-and-switch.md#choose-between-two-steps).** Write the result type explicitly in both styles, as in `Match<Project>(...)`.
 - **`Ok(value)` is the arm that does nothing**, and `Error(new X())` is the arm that fails.
 - **A check in one arm proves nothing for the code after the branch.** A write after the branch needs the check on every arm, or after the branch. See [conditions](conditions.md).
 - **`When(false)` skips the step and succeeds.** It exists for steps that return no value, such as a notification. Never use it on a check.
