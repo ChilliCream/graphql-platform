@@ -39,7 +39,7 @@ export function listBlogPosts(): {
   );
 }
 
-/** Build the canonical URL for a blog post stem. The URL slug mirrors the
+/** Build the canonical URL for a blog post stem. The URL slug is the URL-encoded
  *  markdown file name, e.g. /blog/2019-06-05-hot-chocolate-9. */
 export function blogUrlForStem(parsed: BlogStem): string {
   return urlForEntry(

@@ -19,7 +19,7 @@ response:
           {
             "id": "i1",
             "ownerLabel": null,
-            "coverLabel": null,
+            "coverLabel": "Cover: Owner of cover-i1",
             "cover": {
               "id": "cover-i1"
             }
@@ -35,14 +35,6 @@ response:
         ]
       },
       "errors": [
-        {
-          "message": "A value that this field requires is not available.",
-          "path": [
-            "items",
-            0,
-            "coverLabel"
-          ]
-        },
         {
           "message": "A value that this field requires is not available.",
           "path": [
@@ -83,8 +75,8 @@ sourceSchemas:
       - request:
           accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
           document: |
-            query Op_740eb7ce_9($__fusion_10_id: String!) {
-              photoById(id: $__fusion_10_id) {
+            query Op_740eb7ce_8($__fusion_9_id: String!) {
+              photoById(id: $__fusion_9_id) {
                 owner {
                   name
                 }
@@ -92,7 +84,7 @@ sourceSchemas:
             }
           variables: |
             {
-              "__fusion_10_id": "photo-1"
+              "__fusion_9_id": "photo-1"
             }
         response:
           statusCode: 500
@@ -198,48 +190,6 @@ sourceSchemas:
                   ]
                 }
               }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query Op_740eb7ce_6($__fusion_6_id: String!) {
-              itemById(id: $__fusion_6_id) {
-                cover {
-                  id
-                }
-              }
-            }
-          variables: |
-            [
-              {
-                "__fusion_6_id": "i1"
-              },
-              {
-                "__fusion_6_id": "i2"
-              }
-            ]
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "itemById": {
-                    "cover": {
-                      "id": "cover-i1"
-                    }
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "itemById": {
-                    "cover": {
-                      "id": "cover-i2"
-                    }
-                  }
-                }
-              }
   - name: d
     schema: |
       schema {
@@ -268,8 +218,8 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query Op_740eb7ce_4($__fusion_4_id: String!) {
-              coverById(id: $__fusion_4_id) {
+            query Op_740eb7ce_3($__fusion_3_id: String!) {
+              coverById(id: $__fusion_3_id) {
                 artist {
                   id
                 }
@@ -278,10 +228,10 @@ sourceSchemas:
           variables: |
             [
               {
-                "__fusion_4_id": "cover-i1"
+                "__fusion_3_id": "cover-i1"
               },
               {
-                "__fusion_4_id": "cover-i2"
+                "__fusion_3_id": "cover-i2"
               }
             ]
         response:
@@ -325,18 +275,18 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query Op_740eb7ce_5($__fusion_5_id: String!) {
-              ownerById(id: $__fusion_5_id) {
+            query Op_740eb7ce_4($__fusion_4_id: String!) {
+              ownerById(id: $__fusion_4_id) {
                 name
               }
             }
           variables: |
             [
               {
-                "__fusion_5_id": "owner-cover-i1"
+                "__fusion_4_id": "owner-cover-i1"
               },
               {
-                "__fusion_5_id": "owner-cover-i2"
+                "__fusion_4_id": "owner-cover-i2"
               }
             ]
         response:
@@ -396,37 +346,66 @@ sourceSchemas:
       union Media = Photo | Audio | Video
     interactions:
       - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
-          document: |
-            query Op_740eb7ce_3(
-              $__fusion_2_name: String
-              $__fusion_3_id: String!
-              $__fusion_7_name: String
-            ) {
-              itemById(id: $__fusion_3_id) {
-                coverLabel(name: $__fusion_2_name)
-                ownerLabel(name: $__fusion_7_name)
-              }
-            }
-          variables: |
-            {
-              "__fusion_2_name": "Owner of cover-i2",
-              "__fusion_3_id": "i2",
-              "__fusion_7_name": "Owner of video-2"
-            }
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_740eb7ce_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+                  itemById(id: $__fusion_1_id) {
+                    coverLabel(name: $__fusion_2_name)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_1_id": "i1",
+                    "__fusion_2_name": "Owner of cover-i1"
+                  },
+                  {
+                    "__fusion_1_id": "i2",
+                    "__fusion_2_name": "Owner of cover-i2"
+                  }
+                ]
+            - document: |
+                query Op_740eb7ce_5($__fusion_5_name: String, $__fusion_6_id: String!) {
+                  itemById(id: $__fusion_6_id) {
+                    ownerLabel(name: $__fusion_5_name)
+                  }
+                }
+              variables: |
+                {
+                  "__fusion_5_name": "Owner of video-2",
+                  "__fusion_6_id": "i2"
+                }
         response:
+          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
                 "data": {
                   "itemById": {
-                    "coverLabel": "Cover: Owner of cover-i2",
+                    "coverLabel": "Cover: Owner of cover-i1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "coverLabel": "Cover: Owner of cover-i2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
                     "ownerLabel": "Label: Owner of video-2"
                   }
                 }
               }
 operationPlan:
-  id: 5b60d09de19ac09d6bb2626fd4304eb876ac33f2e9ee4e6790ccec0bf629af6c
+  id: b796c9882c66f8cd0b20b6ce0da022f637c9a52d32f3c1272e629b83b04dce08
   operation:
     - document: |
         {
@@ -437,13 +416,13 @@ operationPlan:
             coverLabel
             cover {
               id
+              id @fusion__requirement
             }
             cover @fusion__requirement {
               artist @fusion__requirement {
                 name @fusion__requirement
                 id @fusion__requirement
               }
-              id @fusion__requirement
             }
             media @fusion__requirement {
               __typename @fusion__requirement
@@ -472,8 +451,8 @@ operationPlan:
       id: 15326b740790476b97bd74a70f81c6cc
       hash: 740eb7ce7e6a73d6826e2d054f78bc8d
       shortHash: 740eb7ce
-  searchSpace: 5
-  expandedNodes: 24
+  searchSpace: 2
+  expandedNodes: 6
   nodes:
     - id: 1
       type: Operation
@@ -509,136 +488,161 @@ operationPlan:
         xxHash: 11744719707028153528
       resultSelectionSet: >-
         { items { id cover media { __typename ... on Photo { __typename id } ... on Audio { __typename id } ... on Video { owner } } } }
+    - id: 8
+      type: Operation
+      schema: b
+      operation:
+        name: Op_740eb7ce_8
+        kind: Query
+        document: |
+          query Op_740eb7ce_8($__fusion_9_id: String!) {
+            photoById(id: $__fusion_9_id) {
+              owner {
+                name
+              }
+            }
+          }
+        hash: 2babdda25779b7fd00b72cb90e1ba4dd27214430d202ec1efa055c2ddf5b7334
+        shortHash: 2babdda2
+        xxHash: 17541276310171058449
+      lookupTypeName: Photo
+      resultSelectionSet: >-
+        { owner }
+      source: $.photoById
+      target: $.items.media<Photo>
+      requirements:
+        - name: __fusion_9_id
+          type: String!
+          path: $.items.media<Photo>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
     - id: 3
       type: Operation
-      schema: r
+      schema: d
       operation:
         name: Op_740eb7ce_3
         kind: Query
         document: |
-          query Op_740eb7ce_3(
-            $__fusion_2_name: String
-            $__fusion_3_id: String!
-            $__fusion_7_name: String
-          ) {
-            itemById(id: $__fusion_3_id) {
-              coverLabel(name: $__fusion_2_name)
-              ownerLabel(name: $__fusion_7_name)
-            }
-          }
-        hash: af5e3751f84058a3372476f9fbdad3d9cd11871cca032381d11bb4774285755e
-        shortHash: af5e3751
-        xxHash: 8681417876075633245
-      lookupTypeName: Item
-      resultSelectionSet: >-
-        { coverLabel ownerLabel }
-      source: $.itemById
-      target: $.items
-      requirements:
-        - name: __fusion_2_name
-          type: String
-          path: $.items
-          selectionMap: >-
-            cover.artist.name
-        - name: __fusion_3_id
-          type: String!
-          path: $.items
-          selectionMap: >-
-            id
-        - name: __fusion_7_name
-          type: String
-          path: $.items
-          selectionMap: >-
-            media<Photo>.owner.name | media<Audio>.owner.name | media<Video>.owner.name
-      dependencies:
-        - id: 1
-        - id: 4
-        - id: 5
-        - id: 7
-        - id: 8
-        - id: 9
-    - id: 4
-      type: Operation
-      schema: d
-      operation:
-        name: Op_740eb7ce_4
-        kind: Query
-        document: |
-          query Op_740eb7ce_4($__fusion_4_id: String!) {
-            coverById(id: $__fusion_4_id) {
+          query Op_740eb7ce_3($__fusion_3_id: String!) {
+            coverById(id: $__fusion_3_id) {
               artist {
                 id
               }
             }
           }
-        hash: a36712b4a8f9da6a33b5f6fdd277f3fc24e88a48a90da634a759667829a0d2cc
-        shortHash: a36712b4
-        xxHash: 4677991469686290321
+        hash: b4da2917425ddd1a7814fdf4f371e3418fc6dee9e5ca6603e4cfd4afada80710
+        shortHash: b4da2917
+        xxHash: 11989090273841054324
       lookupTypeName: Cover
       resultSelectionSet: >-
         { artist }
       source: $.coverById
       target: $.items.cover
+      batchingGroupId: 9
       requirements:
-        - name: __fusion_4_id
+        - name: __fusion_3_id
           type: String!
           path: $.items.cover
           selectionMap: >-
             id
       dependencies:
-        - id: 6
-    - id: 5
-      type: Operation
-      schema: e
-      operation:
-        name: Op_740eb7ce_5
-        kind: Query
-        document: |
-          query Op_740eb7ce_5($__fusion_5_id: String!) {
-            ownerById(id: $__fusion_5_id) {
-              name
-            }
-          }
-        hash: 6b77f6c1cb28ba3bddb140169e539dc2cb820b615833ce757ef40ba69090c899
-        shortHash: 6b77f6c1
-        xxHash: 9673449441766398040
-      lookupTypeName: Owner
-      resultSelectionSet: >-
-        { name }
-      source: $.ownerById
-      target: $.items.cover.artist
-      requirements:
-        - name: __fusion_5_id
-          type: String!
-          path: $.items.cover.artist
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 4
-        - id: 8
+        - id: 1
     - id: 6
       type: Operation
-      schema: c
+      schema: d
       operation:
         name: Op_740eb7ce_6
         kind: Query
         document: |
-          query Op_740eb7ce_6($__fusion_6_id: String!) {
-            itemById(id: $__fusion_6_id) {
-              cover {
+          query Op_740eb7ce_6($__fusion_7_id: String!) {
+            audioById(id: $__fusion_7_id) {
+              owner {
                 id
               }
             }
           }
-        hash: 36077fbec085444bfef4f1b2e553bfaa82a272f46963aa89f606c9de32fccac3
-        shortHash: 36077fbe
-        xxHash: 7510242289673144710
+        hash: 2075ef411dfb940960f6ba587dedc09bf0df226306b6a06e886d62398b8622dc
+        shortHash: 2075ef41
+        xxHash: 1658959635766290263
+      lookupTypeName: Audio
+      resultSelectionSet: >-
+        { owner }
+      source: $.audioById
+      target: $.items.media<Audio>
+      batchingGroupId: 9
+      requirements:
+        - name: __fusion_7_id
+          type: String!
+          path: $.items.media<Audio>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 2
+      type: Operation
+      schema: r
+      operation:
+        name: Op_740eb7ce_2
+        kind: Query
+        document: |
+          query Op_740eb7ce_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+            itemById(id: $__fusion_1_id) {
+              coverLabel(name: $__fusion_2_name)
+            }
+          }
+        hash: 22695b0c64c6e08644fbdd8f9fa0a2176bd7a7a9c5fd86498900d65c5be98f34
+        shortHash: 22695b0c
+        xxHash: 1968362644880415588
       lookupTypeName: Item
       resultSelectionSet: >-
-        { cover }
+        { coverLabel }
       source: $.itemById
       target: $.items
+      batchingGroupId: 10
       requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_2_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            cover.artist.name
+      dependencies:
+        - id: 1
+        - id: 3
+        - id: 4
+    - id: 5
+      type: Operation
+      schema: r
+      operation:
+        name: Op_740eb7ce_5
+        kind: Query
+        document: |
+          query Op_740eb7ce_5($__fusion_5_name: String, $__fusion_6_id: String!) {
+            itemById(id: $__fusion_6_id) {
+              ownerLabel(name: $__fusion_5_name)
+            }
+          }
+        hash: 51ff727454398cc715989af6f2a1020265252a6c4e6209dd727dd8031bd3fa27
+        shortHash: 51ff7274
+        xxHash: 9454214880705522361
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.itemById
+      target: $.items
+      batchingGroupId: 10
+      requirements:
+        - name: __fusion_5_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            media<Photo>.owner.name | media<Audio>.owner.name | media<Video>.owner.name
         - name: __fusion_6_id
           type: String!
           path: $.items
@@ -646,91 +650,38 @@ operationPlan:
             id
       dependencies:
         - id: 1
-    - id: 7
-      type: Operation
-      schema: d
-      operation:
-        name: Op_740eb7ce_7
-        kind: Query
-        document: |
-          query Op_740eb7ce_7($__fusion_8_id: String!) {
-            audioById(id: $__fusion_8_id) {
-              owner {
-                id
-              }
-            }
-          }
-        hash: 2451b175d2784be52c78ffc9a0870a89edfcffa82e83f68130452414376c128c
-        shortHash: 2451b175
-        xxHash: 7809609637148034240
-      lookupTypeName: Audio
-      resultSelectionSet: >-
-        { owner }
-      source: $.audioById
-      target: $.items.media<Audio>
-      requirements:
-        - name: __fusion_8_id
-          type: String!
-          path: $.items.media<Audio>
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
-    - id: 8
-      type: Operation
+        - id: 4
+        - id: 6
+        - id: 8
+    - id: 4
+      type: OperationBatch
       schema: e
       operation:
-        name: Op_740eb7ce_8
+        name: Op_740eb7ce_4
         kind: Query
         document: |
-          query Op_740eb7ce_8($__fusion_9_id: String!) {
-            ownerById(id: $__fusion_9_id) {
+          query Op_740eb7ce_4($__fusion_4_id: String!) {
+            ownerById(id: $__fusion_4_id) {
               name
             }
           }
-        hash: 264d80dfdedd33d460f1e216b2262c21d034b7d2eade5cc9221f2934061e0e14
-        shortHash: 264d80df
-        xxHash: 13618435874723596788
+        hash: c84a2cf2190ca40f26f7ffe19942bd839fc65831f3ae92757374f597ccb8014f
+        shortHash: c84a2cf2
+        xxHash: 18166546844875257893
       lookupTypeName: Owner
       resultSelectionSet: >-
         { name }
       source: $.ownerById
-      target: $.items.media<Audio>.owner
+      targets:
+        - $.items.cover.artist
+        - $.items.media<Audio>.owner
+      batchingGroupId: 11
       requirements:
-        - name: __fusion_9_id
+        - name: __fusion_4_id
           type: String!
-          path: $.items.media<Audio>.owner
+          path: $.items.cover.artist
           selectionMap: >-
             id
       dependencies:
-        - id: 7
-    - id: 9
-      type: Operation
-      schema: b
-      operation:
-        name: Op_740eb7ce_9
-        kind: Query
-        document: |
-          query Op_740eb7ce_9($__fusion_10_id: String!) {
-            photoById(id: $__fusion_10_id) {
-              owner {
-                name
-              }
-            }
-          }
-        hash: 5bfcc31945399aa5dbee58d1cbaa0fbc2125dadab3771ac493ed20cf5917f240
-        shortHash: 5bfcc319
-        xxHash: 514551428923592009
-      lookupTypeName: Photo
-      resultSelectionSet: >-
-        { owner }
-      source: $.photoById
-      target: $.items.media<Photo>
-      requirements:
-        - name: __fusion_10_id
-          type: String!
-          path: $.items.media<Photo>
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
+        - id: 3
+        - id: 6

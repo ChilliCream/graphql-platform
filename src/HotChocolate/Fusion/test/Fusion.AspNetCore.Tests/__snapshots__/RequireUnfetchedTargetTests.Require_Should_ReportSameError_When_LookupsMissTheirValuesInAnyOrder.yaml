@@ -104,44 +104,23 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_fa73d6b1_1 {
-                  firstOrder {
-                    id
-                    customer {
-                      id
-                    }
-                  }
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_fa73d6b1_1 {
+              firstOrder {
+                id
+                customer {
+                  id
                 }
-            - document: |
-                query Op_fa73d6b1_6 {
-                  firstOrder {
-                    customer {
-                      id
-                    }
-                  }
-                }
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
                 "data": {
                   "firstOrder": {
                     "id": "o1",
-                    "customer": {
-                      "id": "c1"
-                    }
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "firstOrder": {
                     "customer": {
                       "id": "c1"
                     }
@@ -223,7 +202,7 @@ sourceSchemas:
         id: String! @shareable
       }
 operationPlan:
-  id: eb882489ac7aa44c0cafdaa33d0ebfefd77ebfcfe96eb2d284384a04730d28c5
+  id: 9552ec0e222ddbc66342215952417b9a5c8baa2b38d023b45a4af15b559e2abe
   operation:
     - document: |
         {
@@ -243,9 +222,29 @@ operationPlan:
       id: 61c0d946047269e5dc3b65a0573ac00e
       hash: fa73d6b1d6aa6bf4aafa7dc61b24c4e9
       shortHash: fa73d6b1
-  searchSpace: 5
-  expandedNodes: 18
+  searchSpace: 3
+  expandedNodes: 7
   nodes:
+    - id: 1
+      type: Operation
+      schema: b
+      operation:
+        name: Op_fa73d6b1_1
+        kind: Query
+        document: |
+          query Op_fa73d6b1_1 {
+            firstOrder {
+              id
+              customer {
+                id
+              }
+            }
+          }
+        hash: 4e19d1e77b577c6fc382fd89662e47e956cf3410c9ee1c458e61a98f277cfda7
+        shortHash: 4e19d1e7
+        xxHash: 12740777865342665210
+      resultSelectionSet: >-
+        { firstOrder }
     - id: 2
       type: Operation
       schema: c
@@ -278,8 +277,8 @@ operationPlan:
           selectionMap: >-
             customer.discount
       dependencies:
+        - id: 1
         - id: 3
-        - id: 7
     - id: 3
       type: Operation
       schema: a
@@ -307,7 +306,7 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 7
+        - id: 1
     - id: 4
       type: Operation
       schema: e
@@ -340,8 +339,8 @@ operationPlan:
           selectionMap: >-
             customer.level
       dependencies:
+        - id: 1
         - id: 5
-        - id: 7
     - id: 5
       type: Operation
       schema: d
@@ -369,45 +368,4 @@ operationPlan:
           selectionMap: >-
             id
       dependencies:
-        - id: 7
-    - id: 1
-      type: Operation
-      schema: b
-      operation:
-        name: Op_fa73d6b1_1
-        kind: Query
-        document: |
-          query Op_fa73d6b1_1 {
-            firstOrder {
-              id
-              customer {
-                id
-              }
-            }
-          }
-        hash: 4e19d1e77b577c6fc382fd89662e47e956cf3410c9ee1c458e61a98f277cfda7
-        shortHash: 4e19d1e7
-        xxHash: 12740777865342665210
-      resultSelectionSet: >-
-        { firstOrder }
-      batchingGroupId: 7
-    - id: 6
-      type: Operation
-      schema: b
-      operation:
-        name: Op_fa73d6b1_6
-        kind: Query
-        document: |
-          query Op_fa73d6b1_6 {
-            firstOrder {
-              customer {
-                id
-              }
-            }
-          }
-        hash: 998da0097fad30c4502ea7a48d0ae465d330b7101105e1415cbc94d27f780752
-        shortHash: 998da009
-        xxHash: 7260477392069630533
-      resultSelectionSet: >-
-        { firstOrder }
-      batchingGroupId: 7
+        - id: 1

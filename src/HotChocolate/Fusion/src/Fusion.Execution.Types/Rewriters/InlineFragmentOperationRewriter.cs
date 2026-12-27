@@ -239,9 +239,15 @@ public sealed class InlineFragmentOperationRewriter(
             context.MarkAsIncremental();
         }
 
-        if ((inlineFragment.TypeCondition is null
-                || inlineFragment.TypeCondition.Name.Value.Equals(context.Type.Name, StringComparison.Ordinal))
-            && inlineFragment.Directives.Count == 0)
+        // A type condition that holds for every value of the enclosing type is no condition.
+        if (inlineFragment.Directives.Count == 0
+            && (inlineFragment.TypeCondition is null
+                || inlineFragment.TypeCondition.Name.Value.Equals(context.Type.Name, StringComparison.Ordinal)
+                || (schema.Types.TryGetType(
+                        inlineFragment.TypeCondition.Name.Value,
+                        allowInaccessibleFields: true,
+                        out var typeCondition)
+                    && typeCondition.IsAssignableFrom(context.Type))))
         {
             CollectSelections(inlineFragment.SelectionSet, context);
             return;

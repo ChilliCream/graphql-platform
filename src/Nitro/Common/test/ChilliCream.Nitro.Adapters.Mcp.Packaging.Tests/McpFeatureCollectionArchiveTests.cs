@@ -130,8 +130,8 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
         // arrange
         await using var stream = CreateStream();
         var metadata = CreateTestMetadata();
-        using var settings1 = JsonDocument.Parse("""{ "messages": [] }""");
-        using var settings2 = JsonDocument.Parse("""{ "messages": [] }""");
+        using var settings1 = JsonDocument.Parse("""{ "title": "Prompt1" }""");
+        using var settings2 = JsonDocument.Parse("""{ "title": "Prompt2" }""");
         const string name1 = "Prompt1";
         const string name2 = "Prompt2";
 
@@ -500,7 +500,8 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
         var prompt = await archive.TryGetPromptAsync("GetUserPrompt", TestContext.Current.CancellationToken);
 
         Assert.NotNull(prompt);
-        Assert.True(JsonElement.DeepEquals(prompt.Settings.RootElement, prompt.Settings.RootElement));
+        Assert.True(
+            JsonElement.DeepEquals(promptSettings.RootElement, prompt.Settings.RootElement));
 
         // assert - Tools
         using var tool = await archive.TryGetToolAsync("GetUser", TestContext.Current.CancellationToken);
@@ -656,7 +657,7 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
 
             var readSettings = McpPromptSettingsSerializer.Parse(prompt!.Settings);
 
-            parsedDefinition = PromptDefinition.Create("TestPrompt", readSettings);
+            parsedDefinition = PromptDefinition.Create(promptName, readSettings);
         }
 
         // assert

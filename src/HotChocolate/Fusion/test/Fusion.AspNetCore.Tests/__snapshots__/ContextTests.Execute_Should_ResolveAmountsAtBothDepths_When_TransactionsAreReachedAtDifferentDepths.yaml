@@ -157,23 +157,50 @@ sourceSchemas:
               }
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query Op_a755cf05_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
-              transactionById(id: $__fusion_2_id) {
-                amount(currency: $__fusion_1_currency)
-              }
-            }
-          variables: |
-            [
-              {
-                "__fusion_1_currency": "USD",
-                "__fusion_2_id": "5"
-              },
-              {
-                "__fusion_1_currency": "EUR",
-                "__fusion_2_id": "6"
-              }
-            ]
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_a755cf05_2($__fusion_1_currency: String!, $__fusion_2_id: ID!) {
+                  transactionById(id: $__fusion_2_id) {
+                    amount(currency: $__fusion_1_currency)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_1_currency": "USD",
+                    "__fusion_2_id": "5"
+                  },
+                  {
+                    "__fusion_1_currency": "EUR",
+                    "__fusion_2_id": "6"
+                  }
+                ]
+            - document: |
+                query Op_a755cf05_3($__fusion_3_currency: String!, $__fusion_4_id: ID!) {
+                  transactionById(id: $__fusion_4_id) {
+                    amount(currency: $__fusion_3_currency)
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_3_currency": "USD",
+                    "__fusion_4_id": "1"
+                  },
+                  {
+                    "__fusion_3_currency": "USD",
+                    "__fusion_4_id": "2"
+                  },
+                  {
+                    "__fusion_3_currency": "EUR",
+                    "__fusion_4_id": "3"
+                  },
+                  {
+                    "__fusion_3_currency": "EUR",
+                    "__fusion_4_id": "4"
+                  }
+                ]
         response:
           contentType: application/jsonl; charset=utf-8
           results:
@@ -193,36 +220,6 @@ sourceSchemas:
                   }
                 }
               }
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query Op_a755cf05_3($__fusion_3_currency: String!, $__fusion_4_id: ID!) {
-              transactionById(id: $__fusion_4_id) {
-                amount(currency: $__fusion_3_currency)
-              }
-            }
-          variables: |
-            [
-              {
-                "__fusion_3_currency": "USD",
-                "__fusion_4_id": "1"
-              },
-              {
-                "__fusion_3_currency": "USD",
-                "__fusion_4_id": "2"
-              },
-              {
-                "__fusion_3_currency": "EUR",
-                "__fusion_4_id": "3"
-              },
-              {
-                "__fusion_3_currency": "EUR",
-                "__fusion_4_id": "4"
-              }
-            ]
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
             - |
               {
                 "data": {
@@ -256,7 +253,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: cfc5f9e905ee1982bf59787f6571c2fc06aeb3fc4f5f645f1c37f67f0c7e2d38
+  id: 304b3047dc7b3b5d1c0e806ab12756519d5a1f922cf260fa0354ac0ac6a0efa7
   operation:
     - document: |
         {
@@ -330,6 +327,7 @@ operationPlan:
         { amount }
       source: $.transactionById
       target: $.users.account.transactions
+      batchingGroupId: 4
       requirements:
         - name: __fusion_1_currency
           type: String!
@@ -346,7 +344,6 @@ operationPlan:
             id
       dependencies:
         - id: 1
-        - id: 3
     - id: 3
       type: Operation
       schema: A
@@ -367,6 +364,7 @@ operationPlan:
         { amount }
       source: $.transactionById
       target: $.users.transactions
+      batchingGroupId: 4
       requirements:
         - name: __fusion_3_currency
           type: String!

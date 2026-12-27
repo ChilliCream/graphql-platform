@@ -1,0 +1,121 @@
+id: e06e882905560c05a634537d583ae8464a931fcd009348ae6afcd06f8743c51d
+operation:
+  - document: |
+      query($a: Boolean!) {
+        orders {
+          customer @include(if: $a) {
+            badge
+            discount
+            id @fusion__requirement
+            boss @fusion__requirement {
+              __typename @fusion__requirement
+              ... on Customer {
+                id @fusion__requirement
+              }
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1($a: Boolean!) {
+          orders {
+            customer @include(if: $a) {
+              id
+              boss {
+                __typename
+                ... on Customer {
+                  id
+                }
+              }
+            }
+          }
+        }
+      hash: 6f52aed7263fbf28fd0f8836031184dc6b39311a17943eaac1ac2c4d743de033
+      shortHash: 6f52aed7
+      xxHash: 10329292647746913692
+    resultSelectionSet: >-
+      { orders }
+    forwardedVariables:
+      - a
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          customerById(id: $__fusion_1_id) {
+            discount
+          }
+        }
+      hash: 2c21f382e9a558b9d0f2085f58368c3362e689563d28e5b9ae3e7bc0843c5204
+      shortHash: 2c21f382
+      xxHash: 13565436969527076924
+    lookupTypeName: Customer
+    resultSelectionSet: >-
+      { discount }
+    source: $.customerById
+    target: $.orders.customer
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.orders.customer
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_bossId: ID, $__fusion_3_id: ID!) {
+          customerById(id: $__fusion_3_id) {
+            badge(bossId: $__fusion_2_bossId)
+          }
+        }
+      hash: ba6a495f01308f0256171134d0363ef52f73308581b42a601e75f80638219b65
+      shortHash: ba6a495f
+      xxHash: 9131141278242411482
+    lookupTypeName: Customer
+    resultSelectionSet: >-
+      { badge }
+    source: $.customerById
+    target: $.orders.customer
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_2_bossId
+        type: ID
+        path: $.orders.customer
+        selectionMap: >-
+          boss<Customer>.id
+      - name: __fusion_3_id
+        type: ID!
+        path: $.orders.customer
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
