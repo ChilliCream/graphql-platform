@@ -1,7 +1,7 @@
-using System.Collections.Immutable;
 using HotChocolate.Fusion.Events;
 using HotChocolate.Fusion.Events.Contracts;
 using HotChocolate.Fusion.Extensions;
+using HotChocolate.Fusion.Info;
 using HotChocolate.Types;
 using static HotChocolate.Fusion.Logging.LogEntryHelper;
 
@@ -21,28 +21,33 @@ internal sealed class ExternalTypeMismatchRule : IEventHandler<OutputFieldGroupE
     {
         var (_, fieldGroup, _) = @event;
 
-        var externalFieldGroup = fieldGroup.Where(i => i.Field.IsExternal).ToImmutableHashSet();
+        List<OutputFieldInfo> externalFields = [];
 
-        if (externalFieldGroup.IsEmpty)
+        // The first definition of each distinct type among the fields that are not external.
+        List<OutputFieldInfo> definitions = [];
+
+        foreach (var info in fieldGroup)
         {
-            return;
-        }
-
-        var nonExternalFieldGroup = fieldGroup.Where(i => !i.Field.IsExternal).ToImmutableHashSet();
-
-        if (nonExternalFieldGroup.IsEmpty)
-        {
-            return;
-        }
-
-        var (field, _, schema) = nonExternalFieldGroup.First();
-
-        foreach (var (externalField, _, externalSchema) in externalFieldGroup)
-        {
-            if (!externalField.Type.Equals(field.Type, TypeComparison.Structural))
+            if (info.Field.IsExternal)
             {
-                context.Log.Write(
-                    ExternalTypeMismatch(externalField, externalSchema, schema.Name, field.Type));
+                externalFields.Add(info);
+            }
+            else if (!definitions.Any(
+                d => d.Field.Type.Equals(info.Field.Type, TypeComparison.Structural)))
+            {
+                definitions.Add(info);
+            }
+        }
+
+        foreach (var (externalField, _, externalSchema) in externalFields)
+        {
+            foreach (var (field, _, schema) in definitions)
+            {
+                if (!externalField.Type.Equals(field.Type, TypeComparison.Structural))
+                {
+                    context.Log.Write(
+                        ExternalTypeMismatch(externalField, externalSchema, schema.Name, field.Type));
+                }
             }
         }
     }

@@ -1,8 +1,9 @@
-using System.Collections.Immutable;
 using HotChocolate.Fusion.Events;
 using HotChocolate.Fusion.Events.Contracts;
 using HotChocolate.Fusion.Extensions;
+using HotChocolate.Fusion.Info;
 using HotChocolate.Types;
+using HotChocolate.Types.Mutable;
 using static HotChocolate.Fusion.Logging.LogEntryHelper;
 
 namespace HotChocolate.Fusion.PreMergeValidationRules;
@@ -21,45 +22,58 @@ internal sealed class ExternalArgumentTypeMismatchRule : IEventHandler<OutputFie
     {
         var (_, fieldGroup, _) = @event;
 
-        var externalFieldGroup = fieldGroup.Where(i => i.Field.IsExternal).ToImmutableHashSet();
+        List<OutputFieldInfo> externalFields = [];
 
-        if (externalFieldGroup.IsEmpty)
+        // The first definition of each distinct argument type among the fields that are not
+        // external, in the order of the source schemas and of the argument declarations.
+        List<FieldArgumentInfo> definitions = [];
+
+        foreach (var info in fieldGroup)
         {
-            return;
+            if (info.Field.IsExternal)
+            {
+                externalFields.Add(info);
+                continue;
+            }
+
+            foreach (var argument in info.Field.Arguments)
+            {
+                if (!definitions.Any(d => IsSameArgumentType(d.Argument, argument)))
+                {
+                    definitions.Add(
+                        new FieldArgumentInfo(argument, info.Field, info.Type, info.Schema));
+                }
+            }
         }
 
-        var nonExternalFieldGroup = fieldGroup.Where(i => !i.Field.IsExternal).ToImmutableHashSet();
-
-        var argumentNames = nonExternalFieldGroup
-            .SelectMany(i => i.Field.Arguments.AsEnumerable(), (_, arg) => arg.Name)
-            .ToImmutableHashSet();
-
-        var firstNonExternalFieldInfo = nonExternalFieldGroup.FirstOrDefault();
-
-        foreach (var argumentName in argumentNames)
+        foreach (var (definition, _, _, definitionSchema) in definitions)
         {
-            var nonExternalArgumentType = firstNonExternalFieldInfo!.Field.Arguments[argumentName].Type;
-
-            foreach (var (externalField, _, externalSchema) in externalFieldGroup)
+            foreach (var (externalField, _, externalSchema) in externalFields)
             {
-                if (!externalField.Arguments.TryGetField(argumentName, out var externalArgument))
+                if (!externalField.Arguments.TryGetField(definition.Name, out var externalArgument))
                 {
                     continue;
                 }
 
-                var externalArgumentType = externalArgument.Type;
-
-                if (!externalArgumentType.Equals(nonExternalArgumentType, TypeComparison.Structural))
+                if (!externalArgument.Type.Equals(definition.Type, TypeComparison.Structural))
                 {
                     context.Log.Write(
                         ExternalArgumentTypeMismatch(
                             externalArgument,
                             externalField.Coordinate,
                             externalSchema,
-                            firstNonExternalFieldInfo.Schema.Name,
-                            nonExternalArgumentType));
+                            definitionSchema.Name,
+                            definition.Type));
                 }
             }
         }
+    }
+
+    private static bool IsSameArgumentType(
+        MutableInputFieldDefinition argument,
+        MutableInputFieldDefinition other)
+    {
+        return argument.Name == other.Name
+            && argument.Type.Equals(other.Type, TypeComparison.Structural);
     }
 }
