@@ -518,7 +518,7 @@ public static partial class SchemaBuilderExtensions
         InitializeResolverTypeInterceptor(builder);
         var feature = builder.Features.GetRequired<ResolverFeature>();
         feature.RootInstance = root;
-        return AddRootResolver(builder, typeof(T));
+        return AddRootResolver<T>(builder);
     }
 
     private static ISchemaBuilder AddResolverInternal(

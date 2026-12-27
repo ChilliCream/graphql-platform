@@ -184,55 +184,54 @@ file static class ClientExtensions
         IReadOnlyList<StageUpdateModel> updatedStages,
         CancellationToken cancellationToken)
     {
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Updating stages for API '{apiId.EscapeMarkup()}'",
-            "Failed to update the stages."))
+            "Failed to update the stages.");
+
+        var data = await client.UpdateStagesAsync(apiId, updatedStages, cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.UpdateStagesAsync(apiId, updatedStages, cancellationToken);
+            var errorTree = new Tree("");
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                var errorTree = new Tree("");
-
-                foreach (var error in data.Errors)
+                switch (error)
                 {
-                    switch (error)
-                    {
-                        case IStagesHavePublishedDependenciesError e:
-                            errorTree.AddStagePublishedDependencies(e);
-                            break;
-                        case IApiNotFoundError e:
-                            throw new NitroClientNotFoundException(e.Message);
-                        case IStageNotFoundError e:
-                            throw new NitroClientNotFoundException(e.Message);
-                        case IStageValidationError e:
-                            errorTree.AddErrorMessage(e.Message);
-                            break;
-                        case IError e:
-                            errorTree.AddErrorMessage(Messages.UnexpectedMutationError(e));
-                            break;
-                        default:
-                            errorTree.AddErrorMessage(Messages.UnexpectedMutationError());
-                            break;
-                    }
+                    case IStagesHavePublishedDependenciesError e:
+                        errorTree.AddStagePublishedDependencies(e);
+                        break;
+                    case IApiNotFoundError e:
+                        throw new NitroClientNotFoundException(e.Message);
+                    case IStageNotFoundError e:
+                        throw new NitroClientNotFoundException(e.Message);
+                    case IStageValidationError e:
+                        errorTree.AddErrorMessage(e.Message);
+                        break;
+                    case IError e:
+                        errorTree.AddErrorMessage(Messages.UnexpectedMutationError(e));
+                        break;
+                    default:
+                        errorTree.AddErrorMessage(Messages.UnexpectedMutationError());
+                        break;
                 }
-
-                await activity.FailAllAsync(errorTree);
-
-                throw new ExitException("Stage update failed.");
             }
 
-            activity.Success($"Updated stages for API '{apiId.EscapeMarkup()}'.");
+            await activity.FailAllAsync(errorTree);
 
-            var items = data.Api?.Stages
-                .Select(x => StageDetailPrompt.From(x).ToObject())
-                .ToArray() ?? [];
-
-            resultHolder.SetResult(
-                new PaginatedListResult<StageDetailPrompt.StageDetailPromptResult>(items, null));
-
-            return ExitCodes.Success;
+            throw new ExitException("Stage update failed.");
         }
+
+        activity.Success($"Updated stages for API '{apiId.EscapeMarkup()}'.");
+
+        var items = data.Api?.Stages
+            .Select(x => StageDetailPrompt.From(x).ToObject())
+            .ToArray() ?? [];
+
+        resultHolder.SetResult(
+            new PaginatedListResult<StageDetailPrompt.StageDetailPromptResult>(items, null));
+
+        return ExitCodes.Success;
     }
 }
 
