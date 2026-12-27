@@ -4054,10 +4054,12 @@ public sealed partial class OperationPlanner
         List<(int Provider, int Dependent)>? depthUpdates,
         RequirementAliasContext requirementAliases)
     {
-        // A requirement below a deferred anchor, in an operation with a deferred fragment below its
-        // root, or of an Apollo Federation source schema, is not expanded per implementing type.
-        var requirements = current.DeferAnchorPath is null
-            && !current.HasDeferredFragments
+        // A requirement of an Apollo Federation source schema is not expanded per implementing type.
+        // Below a deferred anchor, or in an operation with a deferred fragment below its root, only
+        // a requirement that starts in the requiring schema is.
+        var requirements = ((current.DeferAnchorPath is null && !current.HasDeferredFragments)
+                || (target.Type is FusionObjectTypeDefinition targetType
+                    && ServesAnySelection(requirementSelections, targetType, current.SchemaName)))
             && _schema.GetSourceSchemaConnectorKind(current.SchemaName) != ConnectorKindNames.ApolloFederation
             ? ExpandDivergentRequirementFields(requirementSelections, target.Type)
             : requirementSelections;
@@ -4344,23 +4346,32 @@ public sealed partial class OperationPlanner
                 ? consumerStep
                 : null;
 
-    // Selections other than fields of the type itself count as served.
+    // Determines whether the source schema serves a field that the selections of an object type start
+    // with. A field it declares external does not count. Always true for any other type.
     private static bool ServesAnySelection(
         SelectionSetNode selections,
         FusionComplexTypeDefinition type,
         string schemaName)
     {
+        if (type is not FusionObjectTypeDefinition)
+        {
+            return true;
+        }
+
         foreach (var selection in selections.Selections)
         {
-            if (type is not FusionObjectTypeDefinition
-                || selection is not FieldNode fieldNode
-                || !type.Fields.TryGetField(
-                    fieldNode.Name.Value,
-                    allowInaccessibleFields: true,
-                    out var field)
-                || (field.Sources.TryGetMember(schemaName, out var source) && !source.IsExternal))
+            switch (selection)
             {
-                return true;
+                case FieldNode fieldNode
+                    when type.Fields.TryGetField(
+                            fieldNode.Name.Value,
+                            allowInaccessibleFields: true,
+                            out var field)
+                        && field.Sources.TryGetMember(schemaName, out var source)
+                        && source is { IsExternal: false, IsSourceExternal: false }:
+                case InlineFragmentNode inlineFragment
+                    when ServesAnySelection(inlineFragment.SelectionSet, type, schemaName):
+                    return true;
             }
         }
 
