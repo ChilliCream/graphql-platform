@@ -32,7 +32,7 @@ internal sealed class CompositionFactoryCheck
         _syntax = syntax;
         var authoredTree = syntax.SyntaxTree;
         var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
-        var planTree = owner
+        PlanTree = owner
             .GetMembers("__FoamSharedPlan")
             .OfType<IPropertySymbol>()
             .FirstOrDefault()
@@ -63,19 +63,24 @@ internal sealed class CompositionFactoryCheck
                 {
                     _targets[span] = method.ReturnType;
                 }
-                else if (reference.SyntaxTree == planTree && !_targets.ContainsKey(span))
+                else if (reference.SyntaxTree == PlanTree && !_targets.ContainsKey(span))
                 {
                     // The coordinates still locate the call, but the witness cannot be trusted.
                     _targets[span] = null;
                 }
             }
-            else if (reference.SyntaxTree == planTree)
+            else if (reference.SyntaxTree == PlanTree)
             {
                 // Without coordinates, use the factory name rather than rejecting unrelated calls.
                 (_unmappedFactories ??= [with(StringComparer.Ordinal)]).Add(method.ReturnType.Name);
             }
         }
     }
+
+    /// <summary>
+    /// The generated file with the plan, or <c>null</c> when the composition has none.
+    /// </summary>
+    public SyntaxTree? PlanTree { get; }
 
     public ITypeSymbol? ExpectedTarget(ExpressionSyntax expression)
         => _targets.TryGetValue(expression.GetLocation().GetMappedLineSpan().Span, out var expected) ? expected : null;

@@ -70,8 +70,10 @@ internal static class MisplacedProof
             return $"'Proves' on '{input.Name}' has no effect, because Foam follows only the answer of a method.";
         }
 
+        // The receiver of an extension block with static members alone needs no name.
+        var name = input.Name.Length == 0 ? "its receiver" : $"'{input.Name}'";
         var declaration =
-            $"{(block is null ? $"'{declaring.Name}'" : "The extension block")} declares 'Proves' on '{input.Name}'";
+            $"{(block is null ? $"'{declaring.Name}'" : "The extension block")} declares 'Proves' on {name}";
         if (input.RefKind is RefKind.Ref or RefKind.Out)
         {
             return $"{declaration}, but the method can replace that value.";

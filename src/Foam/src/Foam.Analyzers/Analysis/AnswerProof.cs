@@ -10,5 +10,5 @@ internal sealed record AnswerProof(FlowValue Subject, string Fact, bool When, st
     /// <summary>
     /// The call of a method that gives the answer, or <c>null</c> when a leaf gives it.
     /// </summary>
-    public CountedAnswerInfo? MethodCall { get; init; }
+    public AnswerCallInfo? MethodCall { get; init; }
 }

@@ -299,10 +299,10 @@ internal sealed partial class PlanInspector(
             switch (SymbolExtensions.Unwrap(expression))
             {
                 case IdentifierNameSyntax name when _values.FindReference(name) is { } reference:
-                    tests.Add(new(reference, branch, outcome));
+                    tests.Add(new(reference, new(name.SpanStart - _methodStart, name.Span.Length), branch, outcome));
                     break;
                 case InvocationExpressionSyntax call when ReadAnswerCall(call) is { } span:
-                    tests.Add(new(null, branch, outcome) { Call = span });
+                    tests.Add(new(null, span, branch, outcome));
                     break;
                 case PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalNotExpression } not:
                     AddTests(not.Operand, branch, !outcome);

@@ -249,6 +249,7 @@ public partial class GuideTests
     [Theory]
     [InlineData("Drafts")]
     [InlineData("ProjectRules")]
+    [InlineData("Features")]
     public async Task UnexpectedOperationPage_Should_RecommendTheCast_When_AnotherGeneratorAddsCode(string marker)
     {
         // arrange

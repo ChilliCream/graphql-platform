@@ -6,43 +6,52 @@ using Microsoft.CodeAnalysis.Text;
 namespace Foam.Analyzers.Models;
 
 /// <summary>
-/// A call of a method whose answer proves <paramref name="Fact"/> on <paramref name="Value"/> in the plan. The spans
-/// start at the authored method.
+/// An answer that proves a fact in a branch of the plan. A condition reads it at <paramref name="Test"/>, which starts at
+/// the authored method. <paramref name="Call"/> is the proof when a method gives the answer, and <c>null</c> when a leaf
+/// gives it.
 /// </summary>
 /// <remarks>
-/// The generated plan lists these calls in a private constant. An analyzer sees the code of all generators, so it can
-/// tell whether C# still selects a method with that proof.
+/// The generated plan lists these answers in a private constant. An analyzer sees the code of all generators, so it can
+/// tell whether C# still selects a method with that proof, and whether the answer still decides the condition.
 /// </remarks>
-internal sealed record CountedAnswerInfo(TextSpan Call, TextSpan Value, string Fact)
+internal sealed record CountedAnswerInfo(TextSpan Test, AnswerCallInfo? Call)
 {
     private const string MemberName = "__FoamCountedAnswers";
 
     public static string Write(IEnumerable<CountedAnswerInfo> answers)
     {
         var lines = answers.Select(static answer =>
-            string.Format(
-                CultureInfo.InvariantCulture,
-                "{0} {1} {2} {3} {4}",
-                answer.Call.Start,
-                answer.Call.Length,
-                answer.Value.Start,
-                answer.Value.Length,
-                answer.Fact));
+            answer.Call is { } call
+                ? $"{WriteSpan(answer.Test)} {WriteSpan(call.Call)} {WriteSpan(call.Value)} {call.Fact}"
+                : WriteSpan(answer.Test));
         var text = SymbolDisplay.FormatLiteral(string.Join("\n", lines), quote: true);
         return $"private const string {MemberName} = {text};";
+
+        static string WriteSpan(TextSpan span)
+            => string.Format(CultureInfo.InvariantCulture, "{0} {1}", span.Start, span.Length);
     }
 
-    public static IEnumerable<CountedAnswerInfo> Read(INamedTypeSymbol owner)
-        => owner.GetMembers(MemberName).FirstOrDefault() is IFieldSymbol { ConstantValue: string answers }
-            ? answers.Split('\n').Select(ReadLine)
-            : [];
+    /// <summary>
+    /// Reads the answers that the generated plan lists. An authored member with the same name is no list.
+    /// </summary>
+    public static IEnumerable<CountedAnswerInfo> Read(INamedTypeSymbol owner, SyntaxTree? plan)
+        => owner
+            .GetMembers(MemberName)
+            .OfType<IFieldSymbol>()
+            .FirstOrDefault(field => field.DeclaringSyntaxReferences.Any(reference => reference.SyntaxTree == plan))
+            is { ConstantValue: string answers }
+                ? answers.Split('\n').Select(ReadLine)
+                : [];
 
     private static CountedAnswerInfo ReadLine(string line)
     {
         // The name of a generic type can contain spaces.
-        var parts = line.Split([' '], 5);
-        return new(new(ReadNumber(0), ReadNumber(1)), new(ReadNumber(2), ReadNumber(3)), parts[4]);
+        var parts = line.Split([' '], 7);
+        return new(ReadSpan(0), parts.Length == 2 ? null : new(ReadSpan(2), ReadSpan(4), parts[6]));
 
-        int ReadNumber(int index) => int.Parse(parts[index], CultureInfo.InvariantCulture);
+        TextSpan ReadSpan(int index)
+            => new(
+                int.Parse(parts[index], CultureInfo.InvariantCulture),
+                int.Parse(parts[index + 1], CultureInfo.InvariantCulture));
     }
 }

@@ -637,14 +637,15 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             var child = operation.Children[i];
             var branch = state.Fork();
             branch.PathStart = child.Location;
-            foreach (var (isTrueBranch, proof) in proofs)
+            foreach (var (test, proof) in proofs)
             {
-                if (isTrueBranch == (i == 0))
+                if (test.Branch == (i == 0))
                 {
                     branch.Establish(proof.Subject, new([proof.Fact]));
-                    if (proof.MethodCall is { } call && !_state.CountedAnswers.Contains(call))
+                    var answer = new CountedAnswerInfo(test.Source, proof.MethodCall);
+                    if (!_state.CountedAnswers.Contains(answer))
                     {
-                        _state.CountedAnswers.Add(call);
+                        _state.CountedAnswers.Add(answer);
                     }
                 }
             }
@@ -711,16 +712,18 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         return joined;
     }
 
-    private List<(bool Branch, AnswerProof Proof)> ReadAnswerProofs(ChoiceOperationInfo operation, FlowState state)
+    private List<(AnswerTestInfo Test, AnswerProof Proof)> ReadAnswerProofs(
+        ChoiceOperationInfo operation,
+        FlowState state)
     {
-        var proofs = new List<(bool Branch, AnswerProof Proof)>();
+        var proofs = new List<(AnswerTestInfo Test, AnswerProof Proof)>();
         // Both branches can test the same call, which is bound once.
         foreach (var tests in operation.Tests.GroupBy(static test => (test.Name, test.Call)))
         {
             var (name, call) = tests.Key;
             foreach (var proof in (call is { } span ? ReadAnswer(span, state) : state.Lookup(name)?.AnswerProofs) ?? [])
             {
-                proofs.AddRange(tests.Where(test => test.Answer == proof.When).Select(test => (test.Branch, proof)));
+                proofs.AddRange(tests.Where(test => test.Answer == proof.When).Select(test => (test, proof)));
             }
         }
         return proofs.Count == 0 || operation.UnresolvedOperands.All(IsBool) ? proofs : [];

@@ -26,7 +26,7 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     public List<AnswerProof> AnswerProofs { get; } = [];
 
     /// <summary>
-    /// The calls of methods whose answer proves a fact in a branch.
+    /// The tested answers that prove a fact in a branch.
     /// </summary>
     public List<CountedAnswerInfo> CountedAnswers { get; } = [];
 

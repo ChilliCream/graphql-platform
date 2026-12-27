@@ -759,10 +759,10 @@ public sealed partial record RenameProject(int Id, int User, string Name)
 ```
 
 ```text wrap
-'project.IsOwnedBy(User)' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects 'Projects.ProjectRules.IsOwnedBy(Projects.Project, int)', whose answer does not prove 'Writable' on 'project'. Another source generator changed what C# selects. Cast the arguments to the input types of the method that declares 'Proves'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+'project.IsOwnedBy(User)' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects 'Projects.ProjectRules.IsOwnedBy(Projects.Project, int)', whose answer does not prove 'Writable' on 'project'. Another source generator changed what C# selects. Cast the arguments to the input types of the method that declares 'Proves', or call it through its class. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
 ```
 
-Cast the argument to the type of the input. C# then selects your method again. If you can, give your method a name that the other generator does not use.
+Cast the argument to the type of the input. C# then selects your method again. A cast does not help when the generated method has the same inputs and its class is in a nearer namespace. In that case, call your method through its class, as in `ProjectRules.IsOwnedBy(project, User)`. If you can, give your method a name that the other generator does not use.
 
 ```csharp
 using Foam;
@@ -799,6 +799,130 @@ public sealed partial record RenameProject(int Id, int User, string Name)
     private IStep<string> Execute()
         => from project in GetProjectById(Id)
            where project.IsOwnedBy((object)User) ? Ok() : Error(new AccessDenied(project.Id))
+           from renamed in Rename(project, Name)
+           select renamed;
+}
+```
+
+## Another source generator changes the type of an operand
+
+The answer of a leaf or a method proves a condition only when it decides which branch runs. In `allowed && other`, it does when both operands are a `bool`. A type can also declare its own `&&` and `||`, and these can have any result. If another generator changes an operand to such a type after Foam has read the condition, the guarded step could run although the check failed. Foam then reports FOAM206, also when the operators of that type work like those of `bool`, because it does not look into them.
+
+Here another generator adds an overload that returns a type of its own:
+
+```csharp
+namespace Projects;
+
+public static partial class Features
+{
+    public static Feature IsEnabled(string name) => new(name == "rename");
+}
+
+public sealed record Feature(bool Value)
+{
+    public static implicit operator Feature(bool value) => new(value);
+    public static Feature operator &(Feature left, Feature right) => new(left.Value & right.Value);
+    public static bool operator true(Feature feature) => feature.Value;
+    public static bool operator false(Feature feature) => !feature.Value;
+    public static implicit operator bool(Feature feature) => feature.Value;
+}
+```
+
+`RenameProject` tests the answer of `HasWriteAccess` next to the result of that method:
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Project(int Id, bool IsWritable);
+public sealed record AccessDenied(int Id);
+public sealed class Writable;
+
+public static partial class Features
+{
+    public static bool IsEnabled(object name) => name is "rename";
+}
+
+[Step]
+public readonly partial record struct GetProjectById(int Id)
+{
+    private Project Execute() => new(Id, true);
+}
+
+[Step]
+public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+{
+    private bool Execute() => Project.IsWritable;
+}
+
+[Step]
+public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+{
+    private string Execute() => $"{Project.Id}: {Name}";
+}
+
+[Step]
+public sealed partial record RenameProject(int Id, string Name)
+{
+    private IStep<string> Execute()
+        => from project in GetProjectById(Id)
+           from allowed in HasWriteAccess(project)
+           where allowed && Features.IsEnabled("rename") ? Ok() : Error(new AccessDenied(project.Id))
+           from renamed in Rename(project, Name)
+           select renamed;
+}
+```
+
+```text wrap
+'allowed && Features.IsEnabled("rename")' in 'global::Projects.RenameProject' binds to the wrong operation. C# selects the '&&' of 'Projects.Feature', not of 'bool', so the condition can ignore the answer of 'allowed'. Another source generator changed the type of an operand. Cast the operands to 'bool'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+Cast the operand to `bool`. C# then uses the `&&` of `bool`, and the answer decides again.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed record Project(int Id, bool IsWritable);
+public sealed record AccessDenied(int Id);
+public sealed class Writable;
+
+public static partial class Features
+{
+    public static bool IsEnabled(object name) => name is "rename";
+}
+
+[Step]
+public readonly partial record struct GetProjectById(int Id)
+{
+    private Project Execute() => new(Id, true);
+}
+
+[Step]
+public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
+{
+    private bool Execute() => Project.IsWritable;
+}
+
+[Step]
+public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+{
+    private string Execute() => $"{Project.Id}: {Name}";
+}
+
+[Step]
+public sealed partial record RenameProject(int Id, string Name)
+{
+    private IStep<string> Execute()
+        => from project in GetProjectById(Id)
+           from allowed in HasWriteAccess(project)
+           where allowed && (bool)Features.IsEnabled("rename") ? Ok() : Error(new AccessDenied(project.Id))
            from renamed in Rename(project, Name)
            select renamed;
 }

@@ -164,6 +164,8 @@ public sealed class AnswerMethodTests
     private const string LateOverload =
         "public static partial class Local { public static bool Late(this Item item, int value) => true; }";
     private const string LateInterface = "public sealed partial class Tag : IMarked;";
+    private const string LateNearer =
+        "public static partial class Local { public static bool Pick(this Item item, int user) => true; }";
 
     [Theory]
     [InlineData("i.IsOwnedBy(1) ? " + ReadElseRefuse)]
@@ -414,6 +416,8 @@ public sealed class AnswerMethodTests
         "Local.Same(i, Other)",
         "public static partial class Local { public static bool Same(Item item, [Proves<Readable>] Item other) "
             + "=> true; }")]
+    // It adds a method with the same inputs in a nearer namespace, so a cast does not help.
+    [InlineData("i.Pick((int)1) ? " + ReadElseRefuse, "i.Pick((int)1)", LateNearer)]
     // It completes a type, so another overload fits better.
     [InlineData("i.Marked(new Tag()) ? " + ReadElseRefuse, "i.Marked(new Tag())", LateInterface)]
     public Task Analyze_Should_RejectTheCall_When_AnotherGeneratorChangesTheMethod(
@@ -440,6 +444,7 @@ public sealed class AnswerMethodTests
     [InlineData("i.Late(1L) ? " + ReadElseRefuse, LateOverload)]
     [InlineData("i.Late((object)1) ? " + ReadElseRefuse, LateOverload)]
     [InlineData("i.Marked((object)new Tag()) ? " + ReadElseRefuse, LateInterface)]
+    [InlineData("Rules.Pick(i, 1) ? " + ReadElseRefuse, LateNearer)]
     // It wins and has the same proof.
     [InlineData(
         "i.Late(1) ? " + ReadElseRefuse,
@@ -449,6 +454,11 @@ public sealed class AnswerMethodTests
         "i.Late(1) ? " + ReadElseRefuse,
         "public static partial class Local { public static bool Late<T>("
             + "[Proves<Writable>, Proves<Readable>] this Item item, T value) => true; }")]
+    // It wins and proves the condition on another input, which takes the same value.
+    [InlineData(
+        "Local.Same(i, (i)) ? " + ReadElseRefuse,
+        "public static partial class Local { public static bool Same(Item item, [Proves<Readable>] Item other) "
+            + "=> true; }")]
     // The plan does not use the answer as a proof.
     [InlineData("i.Late(1) || Strict ? (IStep<string>)Refuse(1) : Refuse(2)", LateOverload)]
     public async Task Analyze_Should_AcceptTheCall_When_TheFinalMethodHasTheProof(string result, string generated)
@@ -462,6 +472,60 @@ public sealed class AnswerMethodTests
             run.AssertValid();
             Assert.Empty(await AnalyzeCallerAsync(run));
         }
+    }
+
+    [Fact]
+    public async Task Analyze_Should_StaySilent_When_CSharpReportsAnErrorBeforeTheCall()
+    {
+        // act
+        var run = AddGenerated(
+            CreateTest(
+                """
+                [Step] public sealed partial record Run
+                {
+                    private IStep<string> Execute()
+                        => from i in Load(Missing)
+                           from r in i.Late(1) ? (IStep<string>)Read(i) : Refuse(1)
+                           select r;
+                }
+                public static partial class Local
+                {
+                    public static bool Late([Proves<Readable>] this Item item, object value) => item.Id == 1;
+                }
+                """,
+                checks: null).Run(allowAuthoredErrors: true),
+            LateOverload);
+
+        // assert
+        Assert.Contains("__FoamCountedAnswers", run.GetSource("Foam.PlanNodes.App.Run.0"));
+        // The copy in the plan repeats the error.
+        Assert.Equal(["CS0103"], CSharpErrors(run).Select(static issue => issue.Id).Distinct());
+        Assert.Empty(await AnalyzeCallerAsync(run));
+    }
+
+    [Theory]
+    [InlineData("Refuse(1)", "")]
+    // The other checks of the composition still run.
+    [InlineData("Load(Id).Then(i => Refuse(i.Id))", "FOAM206")]
+    public async Task Analyze_Should_IgnoreTheMember_When_TheCompositionDeclaresTheNameOfTheRecord(
+        string plan,
+        string expected)
+    {
+        // act
+        var run = CreateTest(
+            $$"""
+            [Step] public sealed partial record Run(int Id)
+            {
+                private const string __FoamCountedAnswers = "x";
+                private static Load Load(int id) => new(id + 1);
+                private IStep<string> Execute() => {{plan}};
+            }
+            """,
+            checks: null).Run();
+
+        // assert
+        Assert.Empty(CSharpErrors(run));
+        Assert.Equal(expected, string.Join(", ", (await AnalyzeCallerAsync(run)).Select(static issue => issue.Id)));
     }
 
     [Fact]
@@ -712,6 +776,9 @@ public sealed class AnswerMethodTests
         "extension([Proves<Readable>] Item item) { public bool M() => true; public static bool Any() => true; }",
         "The extension block declares 'Proves' on 'item', but 'Any' is static and does not take that value.")]
     [InlineData(
+        "extension([Proves<Readable>] Item) { public static bool Any() => true; }",
+        "The extension block declares 'Proves' on its receiver, but 'Any' is static and does not take that value.")]
+    [InlineData(
         "extension([Proves<Readable>] Item item) { public bool M() => true; public string Name => \"\"; }",
         "The extension block declares 'Proves' on 'item', but 'Name' is no method that returns 'bool'.")]
     [InlineData(
@@ -905,7 +972,8 @@ public sealed class AnswerMethodTests
                 StringComparison.Ordinal);
             Assert.Contains(
                 "', whose answer does not prove 'Readable' on 'i'. Another source generator changed what C# selects. "
-                    + "Cast the arguments to the input types of the method that declares 'Proves'.",
+                    + "Cast the arguments to the input types of the method that declares 'Proves', or call it through "
+                    + "its class.",
                 issue.GetMessage(),
                 StringComparison.Ordinal);
         }

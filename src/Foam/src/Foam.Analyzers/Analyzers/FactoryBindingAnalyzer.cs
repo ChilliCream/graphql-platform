@@ -235,12 +235,37 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol owner,
         CompositionFactoryCheck factories)
     {
-        foreach (var answers in CountedAnswerInfo.Read(owner).GroupBy(static answer => answer.Call))
+        var counted = CountedAnswerInfo.Read(owner, factories.PlanTree).ToArray();
+        var changed = new HashSet<SyntaxNode>();
+        foreach (var test in counted.Select(static answer => answer.Test).Distinct())
         {
-            // An editor can still have the plan of an older text.
-            var span = Locate(answers.Key);
-            if (!syntax.Span.Contains(span)
-                || syntax.FindNode(span, getInnermostNodeForTie: true) is not InvocationExpressionSyntax call)
+            if (Find(test) is { } answer
+                && FindForeignOperator(context, answer) is var (condition, sign, type)
+                && !factories.HasCompilerErrorBefore(condition)
+                && changed.Add(condition))
+            {
+                ReportMismatch(
+                    context,
+                    condition.GetLocation(),
+                    condition.ToString(),
+                    $"C# selects the '{sign}' of '{type}', not of 'bool', so the condition can ignore the answer of "
+                        + $"'{answer}'. Another source generator changed the type of an operand.",
+                    "Cast the operands to 'bool'.");
+            }
+        }
+        var values = new ValueExpressionInspector(
+            context.SemanticModel,
+            symbols,
+            syntax.SpanStart,
+            static _ => false,
+            context.CancellationToken);
+        foreach (
+            var answers in counted
+                .Select(static answer => answer.Call)
+                .OfType<AnswerCallInfo>()
+                .GroupBy(static call => call.Call))
+        {
+            if (Find(answers.Key) is not InvocationExpressionSyntax call)
             {
                 continue;
             }
@@ -249,7 +274,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             var proofs =
                 bound is null ? [] : AnswerProofInspector.ReadCall(bound, symbols, context.Compilation).ToArray();
             var lost = answers.FirstOrDefault(answer =>
-                !proofs.Any(proof => proof.Fact == answer.Fact && proof.Value.Span.Contains(Locate(answer.Value)))
+                !proofs.Any(proof => proof.Fact == answer.Fact && IsSameValue(proof.Value, Find(answer.Value)))
             );
             if (lost is null || factories.HasCompilerErrorBefore(call))
             {
@@ -266,10 +291,69 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 call.ToString(),
                 $"C# selects '{selected}', whose answer does not prove '{PlanAnalysisState.DisplayType(lost.Fact)}' "
                     + $"on '{value}'. Another source generator changed what C# selects.",
-                "Cast the arguments to the input types of the method that declares 'Proves'.");
+                "Cast the arguments to the input types of the method that declares 'Proves', or call it through its "
+                    + "class.");
+        }
+
+        // The final method can prove the fact on another argument that passes the same variable.
+        bool IsSameValue(SyntaxNode passed, SyntaxNode? value)
+        {
+            var expression = passed is ArgumentSyntax argument ? argument.Expression : passed as ExpressionSyntax;
+            while (expression is not null
+                && ValueExpressionInspector.UnwrapRead(expression) is CastExpressionSyntax cast)
+            {
+                expression = cast.Expression;
+            }
+            return expression is not null
+                && value is ExpressionSyntax counted
+                && values.FindReference(counted) is { } reference
+                && values.FindReference(expression) == reference;
         }
 
         TextSpan Locate(TextSpan span) => new(syntax.SpanStart + span.Start, span.Length);
+
+        // An editor can still have the plan of an older text.
+        SyntaxNode? Find(TextSpan span)
+            => syntax.Span.Contains(Locate(span)) ? syntax.FindNode(Locate(span), getInnermostNodeForTie: true) : null;
+    }
+
+    // Finds the first operator between an answer and its condition that is not the one of 'bool'. Another type can give
+    // '&&', '||' and '!' any meaning.
+    private static (ExpressionSyntax Condition, string Sign, string Type)? FindForeignOperator(
+        SyntaxNodeAnalysisContext context,
+        SyntaxNode answer)
+    {
+        for (var node = answer.Parent; ; node = node.Parent)
+        {
+            SyntaxToken sign;
+            switch (node)
+            {
+                case ParenthesizedExpressionSyntax:
+                    continue;
+                case PrefixUnaryExpressionSyntax not when not.IsKind(SyntaxKind.LogicalNotExpression):
+                    sign = not.OperatorToken;
+                    break;
+                case BinaryExpressionSyntax both
+                    when both.IsKind(SyntaxKind.LogicalAndExpression) || both.IsKind(SyntaxKind.LogicalOrExpression):
+                    sign = both.OperatorToken;
+                    break;
+                default:
+                    return null;
+            }
+
+            var operation = context.SemanticModel.GetOperation(node, context.CancellationToken);
+            var method = operation switch
+            {
+                IUnaryOperation unary => unary.OperatorMethod,
+                IBinaryOperation binary => binary.OperatorMethod,
+                _ => null
+            };
+            if (method is not null || operation?.Type?.SpecialType != SpecialType.System_Boolean)
+            {
+                var type = method?.ContainingType ?? operation?.Type;
+                return ((ExpressionSyntax)node, sign.Text, type?.ToDisplayString() ?? "an unknown type");
+            }
+        }
     }
 
     private static void ReportErrorBindings(SyntaxNodeAnalysisContext context, List<Diagnostic> diagnostics)
