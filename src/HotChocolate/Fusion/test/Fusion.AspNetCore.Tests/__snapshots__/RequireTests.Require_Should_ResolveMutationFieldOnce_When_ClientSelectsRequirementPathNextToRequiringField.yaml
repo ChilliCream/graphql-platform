@@ -181,7 +181,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 336526c6a8ebbc53bdd4daad0af121a7798cbb7138d34160fd1f581fa6f582e4
+  id: 025fb08ee2e233f897543d080536525cfeeb02befff903a099412256a2cb02bb
   operation:
     - document: |
         mutation {
@@ -194,7 +194,6 @@ operationPlan:
               ... on Photo {
                 owner {
                   name
-                  id @fusion__requirement
                 }
                 id @fusion__requirement
               }
@@ -210,7 +209,6 @@ operationPlan:
               ... on Photo {
                 owner @fusion__requirement {
                   name @fusion__requirement
-                  id @fusion__requirement
                 }
                 id @fusion__requirement
               }

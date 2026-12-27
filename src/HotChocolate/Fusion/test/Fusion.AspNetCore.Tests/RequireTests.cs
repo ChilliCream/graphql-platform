@@ -1736,6 +1736,48 @@ public sealed class RequireTests : FusionTestBase
     }
 
     [Fact]
+    public async Task Require_Should_ReadEachOwnerName_When_OtherFieldIsDeferred()
+    {
+        // arrange
+        var calls = new ResolverCalls(changeItemOrder: true);
+        using var gateway = await CreateMediaOwnerGatewayAsync(calls);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                ownerLabel
+                ... @defer {
+                  media {
+                    id
+                  }
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+        var payloads = await ReadPayloadsWithoutExtensionsAsync(result);
+
+        // assert
+        payloads.MatchInlineSnapshots(
+            [
+                """
+                {"data":{"items":[{"id":"i1","ownerLabel":"Owner Ola"},{"id":"i2","ownerLabel":"Owner Ada"}]},"pending":[{"id":"0","path":["items"]}],"hasNext":true}
+                """,
+                """
+                {"incremental":[{"id":"0","subPath":[0],"data":{"media":{"id":"m1"}}},{"id":"0","subPath":[1],"data":{"media":{"id":"m2"}}}],"completed":[{"id":"0"}],"hasNext":false}
+                """
+            ]);
+        Assert.Equal(1, calls.Items);
+    }
+
+    [Fact]
     public async Task Require_Should_ReadNoRequirement_When_RequiringFieldIsExcluded()
     {
         // arrange
@@ -1934,6 +1976,226 @@ public sealed class RequireTests : FusionTestBase
         Assert.Equal(expectedProviderLookups, calls.ProviderLookups);
     }
 
+    [Theory]
+    [InlineData(
+        false,
+        true,
+        """{"items":[{"id":"i1","y":"Owner Ola"},{"id":"i2","y":"Owner Ada"}]}""",
+        "SecondIncluded")]
+    [InlineData(
+        true,
+        false,
+        """{"items":[{"id":"i1","x":"Owner Ola"},{"id":"i2","x":"Owner Ada"}]}""",
+        "FirstIncluded")]
+    public async Task Require_Should_ReadIncludedAlias_When_AliasesOfRequiringFieldHaveDifferentConditions(
+        bool first,
+        bool second,
+        string expectedData,
+        string postFix)
+    {
+        // arrange
+        var calls = new ResolverCalls(changeItemOrder: true);
+        using var gateway = await CreateConditionalOwnerGatewayAsync(calls);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($first: Boolean!, $second: Boolean!) {
+              items {
+                id
+                x: ownerLabel @include(if: $first)
+                y: ownerLabel @include(if: $second)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["first"] = first, ["second"] = second });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(expectedData, response.Data.GetRawText());
+            },
+            postFix);
+        Assert.Equal(1, calls.Items);
+        Assert.Equal(2, calls.ProviderLookups);
+    }
+
+    [Theory]
+    [InlineData(
+        false,
+        true,
+        """{"items":[{"id":"i1","ownerTag":"Tag Ola"},{"id":"i2","ownerTag":"Tag Ada"}]}""",
+        "SecondIncluded")]
+    [InlineData(
+        true,
+        false,
+        """{"items":[{"id":"i1","ownerLabel":"Owner Ola"},{"id":"i2","ownerLabel":"Owner Ada"}]}""",
+        "FirstIncluded")]
+    public async Task Require_Should_ReadIncludedField_When_RequiringFieldsWithSamePathHaveDifferentConditions(
+        bool first,
+        bool second,
+        string expectedData,
+        string postFix)
+    {
+        // arrange
+        var calls = new ResolverCalls(changeItemOrder: true);
+        using var gateway = await CreateConditionalOwnerGatewayAsync(calls);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($first: Boolean!, $second: Boolean!) {
+              items {
+                id
+                ownerLabel @include(if: $first)
+                ownerTag @include(if: $second)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["first"] = first, ["second"] = second });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(expectedData, response.Data.GetRawText());
+            },
+            postFix);
+        Assert.Equal(1, calls.Items);
+        Assert.Equal(2, calls.ProviderLookups);
+    }
+
+    [Theory]
+    [InlineData(
+        false,
+        true,
+        """{"items":[{"id":"i1","cityLabel":"City Oslo"},{"id":"i2","cityLabel":"City Bern"}]}""",
+        "SecondIncluded")]
+    [InlineData(
+        true,
+        false,
+        """{"items":[{"id":"i1","ownerLabel":"Owner Ola"},{"id":"i2","ownerLabel":"Owner Ada"}]}""",
+        "FirstIncluded")]
+    public async Task Require_Should_ReadIncludedField_When_RequiringFieldsWithDifferentPathsHaveDifferentConditions(
+        bool first,
+        bool second,
+        string expectedData,
+        string postFix)
+    {
+        // arrange
+        var calls = new ResolverCalls(changeItemOrder: true);
+        using var gateway = await CreateConditionalOwnerGatewayAsync(calls);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($first: Boolean!, $second: Boolean!) {
+              items {
+                id
+                ownerLabel @include(if: $first)
+                cityLabel @include(if: $second)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["first"] = first, ["second"] = second });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(expectedData, response.Data.GetRawText());
+            },
+            postFix);
+        Assert.Equal(1, calls.Items);
+        Assert.Equal(2, calls.ProviderLookups);
+    }
+
+    [Theory]
+    [InlineData(
+        false,
+        true,
+        """{"items":[{"id":"i1","y":"Media Ola"},{"id":"i2","y":"Media Ada"}]}""",
+        "SecondIncluded")]
+    [InlineData(
+        true,
+        false,
+        """{"items":[{"id":"i1","x":"Media Ola"},{"id":"i2","x":"Media Ada"}]}""",
+        "FirstIncluded")]
+    public async Task Require_Should_ReadIncludedAlias_When_AliasesWithNestedPathHaveDifferentConditions(
+        bool first,
+        bool second,
+        string expectedData,
+        string postFix)
+    {
+        // arrange
+        var calls = new ResolverCalls(changeItemOrder: true);
+        using var gateway = await CreateConditionalOwnerGatewayAsync(calls);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($first: Boolean!, $second: Boolean!) {
+              items {
+                id
+                x: mediaLabel @include(if: $first)
+                y: mediaLabel @include(if: $second)
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["first"] = first, ["second"] = second });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(expectedData, response.Data.GetRawText());
+            },
+            postFix);
+        Assert.Equal(1, calls.Items);
+        Assert.Equal(2, calls.ProviderLookups);
+    }
+
     private static async Task<List<string>> ReadPayloadsWithoutExtensionsAsync(GraphQLHttpResponse result)
     {
         var body = await result.HttpResponseMessage.Content.ReadAsStringAsync(
@@ -1978,6 +2240,20 @@ public sealed class RequireTests : FusionTestBase
                 .AddMutationType<OwnerLabelCatalog.Mutation>()
                 .AddSubscriptionType<OwnerLabelCatalog.Subscription>(),
             configureServices: services => services.AddSingleton(calls));
+
+    private Task<Gateway> CreateConditionalOwnerGatewayAsync(ResolverCalls calls)
+        => CreateCompositeSchemaAsync(
+            [
+                ("b", CreateSourceSchema(
+                    "b",
+                    b => b.AddQueryType<OwnerAddressProvider.Query>(),
+                    configureServices: services => services.AddSingleton(calls))),
+                ("c", CreateSourceSchema(
+                    "c",
+                    b => b.AddQueryType<ConditionalOwnerCatalog.Query>(),
+                    configureServices: services => services.AddSingleton(calls)))
+            ],
+            enableGlobalObjectIdentification: false);
 
     private Task<Gateway> CreateNodeOwnerLabelGatewayAsync(Action<IRequestExecutorBuilder> configureQuery)
         => CreateCompositeSchemaAsync(
@@ -2703,6 +2979,85 @@ public sealed class RequireTests : FusionTestBase
 
         [EntityKey("id")]
         public sealed record Owner(string Id);
+    }
+
+    // c serves the owner o1 of i1 and o2 of i2, directly and through the media of the item, and
+    // the cities Oslo of ad1 and Bern of ad2; b serves the owner names and addresses.
+    public static class ConditionalOwnerCatalog
+    {
+        public sealed class Query
+        {
+            public List<Item> GetItems([Service] ResolverCalls calls)
+                => calls.GetItems<Item>(new("i1"), new("i2"));
+
+            [Lookup]
+            [Internal]
+            public Item? GetItemById(string id) => new(id);
+
+            [Lookup]
+            [Internal]
+            public Address? GetAddressById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public Owner? GetOwner() => new(Id == "i1" ? "o1" : "o2");
+
+            public Media? GetMedia() => new(Id == "i1" ? "m1" : "m2");
+
+            public string GetOwnerLabel([Require("owner.name")] string? name)
+                => name is null ? "no owner name received" : $"Owner {name}";
+
+            public string GetOwnerTag([Require("owner.name")] string? name)
+                => name is null ? "no owner name received" : $"Tag {name}";
+
+            public string GetCityLabel([Require("owner.address.city")] string? city)
+                => city is null ? "no city received" : $"City {city}";
+
+            public string GetMediaLabel([Require("media.owner.name")] string? name)
+                => name is null ? "no owner name received" : $"Media {name}";
+        }
+
+        public sealed record Media(string Id)
+        {
+            public Owner? GetOwner() => new(Id == "m1" ? "o1" : "o2");
+        }
+
+        [EntityKey("id")]
+        public sealed record Owner(string Id);
+
+        [EntityKey("id")]
+        public sealed record Address(string Id)
+        {
+            public string City => Id == "ad1" ? "Oslo" : "Bern";
+        }
+    }
+
+    // b serves the names Ola of o1 and Ada of o2, and their addresses ad1 and ad2.
+    public static class OwnerAddressProvider
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Owner? GetOwnerById(string id, [Service] ResolverCalls calls)
+            {
+                calls.CountProviderLookup();
+                return new Owner(id);
+            }
+        }
+
+        [EntityKey("id")]
+        public sealed record Owner(string Id)
+        {
+            public string? Name => Id == "o1" ? "Ola" : "Ada";
+
+            public Address? GetAddress() => new(Id == "o1" ? "ad1" : "ad2");
+        }
+
+        [EntityKey("id")]
+        public sealed record Address(string Id);
     }
 
     // c serves the item i1 through node(id:), with or without an internal lookup of Item.

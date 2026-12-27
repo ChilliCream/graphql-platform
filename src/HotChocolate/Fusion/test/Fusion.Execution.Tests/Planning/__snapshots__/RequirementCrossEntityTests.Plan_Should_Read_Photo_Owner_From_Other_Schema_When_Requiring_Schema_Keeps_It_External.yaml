@@ -1,4 +1,4 @@
-id: 750e4fe096286430d43313016abbb9457b0a1e486c7597a9d84058657a6eb6c8
+id: 6a2103905c30da803a6a378099b060d317416b0f272282853a8146355badf9e3
 operation:
   - document: |
       {
@@ -11,7 +11,6 @@ operation:
             ... on Photo {
               owner @fusion__requirement {
                 name @fusion__requirement
-                id @fusion__requirement
               }
               id @fusion__requirement
             }

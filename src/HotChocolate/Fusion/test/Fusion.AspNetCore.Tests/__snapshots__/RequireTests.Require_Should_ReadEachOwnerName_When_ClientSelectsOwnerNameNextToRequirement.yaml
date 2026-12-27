@@ -235,7 +235,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 155e206ac07e7b6b286640a13d4001779f61179f7581382acd80bb5c92aee487
+  id: 8ac9da8cce404736f4c18dbd824f9ed9f04397148910efd3b6028e484997d703
   operation:
     - document: |
         {
@@ -248,7 +248,6 @@ operationPlan:
               ... on Photo {
                 owner {
                   name
-                  id @fusion__requirement
                 }
                 id @fusion__requirement
               }
@@ -264,7 +263,6 @@ operationPlan:
               ... on Photo {
                 owner @fusion__requirement {
                   name @fusion__requirement
-                  id @fusion__requirement
                 }
                 id @fusion__requirement
               }

@@ -292,7 +292,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 225c5de05e14fb8d7e07bade7b04f2e8896713664289349223817ae44cc3167f
+  id: c39cc7a026bee69e61b31046d15ef428c8f7e3bb6a44eb0dd57c189dcfac41c5
   operation:
     - document: |
         query($requiringField: Boolean!, $clientPath: Boolean!) {
@@ -304,7 +304,6 @@ operationPlan:
               ... on Photo {
                 owner @fusion__requirement {
                   name @fusion__requirement
-                  id @fusion__requirement
                 }
                 id @fusion__requirement
               }
@@ -320,7 +319,6 @@ operationPlan:
               ... on Photo {
                 owner {
                   name
-                  id @fusion__requirement
                 }
                 id @fusion__requirement
               }
@@ -338,8 +336,8 @@ operationPlan:
       id: 509bc3b05ca19a645f84aafc8ca0a3ca
       hash: 030b1b617a34c1e0eadb41f5cf74dd4d
       shortHash: 030b1b61
-  searchSpace: 2
-  expandedNodes: 8
+  searchSpace: 1
+  expandedNodes: 2
   nodes:
     - id: 1
       type: Operation
