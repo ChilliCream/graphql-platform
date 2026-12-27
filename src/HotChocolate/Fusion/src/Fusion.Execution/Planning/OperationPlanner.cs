@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 42, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1131,6 +1131,36 @@ public sealed partial class OperationPlanner
         Backlog backlog,
         PlanQueue possiblePlans)
     {
+        if (workItem.ProviderStepIds is { } providerStepIds)
+        {
+            PlanLookupFromProviders(workItem, lookup, providerStepIds, current, backlog, possiblePlans);
+            return;
+        }
+
+        if (TrySplitFetchedLists(workItem, lookup, ref current, out var remaining, out var listWorkItems))
+        {
+            for (var i = listWorkItems.Count - 1; i >= 0; i--)
+            {
+                backlog = backlog.Push(listWorkItems[i]);
+            }
+
+            if (remaining is null)
+            {
+                possiblePlans.EnqueueBranches(current with
+                {
+                    Backlog = backlog,
+                    RemainingCost = PlannerCostEstimator.EstimateRemainingCost(
+                        current.Options,
+                        current.MaxDepth,
+                        current.OpsPerLevel,
+                        backlog.Cost)
+                });
+                return;
+            }
+
+            workItem = workItem with { SelectionSet = workItem.SelectionSet with { Node = remaining } };
+        }
+
         var depthUpdates = CreateDependencyDepthUpdates(current);
         current = InlineLookupRequirements(
             workItem.SelectionSet,
@@ -1247,9 +1277,10 @@ public sealed partial class OperationPlanner
             sourceSchemaNodePolicy: workItem.SourceSchemaNodePolicy is null
                 ? null
                 : SourceSchemaNodePlanningPolicy.Descendant,
-            sibling: current.Options.UseDependencyDepth && lookup is not null
-                ? workItem
-                : null,
+            sibling: (current.Options.UseDependencyDepth && lookup is not null)
+                || workItem.ProviderStepIds is not null
+                    ? workItem
+                    : null,
             keyProviderStepId: current.Options.UseDependencyDepth ? stepId : null);
         backlog = backlog.PushRequirements(
             fieldsWithRequirements,

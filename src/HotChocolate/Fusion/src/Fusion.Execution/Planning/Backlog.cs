@@ -133,7 +133,10 @@ internal readonly struct Backlog(
             {
                 ParentDepth = siblingOrigin?.ParentDepth ?? parentDepth,
                 KeyProviderStepId = siblingOrigin is null ? keyProviderStepId : siblingOrigin.KeyProviderStepId,
-                Conditions = entry.Conditions,
+                ProviderStepIds = siblingOrigin?.ProviderStepIds,
+                Conditions = siblingOrigin?.ProviderStepIds is null
+                    ? entry.Conditions
+                    : [.. siblingOrigin.Conditions, .. entry.Conditions],
                 Dependents = dependents ?? [],
                 AllowSourceSchemaReentry = allowSourceSchemaReentry,
                 SourceSchemaNodePolicy = sourceSchemaNodePolicy

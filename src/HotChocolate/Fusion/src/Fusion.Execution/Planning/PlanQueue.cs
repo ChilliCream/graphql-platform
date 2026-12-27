@@ -280,7 +280,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
 
         OperationWorkItem BindLookup(Lookup lookup)
         {
-            if (candidates is not null)
+            if (candidates is not null && workItem.ProviderStepIds is null)
             {
                 foreach (var (step, _, fromSchema) in candidates)
                 {
@@ -552,6 +552,12 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         string toSchema,
         double resolutionCost)
     {
+        // A part split off a list that the plan already fetches is resolved on the list items only.
+        if (workItem.ProviderStepIds is not null)
+        {
+            return;
+        }
+
         foreach (var (lookupThroughPathWorkItem, cost, index) in LookupPathSearch.GetPossibleLookupsThroughPath(
             planNodeTemplate,
             workItem,
