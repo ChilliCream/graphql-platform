@@ -1419,28 +1419,7 @@ public sealed partial class OperationPlanner
             ? null
             : SourceSchemaNodePlanningPolicy.Descendant;
 
-        if (index.IsRegistered(selectionSet))
-        {
-            // if we already used the same requirements object and have indexed it
-            // we will do a deep clone of the syntax tree so that the planner does
-            // not get confused and sees them as different requirements.
-            selectionSet = SyntaxRewriter.Create(
-                node =>
-                {
-                    if (node is FieldNode { SelectionSet: null } leafField)
-                    {
-                        return new FieldNode(
-                            leafField.Name,
-                            leafField.Alias,
-                            leafField.Directives,
-                            leafField.Arguments,
-                            leafField.SelectionSet);
-                    }
-
-                    return node;
-                }).Rewrite(selectionSet)!;
-        }
-
+        selectionSet = CloneIfRegistered(selectionSet, index);
         index.Register(workItemSelectionSet.Id, selectionSet);
 
         var internalOperation = InlineSelectionsIntoOverallOperation(
@@ -1640,6 +1619,38 @@ public sealed partial class OperationPlanner
             SelectionSetIndex = index,
             InternalOperationDefinition = internalOperation
         };
+    }
+
+    /// <summary>
+    /// Returns <paramref name="requirements"/>, or a copy with new leaf field nodes
+    /// when <paramref name="index"/> already registered it.
+    /// </summary>
+    private static SelectionSetNode CloneIfRegistered(
+        SelectionSetNode requirements,
+        SelectionSetIndexBuilder index)
+    {
+        if (!index.IsRegistered(requirements))
+        {
+            return requirements;
+        }
+
+        // A registered requirements object is cloned, so that the planner does not
+        // see the copy as the same requirement.
+        return SyntaxRewriter.Create(
+            node =>
+            {
+                if (node is FieldNode { SelectionSet: null } leafField)
+                {
+                    return new FieldNode(
+                        leafField.Name,
+                        leafField.Alias,
+                        leafField.Directives,
+                        leafField.Arguments,
+                        null);
+                }
+
+                return node;
+            }).Rewrite(requirements)!;
     }
 
     internal static bool IsEligibleLookupKeyProvider(

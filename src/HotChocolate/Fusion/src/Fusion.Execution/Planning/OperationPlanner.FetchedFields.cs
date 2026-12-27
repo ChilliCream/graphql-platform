@@ -5,7 +5,6 @@ using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Fusion.Types.Metadata;
 using HotChocolate.Language;
-using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Planning;
@@ -431,21 +430,7 @@ public sealed partial class OperationPlanner
         {
             var index = current.SelectionSetIndex.ToBuilder();
             var fetchedId = index.GetId(fetched);
-            var requirements = lookup.Requirements;
-
-            if (index.IsRegistered(requirements))
-            {
-                requirements = SyntaxRewriter.Create(
-                    node => node is FieldNode { SelectionSet: null } leafField
-                        ? new FieldNode(
-                            leafField.Name,
-                            leafField.Alias,
-                            leafField.Directives,
-                            leafField.Arguments,
-                            null)
-                        : node).Rewrite(requirements)!;
-            }
-
+            var requirements = CloneIfRegistered(lookup.Requirements, index);
             index.Register(fetchedId, requirements);
             var operation = InlineSelections(
                 keyStep.Definition,
