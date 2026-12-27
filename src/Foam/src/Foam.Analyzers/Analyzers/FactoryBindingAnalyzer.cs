@@ -13,7 +13,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
-/// Checks final operation, factory, answer and per-site error bindings against the plan.
+/// Checks final operation, factory, answer, condition, value and per-site error bindings against the plan.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
@@ -197,7 +197,10 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             context.CancellationToken);
         var checks = new BindingChecks(marker, factories, errors, symbols);
         var diagnostics = new List<Diagnostic>();
-        CheckAnswers(context, syntax, symbols, owner, factories);
+        var changedConditions = CheckAnswers(context, syntax, symbols, owner, factories);
+        CheckConditions(context, syntax, factories, changedConditions);
+        CheckVariables(context, syntax, owner, factories);
+        CheckLetValues(context, syntax, owner, factories);
         foreach (var node in syntax.DescendantNodes())
         {
             context.CancellationToken.ThrowIfCancellationRequested();
@@ -227,8 +230,9 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // The plan took the proof from the method that C# selected before the other generators added their code.
-    private static void CheckAnswers(
+    // The plan took the proof from the method that C# selected before the other generators added their code. Returns the
+    // conditions that it reports.
+    private static HashSet<SyntaxNode> CheckAnswers(
         SyntaxNodeAnalysisContext context,
         MethodDeclarationSyntax syntax,
         KnownTypeSymbols symbols,
@@ -248,9 +252,10 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     context,
                     condition.GetLocation(),
                     condition.ToString(),
-                    $"C# selects the '{sign}' of '{type}', not of 'bool', so the condition can ignore the answer of "
-                        + $"'{answer}'. Another source generator changed the type of an operand.",
-                    "Cast the operands to 'bool'.");
+                    $"C# selects the '{sign}' of '{type?.ToDisplayString() ?? "an unknown type"}', not of 'bool', so the "
+                        + $"condition can ignore the answer of '{answer}'. Another source generator changed the type of "
+                        + "an operand.",
+                    RecommendBool(context.Compilation, type));
             }
         }
         var values = new ValueExpressionInspector(
@@ -294,6 +299,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 "Cast the arguments to the input types of the method that declares 'Proves', or call it through its "
                     + "class.");
         }
+        return changed;
 
         // The final method can prove the fact on another argument that passes the same variable.
         bool IsSameValue(SyntaxNode passed, SyntaxNode? value)
@@ -319,7 +325,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
 
     // Finds the first operator between an answer and its condition that is not the one of 'bool'. Another type can give
     // '&&', '||' and '!' any meaning.
-    private static (ExpressionSyntax Condition, string Sign, string Type)? FindForeignOperator(
+    private static (ExpressionSyntax Condition, string Sign, ITypeSymbol? Type)? FindForeignOperator(
         SyntaxNodeAnalysisContext context,
         SyntaxNode answer)
     {
@@ -350,9 +356,120 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             };
             if (method is not null || operation?.Type?.SpecialType != SpecialType.System_Boolean)
             {
-                var type = method?.ContainingType ?? operation?.Type;
-                return ((ExpressionSyntax)node, sign.Text, type?.ToDisplayString() ?? "an unknown type");
+                // An extension block declares its operators for the type of its parameter.
+                var type = method?.ContainingType is { ExtensionParameter.Type: { } extended }
+                    ? extended
+                    : method?.ContainingType ?? operation?.Type;
+                return ((ExpressionSyntax)node, sign.Text, type);
             }
+        }
+    }
+
+    private static void CheckConditions(
+        SyntaxNodeAnalysisContext context,
+        MethodDeclarationSyntax syntax,
+        CompositionFactoryCheck factories,
+        HashSet<SyntaxNode> reported)
+    {
+        foreach (
+            var (condition, type) in CompositionConditionCheck.FindRejected(
+                context.SemanticModel,
+                syntax,
+                factories.PlanTree,
+                context.CancellationToken))
+        {
+            if (!reported.Any(node => condition.Span.Contains(node.Span))
+                && !factories.HasCompilerErrorBefore(condition))
+            {
+                ReportMismatch(
+                    context,
+                    condition.GetLocation(),
+                    condition.ToString(),
+                    $"The condition has the type '{type.ToDisplayString()}', not 'bool'. Another source generator "
+                        + "changed the type of an operand.",
+                    RecommendBool(context.Compilation, type));
+            }
+        }
+    }
+
+    // C# also tests a type that has only the operator true.
+    private static string RecommendBool(Compilation compilation, ITypeSymbol? type)
+        => type is null
+        || compilation.ClassifyConversion(type, compilation.GetSpecialType(SpecialType.System_Boolean)).Exists
+            ? "Cast the operands to 'bool'."
+            : $"'{type.ToDisplayString()}' has no conversion to 'bool', so write '(x ? true : false)' for an operand "
+                + "'x' of that type.";
+
+    private static void CheckVariables(
+        SyntaxNodeAnalysisContext context,
+        MethodDeclarationSyntax syntax,
+        INamedTypeSymbol owner,
+        CompositionFactoryCheck factories)
+    {
+        foreach (
+            var (variable, type) in CompositionVariableCheck.FindRefStructs(
+                context.SemanticModel,
+                syntax,
+                owner,
+                factories.PlanTree,
+                context.CancellationToken))
+        {
+            if (!factories.HasCompilerErrorBefore(variable))
+            {
+                context.ReportDiagnostic(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.UnexpectedOperation, variable.GetLocation())
+                        .Step(StepName(context))
+                        .What($"'{StepName(context)}' cannot compose the branch that reads '{variable}'.")
+                        .Found(
+                            $"'{variable}' has the type '{type.ToDisplayString()}' from another source generator, and a "
+                                + "branch cannot take a ref struct.")
+                        .Guide("Compute what the branch needs with 'Map' first, and cast the result to its type.")
+                        .BuildDiagnostic());
+            }
+        }
+    }
+
+    private static void CheckLetValues(
+        SyntaxNodeAnalysisContext context,
+        MethodDeclarationSyntax syntax,
+        INamedTypeSymbol owner,
+        CompositionFactoryCheck factories)
+    {
+        foreach (
+            var (value, type, planType) in CompositionLetCheck.FindRejected(
+                context.SemanticModel,
+                syntax,
+                owner,
+                factories.PlanTree,
+                context.CancellationToken))
+        {
+            if (!factories.HasCompilerErrorBefore(value))
+            {
+                var typeName = type.ToDisplayString();
+                ReportMismatch(
+                    context,
+                    value.GetLocation(),
+                    value.ToString(),
+                    $"The value has the type '{typeName}', not '{planType.ToDisplayString()}'. Another source generator "
+                        + "changed the type of an operand.",
+                    planType.SpecialType == SpecialType.System_Boolean && IsTestable(type)
+                        ? RecommendBool(context.Compilation, type)
+                        : $"Cast the value to '{typeName}'. If another generator declares that type, cast to a type "
+                            + "that Foam can see.");
+            }
+        }
+
+        static bool IsTestable(ITypeSymbol type)
+        {
+            for (var current = type; current is not null; current = current.BaseType)
+            {
+                if (!current.GetMembers(WellKnownMemberNames.TrueOperatorName).IsEmpty)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

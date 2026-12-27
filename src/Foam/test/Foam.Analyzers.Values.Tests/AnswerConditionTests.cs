@@ -92,6 +92,27 @@ public sealed class AnswerConditionTests
     private const string OtherMethod =
         "public static partial class Flags { public static bool Flag(this int id, int value) => true; }";
 
+    // C# tests this type with its operator true, because it does not convert to 'bool'.
+    private const string Extended = """
+        public static partial class Flags
+        {
+            public static Vote Flag(this int id, int value) => new();
+            public static Vote No(this int id, int value) => new();
+        }
+        public sealed class Vote { public static implicit operator Vote(bool value) => new(); }
+        public static class VoteOperators
+        {
+            extension(Vote)
+            {
+                public static Vote operator &(Vote left, Vote right) => new();
+                public static Vote operator |(Vote left, Vote right) => new();
+                public static bool operator !(Vote value) => true;
+                public static bool operator true(Vote value) => true;
+                public static bool operator false(Vote value) => false;
+            }
+        }
+        """;
+
     [Theory]
     [InlineData(LoadItem + "from r in i.IsOwnedBy(1) && Id.Flag(1)" + ReadElseRefuse, "i.IsOwnedBy(1)", "&&")]
     [InlineData(LoadItem + "from r in Id.Flag(1) && i.IsOwnedBy(1)" + ReadElseRefuse, "i.IsOwnedBy(1)", "&&")]
@@ -137,6 +158,21 @@ public sealed class AnswerConditionTests
             answer,
             "the '&&' of 'dynamic'");
 
+    [Theory]
+    [InlineData(LoadItem + "from r in i.IsOwnedBy(1) && Id.Flag(1)" + ReadElseRefuse, "i.IsOwnedBy(1)", "&&")]
+    [InlineData(AskLeaf + "from r in ok && Id.Flag(1)" + ReadElseRefuse, "ok", "&&")]
+    [InlineData(AskLeaf + "from r in !(!ok || Id.No(1))" + ReadElseRefuse, "ok", "||")]
+    public Task Analyze_Should_NameTheTypeOfTheOperand_When_AnExtensionBlockDeclaresTheOperator(
+        string plan,
+        string answer,
+        string sign)
+        => AssertRejects(
+            plan,
+            Extended,
+            answer,
+            $"the '{sign}' of 'App.Vote'",
+            "'App.Vote' has no conversion to 'bool', so write '(x ? true : false)' for an operand 'x' of that type.");
+
     [Fact]
     public async Task Analyze_Should_ReportAnOperatorOnce_When_ItDecidesOnTwoAnswers()
     {
@@ -176,6 +212,7 @@ public sealed class AnswerConditionTests
     [InlineData("i.IsOwnedBy(1) && Id.Flag(1)", OtherMethod)]
     [InlineData("i.IsOwnedBy(1) && Id.Flag(1)", Convertible)]
     [InlineData("i.IsOwnedBy(1) && (bool)Id.Flag(1)", Yes)]
+    [InlineData("i.IsOwnedBy(1) && (Id.Flag(1) ? true : false)", Extended)]
     // The operator of the other type decides on no answer.
     [InlineData("i.IsOwnedBy(1) && (bool)(Id.Flag(1) || Strict)", Yes)]
     [InlineData("Id.Flag(1) || Strict ? (IStep<string>)Refuse(1) : i.IsOwnedBy(1)", Yes)]
@@ -216,7 +253,12 @@ public sealed class AnswerConditionTests
         Assert.DoesNotContain("__FoamCountedAnswers", run.GetSource("Foam.PlanNodes.App.Run.0"));
     }
 
-    private static async Task AssertRejects(string plan, string generated, string answer, string selected)
+    private static async Task AssertRejects(
+        string plan,
+        string generated,
+        string answer,
+        string selected,
+        string? advice = null)
     {
         foreach (var fromReference in new[] { false, true })
         {
@@ -227,13 +269,16 @@ public sealed class AnswerConditionTests
             Assert.Empty(run.GeneratorDiagnostics);
             Assert.DoesNotContain(
                 run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
-                static issue => issue.Severity == DiagnosticSeverity.Error);
+                // The plan cannot test a type without a conversion to 'bool'.
+                issue =>
+                    issue.Severity == DiagnosticSeverity.Error
+                    && (advice is null || run.Input.ContainsSyntaxTree(issue.Location.SourceTree)));
             var issue = Assert.Single(await run.AnalyzeAsync());
             Assert.Equal(("FOAM206", DiagnosticSeverity.Error), (issue.Id, issue.Severity));
             Assert.Contains(
                 $"' in 'global::App.Run' binds to the wrong operation. C# selects {selected}, not of 'bool', so the "
                     + $"condition can ignore the answer of '{answer}'. Another source generator changed the type of an "
-                    + "operand. Cast the operands to 'bool'.",
+                    + $"operand. {advice ?? "Cast the operands to 'bool'."}",
                 issue.GetMessage(),
                 StringComparison.Ordinal);
         }

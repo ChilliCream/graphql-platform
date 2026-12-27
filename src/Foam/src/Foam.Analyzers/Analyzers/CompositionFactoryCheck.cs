@@ -103,10 +103,10 @@ internal sealed class CompositionFactoryCheck
     }
 
     /// <summary>
-    /// Reads whether C# reports an error for the expression or before it in the composition. An earlier error, such as
-    /// one in an earlier clause of a query, can leave the expression without a symbol and without an error of its own.
+    /// Reads whether C# reports an error for the node or before it in the composition. An earlier error, such as one in
+    /// an earlier clause of a query, can leave the node without a symbol and without an error of its own.
     /// </summary>
-    public bool HasCompilerErrorBefore(ExpressionSyntax expression)
+    public bool HasCompilerErrorBefore(SyntaxNode node)
     {
         _firstCompilerError ??= _model
             .GetDiagnostics(_syntax.Span, _cancellationToken)
@@ -114,7 +114,7 @@ internal sealed class CompositionFactoryCheck
             .Select(static diagnostic => diagnostic.Location.SourceSpan.Start)
             .DefaultIfEmpty(int.MaxValue)
             .Min();
-        return _firstCompilerError < expression.Span.End;
+        return _firstCompilerError < node.Span.End;
     }
 
     public static bool IsFactory(IMethodSymbol method, Compilation compilation, KnownTypeSymbols symbols)
@@ -151,6 +151,6 @@ internal sealed class CompositionFactoryCheck
                 );
     }
 
-    private static LinePosition Position(LineDirectivePositionSyntax position, bool inclusiveEnd = false)
+    public static LinePosition Position(LineDirectivePositionSyntax position, bool inclusiveEnd = false)
         => new((int)position.Line.Value! - 1, (int)position.Character.Value! - (inclusiveEnd ? 0 : 1));
 }

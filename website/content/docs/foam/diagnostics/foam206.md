@@ -806,7 +806,7 @@ public sealed partial record RenameProject(int Id, int User, string Name)
 
 ## Another source generator changes the type of an operand
 
-The answer of a leaf or a method proves a condition only when it decides which branch runs. In `allowed && other`, it does when both operands are a `bool`. A type can also declare its own `&&` and `||`, and these can have any result. If another generator changes an operand to such a type after Foam has read the condition, the guarded step could run although the check failed. Foam then reports FOAM206, also when the operators of that type work like those of `bool`, because it does not look into them.
+The answer of a leaf or a method proves a condition only when it decides which branch runs. In `allowed && other`, it does when both operands are a `bool`. A type can also declare operators that C# uses for `&&` and `||`, and these can have any result. If another generator changes an operand to such a type after Foam has read the condition, the guarded step could run although the check failed. Foam then reports FOAM206, also when the operators of that type work like those of `bool`, because it does not look into them.
 
 Here another generator adds an overload that returns a type of its own:
 
@@ -925,6 +925,79 @@ public sealed partial record RenameProject(int Id, string Name)
            where allowed && (bool)Features.IsEnabled("rename") ? Ok() : Error(new AccessDenied(project.Id))
            from renamed in Rename(project, Name)
            select renamed;
+}
+```
+
+A type can have the operators and no conversion to `bool`. The cast then does not compile, and the message says so. Write `(Features.IsEnabled("rename") ? true : false)` instead.
+
+Foam also reports FOAM206 for a condition that tests no such answer when the generated plan cannot test the new type of the condition. That is a type without a conversion to `bool`, or `dynamic` when the plan repeats the condition for a branch. The message then says `The condition has the type 'dynamic', not 'bool'.` The fix is the same.
+
+The value of a `let` clause has the same limit. The plan keeps it in the type that Foam saw, so Foam reports FOAM206 when the new type does not convert to that type. If `i.Size(1)` returned an `int` and now returns a `long`, the message says `The value has the type 'long', not 'int'.` Write `let size = (long)i.Size(1)`. Foam cannot see a type that the other generator declares, so convert such a value to a type from your own code or a library.
+
+## Another source generator declares a ref struct
+
+A branch cannot read a variable of a ref struct type from the condition, because Foam stores its value in the plan until the branch runs. For a type that Foam knows, this is [FOAM201](./foam201.md#a-branch-reads-a-span-from-the-condition). When another generator declares the type, Foam cannot see that it is a ref struct while it writes the plan. The build then reports FOAM206 at the variable, next to C# errors in the generated file.
+
+Here another generator adds this type to your project:
+
+```csharp
+namespace Projects;
+
+public readonly ref struct ProjectKey(string text)
+{
+    public bool IsValid => text.StartsWith("P-");
+    public string Number => text.Substring(2);
+}
+```
+
+The first branch reads `key`:
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record FindProject(string Number)
+{
+    private string Execute() => "Project " + Number;
+}
+
+[Step]
+public sealed partial record Find(string Text)
+{
+    private IStep<string> Execute()
+        => new ProjectKey(Text) is ProjectKey { IsValid: true } key ? FindProject(key.Number) : FindProject("0");
+}
+```
+
+```text wrap
+'global::Projects.Find' cannot compose the branch that reads 'key'. 'key' has the type 'Projects.ProjectKey' from another source generator, and a branch cannot take a ref struct. Compute what the branch needs with 'Map' first, and cast the result to its type. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+Read the value in `Map`, where the variable does not leave the expression. Foam does not know the type of `key.Number`, so the cast states it.
+
+```csharp
+using Foam;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record FindProject(string Number)
+{
+    private string Execute() => "Project " + Number;
+}
+
+[Step]
+public sealed partial record Find(string Text)
+{
+    private IStep<string> Execute()
+        => Ok(Text)
+            .Map(text => (string)(new ProjectKey(text) is ProjectKey { IsValid: true } key ? key.Number : "0"))
+            .Then(number => FindProject(number));
 }
 ```
 
