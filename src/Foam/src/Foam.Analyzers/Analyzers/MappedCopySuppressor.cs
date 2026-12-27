@@ -12,7 +12,8 @@ namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
 /// Applies authored per-file warning suppressions to plan copies and gives a lowered
-/// error switch's mapped copy ownership of its compiler exhaustiveness diagnostics.
+/// error switch's mapped copy ownership of its compiler exhaustiveness diagnostics. A warning
+/// about a pattern that always or never matches stays at the authored pattern alone.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class MappedCopySuppressor : DiagnosticSuppressor
@@ -26,10 +27,20 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
         "CS8846",
         "The authored switch and its plan copy share one exhaustiveness check.");
 
+    // The warnings about a pattern that always or never matches.
+    private static readonly ImmutableDictionary<string, SuppressionDescriptor> s_patterns = new[]
+    {
+        CreatePattern("FOAMSPR003", "CS8519"),
+        CreatePattern("FOAMSPR004", "CS8520"),
+        CreatePattern("FOAMSPR005", "CS8793"),
+        CreatePattern("FOAMSPR006", "CS8794")
+    }.ToImmutableDictionary(static descriptor => descriptor.SuppressedDiagnosticId, StringComparer.Ordinal);
+
     private static readonly ImmutableArray<SuppressionDescriptor> s_suppressions =
     [
         s_missing,
         s_guarded,
+        .. s_patterns.Values,
         .. CompilerWarningSuppressions.ById.Values
     ];
 
@@ -40,6 +51,8 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
         var cancellationToken = context.CancellationToken;
         var authored = new Dictionary<SwitchSite, (List<Diagnostic> Diagnostics, bool BelowWarning)>();
         var generated = new List<(SwitchSite Site, Diagnostic Diagnostic)>();
+        HashSet<(string Id, string Path, LinePositionSpan Span)>? authoredPatterns = null;
+        List<Diagnostic>? copiedPatterns = null;
         var options = context.Compilation.Options.SyntaxTreeOptionsProvider;
         Dictionary<string, SyntaxTree?>? authoredTrees = null;
         Dictionary<SyntaxTree, List<TextSpan>>? copies = null;
@@ -61,6 +74,18 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
                     && IsInCopy(tree, diagnostic.Location.SourceSpan.Start, copies ??= [], cancellationToken))
                 {
                     context.ReportSuppression(Suppression.Create(descriptor, diagnostic));
+                }
+                else if (s_patterns.ContainsKey(diagnostic.Id))
+                {
+                    if (IsPlanTree(tree, cancellationToken))
+                    {
+                        (copiedPatterns ??= []).Add(diagnostic);
+                    }
+                    else
+                    {
+                        var path = PlanLowering.LineDirectiveFile(tree.FilePath);
+                        (authoredPatterns ??= []).Add((diagnostic.Id, path, diagnostic.Location.GetLineSpan().Span));
+                    }
                 }
                 continue;
             }
@@ -98,6 +123,18 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
                 entry.Diagnostics.Add(diagnostic);
                 entry.BelowWarning |= diagnostic.Severity < DiagnosticSeverity.Warning;
                 authored[site] = entry;
+            }
+        }
+
+        if (authoredPatterns is not null && copiedPatterns is not null)
+        {
+            foreach (var diagnostic in copiedPatterns)
+            {
+                if (diagnostic.Location.GetMappedLineSpan() is { HasMappedPath: true } mapped
+                    && authoredPatterns.Contains((diagnostic.Id, mapped.Path, mapped.Span)))
+                {
+                    context.ReportSuppression(Suppression.Create(s_patterns[diagnostic.Id], diagnostic));
+                }
             }
         }
 
@@ -348,6 +385,9 @@ public sealed class MappedCopySuppressor : DiagnosticSuppressor
 
     private static void Suppress(SuppressionAnalysisContext context, Diagnostic diagnostic)
         => context.ReportSuppression(Suppression.Create(diagnostic.Id == "CS8509" ? s_missing : s_guarded, diagnostic));
+
+    private static SuppressionDescriptor CreatePattern(string id, string warning)
+        => new(id, warning, "C# already reports the authored pattern that this one is copied from.");
 
     private readonly record struct SwitchSite(string Path, LinePosition Start, LinePosition Keyword, LinePosition End);
 }

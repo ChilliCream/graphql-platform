@@ -150,7 +150,8 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 ReadAlias(importedType);
                 types.Add(new(span, importedType));
             }
-            else if (type is { TypeKind: not TypeKind.Error })
+            else if (type is { TypeKind: not TypeKind.Error }
+                && (expression.Parent is ArgumentSyntax || !ValueExpressionInspector.IsUnbound(type)))
             {
                 var typed = new PlanNodeTypedExpressionInfo(span, names.Format(type))
                 {
@@ -187,11 +188,12 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 }
                 types.Add(typed);
             }
-            else if (type is { TypeKind: TypeKind.Error }
+            else if (type is not null
                 && (expression.Parent is not ArgumentSyntax || expression.ContainsDiagnostics))
             {
                 // A generated factory can leave its callback arguments untyped in the input
-                // compilation. The linked plan, not this error type, supplies those types.
+                // compilation. The linked plan, not this error type, supplies those types. A matched call
+                // that C# cannot infer yet has the type parameter of its method, which has no meaning here.
                 _hasUnresolvedTarget = true;
             }
         }
@@ -634,9 +636,9 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             {
                 if (node.FlowKind == Call
                     && symbol is not null
-                    && HasUnknownValueType(symbol, methods, generic))
+                    && FindUnknownValueType(symbol, methods, generic) is { } unknown)
                 {
-                    return RejectedTarget(node, "unresolved factory construction");
+                    return RejectedTarget(node, "unknown type argument") with { RejectedType = unknown };
                 }
 
                 name += generic.TypeArgumentList.ToString();
@@ -1418,16 +1420,19 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         && SymbolEqualityComparer.Default.Equals(result.TypeArguments[0], parameter);
 
     // Another generator supplies the written type argument, so the plan cannot name the type of the step's value.
-    private bool HasUnknownValueType(INamedTypeSymbol step, IMethodSymbol[] methods, GenericNameSyntax written)
-        => step.TypeParameters.Any(parameter =>
-            methods.Any(method =>
-                IsResultParameter(method, parameter)
-                || SymbolEqualityComparer.Default.Equals(method.ReturnType, parameter)
+    private string? FindUnknownValueType(INamedTypeSymbol step, IMethodSymbol[] methods, GenericNameSyntax written)
+        => step
+            .TypeParameters.Where(parameter =>
+                methods.Any(method =>
+                    IsResultParameter(method, parameter)
+                    || SymbolEqualityComparer.Default.Equals(method.ReturnType, parameter)
+                )
             )
-            && model.GetTypeInfo(written.TypeArgumentList.Arguments[parameter.Ordinal], cancellationToken).Type
-                is null
-                    or { TypeKind: TypeKind.Error }
-        );
+            .Select(parameter => written.TypeArgumentList.Arguments[parameter.Ordinal])
+            .FirstOrDefault(argument =>
+                model.GetTypeInfo(argument, cancellationToken).Type is null or { TypeKind: TypeKind.Error }
+            )
+            ?.ToString();
 
     private ITypeParameterSymbol? FindTypeParameter(string name, int position)
         => model.LookupSymbols(position, name: name).OfType<ITypeParameterSymbol>().FirstOrDefault();

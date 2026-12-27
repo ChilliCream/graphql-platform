@@ -35,14 +35,14 @@ internal partial class ComputedPlanTypes
                     {
                         unreached.Add(Relative((outcome ? conditional.WhenFalse : conditional.WhenTrue).Span));
                     }
-                    unassigned.AddRange(FindUnassigned(condition, conditional.WhenTrue));
-                    unassigned.AddRange(FindUnassigned(condition, conditional.WhenFalse));
+                    unassigned.AddRange(FindUnassigned(condition, conditional.WhenTrue, holds: true));
+                    unassigned.AddRange(FindUnassigned(condition, conditional.WhenFalse, holds: false));
                     break;
                 case SwitchExpressionSyntax match:
                     unreached.AddRange(FindUnreachedArms(match).Select(arm => Relative(arm.Expression.Span)));
                     break;
                 case SwitchExpressionArmSyntax { WhenClause.Condition: var guard } arm:
-                    unassigned.AddRange(FindUnassigned(guard, arm.Expression));
+                    unassigned.AddRange(FindUnassigned(guard, arm.Expression, holds: true));
                     break;
             }
         }
@@ -111,17 +111,19 @@ internal partial class ComputedPlanTypes
     }
 
     // The variables that the condition declares and that C# does not count as assigned where the branch starts. One
-    // that the branch reads in code that C# reaches is an error of the authored code, which the copy must not hide.
+    // that the branch reads in code that C# reaches is an error of the authored code, which the copy must not hide. The
+    // branch runs when the condition holds or when it does not.
     private IEnumerable<(int Branch, int Declaration)> FindUnassigned(
         ExpressionSyntax condition,
-        ExpressionSyntax branch)
+        ExpressionSyntax branch,
+        bool holds)
     {
         var variables = condition
             .DescendantNodesAndSelf(IsEvaluated)
             .OfType<SingleVariableDesignationSyntax>()
             .ToArray();
         if (variables.Length == 0
-            || !HasCertainFlow(condition)
+            || !HasCertainFlow(condition, holds)
             || model.AnalyzeDataFlow(branch)
                 is not { Succeeded: true, DefinitelyAssignedOnEntry: var assigned, DataFlowsIn: var read })
         {
@@ -138,15 +140,30 @@ internal partial class ComputedPlanTypes
     }
 
     // A value without a type can hide from C# that the condition assigns a variable. A single pattern assigns its
-    // variables when it matches, whatever it tests.
-    private bool HasCertainFlow(ExpressionSyntax condition)
-        => SymbolExtensions.Unwrap(condition) is IsPatternExpressionSyntax { Expression: var tested }
-            && !tested.DescendantNodesAndSelf().OfType<SingleVariableDesignationSyntax>().Any()
-        || condition
-            .DescendantNodesAndSelf(IsEvaluated)
-            .OfType<ExpressionSyntax>()
-            .All(part => model.GetTypeInfo(part, cancellationToken).Type is not { TypeKind: TypeKind.Error })
-            && !UnboundValues.IsUncertain(model, condition, cancellationToken);
+    // variables when it matches, whatever it tests. C# takes two types that it does not know for unrelated ones, so a
+    // pattern with an unknown part can seem to match nothing and to assign nothing.
+    private bool HasCertainFlow(ExpressionSyntax condition, bool holds)
+        => SymbolExtensions.Unwrap(condition)
+            is IsPatternExpressionSyntax { Expression: var tested, Pattern: var pattern }
+        && !tested.DescendantNodesAndSelf().OfType<SingleVariableDesignationSyntax>().Any()
+            ? holds != AssignsWhenTrue(pattern) || !HasUnknownPart(pattern)
+            : !HasUnknownPart(condition) && !UnboundValues.IsUncertain(model, condition, cancellationToken);
+
+    private static bool AssignsWhenTrue(PatternSyntax pattern)
+        => pattern switch
+        {
+            ParenthesizedPatternSyntax inner => AssignsWhenTrue(inner.Pattern),
+            UnaryPatternSyntax negated => !AssignsWhenTrue(negated.Pattern),
+            _ => true
+        };
+
+    // A member that C# does not find, such as one of an unknown base, leaves only the pattern for it without a type.
+    private bool HasUnknownPart(SyntaxNode code)
+        => code.DescendantNodesAndSelf(IsEvaluated)
+            .Any(node =>
+                node is ExpressionSyntax or PatternSyntax
+                && model.GetTypeInfo(node, cancellationToken).Type is { TypeKind: TypeKind.Error }
+            );
 
     private static bool IsEvaluated(SyntaxNode node) => node is not AnonymousFunctionExpressionSyntax;
 }

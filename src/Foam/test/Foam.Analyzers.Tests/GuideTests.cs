@@ -268,15 +268,45 @@ public partial class GuideTests
         repaired.AssertValid();
         Assert.Empty(await repaired.AnalyzeAsync());
 
-        // Foam runs before the output of the other generator is there.
-        RunResult AddGenerated(string code)
+        RunResult AddGenerated(string code) => RunBeforeOtherGenerator(code, snippets[0]);
+    }
+
+    [Fact]
+    public async Task UnexpectedOperationPage_Should_ExplainBothFixes_When_AnotherGeneratorDeclaresTheTypeArgument()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM206");
+        var snippets = ChapterBlock()
+            .Matches(page)
+            .Select(m => m.Groups["code"].Value)
+            .Where(code => code.Contains("Summary", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(3, snippets.Length);
+        var withObject = snippets[1].Replace("Keep<Summary>(", "Keep<object>(", StringComparison.Ordinal);
+
+        // act
+        var diagnostic = Assert.Single(await RunBeforeOtherGenerator(snippets[1], snippets[0]).AnalyzeAsync());
+        var declared = RunBeforeOtherGenerator(snippets[2], snippets[0]);
+        var known = RunBeforeOtherGenerator(withObject, snippets[0]);
+
+        // assert
+        Assert.Equal("FOAM206", diagnostic.Id);
+        Assert.Contains($"\n{diagnostic.GetMessage()}\n", page, StringComparison.Ordinal);
+        foreach (var repaired in new[] { declared, known })
         {
-            var run = new CompilationTest(code).Run(allowAuthoredErrors: true);
-            var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
-                snippets[0],
-                (Microsoft.CodeAnalysis.CSharp.CSharpParseOptions)run.Output.SyntaxTrees[0].Options);
-            return run with { Output = run.Output.AddSyntaxTrees(tree) };
+            repaired.AssertValid();
+            Assert.Empty(await repaired.AnalyzeAsync());
         }
+    }
+
+    // Foam runs before the output of the other generator is there.
+    private static RunResult RunBeforeOtherGenerator(string code, string generated)
+    {
+        var run = new CompilationTest(code).Run(allowAuthoredErrors: true);
+        var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(
+            generated,
+            (Microsoft.CodeAnalysis.CSharp.CSharpParseOptions)run.Output.SyntaxTrees[0].Options);
+        return run with { Output = run.Output.AddSyntaxTrees(tree) };
     }
 
     [Fact]

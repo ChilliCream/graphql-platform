@@ -21,7 +21,8 @@ internal static class VariableReferences
         IdentifierNameSyntax identifier,
         CancellationToken cancellationToken)
     {
-        if (!IsVariableName(identifier))
+        // For the name of a type that it does not know yet, C# offers a variable of that name.
+        if (!IsVariableName(identifier) || SyntaxFacts.IsInTypeOnlyContext(identifier))
         {
             return null;
         }
@@ -29,7 +30,7 @@ internal static class VariableReferences
         var info = model.GetSymbolInfo(identifier, cancellationToken);
         var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault(IsVariable);
         // A variable that has the name of its type also gives the static members of the type.
-        var namesType = symbol is INamedTypeSymbol && !SyntaxFacts.IsInTypeOnlyContext(identifier);
+        var namesType = symbol is INamedTypeSymbol;
         // Generated factories do not exist yet, which can leave a name below one unbound.
         if (namesType || symbol is null && info.CandidateSymbols.IsEmpty)
         {

@@ -51,6 +51,13 @@ internal static class PlanDiagnosticBuilder
                 .What($"'{expression}' in '{owner}' binds to the wrong operation.")
                 .Found("The generator cannot verify the constructed factory.")
                 .Guide("Qualify the intended target and write its type arguments explicitly."),
+            "unknown type argument" when rejection.Detail is { } unknown => FoamDiagnosticBuilder
+                .Create(Errors.UnexpectedOperation, location)
+                .What($"Foam does not know the type argument '{unknown}' of '{expression}' in '{owner}'.")
+                .Found("Another source generator can declare it, but source generators do not see each other's code.")
+                .Guide(
+                    $"Declare '{unknown}' in your own code, or write a type argument that Foam knows, "
+                        + "such as 'object'."),
             "statements before return" => Statements(location, node, owner),
             "step-returning helper" => FoamDiagnosticBuilder
                 .Create(Errors.StepReturningHelper, location)

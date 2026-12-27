@@ -622,6 +622,85 @@ namespace Planning
 }
 ```
 
+## Another source generator declares a type argument
+
+A written type argument can also come from another generator. When the step returns a value of that type, Foam cannot build the plan, because it does not know the type.
+
+Here another generator adds this class to your project:
+
+```csharp
+namespace Projects;
+
+public sealed partial class Summary
+{
+    public override string ToString() => "Launch: 3 tasks";
+}
+```
+
+Foam cannot see the type `Summary`:
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+[Step]
+public sealed partial record Keep<T>(T Value)
+{
+    private T Execute() => Value;
+}
+
+[Step]
+public sealed partial record Show(object Value)
+{
+    private string Execute() => $"{Value}";
+}
+
+[Step]
+public sealed partial record ShowSummary
+{
+    private IStep<string> Execute() => Keep<Summary>(new Summary()).Then(summary => Show(summary));
+}
+```
+
+```text wrap
+Foam does not know the type argument 'Summary' of 'Keep<Summary>(new Summary())' in 'Projects.ShowSummary'. Another source generator can declare it, but source generators do not see each other's code. Declare 'Summary' in your own code, or write a type argument that Foam knows, such as 'object'. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.
+```
+
+The generated class is `partial`, so you can declare the type yourself and leave its members to the generator.
+
+```csharp
+using Foam;
+using static Projects.Steps;
+
+namespace Projects;
+
+public sealed partial class Summary;
+
+[Step]
+public sealed partial record Keep<T>(T Value)
+{
+    private T Execute() => Value;
+}
+
+[Step]
+public sealed partial record Show(object Value)
+{
+    private string Execute() => $"{Value}";
+}
+
+[Step]
+public sealed partial record ShowSummary
+{
+    private IStep<string> Execute() => Keep<Summary>(new Summary()).Then(summary => Show(summary));
+}
+```
+
+If the class is not `partial`, use a type that Foam knows. `Show` takes an `object`, so `Keep<object>(new Summary())` works here as well.
+
+Foam reports FOAM206 only when the step belongs to the same project. If `Keep` comes from a referenced project, the call is reported as [FOAM201](./foam201.md) instead. Both fixes work there too.
+
 ## A factory overload or its inferred types change after generation
 
 Even a qualified call can bind differently once generated interfaces are present. For example, a record may become an `IStep<int>`, making an authored overload in a referenced assembly a better match than the generated factory taking `object`. Use argument types that match the intended factory's declared inputs. If the factory itself is correct but its inferred type arguments changed, specify the intended type arguments explicitly. This example needs a separate assembly that declares the factory and competing overload.

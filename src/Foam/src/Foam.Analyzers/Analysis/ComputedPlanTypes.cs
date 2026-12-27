@@ -2158,6 +2158,13 @@ internal partial class ComputedPlanTypes(
             return changed;
         }
 
+        // C# gives the variable the type that its pattern states, whatever type the matched value has.
+        if (!binding.NamesPart && ReadWrittenType(variable, binding.ValueType) is { } written)
+        {
+            SaveResult(binding, written);
+            return null;
+        }
+
         var declared = (model.GetDeclaredSymbol(variable, cancellationToken) as ILocalSymbol)?.Type;
         var dynamicType = declared is null ? null : ReadDynamicPatternType(variable, declared);
         var type = dynamicType is null ? binding.ValueType : null;
@@ -2170,7 +2177,7 @@ internal partial class ComputedPlanTypes(
         {
             type = inferred ?? InferDeclaredType(variable) ?? ReadAuthoredType(variable, declared);
             type = InferNullableArmVariable(binding, variable, type, scope) ?? type;
-            if ((type ?? (binding.NamesPart ? ReadWrittenType(variable) : null)) is { } supplied)
+            if ((type ?? (binding.NamesPart ? ReadWrittenType(variable, known: null) : null)) is { } supplied)
             {
                 SaveResult(binding, supplied);
             }
