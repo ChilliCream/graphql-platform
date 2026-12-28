@@ -361,6 +361,8 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
         // completed.
         state.Metadata.Set(SagaContextData.ReplyAddress, context.ResponseAddress?.ToString());
         state.Metadata.Set(SagaContextData.CorrelationId, context.CorrelationId);
+        state.Metadata.Set(SagaContextData.ReplyConversationId, context.ConversationId);
+        state.Metadata.Set(SagaContextData.ReplyCausationId, context.MessageId);
 
         return state;
     }
@@ -492,11 +494,16 @@ public abstract partial class Saga<TState> : Saga where TState : SagaStateBase
 
                 var response = nextState.Response.Factory(state);
 
+                state.Metadata.TryGet(SagaContextData.ReplyConversationId, out var conversationId);
+                state.Metadata.TryGet(SagaContextData.ReplyCausationId, out var causationId);
+
                 var options = new ReplyOptions
                 {
                     Headers = [],
                     ReplyAddress = replyAddress,
-                    CorrelationId = correlationId
+                    CorrelationId = correlationId,
+                    ConversationId = conversationId,
+                    CausationId = causationId
                 };
 
                 _logger!.ReplyingToSaga(Name, correlationId, replyTo, response.GetType().Name);
