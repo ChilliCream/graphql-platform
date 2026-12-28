@@ -2974,7 +2974,8 @@ public sealed partial class OperationPlanner
 
     /// <summary>
     /// Determines whether the field of <paramref name="workItem"/> can be fetched by <paramref name="step"/>:
-    /// the requirements have the same type conditions, and a field with a type condition is not selected twice.
+    /// the requirements have the same type conditions, a field with a type condition is not selected twice,
+    /// and the requirements of a field in a fragment on a type do not decide for the other types of the step.
     /// All fields can share an operation if <see cref="PlanNode.HasDeferredFragments"/> is set.
     /// </summary>
     internal static bool CanShareOperation(
@@ -2989,7 +2990,37 @@ public sealed partial class OperationPlanner
                     workItem.Selection.Path,
                     workItem.Selection.Field.DeclaringType,
                     workItem.Selection.Field.Sources[current.SchemaName].Requirements)
-                && !FetchesFieldWithTypeConditions(schema, current, step, workItem));
+                && !FetchesFieldWithTypeConditions(schema, current, step, workItem)
+                && !IsLimitedToFragmentType(schema, current, step, workItem));
+
+    /// <summary>
+    /// Determines whether the field of <paramref name="workItem"/> has requirements and stands in a fragment
+    /// on a type below the target of <paramref name="step"/>, while the step selects fields for other types there.
+    /// </summary>
+    private static bool IsLimitedToFragmentType(
+        FusionSchemaDefinition schema,
+        PlanNode current,
+        OperationPlanStep step,
+        FieldRequirementWorkItem workItem)
+    {
+        var path = workItem.Selection.Path;
+
+        if (path.Length <= step.Target.Length
+            || workItem.Selection.Field.Sources[current.SchemaName].Requirements is null
+            || !step.Target.IsParentOfOrSame(path)
+            || FindSelectionSet(step.Definition.SelectionSet, current.SelectionSetIndex, step.RootSelectionSetId)
+                is not { } selectionSet)
+        {
+            return false;
+        }
+
+        return RequirementTypeConditions.IsLimitedToFragmentType(
+            schema,
+            step,
+            selectionSet,
+            path,
+            step.Target.Length);
+    }
 
     /// <summary>
     /// Determines whether the field of <paramref name="workItem"/> has a requirement with a type condition
