@@ -1667,6 +1667,7 @@ public sealed partial class OperationPlanner
             index = indexBuilder;
         }
 
+        step = step with { Dependents = step.Dependents.Union(workItem.Dependents) };
         var next = current with
         {
             SelectionSetIndex = index,
@@ -1676,12 +1677,10 @@ public sealed partial class OperationPlanner
                 current.MaxDepth,
                 current.OpsPerLevel,
                 backlog.Cost),
-            Steps = current.Steps.SetItem(
-                rootStepIndex,
-                step with { Dependents = step.Dependents.Union(workItem.Dependents) })
+            Steps = current.Steps.SetItem(rootStepIndex, step)
         };
 
-        EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates: null, provider: null);
+        EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates: null, provider: step);
     }
 
     private PlanNode InlineLookupRequirements(
