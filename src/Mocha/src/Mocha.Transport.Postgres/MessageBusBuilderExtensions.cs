@@ -37,6 +37,22 @@ public static class PostgresMessageBusBuilderExtensions
     }
 
     /// <summary>
+    /// Configures the PostgreSQL transport with services from the application when the runtime is built.
+    /// </summary>
+    public static IMessageBusHostBuilder AddPostgres(
+        this IMessageBusHostBuilder busBuilder,
+        Action<IServiceProvider, IPostgresMessagingTransportDescriptor> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+
+        return busBuilder.AddPostgres(transport =>
+        {
+            var context = ((IHasConfigurationContext)transport).Context;
+            configure(context.Services.GetApplicationServices(), transport);
+        });
+    }
+
+    /// <summary>
     /// Adds a PostgreSQL messaging transport to the message bus with the specified connection string.
     /// </summary>
     /// <param name="busBuilder">The host builder to add the transport to.</param>
