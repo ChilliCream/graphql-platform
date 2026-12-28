@@ -744,6 +744,56 @@ public sealed class RequireConditionTests : FusionTestBase
         Assert.Equal(expectedRequests, requests);
     }
 
+    [Theory]
+    [InlineData(
+        false, false,
+        """{"data":{"items":[{"id":"1","x":"S[B[L[O1]]]"},{"id":"2","x":"S[B[L[O2]]]"}]}}""",
+        "b 1, c 3, e 1")]
+    [InlineData(
+        false, true,
+        """{"data":{"items":[{"id":"1","x":"S[B[L[O1]]]"},{"id":"2","x":"S[B[L[O2]]]"}]}}""",
+        "b 1, c 3, e 1")]
+    [InlineData(
+        true, true,
+        """{"data":{"createItem":{"id":"2","x":"S[B[L[O2]]]"}}}""",
+        "b 1, c 3, e 1")]
+    public async Task Require_Should_ReturnField_When_FieldIsSelectedTwiceUnderDifferentConditions(
+        bool isMutation,
+        bool a,
+        string expectedResponse,
+        string expectedRequests)
+    {
+        // arrange
+        using var gateway = await CreateItemGatewayAsync();
+        var document = isMutation
+            ? """
+                mutation($a: Boolean!) {
+                  createItem(id: "2") {
+                    id
+                    x: seal @skip(if: $a)
+                    x: seal @include(if: $a)
+                  }
+                }
+                """
+            : """
+                query($a: Boolean!) {
+                  items {
+                    id
+                    x: seal @skip(if: $a)
+                    x: seal @include(if: $a)
+                  }
+                }
+                """;
+        var request = new OperationRequest(document, variables: new Dictionary<string, object?> { ["a"] = a });
+
+        // act
+        var (response, requests) = await ExecuteAsync(gateway, request);
+
+        // assert
+        Assert.Equal(expectedResponse, response);
+        Assert.Equal(expectedRequests, requests);
+    }
+
     [Fact]
     public async Task Require_Should_ReturnDeferredField_When_OtherDeferredFieldIsExcluded()
     {
