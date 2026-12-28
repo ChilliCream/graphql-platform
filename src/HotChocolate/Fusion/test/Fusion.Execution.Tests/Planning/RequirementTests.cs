@@ -54,6 +54,54 @@ public sealed class RequirementTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_FetchRequirement_When_RequirePathStartsWithInaccessibleObjectField()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: c
+            type Query {
+              items: [Item!]
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              info: Info @inaccessible
+            }
+
+            type Info {
+              name: String
+            }
+            """,
+            """
+            # name: r
+            type Query {
+              itemById(id: ID!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              label(name: String @require(field: "info.name")): String
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                label
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
     public void Requirement_Merged_Into_SelectionSet_With_Non_Lead_Field()
     {
         // arrange

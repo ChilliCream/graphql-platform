@@ -1,15 +1,17 @@
 using System.Text.Json;
+using HotChocolate.Execution;
 using HotChocolate.Features;
 using HotChocolate.Fusion.Execution;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
+using HotChocolate.PersistedOperations;
 using HotChocolate.Text.Json;
-using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using HotChocolate.Types.Relay;
 using Microsoft.Extensions.DependencyInjection;
+using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
 
@@ -1302,6 +1304,327 @@ public sealed class InaccessibleTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Execute_Should_FetchRequirement_When_RequirePathStartsWithInaccessibleObjectField()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            b => b.AddQueryType<RequireThroughInaccessibleObject.SourceSchema1.Query>());
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            b => b.AddQueryType<RequireThroughInaccessibleObject.SourceSchema2.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                label
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Execute_Should_FetchRequirement_When_InaccessibleObjectFieldIsFirstOfTwoLevels()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            b => b.AddQueryType<RequireThroughTwoLevels.SourceSchema1.Query>());
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            b => b.AddQueryType<RequireThroughTwoLevels.SourceSchema2.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                label
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Execute_Should_FetchRequirement_When_InaccessibleFieldIsInterfaceTypeWithTypedPath()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            b => b
+                .AddQueryType<RequireThroughInaccessibleInterface.SourceSchema1.Query>()
+                .AddType<RequireThroughInaccessibleInterface.SourceSchema1.IPerson>()
+                .AddType<RequireThroughInaccessibleInterface.SourceSchema1.Customer>());
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            b => b
+                .AddQueryType<RequireThroughInaccessibleInterface.SourceSchema2.Query>()
+                .AddType<RequireThroughInaccessibleInterface.SourceSchema2.ItemType>()
+                .AddType<RequireThroughInaccessibleInterface.SourceSchema2.IPerson>()
+                .AddType<RequireThroughInaccessibleInterface.SourceSchema2.Customer>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                label
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Execute_Should_FetchRequirement_When_InaccessibleObjectFieldIsList()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            b => b.AddQueryType<RequireThroughInaccessibleList.SourceSchema1.Query>());
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            b => b.AddQueryType<RequireThroughInaccessibleList.SourceSchema2.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              items {
+                id
+                label
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Execute_Should_FetchRequirement_When_RequiringFieldIsBelowMutationRootField()
+    {
+        // arrange
+        using var server1 = CreateSourceSchema(
+            "a",
+            b => b
+                .AddQueryType<RequireThroughInaccessibleObject.SourceSchema1.Query>()
+                .AddMutationType<RequireThroughInaccessibleObject.SourceSchema1.Mutation>());
+
+        using var server2 = CreateSourceSchema(
+            "b",
+            b => b.AddQueryType<RequireThroughInaccessibleObject.SourceSchema2.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("a", server1),
+            ("b", server2)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            mutation {
+              createItem {
+                id
+                label
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Theory]
+    [InlineData("direct", "{ items { info { name } } }")]
+    [InlineData("inline-fragment", "{ items { ... on Item { info { name } } } }")]
+    [InlineData("named-fragment", "{ items { ...F } } fragment F on Item { info { name } }")]
+    [InlineData("scalar", "{ items { note } }")]
+    [InlineData("hidden-type-field", "{ items { hidden { value } } }")]
+    [InlineData("hidden-type-root-field", "{ hiddenRoot { value } }")]
+    [InlineData("hidden-type-condition", "{ items { ... on Hidden { value } } }")]
+    [InlineData("hidden-type-fragment", "{ items { ...H } } fragment H on Hidden { value }")]
+    public async Task Execute_Should_RejectQuery_When_ClientSelectsInaccessibleMember(string name, string query)
+    {
+        // arrange
+        using var c = CreateSourceSchema(
+            "C",
+            """
+            type Query {
+              items: [Item!]
+              hiddenRoot: Hidden @inaccessible
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              info: Info @inaccessible
+              note: String @inaccessible
+              hidden: Hidden @inaccessible
+              visible: Info
+            }
+
+            type Info {
+              name: String
+            }
+
+            type Hidden @inaccessible {
+              value: String
+            }
+            """);
+        using var r = CreateSourceSchema(
+            "R",
+            """
+            type Query {
+              itemById(id: ID!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              label(name: String @require(field: "info.name")): String
+              noteLabel(note: String @require(field: "note")): String
+              visibleLabel(name: String @require(field: "visible.name")): String
+            }
+            """);
+        using var gateway = await CreateCompositeSchemaAsync([("C", c), ("R", r)]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(query);
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: name);
+    }
+
+    [Theory]
+    [InlineData("direct", "{ items { info { name } } }")]
+    [InlineData("inline-fragment", "{ items { ... on Item { info { name } } } }")]
+    [InlineData("named-fragment", "{ items { ...F } } fragment F on Item { info { name } }")]
+    [InlineData("root-field", "{ secret { name } }")]
+    public async Task Execute_Should_RejectPersistedDocument_When_ValidationIsSkippedAndDocumentSelectsInaccessibleObjectField(
+        string name,
+        string query)
+    {
+        // arrange
+        using var c = CreateSourceSchema(
+            "C",
+            """
+            type Query {
+              items: [Item!]
+              secret: Info @inaccessible
+            }
+
+            type Item @key(fields: "id") {
+              id: ID!
+              info: Info @inaccessible
+            }
+
+            type Info {
+              name: String
+            }
+            """);
+        var storage = new SingleDocumentStorage(query);
+        using var gateway = await CreateCompositeSchemaAsync(
+            [("C", c)],
+            configureGatewayBuilder: b => b
+                .ConfigureSchemaServices((_, sc) => sc.AddSingleton<IOperationDocumentStorage>(storage))
+                .ModifyRequestOptions(o => o.PersistedOperations.SkipPersistedDocumentValidation = true)
+                .UsePersistedOperationPipeline());
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        using var result = await client.SendAsync(
+            new GraphQLHttpRequest(new OperationRequest(id: "op1"), new Uri("http://localhost:5000/graphql"))
+            {
+                Method = GraphQLHttpMethod.Post
+            },
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.HttpResponseMessage.MatchSnapshot(postFix: name);
+    }
+
     private static bool HasQueryField(string sdl, string fieldName)
     {
         var queryType = Utf8GraphQLParser.Parse(sdl).Definitions
@@ -1336,6 +1659,20 @@ public sealed class InaccessibleTests : FusionTestBase
                 ("b", server2)
             ],
             enableGlobalObjectIdentification: enableGlobalObjectIdentification);
+    }
+
+    private sealed class SingleDocumentStorage(string sourceText) : IOperationDocumentStorage
+    {
+        public ValueTask<IOperationDocument?> TryReadAsync(
+            OperationDocumentId documentId,
+            CancellationToken cancellationToken = default)
+            => new(new OperationDocumentSourceText(sourceText));
+
+        public ValueTask SaveAsync(
+            OperationDocumentId documentId,
+            IOperationDocument document,
+            CancellationToken cancellationToken = default)
+            => default;
     }
 
     public static class InaccessibleNodeField
@@ -1603,6 +1940,188 @@ public sealed class InaccessibleTests : FusionTestBase
                 [Shareable]
                 public Product? GetProductById(int id)
                     => _products[id];
+            }
+        }
+    }
+
+    public static class RequireThroughInaccessibleObject
+    {
+        public static class SourceSchema1
+        {
+            [EntityKey("id")]
+            public record Item(int Id, [property: Inaccessible] Info Info);
+
+            public record Info(string Name);
+
+            public class Query
+            {
+                public IEnumerable<Item> GetItems()
+                    => [new Item(1, new Info("Alpha")), new Item(2, new Info("Beta"))];
+            }
+
+            public class Mutation
+            {
+                public Item CreateItem()
+                    => new(3, new Info("Gamma"));
+            }
+        }
+
+        public static class SourceSchema2
+        {
+            [EntityKey("id")]
+            public record Item(int Id)
+            {
+                public string GetLabel([Require("info.name")] string name)
+                    => $"name:{name}";
+            }
+
+            public class Query
+            {
+                [Lookup]
+                [Internal]
+                public Item? GetItemById(int id)
+                    => new(id);
+            }
+        }
+    }
+
+    public static class RequireThroughTwoLevels
+    {
+        public static class SourceSchema1
+        {
+            [EntityKey("id")]
+            public record Item(int Id, [property: Inaccessible] Info Info);
+
+            public record Info(Customer Customer);
+
+            public record Customer(int Discount);
+
+            public class Query
+            {
+                public IEnumerable<Item> GetItems()
+                    => [new Item(1, new Info(new Customer(10))), new Item(2, new Info(new Customer(25)))];
+            }
+        }
+
+        public static class SourceSchema2
+        {
+            [EntityKey("id")]
+            public record Item(int Id)
+            {
+                public string GetLabel([Require("info.customer.discount")] int discount)
+                    => $"discount:{discount}";
+            }
+
+            public class Query
+            {
+                [Lookup]
+                [Internal]
+                public Item? GetItemById(int id)
+                    => new(id);
+            }
+        }
+    }
+
+    public static class RequireThroughInaccessibleInterface
+    {
+        public static class SourceSchema1
+        {
+            [InterfaceType("Person")]
+            public interface IPerson
+            {
+                string Name { get; }
+            }
+
+            public sealed record Customer([property: Shareable] string Name, [property: Shareable] int Discount)
+                : IPerson;
+
+            [EntityKey("id")]
+            public record Item(int Id, [property: Inaccessible] IPerson? Customer);
+
+            public class Query
+            {
+                public IEnumerable<Item> GetItems()
+                    =>
+                    [
+                        new Item(1, new Customer("Ada", 10)),
+                        new Item(2, new Customer("Bob", 25))
+                    ];
+            }
+        }
+
+        public static class SourceSchema2
+        {
+            [InterfaceType("Person")]
+            public interface IPerson
+            {
+                string Name { get; }
+            }
+
+            public sealed record Customer([property: Shareable] string Name, [property: Shareable] int Discount)
+                : IPerson;
+
+            [EntityKey("id")]
+            public record Item(int Id)
+            {
+                public IPerson? Customer => null;
+
+                public string GetLabel([Require("customer<Customer>.discount")] int? discount)
+                    => $"discount:{discount}";
+            }
+
+            public sealed class ItemType : ObjectType<Item>
+            {
+                protected override void Configure(IObjectTypeDescriptor<Item> descriptor)
+                {
+                    descriptor.Field(i => i.Customer).Directive(External.Instance);
+                }
+            }
+
+            public class Query
+            {
+                [Lookup]
+                [Internal]
+                public Item? GetItemById(int id)
+                    => new(id);
+            }
+        }
+    }
+
+    public static class RequireThroughInaccessibleList
+    {
+        public static class SourceSchema1
+        {
+            [EntityKey("id")]
+            public record Item(int Id, [property: Inaccessible] IReadOnlyList<Tag> Tags);
+
+            public record Tag(string Name);
+
+            public class Query
+            {
+                public IEnumerable<Item> GetItems()
+                    =>
+                    [
+                        new Item(1, [new Tag("red"), new Tag("green")]),
+                        new Item(2, [new Tag("blue")])
+                    ];
+            }
+        }
+
+        public static class SourceSchema2
+        {
+            [EntityKey("id")]
+            public record Item(int Id)
+            {
+                public string GetLabel([Require("tags[name]")] IReadOnlyList<string> names)
+                    => $"tags:{string.Join(",", names)}";
+            }
+
+            public class Query
+            {
+                [Lookup]
+                [Internal]
+                public Item? GetItemById(int id)
+                    => new(id);
             }
         }
     }

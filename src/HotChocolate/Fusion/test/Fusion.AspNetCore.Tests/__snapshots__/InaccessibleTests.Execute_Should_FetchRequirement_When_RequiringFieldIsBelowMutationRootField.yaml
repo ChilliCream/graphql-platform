@@ -1,0 +1,180 @@
+title: Execute_Should_FetchRequirement_When_RequiringFieldIsBelowMutationRootField
+request:
+  document: |
+    mutation {
+      createItem {
+        id
+        label
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "createItem": {
+          "id": 3,
+          "label": "name:Gamma"
+        }
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Mutation {
+        createItem: Item!
+      }
+
+      type Info {
+        name: String!
+      }
+
+      type Item @key(fields: "id") {
+        id: Int!
+        info: Info! @inaccessible
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            mutation Op_cdb7f52c_1 {
+              createItem {
+                id
+                info {
+                  name
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "createItem": {
+                    "id": 3,
+                    "info": {
+                      "name": "Gamma"
+                    }
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: Int!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        label(name: String! @require(field: "info.name")): String!
+        id: Int!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cdb7f52c_2($__fusion_1_id: Int!, $__fusion_2_name: String!) {
+              itemById(id: $__fusion_1_id) {
+                label(name: $__fusion_2_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": 3,
+              "__fusion_2_name": "Gamma"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "label": "name:Gamma"
+                  }
+                }
+              }
+operationPlan:
+  id: 5e1e020ea3b9575c4d4a6750e47ce549cbfaa5b51568dcf274947fd9b620e981
+  operation:
+    - document: |
+        mutation {
+          createItem {
+            id
+            id @fusion__requirement
+            label
+            info @fusion__requirement {
+              name @fusion__requirement
+            }
+          }
+        }
+      kind: Mutation
+      id: 5415023455a1e99442eb207ac30c47e2
+      hash: cdb7f52c98b78807c084dd929636daa1
+      shortHash: cdb7f52c
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_cdb7f52c_1
+        kind: Mutation
+        document: |
+          mutation Op_cdb7f52c_1 {
+            createItem {
+              id
+              info {
+                name
+              }
+            }
+          }
+        hash: c550bfddeee84badf4cc76579d6c3b97ecf2fcdbe05cfb91237f21af7bbab9a4
+        shortHash: c550bfdd
+        xxHash: 12453991410050497622
+      resultSelectionSet: >-
+        { createItem }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_cdb7f52c_2
+        kind: Query
+        document: |
+          query Op_cdb7f52c_2($__fusion_1_id: Int!, $__fusion_2_name: String!) {
+            itemById(id: $__fusion_1_id) {
+              label(name: $__fusion_2_name)
+            }
+          }
+        hash: dc34f2c6260c37899da08d202252af8f20aeee9a33929f886a3cee00ca09aa96
+        shortHash: dc34f2c6
+        xxHash: 13772509344243896237
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { label }
+      source: $.itemById
+      target: $.createItem
+      requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.createItem
+          selectionMap: >-
+            id
+        - name: __fusion_2_name
+          type: String!
+          path: $.createItem
+          selectionMap: >-
+            info.name
+      dependencies:
+        - id: 1

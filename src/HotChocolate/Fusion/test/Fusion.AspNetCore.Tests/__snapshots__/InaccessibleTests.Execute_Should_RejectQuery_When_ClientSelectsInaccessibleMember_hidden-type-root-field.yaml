@@ -1,0 +1,72 @@
+title: Execute_Should_RejectQuery_When_ClientSelectsInaccessibleMember
+request:
+  document: |
+    {
+      hiddenRoot {
+        value
+      }
+    }
+response:
+  body: |
+    {
+      "errors": [
+        {
+          "message": "The field \u0027hiddenRoot\u0027 does not exist on the type \u0027Query\u0027.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 3
+            }
+          ],
+          "extensions": {
+            "type": "Query",
+            "field": "hiddenRoot",
+            "responseName": "hiddenRoot",
+            "specifiedBy": "https://spec.graphql.org/September2025/#sec-Field-Selections"
+          }
+        }
+      ]
+    }
+sourceSchemas:
+  - name: C
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]
+        hiddenRoot: Hidden @inaccessible
+      }
+
+      type Hidden @inaccessible {
+        value: String
+      }
+
+      type Info {
+        name: String
+      }
+
+      type Item @key(fields: "id") {
+        id: ID!
+        info: Info @inaccessible
+        note: String @inaccessible
+        hidden: Hidden @inaccessible
+        visible: Info
+      }
+  - name: R
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: ID!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: ID!
+        label(name: String @require(field: "info.name")): String
+        noteLabel(note: String @require(field: "note")): String
+        visibleLabel(name: String @require(field: "visible.name")): String
+      }

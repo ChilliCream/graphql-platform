@@ -1,0 +1,78 @@
+title: Execute_Should_RejectQuery_When_ClientSelectsInaccessibleMember
+request:
+  document: |
+    {
+      items {
+        ...H
+      }
+    }
+
+    fragment H on Hidden {
+      value
+    }
+response:
+  body: |
+    {
+      "errors": [
+        {
+          "message": "Unknown type \u0027Hidden\u0027.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 20
+            }
+          ],
+          "path": [
+            "items"
+          ],
+          "extensions": {
+            "typeCondition": "Hidden",
+            "fragment": "H",
+            "specifiedBy": "https://spec.graphql.org/September2025/#sec-Fragment-Spread-Type-Existence"
+          }
+        }
+      ]
+    }
+sourceSchemas:
+  - name: C
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]
+        hiddenRoot: Hidden @inaccessible
+      }
+
+      type Hidden @inaccessible {
+        value: String
+      }
+
+      type Info {
+        name: String
+      }
+
+      type Item @key(fields: "id") {
+        id: ID!
+        info: Info @inaccessible
+        note: String @inaccessible
+        hidden: Hidden @inaccessible
+        visible: Info
+      }
+  - name: R
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: ID!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: ID!
+        label(name: String @require(field: "info.name")): String
+        noteLabel(note: String @require(field: "note")): String
+        visibleLabel(name: String @require(field: "visible.name")): String
+      }

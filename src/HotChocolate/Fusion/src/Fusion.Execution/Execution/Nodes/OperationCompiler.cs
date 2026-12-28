@@ -33,7 +33,10 @@ public sealed class OperationCompiler
         _fieldsPool = fieldsPool;
         _maxAllowedIncludeConditions = maxAllowedIncludeConditions;
         _maxAllowedDeferConditions = maxAllowedDeferConditions;
-        _documentRewriter = new(schema, removeStaticallyExcludedSelections: true);
+        _documentRewriter = new(schema, removeStaticallyExcludedSelections: true)
+        {
+            AllowInaccessibleFields = true
+        };
         var nonNullStringType = new NonNullType(_schema.Types.GetType<IScalarTypeDefinition>(SpecScalarNames.String.Name));
         _typeNameField = new TypeNameField(nonNullStringType);
     }

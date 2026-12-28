@@ -1,0 +1,8 @@
+Headers:
+Vary: Accept
+Content-Type: application/graphql-response+json; charset=utf-8
+Content-Length: 180
+-------------------------->
+Status Code: BadRequest
+-------------------------->
+{"errors":[{"message":"The field 'secret' does not exist on the type 'Query'.","locations":[{"line":1,"column":3}],"extensions":{"code":"HC0118","type":"Query","field":"secret"}}]}

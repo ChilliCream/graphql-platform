@@ -1,0 +1,230 @@
+title: Execute_Should_FetchRequirement_When_InaccessibleFieldIsInterfaceTypeWithTypedPath
+request:
+  document: |
+    {
+      items {
+        id
+        label
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": 1,
+            "label": "discount:10"
+          },
+          {
+            "id": 2,
+            "label": "discount:25"
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Customer implements Person {
+        name: String! @shareable
+        discount: Int! @shareable
+      }
+
+      type Item @key(fields: "id") {
+        id: Int!
+        customer: Person @inaccessible
+      }
+
+      interface Person {
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_2f007f91_1 {
+              items {
+                id
+                customer {
+                  __typename
+                  ... on Customer {
+                    discount
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": 1,
+                      "customer": {
+                        "__typename": "Customer",
+                        "discount": 10
+                      }
+                    },
+                    {
+                      "id": 2,
+                      "customer": {
+                        "__typename": "Customer",
+                        "discount": 25
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: Int!): Item @lookup @internal
+      }
+
+      type Customer implements Person {
+        name: String! @shareable
+        discount: Int! @shareable
+      }
+
+      type Item @key(fields: "id") {
+        customer: Person @external
+        label(discount: Int @require(field: "customer<Customer>.discount")): String!
+        id: Int!
+      }
+
+      interface Person {
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_2f007f91_2($__fusion_1_id: Int!, $__fusion_2_discount: Int) {
+              itemById(id: $__fusion_1_id) {
+                label(discount: $__fusion_2_discount)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": 1,
+                "__fusion_2_discount": 10
+              },
+              {
+                "__fusion_1_id": 2,
+                "__fusion_2_discount": 25
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "label": "discount:10"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "label": "discount:25"
+                  }
+                }
+              }
+operationPlan:
+  id: e6028606ef1c2cb5d97f9f2cc09c618b698c0d5f0511458d58a2d87e8b5dd045
+  operation:
+    - document: |
+        {
+          items {
+            id
+            id @fusion__requirement
+            label
+            customer @fusion__requirement {
+              __typename @fusion__requirement
+              ... on Customer {
+                discount @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 624032ee14eefbf74446d00ee0fe9bc0
+      hash: 2f007f91841e65de64a1f686d472c284
+      shortHash: 2f007f91
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_2f007f91_1
+        kind: Query
+        document: |
+          query Op_2f007f91_1 {
+            items {
+              id
+              customer {
+                __typename
+                ... on Customer {
+                  discount
+                }
+              }
+            }
+          }
+        hash: 4fd70ca0bb6641dc94ccf959d17b790884cb6237e5ab77218d87d2ae1095190a
+        shortHash: 4fd70ca0
+        xxHash: 18406829060317650204
+      resultSelectionSet: >-
+        { items }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_2f007f91_2
+        kind: Query
+        document: |
+          query Op_2f007f91_2($__fusion_1_id: Int!, $__fusion_2_discount: Int) {
+            itemById(id: $__fusion_1_id) {
+              label(discount: $__fusion_2_discount)
+            }
+          }
+        hash: 84b71a8befc7d9dccea591394d32b7f995b5ab00c2cce701f24800854dbc9431
+        shortHash: 84b71a8b
+        xxHash: 8148519674751419617
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { label }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_2_discount
+          type: Int
+          path: $.items
+          selectionMap: >-
+            customer<Customer>.discount
+      dependencies:
+        - id: 1
