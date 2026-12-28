@@ -201,7 +201,7 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query Op_ce1fd479_10($__fusion_10_weight: Int, $__fusion_9_sku: String!) {
+            query Op_ce1fd479_8($__fusion_10_weight: Int, $__fusion_9_sku: String!) {
               itemBySku(sku: $__fusion_9_sku) {
                 shippingCost(weight: $__fusion_10_weight)
               }
@@ -370,7 +370,7 @@ sourceSchemas:
       - request:
           accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
-            query Op_ce1fd479_5($__fusion_4_sku: String!) {
+            query Op_ce1fd479_4($__fusion_4_sku: String!) {
               itemBySku(sku: $__fusion_4_sku) {
                 weight
               }
@@ -448,7 +448,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: a68bcbc6ce73947cb9befc94d497495912fdfc7790ad9d38c1607c3ad1b9432e
+  id: 5880a584b2085698a6e80f3b845b633952e4896598540b5ecea033c7589437c4
   operation:
     - document: |
         {
@@ -503,21 +503,21 @@ operationPlan:
         xxHash: 12079833985794066034
       resultSelectionSet: >-
         { orders }
-    - id: 10
+    - id: 8
       type: Operation
       schema: shipping
       operation:
-        name: Op_ce1fd479_10
+        name: Op_ce1fd479_8
         kind: Query
         document: |
-          query Op_ce1fd479_10($__fusion_10_weight: Int, $__fusion_9_sku: String!) {
+          query Op_ce1fd479_8($__fusion_10_weight: Int, $__fusion_9_sku: String!) {
             itemBySku(sku: $__fusion_9_sku) {
               shippingCost(weight: $__fusion_10_weight)
             }
           }
-        hash: a67331ff52590ba3aca6de2cd83c8785a9d53a15b189c7b2fbb6284663b15ae0
-        shortHash: a67331ff
-        xxHash: 7858950290469448508
+        hash: 27a3b44e576a7fd3591ae877db2dba734e5421d4620b2e1c29c9027dbec4ffe7
+        shortHash: 27a3b44e
+        xxHash: 9324600528067959668
       lookupTypeName: Item
       resultSelectionSet: >-
         { shippingCost }
@@ -558,7 +558,7 @@ operationPlan:
       targets:
         - $.orders.measuredItem
         - $.orders.replacement
-      batchingGroupId: 11
+      batchingGroupId: 9
       requirements:
         - name: __fusion_2_weight
           type: Int
@@ -572,23 +572,23 @@ operationPlan:
             sku
       dependencies:
         - id: 1
-        - id: 5
-        - id: 10
-    - id: 5
+        - id: 4
+        - id: 8
+    - id: 4
       type: OperationBatch
       schema: inventory
       operation:
-        name: Op_ce1fd479_5
+        name: Op_ce1fd479_4
         kind: Query
         document: |
-          query Op_ce1fd479_5($__fusion_4_sku: String!) {
+          query Op_ce1fd479_4($__fusion_4_sku: String!) {
             itemBySku(sku: $__fusion_4_sku) {
               weight
             }
           }
-        hash: b29cfe86445ee1599ee7b5ff5c59c40064161679bc268a7eff30d8595eadb6f9
-        shortHash: b29cfe86
-        xxHash: 1107729678394610988
+        hash: 1ff9131251147ce7e559b0b864df4b13a92219e3dc754015d4e3a6685ff06564
+        shortHash: 1ff91312
+        xxHash: 2297319949675007207
       lookupTypeName: Item
       resultSelectionSet: >-
         { weight }
@@ -596,7 +596,7 @@ operationPlan:
       targets:
         - $.orders.measuredItem
         - $.orders.replacement
-      batchingGroupId: 12
+      batchingGroupId: 10
       requirements:
         - name: __fusion_4_sku
           type: String!

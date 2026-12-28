@@ -158,38 +158,23 @@ sourceSchemas:
       union IUnion = Product | Review
     interactions:
       - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          kind: OperationBatch
-          items:
-            - document: |
-                query Op_2deb87e6_2 {
-                  viewer {
-                    schema2
-                  }
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_2deb87e6_2 {
+              viewer {
+                schema2
+                settings {
+                  schema2
                 }
-            - document: |
-                query Op_2deb87e6_4 {
-                  viewer {
-                    settings {
-                      schema2
-                    }
-                  }
-                }
+              }
+            }
         response:
-          contentType: application/jsonl; charset=utf-8
           results:
             - |
               {
                 "data": {
                   "viewer": {
-                    "schema2": "schema2"
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "viewer": {
+                    "schema2": "schema2",
                     "settings": {
                       "schema2": "schema2"
                     }
@@ -229,7 +214,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 6c92c31f58ad3a10bcc6e0c278a7446a4531e136f756fd93d2ba7188a073e42a
+  id: e88c10824ed1aab591baf40673abdc6a82db9491e0f110c2fbacac5c6981f2bc
   operation:
     - document: |
         {
@@ -270,6 +255,26 @@ operationPlan:
         xxHash: 14320028807929852539
       resultSelectionSet: >-
         { viewer { schema1 settings { schema1 } } }
+    - id: 2
+      type: Operation
+      schema: B
+      operation:
+        name: Op_2deb87e6_2
+        kind: Query
+        document: |
+          query Op_2deb87e6_2 {
+            viewer {
+              schema2
+              settings {
+                schema2
+              }
+            }
+          }
+        hash: 505fc49d90768c0f5a9d7e605d5c8d4f2f4258e8a124f7f27237520e251f31fc
+        shortHash: 505fc49d
+        xxHash: 13422835642789463399
+      resultSelectionSet: >-
+        { viewer { schema2 settings { schema2 } } }
     - id: 3
       type: Operation
       schema: C
@@ -287,41 +292,3 @@ operationPlan:
         xxHash: 3378590553534586511
       resultSelectionSet: >-
         { viewer { schema3 } }
-    - id: 2
-      type: Operation
-      schema: B
-      operation:
-        name: Op_2deb87e6_2
-        kind: Query
-        document: |
-          query Op_2deb87e6_2 {
-            viewer {
-              schema2
-            }
-          }
-        hash: 73b9e47850199b8d91ef9ad01ce8b927e3500095efe864673b97ba9e6543fc26
-        shortHash: 73b9e478
-        xxHash: 11522730961714264962
-      resultSelectionSet: >-
-        { viewer { schema2 } }
-      batchingGroupId: 5
-    - id: 4
-      type: Operation
-      schema: B
-      operation:
-        name: Op_2deb87e6_4
-        kind: Query
-        document: |
-          query Op_2deb87e6_4 {
-            viewer {
-              settings {
-                schema2
-              }
-            }
-          }
-        hash: 1849524539aea5087e00205c101a0724be1af46af1ca73ae4233bb35e720eaf4
-        shortHash: "18495245"
-        xxHash: 15613432983953356986
-      resultSelectionSet: >-
-        { viewer { settings { schema2 } } }
-      batchingGroupId: 5
