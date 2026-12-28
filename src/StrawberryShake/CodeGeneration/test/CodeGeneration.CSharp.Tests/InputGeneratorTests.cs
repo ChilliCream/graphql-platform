@@ -296,4 +296,45 @@ public sealed class InputGeneratorTests
             """,
             "extend schema @key(fields: \"id\")");
     }
+
+    [Fact]
+    public void Generate_Should_SplitCommentLines_When_DescriptionHasUnicodeLineSeparators()
+    {
+        AssertResult(
+            """
+            query GetFoo($filter: Bar!) {
+                foo(filter: $filter) {
+                    id
+                    name
+                    kind
+                }
+            }
+            """,
+            """
+            type Query {
+                foo(filter: Bar!): Foo
+            }
+
+            "Foo\u2028object type"
+            type Foo {
+                id: ID!
+                "Foo\u2029name field"
+                name: String
+                "Foo\u0085kind field"
+                kind: Kind
+            }
+
+            enum Kind {
+                "First\u2028enum value"
+                ONE
+            }
+
+            "Bar\u2028input type"
+            input Bar {
+                "Bar\u2029name input field"
+                name: String
+            }
+            """,
+            "extend schema @key(fields: \"id\")");
+    }
 }
