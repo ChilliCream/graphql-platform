@@ -39,9 +39,13 @@ public sealed class WrapperProofTests
         using static Foam.Flow;
         using static Lib.Steps;
         namespace Lib;
-        [Step] public partial record CanWrite([Proves<Writable>] Item Item) { private Result<Unit> Execute() => Ran.Check(Item, Item.Id) ? Ok() : Error(new Denied(Item.Id)); }
-        [Step] public partial record CanWriteAny([Proves<Writable>] object Value) { private Result<Unit> Execute() => Ran.Check(Value, Value is Item i ? i.Id : 1) ? Ok() : Error(new Denied(0)); }
-        [Step] public partial record CanWriteAll([Proves<Writable>] List<Item> Items) { private Result<Unit> Execute() => Ran.Check(Items, Items[0].Id) ? Ok() : Error(new Denied(0)); }
+        [Step] public sealed partial record CanWrite([Ensures<Writable>] Item Item) { private static bool IsWritable([Proves<Writable>] Item item) => Ran.Check(item, item.Id); private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id)); }
+        [Step] public sealed partial record CanWriteAny([Ensures<Writable>] object Value)
+        {
+            private static bool IsWritable([Proves<Writable>] object value) => Ran.Check(value, value is Item i ? i.Id : 1);
+            private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error(new Denied(0));
+        }
+        [Step] public sealed partial record CanWriteAll([Ensures<Writable>] List<Item> Items) { private static bool IsWritable([Proves<Writable>] List<Item> items) => Ran.Check(items, items[0].Id); private IStep<Unit> Execute() => IsWritable(Items) ? Ok() : Error(new Denied(0)); }
         [Step] public partial record IsWritable([Proves<Writable>(When = true)] Item Item) { private bool Execute() => Ran.Check(Item, Item.Id); }
         [Step] public partial record Write([Requires<Writable>] Item Item) { private Item Execute() => Ran.Use(Item); }
         [Step] public partial record WriteAny<T>([Requires<Writable>] T Value) { private void Execute() => Ran.Use(Value); }
@@ -86,8 +90,18 @@ public sealed class WrapperProofTests
         [Step] public partial record GetBox(int Id) { private Box Execute() => new Box(new Item(Id)); }
         [Step] public partial record GetItems(int Id) { private List<Item> Execute() => new() { new Item(Id) }; }
         [Step] public partial record GetNumber(int Id) { private int Execute() => Id; }
-        [Step] public partial record IsItem([Proves<Item>] Item Item) { private void Execute() { } }
-        [Step] public partial record IsNumber([Proves<int>] int Value) { private void Execute() { } }
+        [Step] public sealed partial record IsItem([Ensures<Item>] Item Item)
+        {
+            private static bool HasItemType([Proves<Item>] Item item) => true;
+
+            private IStep<Unit> Execute() => HasItemType(Item) ? Flow.Ok() : Flow.Error("unchecked");
+        }
+        [Step] public sealed partial record IsNumber([Ensures<int>] int Value)
+        {
+            private static bool HasInt32Type([Proves<int>] int value) => true;
+
+            private IStep<Unit> Execute() => HasInt32Type(Value) ? Flow.Ok() : Flow.Error("unchecked");
+        }
         [Step] public partial record Rename(Item Item) { private Item Execute() => new Item(Item.Id); }
         [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
         [Step] public partial record LoadChecked(int Id) { [return: Proves<Writable>] private Result<Item> Execute() { var item = new Item(Id); return Ran.Check(item, Id) ? Ok(item) : Error(new Denied(Id)); } }

@@ -4,7 +4,7 @@ metaTitle: "Foam: Business Logic the Compiler Checks"
 description: "Write .NET business logic as small steps, see which errors the caller can get, and let the build fail when a required check is missing."
 ---
 
-Foam is a .NET library for writing business logic as small steps. A **step** does one job, such as loading a project or checking a permission. An **operation** is a step whose job is to combine other steps into a larger task, such as renaming a project.
+Foam is a .NET library for writing business logic as small steps. A **step** does one job, such as loading a project or checking a permission. An **operation** is a step that describes a larger task, such as renaming a project: which steps run, and when the task succeeds or fails.
 
 When something goes wrong that the caller can handle, such as a missing project, a step returns an **expected error** instead of throwing an exception. At build time, Foam works out which of these errors an operation can return, so the caller knows what to handle.
 
@@ -42,9 +42,7 @@ Foam generates a method with the same name as the record. Calling `GetProjectByI
 
 # Combine steps into an operation
 
-The `Execute` method of an operation does no work itself. It returns an `IStep<Project>`, which describes the steps to run and how values pass between them.
-
-The `RenameProject` operation runs three steps in order:
+The `Execute` method of `RenameProject` returns an `IStep<Project>` that describes which steps to run and how values pass between them. It leaves the work to three steps:
 
 1. `GetProjectById` loads the project.
 2. `CanWrite` checks whether you may edit it.
@@ -126,17 +124,21 @@ public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct CanWrite(
-    [Proves<Writable>] Project Project)
+public sealed partial record CanWrite(
+    [Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute()
-        => Project.Writable
+    private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+    private IStep<Unit> Execute()
+        => IsWritable(Project)
             ? Ok()
             : Error(new AccessDenied(Project.Id));
 }
 ```
 
-`[Proves<Writable>]` tells Foam that `CanWrite` does the check itself. When the step succeeds, Foam treats the project as writable. The step itself finds that out at run time by reading `Project.Writable`, a `bool` property of the project. `Result<Unit>` with `Ok()` means the step can fail but returns no value on success.
+`[Proves<Writable>]` tells Foam to trust `IsWritable` when it returns `true`. With `[Ensures<Writable>]`, Foam checks that `CanWrite` succeeds only on that answer.
+
+`CanWrite` is an operation too. It calls no other step. Instead, it uses the answer from `IsWritable` to choose between success and an error. Its `Execute` returns `IStep<Unit>` because there is no value to pass back on success.
 
 The `Rename` step saves the project with its new name:
 
@@ -164,11 +166,11 @@ error FOAM401: 'Rename(project, Name)' requires 'Writable' on input 'Project' wi
 
 A check on a different project does not count. If an operation has branches, the condition must hold on every path that leads to `Rename`. See [Conditions](./conditions/index.md#requires-ensures-and-proves) for a guide to the three attributes.
 
+Pass `RenameProject` to the executor so that the lookup and check run before the write. Passing `Rename` directly is a build error, [FOAM410](./diagnostics/foam410.md).
+
 ## What Foam does not check
 
-Foam does not check whether `CanWrite` makes the right decision. It relies on the `[Proves<Writable>]` attribute, not on the code inside the step. You still need to test the permission check.
-
-Foam checks requirements only inside operations. If you pass `Rename` directly to the executor, your code builds and the step runs without the permission check. In your application, run the `RenameProject` operation instead.
+Foam cannot tell whether `IsWritable` reads the right property. [Test `CanWrite`](./testing.md#test-a-check) with a writable project and a read-only one.
 
 # Where to start
 

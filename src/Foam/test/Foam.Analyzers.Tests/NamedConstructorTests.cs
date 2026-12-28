@@ -37,9 +37,11 @@ public sealed class NamedConstructorTests
             public record Writable;
 
             [Step]
-            public partial record Check([Proves<Writable>] int Item)
+            public sealed partial record Check([Ensures<Writable>] int Item)
             {
-                private Result<Unit> Execute() => Ok();
+                private static bool IsWritable([Proves<Writable>] int item) => true;
+
+                private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error("unchecked");
             }
 
             [Step]

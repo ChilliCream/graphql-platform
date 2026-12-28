@@ -25,7 +25,9 @@ This table shows when a condition still holds after a check:
 
 `MapError` is a method you can call on a step to replace the error it returns on failure.
 
-In this example, `MapError` replaces `AccessDenied` with `ProjectNotFound` so that a read-only project is reported as missing and the caller cannot tell that it exists:
+`CanWrite` guarantees `Writable` on success (`Ensures`). Foam trusts a `true` answer from `IsWritable` (`Proves`) and verifies that `CanWrite` returns an error for `false`.
+
+Here `MapError` replaces `AccessDenied` with `ProjectNotFound` so that the caller cannot tell that a read-only project exists:
 
 <SyntaxTabs>
 <Linq>
@@ -336,7 +338,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-This `with` changes only the name, but it could just as well change the `Writable` property that `CanWrite` reads. Foam does not compare the two projects, so it asks for a check on the copy.
+This `with` changes only the name, but it could just as well change the `Writable` property that `IsWritable` reads. Foam does not compare the two projects, so it asks for a check on the copy.
 
 Make the copy first, then check it under its new name:
 

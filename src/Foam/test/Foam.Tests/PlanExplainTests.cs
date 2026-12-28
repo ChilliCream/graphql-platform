@@ -30,6 +30,11 @@ public sealed partial class PlanExplainTests
               CanWrite (uses project)
                 establishes: Writable on Project
                 can fail with: AccessDenied
+                steps:
+                  if
+                    continue
+                  else
+                    fail
               updated = Rename (uses project)
                 requires: Writable on Project
                 services: ProjectStore

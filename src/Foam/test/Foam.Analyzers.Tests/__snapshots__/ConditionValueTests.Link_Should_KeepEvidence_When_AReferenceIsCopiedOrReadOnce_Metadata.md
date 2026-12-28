@@ -23,17 +23,23 @@ public sealed record Magnitude(int Value)
 public sealed record NonPositive;
 public sealed class Positive;
 
-[Step] public sealed partial record Check([Proves<Positive>] Cents Amount)
+[Step] public sealed partial record Check([Ensures<Positive>] Cents Amount)
 {
-    private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
+    private static bool IsPositive([Proves<Positive>] Cents amount) => amount.Value > 0;
+
+    private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
 }
-[Step] public sealed partial record CheckWhole([Proves<Positive>] Dollars Amount)
+[Step] public sealed partial record CheckWhole([Ensures<Positive>] Dollars Amount)
 {
-    private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
+    private static bool IsPositive([Proves<Positive>] Dollars amount) => amount.Value > 0;
+
+    private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
 }
-[Step] public sealed partial record CheckMagnitude([Proves<Positive>] Magnitude Amount)
+[Step] public sealed partial record CheckMagnitude([Ensures<Positive>] Magnitude Amount)
 {
-    private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
+    private static bool IsPositive([Proves<Positive>] Magnitude amount) => amount.Value > 0;
+
+    private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
 }
 [Step] public sealed partial record Read([Requires<Positive>] Cents Amount)
 {
@@ -143,7 +149,7 @@ partial record ReadOnce
         var node0 = global::Foam.PlanNode.Ok<ReadOnce, global::Prices.Cents>([global::System.Diagnostics.StackTraceHidden] static (ref ReadOnce self, global::Foam.Scope scope) => self.Execute_Ok_Cents(), new global::Foam.SourceLocation("Steps.cs", 25, 12));
         var node1 = global::Foam.PlanNode.Ok<ReadOnce, global::Prices.Cents>([global::System.Diagnostics.StackTraceHidden] static (ref ReadOnce self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), new global::Foam.SourceLocation("Steps.cs", 25, 12), parametersRead: [__FoamPlanHolder.Variable___prepared]);
         var node2 = global::Foam.PlanNode.Ok<ReadOnce, global::Prices.Check>([global::System.Diagnostics.StackTraceHidden] static (ref ReadOnce self, global::Foam.Scope scope) => self.Execute_Call_Check(scope.Get(__FoamPlanHolder.Variable_snapshot)), new global::Foam.SourceLocation("Steps.cs", 25, 47), parametersRead: [__FoamPlanHolder.Variable_snapshot]);
-        var node3 = global::Foam.PlanNode.CallAsync<ReadOnce, global::Prices.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref ReadOnce self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: new() { LeafPlan = static () => global::Prices.Check.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 25, 47), call: 1, isSynchronous: true);
+        var node3 = global::Foam.PlanNode.Call<ReadOnce, global::Prices.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref ReadOnce self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), static () => global::Prices.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 25, 47), call: 1);
         var node4 = global::Foam.PlanNode.CallAsync<ReadOnce, global::Prices.Read, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref ReadOnce self, global::Foam.Scope scope) => self.Execute_Call_Read(scope.Get(__FoamPlanHolder.Variable_snapshot)), parametersRead: [__FoamPlanHolder.Variable_snapshot], contract: new() { LeafPlan = static () => global::Prices.Read.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 25, 73), call: 1, isSynchronous: true);
         var node5 = global::Foam.PlanNode.Then(node3, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable__, node4, new global::Foam.SourceLocation("Steps.cs", 25, 73)), new global::Foam.SourceLocation("Steps.cs", 25, 47));
         var node6 = global::Foam.PlanNode.Then(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared2, node5, new global::Foam.SourceLocation("Steps.cs", 25, 47)), new global::Foam.SourceLocation("Steps.cs", 25, 47));
@@ -247,7 +253,7 @@ partial record ReferenceAlias
     {
         var node0 = global::Foam.PlanNode.Ok<ReferenceAlias, global::Prices.Cents>([global::System.Diagnostics.StackTraceHidden] static (ref ReferenceAlias self, global::Foam.Scope scope) => self.Execute_Ok_Cents(), new global::Foam.SourceLocation("Steps.cs", 9, 26));
         var node1 = global::Foam.PlanNode.Ok<ReferenceAlias, global::Prices.IAmount>([global::System.Diagnostics.StackTraceHidden] static (ref ReferenceAlias self, global::Foam.Scope scope) => self.Execute_Let_same(scope.Get(__FoamPlanHolder.Variable_value)), new global::Foam.SourceLocation("Steps.cs", 10, 12), parametersRead: [__FoamPlanHolder.Variable_value]);
-        var node2 = global::Foam.PlanNode.CallAsync<ReferenceAlias, global::Prices.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref ReferenceAlias self, global::Foam.Scope scope) => self.Execute_Call_Check(scope.Get(__FoamPlanHolder.Variable_value)), parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { LeafPlan = static () => global::Prices.Check.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 11, 18), call: 1, isSynchronous: true);
+        var node2 = global::Foam.PlanNode.Call<ReferenceAlias, global::Prices.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref ReferenceAlias self, global::Foam.Scope scope) => self.Execute_Call_Check(scope.Get(__FoamPlanHolder.Variable_value)), static () => global::Prices.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 11, 18), call: 1);
         var node3 = global::Foam.PlanNode.Do(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_same, node2, new global::Foam.SourceLocation("Steps.cs", 11, 12)), new global::Foam.SourceLocation("Steps.cs", 11, 12));
         var node4 = global::Foam.PlanNode.CallAsync<ReferenceAlias, global::Prices.ReadAmount, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref ReferenceAlias self, global::Foam.Scope scope) => self.Execute_Call_ReadAmount(scope.Get(__FoamPlanHolder.Variable_same)), parametersRead: [__FoamPlanHolder.Variable_same], contract: new() { LeafPlan = static () => global::Prices.ReadAmount.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 12, 27), call: 1, isSynchronous: true);
         var node5 = global::Foam.PlanNode.Ok<ReferenceAlias, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref ReferenceAlias self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable_result), new global::Foam.SourceLocation("Steps.cs", 13, 12), parametersRead: [__FoamPlanHolder.Variable_result]);

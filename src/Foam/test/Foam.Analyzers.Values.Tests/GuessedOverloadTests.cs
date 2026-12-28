@@ -97,7 +97,7 @@ public sealed class GuessedOverloadTests
         }
         [Step] public partial record Tag<T, U>(IStep<T> Next, U Data) { private IStep<T> Execute() => Next; }
         [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(_ => Value); }
-        [Step] public partial record Allow([Proves<Writable>] object Value) { private Result<Unit> Execute() => Ok(); }
+        [Step] public sealed partial record Allow([Ensures<Writable>] object Value) { private static bool IsWritable([Proves<Writable>] object value) => true; private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error("unchecked"); }
         [Step] public partial record Write<T>([Requires<Writable>] T Value) { private T Execute() => Value; }
         """;
 

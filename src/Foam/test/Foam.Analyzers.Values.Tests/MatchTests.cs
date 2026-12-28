@@ -47,18 +47,20 @@ public sealed partial class MatchTests
             private Result<Project> Execute() => Error(new Rejected(Id));
         }
 
-        [Step] public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+        [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
         {
-            private Result<Unit> Execute()
+            private static bool CheckWritable([Proves<Writable>] Project project)
             {
-                if (!Project.IsWritable())
+                if (!project.IsWritable())
                 {
-                    return Error(new Denied(Project.Id));
+                    return false;
                 }
 
-                Project.Checked = true;
-                return Ok();
+                project.Checked = true;
+                return true;
             }
+
+            private IStep<Unit> Execute() => CheckWritable(Project) ? Ok() : Error(new Denied(Project.Id));
         }
 
         [Step] public readonly partial record struct Ask([Proves<Writable>(When = true)] Project Project)

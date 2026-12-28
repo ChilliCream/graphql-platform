@@ -19,9 +19,11 @@ public record Connection;
     private Result<Item> Execute() => Ok(new Item(1));
 }
 
-[Step] public partial record Check([Proves<Writable>] Item Item)
+[Step] public sealed partial record Check([Ensures<Writable>] Item Item)
 {
-    private Result<Unit> Execute() => Item.Id > 0 ? Ok() : Error(new Locked());
+    private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 0;
+
+    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Locked());
 }
 
 [Step] public partial record Save([Requires<Writable>] Item Item)

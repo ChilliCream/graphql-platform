@@ -206,7 +206,7 @@ Foam cannot check a step's `[Requires]` condition when you create it or pass it 
 
 Foam does not look inside a container that already holds a step, a helper that returns it as `object` or `IStep<T>`, or a cast from `object` back to the step type.
 
-Establish the condition, call the step with `from` or `Then`, and pass on its returned value instead.
+Establish the [condition](../conditions/index.md), call the step with `from` or `Then`, and pass on its returned value instead.
 
 ```csharp
 using Foam;
@@ -218,9 +218,11 @@ public sealed record WriteDenied;
 public sealed class Writable;
 
 [Step]
-public sealed partial record CanWrite([Proves<Writable>] Project Project)
+public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new WriteDenied());
+    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new WriteDenied());
 }
 
 [Step]

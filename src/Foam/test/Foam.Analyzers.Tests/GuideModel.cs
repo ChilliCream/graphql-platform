@@ -52,9 +52,11 @@ internal static class GuideModel
                 => store.Find(Id) is { } project ? Ok(project) : Error(new ProjectNotFound(Id));
         }
 
-        [Step] public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+        [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
         {
-            private Result<Unit> Execute() => Project.Writable ? Ok() : Error(new AccessDenied(Project.Id));
+            private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+            private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
         }
 
         [Step] public readonly partial record struct HasWriteAccess([Proves<Writable>(When = true)] Project Project)
@@ -369,9 +371,11 @@ internal static class GuideModel
         public sealed class Positive;
         public sealed record NotPositive;
 
-        [Step] public readonly partial record struct CheckQuantity([Proves<Positive>] int Quantity)
+        [Step] public sealed partial record CheckQuantity([Ensures<Positive>] int Quantity)
         {
-            private Result<Unit> Execute() => Quantity > 0 ? Ok() : Error(new NotPositive());
+            private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
+
+            private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new NotPositive());
         }
 
         [Step] public readonly partial record struct Reserve([Requires<Positive>] int Quantity = 1)

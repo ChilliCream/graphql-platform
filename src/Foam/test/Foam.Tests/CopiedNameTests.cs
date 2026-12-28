@@ -883,9 +883,11 @@ public sealed partial record CopiedNameEnumerate(CopiedNameLine Line)
 }
 
 [Step]
-public readonly partial record struct CopiedNameCheckLine([Proves<CopiedNameWritable>] CopiedNameLine Line)
+public sealed partial record CopiedNameCheckLine([Ensures<CopiedNameWritable>] CopiedNameLine Line)
 {
-    private Result<Unit> Execute() => Line.Total > 0 ? Ok() : Error(new CopiedNameRejected());
+    private static bool IsCopiedNameWritable([Proves<CopiedNameWritable>] CopiedNameLine line) => line.Total > 0;
+
+    private IStep<Unit> Execute() => IsCopiedNameWritable(Line) ? Ok() : Error(new CopiedNameRejected());
 }
 
 public sealed class CopiedNameWritable;

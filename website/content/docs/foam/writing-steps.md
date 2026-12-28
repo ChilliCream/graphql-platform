@@ -3,7 +3,7 @@ title: "Writing Steps"
 description: "What a Foam step can take and return, and how to call a database or an HTTP service from it."
 ---
 
-To write a step, declare a `partial` record, mark it with `[Step]` and give it a private `Execute` method. A step that does work itself, such as querying a database or calling an HTTP service, is called a **leaf**. In its `Execute` method, you can write ordinary C# statements and use `await`. The other kind of step is an operation, which combines steps.
+To write a step, declare a `partial` record, mark it with `[Step]` and give it a private `Execute` method. A step that does work itself, such as querying a database or calling an HTTP service, is called a **leaf**. In its `Execute` method, you can write ordinary C# statements and use `await`. The other kind of step is an operation, which describes a plan.
 
 The values the caller chooses, such as an ID, are parameters of the record. The services the step needs from your application, such as a store or an HTTP client, are parameters of `Execute`. Foam supplies these services when the step runs, so the caller only needs to know which inputs to pass.
 
@@ -184,7 +184,7 @@ If a service is not registered, the step throws an `InvalidOperationException` w
 
 # Combine steps in an operation
 
-The `Execute` method of an operation returns an `IStep<T>`. It does no work itself, but describes which steps to run.
+The `Execute` method of an operation returns an `IStep<T>`. It can describe which steps to run or use the answer to a [check](./conditions/index.md#write-the-check) to choose between success and an error.
 
 Here, `NotifyRename` loads a project with `FetchProject` and passes it to `SendRenameMail`, which sends an email:
 

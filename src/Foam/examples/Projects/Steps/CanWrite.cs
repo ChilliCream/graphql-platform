@@ -4,8 +4,9 @@ using static Foam.Flow;
 namespace Projects;
 
 [Step]
-public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute()
-        => Project.Writable ? Ok() : Error(new AccessDenied(Project.Id));
+    private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
 }

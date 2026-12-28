@@ -3,7 +3,9 @@ using static Foam.Flow;
 namespace Foam.Tests.PlanExplanation.Folders;
 
 [Step]
-internal readonly partial record struct ConfirmFolder([Proves<Writable>] Project Item)
+internal sealed partial record ConfirmFolder([Ensures<Writable>] Project Item)
 {
-    private Result<Unit> Execute() => Item.Id < 0 ? Error(new Full()) : Ok();
+    private static bool IsWritable([Proves<Writable>] Project item) => item.Id >= 0;
+
+    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Full());
 }

@@ -74,9 +74,11 @@ public sealed class AnswerProofTests
                 return Item.Id == 3 ? Error(new Denied(3)) : Ok(Item.Id == 1);
             }
         }
-        [Step] public readonly partial record struct CheckWrite([Proves<Writable>] Item Item)
+        [Step] public sealed partial record CheckWrite([Ensures<Writable>] Item Item)
         {
-            private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
+            private static bool IsWritable([Proves<Writable>] Item item) => item.Id == 1;
+
+            private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id));
         }
         [Step] public sealed partial record CanReadItem(string User, [Ensures<Readable>] Item Item)
         {
@@ -509,9 +511,11 @@ public sealed class AnswerProofTests
                 + $$"""
 
             public {{kind}} Key(int Id);
-            [Step] public readonly partial record struct CheckKey([Proves<Readable>] {{checkedByAnotherStep}} Key)
+            [Step] public sealed partial record CheckKey([Ensures<Readable>] {{checkedByAnotherStep}} Key)
             {
-                private Result<Unit> Execute() => Key.ToString() == "" ? Ok() : Error(new NotFound(1));
+                private static bool IsReadable([Proves<Readable>] {{checkedByAnotherStep}} key) => key.ToString() == "";
+
+                private IStep<Unit> Execute() => IsReadable(Key) ? Ok() : Error(new NotFound(1));
             }
             [Step] public readonly partial record struct ReadKey([Requires<Readable>] Key Key)
             {

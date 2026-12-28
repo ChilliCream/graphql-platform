@@ -8,7 +8,7 @@ description: Use when writing, naming, splitting, composing, running, testing or
 Foam cuts a use case into **steps**. A step is a record marked `[Step]` that describes one operation. The build generates the rest of the record and checks how the steps fit together: which errors a caller has to handle, and which check has to run before a write. There are two kinds:
 
 - A **leaf** does the work. Its `Execute` method is ordinary C# and returns a value or an error.
-- A **composition** combines steps. Its `Execute` method returns one expression of type `IStep<T>`. That expression is the **plan**: Foam checks it at build time and follows it when the step runs.
+- A **composition** describes a **plan** in one expression of type `IStep<T>`. Foam checks the plan at build time and follows it when the step runs.
 
 For every step, Foam generates a **factory** method with the record's name, on a class called `Steps` in the record's namespace. `GetProjectById(1)` creates the step and runs nothing. The step runs when a composition calls it or when you pass it to an executor.
 
@@ -37,10 +37,9 @@ public sealed class ProjectStore
 
 ## Decide what is a step
 
-- **Make an operation a step when the caller should see it in the plan:** it can fail in named ways, it needs a checked condition or a scoped resource, or several use cases share it. `GetProjectById` below can fail, and every use case starts with it.
-- **A leaf does one piece of I/O or makes one decision.** The code inside it stays plain C#, including statements, loops and conditions.
+- **Use a step** for work that can fail in named ways, needs a checked condition or a scoped resource, or is shared by several use cases.
 - **A calculation that cannot fail is not a step.** Write it as a method, or inside a composition as `.Map(project => project.Name.Trim())`.
-- **A composition is one use case, named for what the user wants**, such as `RenameProject`. Its `Execute` takes no parameters and is one expression, so every step call in it is visible to the build.
+- **A leaf** does one piece of I/O or makes one decision. **A composition** describes a plan, such as the steps of `RenameProject` or the choice between success and an error in `CanWrite`. Its `Execute` takes no parameters and returns one expression.
 
 ## Write a leaf
 
@@ -74,7 +73,7 @@ Use `Error` for a failure that a caller can act on, and write `Error(new X(...))
 |---|---|---|---|
 | Step | A verb phrase, because the factory call reads as a statement | `SaveProduct`, `RenameProject` | `ProductSaver`, `RenameStep` |
 | Lookup | `Get<Entity>By<Key>`, with no condition in the name, so that readers and writers share it | `GetProjectById` | `GetWritableProject` |
-| Check: a leaf that proves a condition | `Can<Verb>`, returns `Result<Unit>`, marks its input `[Proves<...>]` | `CanWrite` | `WritePermissionCheck` |
+| Check: a composition that ensures a condition | `Can<Verb>`, returns `IStep<Unit>`, marks its input `[Ensures<...>]` | `CanWrite` | `WritePermissionCheck` |
 | Fact: the empty class that names the condition | An adjective | `Writable`, `Tracked` | `CanWriteMarker` |
 | Error | What happened, as a plain record that is at least as visible as the steps that return it ([FOAM222](../diagnostics/foam222.md)) | `ProjectNotFound`, `AccessDenied` | `ProjectNotFoundError`, `AccessException` |
 | Wrapper: a step that runs a step it receives | What it adds, with the child first as `IStep<T> Next` | `Transaction<T>`, `CountCalls<T>` | `StepRunner<T>` |
@@ -89,9 +88,11 @@ Use `Error` for a failure that a caller can act on, and write `Error(new X(...))
 namespace Projects;
 
 [Step]
-public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
+    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
 }
 
 [Step]
@@ -120,10 +121,9 @@ public sealed partial record GetWritableProject(int Id)
 }
 ```
 
-- **Pass a leaf the value it works on.** `Rename(Project, Name)` works after any lookup. `RenameById(Id, Name)` would hide a second lookup.
-- **A write declares what it needs and leaves the check to the use case.** `[Proves<Writable>]` says that a successful `CanWrite` proves its input is writable. `[Requires<Writable>]` makes the build fail when `Rename` gets a project without that proof. A composition that guarantees a condition declares `[Ensures<Writable>]`, and the build verifies it. See [conditions](conditions.md).
+- **Pass the checked value to the write.** `Rename(Project, Name)` works after any lookup. `RenameById(Id, Name)` would hide a second lookup. `[Requires<Writable>]` requires the check on that same project. Foam trusts a `true` answer from `IsWritable` (`Proves`) and verifies that `CanWrite` succeeds only on that answer (`Ensures`). See [conditions](conditions.md).
 - **Put behaviour around a step in a wrapper.** Write a transaction or an audit entry once, then use it as `Transaction(work)`. See [wrappers](wrappers.md). To time, log or trace steps, change no call and add a listener, see [observing](observing.md).
-- **Call a composition from another one only to run its whole use case.** To reuse a part of it, call its leaves.
+- **Reuse a composition when you need its whole plan**, such as the check and its error in `CanWrite`. Otherwise, call the individual steps.
 
 ## Compose
 

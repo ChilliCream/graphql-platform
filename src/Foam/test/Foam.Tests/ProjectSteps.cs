@@ -51,13 +51,19 @@ internal readonly partial record struct Lookup(int Id)
 }
 
 [Step]
-internal readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+internal readonly partial record struct IsWritable([Proves<Writable>(When = true)] Project Project)
 {
-    private Result<Unit> Execute(Store store)
+    private bool Execute(Store store)
     {
         store.Log.Add("check");
-        return store.Deny ? Error(new Denied()) : Ok();
+        return !store.Deny;
     }
+}
+
+[Step]
+internal sealed partial record CanWrite([Ensures<Writable>] Project Project)
+{
+    private IStep<Unit> Execute() => IsWritable(Project).Then(isWritable => isWritable ? Ok() : Error(new Denied()));
 }
 
 [Step]

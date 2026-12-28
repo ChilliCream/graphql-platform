@@ -25,9 +25,11 @@ public class PlanTests
         }
 
         [Step]
-        public readonly partial record struct Authorize([Proves<Writable>] Item Item)
+        public sealed partial record Authorize([Ensures<Writable>] Item Item)
         {
-            private Result<Unit> Execute() => Item.Id > 5 ? Ok() : Error(new Denied());
+            private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 5;
+
+            private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
         }
 
         [Step]
@@ -398,9 +400,11 @@ public class PlanTests
             }
 
             [Step]
-            public readonly partial record struct AuthorizePoint([Proves<Writable>] Point Point)
+            public sealed partial record AuthorizePoint([Ensures<Writable>] Point Point)
             {
-                private Result<Unit> Execute() => Ok();
+                private static bool IsWritable([Proves<Writable>] Point point) => true;
+
+                private IStep<Unit> Execute() => IsWritable(Point) ? Ok() : Error("unchecked");
             }
 
             [Step]

@@ -49,9 +49,11 @@ public sealed class DeclaredWrapperValueTests
         {
             private IStep<((Crate A, Crate B) Pair, Crate Last)> Execute() => Next;
         }
-        [Step] public partial record Allow([Proves<Writable>] Crate Value)
+        [Step] public sealed partial record Allow([Ensures<Writable>] Crate Value)
         {
-            private Result<Unit> Execute() => Value.Size > 0 ? Ok() : Error(new Denied());
+            private static bool IsWritable([Proves<Writable>] Crate value) => value.Size > 0;
+
+            private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error(new Denied());
         }
         [Step] public partial record Write([Requires<Writable>] Crate Value) { private string Execute() => Value.Name; }
         public sealed record Denied;

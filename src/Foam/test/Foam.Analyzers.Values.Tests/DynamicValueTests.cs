@@ -651,7 +651,7 @@ public sealed class DynamicValueTests
                 private IStep<int> Execute() => Child.Then(x => Steps.Take(2000 + (int)x));
             }
             public sealed record Checked;
-            [Step] public partial record Check([Proves<Checked>] object Item) { private void Execute() { } }
+            [Step] public sealed partial record Check([Ensures<Checked>] object Item) { private static bool IsChecked([Proves<Checked>] object item) => true; private IStep<Unit> Execute() => IsChecked(Item) ? Flow.Ok() : Flow.Error("unchecked"); }
             [Step] public partial record Use([Requires<Checked>] object Item) { private int Execute() => 1; }
             public delegate dynamic Opener();
             public abstract record IndexedBase { public dynamic this[int index] => 4; }

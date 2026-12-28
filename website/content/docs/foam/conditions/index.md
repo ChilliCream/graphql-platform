@@ -5,23 +5,23 @@ description: "Make a Foam step require a condition, such as a writable project, 
 
 A **condition** is something that must be true about a value before a step may use it. This page shows how to make `Rename` require a writable project, so that an operation that forgets the check fails to build.
 
-In [Your First Step](../first-step.md), `RenameProject` loads a project with `GetProjectById` and passes it straight to `Rename`. That works even for a read-only project. Here you'll add a step called `CanWrite` between the lookup and the write. Your code decides at run time whether the project is writable. Foam checks at build time that every path to `Rename` goes through a check for that project.
+In [Your First Step](../first-step.md), `RenameProject` passes the project from `GetProjectById` straight to `Rename`. Here you'll put `CanWrite` between the lookup and the write. At run time, `CanWrite` stops the operation if the project is read-only. At build time, Foam checks that every path to `Rename` establishes `Writable` for that same project.
 
 # Requires, Ensures and Proves
 
-A **leaf** is a step that does work itself, like `CanWrite`, and an **operation** is a step that combines other steps, like `RenameProject`.
+`Rename` is a **leaf**: it saves the project itself. `CanWrite` is an **operation**, also called a composition. It calls a `bool` method, `IsWritable`, and uses the answer to choose between success and an error.
 
-| Attribute              | Where you put it                                                 | What the step says                             | Who makes sure                                    |
-| ---------------------- | ---------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
-| `[Requires<Writable>]` | On an input of a leaf or an operation                            | I need a writable project.                     | Foam checks every operation that calls the step.  |
-| `[Ensures<Writable>]`  | On an operation                                                  | I guarantee a writable project when I succeed. | Foam verifies the operation's body at build time. |
-| `[Proves<Writable>]`   | On a leaf or an input of a [`bool` method](#check-with-a-method) | My code checks that the project is writable.   | You test the code. Foam trusts it.                |
+| Attribute              | Where it goes in this example         | What it means                                                                   |
+| ---------------------- | ------------------------------------- | ------------------------------------------------------------------------------- |
+| `[Requires<Writable>]` | On the project passed to `Rename`     | The caller must establish `Writable` before the write.                          |
+| `[Ensures<Writable>]`  | On the project passed to `CanWrite`   | If the operation succeeds, the project is writable. Foam checks this guarantee. |
+| `[Proves<Writable>]`   | On the project passed to `IsWritable` | A `true` answer proves `Writable`. Foam trusts the method.                      |
 
-For the rename, you need only `Proves` on `CanWrite` and `Requires` on `Rename`. You'll use `Ensures` later to [combine checks in an operation](#guarantee-a-condition-from-an-operation). If you put `Ensures` on a leaf or `Proves` on an operation, [FOAM405](../diagnostics/foam405.md) tells you which attribute to use instead.
+An operation can also [combine several checks](#guarantee-a-condition-from-an-operation). If you put `Ensures` on a leaf or `Proves` on an operation, [FOAM405](../diagnostics/foam405.md) tells you which attribute belongs there.
 
 # Write the check
 
-The simplest way to stop a write is to return an error from the check. `CanWrite` succeeds for a writable project and returns `AccessDenied` for a read-only one:
+The empty class `Writable` names the condition. The method `IsWritable` checks it by reading the `Project.Writable` property:
 
 ```csharp
 public sealed record AccessDenied(int Id);
@@ -29,20 +29,20 @@ public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute()
-        => Project.Writable
+    private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+    private IStep<Unit> Execute()
+        => IsWritable(Project)
             ? Ok()
             : Error(new AccessDenied(Project.Id));
 }
 ```
 
-The name `Writable` appears in two places. The empty class gives the condition a name that other steps can use. The `bool` property `Project.Writable` is what your code checks in `Execute`.
+`CanWrite` returns `AccessDenied` when `IsWritable` answers `false`. On success, the caller needs no value back. That's what `Unit` means in `IStep<Unit>` and why `Ok()` takes no argument.
 
-`[Proves<Writable>]` tells Foam what success means: the project you passed to `CanWrite` is writable. The attribute doesn't run the check. That's the job of `Execute`.
-
-Here, success is enough information for the caller. There's no value to return, so `CanWrite` uses `Result<Unit>` and calls `Ok()` without an argument.
+Foam verifies `[Ensures<Writable>]` by checking that `CanWrite` can succeed only when `IsWritable(Project)` answers `true`. If you return `Ok()` for both answers, the build fails with [FOAM402](../diagnostics/foam402.md).
 
 # Ask for the check
 
@@ -128,7 +128,7 @@ In the code from [Your First Step](../first-step.md), the switch over the result
 
 # What the build cannot tell you
 
-A successful build tells you that `RenameProject` runs the check before the write. It can't tell you whether `CanWrite` makes the right decision. Foam verifies `Ensures` on an operation, but it trusts `Proves` on a leaf. If `CanWrite` lets a read-only project through by mistake, `RenameProject` still builds. [Test the check](../testing.md#test-a-check) with both kinds of project.
+Foam checks how `CanWrite` uses the answer, not how `IsWritable` computes it. If `IsWritable` returns `true` for a read-only project by mistake, the operation still builds. [Test the check](../testing.md#test-a-check) with both kinds of project.
 
 Foam also cannot tell whether another request changes the stored project between the check and the write. The code that saves the project must handle such changes. One way to do this is to save only if the stored version still matches the version that was loaded. If the versions differ, return an expected error.
 
@@ -144,11 +144,13 @@ public sealed class Complete;
 public sealed record NameMissing(int Id);
 
 [Step]
-public readonly partial record struct CanPublish(
-    [Proves<Complete>] Project Project)
+public sealed partial record CanPublish(
+    [Ensures<Complete>] Project Project)
 {
-    private Result<Unit> Execute()
-        => Project.Name.Length > 0
+    private static bool IsComplete([Proves<Complete>] Project project) => project.Name.Length > 0;
+
+    private IStep<Unit> Execute()
+        => IsComplete(Project)
             ? Ok()
             : Error(new NameMissing(Project.Id));
 }
@@ -231,7 +233,7 @@ After `Validate`, `Publish` can rely on both `Writable` and `Complete` because i
 
 If several operations run `CanWrite` and `CanPublish` together, you can give that pair a name. `CanWriteAndPublish` guarantees that its input is both `Writable` and `Complete` when it succeeds.
 
-Unlike the leaf `CanWrite`, this operation checks nothing itself. It uses `Ensures` instead of `Proves` so that Foam verifies both guarantees from the steps in `Execute`:
+Declare both conditions with `Ensures`. Foam verifies them by following the calls to `CanWrite` and `CanPublish`:
 
 ```csharp
 [Step]
@@ -396,7 +398,7 @@ public class HasWriteAccessTests
 
 # Check with a method
 
-A plain C# method that returns a `bool` can prove a condition too, so a check that only computes something does not have to be a step. Put `Proves` on the input that the method checks:
+You can also call a `bool` method directly in the operation that needs the check. To share `IsWritable` across operations, make it an extension method and keep `Proves` on the project it checks:
 
 ```csharp
 public static class ProjectRules
@@ -463,7 +465,7 @@ public sealed class Exportable : IPermissionProof
 
 Now write one generic leaf, `RequirePermission<TProof>`. The `static abstract` property lets it read `TProof.Permission` and ask `ICurrentUser`, your application's service for the current user's permissions. If the user lacks the permission, `PermissionDenied` tells the caller which one is missing.
 
-C# doesn't allow a type parameter in `[Proves<TProof>]`. Write `[Proves(nameof(TProof))]` instead. That tells Foam to use the type the caller supplies for `TProof`.
+C# doesn't allow a type parameter in `[Proves<TProof>]`. Write `[Proves(nameof(TProof))]` instead. That tells Foam to use the type the caller supplies for `TProof`. When this leaf succeeds, the condition holds for the project you passed in.
 
 ```csharp
 public interface ICurrentUser
@@ -550,9 +552,9 @@ To use one check for several types of values, including structs, see [The check 
 
 # Compare two values
 
-To require `Amount > 30`, give the rule a name like `LargeOrder`. The condition type doesn't hold the number `30`, so write the comparison in the leaf that proves `LargeOrder`.
+To require `Amount > 30`, give the rule a name like `LargeOrder`. Put the comparison in the `bool` method that proves `LargeOrder`, not in the empty class that names the condition.
 
-To add a member to a project, you need to compare the current member count with the project's limit. Both numbers come from your application at run time. Since a condition belongs to one value, put the numbers in one record, `MemberCount`, and prove `BelowLimit` for that record:
+To add a member to a project, compare the current member count with the project's limit. Both numbers come from your application at run time. Put them in one record so the condition applies to a single value. `CanAddMember` tests `IsBelowLimit` and returns `MemberLimitReached` if the project is full:
 
 ```csharp
 public sealed record MemberCount(int Current, int Limit);
@@ -562,11 +564,14 @@ public sealed class BelowLimit;
 public sealed record MemberLimitReached(int Limit);
 
 [Step]
-public readonly partial record struct CanAddMember(
-    [Proves<BelowLimit>] MemberCount Count)
+public sealed partial record CanAddMember(
+    [Ensures<BelowLimit>] MemberCount Count)
 {
-    private Result<Unit> Execute()
-        => Count.Current < Count.Limit
+    private static bool IsBelowLimit([Proves<BelowLimit>] MemberCount count)
+        => count.Current < count.Limit;
+
+    private IStep<Unit> Execute()
+        => IsBelowLimit(Count)
             ? Ok()
             : Error(new MemberLimitReached(Count.Limit));
 }

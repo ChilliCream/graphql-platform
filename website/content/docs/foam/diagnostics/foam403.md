@@ -57,7 +57,7 @@ public sealed partial record SaveProject(Project Project)
 }
 ```
 
-Add a leaf with `[Proves<Writable>]` on its input. Return a failure when the project is not writable. Run the check with `Do` so that `Then` receives the same project, and the save does not run if the check fails.
+Add a `CheckWritable` composition with `[Ensures<Writable>]` on its input. Foam trusts a `true` answer from `IsWritable` because of `[Proves<Writable>]` and checks that `CheckWritable` succeeds only on that answer. Run the check with `Do` so that `Save` receives the same project and runs only if the check succeeds.
 
 ```csharp
 using Foam;
@@ -67,9 +67,11 @@ using static Projects.Steps;
 namespace Projects;
 
 [Step]
-public sealed partial record CheckWritable([Proves<Writable>] Project Project)
+public sealed partial record CheckWritable([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied());
+    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied());
 }
 
 [Step]
@@ -94,9 +96,11 @@ namespace Projects;
 public sealed record Folder(bool IsWritable);
 
 [Step]
-public sealed partial record CheckFolderWritable([Proves<Writable>] Folder Folder)
+public sealed partial record CheckFolderWritable([Ensures<Writable>] Folder Folder)
 {
-    private Result<Unit> Execute() => Folder.IsWritable ? Ok() : Error(new AccessDenied());
+    private static bool IsWritable([Proves<Writable>] Folder folder) => folder.IsWritable;
+
+    private IStep<Unit> Execute() => IsWritable(Folder) ? Ok() : Error(new AccessDenied());
 }
 
 [Step]
@@ -116,9 +120,11 @@ using static Projects.Steps;
 namespace Projects;
 
 [Step]
-public sealed partial record CheckProjectWritable([Proves<Writable>] Project Project)
+public sealed partial record CheckProjectWritable([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied());
+    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied());
 }
 
 [Step]
@@ -174,9 +180,11 @@ using static Orders.Steps;
 namespace Orders;
 
 [Step]
-public sealed partial record CheckPositive([Proves<Positive>] int Quantity)
+public sealed partial record CheckPositive([Ensures<Positive>] int Quantity)
 {
-    private Result<Unit> Execute() => Quantity > 0 ? Ok() : Error(new InvalidQuantity(Quantity));
+    private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
+
+    private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new InvalidQuantity(Quantity));
 }
 
 [Step]
@@ -188,9 +196,7 @@ public sealed partial record ReserveDefault
 
 # What not to do
 
-Do not add `[Proves<T>]` to a leaf that succeeds without checking. Foam trusts `Proves` on a leaf, so the build can pass even when the value does not meet the condition. Keep `[Requires<T>]` on the step that needs the fact.
-
-Do not try to switch this error off. If the condition holds for a reason that no check can test, put that reason in a leaf with `[Proves<T>]`, where a reviewer sees it.
+Keep `[Requires<T>]` on the step that needs the condition. Do not add a method with `[Proves<T>]` that always returns `true`. Foam trusts the answer, so the build could pass even for a read-only project.
 
 # Related
 

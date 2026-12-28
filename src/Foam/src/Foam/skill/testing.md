@@ -8,7 +8,8 @@ Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project.
 
 | To test | Do |
 |---|---|
-| A leaf | Run it alone with `new StepExecutor(services)` and give it real or fake services. For a guarded step, reference `Foam.Testing` and call `Assume<TCondition>()` on the step once per required condition. A check such as `CanWrite` needs one test that passes and one that fails, because the build trusts its `[Proves]`. With `When`, the answer `false` is a success too: test one value for which `result.Value` is `true` and one for which it is `false`. |
+| A leaf | Run it alone with `new StepExecutor(services)` and give it real or fake services. For a guarded step, reference `Foam.Testing` and call `Assume<TCondition>()` on the step once per required condition. With `When`, check `result.Value` for both answers. `result.IsOk` is `true` for both. |
+| A check | Test `CanWrite` with a writable project and a read-only one. Foam verifies its `Ensures` guarantee but trusts the answer from `IsWritable` because of `Proves`. |
 | A use case | Run the composition and **replace** the steps that touch the outside world, or the one step whose outcome the test is about. The composition under test does not change: its generated code runs, as in production. |
 | That a use case handles an error | Replace the step that can return it with a function that returns it |
 | That code builds without a FOAM diagnostic | The build of the project. The package `Foam.Testing.Compilation` is for tests that compile source text, see the end of this page. |

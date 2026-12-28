@@ -14,9 +14,11 @@ public sealed class GuardedComposedStepTests
         internal sealed class Hidden;
         public sealed record Missing;
 
-        [Step] public sealed partial record Check([Proves<Ready>] int Value)
+        [Step] public sealed partial record Check([Ensures<Ready>] int Value)
         {
-            private Result<Unit> Execute() => Ok();
+            private static bool IsReady([Proves<Ready>] int value) => true;
+
+            private IStep<Unit> Execute() => IsReady(Value) ? Ok() : Error("unchecked");
         }
 
         [Step] public sealed partial record Work([Requires<Ready>] int Value)

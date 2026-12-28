@@ -17,7 +17,7 @@ public sealed class GeneratedErrorValueTests
         [Step] public partial record Carry<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
         [Step] public partial record Project<T>(IStep<T> Next) { private IStep<T> Execute() => Next.Map(v => v); }
         [Step] public partial record Tag<T, U>(IStep<T> Next, U Data) { private IStep<T> Execute() => Next; }
-        [Step] public partial record Allow([Proves<Writable>] object Value) { private Result<Unit> Execute() => Flow.Ok(); }
+        [Step] public sealed partial record Allow([Ensures<Writable>] object Value) { private static bool IsWritable([Proves<Writable>] object value) => true; private IStep<Unit> Execute() => IsWritable(Value) ? Flow.Ok() : Flow.Error("unchecked"); }
         [Step] public partial record Write<T>([Requires<Writable>] T Value) { private T Execute() => Value; }
         """;
 

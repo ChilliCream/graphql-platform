@@ -130,7 +130,10 @@ public sealed class Writable;
 [Step]
 public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
+    private Result<Unit> Execute()
+    {
+        return Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
+    }
 }
 ```
 

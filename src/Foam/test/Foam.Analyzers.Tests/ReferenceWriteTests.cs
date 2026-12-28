@@ -205,7 +205,12 @@ public sealed partial class ReferenceWriteTests
         [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
         [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
         [Step] public partial record Show(object? Value) { private string Execute() => "" + Value; }
-        [Step] public partial record Check([Proves<Writable>] Cell Cell) { private Result<Unit> Execute() => Ok(); }
+        public sealed record AccessDenied;
+        [Step] public sealed partial record Check([Ensures<Writable>] Cell Cell)
+        {
+            private static bool IsWritable([Proves<Writable>] Cell cell) => true;
+            private IStep<Unit> Execute() => IsWritable(Cell) ? Ok() : Error(new AccessDenied());
+        }
         [Step] public partial record Save([Requires<Writable>] Cell Cell) { private string Execute() => "" + Cell.X; }
         [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {BODY}; }
         """;

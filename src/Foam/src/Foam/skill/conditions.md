@@ -8,7 +8,7 @@ A **fact** is a condition that a check has proved for one value, named by an emp
 
 | Declaration | Meaning |
 |---|---|
-| `[Proves<Writable>] Project Project` on an input of a leaf | The code of this leaf checks the input. When the leaf succeeds, the input is `Writable`. |
+| `[Proves<Writable>] Project Project` on a leaf that returns no `bool` | When the leaf succeeds, the input is `Writable`. Foam trusts the leaf, so test it. This also applies to generic checks like `RequirePermission<TProof>`. |
 | `[Proves<Writable>(When = true)] Project Project` on an input of a leaf that returns a `bool` | The input is `Writable` only when the answer is `true`. Success alone proves nothing. |
 | `[Proves<Writable>] this Project project` on an input of a plain method that returns a `bool` | The input is `Writable` when the answer is `true`. A method has no `When`. |
 | `[Ensures<Writable>] Project Project` on an input of a composition | When the composition succeeds, the input is `Writable`. The build verifies this. |
@@ -17,9 +17,9 @@ A **fact** is a condition that a check has proved for one value, named by an emp
 | `[Proves(nameof(T))]`, `[Requires(nameof(T))]` | The condition is the type argument for `T` in the call. |
 | `[Requires<TransactionScope>]` on the record | Every call of the step must be inside a `Provide` of a `TransactionScope`, directly or through a [wrapper](wrappers.md). [Resources](resources.md) has an example. |
 
-Foam trusts the `Proves` of a leaf, so the leaf must contain the real check. Test that check with a value that passes and one that fails, see [testing](testing.md). Foam verifies the `Ensures` of a composition from the steps it calls. `Ensures` is optional, except in a composition that calls itself: with it, the build reports a missing check in the composition, without it only at the calls that need the fact. The wrong attribute for the kind of step is [FOAM405](../diagnostics/foam405.md).
+For a check like `CanWrite`, put `Proves` on the input of a private `bool` method like `IsWritable`. Foam trusts its `true` answer and verifies the `Ensures` guarantee on every successful path through the composition. [Test](testing.md) both answers. Use a `bool` leaf if the check needs a service or waits for I/O. `Ensures` is optional except in recursive compositions. It reports a missing check in the composition rather than at each call that relies on it. See [FOAM405](../diagnostics/foam405.md) for misplaced attributes.
 
-**To compare two values, name the rule and check one record that holds both.** A fact belongs to one value, so `Current < Limit` becomes `[Proves<BelowLimit>] MemberCount Count`. Create the record once, as in `let count = new MemberCount(current, limit)`, and pass `count` to the check and to the write. For `Amount > 30`, name the fact `LargeOrder` and keep the `30` in the leaf.
+**To compare two values, check one record that holds both.** Create it once, as in `let count = new MemberCount(current, limit)`, and pass `count` to the check and the write. Test `count.Current < count.Limit` in a `bool` method with `[Proves<BelowLimit>] MemberCount count`. For `Amount > 30`, name the condition `LargeOrder` and keep the `30` in the method.
 
 C# does not accept a type parameter in `[Requires<T>]`, so a generic step names it with `nameof`. In the same way, one generic check proves many conditions: `RequirePermission<Printable>(project)` in [wrappers](wrappers.md#write-a-generic-step) proves `Printable` and nothing else. Write the condition in the call, as in `Audit<Writable>(project)`:
 
@@ -192,7 +192,7 @@ public sealed partial record RenameTwice(int Id, string First, string Second)
 
 - [FOAM401](../diagnostics/foam401.md): a path reaches the step without the check. Add the check on that path, with the name the step receives.
 - [FOAM402](../diagnostics/foam402.md): a composition declares an `Ensures` that one of its paths does not prove. Run the check on that path.
-- [FOAM403](../diagnostics/foam403.md): no step proves the fact. Write a `Can<Verb>` leaf with a `[Proves<...>]` input.
+- [FOAM403](../diagnostics/foam403.md): no step establishes the condition. Write a `Can<Verb>` composition with `[Ensures<...>]` that tests a `bool` method with `[Proves<...>]`.
 - [FOAM404](../diagnostics/foam404.md): the check receives an expression. Name the value first, for example with `let`.
 - [FOAM406](../diagnostics/foam406.md): the name in `nameof` is not a type parameter of the step. Name one that is. [FOAM407](../diagnostics/foam407.md): the call leaves the condition open. Write a concrete type, not your own type parameter.
 - [FOAM408](../diagnostics/foam408.md): `When` on a leaf without a `bool` value, where you remove `When`, or `Proves` where no `bool` method answers, such as on a lambda or a method that returns `Task<bool>`. Write a `bool` method or a leaf. [FOAM409](../diagnostics/foam409.md): a `bool` leaf without it. Write `When = true` if the answer decides.

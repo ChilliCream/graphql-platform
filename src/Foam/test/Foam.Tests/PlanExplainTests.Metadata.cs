@@ -195,9 +195,19 @@ public sealed partial class PlanExplainTests
               ConfirmFolder (uses item)
                 establishes: Foam.Tests.PlanExplanation.Folders.Writable on Item
                 can fail with: Foam.Tests.PlanExplanation.Folders.Full
+                steps:
+                  if
+                    continue
+                  else
+                    fail
               ConfirmFile (uses item)
                 establishes: Foam.Tests.PlanExplanation.Files.Writable on Item
                 can fail with: Foam.Tests.PlanExplanation.Files.Full
+                steps:
+                  if
+                    continue
+                  else
+                    fail
               Move (uses item)
                 requires: Foam.Tests.PlanExplanation.Folders.Writable on Folder
                 requires: Foam.Tests.PlanExplanation.Files.Writable on File

@@ -33,9 +33,11 @@ public sealed class GuardedStepUseTests
         public sealed record Project(int Id, string Name);
         public sealed record NameTaken(string Name);
 
-        [Step] public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+        [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
         {
-            private Unit Execute() => default;
+            private static bool IsWritable([Proves<Writable>] Project project) => true;
+
+            private IStep<Unit> Execute() => IsWritable(Project) ? Flow.Ok() : Flow.Error("unchecked");
         }
 
         [Step] public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)

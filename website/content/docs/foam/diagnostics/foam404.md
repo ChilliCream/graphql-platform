@@ -14,11 +14,11 @@ description: "Unnamed postcondition argument: what this Foam build error means a
 
 # Why it fires
 
-When a step succeeds, `[Proves<T>]` or `[Ensures<T>]` on an input establishes a fact about the exact value the step checked. With `When`, as in `[Proves<T>(When = true)]`, the answer of the step has to match too. Foam needs a name at the call site to track that value and its fact. An inline calculation or an omitted argument gives Foam no name to track.
+A check establishes a condition for the exact value it receives. With `[Proves<T>(When = true)]`, the step must also answer `true`. Foam needs a name at the call site to track the checked value. An inline calculation or an omitted argument gives it no name to track.
 
 # How to fix it
 
-Use this check with each composition below:
+The examples use `CheckQuantity`. Its `[Ensures<Positive>]` guarantee applies to `Quantity` when the composition succeeds. Foam checks that `CheckQuantity` tests `IsPositive` and trusts a `true` answer because of `[Proves<Positive>]`:
 
 ```csharp
 using Foam;
@@ -30,9 +30,11 @@ public sealed class Positive;
 public sealed record InvalidQuantity(int Quantity);
 
 [Step]
-public sealed partial record CheckQuantity([Proves<Positive>] int Quantity = 1)
+public sealed partial record CheckQuantity([Ensures<Positive>] int Quantity = 1)
 {
-    private Result<Unit> Execute() => Quantity > 0 ? Ok() : Error(new InvalidQuantity(Quantity));
+    private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
+
+    private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new InvalidQuantity(Quantity));
 }
 ```
 

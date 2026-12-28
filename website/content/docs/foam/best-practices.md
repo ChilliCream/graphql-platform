@@ -3,7 +3,7 @@ title: "Best Practices"
 description: "How to split a handler into Foam steps, name and combine them, and handle their errors, with examples of what to do and what to avoid."
 ---
 
-This page shows how to split a handler into Foam steps, name and combine them, and handle their errors.
+A Foam step does one job, such as loading a project or checking a permission. This page shows how to split a handler into steps, name and combine them, and handle their errors.
 
 The examples use a small app that manages projects. Each project has an ID, a name and a flag indicating whether it can be changed.
 
@@ -140,17 +140,19 @@ A [condition](./conditions/index.md#ask-for-the-check) is something that must be
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct CanWrite(
-    [Proves<Writable>] Project Project)
+public sealed partial record CanWrite(
+    [Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute()
-        => Project.Writable
+    private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+    private IStep<Unit> Execute()
+        => IsWritable(Project)
             ? Ok()
             : Error(new AccessDenied(Project.Id));
 }
 ```
 
-`[Proves<Writable>]` tells Foam that when `CanWrite` returns `Ok()`, the condition holds for the project you passed in.
+With `[Proves<Writable>]`, Foam trusts a `true` answer from `IsWritable`. With `[Ensures<Writable>]`, Foam verifies that `CanWrite` succeeds only when the answer is `true` for the project you passed in.
 
 `RenameById` takes an ID and loads the project again. That costs another read and could give you a different version from the one you checked. Instead, pass the project to `Rename` and use `[Requires<Writable>]` to ask for the condition on that exact project.
 
@@ -204,7 +206,7 @@ error FOAM401: 'Rename(project, Name)' requires 'Writable' on input 'Project' wi
 
 ## Return an error from the check, or a bool with When
 
-If a check has its own error, return a `Result` as `CanWrite` does. If each caller needs to decide, return a `bool` and [use `When = true`](./conditions/index.md#let-the-caller-decide-with-when) to say which answer proves the condition.
+If a check has its own error, make it an operation like `CanWrite`. Its `Execute` returns `IStep<Unit>` and turns `false` into `AccessDenied`. If each caller needs to decide, return a `bool` from a leaf and [use `When = true`](./conditions/index.md#let-the-caller-decide-with-when) to say which answer proves the condition.
 
 Here `HasWriteAccess` proves `Writable` only when it answers `true`:
 
@@ -329,7 +331,7 @@ var result = await executor.ExecuteAsync(
 </Do>
 </DoDont>
 
-Foam trusts `Proves` on `CanWrite`. It can't tell whether the permission decision is correct, so [test the check](./testing.md#test-a-check) with a writable project and a read-only one. Foam also cannot know whether the stored project changes between the check and the write.
+Foam can't tell whether `IsWritable` makes the right decision, so [test `CanWrite`](./testing.md#test-a-check) with a writable project and a read-only one. Foam also cannot know whether the stored project changes between the check and the write.
 
 ## Calculate small values without a step
 

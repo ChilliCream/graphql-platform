@@ -185,9 +185,11 @@ public sealed class ForEachGeneratorTests
             namespace Stock;
             public sealed record Amount(int Value);
             public sealed class Positive;
-            [Step] public readonly partial record struct Check([Proves<Positive>] Amount Amount)
+            [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
             {
-                private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error("negative");
+                private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
+
+                private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error("negative");
             }
             [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
             {
@@ -256,9 +258,11 @@ public sealed class ForEachGeneratorTests
             {
                 private Order Execute() => new([new(3)]);
             }
-            [Step] public readonly partial record struct Check([Proves<Positive>] Amount Amount)
+            [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
             {
-                private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error("negative");
+                private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
+
+                private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error("negative");
             }
             [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
             {

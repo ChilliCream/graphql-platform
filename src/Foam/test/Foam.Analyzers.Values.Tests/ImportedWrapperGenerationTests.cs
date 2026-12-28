@@ -881,9 +881,11 @@ public class ImportedWrapperGenerationTests
 
             public sealed class Writable;
             public sealed record Project(int Id);
-            [Step] public sealed partial record Check([Proves<Writable>] Project Project)
+            [Step] public sealed partial record Check([Ensures<Writable>] Project Project)
             {
-                private Result<Unit> Execute() => Flow.Ok();
+                private static bool IsWritable([Proves<Writable>] Project project) => true;
+
+                private IStep<Unit> Execute() => IsWritable(Project) ? Flow.Ok() : Flow.Error("unchecked");
             }
             [Step] public sealed partial record ReadAs<T>([Requires<Writable>] Project Project)
             {

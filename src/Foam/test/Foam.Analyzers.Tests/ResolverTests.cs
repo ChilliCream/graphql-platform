@@ -93,9 +93,11 @@ public sealed class ResolverTests
         public sealed class ProjectScope;
 
         [Step]
-        public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+        public sealed partial record CanWrite([Ensures<Writable>] Project Project)
         {
-            private Result<Unit> Execute() => Project.Id > 0 ? Ok() : Error(new AccessDenied(Project.Id));
+            private static bool IsWritable([Proves<Writable>] Project project) => project.Id > 0;
+
+            private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
         }
 
         public sealed record AccessDenied(int Id);

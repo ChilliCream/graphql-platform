@@ -13,10 +13,12 @@ public sealed partial class OverloadTests
             {
                 private Result<Project> Execute() => Ok(new Project(Id, "ann"));
             }
-            [Step] public readonly partial record struct CanWrite(Session Session, [Proves<Writable>] Project Project)
+            [Step] public sealed partial record CanWrite(Session Session, [Ensures<Writable>] Project Project)
             {
-                private Result<Unit> Execute()
-                    => Session.User == Ran.Add("Projects.CanWrite", Project).Owner
+                private bool IsWritable([Proves<Writable>] Project project) => Session.User == Ran.Add("Projects.CanWrite", project).Owner;
+
+                private IStep<Unit> Execute()
+                    => IsWritable(Project)
                         ? Ok()
                         : Error(new ProjectDenied(Project.Id));
             }
@@ -43,10 +45,12 @@ public sealed partial class OverloadTests
                 private Result<Initiative> Execute() => Ok(new Initiative(Id, "ann"));
             }
             [Step]
-            public readonly partial record struct CanWrite(Session Session, [Proves<Writable>] Initiative Initiative)
+            public sealed partial record CanWrite(Session Session, [Ensures<Writable>] Initiative Initiative)
             {
-                private Result<Unit> Execute()
-                    => Session.User == Ran.Add("Initiatives.CanWrite", Initiative).Owner
+                private bool IsWritable([Proves<Writable>] Initiative initiative) => Session.User == Ran.Add("Initiatives.CanWrite", initiative).Owner;
+
+                private IStep<Unit> Execute()
+                    => IsWritable(Initiative)
                         ? Ok()
                         : Error(new InitiativeDenied(Initiative.Id));
             }

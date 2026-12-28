@@ -3,7 +3,9 @@ using static Foam.Flow;
 namespace Foam.Tests.PlanExplanation.Files;
 
 [Step]
-internal readonly partial record struct ConfirmFile([Proves<Writable>] Project Item)
+internal sealed partial record ConfirmFile([Ensures<Writable>] Project Item)
 {
-    private Result<Unit> Execute() => Item.Id < 0 ? Error(new Full()) : Ok();
+    private static bool IsWritable([Proves<Writable>] Project item) => item.Id >= 0;
+
+    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Full());
 }

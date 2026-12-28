@@ -34,9 +34,11 @@ public sealed class GuardedValueTests
         {
             private Project? Execute() => Project.Id > 0 ? Project : null;
         }
-        [Step] public sealed partial record Check([Proves<Writable>] Project Project)
+        [Step] public sealed partial record Check([Ensures<Writable>] Project Project)
         {
-            private Unit Execute() => default;
+            private static bool IsWritable([Proves<Writable>] Project project) => true;
+
+            private IStep<Unit> Execute() => IsWritable(Project) ? Flow.Ok() : Flow.Error("unchecked");
         }
         [Step] public sealed partial record Pass<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
         [Step] public sealed partial record Accept(object Value, Project Project) { private Project Execute() => Project; }

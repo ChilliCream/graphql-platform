@@ -22,6 +22,7 @@ public sealed class IfNullTests
         public sealed record Missing(string Name);
         public sealed record Unavailable(int Id);
         public sealed record Renamed(string Name);
+        public sealed record AccessDenied;
         public sealed class Writable;
 
         public static class Trace
@@ -72,9 +73,11 @@ public sealed class IfNullTests
         {
             private Project? Execute() => Project;
         }
-        [Step] public sealed partial record Check([Proves<Writable>] Project? Project)
+        [Step] public sealed partial record Check([Ensures<Writable>] Project? Project)
         {
-            private Result<Unit> Execute() => Ok();
+            private static bool IsWritable([Proves<Writable>] Project? project) => true;
+
+            private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied());
         }
         [Step] public sealed partial record Write([Requires<Writable>] Project Project)
         {

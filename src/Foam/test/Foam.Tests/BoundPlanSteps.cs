@@ -77,9 +77,11 @@ internal sealed partial record DoubleAfterValidation(int Value)
 internal sealed class NumberConfirmed;
 
 [Step]
-internal readonly partial record struct ConfirmNumber([Proves<NumberConfirmed>] int Value)
+internal sealed partial record ConfirmNumber([Ensures<NumberConfirmed>] int Value)
 {
-    private Result<Unit> Execute() => Ok();
+    private static bool IsNumberConfirmed([Proves<NumberConfirmed>] int value) => true;
+
+    private IStep<Unit> Execute() => IsNumberConfirmed(Value) ? Ok() : Error("unchecked");
 }
 
 [Step]

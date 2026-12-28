@@ -17,9 +17,11 @@ public sealed class AssumptionTests
         public sealed class Active;
         public sealed record Project(int Id, string Name);
         public sealed record NameTaken(string Name);
-        [Step] public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+        [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
         {
-            private Result<Unit> Execute() => Ok();
+            private static bool IsWritable([Proves<Writable>] Project project) => true;
+
+            private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error("unchecked");
         }
         [Step] public readonly partial record struct Rename(
             [Requires<Writable>, Requires<Active>] Project Project,

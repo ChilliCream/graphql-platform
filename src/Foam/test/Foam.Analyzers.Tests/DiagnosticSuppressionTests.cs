@@ -389,9 +389,11 @@ public sealed class DiagnosticSuppressionTests
 
                     private IStep<string> Execute() => from i in Load(Id) where Check(i) from r in Write(i) select r;
                 }
-                [Step] public sealed partial record Check([Proves<Writable>] Item Item)
+                [Step] public sealed partial record Check([Ensures<Writable>] Item Item)
                 {
-                    private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
+                    private static bool IsWritable([Proves<Writable>] Item item) => item.Id == 1;
+
+                    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id));
                 }
                 """,
             "FOAM209" => "Go([Requires<Writable>] Item Item) { public string Execute() => \"written\"; }",
@@ -486,9 +488,11 @@ public sealed class DiagnosticSuppressionTests
             public sealed record Denied(int Id);
             public sealed class Writable;
             [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
-            [Step] public readonly partial record struct CanWrite([Proves<Writable>] Item Item)
+            [Step] public sealed partial record CanWrite([Ensures<Writable>] Item Item)
             {
-                private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
+                private static bool IsWritable([Proves<Writable>] Item item) => item.Id == 1;
+
+                private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id));
             }
             [Step] public readonly partial record struct Write([Requires<Writable>] Item Item)
             {

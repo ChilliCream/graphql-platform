@@ -20,7 +20,12 @@ public sealed class GenericStepInferenceTests
         public class Animal : IAnimal;
         public class Dog : Animal;
 
-        [Step] public readonly partial record struct CheckDog([Proves<Dog>] Dog Dog) { private void Execute() { } }
+        public sealed record NotADog;
+        [Step] public sealed partial record CheckDog([Ensures<Dog>] Dog Dog)
+        {
+            private static bool IsDog([Proves<Dog>] Dog dog) => true;
+            private IStep<Unit> Execute() => IsDog(Dog) ? Ok() : Error(new NotADog());
+        }
         [Step] public readonly partial record struct NeedDog([Requires<Dog>] Dog Dog) { private string Execute() => ""; }
         [Step] public readonly partial record struct NeedAnimal([Requires<Animal>] Animal Animal)
         {

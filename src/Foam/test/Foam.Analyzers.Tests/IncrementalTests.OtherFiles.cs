@@ -30,9 +30,11 @@ public sealed partial class IncrementalTests
         public sealed record Box(Item First);
 
         [Step] public sealed partial record LoadBox(int Id) { private Box Execute() => new(new(Id)); }
-        [Step] public sealed partial record CanRead([Proves<Readable>] Item Item)
+        [Step] public sealed partial record CanRead([Ensures<Readable>] Item Item)
         {
-            private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied());
+            private static bool IsReadable([Proves<Readable>] Item item) => item.Id == 1;
+
+            private IStep<Unit> Execute() => IsReadable(Item) ? Ok() : Error(new Denied());
         }
         [Step] public sealed partial record Read([Requires<Readable>] Item Item) { private string Execute() => "read"; }
         """;
@@ -308,7 +310,8 @@ public sealed partial class IncrementalTests
         Assert.Equal("FOAM401", Assert.Single(run.GeneratorDiagnostics).Id);
         Assert.Equal((1, 1), (run.Count("Foam.Analyze.Root", Modified), run.Count("Foam.Analyze.Root", Cached)));
         Assert.Equal((1, 1), (run.Count("Foam.Root.Sources", Modified), run.Count("Foam.Root.Sources", Cached)));
-        Assert.Equal(3, run.Count("Foam.Leaf.Sources", Cached));
+        Assert.Equal(2, run.Count("Foam.Leaf.Sources", Cached));
+        Assert.Equal(1, run.Count("Foam.Composition.Sources", Cached));
     }
 
     [Theory]

@@ -7,11 +7,12 @@ namespace Catalog;
 /// Checks whether a product snapshot allows writes.
 /// </summary>
 [Step]
-public readonly partial record struct CanWrite([Proves<Writable>] Product Product)
+public sealed partial record CanWrite([Ensures<Writable>] Product Product)
 {
+    private static bool IsWritable([Proves<Writable>] Product product) => product.IsWritable;
+
     /// <summary>
     /// Establishes the writable condition or reports that the product is read-only.
     /// </summary>
-    private Result<Unit> Execute()
-        => Product.IsWritable ? Ok() : Error(new AccessDenied(Product.Id));
+    private IStep<Unit> Execute() => IsWritable(Product) ? Ok() : Error(new AccessDenied(Product.Id));
 }

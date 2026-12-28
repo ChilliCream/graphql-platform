@@ -14,11 +14,11 @@ description: "Unproven postcondition: what this Foam build error means and how t
 
 # Why it fires
 
-A composition that declares `[Ensures<T>]` on an input or `[return: Ensures<T>]` on `Execute` must establish that fact on the original input or the returned value, respectively. If any successful path lacks the fact, Foam cannot guarantee that callers can rely on it. Foam trusts a leaf that declares `[Proves<T>]`, so the leaf must implement the actual check.
+`[Ensures<T>]` promises a condition on the original input. `[return: Ensures<T>]` promises it on the returned value. Foam reports FOAM402 if any successful path through the composition leaves that condition unproven.
 
 # How to fix it
 
-Use this leaf with each example below. It succeeds only when the quantity is positive.
+The examples use `CheckQuantity`, a composition that guarantees `Positive` on success. Foam trusts a `true` answer from `IsPositive` because of `Proves` and verifies that `CheckQuantity` returns an error for `false`.
 
 ```csharp
 using Foam;
@@ -30,9 +30,11 @@ public sealed class Positive;
 public sealed record InvalidQuantity(int Quantity);
 
 [Step]
-public sealed partial record CheckQuantity([Proves<Positive>] int Quantity)
+public sealed partial record CheckQuantity([Ensures<Positive>] int Quantity)
 {
-    private Result<Unit> Execute() => Quantity > 0 ? Ok() : Error(new InvalidQuantity(Quantity));
+    private static bool IsPositive([Proves<Positive>] int quantity) => quantity > 0;
+
+    private IStep<Unit> Execute() => IsPositive(Quantity) ? Ok() : Error(new InvalidQuantity(Quantity));
 }
 ```
 
@@ -292,7 +294,7 @@ public sealed partial record GetQuantityOrFallback(int Quantity, int Fallback)
 
 # What not to do
 
-Do not add another annotation in place of the check. For example, a leaf that declares `[Proves<T>]` and always returns `Ok()` silences the diagnostic, but it lets callers rely on a fact that was never checked.
+Do not replace the check with a method that declares `[Proves<Positive>]` and always returns `true`. Foam trusts the answer, so callers could use a negative quantity as if it were positive.
 
 # Related
 

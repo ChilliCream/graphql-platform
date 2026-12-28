@@ -12,9 +12,11 @@ public record Writable;
 public record Denied;
 
 [Step]
-public partial record Check([Proves<Writable>] int Item)
+public sealed partial record Check([Ensures<Writable>] int Item)
 {
-    private Result<Unit> Execute() => Item > 0 ? Ok() : Error(new Denied());
+    private static bool IsWritable([Proves<Writable>] int item) => item > 0;
+
+    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
 }
 
 [Step]

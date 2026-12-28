@@ -35,9 +35,11 @@ public sealed class ProvesTests
         {
             private string Execute() => "list";
         }
-        [Step] public readonly partial record struct CanRead([Proves<Readable>] Item Item)
+        [Step] public sealed partial record CanRead([Ensures<Readable>] Item Item)
         {
-            private Result<Unit> Execute() => Item.Id == 1 ? Ok() : Error(new Denied(Item.Id));
+            private static bool IsReadable([Proves<Readable>] Item item) => item.Id == 1;
+
+            private IStep<Unit> Execute() => IsReadable(Item) ? Ok() : Error(new Denied(Item.Id));
         }
         [Step] public readonly partial record struct CreateReadable(int Id)
         {
@@ -98,7 +100,7 @@ public sealed class ProvesTests
     [InlineData("Create<List<string?>>(Id).Then(i => ReadList(i))")]
     [InlineData("Create<Readable>(Id).Then(i => Guard<string, Readable>(Read(i), i))")]
     [InlineData("Create<Readable>(Id).Then(i => Read(i).Guard<string, Readable>(i))")]
-    public void Link_Should_AcceptTheCall_When_ALeafProvesTheCondition(string plan)
+    public void Link_Should_AcceptTheCall_When_AStepEstablishesTheCondition(string plan)
     {
         foreach (var fromReference in new[] { false, true })
         {

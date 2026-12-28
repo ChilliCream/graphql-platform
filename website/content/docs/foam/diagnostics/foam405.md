@@ -20,10 +20,10 @@ On a composition, the message is:
 
 # Why it fires
 
-Two attributes tell callers that a value meets a condition after the step succeeds. Which one a step declares depends on how Foam knows that this is true:
+Foam distinguishes a check it trusts from a guarantee it can verify:
 
-- `[Proves<T>]` is for a leaf, a step that does work itself. Its own code checks the condition. Foam cannot read that code and trusts it.
-- `[Ensures<T>]` is for a composition, a step whose `Execute` returns an `IStep<T>`. Foam verifies the guarantee from the steps that the composition calls.
+- `[Proves<T>]` marks a check that Foam trusts. On the input of a `bool` method, it means that `true` proves the condition. A leaf can also declare `Proves`.
+- `[Ensures<T>]` is for a composition, a step whose `Execute` returns an `IStep<T>`. Foam verifies that every successful path establishes the condition.
 
 The error means that a leaf declares `Ensures`, or that a composition declares `Proves`. The same rule applies to `[return: ...]` on `Execute`.
 
@@ -50,7 +50,7 @@ public readonly partial record struct CanWrite([Ensures<Writable>] Project Proje
 }
 ```
 
-Make sure that the code really checks the condition, then declare `Proves`. The code fix of Foam makes this change. For the callers, nothing changes.
+The code fix changes only the attribute to `Proves`. To have Foam verify the guarantee instead, keep `Ensures` and make `CanWrite` a composition. Put `Proves` on the input of `IsWritable` so that Foam can check that `CanWrite` succeeds only when the method answers `true`:
 
 ```csharp
 using Foam;
@@ -63,9 +63,11 @@ public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
+    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
 }
 ```
 
@@ -85,9 +87,11 @@ public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
+    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
 }
 
 [Step]
@@ -111,9 +115,11 @@ public sealed record AccessDenied(int Id);
 public sealed class Writable;
 
 [Step]
-public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied(Project.Id));
+    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
 }
 
 [Step]
@@ -127,7 +133,7 @@ public sealed partial record PrepareProject([Ensures<Writable>] Project Project)
 
 # What not to do
 
-Do not write `Proves` on a leaf that does not check anything, only to make the error go away. Callers would then rely on a condition that nobody checked.
+Use `Proves` only where the code checks the condition. A method that always returns `true` would let callers rely on a check that never happened.
 
 # Related
 

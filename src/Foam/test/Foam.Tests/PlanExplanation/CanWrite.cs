@@ -3,7 +3,9 @@ using static Foam.Flow;
 namespace Foam.Tests.PlanExplanation;
 
 [Step]
-internal readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+internal sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.Writable ? Ok() : Error(new AccessDenied(Project.Id));
+    private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
 }

@@ -23,9 +23,11 @@ public class ScopeTests
             private Result<Item> Execute() => Ok(new Item(1));
         }
 
-        [Step] public partial record Check([Proves<Writable>] Item Item)
+        [Step] public sealed partial record Check([Ensures<Writable>] Item Item)
         {
-            private Result<Unit> Execute() => Item.Id > 0 ? Ok() : Error(new Locked());
+            private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 0;
+
+            private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Locked());
         }
 
         [Step] public partial record Save([Requires<Writable>] Item Item)
@@ -127,6 +129,7 @@ public class ScopeTests
     [InlineData("NamedProvide", "Provide(resource: new Connection(), child: Read())", "int")]
     [InlineData("CastResource", "Provide(Read(), (Connection)new Connection())", "int")]
     [InlineData("NamedUsing", "Using(Load(), release: row => Ok(), body: row => Ok(row.Id))", "int")]
+    [InlineData("UsingLeaves", "Using(Load(), row => Load(), row => Ok())", "Item")]
     [InlineData("Cleanup", "Check(Item).Then(_ => Ok().Finally(Save(Item)))", "Unit")]
     [InlineData("NestedChecks", "Check(Item).Then(_ => Load().Do(Item => Check(Item)).Then(x => Save(Item)))", "Unit")]
     [InlineData("SwitchAlias", "Check(Item).Then(_ => Item switch { var same => Save(same) })", "Unit")]
@@ -441,9 +444,11 @@ public class ScopeTests
 
     private const string AmountCheck = """
 
-        [Step] public sealed partial record CheckAmount([Proves<Positive>] IAmount Amount)
+        [Step] public sealed partial record CheckAmount([Ensures<Positive>] IAmount Amount)
         {
-            private Result<Unit> Execute() => Amount.Value > 0 ? Ok() : Error(new NonPositive());
+            private static bool IsPositive([Proves<Positive>] IAmount amount) => amount.Value > 0;
+
+            private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
         }
         """;
 
@@ -494,9 +499,11 @@ public class ScopeTests
         // arrange
         var declarations = Prices + AmountCheck + """
 
-            [Step] public sealed partial record CheckNumber([Proves<Positive>] int Amount)
+            [Step] public sealed partial record CheckNumber([Ensures<Positive>] int Amount)
             {
-                private Result<Unit> Execute() => Amount > 0 ? Ok() : Error(new NonPositive());
+                private static bool IsPositive([Proves<Positive>] int amount) => amount > 0;
+
+                private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
             }
 
             [Step] public sealed partial record ReadNumber([Requires<Positive>] int Amount)

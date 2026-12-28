@@ -157,18 +157,22 @@ public sealed partial class ProjectedValueTests
         }
         public sealed record Denied(int Id);
 
-        [Step] public readonly partial record struct CanRead([Proves<Readable>] Item Item)
+        [Step] public sealed partial record CanRead([Ensures<Readable>] Item Item)
         {
-            private Result<Unit> Execute() => Ran.Check(Item, Item.Id == 1) ? Ok() : Error(new Denied(Item.Id));
+            private static bool IsReadable([Proves<Readable>] Item item) => Ran.Check(item, item.Id == 1);
+
+            private IStep<Unit> Execute() => IsReadable(Item) ? Ok() : Error(new Denied(Item.Id));
         }
         [Step] public readonly partial record struct IsReadable([Proves<Readable>(When = true)] Item Item)
         {
             private bool Execute() => Ran.Check(Item, Item.Id == 1);
         }
-        [Step] public readonly partial record struct CanReadAny([Proves<Readable>] object Value)
+        [Step] public sealed partial record CanReadAny([Ensures<Readable>] object Value)
         {
-            private Result<Unit> Execute()
-                => Ran.Check(Value, Value is not Item item || item.Id == 1) ? Ok() : Error(new Denied(2));
+            private static bool IsReadable([Proves<Readable>] object value) => Ran.Check(value, value is not Item item || item.Id == 1);
+
+            private IStep<Unit> Execute()
+                => IsReadable(Value) ? Ok() : Error(new Denied(2));
         }
         [Step] public readonly partial record struct Can<T>([Proves(nameof(T))] Item Item)
         {
@@ -182,9 +186,11 @@ public sealed partial class ProjectedValueTests
                 return $"read {(Value as Item)?.Id}";
             }
         }
-        [Step] public readonly partial record struct CanCount([Proves<Readable>] Counter Counter)
+        [Step] public sealed partial record CanCount([Ensures<Readable>] Counter Counter)
         {
-            private Result<Unit> Execute() => Counter.Count == 1 ? Ok() : Error(new Denied(Counter.Count));
+            private static bool IsReadable([Proves<Readable>] Counter counter) => counter.Count == 1;
+
+            private IStep<Unit> Execute() => IsReadable(Counter) ? Ok() : Error(new Denied(Counter.Count));
         }
         [Step] public readonly partial record struct Pause
         {
@@ -194,13 +200,17 @@ public sealed partial class ProjectedValueTests
                 return default;
             }
         }
-        [Step] public readonly partial record struct CanReadAll([Proves<Readable>] Item[] Items)
+        [Step] public sealed partial record CanReadAll([Ensures<Readable>] Item[] Items)
         {
-            private Result<Unit> Execute() => Items[0].Id == 1 ? Ok() : Error(new Denied(Items[0].Id));
+            private static bool IsReadable([Proves<Readable>] Item[] items) => items[0].Id == 1;
+
+            private IStep<Unit> Execute() => IsReadable(Items) ? Ok() : Error(new Denied(Items[0].Id));
         }
-        [Step] public readonly partial record struct CanNumber([Proves<Readable>] int? Number)
+        [Step] public sealed partial record CanNumber([Ensures<Readable>] int? Number)
         {
-            private Result<Unit> Execute() => Number == 1 ? Ok() : Error(new Denied(2));
+            private static bool IsReadable([Proves<Readable>] int? number) => number == 1;
+
+            private IStep<Unit> Execute() => IsReadable(Number) ? Ok() : Error(new Denied(2));
         }
         [Step] public readonly partial record struct ReadNumber([Requires<Readable>] int? Number)
         {

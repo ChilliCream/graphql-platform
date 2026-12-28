@@ -6,7 +6,7 @@ description: "FOAM401 means that Foam cannot verify a required condition on ever
 
 The build error FOAM401 means that Foam cannot verify a required [condition](../conditions/index.md) on every path to a step call.
 
-In the examples on this page, `Rename` saves a project under a new name and requires the condition `Writable` for that project. A successful `CanWrite` check establishes `Writable` for the project it checks.
+In these examples, `Rename` requires `Writable` on the project it saves. `CanWrite` guarantees that condition on success (`Ensures`). Foam verifies that `CanWrite` tests the answer from `IsWritable` and trusts a `true` answer (`Proves`).
 
 The error message begins like this:
 
@@ -116,7 +116,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-A copy could also have a different value for the project's `Writable` property, which `CanWrite` reads. Foam does not look at which property was changed, so the successful check on the original does not count for the copy.
+A copy could also have a different value for the project's `Writable` property, which `IsWritable` reads. Foam does not look at which property was changed, so the successful check on the original does not count for the copy.
 
 ## Check a changed copy
 
@@ -146,7 +146,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-`CanWrite` reads the `Writable` flag copied from the original project. It does not look in the store, so the check tells you nothing about whether a stored project with the ID `7` may be changed. If you want to rename that project, load it with `GetProjectById` and check it instead.
+`IsWritable` reads the flag copied from the original project. It does not look in the store, so the check tells you nothing about whether a stored project with the ID `7` may be changed. If you want to rename that project, load it with `GetProjectById` and check it instead.
 
 ## Compute the value once
 
@@ -467,4 +467,4 @@ The [Conditions](../conditions/index.md) page explains where a check counts in b
 
 # What not to do
 
-Do not try to switch this error off. If the condition holds for a reason that no check can test, put that reason in a leaf with `[Proves<Writable>]`, where a reviewer sees it.
+Do not remove `[Requires<Writable>]` to silence the error. If another rule allows the write, test that rule in the [method that proves the condition](../conditions/index.md#check-with-a-method).

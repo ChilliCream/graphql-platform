@@ -27,9 +27,11 @@ public sealed partial class RecoveringWrapperTests
         {
             private Result<Entry> Execute() => Id < 9 ? Ok(new Entry(Id)) : Error(new NotFound(Id));
         }
-        [Step] public readonly partial record struct CanWrite([Proves<Writable>] Entry Entry)
+        [Step] public sealed partial record CanWrite([Ensures<Writable>] Entry Entry)
         {
-            private Result<Unit> Execute() => Entry.Id == 1 ? Ok() : Error(new Denied(Entry.Id));
+            private static bool IsWritable([Proves<Writable>] Entry entry) => entry.Id == 1;
+
+            private IStep<Unit> Execute() => IsWritable(Entry) ? Ok() : Error(new Denied(Entry.Id));
         }
         [Step] public readonly partial record struct Check(int Id)
         {

@@ -22,10 +22,12 @@ public sealed partial class OverloadTests
             public sealed record ProjectModel(int Id);
             public sealed record ProjectDenied(int Id);
 
-            [Step] public readonly partial record struct CanRead(Session Session, [Proves<Readable>] ProjectModel Project)
+            [Step] public sealed partial record CanRead(Session Session, [Ensures<Readable>] ProjectModel Project)
             {
-                private Result<Unit> Execute()
-                    => Model.Ran.Add("Projects.CanRead", Session).IsAllowed
+                private bool IsReadable([Proves<Readable>] ProjectModel project) => Model.Ran.Add("Projects.CanRead", Session).IsAllowed;
+
+                private IStep<Unit> Execute()
+                    => IsReadable(Project)
                         ? Ok()
                         : Error(new ProjectDenied(Project.Id));
             }

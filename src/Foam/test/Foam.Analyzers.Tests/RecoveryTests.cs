@@ -47,9 +47,11 @@ public partial class RecoveryTests
         }
 
         [Step]
-        public sealed partial record Check([Proves<Found>] int Value)
+        public sealed partial record Check([Ensures<Found>] int Value)
         {
-            private Result<Unit> Execute() => Value > 0 ? Ok() : Error(new Missing(Value));
+            private static bool IsFound([Proves<Found>] int value) => value > 0;
+
+            private IStep<Unit> Execute() => IsFound(Value) ? Ok() : Error(new Missing(Value));
         }
         """;
 

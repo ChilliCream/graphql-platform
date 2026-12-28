@@ -39,7 +39,7 @@ public sealed partial record RenameProject([Requires<Writable>] Project Project,
 }
 ```
 
-Move the requirement to the inner `Rename` step. Run `CheckWrite` on the same `Project` before calling `Rename`. Use the generated response so Mocha can return `AccessDenied` if the check fails.
+Move the requirement to the inner `Rename` step. Run `CheckWrite` on the same project first. Use the generated response so Mocha can return `AccessDenied` if the check fails.
 
 ```csharp
 using Foam;
@@ -53,9 +53,11 @@ public sealed record AccessDenied;
 public sealed class Writable;
 
 [Step]
-public sealed partial record CheckWrite([Proves<Writable>] Project Project)
+public sealed partial record CheckWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.IsWritable ? Ok() : Error(new AccessDenied());
+    private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied());
 }
 
 [Step]

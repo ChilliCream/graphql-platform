@@ -189,13 +189,16 @@ export function callerLines({
 }
 
 export const PROVES = `[Step]
-public readonly partial record struct CanWrite(
-    [Proves<Writable>] Project Project)
+public sealed partial record CanWrite(
+    [Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute()
-        => Project.Writable
+    private IStep<Unit> Execute()
+        => IsWritable(Project)
             ? Ok()
             : Error(new AccessDenied(Project.Id));
+
+    private static bool IsWritable(
+        [Proves<Writable>] Project project) => project.Writable;
 }`;
 
 export const REQUIRES = `[Step]

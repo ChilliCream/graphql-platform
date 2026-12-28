@@ -11,7 +11,7 @@ Most of the examples use the `RenameProject` operation from [Conditions](./condi
 
 # Test a check
 
-Test every check with a value it must allow and a value it must deny. At build time, Foam makes sure that `RenameProject` checks whether the project is writable before passing it to `Rename`. It cannot tell whether `CanWrite` decides correctly. That is what this test is for.
+Test every check with a value it must allow and a value it must deny. Foam verifies the `Ensures` guarantee on `CanWrite`: it can succeed only if `IsWritable` answers `true`. Foam trusts that answer because of `Proves`, so the test checks whether the decision is correct.
 
 The test file needs `using Foam;`, `using Projects;` and `using static Projects.Steps;`. Here, `Projects` is the namespace of the steps, and the static using makes the generated factory methods available by name.
 

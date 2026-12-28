@@ -14,7 +14,7 @@ FOAM410 reports uses of a step with `Requires` outside a composition's `Execute`
 
 # A single step passed to the executor
 
-`Rename` requires `Writable` on its `Project` input. Passing the step straight to the executor makes it runnable without a check.
+`Rename` requires `Writable` on its `Project` input. Passing `Rename` straight to the executor would bypass the [permission check](../conditions/index.md#run-the-check-before-the-write).
 
 ```csharp
 using Foam;
@@ -33,9 +33,11 @@ public interface IProjectStore
 }
 
 [Step]
-public readonly partial record struct CanWrite([Proves<Writable>] Project Project)
+public sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private Result<Unit> Execute() => Project.Writable ? Ok() : Error(new AccessDenied(Project.Id));
+    private static bool IsWritable([Proves<Writable>] Project project) => project.Writable;
+
+    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
 }
 
 [Step]
