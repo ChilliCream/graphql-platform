@@ -1,4 +1,6 @@
 using ChilliCream.Nitro.CommandLine.Commands.Fusion;
+using HotChocolate.Fusion;
+using HotChocolate.Fusion.Packaging;
 
 namespace ChilliCream.Nitro.CommandLine.Tests.Commands.Fusion;
 
@@ -151,7 +153,8 @@ public sealed class FusionDownloadCommandTests(NitroCommandFixture fixture) : Fu
     public async Task Download_Should_WriteTheConfiguration_When_TheStageHoldsAConnectorConfiguration()
     {
         // arrange
-        SetupFusionConfigurationDownloadByNitroRule(await CreateConnectorArchiveAsync());
+        var connectorArchive = await CreateConnectorArchiveAsync();
+        SetupFusionConfigurationDownloadByNitroRule(connectorArchive);
         var outputStream = SetupCreateFile(ArchiveFile);
 
         // act
@@ -170,7 +173,11 @@ public sealed class FusionDownloadCommandTests(NitroCommandFixture fixture) : Fu
             """
             Downloaded Fusion configuration to '/some/working/directory/fusion.far'.
             """);
-        Assert.True(outputStream.ToArray().Length > 0);
+        Assert.Equal(connectorArchive, outputStream.ToArray());
+        using var archive = FusionArchive.Open(new MemoryStream(outputStream.ToArray()));
+        Assert.Equal(
+            [WellKnownVersions.ConnectorGatewayFormatVersion],
+            await archive.GetSupportedGatewayFormatsAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
