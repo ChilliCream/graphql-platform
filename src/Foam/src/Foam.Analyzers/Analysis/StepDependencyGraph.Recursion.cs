@@ -3,6 +3,7 @@ using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -442,8 +443,7 @@ internal sealed partial class StepDependencyGraph
         }
 
         static bool IsError(DiagnosticInfo issue)
-            => Errors.GetDescriptor(issue.DescriptorId).DefaultSeverity
-            == DiagnosticSeverity.Error;
+            => Errors.GetDescriptor(issue.DescriptorId).DefaultSeverity == DiagnosticSeverity.Error;
     }
 
     private static List<int> FinishOrder(List<int>?[] callees, CancellationToken cancellationToken)
@@ -632,9 +632,9 @@ internal sealed partial class StepDependencyGraph
         return FoamDiagnosticBuilder
             .Create(Errors.UnrecognizedPlanConstruct, owner.Body!.Location)
             .Step(DiagnosticChoices.Identity(owner.Contract.Identity))
-            .What($"Foam could not finish analysing the recursive steps {names}.")
-            .Found("This is a limit of Foam, not an error in this code.")
-            .Guide("Report it with these steps.")
+            .What(string.Format(StepDependencyGraph_ReportRoundLimit_What, names))
+            .Found(StepDependencyGraph_ReportRoundLimit_Found)
+            .Guide(StepDependencyGraph_ReportRoundLimit_Guide)
             .Build();
     }
 
@@ -679,19 +679,19 @@ internal sealed partial class StepDependencyGraph
         if (wrapper)
         {
             builder
-                .What($"Wrapper '{step}' calls itself.")
-                .Guide("Move the recursion into a step without a child input.");
+                .What(string.Format(StepDependencyGraph_ReportCycle_What, step))
+                .Guide(StepDependencyGraph_ReportCycle_Guide);
         }
         else
         {
             var steps = new[] { owner.Contract.Identity }.Concat(
                 path.Take(path.Count - 1).Select(edge => plans[edge.Target].Owner.Contract.Identity));
             var names = DiagnosticChoices.DisplayNames(steps).Take(5).ToArray();
-            var display = string.Join(" → ", names.Append(names[0])) + DiagnosticChoices.Suffix(path.Count);
+            var display = DiagnosticChoices.ListWithRemaining(string.Join(" → ", names.Append(names[0])), path.Count);
             builder
-                .What($"'{step}' never returns.")
-                .Found($"Every path calls '{display}' again.")
-                .Guide("Add a path that returns without the recursive call.");
+                .What(string.Format(StepDependencyGraph_ReportCycle_WhatNoExitPath, step))
+                .Found(string.Format(StepDependencyGraph_ReportCycle_Found, display))
+                .Guide(StepDependencyGraph_ReportCycle_GuideExitPath);
         }
         return builder.Build() with { AdditionalLocations = new(path.Select(static edge => edge.Site)) };
     }

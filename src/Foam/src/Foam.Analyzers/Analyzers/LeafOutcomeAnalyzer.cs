@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -53,16 +54,26 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
             }
             var step = method.ContainingType.ToDisplayString();
             var expression = outcome.Expression;
-            var path =
-                expression.FirstAncestorOrSelf<SwitchExpressionArmSyntax>() is { } arm ? $"{arm.Pattern} arm"
+            var found =
+                expression.FirstAncestorOrSelf<SwitchExpressionArmSyntax>() is { } arm
+                    ? string.Format(LeafOutcomeAnalyzer_AnalyzeMethod_FoundArm, expression, arm.Pattern)
                 : expression.Parent is ConditionalExpressionSyntax choice
-                    ? $"{choice.Condition} is {(choice.WhenTrue == expression ? "true" : "false")}"
-                : expression.FirstAncestorOrSelf<ReturnStatementSyntax>() is not null ? "return" : "expression body";
+                    ? string.Format(
+                        choice.WhenTrue == expression
+                            ? LeafOutcomeAnalyzer_AnalyzeMethod_FoundTrue
+                            : LeafOutcomeAnalyzer_AnalyzeMethod_FoundFalse,
+                        expression,
+                        choice.Condition)
+                : string.Format(
+                    expression.FirstAncestorOrSelf<ReturnStatementSyntax>() is not null
+                        ? LeafOutcomeAnalyzer_AnalyzeMethod_FoundReturn
+                        : LeafOutcomeAnalyzer_AnalyzeMethod_FoundExpressionBody,
+                    expression);
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.UnclearLeafOutcome, expression.GetLocation())
                 .Step(method.ContainingType.TypeName())
-                .What($"'{step}.Execute' returns an unclear outcome.")
-                .Found($"Found '{expression}' on the '{path}' path.");
+                .What(string.Format(LeafOutcomeAnalyzer_AnalyzeMethod_What, step))
+                .Found(found);
             var type = context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type;
             var result = method.ReturnType as INamedTypeSymbol;
             if (result?.IsTask() == true)
@@ -76,14 +87,13 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
                 var fix = value.IsDefinition(symbols.Unit)
                     ? "global::Foam.Flow.Ok()"
                     : $"global::Foam.Flow.Ok({expression})";
-                diagnostic.FixWithMessage(fix, $"Return the explicit Foam outcome: '{fix}'.");
+                diagnostic.FixWithMessage(fix, string.Format(LeafOutcomeAnalyzer_AnalyzeMethod_Fix, fix));
             }
             else
             {
-                diagnostic.Guide(
-                    "Return an explicit Foam outcome: use 'Ok(value)' for success or 'Error(error)' for failure, with the actual payload.");
+                diagnostic.Guide(LeafOutcomeAnalyzer_AnalyzeMethod_Guide);
             }
-            context.ReportDiagnostic(diagnostic.Avoid("Do not return a default result.").BuildDiagnostic());
+            context.ReportDiagnostic(diagnostic.Avoid(LeafOutcomeAnalyzer_AnalyzeMethod_Avoid).BuildDiagnostic());
         }
     }
 }

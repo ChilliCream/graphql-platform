@@ -7,15 +7,18 @@ internal static class ThrowHelper
         const string code = "FOAM931";
         var what =
             missing.Length == 1
-                ? "An endpoint has no response for an error of its step."
-                : "Endpoints have no response for errors of their steps.";
+                ? FoamAspNetCoreResources.ThrowHelper_UnmappedErrors_WhatSingle
+                : FoamAspNetCoreResources.ThrowHelper_UnmappedErrors_WhatMultiple;
         var found = string.Join(
             ' ',
             missing.Select(static endpoint =>
-                $"'{endpoint.Endpoint}' has no MapError for {FormatErrors(endpoint.Errors)}."
+                string.Format(
+                    FoamAspNetCoreResources.ThrowHelper_UnmappedErrors_Found,
+                    endpoint.DisplayName,
+                    FormatErrors(endpoint.Errors))
             ));
         var error = DiagnosticTypeName.Format(missing[0].Errors[0], static _ => false);
-        var fix = $"Call 'MapError(({error} error) => ...)' on the app, the route group or the route.";
+        var fix = string.Format(FoamAspNetCoreResources.ThrowHelper_UnmappedErrors_Fix, error);
         var exception = new InvalidOperationException(
             FoamMessage.Format($"[{code}] {what}", found, fix, null, DiagnosticDocs.MessageTail(code)))
         {
@@ -29,6 +32,11 @@ internal static class ThrowHelper
     private static string FormatErrors(Type[] errors)
     {
         var names = errors.Select(static error => $"'{DiagnosticTypeName.Format(error)}'").ToArray();
-        return names.Length == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+        return names.Length == 1
+            ? names[0]
+            : string.Format(
+                FoamAspNetCoreResources.ThrowHelper_FormatErrors_ListWithLast,
+                string.Join(", ", names[..^1]),
+                names[^1]);
     }
 }

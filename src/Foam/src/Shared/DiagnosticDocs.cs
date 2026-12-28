@@ -13,8 +13,8 @@ internal static class DiagnosticDocs
 
     public static string MessageTail(string id)
         => HelpLink(id) is { } link
-            ? $"See {link} or {PagePath(id)} in the Foam package."
-            : $"See {PagePath(id)} in the Foam package.";
+            ? string.Format(DiagnosticResources.DiagnosticDocs_MessageTail_WebAndPackage, link, PagePath(id))
+            : string.Format(DiagnosticResources.DiagnosticDocs_MessageTail_Package, PagePath(id));
 
     private static string? Link(string baseUrl, string id)
         => baseUrl.Length == 0 ? null : baseUrl + id.ToLowerInvariant();

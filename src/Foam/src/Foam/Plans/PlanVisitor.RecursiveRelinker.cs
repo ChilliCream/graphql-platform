@@ -71,8 +71,7 @@ public abstract partial class PlanVisitor
                 {
                     if (entry.Active)
                     {
-                        throw new System.Diagnostics.UnreachableException(
-                            "Foam encountered an uncut cycle while rewriting the plan.");
+                        throw ThrowHelper.UncutPlanCycle();
                     }
 
                     entry.Active = true;

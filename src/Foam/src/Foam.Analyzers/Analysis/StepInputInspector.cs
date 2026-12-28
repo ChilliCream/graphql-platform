@@ -4,6 +4,7 @@ using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -60,11 +61,10 @@ internal static class StepInputInspector
                         .Create(Errors.NonPositionalStorage, site)
                         .Step(type.TypeName())
                         .Input(symbol.Name)
-                        .What($"'{type.Name}' does not use its positional inputs directly.")
-                        .Found($"'{symbol.Name}' bypasses the input list '{record.ParameterList}'.")
-                        .Guide(
-                            $"Use only the record's own positional inputs: '{RecordDeclaration(record)}'. Move custom construction logic into Execute.")
-                        .Avoid("Do not redeclare a positional property.")
+                        .What(string.Format(StepInputInspector_Inspect_What, type.Name))
+                        .Found(string.Format(StepInputInspector_Inspect_Found, symbol.Name, record.ParameterList))
+                        .Guide(string.Format(StepInputInspector_Inspect_Guide, RecordDeclaration(record)))
+                        .Avoid(StepInputInspector_Inspect_Avoid)
                         .Build());
                 return null;
             }
@@ -77,9 +77,9 @@ internal static class StepInputInspector
                         .Create(Errors.NonValueInput, parameter.GetLocation())
                         .Step(type.TypeName())
                         .Input(symbol.Name)
-                        .What($"Input '{symbol.Name}' of '{type.Name}' must be passed by value.")
-                        .Found($"Found '{parameter}'.")
-                        .FixWithMessage(replacement, $"Declare it as '{replacement}'.")
+                        .What(string.Format(StepInputInspector_Inspect_WhatNonValueInput, symbol.Name, type.Name))
+                        .Found(string.Format(StepInputInspector_Inspect_FoundNonValueInput, parameter))
+                        .FixWithMessage(replacement, string.Format(StepInputInspector_Inspect_Fix, replacement))
                         .Build());
             }
             var factoryName = CSharpIdentifier.GetParameterName(symbol.Name);
@@ -91,10 +91,14 @@ internal static class StepInputInspector
                         .Create(Errors.FactoryNameCollision, parameter.GetLocation())
                         .Step(type.TypeName())
                         .Input(symbol.Name)
-                        .What($"Inputs '{symbol.Name}' and '{otherInput}' of '{type.Name}' collide.")
-                        .Found($"Both generate '{factoryName}'.")
-                        .Guide(
-                            $"Rename '{symbol.Name}' to a name that generates a distinct factory parameter and update its uses.")
+                        .What(
+                            string.Format(
+                                StepInputInspector_Inspect_WhatFactoryNameCollision,
+                                symbol.Name,
+                                otherInput,
+                                type.Name))
+                        .Found(string.Format(StepInputInspector_Inspect_FoundFactoryNameCollision, factoryName))
+                        .Guide(string.Format(StepInputInspector_Inspect_GuideFactoryNameCollision, symbol.Name))
                         .Build());
             }
             else
@@ -180,7 +184,8 @@ internal static class StepInputInspector
             Ensures = Append(ensures ?? ReadConditions(symbol, symbols.EnsuringAttributes, compilation), ensured),
             OpenRequires = openRequires,
             OpenEnsures = openEnsures,
-            AnswerProofs = answerProofs
+            AnswerProofs =
+                answerProofs
                 ?? AnswerProofInspector.Read(
                     symbol,
                     symbols,

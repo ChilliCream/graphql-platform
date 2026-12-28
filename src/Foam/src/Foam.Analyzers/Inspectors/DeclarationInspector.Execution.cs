@@ -3,6 +3,7 @@ using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Inspectors;
 
@@ -24,13 +25,15 @@ internal sealed partial class DeclarationInspector
             || body.Body is null && body.ExpressionBody is null
             || method.Parameters.Any(static p => p.RefKind != RefKind.None))
         {
-            var members = methods.IsEmpty
-                ? "no Execute member"
-                : string.Join(
-                    ", ",
-                    methods.Select(static member =>
-                        member is IMethodSymbol candidate ? Signature(candidate) : member.Kind + " " + member.Name
-                    ));
+            var found = methods.IsEmpty
+                ? DeclarationInspector_ReadExecutionMethod_FoundMissing
+                : string.Format(
+                    DeclarationInspector_ReadExecutionMethod_Found,
+                    string.Join(
+                        ", ",
+                        methods.Select(static member =>
+                            member is IMethodSymbol candidate ? Signature(candidate) : member.Kind + " " + member.Name
+                        )));
             var signature = methods.OfType<IMethodSymbol>().FirstOrDefault() is { } candidate
                 ? $"{candidate.ReturnType} Execute({string.Join(", ", candidate.Parameters.Select(static parameter => $"{parameter.Type} {CSharpIdentifier.Escape(parameter.Name)}"))})"
                 : "Result<Unit> Execute()";
@@ -38,9 +41,9 @@ internal sealed partial class DeclarationInspector
                 FoamDiagnosticBuilder
                     .Create(Errors.InvalidExecuteMember, site)
                     .Step(type.TypeName())
-                    .What($"'{type.Name}' needs one instance method named 'Execute'.")
-                    .Found($"Found '{members}'.")
-                    .Guide($"Use one non-generic method with a body and by-value parameters: '{signature}'.")
+                    .What(string.Format(DeclarationInspector_ReadExecutionMethod_What, type.Name))
+                    .Found(found)
+                    .Guide(string.Format(DeclarationInspector_ReadExecutionMethod_Guide, signature))
                     .Build());
             return null;
         }
@@ -74,8 +77,8 @@ internal sealed partial class DeclarationInspector
         {
             context.Diagnostics.Add(
                 InvalidExecuteResult(context, method, body)
-                    .Guide("Replace 'dynamic' with 'object' (or 'object?' for a nullable value) or a concrete type.")
-                    .Avoid("Do not use 'dynamic' in a leaf's success type.")
+                    .Guide(DeclarationInspector_ReadExecutionMethod_GuideDynamicReturn)
+                    .Avoid(DeclarationInspector_ReadExecutionMethod_Avoid)
                     .Build());
             return null;
         }
@@ -160,29 +163,28 @@ internal sealed partial class DeclarationInspector
         {
             diagnostic
                 .Fix(FoamMessage.SingleLine($"async ValueTask Execute{parameterList}"))
-                .Avoid("Return an awaitable so Foam can wait for the step.");
+                .Avoid(DeclarationInspector_ReportInvalidReturn_Avoid);
         }
         else if (result.IsDefinition(context.Symbols.Step))
         {
             diagnostic
                 .Fix($"{result} Execute()")
-                .Avoid("Do not add execution parameters to an 'IStep<T>' composition.");
+                .Avoid(DeclarationInspector_ReportInvalidReturn_AvoidExecutionParameters);
         }
         else if (IsConcreteStepReturn(result, context.Symbols))
         {
-            diagnostic.Guide(
-                "Return the plan from a parameterless 'IStep<T> Execute()' method, using the step's success type for 'T'.");
+            diagnostic.Guide(DeclarationInspector_ReportInvalidReturn_Guide);
         }
         else if (kind != ExecutionMethodKind.Sync
             && ExecutionMethod.TaskKind(result) != ExecutionMethodKind.Sync)
         {
             diagnostic
                 .Fix(FoamMessage.SingleLine($"{(method.IsAsync ? "async " : "")}{result} Execute{parameterList}"))
-                .Avoid("Return one task and await any inner task in Execute.");
+                .Avoid(DeclarationInspector_ReportInvalidReturn_AvoidNestedTask);
         }
         else
         {
-            diagnostic.Guide("Return a value that can be stored in 'Result<T>', or return nothing.");
+            diagnostic.Guide(DeclarationInspector_ReportInvalidReturn_GuideUnsupportedReturn);
         }
         context.Diagnostics.Add(diagnostic.Build());
     }
@@ -194,8 +196,8 @@ internal sealed partial class DeclarationInspector
         => FoamDiagnosticBuilder
             .Create(Errors.InvalidExecuteResult, body.ReturnType.GetLocation())
             .Step(context.Type.TypeName())
-            .What($"'{context.Type.Name}.Execute' has an unsupported signature.")
-            .Found($"Found '{Signature(method)}'.");
+            .What(string.Format(DeclarationInspector_InvalidExecuteResult_What, context.Type.Name))
+            .Found(string.Format(DeclarationInspector_InvalidExecuteResult_Found, Signature(method)));
 
     internal static string Signature(IMethodSymbol method)
         => $"{(method.IsStatic ? "static " : "")}{method.ReturnType} {method.Name}"
@@ -262,9 +264,11 @@ internal sealed partial class DeclarationInspector
             context.Diagnostics.Add(
                 InvalidGenericLeaf(
                     context,
-                    execution,
-                    $"It has {arity} type parameters.",
-                    "Use at most two type parameters."));
+                    string.Format(
+                        DeclarationInspector_InvalidGenericLeaf_FoundArity,
+                        Signature(execution.Symbol),
+                        arity),
+                    DeclarationInspector_ValidateGenericLeaf_GuideArity));
             return false;
         }
         if (message is not null)
@@ -272,15 +276,15 @@ internal sealed partial class DeclarationInspector
             context.Diagnostics.Add(
                 InvalidGenericLeaf(
                     context,
-                    execution,
-                    "It is also a message.",
-                    "Move the message interface to a step without type parameters that calls this one."));
+                    string.Format(DeclarationInspector_InvalidGenericLeaf_FoundMessage, Signature(execution.Symbol)),
+                    DeclarationInspector_ValidateGenericLeaf_GuideMessage));
             return false;
         }
-        if (execution.Return == ExecutionReturn.Result && SymbolExtensions.HasOpenType(execution.ValueType))
+        if (execution.Return == ExecutionReturn.Result
+            && SymbolExtensions.HasOpenType(execution.ValueType))
         {
             var value = execution.ValueType.ToDisplayString(SymbolExtensions.s_nestedTypeFormat);
-            context.Diagnostics.Add(OpenGenericLeafResult(context, execution, $"value type '{value}'"));
+            context.Diagnostics.Add(OpenGenericLeafResult(context, execution, value, isError: false));
             return false;
         }
         return true;
@@ -289,24 +293,24 @@ internal sealed partial class DeclarationInspector
     private static DiagnosticInfo OpenGenericLeafResult(
         InspectionContext context,
         ExecutionMethod execution,
-        string part)
+        string type,
+        bool isError)
         => InvalidGenericLeaf(
             context,
-            execution,
-            $"Its {part} depends on a type parameter.",
-            "In a generic leaf that can fail, use a value type and error types without type parameters, "
-                + "such as 'Result<Unit>'. A generic leaf that cannot fail can return any value.");
+            string.Format(
+                isError
+                    ? DeclarationInspector_OpenGenericLeafResult_FoundError
+                    : DeclarationInspector_OpenGenericLeafResult_FoundValue,
+                Signature(execution.Symbol),
+                type),
+            DeclarationInspector_OpenGenericLeafResult_Guide);
 
-    private static DiagnosticInfo InvalidGenericLeaf(
-        InspectionContext context,
-        ExecutionMethod execution,
-        string found,
-        string guide)
+    private static DiagnosticInfo InvalidGenericLeaf(InspectionContext context, string found, string guide)
         => FoamDiagnosticBuilder
             .Create(Errors.InvalidWrapperSignature, context.Site.ToLocation())
             .Step(context.Type.GetStepIdentity().DisplayName)
-            .What($"The generic leaf '{context.Type.Name}' has an unsupported signature.")
-            .Found($"Found '{Signature(execution.Symbol)}'. {found}")
+            .What(string.Format(DeclarationInspector_InvalidGenericLeaf_What, context.Type.Name))
+            .Found(found)
             .Guide(guide)
             .Build();
 
@@ -345,21 +349,17 @@ internal sealed partial class DeclarationInspector
         }
         var declaration =
             $"{kindName} {step}{generics}({string.Join(", ", parameters)}) {{ private IStep<{value}> Execute() => {childInput}; }}";
-        var fix = $"Declare one 'IStep<T>' child and parameterless 'IStep<T> Execute()': '{declaration}'.";
-        if (message is not null)
+        var guide = (message is not null, type.Arity > 0) switch
         {
-            fix += " Move the message interface to a separate step that calls the wrapper.";
-        }
-        if (type.Arity > 0)
-        {
-            fix +=
-                " Use at most two type parameters without constraints. Use the first as the child and result type."
-                + " It can have the constraint 'class', and then the result type can be 'T?'.";
-        }
+            (true, true) => DeclarationInspector_InvalidWrapperSignature_GuideGenericMessage,
+            (true, false) => DeclarationInspector_InvalidWrapperSignature_GuideMessage,
+            (false, true) => DeclarationInspector_InvalidWrapperSignature_GuideGeneric,
+            _ => DeclarationInspector_InvalidWrapperSignature_Guide
+        };
         var signature = Signature(execution.Symbol);
         var childInputs =
             childCount == 0
-                ? "none"
+                ? DeclarationInspector_InvalidWrapperSignature_NoChildren
                 : string.Join(
                     ", ",
                     children.Select(static input => $"{input.Type.Replace("global::", "")} {input.Name}"));
@@ -369,16 +369,19 @@ internal sealed partial class DeclarationInspector
             )
             .Select(static parameter => parameter.Name)
             .ToArray();
-        var found = $"Found '{signature}' with child inputs '{childInputs}'.";
-        if (constrained.Length != 0)
-        {
-            found += $" The wrapper constrains '{string.Join(", ", constrained)}'.";
-        }
+        var found =
+            constrained.Length == 0
+                ? string.Format(DeclarationInspector_InvalidWrapperSignature_Found, signature, childInputs)
+                : string.Format(
+                    DeclarationInspector_InvalidWrapperSignature_FoundConstraints,
+                    signature,
+                    childInputs,
+                    string.Join(", ", constrained));
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.InvalidWrapperSignature, context.Site.ToLocation())
-            .What($"'{type.Name}' has an invalid wrapper signature.")
+            .What(string.Format(DeclarationInspector_InvalidWrapperSignature_What, type.Name))
             .Found(found)
-            .Guide(fix)
+            .Guide(string.Format(guide, declaration))
             .Step(type.GetStepIdentity().DisplayName);
         if (childCount == 1)
         {

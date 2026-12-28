@@ -31,7 +31,7 @@ public sealed class PlanParityReport
     {
         if (!Differences.IsEmpty)
         {
-            throw new InvalidOperationException(string.Join(Environment.NewLine, Differences));
+            throw ThrowHelper.PlanParityDifferences(Differences);
         }
     }
 }

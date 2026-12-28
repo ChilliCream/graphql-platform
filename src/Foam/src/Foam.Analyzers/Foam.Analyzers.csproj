@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\DiagnosticDocs.cs" Link="DiagnosticDocs.cs" />
+    <EmbeddedResource Include="..\Shared\DiagnosticResources.resx" Link="DiagnosticResources.resx" StronglyTypedNamespace="Foam" />
     <Compile Include="..\Shared\FoamMessage.cs" Link="FoamMessage.cs" />
     <InternalsVisibleTo Include="Foam.Analyzers.Binding.Tests" />
     <InternalsVisibleTo Include="Foam.Analyzers.Tests" />

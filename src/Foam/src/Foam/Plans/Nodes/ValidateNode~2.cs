@@ -14,7 +14,7 @@ public sealed class ValidateNode<TRoot, TValues> : PlanNode<TRoot, TValues>
         ThrowHelper.ValidateItems(branches, nameof(branches), this);
         if (branches.IsEmpty)
         {
-            throw new ArgumentException("Supply at least one branch.", nameof(branches));
+            throw ThrowHelper.MissingValidationBranch(nameof(branches));
         }
 
         Branches = branches;
@@ -47,9 +47,7 @@ public sealed class ValidateNode<TRoot, TValues> : PlanNode<TRoot, TValues>
 
             if (branches.Length != Branches.Length)
             {
-                throw new ArgumentException(
-                    $"Supply {Branches.Length} branches, one for each value of the node.",
-                    nameof(branches));
+                throw ThrowHelper.WrongValidationBranchCount(Branches.Length, nameof(branches));
             }
         }
 

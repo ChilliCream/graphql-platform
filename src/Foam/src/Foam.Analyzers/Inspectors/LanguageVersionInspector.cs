@@ -2,6 +2,7 @@ using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Inspectors;
 
@@ -49,9 +50,12 @@ internal static class LanguageVersionInspector
             : new(
                 FoamDiagnosticBuilder
                     .Create(Errors.UnsupportedLanguageVersion, first)
-                    .What($"This project uses C# {compilation.LanguageVersion.ToDisplayString()}.")
-                    .Found("The code that Foam generates for its steps needs C# 15.")
-                    .Guide("Remove 'LangVersion' from the project, or set it to 15 or later.")
+                    .What(
+                        string.Format(
+                            LanguageVersionInspector_Inspect_What,
+                            compilation.LanguageVersion.ToDisplayString()))
+                    .Found(LanguageVersionInspector_Inspect_Found)
+                    .Guide(LanguageVersionInspector_Inspect_Guide)
                     .Build(),
                 new(namespaces));
     }

@@ -5,6 +5,7 @@ using Foam.Analyzers.Inspectors;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -27,8 +28,9 @@ internal static class ResolverTypeCheck
             return;
         }
 
-        if (step.GetAttributes().FirstOrDefault(item => item.AttributeClass.IsDefinition(symbols.StepContractAttribute))
-            is { } contract)
+        if (step.GetAttributes()
+                .FirstOrDefault(item => item.AttributeClass.IsDefinition(symbols.StepContractAttribute)) is
+            { } contract)
         {
             foreach (var error in ImportedStepContracts.ReadDeclaredErrors(contract))
             {
@@ -52,16 +54,18 @@ internal static class ResolverTypeCheck
         }
 
         var builder = CreateBuilder(step, location)
-            .What(
-                $"Foam cannot run the step '{step.Name}' of '{Name(method)}', "
-                    + "so the GraphQL field fails at run time.");
+            .What(string.Format(ResolverTypeCheck_AnalyzeValue_What, step.Name, Name(method)));
         if (!ImportedStepContracts.For(context.Compilation).CanNameType(value))
         {
             ExplainName(builder, "value", value, context.Compilation);
         }
         else if (value.FindUseError() is { } part)
         {
-            ExplainMark(builder, Describe("value", value, part), "obsolete", "Return a value of another type.");
+            ExplainMark(
+                builder,
+                Describe("value", value, part),
+                ReportedUse.Obsolete,
+                ResolverTypeCheck_AnalyzeValue_GuideOtherValue);
         }
         context.ReportDiagnostic(builder.BuildDiagnostic());
     }
@@ -73,10 +77,10 @@ internal static class ResolverTypeCheck
         ITypeSymbol error,
         Location location)
     {
-        const string guide = "Use another error, or suppress this warning if the text is enough.";
         var compilation = context.Compilation;
         var builder = CreateBuilder(step, location);
-        var answer = $"only gets its code and the text '{HotChocolateFileBuilder.FixedFailureMessage}'";
+        var usesDefaultMessage = false;
+        var text = HotChocolateFileBuilder.FixedFailureMessage;
         if (!ImportedStepContracts.For(compilation).CanNameErrorType(error))
         {
             ExplainName(builder, "error", error, compilation);
@@ -84,13 +88,17 @@ internal static class ResolverTypeCheck
         else if (error.FindReportedPart(compilation) is { } part)
         {
             var mark = ReportedUse.FindTypeMark(part, compilation)!;
-            ExplainMark(builder, Describe("error", error, part), mark, guide);
+            ExplainMark(builder, Describe("error", error, part), mark, ResolverTypeCheck_AnalyzeError_GuideReportedUse);
         }
         else if (ErrorTypeInfo.FindMessage(error, compilation)?.FindReportedUse(compilation) is { } mark)
         {
-            var text = HotChocolateFileBuilder.GetDefaultMessage(ErrorTypeInfo.From(error, compilation));
-            answer = $"gets the text '{text}' and not its message.";
-            ExplainMark(builder, $"The property '{Name(error)}.Message'", mark, guide);
+            text = HotChocolateFileBuilder.GetDefaultMessage(ErrorTypeInfo.From(error, compilation));
+            usesDefaultMessage = true;
+            ExplainMark(
+                builder,
+                string.Format(ResolverTypeCheck_Describe_MessageProperty, Name(error)),
+                mark,
+                ResolverTypeCheck_AnalyzeError_GuideReportedUse);
         }
         else
         {
@@ -98,7 +106,14 @@ internal static class ResolverTypeCheck
         }
 
         builder.What(
-            $"When the step '{step.Name}' of '{Name(method)}' fails with '{Name(error)}', the client {answer}");
+            string.Format(
+                usesDefaultMessage
+                    ? ResolverTypeCheck_AnalyzeError_WhatMessageUnavailable
+                    : ResolverTypeCheck_AnalyzeError_WhatFallback,
+                step.Name,
+                Name(method),
+                Name(error),
+                text));
         context.ReportDiagnostic(builder.BuildDiagnostic());
     }
 
@@ -115,32 +130,40 @@ internal static class ResolverTypeCheck
             if (compilation.SourceModule.ReferencedAssemblySymbols.Any(item => item.Name == assembly))
             {
                 builder
-                    .Found($"{subject} is not in the referenced version of the assembly '{assembly}'.")
-                    .Guide("Reference the version that the step uses.");
+                    .Found(string.Format(ResolverTypeCheck_ExplainName_Found, subject, assembly))
+                    .Guide(ResolverTypeCheck_ExplainName_Guide);
             }
             else
             {
                 builder
-                    .Found($"{subject} is in the assembly '{assembly}', which this project does not reference.")
-                    .Guide("Reference that assembly.");
+                    .Found(string.Format(ResolverTypeCheck_ExplainName_FoundMissingReference, subject, assembly))
+                    .Guide(ResolverTypeCheck_ExplainName_GuideMissingReference);
             }
         }
         else if (type.FindPart(item => !IsAccessible(item, compilation)) is { } hidden)
         {
             builder
-                .Found($"{Describe(role, type, hidden)} is not accessible from this project.")
-                .Guide("Make it accessible, for example public.");
+                .Found(string.Format(ResolverTypeCheck_ExplainName_FoundInaccessibleType, Describe(role, type, hidden)))
+                .Guide(ResolverTypeCheck_ExplainName_GuideInaccessibleType);
         }
         else
         {
             builder
-                .Found($"{Describe(role, type, type)} has the same full name as another type or namespace.")
-                .Guide("Rename one of them.");
+                .Found(string.Format(ResolverTypeCheck_ExplainName_FoundTypeNameCollision, Describe(role, type, type)))
+                .Guide(ResolverTypeCheck_ExplainName_GuideTypeNameCollision);
         }
     }
 
     private static void ExplainMark(FoamDiagnosticBuilder builder, string subject, string mark, string guide)
-        => builder.Found($"{subject} is marked as {mark}, and each use of it is reported.").Guide(guide);
+    {
+        var found = mark switch
+        {
+            ReportedUse.Obsolete => ResolverTypeCheck_ExplainMark_FoundObsolete,
+            ReportedUse.Experimental => ResolverTypeCheck_ExplainMark_FoundExperimental,
+            _ => ResolverTypeCheck_ExplainMark_FoundPreview
+        };
+        builder.Found(string.Format(found, subject)).Guide(guide);
+    }
 
     // Roslyn does not report a type of a referenced assembly as file-local. Its metadata name is '<File>F0__Name'.
     private static bool IsAccessible(INamedTypeSymbol type, Compilation compilation)
@@ -150,15 +173,13 @@ internal static class ResolverTypeCheck
 
     private static string Describe(string role, ITypeSymbol type, ITypeSymbol part)
         => SymbolEqualityComparer.Default.Equals(type, part)
-            ? $"The {role} type '{Name(type)}'"
-            : $"'{Name(part)}' in the {role} type '{Name(type)}'";
+            ? string.Format(ResolverTypeCheck_Describe_Type, role, Name(type))
+            : string.Format(ResolverTypeCheck_Describe_TypePart, Name(part), role, Name(type));
 
     private static string Name(IMethodSymbol method) => $"{method.ContainingType.Name}.{method.Name}";
 
     private static string Name(ITypeSymbol type)
-        => type
-            .WithNullableAnnotation(NullableAnnotation.None)
-            .ToDisplayString(SymbolExtensions.s_nestedTypeFormat);
+        => type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolExtensions.s_nestedTypeFormat);
 
     private static FoamDiagnosticBuilder CreateBuilder(INamedTypeSymbol step, Location location)
         => FoamDiagnosticBuilder.Create(Errors.ResolverTypeNotUsable, location).Step(step.TypeName());

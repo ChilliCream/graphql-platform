@@ -490,12 +490,14 @@ internal static class Errors
     public static readonly DiagnosticDescriptor DiscardedSuccessfulValue = Warning(
         "FOAM208",
         "Discarded success value",
-        FoamDiagnosticBuilder.MessageFormat(
-            "FOAM208",
-            "'{0}' discards a success value in '{1}'.",
-            "'{2}' returns '{3}'.{4}",
-            fix: null,
-            avoid: null),
+        new DiagnosticMessageFormat(static () =>
+            FoamDiagnosticBuilder.MessageFormat(
+                "FOAM208",
+                AnalyzerResources.Errors_DiscardedSuccessfulValue_What,
+                AnalyzerResources.Errors_DiscardedSuccessfulValue_Found,
+                fix: null,
+                avoid: null)
+        ),
         "An effect-only composition discards a non-Unit success value.");
 
     /// <summary>
@@ -504,12 +506,14 @@ internal static class Errors
     public static readonly DiagnosticDescriptor NonPrivateExecute = Error(
         "FOAM209",
         "Execute is not private",
-        FoamDiagnosticBuilder.MessageFormat(
-            "FOAM209",
-            "'{0}.Execute' is not private.",
-            "It is declared '{1}'.",
-            "Declare it 'private'.",
-            avoid: null),
+        new DiagnosticMessageFormat(static () =>
+            FoamDiagnosticBuilder.MessageFormat(
+                "FOAM209",
+                AnalyzerResources.Errors_NonPrivateExecute_What,
+                AnalyzerResources.Errors_NonPrivateExecute_Found,
+                AnalyzerResources.Errors_NonPrivateExecute_Fix,
+                avoid: null)
+        ),
         "A step's Execute method can be called directly, which skips its plan, its services and the cancellation check.");
 
     /// <summary>
@@ -518,12 +522,14 @@ internal static class Errors
     public static readonly DiagnosticDescriptor FallbackHandlesEveryError = Warning(
         "FOAM304",
         "Untyped error fallback",
-        FoamDiagnosticBuilder.MessageFormat(
-            "FOAM304",
-            "Fallback '{0}' in '{1}' handles every declared error.",
-            "'{2}' can produce '{3}'.{4}",
-            fix: null,
-            avoid: "Do not recover unrelated errors by default."),
+        new DiagnosticMessageFormat(static () =>
+            FoamDiagnosticBuilder.MessageFormat(
+                "FOAM304",
+                AnalyzerResources.Errors_FallbackHandlesEveryError_What,
+                AnalyzerResources.Errors_FallbackHandlesEveryError_Found,
+                fix: null,
+                avoid: AnalyzerResources.Errors_FallbackHandlesEveryError_Avoid)
+        ),
         "A fallback handles every error from its source.");
 
     /// <summary>
@@ -628,12 +634,14 @@ internal static class Errors
     public static readonly DiagnosticDescriptor HandwrittenContractNotUsed = Warning(
         "FOAM224",
         "Step contract not used",
-        FoamDiagnosticBuilder.MessageFormat(
-            "FOAM224",
-            "'{0}' is composed in '{1}' without its step contract.",
-            "Foam reads a '[StepContract]' only from another assembly, so '{0}' can fail with unknown errors here.",
-            "Remove the attribute, or move '{0}' to another project.",
-            avoid: null),
+        new DiagnosticMessageFormat(static () =>
+            FoamDiagnosticBuilder.MessageFormat(
+                "FOAM224",
+                AnalyzerResources.Errors_HandwrittenContractNotUsed_What,
+                AnalyzerResources.Errors_HandwrittenContractNotUsed_Found,
+                AnalyzerResources.Errors_HandwrittenContractNotUsed_Fix,
+                avoid: null)
+        ),
         "A composition creates a handwritten step without reading its same-project contract.");
 
     public static readonly DiagnosticDescriptor ParallelForEachWithoutAsynchronousWork = Warning(
@@ -688,7 +696,7 @@ internal static class Errors
 
     // A project must not switch off an error, because the program could then run without a check. 'NotConfigurable'
     // covers settings and pragmas. The compiler ignores [SuppressMessage] only for diagnostics with the tag 'Compiler'.
-    private static DiagnosticDescriptor Error(string id, string title, string message, string description)
+    private static DiagnosticDescriptor Error(string id, string title, LocalizableString message, string description)
         => Register(
             new(
                 id,
@@ -701,7 +709,7 @@ internal static class Errors
                 helpLinkUri: DiagnosticDocs.HelpLink(id),
                 customTags: [WellKnownDiagnosticTags.NotConfigurable, WellKnownDiagnosticTags.Compiler]));
 
-    private static DiagnosticDescriptor Warning(string id, string title, string message, string description)
+    private static DiagnosticDescriptor Warning(string id, string title, LocalizableString message, string description)
         => Register(
             new(
                 id,

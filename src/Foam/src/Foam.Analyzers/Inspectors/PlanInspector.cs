@@ -8,6 +8,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using static Foam.Analyzers.Analysis.ValueExpressionInspector;
+using static Foam.Analyzers.AnalyzerResources;
 using static Foam.Analyzers.Models.PlanOperationKind;
 
 namespace Foam.Analyzers.Inspectors;
@@ -346,7 +347,8 @@ internal sealed partial class PlanInspector(
             return null;
         }
 
-        var canProve = Model.GetSymbolInfo(call, CancellationToken).Symbol is IMethodSymbol method
+        var canProve =
+            Model.GetSymbolInfo(call, CancellationToken).Symbol is IMethodSymbol method
             && !AnswerProofInspector.IsUncertainCall(Model, call, CancellationToken)
                 ? AnswerProofInspector.HasProof(method, Symbols)
                 : ForEachSourceBinding.ReadsSlot(Model, call, CancellationToken);
@@ -728,10 +730,7 @@ internal sealed partial class PlanInspector(
                 At(site ?? expression),
                 _values.FindReference(expression),
                 Binding: null,
-                _values.Read(
-                    expression,
-                    target,
-                    kind == Ok ? TypeRead.OpenShape : TypeRead.Default)),
+                _values.Read(expression, target, kind == Ok ? TypeRead.OpenShape : TypeRead.Default)),
             expression);
 
     private PlanOperationInfo ReadLet(LetClauseSyntax let)
@@ -1203,8 +1202,7 @@ internal sealed partial class PlanInspector(
             var (imported, ambiguous, _, inaccessibleError, overload) = canBindFactory
                 ? ReadFactory(expression, receiver, name, arity, readChildValue: null)
                 : default;
-            var otherTarget =
-                overload is null && ambiguous.Count == 0 ? ReadOtherTarget(expression, imported) : null;
+            var otherTarget = overload is null && ambiguous.Count == 0 ? ReadOtherTarget(expression, imported) : null;
             // A method group of a wrapper is rewritten around its child like a call.
             var factoryOperands = OperandInspector.ReadCall(expression, _methodStart);
             var input = Declare(expression.GetFirstToken(), "$input", PlanRole.Source, 1);
@@ -1227,10 +1225,7 @@ internal sealed partial class PlanInspector(
                 Overload = otherTarget is null ? overload : OverloadInfo.Other,
                 BindingDiagnostic =
                     otherTarget
-                    ?? (
-                        inaccessibleError is null
-                            ? null
-                            : InaccessibleErrorDiagnostic(expression, inaccessibleError))
+                    ?? (inaccessibleError is null ? null : InaccessibleErrorDiagnostic(expression, inaccessibleError))
             };
             return new ContinuationOperationInfo(kind, site, new([first, factory]), input.Name)
             {
@@ -1428,7 +1423,8 @@ internal sealed partial class PlanInspector(
 
             for (var i = 0; i < arguments.Count; i++)
             {
-                if (wrapper.FindInput(arguments[i], i) is { IsChild: true } && ReadChildValue(i) is not null)
+                if (wrapper.FindInput(arguments[i], i) is { IsChild: true }
+                    && ReadChildValue(i) is not null)
                 {
                     return _extensions!.HasCertainValue(args[i].Expression);
                 }
@@ -1614,10 +1610,9 @@ internal sealed partial class PlanInspector(
 
         var info = Model.GetSymbolInfo(call, CancellationToken);
         // A delegate from a step whose factory is not generated yet has no type, so C# knows only its variable.
-        var candidates =
-            (info.Symbol ?? Model.GetSymbolInfo(name, CancellationToken).Symbol) is { } bound
-                ? [bound]
-                : info.CandidateSymbols;
+        var candidates = (info.Symbol ?? Model.GetSymbolInfo(name, CancellationToken).Symbol) is { } bound
+            ? [bound]
+            : info.CandidateSymbols;
         if (candidates.All(symbol => symbol is INamedTypeSymbol || symbol.HasAttribute(Symbols.StepFactoryAttribute))
             || (imported?.Identity ?? FindSourceSteps(name, factory: null).FirstOrDefault()?.GetStepIdentity())
                 is not { } step
@@ -1642,9 +1637,13 @@ internal sealed partial class PlanInspector(
         return FoamDiagnosticBuilder
             .Create(Errors.UnrecognizedPlanConstruct, call.GetLocation())
             .Step(owner)
-            .What($"'{owner}' cannot compose '{FoamMessage.SingleLine(call.ToString())}'.")
-            .Found($"C# finds '{other.ToDisplayString()}' before the step '{DiagnosticChoices.Identity(step)}'.")
-            .Guide($"Write '{factory}' for the step, or rename the other member.")
+            .What(string.Format(PlanInspector_ReadOtherTarget_What, owner, FoamMessage.SingleLine(call.ToString())))
+            .Found(
+                string.Format(
+                    PlanInspector_ReadOtherTarget_Found,
+                    other.ToDisplayString(),
+                    DiagnosticChoices.Identity(step)))
+            .Guide(string.Format(PlanInspector_ReadOtherTarget_Guide, factory))
             .PlanRejection(ConditionAnalysis.HiddenStepRejection, owner)
             .Build();
     }
@@ -1743,9 +1742,7 @@ internal sealed partial class PlanInspector(
                     && record.IsRecord
                     && record.HasAttribute(Symbols.StepAttribute)
                     && StepConstructorInspector.FindSourceConstructor(record, CancellationToken) is { } constructor
-                    && ReadConstructedFactory(
-                        new(call, record, constructor) { ReadChildValue = readChildValue }
-                    )
+                    && ReadConstructedFactory(new(call, record, constructor) { ReadChildValue = readChildValue })
                         is { } concrete)
                 {
                     (types ??= []).Add(concrete);

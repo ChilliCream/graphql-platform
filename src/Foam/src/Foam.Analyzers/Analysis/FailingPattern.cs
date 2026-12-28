@@ -2,6 +2,7 @@ using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -19,10 +20,9 @@ internal static class FailingPattern
         => FoamDiagnosticBuilder
             .Create(Errors.UnrecognizedPlanConstruct, location)
             .Step(owner)
-            .What($"'{owner}' cannot compose '{expression}'.")
-            .Found("The C# compiler fails when it analyzes a pattern in this expression.")
-            .Guide(
-                "Remove 'object' from behind the type that the pattern tests for, for example write 'Pair and (7, 1)' for 'Pair and object and (7, 1)'.");
+            .What(string.Format(FailingPattern_Reject_What, owner, expression))
+            .Found(FailingPattern_Reject_Found)
+            .Guide(FailingPattern_Reject_Guide);
 
     public static PatternSyntax? Find(
         SemanticModel model,
@@ -73,13 +73,9 @@ internal static class FailingPattern
         => node.DescendantNodes()
             .OfType<PatternSyntax>()
             .Where(static pattern =>
-                pattern.Parent
-                    is IsPatternExpressionSyntax
-                        or SwitchExpressionArmSyntax
-                        or CasePatternSwitchLabelSyntax
-                && pattern
-                    .DescendantNodesAndSelf()
-                    .Count(static part => part.IsKind(SyntaxKind.AndPattern)) > 1)
+                pattern.Parent is IsPatternExpressionSyntax or SwitchExpressionArmSyntax or CasePatternSwitchLabelSyntax
+                && pattern.DescendantNodesAndSelf().Count(static part => part.IsKind(SyntaxKind.AndPattern)) > 1
+            )
             .ToArray();
 
     // The type of the matched value, read where Roslyn does not run the analysis that can throw.

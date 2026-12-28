@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -46,8 +47,8 @@ internal static class HandlerRules
                             FoamDiagnosticBuilder
                                 .Create(Errors.StepFromMapError, value.GetLocation())
                                 .Step(owner)
-                                .What($"'{value}' in '{owner}' returns a step from MapError.")
-                                .Guide("Return the new error, Error(...), or the error itself.")
+                                .What(string.Format(HandlerRules_Analyze_What, value, owner))
+                                .Guide(HandlerRules_Analyze_Guide)
                                 .BuildDiagnostic());
                     }
                     else if (!handler.Map && !IsOrElseResult(type, handler.Value, symbols, model.Compilation))
@@ -60,8 +61,7 @@ internal static class HandlerRules
                         if (NamesError(value, handler.Parameter, model, cancellationToken, out var assigned)
                             && assigned is not null)
                         {
-                            rejection.Found(
-                                $"The handler assigns '{assigned.Name}', so it may not be the received error.");
+                            rejection.Found(string.Format(HandlerRules_Analyze_Found, assigned.Name));
                         }
 
                         context.ReportDiagnostic(rejection.BuildDiagnostic());
@@ -149,8 +149,8 @@ internal static class HandlerRules
         => FoamDiagnosticBuilder
             .Create(Errors.ErrorFromOrElse, site)
             .Step(owner)
-            .What($"'{result}' in '{owner}' is not a valid OrElse result.")
-            .Guide($"Return a step of type '{value}', Error(...), or the error itself.");
+            .What(string.Format(HandlerRules_InvalidOrElse_What, result, owner))
+            .Guide(string.Format(HandlerRules_InvalidOrElse_Guide, value));
 
     public static FoamDiagnosticBuilder IncompleteSwitch(
         Location site,
@@ -163,13 +163,13 @@ internal static class HandlerRules
             .Step(owner)
             .What(
                 error is null
-                    ? $"The switch in '{handler}' has no arm for unknown errors."
-                    : $"The switch in '{handler}' has no arm for '{error}'.")
+                    ? string.Format(HandlerRules_IncompleteSwitch_What, handler)
+                    : string.Format(HandlerRules_IncompleteSwitch_WhatUnhandledError, handler, error))
             .Found(
                 error is null
-                    ? $"'{source}' can fail with errors that Foam does not know."
-                    : $"'{source}' can fail with '{error}'.")
-            .Guide("Add a last arm: '_ => error'.");
+                    ? string.Format(HandlerRules_IncompleteSwitch_Found, source)
+                    : string.Format(HandlerRules_IncompleteSwitch_FoundUnhandledError, source, error))
+            .Guide(HandlerRules_IncompleteSwitch_Guide);
 
     private static bool IsStep(ITypeSymbol? type, IAssemblySymbol framework, KnownTypeSymbols symbols)
         => type is not null

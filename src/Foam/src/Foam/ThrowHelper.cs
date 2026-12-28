@@ -10,23 +10,23 @@ internal static class ThrowHelper
     public static InvalidOperationException Uninitialized()
         => InvalidOperation(
             "FOAM901",
-            "Cannot use an uninitialized outcome.",
-            "The result or failure is in its default state.",
-            "Use 'Ok' or 'Error' to construct an outcome.");
+            FoamResources.ThrowHelper_Uninitialized_What,
+            FoamResources.ThrowHelper_Uninitialized_Found,
+            FoamResources.ThrowHelper_Uninitialized_Fix);
 
     public static InvalidOperationException Failed()
         => InvalidOperation(
             "FOAM902",
-            "Cannot read 'Result<T>.Value'.",
-            "The result is a failure.",
-            "Check 'IsOk' before reading 'Value'. Use 'Error' on the failure path.");
+            FoamResources.ThrowHelper_Failed_What,
+            FoamResources.ThrowHelper_Failed_Found,
+            FoamResources.ThrowHelper_Failed_Fix);
 
     public static InvalidOperationException Succeeded()
         => InvalidOperation(
             "FOAM903",
-            "Cannot read 'Result<T>.Error'.",
-            "The result is a success.",
-            "Check 'IsOk' before reading 'Error'. Use 'Value' on the success path.");
+            FoamResources.ThrowHelper_Succeeded_What,
+            FoamResources.ThrowHelper_Succeeded_Found,
+            FoamResources.ThrowHelper_Succeeded_Fix);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static InvalidOperationException MissingService(Type type, Type? step = null, string? location = null)
@@ -34,9 +34,9 @@ internal static class ThrowHelper
         var name = DiagnosticTypeName.Format(type);
         return InvalidOperation(
             "FOAM904",
-            $"Cannot resolve service '{name}'.",
-            "The current context has no service of that type.",
-            $"Register '{name}' and pass its service provider to 'StepExecutor'.",
+            string.Format(FoamResources.ThrowHelper_MissingService_What, name),
+            FoamResources.ThrowHelper_MissingService_Found,
+            string.Format(FoamResources.ThrowHelper_MissingService_Fix, name),
             site: CreateSite(step, location));
     }
 
@@ -46,52 +46,52 @@ internal static class ThrowHelper
         var name = DiagnosticTypeName.Format(type);
         return InvalidOperation(
             "FOAM905",
-            $"Cannot resolve scoped resource '{name}'.",
-            "No enclosing scope provides that type.",
-            $"Enclose the call in 'Provide' with a resource of type '{name}'.",
-            "Do not provide the resource only to a sibling branch.",
+            string.Format(FoamResources.ThrowHelper_MissingScope_What, name),
+            FoamResources.ThrowHelper_MissingScope_Found,
+            string.Format(FoamResources.ThrowHelper_MissingScope_Fix, name),
+            FoamResources.ThrowHelper_MissingScope_Avoid,
             CreateSite(step, location));
     }
 
     public static InvalidOperationException InvalidCleanup(Failure failure, PlanNode? cleanup, PlanNode? owner)
         => InvalidOperation(
             "FOAM906",
-            "Cleanup must return success.",
-            $"Cleanup returned a declared failure of type '{DiagnosticTypeName.Format(failure.Type)}'.",
-            "Use an infallible cleanup step that returns 'Ok()'.",
-            "Do not put fallible work in cleanup.",
+            FoamResources.ThrowHelper_InvalidCleanup_What,
+            string.Format(FoamResources.ThrowHelper_InvalidCleanup_Found, DiagnosticTypeName.Format(failure.Type)),
+            FoamResources.ThrowHelper_InvalidCleanup_Fix,
+            FoamResources.ThrowHelper_InvalidCleanup_Avoid,
             cleanup is null ? default : SiteOf(cleanup, owner?.Location));
 
     public static ArgumentNullException NullScopeResource(PlanNode? node, Type resource)
         => NullArgument(
             "FOAM907",
-            $"Cannot provide scoped resource '{DiagnosticTypeName.Format(resource)}'.",
-            "The resource is null.",
-            "Supply a non-null resource before entering 'Provide'.",
+            string.Format(FoamResources.ThrowHelper_NullScopeResource_What, DiagnosticTypeName.Format(resource)),
+            FoamResources.ThrowHelper_NullScopeResource_Found,
+            FoamResources.ThrowHelper_NullScopeResource_Fix,
             node is null ? default : SiteOf(node));
 
     public static ArgumentNullException MissingExpression(PlanNode node)
         => NullArgument(
             "FOAM909",
-            "Cannot update the expression of an 'Ok' node.",
-            "The replacement expression is null.",
-            "Pass a non-null expression node to 'Update'.",
+            FoamResources.ThrowHelper_MissingExpression_What,
+            FoamResources.ThrowHelper_MissingExpression_Found,
+            FoamResources.ThrowHelper_MissingExpression_Fix,
             SiteOf(node));
 
     public static InvalidOperationException MissingPlan(PlanNode node)
         => InvalidOperation(
             "FOAM910",
-            "Cannot resolve the composition call.",
-            "The callee's plan factory returned null.",
-            "Return the callee's shared plan root from the plan factory.",
+            FoamResources.ThrowHelper_MissingPlan_What,
+            FoamResources.ThrowHelper_MissingPlan_Found,
+            FoamResources.ThrowHelper_MissingPlan_Fix,
             site: SiteOf(node));
 
     public static ArgumentException NonDisposableResource(string parameter)
         => InvalidArgument(
             "FOAM912",
-            "Cannot release the resource automatically.",
-            $"The resource from '{parameter}' implements neither 'IDisposable' nor 'IAsyncDisposable'.",
-            "Supply an explicit release step to 'Using'.");
+            FoamResources.ThrowHelper_NonDisposableResource_What,
+            string.Format(FoamResources.ThrowHelper_NonDisposableResource_Found, parameter),
+            FoamResources.ThrowHelper_NonDisposableResource_Fix);
 
     public static void ValidateItems<TItem>(ImmutableArray<TItem> items, string parameter, PlanNode node)
         where TItem : class
@@ -100,9 +100,9 @@ internal static class ThrowHelper
         {
             throw InvalidArgument(
                 "FOAM913",
-                $"Cannot use collection '{parameter}'.",
-                "The collection is uninitialized or contains a null entry.",
-                "Supply an initialized collection with no null entries.",
+                string.Format(FoamResources.ThrowHelper_ValidateItems_What, parameter),
+                FoamResources.ThrowHelper_ValidateItems_Found,
+                FoamResources.ThrowHelper_ValidateItems_Fix,
                 SiteOf(node));
         }
     }
@@ -110,40 +110,46 @@ internal static class ThrowHelper
     public static ArgumentException IncompatibleVisitorResult(PlanNode node, PlanNode? replacement)
         => InvalidArgument(
             "FOAM914",
-            $"Cannot replace the result of the '{node.NodeType}' node.",
+            string.Format(FoamResources.ThrowHelper_IncompatibleVisitorResult_What, node.NodeType),
             replacement is null
-                ? "The visitor returned no node."
-                : $"The replacement returns '{DiagnosticTypeName.Format(replacement.Type)}'.",
-            $"Return a node with result type '{DiagnosticTypeName.Format(node.Type)}'.",
+                ? FoamResources.ThrowHelper_IncompatibleVisitorResult_FoundMissing
+                : string.Format(
+                    FoamResources.ThrowHelper_IncompatibleVisitorResult_FoundWrongType,
+                    DiagnosticTypeName.Format(replacement.Type)),
+            string.Format(
+                FoamResources.ThrowHelper_IncompatibleVisitorResult_Fix,
+                DiagnosticTypeName.Format(node.Type)),
             SiteOf(node));
 
     public static ArgumentException IncompatibleVisitorNode(PlanNode node, Type expected, PlanNode replacement)
         => InvalidArgument(
             "FOAM915",
-            $"Cannot replace the '{node.NodeType}' node.",
-            $"The replacement is '{DiagnosticTypeName.Format(replacement.GetType())}'.",
-            $"Return a node assignable to '{DiagnosticTypeName.Format(expected)}'.",
+            string.Format(FoamResources.ThrowHelper_IncompatibleVisitorNode_What, node.NodeType),
+            string.Format(
+                FoamResources.ThrowHelper_IncompatibleVisitorNode_Found,
+                DiagnosticTypeName.Format(replacement.GetType())),
+            string.Format(FoamResources.ThrowHelper_IncompatibleVisitorNode_Fix, DiagnosticTypeName.Format(expected)),
             SiteOf(node));
 
     public static ArgumentException ReplacementTargetNotFound(PlanNode node)
         => InvalidArgument(
             "FOAM916",
-            $"The '{node.NodeType}' node was not found by reference.",
-            "The selected plan does not contain the supplied 'node' instance.",
-            "Select a node instance from the plan you are rewriting.",
+            string.Format(FoamResources.ThrowHelper_ReplacementTargetNotFound_What, node.NodeType),
+            FoamResources.ThrowHelper_ReplacementTargetNotFound_Found,
+            FoamResources.ThrowHelper_ReplacementTargetNotFound_Fix,
             SiteOf(node));
 
     public static InvalidOperationException InvalidPlanServices(PlanValidationResult result)
     {
         const string code = "FOAM922";
-        const string what = "Cannot verify the plan's service registrations.";
+        var what = FoamResources.ThrowHelper_InvalidPlanServices_What;
         if (!result.IsAvailable)
         {
             return InvalidOperation(
                 code,
                 what,
-                "The provider supplies no 'IServiceProviderIsService' probe.",
-                "Use a provider that supports checking registrations without resolving services.");
+                FoamResources.ThrowHelper_InvalidPlanServices_FoundProbeMissing,
+                FoamResources.ThrowHelper_InvalidPlanServices_FixProbeMissing);
         }
 
         var findings = new List<string>();
@@ -151,42 +157,50 @@ internal static class ThrowHelper
         {
             var sites = string.Join(", ", missing.Steps.Select(FormatServiceSite));
             findings.Add(
-                $"No service of type '{DiagnosticTypeName.Format(missing.ServiceType)}' is registered for {sites}.");
+                string.Format(
+                    FoamResources.ThrowHelper_InvalidPlanServices_FoundMissingService,
+                    DiagnosticTypeName.Format(missing.ServiceType),
+                    sites));
         }
         findings.AddRange(
             result.UncheckedSteps.Select(static step =>
-                $"The service requirements of {FormatServiceSite(step)} are not fully declared."
+                string.Format(FoamResources.ThrowHelper_InvalidPlanServices_FoundUncheckedStep, FormatServiceSite(step))
             ));
         return InvalidOperation(
             code,
             what,
             string.Join(" ", findings),
-            "Register missing service types and expose the plans or service contracts of unchecked calls.");
+            FoamResources.ThrowHelper_InvalidPlanServices_FixRegistrations);
     }
 
     public static InvalidOperationException MissingStartupServices(ImmutableArray<MissingPlanService> missing)
         => InvalidOperation(
             "FOAM928",
-            "Services needed by the application's steps are not registered.",
+            FoamResources.ThrowHelper_MissingStartupServices_What,
             string.Join(" ", missing.Select(FormatStartupService)),
-            "Register the services before the host is built, or remove 'ValidateOnStart()' if this host does not run all of these steps.");
+            FoamResources.ThrowHelper_MissingStartupServices_Fix);
 
     private static string FormatStartupService(MissingPlanService missing)
     {
         const int limit = 5;
         var steps = missing.Steps.DistinctBy(static site => site.StepType).ToArray();
         var sites = string.Join(", ", steps.Take(limit).Select(FormatServiceSite));
-        var more = (steps.Length - limit) switch
+        var service = DiagnosticTypeName.Format(missing.ServiceType);
+        return (steps.Length - limit) switch
         {
-            <= 0 => "",
-            1 => " and 1 more step",
-            var left => $" and {left} more steps"
+            <= 0 => string.Format(FoamResources.ThrowHelper_InvalidPlanServices_FoundMissingService, service, sites),
+            1 => string.Format(FoamResources.ThrowHelper_FormatStartupService_OneMore, service, sites),
+            var left => string.Format(FoamResources.ThrowHelper_FormatStartupService_ManyMore, service, sites, left)
         };
-        return $"No service of type '{DiagnosticTypeName.Format(missing.ServiceType)}' is registered for {sites}{more}.";
     }
 
     private static string FormatServiceSite(PlanServiceSite site)
-        => $"'{DiagnosticTypeName.Format(site.StepType)}' at {FormatLocation(site.Location) ?? "an unknown location"}";
+    {
+        var step = DiagnosticTypeName.Format(site.StepType);
+        return FormatLocation(site.Location) is { } location
+            ? string.Format(FoamResources.ThrowHelper_FormatServiceSite_KnownLocation, step, location)
+            : string.Format(FoamResources.ThrowHelper_FormatServiceSite_UnknownLocation, step);
+    }
 
     public static CleanupException CleanupAfterBodyFault(
         Exception cleanup,
@@ -198,9 +212,11 @@ internal static class ThrowHelper
         const string code = "FOAM917";
         var site = cleanupNode is null ? default : SiteOf(cleanupNode, owner?.Location);
         var message = FoamMessage.Format(
-            Subject(code, "Cleanup failed after the body failed.", site),
-            $"Cleanup raised '{DiagnosticTypeName.Format(cleanup.GetType())}'.",
-            "Inspect the cleanup exception and correct the release step. Inspect 'BodyException' or 'BodyFailure' separately.",
+            Subject(code, FoamResources.ThrowHelper_CleanupAfterBodyFault_What, site),
+            string.Format(
+                FoamResources.ThrowHelper_CleanupAfterBodyFault_Found,
+                DiagnosticTypeName.Format(cleanup.GetType())),
+            FoamResources.ThrowHelper_CleanupAfterBodyFault_Fix,
             avoid: null,
             DiagnosticDocs.MessageTail(code));
         return Diagnostic(new CleanupException(message, cleanup, body, failure), code, site);
@@ -209,55 +225,71 @@ internal static class ThrowHelper
     public static InvalidOperationException CompositionCallRequired(PlanNode node)
         => InvalidOperation(
             "FOAM918",
-            "Cannot update the call factory while keeping its callee link.",
-            "Only a composition call has a callee link.",
-            "Select a composition call before using this 'Update' overload.",
+            FoamResources.ThrowHelper_CompositionCallRequired_What,
+            FoamResources.ThrowHelper_CompositionCallRequired_Found,
+            FoamResources.ThrowHelper_CompositionCallRequired_Fix,
             site: SiteOf(node));
 
     public static InvalidOperationException UnboundVariable(ParameterNode variable)
         => InvalidOperation(
             "FOAM919",
-            "Cannot read a plan variable.",
-            $"The variable '{variable.Name}' is not bound in this scope.",
-            "Keep the read within the lambda that binds this variable.",
+            FoamResources.ThrowHelper_UnboundVariable_What,
+            string.Format(FoamResources.ThrowHelper_UnboundVariable_Found, variable.Name),
+            FoamResources.ThrowHelper_UnboundVariable_Fix,
             site: SiteOf(variable));
 
     public static InvalidOperationException UnboundVariables(PlanNode root, ImmutableArray<UnboundRead> reads)
-        => UnboundVariables(root, reads, "Keep each reader within the lambda that binds its variable.");
+        => UnboundVariables(root, reads, FoamResources.ThrowHelper_UnboundVariables_Fix);
 
     public static InvalidOperationException UnboundRecursiveVariables(PlanNode root, ImmutableArray<UnboundRead> reads)
-        => UnboundVariables(
-            root,
-            reads,
-            "Pass the value through the step's inputs. A recursive call does not pass the caller's variables.");
+        => UnboundVariables(root, reads, FoamResources.ThrowHelper_UnboundRecursiveVariables_Fix);
 
     private static InvalidOperationException UnboundVariables(
         PlanNode root,
         ImmutableArray<UnboundRead> reads,
         string guide)
     {
-        var missing = string.Join(
-            "; ",
-            reads
-                .Distinct()
-                .Select(static read =>
-                    $"variable '{read.Variable.Name}'{At(FormatLocation(read.Variable.Location))} is read by the "
-                    + $"'{read.Reader.NodeType}' node{At(FormatLocation(read.Reader.Location))}"
-                ));
+        var missing = string.Join("; ", reads.Distinct().Select(FormatUnboundRead));
         return InvalidOperation(
             "FOAM920",
-            "Cannot build the plan.",
-            $"The plan reads unbound variables: {missing}.",
+            FoamResources.ThrowHelper_UnboundVariables_What,
+            string.Format(FoamResources.ThrowHelper_UnboundVariables_Found, missing),
             guide,
             site: SiteOf(root));
+    }
+
+    private static string FormatUnboundRead(UnboundRead read)
+    {
+        var variable = read.Variable.Name;
+        var reader = read.Reader.NodeType;
+        return (FormatLocation(read.Variable.Location), FormatLocation(read.Reader.Location)) switch
+        {
+            ({ } binding, { } site) => string.Format(
+                FoamResources.ThrowHelper_FormatUnboundRead_BothLocations,
+                variable,
+                reader,
+                binding,
+                site),
+            ({ } binding, null) => string.Format(
+                FoamResources.ThrowHelper_FormatUnboundRead_BindingLocation,
+                variable,
+                reader,
+                binding),
+            (null, { } site) => string.Format(
+                FoamResources.ThrowHelper_FormatUnboundRead_ReaderLocation,
+                variable,
+                reader,
+                site),
+            _ => string.Format(FoamResources.ThrowHelper_FormatUnboundRead_NoLocation, variable, reader)
+        };
     }
 
     public static ArgumentException CannotReplaceVariable(ParameterNode node)
         => InvalidArgument(
             "FOAM921",
-            "Cannot replace a plan variable directly.",
-            $"The supplied 'node' is the binding identity for '{node.Name}'.",
-            "Replace the lambda and its variable readers together.",
+            FoamResources.ThrowHelper_CannotReplaceVariable_What,
+            string.Format(FoamResources.ThrowHelper_CannotReplaceVariable_Found, node.Name),
+            FoamResources.ThrowHelper_CannotReplaceVariable_Fix,
             SiteOf(node));
 
     public static CleanupException CleanupCanceled(Exception cleanup, PlanNode? cleanupNode, PlanNode? owner)
@@ -266,10 +298,12 @@ internal static class ThrowHelper
         var site = cleanupNode is null ? default : SiteOf(cleanupNode, owner?.Location);
         var message = Format(
             code,
-            "Cleanup was canceled after the body succeeded.",
-            $"Cleanup raised '{DiagnosticTypeName.Format(cleanup.GetType())}'.",
-            "Correct the release step so that it does not observe a canceled token. Inspect 'InnerException' for the original exception.",
-            "Do not keep a request or deadline token in a resource that cleanup uses.",
+            FoamResources.ThrowHelper_CleanupCanceled_What,
+            string.Format(
+                FoamResources.ThrowHelper_CleanupCanceled_Found,
+                DiagnosticTypeName.Format(cleanup.GetType())),
+            FoamResources.ThrowHelper_CleanupCanceled_Fix,
+            FoamResources.ThrowHelper_CleanupCanceled_Avoid,
             site);
         return Diagnostic(new CleanupException(message, cleanup, body: null, failure: null), code, site);
     }
@@ -277,48 +311,72 @@ internal static class ThrowHelper
     public static InvalidOperationException InvalidOrElseResult(Type? returned)
         => InvalidOperation(
             "FOAM924",
-            returned is null ? "OrElse returned null." : "OrElse returned an invalid value.",
-            returned is null ? "" : $"The handler returned '{DiagnosticTypeName.Format(returned)}'.",
-            "Return a step of the source's result type, Error(newError), or the original error.");
+            returned is null
+                ? FoamResources.ThrowHelper_InvalidOrElseResult_WhatNull
+                : FoamResources.ThrowHelper_InvalidOrElseResult_WhatWrongType,
+            returned is null
+                ? ""
+                : string.Format(
+                    FoamResources.ThrowHelper_InvalidOrElseResult_Found,
+                    DiagnosticTypeName.Format(returned)),
+            FoamResources.ThrowHelper_InvalidOrElseResult_Fix);
 
     public static InvalidOperationException InvalidMapErrorResult(Type? returned)
         => returned is null
-            ? InvalidOperation("FOAM925", "MapError returned null.", "", "Return a non-null error or Error(newError).")
+            ? InvalidOperation(
+                "FOAM925",
+                FoamResources.ThrowHelper_InvalidMapErrorResult_WhatNull,
+                "",
+                FoamResources.ThrowHelper_InvalidMapErrorResult_FixNull)
             : InvalidOperation(
                 "FOAM925",
-                "MapError returned a step.",
-                $"The selector returned '{DiagnosticTypeName.Format(returned)}'.",
-                "Return the new error, or use OrElse to run a step.");
+                FoamResources.ThrowHelper_InvalidMapErrorResult_WhatStep,
+                string.Format(
+                    FoamResources.ThrowHelper_InvalidMapErrorResult_FoundStep,
+                    DiagnosticTypeName.Format(returned)),
+                FoamResources.ThrowHelper_InvalidMapErrorResult_FixStep);
 
     public static InvalidOperationException RecursionTooDeep(Type stepType, SourceLocation? location)
         => InvalidOperation(
             "FOAM927",
-            "A recursive call is too deep.",
-            "The stack has no room for another call.",
-            "Check the data for a cycle, or use a step that loops.",
+            FoamResources.ThrowHelper_RecursionTooDeep_What,
+            FoamResources.ThrowHelper_RecursionTooDeep_Found,
+            FoamResources.ThrowHelper_RecursionTooDeep_Fix,
             site: CreateSite(stepType, FormatLocation(location)));
 
     public static InvalidOperationException StartupProbeUnavailable()
         => CannotCheckStartupSteps(
-            "The provider supplies no 'IServiceProviderIsService' probe.",
-            "Use a provider that supports checking registrations without resolving services, or remove 'ValidateOnStart()'.");
+            FoamResources.ThrowHelper_StartupProbeUnavailable_Found,
+            FoamResources.ThrowHelper_StartupProbeUnavailable_Fix);
 
     public static InvalidOperationException StartupStepsUnavailable()
         => CannotCheckStartupSteps(
-            "No assembly that calls 'ValidateOnStart' supplied its steps.",
-            "Build the project that calls 'ValidateOnStart' with the Foam source generator, or remove 'ValidateOnStart()'.");
+            FoamResources.ThrowHelper_StartupStepsUnavailable_Found,
+            FoamResources.ThrowHelper_StartupStepsUnavailable_Fix);
 
     private static InvalidOperationException CannotCheckStartupSteps(string found, string fix)
-        => InvalidOperation("FOAM929", "Cannot check the application's steps at startup.", found, fix);
+        => InvalidOperation("FOAM929", FoamResources.ThrowHelper_CannotCheckStartupSteps_What, found, fix);
 
-    public static InvalidOperationException NoReplacementOutcome() => new("The replacement returned no outcome.");
+    public static InvalidOperationException NoReplacementOutcome()
+        => new(FoamResources.ThrowHelper_NoReplacementOutcome);
 
     public static InvalidOperationException MissingStepEntry(Type step)
         => InvalidOperation(
             "FOAM930",
-            $"Cannot run step '{DiagnosticTypeName.Format(step)}'.",
-            "Its plan is marked 'IsRunByStepEntry', but the step does not implement 'RunAsync'.",
-            "Implement 'RunAsync' on the step, or remove 'IsRunByStepEntry' from its plan.");
+            string.Format(FoamResources.ThrowHelper_MissingStepEntry_What, DiagnosticTypeName.Format(step)),
+            FoamResources.ThrowHelper_MissingStepEntry_Found,
+            FoamResources.ThrowHelper_MissingStepEntry_Fix);
+
+    public static ArgumentException MissingValidationBranch(string parameter)
+        => new(FoamResources.ThrowHelper_MissingValidationBranch, parameter);
+
+    public static ArgumentException WrongValidationBranchCount(int expected, string parameter)
+        => new(string.Format(FoamResources.ThrowHelper_WrongValidationBranchCount, expected), parameter);
+
+    public static ArgumentException MissingValidationError(string parameter)
+        => new(FoamResources.ThrowHelper_MissingValidationError, parameter);
+
+    public static UnreachableException UncutPlanCycle() => new(FoamResources.ThrowHelper_UncutPlanCycle);
 
     private static InvalidOperationException InvalidOperation(
         string code,
@@ -352,10 +410,18 @@ internal static class ThrowHelper
         => FoamMessage.Format(Subject(code, what, site), found, fix, avoid, DiagnosticDocs.MessageTail(code));
 
     private static string Subject(string code, string what, DiagnosticSite site)
-        => site.Step is { } step ? $"[{code}] Step '{step}'{At(site.Location)}: {what}"
-        : site.Location is { } location ? $"[{code}] At '{location}': {what}" : $"[{code}] {what}";
-
-    private static string At(string? location) => location is null ? "" : $" at '{location}'";
+        => (site.Step, site.Location) switch
+        {
+            ({ } step, { } location) => string.Format(
+                FoamResources.ThrowHelper_Subject_StepAtLocation,
+                code,
+                what,
+                step,
+                location),
+            ({ } step, null) => string.Format(FoamResources.ThrowHelper_Subject_Step, code, what, step),
+            (null, { } location) => string.Format(FoamResources.ThrowHelper_Subject_Location, code, what, location),
+            _ => $"[{code}] {what}"
+        };
 
     private static TException Diagnostic<TException>(TException error, string code, DiagnosticSite site)
         where TException : Exception

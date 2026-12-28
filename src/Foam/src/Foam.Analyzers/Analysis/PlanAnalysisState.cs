@@ -5,6 +5,7 @@ using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 using static Foam.Analyzers.Models.PlanOperationKind;
 
 namespace Foam.Analyzers.Analysis;
@@ -60,10 +61,14 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
             FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, operation.Location)
                 .Step(Plan.Owner.Contract.DisplayName)
-                .What($"'{Plan.Owner.Contract.DisplayName}' cannot compose '{expression}'.")
-                .Found($"'{syntaxKind}' has no plan node for this use.")
-                .Guide("Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site.")
-                .Avoid("Do not cast the expression to 'IStep<T>' to hide its shape."));
+                .What(
+                    string.Format(
+                        PlanAnalysisState_UnsupportedExpression_What,
+                        Plan.Owner.Contract.DisplayName,
+                        expression))
+                .Found(string.Format(PlanAnalysisState_UnsupportedExpression_Found, syntaxKind))
+                .Guide(PlanAnalysisState_UnsupportedExpression_Guide)
+                .Avoid(PlanAnalysisState_UnsupportedExpression_Avoid));
 
     public FlowResult Reject(FoamDiagnosticBuilder diagnostic)
     {
@@ -93,7 +98,9 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
     public string DescribePath(LocationInfo location)
     {
         var line = (location.Lines.Start.Line + 1).ToString(CultureInfo.InvariantCulture);
-        return AuthoredText(location) is { } text ? $"{text} at line {line}" : $"line {line}";
+        return AuthoredText(location) is { } text
+            ? string.Format(PlanAnalysisState_DescribePath_PathAtLine, text, line)
+            : $"line {line}";
     }
 
     public (string? Continuation, string Local) CheckContinuation(

@@ -3,6 +3,7 @@ using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -160,7 +161,7 @@ internal sealed class CompositionErrorCheck
             if (expected is not null)
             {
                 var fix = expected.TypeName();
-                diagnostic.FixWithMessage(fix, $"Name the concrete error type explicitly: '{fix}'.");
+                diagnostic.FixWithMessage(fix, string.Format(CompositionErrorCheck_Check_Fix, fix));
             }
             diagnostics.Add(diagnostic.BuildDiagnostic());
         }
@@ -175,7 +176,7 @@ internal sealed class CompositionErrorCheck
                         site.ToString(),
                         actual?.ToDisplayString(),
                         expected.ToDisplayString())
-                    .Guide($"Name the concrete error type explicitly as '{expected.TypeName()}'.")
+                    .Guide(string.Format(CompositionErrorCheck_Check_Guide, expected.TypeName()))
                     .BuildDiagnostic());
         }
     }

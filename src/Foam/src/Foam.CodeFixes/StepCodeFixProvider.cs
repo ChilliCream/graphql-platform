@@ -242,7 +242,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
         var replacement = record
             .WithKeyword(keyword.WithLeadingTrivia(default(SyntaxTriviaList)))
             .AddModifiers(partial);
-        return new("Add partial to the step record", record, replacement);
+        return new(FoamCodeFixesResources.StepCodeFixProvider_AddPartial_Title, record, replacement);
     }
 
     private static Edit? DeclareProves(SyntaxToken token)
@@ -262,7 +262,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
         return replacement is null
             ? null
             : new(
-                "Declare the check with Proves",
+                FoamCodeFixesResources.StepCodeFixProvider_DeclareProves_Title,
                 name!,
                 name!.WithIdentifier(Identifier(replacement).WithTriviaFrom(name.Identifier)));
     }
@@ -312,7 +312,10 @@ public sealed class StepCodeFixProvider : CodeFixProvider
                 .WithModifiers(
                     withoutLeading.Modifiers.Insert(0, Token(SyntaxKind.PrivateKeyword).WithTrailingTrivia(Space)))
                 .WithLeadingTrivia(leading);
-            return new("Make Execute private", method, replacement);
+            return new(
+                FoamCodeFixesResources.StepCodeFixProvider_TryMakeExecutePrivateAsync_Title,
+                method,
+                replacement);
         }
 
         var index = modifiers.IndexOf(token);
@@ -355,7 +358,10 @@ public sealed class StepCodeFixProvider : CodeFixProvider
             modifiers = modifiers.RemoveAt(i);
         }
 
-        return new("Make Execute private", method, method.WithModifiers(modifiers));
+        return new(
+            FoamCodeFixesResources.StepCodeFixProvider_TryMakeExecutePrivateAsync_Title,
+            method,
+            method.WithModifiers(modifiers));
     }
 
     private static Edit? ComposeProjection(SyntaxNode operand, ExpressionSyntax? suggestion)
@@ -363,7 +369,10 @@ public sealed class StepCodeFixProvider : CodeFixProvider
         if (operand.Parent is SimpleLambdaExpressionSyntax { Parent: ArgumentSyntax argument } lambda
             && lambda.Body == operand)
         {
-            return RenameCombinator(argument, "Map", "Compose the projected step with Then");
+            return RenameCombinator(
+                argument,
+                "Map",
+                FoamCodeFixesResources.StepCodeFixProvider_ComposeProjection_TitleFluent);
         }
 
         if (operand.Parent
@@ -391,7 +400,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
             var identity = SelectClause(IdentifierName(result).WithTrailingTrivia(projection.GetTrailingTrivia()))
                 .WithSelectKeyword(Token(SyntaxKind.SelectKeyword).WithTrailingTrivia(Space));
             return new(
-                "Compose the projected step with a from clause",
+                FoamCodeFixesResources.StepCodeFixProvider_ComposeProjection_TitleQuery,
                 query,
                 query.WithBody(body.AddClauses(bind).WithSelectOrGroup(identity)));
         }
@@ -450,7 +459,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
 
         // Do not remove comments attached to syntax that the rewrite discards.
         return SignificantTrivia(original).SequenceEqual(SignificantTrivia(replacement), StringComparer.Ordinal)
-            ? new("Run the steps with ForEach", original, replacement)
+            ? new(FoamCodeFixesResources.StepCodeFixProvider_ComposeForEach_Title, original, replacement)
             : null;
 
         static IEnumerable<string> SignificantTrivia(SyntaxNode node)
@@ -465,7 +474,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
     {
         if (operand.Parent is ArgumentSyntax argument && argument.Expression == operand)
         {
-            return RenameCombinator(argument, "Do", "Keep the success value with Then");
+            return RenameCombinator(argument, "Do", FoamCodeFixesResources.StepCodeFixProvider_KeepValue_Title);
         }
 
         return null;

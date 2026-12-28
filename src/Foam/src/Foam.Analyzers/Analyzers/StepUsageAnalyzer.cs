@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -203,8 +204,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.HiddenStepExecution, call.Expression.GetLocation())
                 .Step(step.TypeName())
-                .What($"'{step}' executes '{call}' directly.")
-                .Found($"'{method.ToDisplayString()}' runs work while Execute builds the plan.");
+                .What(string.Format(StepUsageAnalyzer_CheckInvocation_What, step, call))
+                .Found(string.Format(StepUsageAnalyzer_CheckInvocation_Found, method.ToDisplayString()));
             if (call.Parent is ArrowExpressionClauseSyntax or ReturnStatementSyntax
                 && name == "RunAsync"
                 && call.Expression is MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax receiver }
@@ -214,14 +215,13 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             {
                 diagnostic.FixWithMessage(
                     receiver.ToString(),
-                    $"Replace the direct execution with a composed call: '{receiver}'.");
+                    string.Format(StepUsageAnalyzer_CheckInvocation_Fix, receiver));
             }
             else
             {
-                diagnostic.Guide(
-                    "Replace the direct execution with a composed call. Move imperative work into a leaf.");
+                diagnostic.Guide(StepUsageAnalyzer_CheckInvocation_Guide);
             }
-            context.ReportDiagnostic(diagnostic.Avoid("Do not wrap the execution call in Ok.").BuildDiagnostic());
+            context.ReportDiagnostic(diagnostic.Avoid(StepUsageAnalyzer_CheckInvocation_Avoid).BuildDiagnostic());
             return;
         }
 
@@ -288,10 +288,9 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(
             FoamDiagnosticBuilder
                 .Create(Errors.InvalidMaxDegreeOfParallelism, value.Syntax.GetLocation())
-                .What(
-                    $"'ParallelForEach({source}, ...)' in '{step}' cannot run with 'maxDegreeOfParallelism: {limit}'.")
-                .Found("The value is neither positive nor -1.")
-                .Guide("Use a positive number, or omit the argument for 'Environment.ProcessorCount'.")
+                .What(string.Format(StepUsageAnalyzer_CheckMaxDegreeOfParallelism_What, source, step, limit))
+                .Found(StepUsageAnalyzer_CheckMaxDegreeOfParallelism_Found)
+                .Guide(StepUsageAnalyzer_CheckMaxDegreeOfParallelism_Guide)
                 .Step(step)
                 .BuildDiagnostic());
     }
@@ -331,15 +330,19 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.StepsThatNeverRun, call.GetLocation())
             .Step(step.TypeName())
-            .What($"'{call}' in '{step}' creates steps that never run.")
-            .Found("'Select' returns the steps as data.");
+            .What(string.Format(StepUsageAnalyzer_CheckSelect_What, call, step))
+            .Found(StepUsageAnalyzer_CheckSelect_Found);
         // Task.WhenAll takes a sequence, so an author who writes this wants the steps to overlap.
         var overlaps =
             call.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax outerCall }
             && SymbolExtensions.NameOf(outerCall.Expression) == "WhenAll";
-        var operation = overlaps ? "ParallelForEach" : "ForEach";
-        var purpose = overlaps ? "to run the steps at the same time." : "to run a step for every item.";
-        var guide = source is null ? $"Use '{operation}' {purpose}" : $"Use '{operation}({source}, ...)' {purpose}";
+        var guide = source is null
+            ? (overlaps ? StepUsageAnalyzer_CheckSelect_GuideParallel : StepUsageAnalyzer_CheckSelect_GuideForEach)
+            : string.Format(
+                overlaps
+                    ? StepUsageAnalyzer_CheckSelect_GuideParallelSource
+                    : StepUsageAnalyzer_CheckSelect_GuideForEachSource,
+                source);
         if (source is not null
             && call.Expression is MemberAccessExpressionSyntax
             && method.ReducedFrom is not null
@@ -483,7 +486,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 diagnostic.FixChoicesWithMessage(
                     [new FixSuggestion.KeepContinuation(primary, continuation)],
                     CompositionStyle.Fluent,
-                    "Pass that value to the rest of the composition: {0}.");
+                    StepUsageAnalyzer_CheckDiscard_Fix);
             }
             Report(
                 context,
@@ -543,8 +546,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.UnexecutedStep, expression.GetLocation())
                 .Step(step.TypeName())
-                .What($"'{expression}' creates an unexecuted step in '{step}'.")
-                .Found($"'{kind}' treats the '{stepType}' as data.");
+                .What(string.Format(StepUsageAnalyzer_CheckProjection_What, expression, step))
+                .Found(string.Format(StepUsageAnalyzer_CheckProjection_Found, kind, stepType));
             AddProjectionFix(
                 diagnostic,
                 context,
@@ -652,12 +655,14 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         {
             diagnostic.Guide(
                 kind == "Map"
-                    ? "Use 'Then' instead of 'Map' to continue with the result."
-                    : "Use 'from' to continue with the result, then select its value.");
+                    ? StepUsageAnalyzer_AddProjectionFix_Guide
+                    : StepUsageAnalyzer_AddProjectionFix_GuideQueryProjection);
             return;
         }
 
-        diagnostic.Guide("Compose the step instead of returning it as data.").Avoid("Do not wrap the step in Ok.");
+        diagnostic
+            .Guide(StepUsageAnalyzer_AddProjectionFix_GuideReturnedStep)
+            .Avoid(StepUsageAnalyzer_AddProjectionFix_Avoid);
         if (expression is not InvocationExpressionSyntax projected
             || context.SemanticModel.GetSymbolInfo(projected, context.CancellationToken).Symbol
                 is not IMethodSymbol factory
@@ -666,7 +671,6 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        const string sentence = "Compose the step instead of returning it as data: '{0}'.";
         if (kind == "Ok"
             && ((IMethodSymbol)context.ContainingSymbol!).ReturnType.IsDefinition(symbols.Step)
             && expression.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax ok }
@@ -674,13 +678,13 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         {
             diagnostic.FixWithMessage(
                 expression.ToString(),
-                $"Compose the step instead of returning it as data: '{expression}'.");
+                string.Format(StepUsageAnalyzer_AddProjectionFix_Fix, expression));
             return;
         }
         if (expression.Parent is LetClauseSyntax let)
         {
             var fix = $"from {let.Identifier.Text} in {expression}";
-            diagnostic.FixWithMessage(fix, $"Compose the step instead of returning it as data: '{fix}'.");
+            diagnostic.FixWithMessage(fix, string.Format(StepUsageAnalyzer_AddProjectionFix_Fix, fix));
             return;
         }
 
@@ -721,7 +725,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     continuation.Name,
                     expression.ToString(),
                     result),
-                sentence);
+                StepUsageAnalyzer_AddProjectionFix_Fix);
         }
     }
 

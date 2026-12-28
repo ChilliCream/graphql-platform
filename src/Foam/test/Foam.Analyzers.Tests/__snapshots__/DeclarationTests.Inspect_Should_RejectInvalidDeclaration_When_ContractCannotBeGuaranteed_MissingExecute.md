@@ -20,7 +20,7 @@ using static Foam.Flow;
     "WarningLevel": 0,
     "Location": "Steps.cs: (3,22)-(3,28)",
     "MessageFormat": "{0}",
-    "Message": "'NoBody' needs one instance method named 'Execute'. Found 'no Execute member'. Use one non-generic method with a body and by-value parameters: 'Result<Unit> Execute()'. See https://chillicream.com/docs/foam/diagnostics/foam102 or docs/diagnostics/foam102.md in the Foam package.",
+    "Message": "'NoBody' needs one instance method named 'Execute'. Found no 'Execute' member. Use one non-generic method with a body and by-value parameters: 'Result<Unit> Execute()'. See https://chillicream.com/docs/foam/diagnostics/foam102 or docs/diagnostics/foam102.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",

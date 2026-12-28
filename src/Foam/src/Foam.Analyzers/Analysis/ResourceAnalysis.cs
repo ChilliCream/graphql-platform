@@ -1,6 +1,7 @@
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using static Foam.Analyzers.Analysis.PlanAnalysisState;
+using static Foam.Analyzers.AnalyzerResources;
 using static Foam.Analyzers.Models.PlanOperationKind;
 
 namespace Foam.Analyzers.Analysis;
@@ -59,10 +60,9 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                     analysis.Diagnostics.Add(
                         FoamDiagnosticBuilder
                             .Create(Errors.SharedConcurrentResource, operation.Location)
-                            .What($"'{left}' and '{right}' use scoped resource '{type}' at the same time.")
-                            .Found($"WhenAll runs both, and '{type}' is supplied outside of it.")
-                            .Guide(
-                                $"Run the steps one after the other, or supply a separate '{type}' inside each branch. Suppress the warning if '{type}' allows concurrent use.")
+                            .What(string.Format(ResourceAnalysis_ReportSharedResources_What, left, right, type))
+                            .Found(string.Format(ResourceAnalysis_ReportSharedResources_Found, type))
+                            .Guide(string.Format(ResourceAnalysis_ReportSharedResources_Guide, type, type))
                             .Build());
                 }
             }
@@ -78,10 +78,9 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             analysis.Diagnostics.Add(
                 FoamDiagnosticBuilder
                     .Create(Errors.SharedConcurrentResource, loop.Location)
-                    .What($"Several items of '{call}' use scoped resource '{type}' at the same time.")
-                    .Found($"ParallelForEach overlaps its items, and '{type}' is supplied outside of the loop.")
-                    .Guide(
-                        $"Use 'ForEach' to run the items one after the other, or supply a separate '{type}' inside the body. Suppress the warning if '{type}' allows concurrent use.")
+                    .What(string.Format(ResourceAnalysis_ReportSharedResources_WhatSharedScope, call, type))
+                    .Found(string.Format(ResourceAnalysis_ReportSharedResources_FoundSharedScope, type))
+                    .Guide(string.Format(ResourceAnalysis_ReportSharedResources_GuideSharedScope, type, type))
                     .Step(step)
                     .Build());
         }
@@ -97,16 +96,17 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             if (!region.Has(fact))
             {
                 var scope = DisplayType(fact);
-                var what = $"'{callText}' requires enclosing scope '{scope}'.";
+                var what = string.Format(ResourceAnalysis_CheckCall_What, callText, scope);
                 var site = state.PathStart;
-                var path = site is { } start ? analysis.DescribePath(start) : $"around {callText}";
-                var found = $"The path '{path}' does not enter that scope.";
+                var path = site is { } start
+                    ? analysis.DescribePath(start)
+                    : string.Format(ResourceAnalysis_AroundCall, callText);
+                var found = string.Format(ResourceAnalysis_CheckCall_FoundPath, path);
                 var builder = FoamDiagnosticBuilder
                     .Create(Errors.MissingScope, operation.Location)
                     .What(what)
                     .Found(found)
-                    .Guide(
-                        $"Place '{callText}' inside the required '{scope}' scope. Unless '{scope}' is a wrapper, 'Flow.Provide' opens the scope with a value of that type.")
+                    .Guide(string.Format(ResourceAnalysis_CheckCall_Guide, callText, scope, scope))
                     .Step(contract.DisplayName)
                     .Fact(fact);
                 if (site is { } related && related != operation.Location)
@@ -146,7 +146,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                             operation.Location,
                             contract,
                             resource,
-                            new($"around {callText}", DisplayTypes(active), callText)));
+                            new(string.Format(ResourceAnalysis_AroundCall, callText), DisplayTypes(active), callText)));
                 }
             }
         }
@@ -171,22 +171,21 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             .ToArray();
         var builder = FoamDiagnosticBuilder
             .Create(Errors.MissingScopedResource, site)
-            .What($"'{step.Name}' requires scoped resource '{resourceType}'.")
-            .Found($"The region '{region}' supplies '{active}'.")
-            .Avoid("Do not supply it only to a sibling branch.")
+            .What(string.Format(ResourceAnalysis_MissingResource_What, step.Name, resourceType))
+            .Found(string.Format(ResourceAnalysis_MissingResource_Found, region, active))
+            .Avoid(ResourceAnalysis_MissingResource_Avoid)
             .Step(step.DisplayName);
         if (exact.Length != 0)
         {
             builder.FixWithMessage(
                 exact.Length == 1 && work is not null ? exact[0] : "",
-                $"Supply the resource inside '{owner.Name}.Execute': {DiagnosticChoices.List(exact)}.");
+                string.Format(ResourceAnalysis_MissingResource_Fix, owner.Name, DiagnosticChoices.List(exact)));
         }
         else
         {
             var example = new FixSuggestion.WrapInProvide(body, $"({resource})resource").Render(
                 CompositionStyle.Fluent);
-            builder.Guide(
-                $"Supply a '{resourceType}' inside '{owner.Name}.Execute' with '{example}'. Replace 'resource' with the actual value.");
+            builder.Guide(string.Format(ResourceAnalysis_MissingResource_Guide, resourceType, owner.Name, example));
         }
         return builder.Build();
     }
@@ -282,10 +281,10 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                 FoamDiagnosticBuilder
                     .Create(Errors.UnknownResourceType, operation.Location)
                     .Step(step)
-                    .What($"'{step}' supplies resource '{operation.Name?.Name ?? "Provide"}' with no known type.")
-                    .Found($"'{operation.Source ?? "Provide"}' does not expose a concrete scoped resource type.")
-                    .Guide("Pass a value with the concrete resource type.")
-                    .Avoid("Do not use dynamic for the resource."));
+                    .What(string.Format(ResourceAnalysis_AnalyzeProvide_What, step, operation.Name?.Name ?? "Provide"))
+                    .Found(string.Format(ResourceAnalysis_AnalyzeProvide_Found, operation.Source ?? "Provide"))
+                    .Guide(ResourceAnalysis_AnalyzeProvide_Guide)
+                    .Avoid(ResourceAnalysis_AnalyzeProvide_Avoid));
 
             // The operation is known, but its children cannot be analyzed in the unknown scope.
             // Retain its kind so semantic inspection does not retry it as an unbound call.
@@ -381,10 +380,10 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             analysis.Diagnostics.Add(
                 FoamDiagnosticBuilder
                     .Create(Errors.FallibleCleanup, operation.Location.ToLocation())
-                    .What($"Cleanup '{expression}' in '{contract.Name}' is fallible.")
-                    .Found($"Its error set is '{errors}'.")
-                    .Guide("Use an infallible Unit cleanup step for release.")
-                    .Avoid("Do not put fallible commit work in cleanup.")
+                    .What(string.Format(ResourceAnalysis_CleanupStep_What, expression, contract.Name))
+                    .Found(string.Format(ResourceAnalysis_CleanupStep_Found, errors))
+                    .Guide(ResourceAnalysis_CleanupStep_Guide)
+                    .Avoid(ResourceAnalysis_CleanupStep_Avoid)
                     .Step(contract.DisplayName)
                     .Build());
         }

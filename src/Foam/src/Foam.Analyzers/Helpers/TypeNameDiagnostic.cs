@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Helpers;
 
@@ -25,18 +26,17 @@ internal static class TypeNameDiagnostic
         return reason switch
         {
             Inaccessible => diagnostic
-                .What($"Generated code cannot expose the inaccessible type '{name}' used in '{step}'.")
-                .Guide(
-                    "Make the type accessible to generated code: use a public type for a public step, or an internal type for an internal step."),
+                .What(string.Format(TypeNameDiagnostic_Build_What, name, step))
+                .Guide(TypeNameDiagnostic_Build_Guide),
             Anonymous => diagnostic
-                .What($"Generated code cannot name the anonymous type used in '{step}'.")
-                .Guide("Use a named type or tuple for the computed value."),
+                .What(string.Format(TypeNameDiagnostic_Build_WhatAnonymousType, step))
+                .Guide(TypeNameDiagnostic_Build_GuideAnonymousType),
             Dynamic => diagnostic
-                .What($"Generated code cannot use 'dynamic' for the value in '{step}'.")
-                .Guide("Use a static type for the value."),
+                .What(string.Format(TypeNameDiagnostic_Build_WhatDynamicType, step))
+                .Guide(TypeNameDiagnostic_Build_GuideDynamicType),
             _ => diagnostic
-                .What($"Generated code cannot name the file-local type '{name}' used in '{step}'.")
-                .Guide("Use a named type visible outside this file.")
+                .What(string.Format(TypeNameDiagnostic_Build_WhatFileLocalType, name, step))
+                .Guide(TypeNameDiagnostic_Build_GuideFileLocalType)
         };
     }
 }

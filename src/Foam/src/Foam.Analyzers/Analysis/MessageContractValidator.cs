@@ -1,6 +1,7 @@
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -18,10 +19,12 @@ internal static class MessageContractValidator
         => FoamDiagnosticBuilder
             .Create(Errors.IncompatibleMessageResponse, location)
             .Step(identity)
-            .What($"Message '{step}' cannot expose response '{observed.Response}'.")
-            .Found($"Execute produces '{observed.Value}' and can fail with '{observed.Errors}'.")
-            .FixWithMessage(messageInterface, $"Use the generated result as the response: '{messageInterface}'.")
-            .Avoid("Do not discard declared failures to keep a response-free command.")
+            .What(string.Format(MessageContractValidator_IncompatibleResponse_What, step, observed.Response))
+            .Found(string.Format(MessageContractValidator_IncompatibleResponse_Found, observed.Value, observed.Errors))
+            .FixWithMessage(
+                messageInterface,
+                string.Format(MessageContractValidator_IncompatibleResponse_Fix, messageInterface))
+            .Avoid(MessageContractValidator_IncompatibleResponse_Avoid)
             .Build();
 
     public static void Validate(
@@ -36,7 +39,8 @@ internal static class MessageContractValidator
             return;
         }
 
-        if (contract.Requires.Count != 0 || contract.Inputs.Any(static input => input.Requires.Count != 0))
+        if (contract.Requires.Count != 0
+            || contract.Inputs.Any(static input => input.Requires.Count != 0))
         {
             var inputs = contract.Inputs.Where(static input => input.Requires.Count != 0).ToArray();
             var facts = contract.Requires.Concat(inputs.SelectMany(static input => input.Requires)).ToArray();
@@ -50,10 +54,13 @@ internal static class MessageContractValidator
                     .Input(input)
                     .Fact(facts.Length == 1 ? facts[0] : "")
                     .What(
-                        $"Message '{contract.Name}' requires '{string.Join(", ", facts.Select(static fact => fact.Replace("global::", "")))}' at entry.")
-                    .Found($"Mocha dispatch does not supply that proof for '{affected}'.")
-                    .Guide($"Put the precondition on an inner step. Establish it inside '{contract.Name}.Execute'.")
-                    .Avoid("Do not remove the safety check from the inner work.")
+                        string.Format(
+                            MessageContractValidator_Validate_What,
+                            contract.Name,
+                            string.Join(", ", facts.Select(static fact => fact.Replace("global::", "")))))
+                    .Found(string.Format(MessageContractValidator_Validate_Found, affected))
+                    .Guide(string.Format(MessageContractValidator_Validate_Guide, contract.Name))
+                    .Avoid(MessageContractValidator_Validate_Avoid)
                     .Build());
         }
 
@@ -65,7 +72,10 @@ internal static class MessageContractValidator
                     location,
                     contract,
                     resource,
-                    new("Mocha dispatch", "none", Work: null)));
+                    new(
+                        MessageContractValidator_Validate_DispatchRegion,
+                        MessageContractValidator_Validate_NoActiveScope,
+                        Work: null)));
         }
 
         if (!contract.CanProjectMessageResponse)
@@ -85,16 +95,19 @@ internal static class MessageContractValidator
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.IncompatibleMessageResponse, location)
                 .Step(contract.DisplayName)
-                .What($"Message '{contract.Name}' cannot expose response '{shape.Message.DeclaredResponse}'.")
-                .Found("Foam cannot determine every error type that Execute can return.");
+                .What(
+                    string.Format(
+                        MessageContractValidator_Validate_WhatUnknownErrors,
+                        contract.Name,
+                        shape.Message.DeclaredResponse))
+                .Found(MessageContractValidator_Validate_FoundUnknownErrors);
             if (unknownErrorCall is { } call)
             {
-                diagnostic.Guide(
-                    $"Handle every error of '{call}' with OrElse or MapError, or call a step with known errors.");
+                diagnostic.Guide(string.Format(MessageContractValidator_Validate_GuideUnknownErrorCall, call));
             }
             else if (contract.MessageErrorSource.HasFlag(MessageErrorSource.ObjectArm))
             {
-                diagnostic.Guide("Return concrete error types from MapError arms.");
+                diagnostic.Guide(MessageContractValidator_Validate_GuideObjectArm);
             }
 
             diagnostics.Add(diagnostic.Build());

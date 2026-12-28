@@ -1,6 +1,7 @@
 using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -61,7 +62,8 @@ internal sealed class CallAnalysis(
 
         contract = OpenConditions.Close(operation, binding, state, out var unknownConditions)!;
         // FOAM206 rejects a method group of a generic step in the same project without a type argument.
-        if (operation is { IsFactoryMethodGroup: true, FactoryArity: null } && !binding.Imported)
+        if (operation is { IsFactoryMethodGroup: true, FactoryArity: null }
+            && !binding.Imported)
         {
             unknownConditions = [];
         }
@@ -100,8 +102,7 @@ internal sealed class CallAnalysis(
         var diagnosticStart = analysis.Diagnostics.Count;
         if (!needsChildType)
         {
-            analysis.Diagnostics.AddRange(
-                BuildConditionDiagnostics(operation, contract, unknownConditions, arguments));
+            analysis.Diagnostics.AddRange(BuildConditionDiagnostics(operation, contract, unknownConditions, arguments));
         }
         if (arguments.ChildArgument is null && contract.HasChild)
         {
@@ -142,7 +143,8 @@ internal sealed class CallAnalysis(
             }
         }
         // Only the answer itself proves the fact, so the proof belongs to that value and not to the path.
-        if (arguments.AnswerProofs is { } proofs && contract is { HasChild: false, Value: "global::System.Boolean" })
+        if (arguments.AnswerProofs is { } proofs
+            && contract is { HasChild: false, Value: "global::System.Boolean" })
         {
             result.Value = result.Value.WithAnswerProofs(proofs);
             analysis.AnswerProofs.AddRange(proofs);
@@ -164,9 +166,10 @@ internal sealed class CallAnalysis(
                 FoamDiagnosticBuilder
                     .Create(Errors.OpenConditionType, operation.Location)
                     .Step(contract.DisplayName)
-                    .What($"'{call}' leaves the condition '{condition}' of '{contract.Name}' open.")
-                    .Guide($"Write a concrete type for '{condition}'.")
-                    .Build()),
+                    .What(string.Format(CallAnalysis_BuildConditionDiagnostics_What, call, condition, contract.Name))
+                    .Guide(string.Format(CallAnalysis_BuildConditionDiagnostics_Guide, condition))
+                    .Build()
+            ),
             .. arguments.Diagnostics ?? [],
             .. conditions.CheckOmittedInputs(operation, contract) ?? []
         ];
@@ -198,16 +201,18 @@ internal sealed class CallAnalysis(
             var builder = FoamDiagnosticBuilder.Create(Errors.AmbiguousStep, operation.Location).Step(step);
             if (operation.Overload?.Helper is { } method)
             {
-                builder.What($"'{call}' in '{step}' matches the step {candidates} and the helper method '{method}'.");
+                builder.What(string.Format(CallAnalysis_AnalyzeUnboundCall_What, call, step, candidates, method));
             }
             else
             {
-                builder.What($"'{call}' in '{step}' matches multiple steps.").Found($"Candidates: {candidates}.");
+                builder
+                    .What(string.Format(CallAnalysis_AnalyzeUnboundCall_WhatAmbiguousStep, call, step))
+                    .Found(string.Format(CallAnalysis_AnalyzeUnboundCall_Found, candidates));
             }
             analysis.Diagnostics.Add(
                 builder
                     .Guide(DiagnosticChoices.QualifyCall(operation, choices))
-                    .Avoid("Do not rely on import order.")
+                    .Avoid(CallAnalysis_AnalyzeUnboundCall_Avoid)
                     .Build()
                     .WithCandidates(choices.Select(DiagnosticChoices.Identity)));
             return UnknownCallResult();
@@ -228,7 +233,7 @@ internal sealed class CallAnalysis(
             return analysis.UnsupportedExpression(
                 operation,
                 call,
-                operation.IsFactoryMethodGroup ? "method group" : "InvocationExpression");
+                operation.IsFactoryMethodGroup ? CallAnalysis_AnalyzeUnboundCall_MethodGroup : "InvocationExpression");
         }
         if (operation.BoundStepHelper is { } helper)
         {
@@ -236,10 +241,14 @@ internal sealed class CallAnalysis(
                 FoamDiagnosticBuilder
                     .Create(Errors.StepReturningHelper, operation.Location)
                     .Step(step)
-                    .What($"'{step}' composes the result of helper '{helper}'.")
-                    .Found($"'{call}' returns '{operation.HelperResultType}', not a declared plan call.")
-                    .Guide("Compose the helper's steps directly at this call site.")
-                    .Avoid("Do not replace the helper with another method that returns a step.")
+                    .What(string.Format(CallAnalysis_AnalyzeUnboundCall_WhatStepReturningHelper, step, helper))
+                    .Found(
+                        string.Format(
+                            CallAnalysis_AnalyzeUnboundCall_FoundStepReturningHelper,
+                            call,
+                            operation.HelperResultType))
+                    .Guide(CallAnalysis_AnalyzeUnboundCall_Guide)
+                    .Avoid(CallAnalysis_AnalyzeUnboundCall_AvoidStepReturningHelper)
                     .PlanRejection("step-returning helper", step)
                     .Build());
             return FlowResult.Leaf(PlanOperationKind.Unknown);
@@ -248,10 +257,13 @@ internal sealed class CallAnalysis(
             FoamDiagnosticBuilder
                 .Create(Errors.UnknownStep, operation.Location)
                 .Step(step)
-                .What($"'{call}' in '{step}' does not name a known step.")
-                .Found($"No visible Foam factory matches '{operation.FactoryName ?? operation.Name ?? call}'.")
-                .Guide("Call the intended '[Step]' record through its namespace's 'Steps' factory.")
-                .Avoid("Do not substitute an arbitrary helper that returns 'IStep<T>'."));
+                .What(string.Format(CallAnalysis_AnalyzeUnboundCall_WhatUnknownStep, call, step))
+                .Found(
+                    string.Format(
+                        CallAnalysis_AnalyzeUnboundCall_FoundUnknownStep,
+                        operation.FactoryName ?? operation.Name ?? call))
+                .Guide(CallAnalysis_AnalyzeUnboundCall_GuideUnknownStep)
+                .Avoid(CallAnalysis_AnalyzeUnboundCall_AvoidUnknownStep));
         result.HasUnknownCalleeErrors = true;
         result.MessageErrorSource = MessageErrorSource.InvalidCallee;
         return result;
@@ -268,12 +280,16 @@ internal sealed class CallAnalysis(
             FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, operation.Location)
                 .Step(step)
-                .What($"'{step}' cannot compose '{call}'.")
-                .Found($"C# finds the member '{hidden}' of '{step}' before 'Flow.{hidden}'.")
+                .What(string.Format(CallAnalysis_RejectHiddenByMember_What, step, call))
+                .Found(string.Format(CallAnalysis_RejectHiddenByMember_Found, hidden, step, hidden))
                 .Guide(
                     operation.CanStepBehindMemberTakeCall && hiddenStep is not null
-                        ? $"Write 'Flow.{hidden}(...)' for Foam's operation, or '{DiagnosticChoices.Factory(hiddenStep.Identity)}(...)' for the step '{hiddenStep.DisplayName}'."
-                        : $"Write 'Flow.{hidden}(...)'."));
+                        ? string.Format(
+                            CallAnalysis_RejectHiddenByMember_Guide,
+                            hidden,
+                            DiagnosticChoices.Factory(hiddenStep.Identity),
+                            hiddenStep.DisplayName)
+                        : string.Format(CallAnalysis_RejectHiddenByMember_GuideHiddenOperation, hidden)));
     }
 
     private static FlowResult UnknownCallResult()
@@ -310,9 +326,9 @@ internal sealed class CallAnalysis(
                 .Create(Errors.OmittedWrapperChild, operation.Location)
                 .Step(contract.DisplayName)
                 .Input(child.Name)
-                .What($"'{call}' omits child input '{child.Name}'.")
-                .Found($"'{contract.DisplayName}' has no explicit child argument here.")
-                .Guide($"Pass the child directly as argument '{child.Name}'.")
+                .What(string.Format(CallAnalysis_ReportOmittedChild_What, call, child.Name))
+                .Found(string.Format(CallAnalysis_ReportOmittedChild_Found, contract.DisplayName))
+                .Guide(string.Format(CallAnalysis_ReportOmittedChild_Guide, child.Name))
                 .Build());
     }
 
@@ -415,14 +431,16 @@ internal sealed class CallAnalysis(
         if (value is not { IsChild: true })
         {
             var step = analysis.Plan.Owner.Contract.DisplayName;
-            var expression = operation.Name is { Name.Length: > 0 } variable ? variable.Name : "missing expression";
+            var expression = operation.Name is { Name.Length: > 0 } variable
+                ? variable.Name
+                : CallAnalysis_AnalyzeVariable_MissingExpression;
             return analysis.Reject(
                 FoamDiagnosticBuilder
                     .Create(Errors.IndirectStepValue, operation.Location)
                     .Step(step)
-                    .What($"'{step}' composes stored step value '{expression}'.")
-                    .Found($"'{expression}' is not a declared wrapper child.")
-                    .Guide("Replace the stored value with a direct step expression at this site."));
+                    .What(string.Format(CallAnalysis_AnalyzeVariable_What, step, expression))
+                    .Found(string.Format(CallAnalysis_AnalyzeVariable_Found, expression))
+                    .Guide(CallAnalysis_AnalyzeVariable_Guide));
         }
 
         state.VisitChild();

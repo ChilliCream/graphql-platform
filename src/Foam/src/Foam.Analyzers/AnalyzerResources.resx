@@ -12,6 +12,378 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="CallAnalysis_AnalyzeUnboundCall_Avoid" xml:space="preserve">
+    <value>Do not rely on import order.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_AvoidStepReturningHelper" xml:space="preserve">
+    <value>Do not replace the helper with another method that returns a step.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_AvoidUnknownStep" xml:space="preserve">
+    <value>Do not substitute an arbitrary helper that returns 'IStep&lt;T&gt;'.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_Found" xml:space="preserve">
+    <value>Candidates: {0}.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_FoundStepReturningHelper" xml:space="preserve">
+    <value>'{0}' returns '{1}', not a declared plan call.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_FoundUnknownStep" xml:space="preserve">
+    <value>No visible Foam factory matches '{0}'.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_Guide" xml:space="preserve">
+    <value>Compose the helper's steps directly at this call site.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_GuideUnknownStep" xml:space="preserve">
+    <value>Call the intended '[Step]' record through its namespace's 'Steps' factory.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_MethodGroup" xml:space="preserve">
+    <value>method group</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_What" xml:space="preserve">
+    <value>'{0}' in '{1}' matches the step {2} and the helper method '{3}'.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_WhatAmbiguousStep" xml:space="preserve">
+    <value>'{0}' in '{1}' matches multiple steps.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_WhatStepReturningHelper" xml:space="preserve">
+    <value>'{0}' composes the result of helper '{1}'.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeUnboundCall_WhatUnknownStep" xml:space="preserve">
+    <value>'{0}' in '{1}' does not name a known step.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeVariable_Found" xml:space="preserve">
+    <value>'{0}' is not a declared wrapper child.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeVariable_Guide" xml:space="preserve">
+    <value>Replace the stored value with a direct step expression at this site.</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeVariable_MissingExpression" xml:space="preserve">
+    <value>missing expression</value>
+  </data>
+  <data name="CallAnalysis_AnalyzeVariable_What" xml:space="preserve">
+    <value>'{0}' composes stored step value '{1}'.</value>
+  </data>
+  <data name="CallAnalysis_BuildConditionDiagnostics_Guide" xml:space="preserve">
+    <value>Write a concrete type for '{0}'.</value>
+  </data>
+  <data name="CallAnalysis_BuildConditionDiagnostics_What" xml:space="preserve">
+    <value>'{0}' leaves the condition '{1}' of '{2}' open.</value>
+  </data>
+  <data name="CallAnalysis_RejectHiddenByMember_Found" xml:space="preserve">
+    <value>C# finds the member '{0}' of '{1}' before 'Flow.{2}'.</value>
+  </data>
+  <data name="CallAnalysis_RejectHiddenByMember_Guide" xml:space="preserve">
+    <value>Write 'Flow.{0}(...)' for Foam's operation, or '{1}(...)' for the step '{2}'.</value>
+  </data>
+  <data name="CallAnalysis_RejectHiddenByMember_GuideHiddenOperation" xml:space="preserve">
+    <value>Write 'Flow.{0}(...)'.</value>
+  </data>
+  <data name="CallAnalysis_RejectHiddenByMember_What" xml:space="preserve">
+    <value>'{0}' cannot compose '{1}'.</value>
+  </data>
+  <data name="CallAnalysis_ReportOmittedChild_Found" xml:space="preserve">
+    <value>'{0}' has no explicit child argument here.</value>
+  </data>
+  <data name="CallAnalysis_ReportOmittedChild_Guide" xml:space="preserve">
+    <value>Pass the child directly as argument '{0}'.</value>
+  </data>
+  <data name="CallAnalysis_ReportOmittedChild_What" xml:space="preserve">
+    <value>'{0}' omits child input '{1}'.</value>
+  </data>
+  <data name="CompositionErrorCheck_Check_Fix" xml:space="preserve">
+    <value>Name the concrete error type explicitly: '{0}'.</value>
+  </data>
+  <data name="CompositionErrorCheck_Check_Guide" xml:space="preserve">
+    <value>Name the concrete error type explicitly as '{0}'.</value>
+  </data>
+  <data name="ConditionAnalysis_AdviseAnswerTest_Guide" xml:space="preserve">
+    <value>'{0}' proves '{1}' only when its answer is '{2}'. Test the answer in a conditional, alone or as an operand of '{3}'.</value>
+  </data>
+  <data name="ConditionAnalysis_CheckArgument_FoundPath" xml:space="preserve">
+    <value>The path '{0}' reaches the call without that fact.</value>
+  </data>
+  <data name="ConditionAnalysis_CheckArgument_Guide" xml:space="preserve">
+    <value>Check '{0}' before '{1}' on that path.</value>
+  </data>
+  <data name="ConditionAnalysis_CheckArgument_PrecedingResult" xml:space="preserve">
+    <value>the preceding result</value>
+  </data>
+  <data name="ConditionAnalysis_CheckOmittedInputs_DefaultArgument" xml:space="preserve">
+    <value>default: {0}</value>
+  </data>
+  <data name="ConditionAnalysis_CheckOmittedInputs_DefaultValue" xml:space="preserve">
+    <value>the default value</value>
+  </data>
+  <data name="ConditionAnalysis_CheckOmittedInputs_OmittedArgument" xml:space="preserve">
+    <value>omitted argument</value>
+  </data>
+  <data name="ConditionAnalysis_MissingInputCondition_Avoid" xml:space="preserve">
+    <value>Do not assign to the checked name in Execute. A written name carries no facts.</value>
+  </data>
+  <data name="ConditionAnalysis_MissingInputCondition_What" xml:space="preserve">
+    <value>'{0}' requires '{1}' on input '{2}' with value '{3}'.</value>
+  </data>
+  <data name="ConditionAnalysis_MissingOmittedCondition_Found" xml:space="preserve">
+    <value>The call omits '{0}' and uses '{1}'.</value>
+  </data>
+  <data name="ConditionAnalysis_MissingOmittedCondition_Guide" xml:space="preserve">
+    <value>Bind '{0}' to a name and check that value before '{1}'. Pass the checked name as '{2}'.</value>
+  </data>
+  <data name="ConditionAnalysis_ReportRejectedByHidingStep_Found" xml:space="preserve">
+    <value>The step '{0}' hides 'Flow.{1}' and cannot take these arguments.</value>
+  </data>
+  <data name="ConditionAnalysis_ReportRejectedByHidingStep_Guide" xml:space="preserve">
+    <value>Write 'Flow.{0}(...)' for Foam's operation, or pass arguments that '{1}' accepts.</value>
+  </data>
+  <data name="ConditionAnalysis_ReportRejectedByHidingStep_What" xml:space="preserve">
+    <value>'{0}' cannot compose '{1}'.</value>
+  </data>
+  <data name="ConditionAnalysis_UnmatchedArgument_Found" xml:space="preserve">
+    <value>'{0}' accepts '{1}'.</value>
+  </data>
+  <data name="ConditionAnalysis_UnmatchedArgument_Guide" xml:space="preserve">
+    <value>Match that argument to the declared input list, or write 'Flow.{0}(...)' for Foam's operation.</value>
+  </data>
+  <data name="ConditionAnalysis_UnmatchedArgument_GuideUnmatchedInput" xml:space="preserve">
+    <value>Match that argument to the declared input list.</value>
+  </data>
+  <data name="ConditionAnalysis_UnmatchedArgument_MissingExpression" xml:space="preserve">
+    <value>missing expression</value>
+  </data>
+  <data name="ConditionAnalysis_UnmatchedArgument_NoInputs" xml:space="preserve">
+    <value>no inputs</value>
+  </data>
+  <data name="ConditionAnalysis_UnmatchedArgument_What" xml:space="preserve">
+    <value>'{0}' cannot bind argument '{1}'.</value>
+  </data>
+  <data name="ConditionAnalysis_UnnamedArgument_Found" xml:space="preserve">
+    <value>Found '{0}' for '{1}'.</value>
+  </data>
+  <data name="ConditionAnalysis_UnnamedArgument_Guide" xml:space="preserve">
+    <value>Bind the value before the call. Pass the same name to '{0}'.</value>
+  </data>
+  <data name="ConditionAnalysis_UnnamedArgument_What" xml:space="preserve">
+    <value>'{0}' establishes '{1}' on input '{2}', but there is no named value.</value>
+  </data>
+  <data name="ConditionAnalysis_UnnamedValue" xml:space="preserve">
+    <value>unnamed value</value>
+  </data>
+  <data name="ConditionAnalysis_Verify_Avoid" xml:space="preserve">
+    <value>Do not add another Ensures annotation to stand in for a check.</value>
+  </data>
+  <data name="ConditionAnalysis_Verify_Found" xml:space="preserve">
+    <value>The successful path '{0}' lacks that fact.</value>
+  </data>
+  <data name="ConditionAnalysis_Verify_Guide" xml:space="preserve">
+    <value>Establish '{0}' on '{1}' before returning success on that path.</value>
+  </data>
+  <data name="ConditionAnalysis_Verify_Result" xml:space="preserve">
+    <value>the result</value>
+  </data>
+  <data name="ConditionAnalysis_Verify_What" xml:space="preserve">
+    <value>'{0}' does not establish '{1}' on '{2}'.</value>
+  </data>
+  <data name="ConditionAttributeInspector_InspectAnswers_Guide" xml:space="preserve">
+    <value>Write 'When = true' if the answer decides.</value>
+  </data>
+  <data name="ConditionAttributeInspector_InspectAnswers_GuideInput" xml:space="preserve">
+    <value>Remove 'When'. Success is then the proof.</value>
+  </data>
+  <data name="ConditionAttributeInspector_InspectAnswers_GuideReturn" xml:space="preserve">
+    <value>'When' applies only to an input. Remove 'When'. Success is then the proof.</value>
+  </data>
+  <data name="ConditionAttributeInspector_InspectAnswers_What" xml:space="preserve">
+    <value>'{0}' declares 'When' on its return value.</value>
+  </data>
+  <data name="ConditionAttributeInspector_InspectAnswers_WhatInputWithoutAnswer" xml:space="preserve">
+    <value>'{0}' declares 'When' on '{1}', but its value is '{2}', not 'bool'.</value>
+  </data>
+  <data name="ConditionAttributeInspector_InspectAnswers_WhatProofIgnoresAnswer" xml:space="preserve">
+    <value>'{0}' returns a 'bool', but success alone proves '{1}' on '{2}', also when the answer is 'false'.</value>
+  </data>
+  <data name="ConditionAttributeInspector_Inspect_Fix" xml:space="preserve">
+    <value>Foam verifies 'Ensures' only on a composition. Write 'Proves&lt;{0}&gt;' if the code of '{1}' checks this.</value>
+  </data>
+  <data name="ConditionAttributeInspector_Inspect_FixCompositionProof" xml:space="preserve">
+    <value>Foam verifies what a composition guarantees. Write 'Ensures&lt;{0}&gt;'.</value>
+  </data>
+  <data name="ConditionAttributeInspector_Inspect_Guide" xml:space="preserve">
+    <value>Foam verifies what a composition guarantees. Remove the attribute.</value>
+  </data>
+  <data name="ConditionAttributeInspector_UnknownName_Guide" xml:space="preserve">
+    <value>Write the condition as a type argument.</value>
+  </data>
+  <data name="ConditionAttributeInspector_UnknownName_GuideTypeParameters" xml:space="preserve">
+    <value>Write {0}.</value>
+  </data>
+  <data name="ConditionAttributeInspector_UnknownName_What" xml:space="preserve">
+    <value>'{0}' names the condition '{1}', but it has no type parameter with this name.</value>
+  </data>
+  <data name="ConditionAttributeInspector_WrongKind_Composition" xml:space="preserve">
+    <value>'{0}' declares '{1}' on '{2}', but it is a composition.</value>
+  </data>
+  <data name="ConditionAttributeInspector_WrongKind_Leaf" xml:space="preserve">
+    <value>'{0}' declares '{1}' on '{2}', but it is a leaf.</value>
+  </data>
+  <data name="ConditionAttributeInspector_WrongKind_Result" xml:space="preserve">
+    <value>the result</value>
+  </data>
+  <data name="DeclarationInspector_InvalidExecuteResult_Found" xml:space="preserve">
+    <value>Found '{0}'.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidExecuteResult_What" xml:space="preserve">
+    <value>'{0}.Execute' has an unsupported signature.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidGenericLeaf_FoundArity" xml:space="preserve">
+    <value>Found '{0}'. It has {1} type parameters.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidGenericLeaf_FoundMessage" xml:space="preserve">
+    <value>Found '{0}'. It is also a message.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidGenericLeaf_What" xml:space="preserve">
+    <value>The generic leaf '{0}' has an unsupported signature.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidRecord_Found" xml:space="preserve">
+    <value>Found '{0}'.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidRecord_Guide" xml:space="preserve">
+    <value>Declare it as a concrete, top-level partial record: '{0}'.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidRecord_What" xml:space="preserve">
+    <value>'{0}' has an invalid step declaration.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidWrapperSignature_Found" xml:space="preserve">
+    <value>Found '{0}' with child inputs '{1}'.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidWrapperSignature_FoundConstraints" xml:space="preserve">
+    <value>Found '{0}' with child inputs '{1}'. The wrapper constrains '{2}'.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidWrapperSignature_Guide" xml:space="preserve">
+    <value>Declare one 'IStep&lt;T&gt;' child and parameterless 'IStep&lt;T&gt; Execute()': '{0}'.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidWrapperSignature_GuideGeneric" xml:space="preserve">
+    <value>Declare one 'IStep&lt;T&gt;' child and parameterless 'IStep&lt;T&gt; Execute()': '{0}'. Use at most two type parameters without constraints. Use the first as the child and result type. It can have the constraint 'class', and then the result type can be 'T?'.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidWrapperSignature_GuideGenericMessage" xml:space="preserve">
+    <value>Declare one 'IStep&lt;T&gt;' child and parameterless 'IStep&lt;T&gt; Execute()': '{0}'. Move the message interface to a separate step that calls the wrapper. Use at most two type parameters without constraints. Use the first as the child and result type. It can have the constraint 'class', and then the result type can be 'T?'.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidWrapperSignature_GuideMessage" xml:space="preserve">
+    <value>Declare one 'IStep&lt;T&gt;' child and parameterless 'IStep&lt;T&gt; Execute()': '{0}'. Move the message interface to a separate step that calls the wrapper.</value>
+  </data>
+  <data name="DeclarationInspector_InvalidWrapperSignature_NoChildren" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="DeclarationInspector_InvalidWrapperSignature_What" xml:space="preserve">
+    <value>'{0}' has an invalid wrapper signature.</value>
+  </data>
+  <data name="DeclarationInspector_OpenGenericLeafResult_FoundError" xml:space="preserve">
+    <value>Found '{0}'. Its error type '{1}' depends on a type parameter.</value>
+  </data>
+  <data name="DeclarationInspector_OpenGenericLeafResult_FoundValue" xml:space="preserve">
+    <value>Found '{0}'. Its value type '{1}' depends on a type parameter.</value>
+  </data>
+  <data name="DeclarationInspector_OpenGenericLeafResult_Guide" xml:space="preserve">
+    <value>In a generic leaf that can fail, use a value type and error types without type parameters, such as 'Result&lt;Unit&gt;'. A generic leaf that cannot fail can return any value.</value>
+  </data>
+  <data name="DeclarationInspector_ReadExecutionMethod_Avoid" xml:space="preserve">
+    <value>Do not use 'dynamic' in a leaf's success type.</value>
+  </data>
+  <data name="DeclarationInspector_ReadExecutionMethod_Found" xml:space="preserve">
+    <value>Found '{0}'.</value>
+  </data>
+  <data name="DeclarationInspector_ReadExecutionMethod_FoundMissing" xml:space="preserve">
+    <value>Found no 'Execute' member.</value>
+  </data>
+  <data name="DeclarationInspector_ReadExecutionMethod_Guide" xml:space="preserve">
+    <value>Use one non-generic method with a body and by-value parameters: '{0}'.</value>
+  </data>
+  <data name="DeclarationInspector_ReadExecutionMethod_GuideDynamicReturn" xml:space="preserve">
+    <value>Replace 'dynamic' with 'object' (or 'object?' for a nullable value) or a concrete type.</value>
+  </data>
+  <data name="DeclarationInspector_ReadExecutionMethod_What" xml:space="preserve">
+    <value>'{0}' needs one instance method named 'Execute'.</value>
+  </data>
+  <data name="DeclarationInspector_ReportInvalidReturn_Avoid" xml:space="preserve">
+    <value>Return an awaitable so Foam can wait for the step.</value>
+  </data>
+  <data name="DeclarationInspector_ReportInvalidReturn_AvoidExecutionParameters" xml:space="preserve">
+    <value>Do not add execution parameters to an 'IStep&lt;T&gt;' composition.</value>
+  </data>
+  <data name="DeclarationInspector_ReportInvalidReturn_AvoidNestedTask" xml:space="preserve">
+    <value>Return one task and await any inner task in Execute.</value>
+  </data>
+  <data name="DeclarationInspector_ReportInvalidReturn_Guide" xml:space="preserve">
+    <value>Return the plan from a parameterless 'IStep&lt;T&gt; Execute()' method, using the step's success type for 'T'.</value>
+  </data>
+  <data name="DeclarationInspector_ReportInvalidReturn_GuideUnsupportedReturn" xml:space="preserve">
+    <value>Return a value that can be stored in 'Result&lt;T&gt;', or return nothing.</value>
+  </data>
+  <data name="DeclarationInspector_ReservedStepMember_Found" xml:space="preserve">
+    <value>Foam reserves '{0}' on this step.</value>
+  </data>
+  <data name="DeclarationInspector_ReservedStepMember_Guide" xml:space="preserve">
+    <value>Rename '{0}' to a non-reserved name and update its uses.</value>
+  </data>
+  <data name="DeclarationInspector_ReservedStepMember_What" xml:space="preserve">
+    <value>'{0}' declares reserved member '{1}'.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateDeclaration_Avoid" xml:space="preserve">
+    <value>Do not redeclare a positional property.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateDeclaration_Found" xml:space="preserve">
+    <value>Foam reserves '{0}' for the generated factory or extension type.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateDeclaration_FoundNonPositionalConstructor" xml:space="preserve">
+    <value>'{0}' bypasses the input list '{1}'.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateDeclaration_Guide" xml:space="preserve">
+    <value>Rename the record to a non-reserved name and update its uses.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateDeclaration_GuideNonPositionalConstructor" xml:space="preserve">
+    <value>Use only the record's own positional inputs: '{0}'. Move custom construction logic into Execute.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateDeclaration_What" xml:space="preserve">
+    <value>Step type '{0}' uses a reserved name.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateDeclaration_WhatNonPositionalConstructor" xml:space="preserve">
+    <value>'{0}' does not use its positional inputs directly.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateGenericLeaf_GuideArity" xml:space="preserve">
+    <value>Use at most two type parameters.</value>
+  </data>
+  <data name="DeclarationInspector_ValidateGenericLeaf_GuideMessage" xml:space="preserve">
+    <value>Move the message interface to a step without type parameters that calls this one.</value>
+  </data>
+  <data name="DiagnosticChoices_ListWithRemaining_Truncated" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
+  <data name="DiagnosticChoices_List_None" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="DiagnosticChoices_QualifyCall_Guide" xml:space="preserve">
+    <value>Name the intended factory explicitly, including its namespace and type arguments where needed.</value>
+  </data>
+  <data name="DiagnosticChoices_QualifyCall_GuideQualified" xml:space="preserve">
+    <value>Name the intended factory explicitly: {0}.</value>
+  </data>
+  <data name="DiagnosticChoices_WithRepair_Avoid" xml:space="preserve">
+    <value>Do not assign to the checked name in Execute. A written name carries no facts.</value>
+  </data>
+  <data name="DiagnosticChoices_WithRepair_Fix" xml:space="preserve">
+    <value>Place the call inside the required scope: {0}.</value>
+  </data>
+  <data name="DiagnosticChoices_WithRepair_Guide" xml:space="preserve">
+    <value>Place the call inside the required scope using {0}. Pass the wrapper's other required inputs.</value>
+  </data>
+  <data name="DiagnosticChoices_WithRepair_GuideBind" xml:space="preserve">
+    <value>Bind the value once. Check it using {0} and pass the same value to the call.</value>
+  </data>
+  <data name="DiagnosticChoices_WithRepair_GuideCalls" xml:space="preserve">
+    <value>Check the same value before the call using {0}: {1}.</value>
+  </data>
+  <data name="DiagnosticChoices_WithRepair_GuideRequiredInputs" xml:space="preserve">
+    <value>Check the same value before the call using {0}. Supply the check's required inputs.</value>
+  </data>
   <data name="EndpointNativeAotChecks_Advice_ConstructorName" xml:space="preserve">
     <value>{0} constructor</value>
   </data>
@@ -48,6 +420,1071 @@
   <data name="EndpointNativeAotChecks_BinderAdvice_UnreferencedCodeThenDynamicCode" xml:space="preserve">
     <value>The binder '{0}' has [RequiresUnreferencedCode]: {1} The binder '{0}' has [RequiresDynamicCode]: {2} Use a binder that works in Native AOT.</value>
   </data>
+  <data name="Errors_DiscardedSuccessfulValue_Found" xml:space="preserve">
+    <value>'{2}' returns '{3}'.{4}</value>
+  </data>
+  <data name="Errors_DiscardedSuccessfulValue_What" xml:space="preserve">
+    <value>'{0}' discards a success value in '{1}'.</value>
+  </data>
+  <data name="Errors_FallbackHandlesEveryError_Avoid" xml:space="preserve">
+    <value>Do not recover unrelated errors by default.</value>
+  </data>
+  <data name="Errors_FallbackHandlesEveryError_Found" xml:space="preserve">
+    <value>'{2}' can produce '{3}'.{4}</value>
+  </data>
+  <data name="Errors_FallbackHandlesEveryError_What" xml:space="preserve">
+    <value>Fallback '{0}' in '{1}' handles every declared error.</value>
+  </data>
+  <data name="Errors_HandwrittenContractNotUsed_Fix" xml:space="preserve">
+    <value>Remove the attribute, or move '{0}' to another project.</value>
+  </data>
+  <data name="Errors_HandwrittenContractNotUsed_Found" xml:space="preserve">
+    <value>Foam reads a '[StepContract]' only from another assembly, so '{0}' can fail with unknown errors here.</value>
+  </data>
+  <data name="Errors_HandwrittenContractNotUsed_What" xml:space="preserve">
+    <value>'{0}' is composed in '{1}' without its step contract.</value>
+  </data>
+  <data name="Errors_NonPrivateExecute_Fix" xml:space="preserve">
+    <value>Declare it 'private'.</value>
+  </data>
+  <data name="Errors_NonPrivateExecute_Found" xml:space="preserve">
+    <value>It is declared '{1}'.</value>
+  </data>
+  <data name="Errors_NonPrivateExecute_What" xml:space="preserve">
+    <value>'{0}.Execute' is not private.</value>
+  </data>
+  <data name="ErrorTypeDiagnostic_At_Avoid" xml:space="preserve">
+    <value>Do not use 'object' as the error type.</value>
+  </data>
+  <data name="ErrorTypeDiagnostic_At_Found" xml:space="preserve">
+    <value>The error type is '{0}' and the contract expects '{1}'.</value>
+  </data>
+  <data name="ErrorTypeDiagnostic_At_Guide" xml:space="preserve">
+    <value>Use a concrete error type in '{0}'.</value>
+  </data>
+  <data name="ErrorTypeDiagnostic_At_UnknownType" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="ErrorTypeDiagnostic_At_What" xml:space="preserve">
+    <value>'{0}' in '{1}' has no verified error type.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckAnswers_FoundOperator" xml:space="preserve">
+    <value>C# selects the '{0}' of '{1}', but Foam read it as the one of 'bool' before the generated code existed. The condition can therefore ignore the answer of '{2}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckAnswers_FoundProofLost" xml:space="preserve">
+    <value>C# selects '{0}', whose answer does not prove '{1}' on '{2}'. Before the generated code existed, C# selected another method.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckAnswers_GuideProofLost" xml:space="preserve">
+    <value>Cast the arguments to the input types of the method that declares 'Proves', or call it through its class.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckAnswers_NoOperation" xml:space="preserve">
+    <value>no operation</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckAnswers_UnknownType" xml:space="preserve">
+    <value>an unknown type</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckConditions_Found" xml:space="preserve">
+    <value>The condition has the type '{0}', but Foam read it as 'bool' before the generated code existed.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckFactory_FoundMismatch" xml:space="preserve">
+    <value>C# selects '{0}', not '{1}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckFactory_FoundSelectedSymbol" xml:space="preserve">
+    <value>C# selects '{0}', not the Foam factory '{1}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckFactory_FoundSelectedType" xml:space="preserve">
+    <value>C# selects the type '{0}', not the Foam factory '{1}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckFactory_NoOperation" xml:space="preserve">
+    <value>no operation</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckFactory_UnverifiedConstruction" xml:space="preserve">
+    <value>the factory construction used in the plan</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckInvocation_ExpectedOperation" xml:space="preserve">
+    <value>Foam operation {0}</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckInvocation_Found" xml:space="preserve">
+    <value>'Assume' works only in a test, outside of a composition.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckInvocation_Guide" xml:space="preserve">
+    <value>Remove '{0}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckInvocation_What" xml:space="preserve">
+    <value>'{0}' in '{1}' assumes a condition inside of a composition.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckLeafBindings_Guide" xml:space="preserve">
+    <value>Use an explicit concrete error type at the failure that changes the declared error set.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckMethodGroup_ExpectedFactory" xml:space="preserve">
+    <value>the declared Foam factory for {0}</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckQueryMethod_ExpectedOperation" xml:space="preserve">
+    <value>Foam query operation {0}</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckValues_Found" xml:space="preserve">
+    <value>'{0}' has the type '{1}'. Foam did not see this ref struct before the generated code existed, and a branch cannot take one.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckValues_FoundChangedValue" xml:space="preserve">
+    <value>The value has the type '{0}', but Foam read it as '{1}' before the generated code existed.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckValues_FoundChangedVariable" xml:space="preserve">
+    <value>The variable has the type '{0}', but Foam read it as '{1}' before the generated code existed.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckValues_Guide" xml:space="preserve">
+    <value>Compute what the branch needs with 'Map' first, and cast the result to its type.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckValues_What" xml:space="preserve">
+    <value>'{0}' cannot compose the branch that reads '{1}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_ErrorNames_None" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_RecommendBool_GuideCast" xml:space="preserve">
+    <value>Cast the operands to 'bool'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_RecommendBool_GuideTest" xml:space="preserve">
+    <value>'{0}' has no conversion to 'bool', so write '(x ? true : false)' for an operand 'x' of that type.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_RecommendCast_GuideMultiple" xml:space="preserve">
+    <value>Foam cannot see the type of at least one argument while it generates code. Cast the arguments to their types.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_RecommendCast_GuideSingle" xml:space="preserve">
+    <value>Foam cannot see the type of '{0}' while it generates code. Cast the argument to its type.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_RecommendValueCast_GuideCastOperand" xml:space="preserve">
+    <value>Cast the value to '{0}', or cast the operand that changed.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_RecommendValueCast_GuideKeepType" xml:space="preserve">
+    <value>Cast the value to '{0}', or to '{1}' to keep the type that Foam read.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_RecommendValueCast_GuideStaticCast" xml:space="preserve">
+    <value>Cast the value to '{0}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_RecommendVariableCast_GuideStaticCast" xml:space="preserve">
+    <value>Cast the value that the variable reads to '{0}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_RecommendVariableCast_GuideVariableCast" xml:space="preserve">
+    <value>Cast the value that the variable reads to '{0}', or declare the variable as '{1}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_ReportMismatch_What" xml:space="preserve">
+    <value>'{0}' in '{1}' binds to the wrong operation.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_ReportUnexpected_Found" xml:space="preserve">
+    <value>C# selects '{0}', not '{1}'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_ReportUnexpected_Guide" xml:space="preserve">
+    <value>Qualify the intended target.</value>
+  </data>
+  <data name="FailingPattern_Reject_Found" xml:space="preserve">
+    <value>The C# compiler fails when it analyzes a pattern in this expression.</value>
+  </data>
+  <data name="FailingPattern_Reject_Guide" xml:space="preserve">
+    <value>Remove 'object' from behind the type that the pattern tests for, for example write 'Pair and (7, 1)' for 'Pair and object and (7, 1)'.</value>
+  </data>
+  <data name="FailingPattern_Reject_What" xml:space="preserve">
+    <value>'{0}' cannot compose '{1}'.</value>
+  </data>
+  <data name="FoamDiagnosticBuilder_Build_DefaultFix" xml:space="preserve">
+    <value>Use '{0}'.</value>
+  </data>
+  <data name="FoamDiagnosticBuilder_FormatCandidates_List" xml:space="preserve">
+    <value>Candidates: {0}.</value>
+  </data>
+  <data name="FoamDiagnosticBuilder_FormatCandidates_More" xml:space="preserve">
+    <value>Candidates: {0} and {1} more.</value>
+  </data>
+  <data name="GuardedStepUse_FormatRequirements_RequirementInput" xml:space="preserve">
+    <value>{0} on input '{1}'</value>
+  </data>
+  <data name="GuardedStepUse_FormatRequirements_RequirementScope" xml:space="preserve">
+    <value>the scope {0}</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_AvoidCondition" xml:space="preserve">
+    <value>Do not remove the condition from '{0}'.</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_AvoidConditions" xml:space="preserve">
+    <value>Do not remove the conditions from '{0}'.</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_Found" xml:space="preserve">
+    <value>Hot Chocolate runs the step without proving it.</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_FoundMultipleConditions" xml:space="preserve">
+    <value>Hot Chocolate runs the step without proving its conditions.</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_GuideConditions" xml:space="preserve">
+    <value>Return a [Step] whose Execute establishes {0} first and then calls '{1}'.</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_GuideConditionsAndScope" xml:space="preserve">
+    <value>Return a [Step] whose Execute establishes {0} and provides the scope {1} before calling '{2}'.</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_GuideScope" xml:space="preserve">
+    <value>Return a [Step] whose Execute provides the scope {0} first and then calls '{1}'.</value>
+  </data>
+  <data name="GuardedStepUse_ReportResolverReturn_What" xml:space="preserve">
+    <value>'{0}' returns '{1}', which requires {2}.</value>
+  </data>
+  <data name="GuardedStepUse_Report_Avoid" xml:space="preserve">
+    <value>Do not remove the condition from '{0}'.</value>
+  </data>
+  <data name="GuardedStepUse_Report_Found" xml:space="preserve">
+    <value>Foam verifies this only in the Execute of a composition.</value>
+  </data>
+  <data name="GuardedStepUse_Report_Guide" xml:space="preserve">
+    <value>If this test runs '{0}' on its own, add {1}.</value>
+  </data>
+  <data name="GuardedStepUse_Report_GuideInputConditions" xml:space="preserve">
+    <value>Call '{0}' in a [Step] that establishes {1} first, and run that step.</value>
+  </data>
+  <data name="GuardedStepUse_Report_GuideScopeConditions" xml:space="preserve">
+    <value>Call '{0}' inside that scope in a [Step], and run that step.</value>
+  </data>
+  <data name="GuardedStepUse_Report_What" xml:space="preserve">
+    <value>'{0}' requires the scope {1}.</value>
+  </data>
+  <data name="GuardedStepUse_Report_WhatAssumption" xml:space="preserve">
+    <value>'{0}' does not name {1}, which '{2}' requires.</value>
+  </data>
+  <data name="GuardedStepUse_Report_WhatInputAndScopeAssumption" xml:space="preserve">
+    <value>'{0}' does not name {1}, which '{2}' requires on input '{3}' and in the surrounding scope.</value>
+  </data>
+  <data name="GuardedStepUse_Report_WhatInputAssumption" xml:space="preserve">
+    <value>'{0}' does not name {1}, which '{2}' requires on input '{3}'.</value>
+  </data>
+  <data name="GuardedStepUse_Report_WhatInputConditions" xml:space="preserve">
+    <value>'{0}' requires {1}.</value>
+  </data>
+  <data name="GuardedStepUse_Report_WhatInputsAndScopeAssumption" xml:space="preserve">
+    <value>'{0}' does not name {1}, which '{2}' requires on inputs {3} and in the surrounding scope.</value>
+  </data>
+  <data name="GuardedStepUse_Report_WhatInputsAssumption" xml:space="preserve">
+    <value>'{0}' does not name {1}, which '{2}' requires on inputs {3}.</value>
+  </data>
+  <data name="GuardedValueCheck_Check_Found" xml:space="preserve">
+    <value>The step requires {0}. Foam cannot check a step's conditions inside a value.</value>
+  </data>
+  <data name="GuardedValueCheck_Check_Guide" xml:space="preserve">
+    <value>Run the step with 'from' or 'Then' and pass on its returned value instead.</value>
+  </data>
+  <data name="GuardedValueCheck_Check_GuideStoredStep" xml:space="preserve">
+    <value>Call the step in the composition and pass on its returned value instead.</value>
+  </data>
+  <data name="GuardedValueCheck_Check_WhatInlineStep" xml:space="preserve">
+    <value>'{0}' creates an unexecuted step in '{1}'.</value>
+  </data>
+  <data name="GuardedValueCheck_Check_WhatStoredStep" xml:space="preserve">
+    <value>'{0}' passes on an unexecuted step in '{1}'.</value>
+  </data>
+  <data name="HandlerRules_Analyze_Found" xml:space="preserve">
+    <value>The handler assigns '{0}', so it may not be the received error.</value>
+  </data>
+  <data name="HandlerRules_Analyze_Guide" xml:space="preserve">
+    <value>Return the new error, Error(...), or the error itself.</value>
+  </data>
+  <data name="HandlerRules_Analyze_What" xml:space="preserve">
+    <value>'{0}' in '{1}' returns a step from MapError.</value>
+  </data>
+  <data name="HandlerRules_IncompleteSwitch_Found" xml:space="preserve">
+    <value>'{0}' can fail with errors that Foam does not know.</value>
+  </data>
+  <data name="HandlerRules_IncompleteSwitch_FoundUnhandledError" xml:space="preserve">
+    <value>'{0}' can fail with '{1}'.</value>
+  </data>
+  <data name="HandlerRules_IncompleteSwitch_Guide" xml:space="preserve">
+    <value>Add a last arm: '_ =&gt; error'.</value>
+  </data>
+  <data name="HandlerRules_IncompleteSwitch_What" xml:space="preserve">
+    <value>The switch in '{0}' has no arm for unknown errors.</value>
+  </data>
+  <data name="HandlerRules_IncompleteSwitch_WhatUnhandledError" xml:space="preserve">
+    <value>The switch in '{0}' has no arm for '{1}'.</value>
+  </data>
+  <data name="HandlerRules_InvalidOrElse_Guide" xml:space="preserve">
+    <value>Return a step of type '{0}', Error(...), or the error itself.</value>
+  </data>
+  <data name="HandlerRules_InvalidOrElse_What" xml:space="preserve">
+    <value>'{0}' in '{1}' is not a valid OrElse result.</value>
+  </data>
+  <data name="HiddenErrorType_Analyze_Fix" xml:space="preserve">
+    <value>Write '{0}' instead, or '{1}' if you mean the generated type.</value>
+  </data>
+  <data name="HiddenErrorType_Analyze_Found" xml:space="preserve">
+    <value>Foam reserves '{0}' on this step.</value>
+  </data>
+  <data name="HiddenErrorType_Analyze_What" xml:space="preserve">
+    <value>'{0}' in '{1}' names the generated type '{2}', not '{3}'.</value>
+  </data>
+  <data name="LanguageVersionInspector_Inspect_Found" xml:space="preserve">
+    <value>The code that Foam generates for its steps needs C# 15.</value>
+  </data>
+  <data name="LanguageVersionInspector_Inspect_Guide" xml:space="preserve">
+    <value>Remove 'LangVersion' from the project, or set it to 15 or later.</value>
+  </data>
+  <data name="LanguageVersionInspector_Inspect_What" xml:space="preserve">
+    <value>This project uses C# {0}.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_AnalyzeMethod_Avoid" xml:space="preserve">
+    <value>Do not return a default result.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_AnalyzeMethod_Fix" xml:space="preserve">
+    <value>Return the explicit Foam outcome: '{0}'.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_AnalyzeMethod_FoundArm" xml:space="preserve">
+    <value>Found '{0}' on the '{1} arm' path.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_AnalyzeMethod_FoundExpressionBody" xml:space="preserve">
+    <value>Found '{0}' on the 'expression body' path.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_AnalyzeMethod_FoundFalse" xml:space="preserve">
+    <value>Found '{0}' on the '{1} is false' path.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_AnalyzeMethod_FoundReturn" xml:space="preserve">
+    <value>Found '{0}' on the 'return' path.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_AnalyzeMethod_FoundTrue" xml:space="preserve">
+    <value>Found '{0}' on the '{1} is true' path.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_AnalyzeMethod_Guide" xml:space="preserve">
+    <value>Return an explicit Foam outcome: use 'Ok(value)' for success or 'Error(error)' for failure, with the actual payload.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_AnalyzeMethod_What" xml:space="preserve">
+    <value>'{0}.Execute' returns an unclear outcome.</value>
+  </data>
+  <data name="MessageContractValidator_IncompatibleResponse_Avoid" xml:space="preserve">
+    <value>Do not discard declared failures to keep a response-free command.</value>
+  </data>
+  <data name="MessageContractValidator_IncompatibleResponse_Fix" xml:space="preserve">
+    <value>Use the generated result as the response: '{0}'.</value>
+  </data>
+  <data name="MessageContractValidator_IncompatibleResponse_Found" xml:space="preserve">
+    <value>Execute produces '{0}' and can fail with '{1}'.</value>
+  </data>
+  <data name="MessageContractValidator_IncompatibleResponse_What" xml:space="preserve">
+    <value>Message '{0}' cannot expose response '{1}'.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_Avoid" xml:space="preserve">
+    <value>Do not remove the safety check from the inner work.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_DispatchRegion" xml:space="preserve">
+    <value>Mocha dispatch</value>
+  </data>
+  <data name="MessageContractValidator_Validate_Found" xml:space="preserve">
+    <value>Mocha dispatch does not supply that proof for '{0}'.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_FoundUnknownErrors" xml:space="preserve">
+    <value>Foam cannot determine every error type that Execute can return.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_Guide" xml:space="preserve">
+    <value>Put the precondition on an inner step. Establish it inside '{0}.Execute'.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_GuideObjectArm" xml:space="preserve">
+    <value>Return concrete error types from MapError arms.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_GuideUnknownErrorCall" xml:space="preserve">
+    <value>Handle every error of '{0}' with OrElse or MapError, or call a step with known errors.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_NoActiveScope" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="MessageContractValidator_Validate_What" xml:space="preserve">
+    <value>Message '{0}' requires '{1}' at entry.</value>
+  </data>
+  <data name="MessageContractValidator_Validate_WhatUnknownErrors" xml:space="preserve">
+    <value>Message '{0}' cannot expose response '{1}'.</value>
+  </data>
+  <data name="MisplacedProof_Analyze_Guide" xml:space="preserve">
+    <value>Declare it on an input of a method or leaf that returns 'bool'.</value>
+  </data>
+  <data name="MisplacedProof_DescribeInput_WhatIgnoredProof" xml:space="preserve">
+    <value>'Proves' on '{0}' has no effect, because Foam follows only the answer of a method.</value>
+  </data>
+  <data name="MisplacedProof_DescribeNonStepProof_WhatLambda" xml:space="preserve">
+    <value>A lambda is no step, and Foam reads 'return: Proves' only on a leaf.</value>
+  </data>
+  <data name="MisplacedProof_DescribeNonStepProof_WhatNamed" xml:space="preserve">
+    <value>'{0}' is no step, and Foam reads 'return: Proves' only on a leaf.</value>
+  </data>
+  <data name="MochaMessageInspector_TryHandle_Found" xml:space="preserve">
+    <value>Found '{0}, {1}'.</value>
+  </data>
+  <data name="MochaMessageInspector_TryHandle_Guide" xml:space="preserve">
+    <value>Keep one message interface per step. Move the other contract to its own message record.</value>
+  </data>
+  <data name="MochaMessageInspector_TryHandle_What" xml:space="preserve">
+    <value>'{0}' declares multiple Mocha message interfaces.</value>
+  </data>
+  <data name="PlanAnalysisState_DescribePath_PathAtLine" xml:space="preserve">
+    <value>{0} at line {1}</value>
+  </data>
+  <data name="PlanAnalysisState_UnsupportedExpression_Avoid" xml:space="preserve">
+    <value>Do not cast the expression to 'IStep&lt;T&gt;' to hide its shape.</value>
+  </data>
+  <data name="PlanAnalysisState_UnsupportedExpression_Found" xml:space="preserve">
+    <value>'{0}' has no plan node for this use.</value>
+  </data>
+  <data name="PlanAnalysisState_UnsupportedExpression_Guide" xml:space="preserve">
+    <value>Move the work into a leaf returning a value or a 'Result&lt;T&gt;'. Compose that leaf at this site.</value>
+  </data>
+  <data name="PlanAnalysisState_UnsupportedExpression_What" xml:space="preserve">
+    <value>'{0}' cannot compose '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeBranches_Source" xml:space="preserve">
+    <value>the source</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeFail_ErrorExpression" xml:space="preserve">
+    <value>error expression</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_AvoidDynamicComposition" xml:space="preserve">
+    <value>Do not move dynamic plan construction into an 'IStep&lt;T&gt;' helper.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_AvoidObjectInitializer" xml:space="preserve">
+    <value>Do not replace the initializer with a with-expression.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FixWrongFlowOverload" xml:space="preserve">
+    <value>Write 'ForEach({0}, ...)'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_Found" xml:space="preserve">
+    <value>The MapError switch has no natural result type.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundCancellationHandler" xml:space="preserve">
+    <value>The handler does not expose a direct Foam failure.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundDynamicComposition" xml:space="preserve">
+    <value>'{0}' determines the work at runtime.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundGuardedStepValue" xml:space="preserve">
+    <value>Foam checks the conditions of a step only where the composition calls it.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundIfNullFailure" xml:space="preserve">
+    <value>The argument does not show a direct Foam error.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundNestingLimit" xml:space="preserve">
+    <value>The generator reaches depth '{0}' at '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundObjectInitializer" xml:space="preserve">
+    <value>Found '{0}' on '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundResourceCallback" xml:space="preserve">
+    <value>Found '{0}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundUnsupportedQueryClause" xml:space="preserve">
+    <value>'{0}' is not a Foam query clause.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundWrongConstructor" xml:space="preserve">
+    <value>C# selects '{0}', not positional constructor '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_FoundWrongFlowOverload" xml:space="preserve">
+    <value>C# selects '{0}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_Guide" xml:space="preserve">
+    <value>Write the error type: '(MyError)...'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideCancellationHandler" xml:space="preserve">
+    <value>Use a parameterless failure lambda of the form '() =&gt; Error(error)', with your cancellation error.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideDirectErrorUse" xml:space="preserve">
+    <value>Switch on '{0}' or return it unchanged. To read an error's data, match its type.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideDynamicComposition" xml:space="preserve">
+    <value>Run the data-dependent work inside a leaf returning 'Result&lt;{0}&gt;'. Compose that leaf at this site.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepValue" xml:space="preserve">
+    <value>Call the step in the composition.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideIfNullFailure" xml:space="preserve">
+    <value>Write '() =&gt; Error(error)', with the error for the missing value.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideNestingLimit" xml:space="preserve">
+    <value>Extract this subchain into a named '[Step]' composition and call it at this site.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideObjectInitializer" xml:space="preserve">
+    <value>Pass the values as positional inputs.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideResourceCallback" xml:space="preserve">
+    <value>Use a single-parameter expression lambda that calls a declared step.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideUnsupportedQueryClause" xml:space="preserve">
+    <value>Perform that data operation in a leaf returning a value or a 'Result&lt;T&gt;'. Compose that leaf at this site.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_GuideWrongConstructor" xml:space="preserve">
+    <value>Call the positional constructor '{0}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_What" xml:space="preserve">
+    <value>'{0}' cannot compose '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatCancellationHandler" xml:space="preserve">
+    <value>'{0}' cannot compose the cancellation handler '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatDirectErrorUse" xml:space="preserve">
+    <value>'{0}' in '{1}' uses the error '{2}' directly.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatDynamicComposition" xml:space="preserve">
+    <value>'{0}' builds steps dynamically in '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatGuardedStepValue" xml:space="preserve">
+    <value>'{0}' in '{1}' requires '{2}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatIfNullFailure" xml:space="preserve">
+    <value>'{0}' cannot compose the IfNull error '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatNestingLimit" xml:space="preserve">
+    <value>'{0}' exceeds the composition nesting limit.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatObjectInitializer" xml:space="preserve">
+    <value>'{0}' initializes '{1}' outside its positional inputs.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatResourceCallback" xml:space="preserve">
+    <value>'{0}' cannot compose the '{1}' callback for Using.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatUnsupportedQueryClause" xml:space="preserve">
+    <value>'{0}' cannot compose query clause '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatWrongConstructor" xml:space="preserve">
+    <value>'{0}' in '{1}' uses the wrong constructor.</value>
+  </data>
+  <data name="PlanAnalysis_AnalyzeUnsupported_WhatWrongFlowOverload" xml:space="preserve">
+    <value>'{0}' in '{1}' does not run steps.</value>
+  </data>
+  <data name="PlanAnalysis_CheckParallelLoop_Found" xml:space="preserve">
+    <value>'{0}' never suspends, and ParallelForEach does not use extra threads.</value>
+  </data>
+  <data name="PlanAnalysis_CheckParallelLoop_Guide" xml:space="preserve">
+    <value>Use 'ForEach', or make the step asynchronous if it does I/O.</value>
+  </data>
+  <data name="PlanAnalysis_CheckParallelLoop_What" xml:space="preserve">
+    <value>'{0}' in '{1}' runs one item at a time.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateBody_Avoid" xml:space="preserve">
+    <value>Do not replace the child with a synthetic Ok.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateBody_Found" xml:space="preserve">
+    <value>Foam reserves 'Error' on this step.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateBody_FoundChildNotCalled" xml:space="preserve">
+    <value>A successful path runs it '0' times.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateBody_FoundRecoveryBeyondChild" xml:space="preserve">
+    <value>It handles an error that does not come from '{0}', so Foam cannot tell whether '{1}' ran.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateBody_Guide" xml:space="preserve">
+    <value>Rename 'Error' to a non-reserved name and update its uses.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateBody_GuideChildCallCount" xml:space="preserve">
+    <value>Run the original child '{0}' once on each successful path.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateBody_GuideRecoveryBeyondChild" xml:space="preserve">
+    <value>Handle only the errors of '{0}'. Move the other step or operator into a wrapper of its own, and pass that wrapper to '{1}'.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateBody_What" xml:space="preserve">
+    <value>'{0}' declares reserved member 'Error'.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateBody_WhatChildExecution" xml:space="preserve">
+    <value>Wrapper '{0}' does not run child '{1}' exactly once on every successful path.</value>
+  </data>
+  <data name="PlanAnalysis_ValidateResult_SourceResultType" xml:space="preserve">
+    <value>the source result type</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_AvoidDynamicSteps" xml:space="preserve">
+    <value>Do not move dynamic plan construction into an 'IStep&lt;T&gt;' helper.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_AvoidStepHelper" xml:space="preserve">
+    <value>Do not replace the helper with another method that returns a step.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_AvoidUnsupportedSyntax" xml:space="preserve">
+    <value>Do not cast the expression to 'IStep&lt;T&gt;' to hide its shape.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundDirective" xml:space="preserve">
+    <value>Found '{0}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundDynamicItem" xml:space="preserve">
+    <value>'{0}' does not support 'dynamic' items.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundDynamicSteps" xml:space="preserve">
+    <value>'{0}' determines the work at runtime.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundExpressionWritesSlot" xml:space="preserve">
+    <value>The expression writes '{0}', a value from the composition.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundGuessedType" xml:space="preserve">
+    <value>An extension method hides the type of this expression until the step factories exist.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundHiddenSlot" xml:space="preserve">
+    <value>The expression reads the outer variable '{0}' and declares a local variable '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundInvalidOkValue" xml:space="preserve">
+    <value>'Flow.Ok' cannot take a value of the type '{0}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundInvalidProjection" xml:space="preserve">
+    <value>The generator cannot bind the Map block.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundMissingChildPlan" xml:space="preserve">
+    <value>The called step has no liftable composition plan.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundMissingItemType" xml:space="preserve">
+    <value>The generator cannot infer the {0} item type.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundOutOfScopeRead" xml:space="preserve">
+    <value>'{0}' is declared outside that expression, and generated code cannot carry its value there.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundProjectionHidesSlot" xml:space="preserve">
+    <value>The projection reads the outer variable '{0}' and declares a local variable '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundProjectionWritesSlot" xml:space="preserve">
+    <value>The projection writes '{0}', a value from the composition.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundReason" xml:space="preserve">
+    <value>{0}.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundRefStruct" xml:space="preserve">
+    <value>'{0}' has the type '{1}', and a branch cannot take a ref struct.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundUnknownTypeArgument" xml:space="preserve">
+    <value>Another source generator can declare it, but source generators do not see each other's code.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundUnnamedType" xml:space="preserve">
+    <value>Generated code cannot name the type of the computed value.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundUnresolvedOk" xml:space="preserve">
+    <value>The generator cannot infer the value type of 'Flow.Ok'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundUnsupportedSyntax" xml:space="preserve">
+    <value>'{0}' has no plan node for this use.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundUnverifiedFactory" xml:space="preserve">
+    <value>The generator cannot verify the constructed factory.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_FoundValueTypeChild" xml:space="preserve">
+    <value>The wrapper takes a child that returns a reference type. This one returns '{0}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideDirective" xml:space="preserve">
+    <value>Place the directive around the complete Execute declaration, not inside it.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideDynamicItem" xml:space="preserve">
+    <value>Convert the items to a static type before the loop, for example with 'items.Select(item =&gt; (Line)item)', and do not declare the item as 'dynamic'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideDynamicSteps" xml:space="preserve">
+    <value>Run the data-dependent work inside a leaf returning 'Result&lt;{0}&gt;'. Compose that leaf at this site.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideExpressionWritesSlot" xml:space="preserve">
+    <value>Compute the new value with let or Map, or change it inside a leaf.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideGuessedType" xml:space="preserve">
+    <value>Cast the value to its type: '({0})({1})'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideImportedWrapper" xml:space="preserve">
+    <value>Write the factory's type arguments explicitly, or compose the child step directly.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideInvalidProjection" xml:space="preserve">
+    <value>Check the block's references and types before composing it.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideKnownFactoryArguments" xml:space="preserve">
+    <value>Specify the type arguments explicitly: '{0}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideMissingChildPlan" xml:space="preserve">
+    <value>Fix the diagnostics for the called step before composing it.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideMissingItemType" xml:space="preserve">
+    <value>Write the item type: '(Line line) =&gt; ...'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideMissingPlan" xml:space="preserve">
+    <value>Fix the diagnostics for '{0}.Execute' before composing it.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideOutOfScopeRead" xml:space="preserve">
+    <value>Declare '{0}' in the expression that reads it, or pass the value on with 'let', 'Then' or a pattern of the condition.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideProjectionWritesSlot" xml:space="preserve">
+    <value>Copy the value to a local variable before changing it.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideRefStruct" xml:space="preserve">
+    <value>Match the value that it comes from, for example the string or the array, or compute what the branch needs with 'Map' first.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideRenameVariable" xml:space="preserve">
+    <value>Rename the local variable '{0}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideStepHelper" xml:space="preserve">
+    <value>Compose the helper's steps directly at this call site.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideTypeArgument" xml:space="preserve">
+    <value>Pass a value whose type can be a type argument, for example an array instead of a span.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideUnknownFactoryArguments" xml:space="preserve">
+    <value>Specify the type arguments explicitly: '{0}'. Replace the type parameter names with actual types.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideUnknownTypeArgument" xml:space="preserve">
+    <value>Declare '{0}' in your own code, or write a type argument that Foam knows, such as 'object'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideUnnamedType" xml:space="preserve">
+    <value>Use a named type or tuple for the computed value.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideUnresolvedOk" xml:space="preserve">
+    <value>Specify the type argument on 'Flow.Ok', for example 'Flow.Ok&lt;int&gt;(y + 1)'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideUnresolvedOkWithForm" xml:space="preserve">
+    <value>Specify the type argument on 'Flow.Ok', for example 'Flow.Ok&lt;int&gt;(y + 1)'. For this call, replace 'T' in '{0}' with the value type.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideUnsupportedBody" xml:space="preserve">
+    <value>Correct the method syntax and return one composition expression.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideUnsupportedSyntax" xml:space="preserve">
+    <value>Move the work into a leaf returning a value or a 'Result&lt;T&gt;'. Compose that leaf at this site.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideUnverifiedFactory" xml:space="preserve">
+    <value>Qualify the intended target and write its type arguments explicitly.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideValueTypeChild" xml:space="preserve">
+    <value>Map the child to a reference type, or use a wrapper without 'where T : class'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_GuideVoid" xml:space="preserve">
+    <value>Make this call in a step whose 'Execute' returns 'void', and compose that step.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatDirective" xml:space="preserve">
+    <value>'{0}.Execute' contains a directive inside the composition.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatDynamicSteps" xml:space="preserve">
+    <value>'{0}' builds steps dynamically in '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatHiddenSlot" xml:space="preserve">
+    <value>'{0}' cannot compose the expression.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatMissingPlan" xml:space="preserve">
+    <value>'{0}.Execute' has no liftable composition plan.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatOutOfScopeRead" xml:space="preserve">
+    <value>'{0}' cannot compose the expression that reads '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatProjectionHidesSlot" xml:space="preserve">
+    <value>'{0}' cannot compose the projection.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatRefStruct" xml:space="preserve">
+    <value>'{0}' cannot compose the branch that reads '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatStepHelper" xml:space="preserve">
+    <value>'{0}' composes the result of helper '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatTypeArguments" xml:space="preserve">
+    <value>Foam cannot infer the type arguments for '{0}' in '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatUnknownTypeArgument" xml:space="preserve">
+    <value>Foam does not know the type argument '{0}' of '{1}' in '{2}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatUnsupportedBody" xml:space="preserve">
+    <value>'{0}.Execute' does not have a liftable body.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatUnsupportedExpression" xml:space="preserve">
+    <value>'{0}' cannot compose '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatUnverifiedFactory" xml:space="preserve">
+    <value>'{0}' in '{1}' binds to the wrong operation.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Build_WhatValueTypeChild" xml:space="preserve">
+    <value>'{0}' cannot bind argument '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Statements_FoundWithoutReturn" xml:space="preserve">
+    <value>Found '{0}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Statements_FoundWithReturn" xml:space="preserve">
+    <value>Found '{0}' before '{1}'.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Statements_Guide" xml:space="preserve">
+    <value>Return one composition expression. Move imperative work into a leaf.</value>
+  </data>
+  <data name="PlanDiagnosticBuilder_Statements_What" xml:space="preserve">
+    <value>'{0}.Execute' contains statements before its composition return.</value>
+  </data>
+  <data name="PlanInspector_ReadOtherTarget_Found" xml:space="preserve">
+    <value>C# finds '{0}' before the step '{1}'.</value>
+  </data>
+  <data name="PlanInspector_ReadOtherTarget_Guide" xml:space="preserve">
+    <value>Write '{0}' for the step, or rename the other member.</value>
+  </data>
+  <data name="PlanInspector_ReadOtherTarget_What" xml:space="preserve">
+    <value>'{0}' cannot compose '{1}'.</value>
+  </data>
+  <data name="RecoveryAnalysis_CollectedChildErrors_Guide" xml:space="preserve">
+    <value>Handle the error after calling '{0}', where the child's errors are known.</value>
+  </data>
+  <data name="RecoveryAnalysis_CollectedChildErrors_What" xml:space="preserve">
+    <value>'Validate' in '{0}' collects errors from child '{1}'.</value>
+  </data>
+  <data name="RecoveryAnalysis_HandlerOnStepWithoutErrors_Found" xml:space="preserve">
+    <value>'{0}' cannot fail.</value>
+  </data>
+  <data name="RecoveryAnalysis_HandlerOnStepWithoutErrors_Guide" xml:space="preserve">
+    <value>Remove the '{0}' call.</value>
+  </data>
+  <data name="RecoveryAnalysis_HandlerOnStepWithoutErrors_What" xml:space="preserve">
+    <value>'{0}' handles the errors of a step that has none.</value>
+  </data>
+  <data name="RecoveryAnalysis_OpenChildErrors_Found" xml:space="preserve">
+    <value>The child's error set is open inside the wrapper.</value>
+  </data>
+  <data name="RecoveryAnalysis_OpenErrors_Found" xml:space="preserve">
+    <value>The source's error set is open here.</value>
+  </data>
+  <data name="RecoveryAnalysis_OpenErrors_Guide" xml:space="preserve">
+    <value>Handle every error, or name error types without a condition and end with '_ =&gt; error'. Otherwise handle the error after calling '{0}', where the child's errors are known.</value>
+  </data>
+  <data name="RecoveryAnalysis_OpenErrors_GuideChildExpression" xml:space="preserve">
+    <value>Handle the error where the errors from '{0}' are known.</value>
+  </data>
+  <data name="RecoveryAnalysis_OpenErrors_What" xml:space="preserve">
+    <value>Recovery '{0}' in '{1}' handles errors from child '{2}'.</value>
+  </data>
+  <data name="RecoveryAnalysis_OpenErrors_WhatChildExpression" xml:space="preserve">
+    <value>Recovery '{0}' in '{1}' handles errors from '{2}'.</value>
+  </data>
+  <data name="RecoveryAnalysis_ReportNonExhaustiveSwitch_Found" xml:space="preserve">
+    <value>'{0}' can fail with errors that Foam does not know.</value>
+  </data>
+  <data name="RecoveryAnalysis_ReportNonExhaustiveSwitch_Guide" xml:space="preserve">
+    <value>Add a last arm: '_ =&gt; error'.</value>
+  </data>
+  <data name="RecoveryAnalysis_ReportNonExhaustiveSwitch_What" xml:space="preserve">
+    <value>The switch in '{0}' has no arm for unknown errors.</value>
+  </data>
+  <data name="RecoveryAnalysis_RetryThatNeverRetries_FoundDeclaredErrors" xml:space="preserve">
+    <value>'{0}' can fail only with {1}.</value>
+  </data>
+  <data name="RecoveryAnalysis_RetryThatNeverRetries_FoundExactMatch" xml:space="preserve">
+    <value>'{0}' can fail only with {1}. 'Retry' matches the error type exactly, so {2} does not match {3}.</value>
+  </data>
+  <data name="RecoveryAnalysis_RetryThatNeverRetries_FoundInfallible" xml:space="preserve">
+    <value>'{0}' cannot fail.</value>
+  </data>
+  <data name="RecoveryAnalysis_RetryThatNeverRetries_GuideDerivedType" xml:space="preserve">
+    <value>Retry {0} instead.</value>
+  </data>
+  <data name="RecoveryAnalysis_RetryThatNeverRetries_GuideDerivedTypes" xml:space="preserve">
+    <value>Retry one of {0} instead.</value>
+  </data>
+  <data name="RecoveryAnalysis_RetryThatNeverRetries_GuideMove" xml:space="preserve">
+    <value>Retry an error from that list, or move the 'Retry' to the step that fails with {0}.</value>
+  </data>
+  <data name="RecoveryAnalysis_RetryThatNeverRetries_GuideRemove" xml:space="preserve">
+    <value>Remove the 'Retry' call.</value>
+  </data>
+  <data name="RecoveryAnalysis_RetryThatNeverRetries_GuideRuntimeType" xml:space="preserve">
+    <value>Retry the type that the failure has at run time.</value>
+  </data>
+  <data name="RecoveryAnalysis_RetryThatNeverRetries_What" xml:space="preserve">
+    <value>'Retry' in '{0}' never retries {1}.</value>
+  </data>
+  <data name="RecoveryAnalysis_Source" xml:space="preserve">
+    <value>the source</value>
+  </data>
+  <data name="RecoveryAnalysis_UntypedFallback_Fix" xml:space="preserve">
+    <value>Select one intended error with a switch arm: {0}.</value>
+  </data>
+  <data name="RecoveryAnalysis_ValidateWithoutErrors_Found" xml:space="preserve">
+    <value>None of the {0} steps can fail.</value>
+  </data>
+  <data name="RecoveryAnalysis_ValidateWithoutErrors_Guide" xml:space="preserve">
+    <value>Run the steps with 'from' clauses, or use 'WhenAll' to run them at the same time.</value>
+  </data>
+  <data name="RecoveryAnalysis_ValidateWithoutErrors_What" xml:space="preserve">
+    <value>'Validate' in '{0}' collects the errors of steps that have none.</value>
+  </data>
+  <data name="RecoveryAnalysis_WrapperWithoutHandledErrors_Found" xml:space="preserve">
+    <value>The child cannot fail.</value>
+  </data>
+  <data name="RecoveryAnalysis_WrapperWithoutHandledErrors_FoundUnmatchedErrorTypes" xml:space="preserve">
+    <value>The child cannot fail with '{0}'.</value>
+  </data>
+  <data name="RecoveryAnalysis_WrapperWithoutHandledErrors_Guide" xml:space="preserve">
+    <value>Remove the wrapper if it does nothing else.</value>
+  </data>
+  <data name="RecoveryAnalysis_WrapperWithoutHandledErrors_What" xml:space="preserve">
+    <value>'{0}' handles errors that its child does not have.</value>
+  </data>
+  <data name="ResolverAnalyzer_Analyze_Found" xml:space="preserve">
+    <value>A GraphQL field needs one.</value>
+  </data>
+  <data name="ResolverAnalyzer_Analyze_Guide" xml:space="preserve">
+    <value>Return a value from the step, such as the deleted entity or its id.</value>
+  </data>
+  <data name="ResolverAnalyzer_Analyze_What" xml:space="preserve">
+    <value>'{0}.{1}' returns '{2}', which has no value.</value>
+  </data>
+  <data name="ResolverAnalyzer_Analyze_WhatUnsupportedResolverReturn" xml:space="preserve">
+    <value>Foam cannot generate the field of '{0}.{1}'.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_Fix" xml:space="preserve">
+    <value>Write '{0}'.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_Found" xml:space="preserve">
+    <value>A field runs one step.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_FoundGenericStep" xml:space="preserve">
+    <value>'{0}' is a generic step.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_FoundGenericWrapper" xml:space="preserve">
+    <value>'{0}' does not list the errors of its child.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_FoundNullableStep" xml:space="preserve">
+    <value>The step can be null.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_FoundResolverProperty" xml:space="preserve">
+    <value>Foam runs a step only from a method.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_FoundStepInterface" xml:space="preserve">
+    <value>'{0}' does not list the errors of the step.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_Guide" xml:space="preserve">
+    <value>Declare a [Step] that uses ForEach, and return that step.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_GuideGeneric" xml:space="preserve">
+    <value>Declare a [Step] without type parameters whose Execute returns this expression, and return that step.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_GuideNullableStep" xml:space="preserve">
+    <value>Return a step in every case, and let the step decide that there is no value.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_GuideResolverProperty" xml:space="preserve">
+    <value>Write a method instead of the property.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_GuideStepExample" xml:space="preserve">
+    <value>Return the step record itself, such as '{0}'.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_GuideStepRecord" xml:space="preserve">
+    <value>Return the step record itself.</value>
+  </data>
+  <data name="ResolverAnalyzer_Explain_GuideWrapper" xml:space="preserve">
+    <value>Declare a [Step] whose Execute returns this expression, and return that step.</value>
+  </data>
+  <data name="ResolverTypeCheck_AnalyzeError_GuideReportedUse" xml:space="preserve">
+    <value>Use another error, or suppress this warning if the text is enough.</value>
+  </data>
+  <data name="ResolverTypeCheck_AnalyzeError_WhatFallback" xml:space="preserve">
+    <value>When the step '{0}' of '{1}' fails with '{2}', the client only gets its code and the text '{3}'</value>
+  </data>
+  <data name="ResolverTypeCheck_AnalyzeError_WhatMessageUnavailable" xml:space="preserve">
+    <value>When the step '{0}' of '{1}' fails with '{2}', the client gets the text '{3}' and not its message.</value>
+  </data>
+  <data name="ResolverTypeCheck_AnalyzeValue_GuideOtherValue" xml:space="preserve">
+    <value>Return a value of another type.</value>
+  </data>
+  <data name="ResolverTypeCheck_AnalyzeValue_What" xml:space="preserve">
+    <value>Foam cannot run the step '{0}' of '{1}', so the GraphQL field fails at run time.</value>
+  </data>
+  <data name="ResolverTypeCheck_Describe_MessageProperty" xml:space="preserve">
+    <value>The property '{0}.Message'</value>
+  </data>
+  <data name="ResolverTypeCheck_Describe_Type" xml:space="preserve">
+    <value>The {0} type '{1}'</value>
+  </data>
+  <data name="ResolverTypeCheck_Describe_TypePart" xml:space="preserve">
+    <value>'{0}' in the {1} type '{2}'</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainMark_FoundExperimental" xml:space="preserve">
+    <value>{0} is marked as experimental, and each use of it is reported.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainMark_FoundObsolete" xml:space="preserve">
+    <value>{0} is marked as obsolete, and each use of it is reported.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainMark_FoundPreview" xml:space="preserve">
+    <value>{0} is marked as a preview feature, and each use of it is reported.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainName_Found" xml:space="preserve">
+    <value>{0} is not in the referenced version of the assembly '{1}'.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainName_FoundInaccessibleType" xml:space="preserve">
+    <value>{0} is not accessible from this project.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainName_FoundMissingReference" xml:space="preserve">
+    <value>{0} is in the assembly '{1}', which this project does not reference.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainName_FoundTypeNameCollision" xml:space="preserve">
+    <value>{0} has the same full name as another type or namespace.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainName_Guide" xml:space="preserve">
+    <value>Reference the version that the step uses.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainName_GuideInaccessibleType" xml:space="preserve">
+    <value>Make it accessible, for example public.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainName_GuideMissingReference" xml:space="preserve">
+    <value>Reference that assembly.</value>
+  </data>
+  <data name="ResolverTypeCheck_ExplainName_GuideTypeNameCollision" xml:space="preserve">
+    <value>Rename one of them.</value>
+  </data>
+  <data name="ResourceAnalysis_AnalyzeProvide_Avoid" xml:space="preserve">
+    <value>Do not use dynamic for the resource.</value>
+  </data>
+  <data name="ResourceAnalysis_AnalyzeProvide_Found" xml:space="preserve">
+    <value>'{0}' does not expose a concrete scoped resource type.</value>
+  </data>
+  <data name="ResourceAnalysis_AnalyzeProvide_Guide" xml:space="preserve">
+    <value>Pass a value with the concrete resource type.</value>
+  </data>
+  <data name="ResourceAnalysis_AnalyzeProvide_What" xml:space="preserve">
+    <value>'{0}' supplies resource '{1}' with no known type.</value>
+  </data>
+  <data name="ResourceAnalysis_AroundCall" xml:space="preserve">
+    <value>around {0}</value>
+  </data>
+  <data name="ResourceAnalysis_CheckCall_FoundPath" xml:space="preserve">
+    <value>The path '{0}' does not enter that scope.</value>
+  </data>
+  <data name="ResourceAnalysis_CheckCall_Guide" xml:space="preserve">
+    <value>Place '{0}' inside the required '{1}' scope. Unless '{2}' is a wrapper, 'Flow.Provide' opens the scope with a value of that type.</value>
+  </data>
+  <data name="ResourceAnalysis_CheckCall_What" xml:space="preserve">
+    <value>'{0}' requires enclosing scope '{1}'.</value>
+  </data>
+  <data name="ResourceAnalysis_CleanupStep_Avoid" xml:space="preserve">
+    <value>Do not put fallible commit work in cleanup.</value>
+  </data>
+  <data name="ResourceAnalysis_CleanupStep_Found" xml:space="preserve">
+    <value>Its error set is '{0}'.</value>
+  </data>
+  <data name="ResourceAnalysis_CleanupStep_Guide" xml:space="preserve">
+    <value>Use an infallible Unit cleanup step for release.</value>
+  </data>
+  <data name="ResourceAnalysis_CleanupStep_What" xml:space="preserve">
+    <value>Cleanup '{0}' in '{1}' is fallible.</value>
+  </data>
+  <data name="ResourceAnalysis_MissingResource_Avoid" xml:space="preserve">
+    <value>Do not supply it only to a sibling branch.</value>
+  </data>
+  <data name="ResourceAnalysis_MissingResource_Fix" xml:space="preserve">
+    <value>Supply the resource inside '{0}.Execute': {1}.</value>
+  </data>
+  <data name="ResourceAnalysis_MissingResource_Found" xml:space="preserve">
+    <value>The region '{0}' supplies '{1}'.</value>
+  </data>
+  <data name="ResourceAnalysis_MissingResource_Guide" xml:space="preserve">
+    <value>Supply a '{0}' inside '{1}.Execute' with '{2}'. Replace 'resource' with the actual value.</value>
+  </data>
+  <data name="ResourceAnalysis_MissingResource_What" xml:space="preserve">
+    <value>'{0}' requires scoped resource '{1}'.</value>
+  </data>
+  <data name="ResourceAnalysis_ReportSharedResources_Found" xml:space="preserve">
+    <value>WhenAll runs both, and '{0}' is supplied outside of it.</value>
+  </data>
+  <data name="ResourceAnalysis_ReportSharedResources_FoundSharedScope" xml:space="preserve">
+    <value>ParallelForEach overlaps its items, and '{0}' is supplied outside of the loop.</value>
+  </data>
+  <data name="ResourceAnalysis_ReportSharedResources_Guide" xml:space="preserve">
+    <value>Run the steps one after the other, or supply a separate '{0}' inside each branch. Suppress the warning if '{1}' allows concurrent use.</value>
+  </data>
+  <data name="ResourceAnalysis_ReportSharedResources_GuideSharedScope" xml:space="preserve">
+    <value>Use 'ForEach' to run the items one after the other, or supply a separate '{0}' inside the body. Suppress the warning if '{1}' allows concurrent use.</value>
+  </data>
+  <data name="ResourceAnalysis_ReportSharedResources_What" xml:space="preserve">
+    <value>'{0}' and '{1}' use scoped resource '{2}' at the same time.</value>
+  </data>
+  <data name="ResourceAnalysis_ReportSharedResources_WhatSharedScope" xml:space="preserve">
+    <value>Several items of '{0}' use scoped resource '{1}' at the same time.</value>
+  </data>
+  <data name="ResourceAnalyzer_CheckDisposal_Found" xml:space="preserve">
+    <value>'{0}' implements neither IDisposable nor IAsyncDisposable.</value>
+  </data>
+  <data name="ResourceAnalyzer_CheckDisposal_Guide" xml:space="preserve">
+    <value>Declare an infallible 'Result&lt;Unit&gt;' leaf that releases '{0}'. Supply its call as the third argument to Using.</value>
+  </data>
+  <data name="ResourceAnalyzer_CheckDisposal_What" xml:space="preserve">
+    <value>'{0}' does not release resource '{1}' in Using.</value>
+  </data>
   <data name="RouteHandlerAnalyzer_Advise_ExplicitReturnType" xml:space="preserve">
     <value>Omit the explicit return type so C# can select the Foam overload.</value>
   </data>
@@ -83,5 +1520,218 @@
   </data>
   <data name="RouteHandlerAnalyzer_Analyze_StepNotRun" xml:space="preserve">
     <value>'{0}' does not run the step that this handler returns. ASP.NET Core writes the step itself as JSON.</value>
+  </data>
+  <data name="SelfCallingMethod_Analyze_FixRename" xml:space="preserve">
+    <value>Give the method another name, or write '{0}'.</value>
+  </data>
+  <data name="SelfCallingMethod_Analyze_FixSuggestedName" xml:space="preserve">
+    <value>Give the method another name, such as '{0}', or write '{1}'.</value>
+  </data>
+  <data name="SelfCallingMethod_Analyze_Guide" xml:space="preserve">
+    <value>Give the method another name, or call the step factory by its full name.</value>
+  </data>
+  <data name="SelfCallingMethod_Analyze_What" xml:space="preserve">
+    <value>'{0}.{1}' calls itself and never creates a step.</value>
+  </data>
+  <data name="SelfCallingMethod_Analyze_WhatKnownStep" xml:space="preserve">
+    <value>'{0}.{1}' calls itself and never creates the step '{2}'.</value>
+  </data>
+  <data name="StepContractIndex_MissingConditionEstablisher_Avoid" xml:space="preserve">
+    <value>Do not declare Proves without implementing the check.</value>
+  </data>
+  <data name="StepContractIndex_MissingConditionEstablisher_Found" xml:space="preserve">
+    <value>No visible step establishes it on '{0}'.</value>
+  </data>
+  <data name="StepContractIndex_MissingConditionEstablisher_Guide" xml:space="preserve">
+    <value>Add a leaf check with '{0}' that fails when the check fails. Start with '{1}'. Compose it before '{2}'.</value>
+  </data>
+  <data name="StepDependencyGraph_ReportCycle_Found" xml:space="preserve">
+    <value>Every path calls '{0}' again.</value>
+  </data>
+  <data name="StepDependencyGraph_ReportCycle_Guide" xml:space="preserve">
+    <value>Move the recursion into a step without a child input.</value>
+  </data>
+  <data name="StepDependencyGraph_ReportCycle_GuideExitPath" xml:space="preserve">
+    <value>Add a path that returns without the recursive call.</value>
+  </data>
+  <data name="StepDependencyGraph_ReportCycle_What" xml:space="preserve">
+    <value>Wrapper '{0}' calls itself.</value>
+  </data>
+  <data name="StepDependencyGraph_ReportCycle_WhatNoExitPath" xml:space="preserve">
+    <value>'{0}' never returns.</value>
+  </data>
+  <data name="StepDependencyGraph_ReportRoundLimit_Found" xml:space="preserve">
+    <value>This is a limit of Foam, not an error in this code.</value>
+  </data>
+  <data name="StepDependencyGraph_ReportRoundLimit_Guide" xml:space="preserve">
+    <value>Report it with these steps.</value>
+  </data>
+  <data name="StepDependencyGraph_ReportRoundLimit_What" xml:space="preserve">
+    <value>Foam could not finish analysing the recursive steps {0}.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_Avoid" xml:space="preserve">
+    <value>Do not redeclare a positional property.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_Fix" xml:space="preserve">
+    <value>Declare it as '{0}'.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_Found" xml:space="preserve">
+    <value>'{0}' bypasses the input list '{1}'.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_FoundFactoryNameCollision" xml:space="preserve">
+    <value>Both generate '{0}'.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_FoundNonValueInput" xml:space="preserve">
+    <value>Found '{0}'.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_Guide" xml:space="preserve">
+    <value>Use only the record's own positional inputs: '{0}'. Move custom construction logic into Execute.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_GuideFactoryNameCollision" xml:space="preserve">
+    <value>Rename '{0}' to a name that generates a distinct factory parameter and update its uses.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_What" xml:space="preserve">
+    <value>'{0}' does not use its positional inputs directly.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_WhatFactoryNameCollision" xml:space="preserve">
+    <value>Inputs '{0}' and '{1}' of '{2}' collide.</value>
+  </data>
+  <data name="StepInputInspector_Inspect_WhatNonValueInput" xml:space="preserve">
+    <value>Input '{0}' of '{1}' must be passed by value.</value>
+  </data>
+  <data name="StepUsageAnalyzer_AddProjectionFix_Avoid" xml:space="preserve">
+    <value>Do not wrap the step in Ok.</value>
+  </data>
+  <data name="StepUsageAnalyzer_AddProjectionFix_Fix" xml:space="preserve">
+    <value>Compose the step instead of returning it as data: '{0}'.</value>
+  </data>
+  <data name="StepUsageAnalyzer_AddProjectionFix_Guide" xml:space="preserve">
+    <value>Use 'Then' instead of 'Map' to continue with the result.</value>
+  </data>
+  <data name="StepUsageAnalyzer_AddProjectionFix_GuideQueryProjection" xml:space="preserve">
+    <value>Use 'from' to continue with the result, then select its value.</value>
+  </data>
+  <data name="StepUsageAnalyzer_AddProjectionFix_GuideReturnedStep" xml:space="preserve">
+    <value>Compose the step instead of returning it as data.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckDiscard_Fix" xml:space="preserve">
+    <value>Pass that value to the rest of the composition: {0}.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckInvocation_Avoid" xml:space="preserve">
+    <value>Do not wrap the execution call in Ok.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckInvocation_Fix" xml:space="preserve">
+    <value>Replace the direct execution with a composed call: '{0}'.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckInvocation_Found" xml:space="preserve">
+    <value>'{0}' runs work while Execute builds the plan.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckInvocation_Guide" xml:space="preserve">
+    <value>Replace the direct execution with a composed call. Move imperative work into a leaf.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckInvocation_What" xml:space="preserve">
+    <value>'{0}' executes '{1}' directly.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckMaxDegreeOfParallelism_Found" xml:space="preserve">
+    <value>The value is neither positive nor -1.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckMaxDegreeOfParallelism_Guide" xml:space="preserve">
+    <value>Use a positive number, or omit the argument for 'Environment.ProcessorCount'.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckMaxDegreeOfParallelism_What" xml:space="preserve">
+    <value>'ParallelForEach({0}, ...)' in '{1}' cannot run with 'maxDegreeOfParallelism: {2}'.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckProjection_Found" xml:space="preserve">
+    <value>'{0}' treats the '{1}' as data.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckProjection_What" xml:space="preserve">
+    <value>'{0}' creates an unexecuted step in '{1}'.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckSelect_Found" xml:space="preserve">
+    <value>'Select' returns the steps as data.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckSelect_GuideForEach" xml:space="preserve">
+    <value>Use 'ForEach' to run a step for every item.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckSelect_GuideForEachSource" xml:space="preserve">
+    <value>Use 'ForEach({0}, ...)' to run a step for every item.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckSelect_GuideParallel" xml:space="preserve">
+    <value>Use 'ParallelForEach' to run the steps at the same time.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckSelect_GuideParallelSource" xml:space="preserve">
+    <value>Use 'ParallelForEach({0}, ...)' to run the steps at the same time.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckSelect_What" xml:space="preserve">
+    <value>'{0}' in '{1}' creates steps that never run.</value>
+  </data>
+  <data name="ThrowHelper_MissingDiagnosticWhat" xml:space="preserve">
+    <value>A Foam diagnostic requires a What message part.</value>
+  </data>
+  <data name="TypeNameDiagnostic_Build_Guide" xml:space="preserve">
+    <value>Make the type accessible to generated code: use a public type for a public step, or an internal type for an internal step.</value>
+  </data>
+  <data name="TypeNameDiagnostic_Build_GuideAnonymousType" xml:space="preserve">
+    <value>Use a named type or tuple for the computed value.</value>
+  </data>
+  <data name="TypeNameDiagnostic_Build_GuideDynamicType" xml:space="preserve">
+    <value>Use a static type for the value.</value>
+  </data>
+  <data name="TypeNameDiagnostic_Build_GuideFileLocalType" xml:space="preserve">
+    <value>Use a named type visible outside this file.</value>
+  </data>
+  <data name="TypeNameDiagnostic_Build_What" xml:space="preserve">
+    <value>Generated code cannot expose the inaccessible type '{0}' used in '{1}'.</value>
+  </data>
+  <data name="TypeNameDiagnostic_Build_WhatAnonymousType" xml:space="preserve">
+    <value>Generated code cannot name the anonymous type used in '{0}'.</value>
+  </data>
+  <data name="TypeNameDiagnostic_Build_WhatDynamicType" xml:space="preserve">
+    <value>Generated code cannot use 'dynamic' for the value in '{0}'.</value>
+  </data>
+  <data name="TypeNameDiagnostic_Build_WhatFileLocalType" xml:space="preserve">
+    <value>Generated code cannot name the file-local type '{0}' used in '{1}'.</value>
+  </data>
+  <data name="UnknownStepSuggestions_Build_Fix" xml:space="preserve">
+    <value>Call the step as '{0}(...)'. Step signature: '{1}'.</value>
+  </data>
+  <data name="UnknownStepSuggestions_Build_FixQualifiedSpelling" xml:space="preserve">
+    <value>Did you mean '{0}'? Call it as '{1}(...)'.</value>
+  </data>
+  <data name="UnknownStepSuggestions_Build_FixSpelling" xml:space="preserve">
+    <value>Did you mean '{0}'?</value>
+  </data>
+  <data name="UnknownStepSuggestions_Build_Found" xml:space="preserve">
+    <value>Steps are declared as '[Step]' records and called through their namespace's 'Steps' factory.</value>
+  </data>
+  <data name="UnknownStepSuggestions_Build_What" xml:space="preserve">
+    <value>No step named '{0}' in '{1}'.</value>
+  </data>
+  <data name="UnknownStepSuggestions_Build_WhatUnqualifiedName" xml:space="preserve">
+    <value>No step named '{0}'.</value>
+  </data>
+  <data name="UnknownStepSuggestions_GlobalNamespace" xml:space="preserve">
+    <value>the global namespace</value>
+  </data>
+  <data name="UnknownStepSuggestions_WithHiddenImport_Fix" xml:space="preserve">
+    <value>Put both imports in the same place or write '{0}(...)'.</value>
+  </data>
+  <data name="UnknownStepSuggestions_WithHiddenImport_What" xml:space="preserve">
+    <value>'{0}' is also declared in {1}, but a nearer 'using static' hides it.</value>
+  </data>
+  <data name="UnknownStepSuggestions_WithMissingImport_Fix" xml:space="preserve">
+    <value>Add '{0}' or write '{1}(...)'.</value>
+  </data>
+  <data name="UnknownStepSuggestions_WithMissingImport_What" xml:space="preserve">
+    <value>'{0}' is declared in {1} but not imported here.</value>
+  </data>
+  <data name="ValueErrorCollision_Validate_Found" xml:space="preserve">
+    <value>A caller cannot tell a value from an error of the same type.</value>
+  </data>
+  <data name="ValueErrorCollision_Validate_Guide" xml:space="preserve">
+    <value>Give the error its own type, for example a record.</value>
+  </data>
+  <data name="ValueErrorCollision_Validate_What" xml:space="preserve">
+    <value>'{0}' uses '{1}' as its value and as an error.</value>
   </data>
 </root>

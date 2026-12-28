@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Shared\DiagnosticDocs.cs" Link="DiagnosticDocs.cs" />
+    <EmbeddedResource Include="..\Shared\DiagnosticResources.resx" Link="DiagnosticResources.resx" StronglyTypedNamespace="Foam" />
     <Compile Include="..\Shared\FoamMessage.cs" Link="FoamMessage.cs" />
     <Compile Include="..\Foam\DiagnosticTypeName.cs" Link="DiagnosticTypeName.cs" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

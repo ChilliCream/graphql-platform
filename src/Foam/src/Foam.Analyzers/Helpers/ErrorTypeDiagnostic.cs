@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Helpers;
 
@@ -17,10 +18,14 @@ internal static class ErrorTypeDiagnostic
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.UnknownErrorType, location)
             .Step(step)
-            .What($"'{expression}' in '{step}' has no verified error type.")
-            .Found($"The error type is '{actual ?? "unknown"}' and the contract expects '{expected ?? "unknown"}'.")
-            .Guide($"Use a concrete error type in '{expression}'.")
-            .Avoid("Do not use 'object' as the error type.");
+            .What(string.Format(ErrorTypeDiagnostic_At_What, expression, step))
+            .Found(
+                string.Format(
+                    ErrorTypeDiagnostic_At_Found,
+                    actual ?? ErrorTypeDiagnostic_At_UnknownType,
+                    expected ?? ErrorTypeDiagnostic_At_UnknownType))
+            .Guide(string.Format(ErrorTypeDiagnostic_At_Guide, expression))
+            .Avoid(ErrorTypeDiagnostic_At_Avoid);
         return diagnostic;
     }
 }

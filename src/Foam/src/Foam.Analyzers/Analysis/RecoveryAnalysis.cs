@@ -1,6 +1,7 @@
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
+using static Foam.Analyzers.AnalyzerResources;
 using static Foam.Analyzers.Models.PlanOperationKind;
 
 namespace Foam.Analyzers.Analysis;
@@ -30,13 +31,13 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         }
 
         HasNonExhaustiveErrorSwitch = true;
-        var source = analysis.AuthoredText(failures.Source) ?? "the source";
+        var source = analysis.AuthoredText(failures.Source) ?? RecoveryAnalysis_Source;
         analysis.Diagnostics.Add(
             FoamDiagnosticBuilder
                 .Create(Errors.ErrorSwitchWithoutCatchAll, site)
-                .What($"The switch in '{failures.Handler}' has no arm for unknown errors.")
-                .Found($"'{source}' can fail with errors that Foam does not know.")
-                .Guide("Add a last arm: '_ => error'.")
+                .What(string.Format(RecoveryAnalysis_ReportNonExhaustiveSwitch_What, failures.Handler))
+                .Found(string.Format(RecoveryAnalysis_ReportNonExhaustiveSwitch_Found, source))
+                .Guide(RecoveryAnalysis_ReportNonExhaustiveSwitch_Guide)
                 .Step(analysis.Plan.Owner.Contract.DisplayName)
                 .Build());
     }
@@ -331,12 +332,12 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
     private DiagnosticInfo HandlerOnStepWithoutErrors(RecoveryOperationInfo operation)
     {
         var handler = operation.Handler.Name;
-        var source = analysis.AuthoredText(operation.Children[0].Location) ?? "the source";
+        var source = analysis.AuthoredText(operation.Children[0].Location) ?? RecoveryAnalysis_Source;
         return FoamDiagnosticBuilder
             .Create(Errors.HandlerOnStepWithoutErrors, operation.Location)
-            .What($"'{handler}' handles the errors of a step that has none.")
-            .Found($"'{source}' cannot fail.")
-            .Guide($"Remove the '{handler}' call.")
+            .What(string.Format(RecoveryAnalysis_HandlerOnStepWithoutErrors_What, handler))
+            .Found(string.Format(RecoveryAnalysis_HandlerOnStepWithoutErrors_Found, source))
+            .Guide(string.Format(RecoveryAnalysis_HandlerOnStepWithoutErrors_Guide, handler))
             .Step(analysis.Plan.Owner.Contract.DisplayName)
             .Build();
     }
@@ -375,33 +376,41 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
     private DiagnosticInfo RetryThatNeverRetries(CallOperationInfo operation, FlowResult retry, ErrorTypeInfo error)
     {
         var step = analysis.Plan.Owner.Contract.DisplayName;
-        var source = analysis.AuthoredText(operation.Arguments[0].Location) ?? "the source";
+        var source = analysis.AuthoredText(operation.Arguments[0].Location) ?? RecoveryAnalysis_Source;
         var names = retry.Errors.OrderBy(static name => name, StringComparer.Ordinal).ToArray();
         var derived = names
             .Where(name => retry.ErrorTypes?.TryGetValue(name, out var listed) == true && error.IsBaseOf(listed))
             .ToArray();
-        var found = names.Length == 0 ? $"'{source}' cannot fail." : $"'{source}' can fail only with {List(names)}.";
+        string found;
         string guide;
         if (names.Length == 0)
         {
-            guide = "Remove the 'Retry' call.";
+            found = string.Format(RecoveryAnalysis_RetryThatNeverRetries_FoundInfallible, source);
+            guide = RecoveryAnalysis_RetryThatNeverRetries_GuideRemove;
         }
         else if (derived.Length == 0)
         {
-            guide =
-                $"Retry an error from that list, or move the 'Retry' to the step that fails with {Quote(error.Name)}.";
+            found = string.Format(RecoveryAnalysis_RetryThatNeverRetries_FoundDeclaredErrors, source, List(names));
+            guide = string.Format(RecoveryAnalysis_RetryThatNeverRetries_GuideMove, Quote(error.Name));
         }
         else
         {
-            found += $" 'Retry' matches the error type exactly, so {Quote(error.Name)} does not match {List(derived)}.";
+            found = string.Format(
+                RecoveryAnalysis_RetryThatNeverRetries_FoundExactMatch,
+                source,
+                List(names),
+                Quote(error.Name),
+                List(derived));
             guide =
                 derived.Any(name => retry.ErrorTypes![name].IsRuntimeTagBound)
-                    ? "Retry the type that the failure has at run time."
-                : derived.Length == 1 ? $"Retry {List(derived)} instead." : $"Retry one of {List(derived)} instead.";
+                    ? RecoveryAnalysis_RetryThatNeverRetries_GuideRuntimeType
+                : derived.Length == 1
+                    ? string.Format(RecoveryAnalysis_RetryThatNeverRetries_GuideDerivedType, List(derived))
+                : string.Format(RecoveryAnalysis_RetryThatNeverRetries_GuideDerivedTypes, List(derived));
         }
         return FoamDiagnosticBuilder
             .Create(Errors.RetryNeverRetries, operation.Arguments[1].Location)
-            .What($"'Retry' in '{step}' never retries {Quote(error.Name)}.")
+            .What(string.Format(RecoveryAnalysis_RetryThatNeverRetries_What, step, Quote(error.Name)))
             .Found(found)
             .Guide(guide)
             .Step(step)
@@ -417,9 +426,9 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         var step = analysis.Plan.Owner.Contract.DisplayName;
         return FoamDiagnosticBuilder
             .Create(Errors.ValidateWithoutErrors, operation.Location)
-            .What($"'Validate' in '{step}' collects the errors of steps that have none.")
-            .Found($"None of the {operation.Children.Count} steps can fail.")
-            .Guide("Run the steps with 'from' clauses, or use 'WhenAll' to run them at the same time.")
+            .What(string.Format(RecoveryAnalysis_ValidateWithoutErrors_What, step))
+            .Found(string.Format(RecoveryAnalysis_ValidateWithoutErrors_Found, operation.Children.Count))
+            .Guide(RecoveryAnalysis_ValidateWithoutErrors_Guide)
             .Step(step)
             .Build();
     }
@@ -449,8 +458,8 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         return OpenChildErrors(
             operation.Location,
             child,
-            $"'Validate' in '{contract.Name}' collects errors from child '{child}'.",
-            $"Handle the error after calling '{contract.Name}', where the child's errors are known.");
+            string.Format(RecoveryAnalysis_CollectedChildErrors_What, contract.Name, child),
+            string.Format(RecoveryAnalysis_CollectedChildErrors_Guide, contract.Name));
     }
 
     private static void ClearErrors(FlowResult flow)
@@ -603,9 +612,12 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         var types = PlanAnalysisState.DisplayTypes(wrapper.HandledChildErrors.Select(static error => error.Name));
         return FoamDiagnosticBuilder
             .Create(Errors.HandlerOnStepWithoutErrors, operation.Location)
-            .What($"'{operation.Source ?? wrapper.Name}' handles errors that its child does not have.")
-            .Found(wrapper.HandlesAllChildErrors ? "The child cannot fail." : $"The child cannot fail with '{types}'.")
-            .Guide("Remove the wrapper if it does nothing else.")
+            .What(string.Format(RecoveryAnalysis_WrapperWithoutHandledErrors_What, operation.Source ?? wrapper.Name))
+            .Found(
+                wrapper.HandlesAllChildErrors
+                    ? RecoveryAnalysis_WrapperWithoutHandledErrors_Found
+                    : string.Format(RecoveryAnalysis_WrapperWithoutHandledErrors_FoundUnmatchedErrorTypes, types))
+            .Guide(RecoveryAnalysis_WrapperWithoutHandledErrors_Guide)
             .Step(analysis.Plan.Owner.Contract.DisplayName)
             .Build();
     }
@@ -636,18 +648,22 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             return OpenChildErrors(
                 operation.Location,
                 child.Name,
-                $"Recovery '{operation.Handler.Name}' in '{contract.Name}' handles errors from child '{child.Name}'.",
-                "Handle every error, or name error types without a condition and end with '_ => error'. "
-                    + $"Otherwise handle the error after calling '{contract.Name}', where the child's errors are known.");
+                string.Format(RecoveryAnalysis_OpenErrors_What, operation.Handler.Name, contract.Name, child.Name),
+                string.Format(RecoveryAnalysis_OpenErrors_Guide, contract.Name));
         }
 
-        var expression = analysis.AuthoredText(operation.Children[0].Location) ?? "the source";
+        var expression = analysis.AuthoredText(operation.Children[0].Location) ?? RecoveryAnalysis_Source;
         return FoamDiagnosticBuilder
             .Create(Errors.RecoveryInsideWrapper, operation.Location.ToLocation())
             .Step(contract.DisplayName)
-            .What($"Recovery '{operation.Handler.Name}' in '{contract.Name}' handles errors from '{expression}'.")
-            .Found("The source's error set is open here.")
-            .Guide($"Handle the error where the errors from '{expression}' are known.")
+            .What(
+                string.Format(
+                    RecoveryAnalysis_OpenErrors_WhatChildExpression,
+                    operation.Handler.Name,
+                    contract.Name,
+                    expression))
+            .Found(RecoveryAnalysis_OpenErrors_Found)
+            .Guide(string.Format(RecoveryAnalysis_OpenErrors_GuideChildExpression, expression))
             .Build();
     }
 
@@ -658,7 +674,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
             .Create(Errors.RecoveryInsideWrapper, location.ToLocation())
             .Step(contract.DisplayName)
             .What(what)
-            .Found("The child's error set is open inside the wrapper.")
+            .Found(RecoveryAnalysis_OpenChildErrors_Found)
             .Guide(guide)
             .Input(child)
             .Build();
@@ -686,7 +702,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                     operation.ErrorParameter,
                     fallback)),
                 CompositionStyle.Fluent,
-                "Select one intended error with a switch arm: {0}.");
+                RecoveryAnalysis_UntypedFallback_Fix);
         }
         var info = diagnostic.BuildWithOptionalFixArgument(operation.FallbackExpression, step, operation.Source, found);
         return info with { Location = operation.Location };

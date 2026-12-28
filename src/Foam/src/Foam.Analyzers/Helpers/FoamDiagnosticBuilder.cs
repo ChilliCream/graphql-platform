@@ -2,6 +2,7 @@ using System.Globalization;
 using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Helpers;
 
@@ -197,7 +198,11 @@ internal sealed class FoamDiagnosticBuilder
         var message = FoamMessage.Format(
             _what ?? "",
             _found,
-            _fixMessage ?? (string.IsNullOrWhiteSpace(_fix) ? null : $"Use '{_fix}'."),
+            _fixMessage
+                ?? (
+                    string.IsNullOrWhiteSpace(_fix)
+                        ? null
+                        : string.Format(FoamDiagnosticBuilder_Build_DefaultFix, _fix)),
             FormatCandidates(),
             _avoid,
             DiagnosticDocs.MessageTail(_descriptor.Id));
@@ -251,8 +256,11 @@ internal sealed class FoamDiagnosticBuilder
         var displayed = string.Join(", ", _candidates.Take(limit).Select(static candidate => $"'{candidate}'"));
         var remaining = _candidates.Length - limit;
         return remaining > 0
-            ? $"Candidates: {displayed} and {remaining.ToString(CultureInfo.InvariantCulture)} more."
-            : $"Candidates: {displayed}.";
+            ? string.Format(
+                FoamDiagnosticBuilder_FormatCandidates_More,
+                displayed,
+                remaining.ToString(CultureInfo.InvariantCulture))
+            : string.Format(FoamDiagnosticBuilder_FormatCandidates_List, displayed);
     }
 
     public static FoamDiagnosticBuilder Create(DiagnosticDescriptor descriptor, Location location)

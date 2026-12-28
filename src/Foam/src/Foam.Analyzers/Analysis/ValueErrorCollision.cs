@@ -1,6 +1,7 @@
 using Foam.Analyzers.Generators;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -33,9 +34,9 @@ internal static class ValueErrorCollision
             FoamDiagnosticBuilder
                 .Create(Errors.ValueTypeIsErrorType, location)
                 .Step(contract.DisplayName)
-                .What($"'{contract.DisplayName}' uses '{type}' as its value and as an error.")
-                .Found("A caller cannot tell a value from an error of the same type.")
-                .Guide("Give the error its own type, for example a record.")
+                .What(string.Format(ValueErrorCollision_Validate_What, contract.DisplayName, type))
+                .Found(ValueErrorCollision_Validate_Found)
+                .Guide(ValueErrorCollision_Validate_Guide)
                 .Build());
     }
 }

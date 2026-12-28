@@ -4,6 +4,7 @@ using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Inspectors;
 
@@ -83,10 +84,9 @@ internal sealed class MochaMessageInspector(InspectionContext context, ITypeSymb
                     FoamDiagnosticBuilder
                         .Create(Errors.MultipleMessageInterfaces, site)
                         .Step(type.TypeName())
-                        .What($"'{type.Name}' declares multiple Mocha message interfaces.")
-                        .Found($"Found '{firstInterface}, {implemented}'.")
-                        .Guide(
-                            "Keep one message interface per step. Move the other contract to its own message record.")
+                        .What(string.Format(MochaMessageInspector_TryHandle_What, type.Name))
+                        .Found(string.Format(MochaMessageInspector_TryHandle_Found, firstInterface, implemented))
+                        .Guide(MochaMessageInspector_TryHandle_Guide)
                         .Build());
                 return false;
             }

@@ -3,11 +3,11 @@ namespace Foam.Resilience;
 internal static class ThrowHelper
 {
     public static ArgumentNullException MissingRetryChild(string parameter)
-        => new(parameter, "The retry must specify a child step.");
+        => new(parameter, FoamResilienceResources.ThrowHelper_MissingRetryChild);
 
     public static ArgumentNullException MissingRetrySchedule(string parameter)
-        => new(parameter, "The retry policy must specify a schedule.");
+        => new(parameter, FoamResilienceResources.ThrowHelper_MissingRetrySchedule);
 
     public static ArgumentOutOfRangeException UnsupportedTimeoutDuration(TimeSpan duration)
-        => new(nameof(duration), duration, "The timeout duration must be less than 4,294,967,295 milliseconds.");
+        => new(nameof(duration), duration, FoamResilienceResources.ThrowHelper_UnsupportedTimeoutDuration);
 }

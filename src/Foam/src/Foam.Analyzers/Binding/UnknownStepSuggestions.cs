@@ -5,6 +5,7 @@ using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Binding;
 
@@ -101,13 +102,11 @@ internal sealed class UnknownStepSuggestions
             .Input(name)
             .What(
                 expression is MemberAccessExpressionSyntax member
-                    ? $"No step named '{name}' in '{member.Expression}'."
-                    : $"No step named '{name}'.");
+                    ? string.Format(UnknownStepSuggestions_Build_What, name, member.Expression)
+                    : string.Format(UnknownStepSuggestions_Build_WhatUnqualifiedName, name));
         if (best.Count == 0)
         {
-            return builder
-                .Found("Steps are declared as '[Step]' records and called through their namespace's 'Steps' factory.")
-                .Build();
+            return builder.Found(UnknownStepSuggestions_Build_Found).Build();
         }
         if (best.Count != 1)
         {
@@ -132,17 +131,18 @@ internal sealed class UnknownStepSuggestions
             return builder
                 .FixWithMessage(
                     qualifiedName,
-                    $"Call the step as '{qualifiedName}(...)'. Step signature: '{signature}'.")
+                    string.Format(UnknownStepSuggestions_Build_Fix, qualifiedName, signature))
                 .CandidatesWithoutMessage(candidates)
                 .Build();
         }
         if (bestDistance != 0 && (imported || match.CanQualify))
         {
-            var suggestion = $"Did you mean '{signature}'?";
             return builder
                 .FixWithMessage(
                     imported ? factoryName : qualifiedName,
-                    imported ? suggestion : $"{suggestion} Call it as '{qualifiedName}(...)'.")
+                    imported
+                        ? string.Format(UnknownStepSuggestions_Build_FixSpelling, signature)
+                        : string.Format(UnknownStepSuggestions_Build_FixQualifiedSpelling, signature, qualifiedName))
                 .CandidatesWithoutMessage(candidates)
                 .Build();
         }
@@ -234,17 +234,19 @@ internal sealed class UnknownStepSuggestions
     {
         var directive = $"using static {step.FactoryType};";
         return builder
-            .What($"'{name}' is declared in {step.NamespaceText} but not imported here.")
-            .FixWithMessage(directive, $"Add '{directive}' or write '{step.QualifiedName}(...)'.")
+            .What(string.Format(UnknownStepSuggestions_WithMissingImport_What, name, step.NamespaceText))
+            .FixWithMessage(
+                directive,
+                string.Format(UnknownStepSuggestions_WithMissingImport_Fix, directive, step.QualifiedName))
             .CandidatesWithoutMessage([step.QualifiedSignature()]);
     }
 
     private static FoamDiagnosticBuilder WithHiddenImport(FoamDiagnosticBuilder builder, Candidate step, string name)
         => builder
-            .What($"'{name}' is also declared in {step.NamespaceText}, but a nearer 'using static' hides it.")
+            .What(string.Format(UnknownStepSuggestions_WithHiddenImport_What, name, step.NamespaceText))
             .FixWithMessage(
                 step.QualifiedName,
-                $"Put both imports in the same place or write '{step.QualifiedName}(...)'.")
+                string.Format(UnknownStepSuggestions_WithHiddenImport_Fix, step.QualifiedName))
             .CandidatesWithoutMessage([step.QualifiedSignature()]);
 
     private static IEnumerable<INamespaceSymbol> Namespaces(INamespaceSymbol root, CancellationToken cancellationToken)
@@ -310,7 +312,8 @@ internal sealed class UnknownStepSuggestions
 
         public string FactoryType => Namespace.Length == 0 ? "global::Steps" : $"{Namespace}.Steps";
 
-        public string NamespaceText => Namespace.Length == 0 ? "the global namespace" : $"'{Namespace}'";
+        public string NamespaceText
+            => Namespace.Length == 0 ? UnknownStepSuggestions_GlobalNamespace : $"'{Namespace}'";
 
         public string QualifiedName => $"{FactoryType}.{CSharpIdentifier.Escape(Record.Name)}";
 

@@ -9,5 +9,6 @@ namespace Foam.Testing;
 public sealed record PlanParityDifference(string Path, string? Original, string? Other)
 {
     /// <inheritdoc />
-    public override string ToString() => $"{Path}: {Original} vs {Other}";
+    public override string ToString()
+        => string.Format(FoamTestingResources.PlanParityDifference_ToString_Difference, Path, Original, Other);
 }

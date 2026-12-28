@@ -8,8 +8,8 @@ namespace Foam.Analyzers.Helpers;
 /// </summary>
 internal static class ReportedUse
 {
-    private const string Obsolete = "System.ObsoleteAttribute";
-    private const string Experimental = "System.Diagnostics.CodeAnalysis.ExperimentalAttribute";
+    public const string Obsolete = "System.ObsoleteAttribute";
+    public const string Experimental = "System.Diagnostics.CodeAnalysis.ExperimentalAttribute";
     private const string RequiresPreviewFeatures = "System.Runtime.Versioning.RequiresPreviewFeaturesAttribute";
 
     /// <summary>
@@ -29,27 +29,30 @@ internal static class ReportedUse
     /// </summary>
     public static INamedTypeSymbol? FindUseError(this ITypeSymbol type)
         => type.FindPart(static part =>
-            part.GetAttributes().Any(static item =>
-                item.AttributeClass?.ToDisplayString() == Obsolete
-                && item.ConstructorArguments is { Length: 2 } arguments
-                && arguments[1].Value is true
-            ));
+            part.GetAttributes()
+                .Any(static item =>
+                    item.AttributeClass?.ToDisplayString() == Obsolete
+                    && item.ConstructorArguments is { Length: 2 } arguments
+                    && arguments[1].Value is true
+                )
+        );
 
     /// <summary>
-    /// Gets how the type itself is marked, such as <c>obsolete</c>, or null when its use is not reported.
+    /// Gets how the type itself is marked, such as <see cref="ObsoleteAttribute"/>, or null when its use is not reported.
     /// </summary>
     public static string? FindTypeMark(INamedTypeSymbol type, Compilation compilation)
         => FindMark(type, compilation) ?? FindAssemblyMark(type, compilation);
 
     /// <summary>
-    /// Gets how the property is marked, such as <c>obsolete</c>, or null when reading it is not reported.
+    /// Gets how the property is marked, such as <see cref="ObsoleteAttribute"/>, or null when reading it is not reported.
     /// </summary>
     public static string? FindReportedUse(this IPropertySymbol property, Compilation compilation)
     {
         // For an override, the compiler looks at the property that it replaces.
         for (var current = property; current is not null; current = current.OverriddenProperty)
         {
-            var mark = FindMark(current, compilation)
+            var mark =
+                FindMark(current, compilation)
                 ?? FindMark(current.GetMethod, compilation)
                 ?? FindAssemblyMark(current, compilation);
             if (mark is not null)
@@ -62,7 +65,7 @@ internal static class ReportedUse
             {
                 if (IsMarked(type, RequiresPreviewFeatures, compilation))
                 {
-                    return Describe(RequiresPreviewFeatures);
+                    return RequiresPreviewFeatures;
                 }
             }
         }
@@ -78,28 +81,23 @@ internal static class ReportedUse
         {
             if (IsMarked(symbol, attribute, compilation))
             {
-                return Describe(attribute);
+                return attribute;
             }
         }
         return null;
     }
-
-    private static string Describe(string attribute)
-        => attribute switch
-        {
-            Obsolete => "obsolete",
-            Experimental => "experimental",
-            _ => "a preview feature"
-        };
 
     // Nothing is reported in a project whose own assembly has the attribute.
     private static bool IsMarked(ISymbol? symbol, string attribute, Compilation compilation)
         => HasAttribute(symbol, attribute) && !HasAttribute(compilation.Assembly, attribute);
 
     private static bool HasAttribute(ISymbol? symbol, string attribute)
-        => symbol?.GetAttributes().Any(item =>
-            item.AttributeClass is { } type
-            && attribute.EndsWith(type.Name, StringComparison.Ordinal)
-            && type.ToDisplayString() == attribute
-        ) is true;
+        => symbol
+            ?.GetAttributes()
+            .Any(item =>
+                item.AttributeClass is { } type
+                && attribute.EndsWith(type.Name, StringComparison.Ordinal)
+                && type.ToDisplayString() == attribute
+            )
+            is true;
 }

@@ -4,6 +4,7 @@ using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Binding;
 
@@ -16,9 +17,7 @@ internal sealed class StepContractIndex
     private readonly EquatableArray<StepContract> _contracts;
     private readonly bool _hasGenericSteps;
 
-    public StepContractIndex(
-        EquatableArray<StepContract> contracts,
-        CancellationToken cancellationToken)
+    public StepContractIndex(EquatableArray<StepContract> contracts, CancellationToken cancellationToken)
     {
         _contracts = contracts;
         if (contracts.Count > 4)
@@ -304,7 +303,8 @@ internal sealed class StepContractIndex
         || step.Inputs.Any(input => MayEstablish(input, condition));
 
     private static bool MayEstablish(StepInputInfo input, ContractRepair.Condition condition)
-        => (input.Ensures.Contains(condition.Fact)
+        => (
+            input.Ensures.Contains(condition.Fact)
             || input.OpenEnsures.Count != 0
             || input.AnswerProofs.Any(proof => proof.IsOpen || proof.Fact == condition.Fact))
         && input.StaticType is { } target
@@ -357,10 +357,9 @@ internal sealed class StepContractIndex
             .Input(input)
             .Fact(condition.Fact)
             .What(condition.What)
-            .Found($"No visible step establishes it on '{type}'.")
-            .Guide(
-                $"Add a leaf check with '{parameter}' that fails when the check fails. Start with '{declaration}'. Compose it before '{call}'.")
-            .Avoid("Do not declare Proves without implementing the check.");
+            .Found(string.Format(StepContractIndex_MissingConditionEstablisher_Found, type))
+            .Guide(string.Format(StepContractIndex_MissingConditionEstablisher_Guide, parameter, declaration, call))
+            .Avoid(StepContractIndex_MissingConditionEstablisher_Avoid);
         if (precondition is not null)
         {
             builder.At(issue.Location.ToLocation());

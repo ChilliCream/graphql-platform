@@ -9,6 +9,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Text;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -18,8 +19,6 @@ namespace Foam.Analyzers.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
 {
-    private const string QualifyTarget = "Qualify the intended target.";
-
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [Errors.UnexpectedOperation, Errors.UnknownErrorType, Errors.UnknownStep];
@@ -70,8 +69,6 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         KnownTypeSymbols symbols)
     {
         var errors = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
-        var expected = ErrorNames(
-            contract.ConstructorArguments[0].Values.Select(static item => item.Value).OfType<ITypeSymbol>());
         var canCompare = true;
         foreach (var outcome in BoundLeafOutcomes.Read(context, contract, symbols))
         {
@@ -103,7 +100,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                                 StepName(context),
                                 outcome.Expression.ToString(),
                                 outcome.Method?.TypeArguments[0].ToDisplayString(),
-                                expected)
+                                ExpectedErrors())
                             .BuildDiagnostic());
                     canCompare = false;
                     break;
@@ -121,10 +118,14 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         StepName(context),
                         syntax.Identifier.Text,
                         ErrorNames(errors),
-                        expected)
-                    .Guide("Use an explicit concrete error type at the failure that changes the declared error set.")
+                        ExpectedErrors())
+                    .Guide(FactoryBindingAnalyzer_CheckLeafBindings_Guide)
                     .BuildDiagnostic());
         }
+
+        string ExpectedErrors()
+            => ErrorNames(
+                contract.ConstructorArguments[0].Values.Select(static item => item.Value).OfType<ITypeSymbol>());
     }
 
     private static string ErrorNames(IEnumerable<ITypeSymbol> errors)
@@ -132,7 +133,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         var names = string.Join(
             ", ",
             errors.Select(static item => item.ToDisplayString()).OrderBy(static item => item, StringComparer.Ordinal));
-        return names.Length == 0 ? "none" : names;
+        return names.Length == 0 ? FactoryBindingAnalyzer_ErrorNames_None : names;
     }
 
     private static string StepName(SyntaxNodeAnalysisContext context)
@@ -144,7 +145,12 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         string call,
         string actual,
         string expected)
-        => ReportMismatch(context, location, call, $"C# selects '{actual}', not '{expected}'.", QualifyTarget);
+        => ReportMismatch(
+            context,
+            location,
+            call,
+            string.Format(FactoryBindingAnalyzer_ReportUnexpected_Found, actual, expected),
+            FactoryBindingAnalyzer_ReportUnexpected_Guide);
 
     private static void ReportMismatch(
         SyntaxNodeAnalysisContext context,
@@ -156,7 +162,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             FoamDiagnosticBuilder
                 .Create(Errors.UnexpectedOperation, location)
                 .Step(StepName(context))
-                .What($"'{call}' in '{StepName(context)}' binds to the wrong operation.")
+                .What(string.Format(FactoryBindingAnalyzer_ReportMismatch_What, call, StepName(context)))
                 .Found(found)
                 .Guide(guide)
                 .BuildDiagnostic());
@@ -252,9 +258,11 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     context,
                     condition.GetLocation(),
                     condition.ToString(),
-                    $"C# selects the '{sign}' of '{type?.ToDisplayString() ?? "an unknown type"}', but Foam read it as "
-                        + "the one of 'bool' before the generated code existed. The condition can therefore ignore the "
-                        + $"answer of '{answer}'.",
+                    string.Format(
+                        FactoryBindingAnalyzer_CheckAnswers_FoundOperator,
+                        sign,
+                        type?.ToDisplayString() ?? FactoryBindingAnalyzer_CheckAnswers_UnknownType,
+                        answer),
                     RecommendBool(context.Compilation, type));
             }
         }
@@ -276,8 +284,9 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             }
 
             var bound = context.SemanticModel.GetOperation(call, context.CancellationToken) as IInvocationOperation;
-            var proofs =
-                bound is null ? [] : AnswerProofInspector.ReadCall(bound, symbols, context.Compilation).ToArray();
+            var proofs = bound is null
+                ? []
+                : AnswerProofInspector.ReadCall(bound, symbols, context.Compilation).ToArray();
             var lost = answers.FirstOrDefault(answer =>
                 !proofs.Any(proof => proof.Fact == answer.Fact && IsSameValue(proof.Value, Find(answer.Value)))
             );
@@ -289,17 +298,19 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             }
 
             var selected = bound is null
-                ? "no operation"
+                ? FactoryBindingAnalyzer_CheckAnswers_NoOperation
                 : (bound.TargetMethod.ReducedFrom ?? bound.TargetMethod).ToDisplayString();
             var value = syntax.SyntaxTree.GetText(context.CancellationToken).ToString(Locate(lost.Value));
             ReportMismatch(
                 context,
                 call.Expression.GetLocation(),
                 call.ToString(),
-                $"C# selects '{selected}', whose answer does not prove '{PlanAnalysisState.DisplayType(lost.Fact)}' "
-                    + $"on '{value}'. Before the generated code existed, C# selected another method.",
-                "Cast the arguments to the input types of the method that declares 'Proves', or call it through its "
-                    + "class.");
+                string.Format(
+                    FactoryBindingAnalyzer_CheckAnswers_FoundProofLost,
+                    selected,
+                    PlanAnalysisState.DisplayType(lost.Fact),
+                    value),
+                FactoryBindingAnalyzer_CheckAnswers_GuideProofLost);
         }
         return changed;
 
@@ -307,8 +318,9 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         bool IsSameValue(SyntaxNode passed, SyntaxNode? value)
         {
             var expression = passed is ArgumentSyntax argument ? argument.Expression : passed as ExpressionSyntax;
-            while (expression is not null
-                && ValueExpressionInspector.UnwrapRead(expression) is CastExpressionSyntax cast)
+            while (
+                expression is not null && ValueExpressionInspector.UnwrapRead(expression) is CastExpressionSyntax cast
+            )
             {
                 expression = cast.Expression;
             }
@@ -356,7 +368,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 IBinaryOperation binary => binary.OperatorMethod,
                 _ => null
             };
-            if (method is not null || operation?.Type?.SpecialType != SpecialType.System_Boolean)
+            if (method is not null
+                || operation?.Type?.SpecialType != SpecialType.System_Boolean)
             {
                 // An extension block declares its operators for the type of its parameter.
                 var type = method?.ContainingType is { ExtensionParameter.Type: { } extended }
@@ -388,8 +401,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     context,
                     condition.GetLocation(),
                     condition.ToString(),
-                    $"The condition has the type '{type.ToDisplayString()}', but Foam read it as 'bool' before the "
-                        + "generated code existed.",
+                    string.Format(FactoryBindingAnalyzer_CheckConditions_Found, type.ToDisplayString()),
                     RecommendBool(context.Compilation, type));
             }
         }
@@ -399,9 +411,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
     private static string RecommendBool(Compilation compilation, ITypeSymbol? type)
         => type is null
         || compilation.ClassifyConversion(type, compilation.GetSpecialType(SpecialType.System_Boolean)).Exists
-            ? "Cast the operands to 'bool'."
-            : $"'{type.ToDisplayString()}' has no conversion to 'bool', so write '(x ? true : false)' for an operand "
-                + "'x' of that type.";
+            ? FactoryBindingAnalyzer_RecommendBool_GuideCast
+            : string.Format(FactoryBindingAnalyzer_RecommendBool_GuideTest, type.ToDisplayString());
 
     private static void CheckValues(
         SyntaxNodeAnalysisContext context,
@@ -428,11 +439,9 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     FoamDiagnosticBuilder
                         .Create(Errors.UnexpectedOperation, value.GetLocation())
                         .Step(StepName(context))
-                        .What($"'{StepName(context)}' cannot compose the branch that reads '{value}'.")
-                        .Found(
-                            $"'{value}' has the type '{type.ToDisplayString()}'. Foam did not see this ref struct "
-                                + "before the generated code existed, and a branch cannot take one.")
-                        .Guide("Compute what the branch needs with 'Map' first, and cast the result to its type.")
+                        .What(string.Format(FactoryBindingAnalyzer_CheckValues_What, StepName(context), value))
+                        .Found(string.Format(FactoryBindingAnalyzer_CheckValues_Found, value, type.ToDisplayString()))
+                        .Guide(FactoryBindingAnalyzer_CheckValues_Guide)
                         .BuildDiagnostic());
                 continue;
             }
@@ -446,8 +455,12 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 context,
                 value.GetLocation(),
                 value.ToString(),
-                $"The {(isVariable ? "variable" : "value")} has the type '{typeName}', but Foam read it as "
-                    + $"'{planTypeName}' before the generated code existed.",
+                string.Format(
+                    isVariable
+                        ? FactoryBindingAnalyzer_CheckValues_FoundChangedVariable
+                        : FactoryBindingAnalyzer_CheckValues_FoundChangedValue,
+                    typeName,
+                    planTypeName),
                 isVariable
                     ? RecommendVariableCast(type, typeName, planTypeName)
                     : RecommendValueCast(context.Compilation, type, planType));
@@ -457,15 +470,15 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
     // A pattern cannot declare a variable as 'dynamic'.
     private static string RecommendVariableCast(ITypeSymbol type, string typeName, string planTypeName)
         => type.TypeKind == TypeKind.Dynamic
-            ? $"Cast the value that the variable reads to '{planTypeName}'."
-            : $"Cast the value that the variable reads to '{typeName}', or declare the variable as '{typeName}'.";
+            ? string.Format(FactoryBindingAnalyzer_RecommendVariableCast_GuideStaticCast, planTypeName)
+            : string.Format(FactoryBindingAnalyzer_RecommendVariableCast_GuideVariableCast, typeName, typeName);
 
     private static string RecommendValueCast(Compilation compilation, ITypeSymbol type, ITypeSymbol planType)
     {
         // A plan cannot pass a 'dynamic' value on.
         if (type.TypeKind == TypeKind.Dynamic)
         {
-            return $"Cast the value to '{planType.ToDisplayString()}'.";
+            return string.Format(FactoryBindingAnalyzer_RecommendValueCast_GuideStaticCast, planType.ToDisplayString());
         }
 
         var conversion = compilation.ClassifyConversion(type, planType);
@@ -477,11 +490,12 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         }
 
         // C# also allows a cast between reference types that fails at run time.
-        return $"Cast the value to '{type.ToDisplayString()}', or "
-            + (
-                conversion.Exists && (conversion.IsImplicit || !conversion.IsReference)
-                    ? $"to '{planType.ToDisplayString()}' to keep the type that Foam read."
-                    : "cast the operand that changed.");
+        return conversion.Exists && (conversion.IsImplicit || !conversion.IsReference)
+            ? string.Format(
+                FactoryBindingAnalyzer_RecommendValueCast_GuideKeepType,
+                type.ToDisplayString(),
+                planType.ToDisplayString())
+            : string.Format(FactoryBindingAnalyzer_RecommendValueCast_GuideCastOperand, type.ToDisplayString());
 
         static bool IsTestable(ITypeSymbol type)
         {
@@ -543,8 +557,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         }
 
         var expected = factories.ExpectedTarget(expression);
-        var actualName = actual?.ToDisplayString() ?? "no operation";
-        var expectedName = expected?.ToDisplayString() ?? "the factory construction used in the plan";
+        var actualName = actual?.ToDisplayString() ?? FactoryBindingAnalyzer_CheckFactory_NoOperation;
+        var expectedName = expected?.ToDisplayString() ?? FactoryBindingAnalyzer_CheckFactory_UnverifiedConstruction;
         if (actual is not null
             && expected is not null
             && actualName == expectedName
@@ -556,13 +570,17 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 .WithParameterOptions(
                     SymbolDisplayParameterOptions.IncludeType | SymbolDisplayParameterOptions.IncludeParamsRefOut);
             actualName = actual.ToDisplayString(format);
-            var selected = actual is ITypeSymbol ? $"the type '{actualName}'" : $"'{actualName}'";
             ReportMismatch(
                 context,
                 target.GetLocation(),
                 expression.ToString(),
-                $"C# selects {selected}, not the Foam factory '{factory.ToDisplayString(format)}'.",
-                QualifyTarget);
+                string.Format(
+                    actual is ITypeSymbol
+                        ? FactoryBindingAnalyzer_CheckFactory_FoundSelectedType
+                        : FactoryBindingAnalyzer_CheckFactory_FoundSelectedSymbol,
+                    actualName,
+                    factory.ToDisplayString(format)),
+                FactoryBindingAnalyzer_ReportUnexpected_Guide);
         }
         else if (expression is InvocationExpressionSyntax { ArgumentList.Arguments.Count: > 0 } planned
             && actual is IMethodSymbol { ReducedFrom: null } other
@@ -578,7 +596,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 context,
                 target.GetLocation(),
                 expression.ToString(),
-                $"C# selects '{actualName}', not '{expectedName}'.",
+                string.Format(FactoryBindingAnalyzer_CheckFactory_FoundMismatch, actualName, expectedName),
                 RecommendCast(planned, other, FindExpectedFactory(context.Compilation, expected)));
         }
         else
@@ -601,10 +619,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         FindParameterType(planned, argument, index)))
             .ToArray();
         return changed.Length == 1
-            ? $"Foam cannot see the type of '{changed[0].Expression}' while it generates code. "
-                + "Cast the argument to its type."
-            : "Foam cannot see the type of at least one argument while it generates code. "
-                + "Cast the arguments to their types.";
+            ? string.Format(FactoryBindingAnalyzer_RecommendCast_GuideSingle, changed[0].Expression)
+            : FactoryBindingAnalyzer_RecommendCast_GuideMultiple;
     }
 
     private static ITypeSymbol? FindParameterType(IMethodSymbol method, ArgumentSyntax argument, int index)
@@ -678,9 +694,9 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     FoamDiagnosticBuilder
                         .Create(Errors.UnexpectedOperation, call.Expression.GetLocation())
                         .Step(StepName(context))
-                        .What($"'{call}' in '{StepName(context)}' assumes a condition inside of a composition.")
-                        .Found("'Assume' works only in a test, outside of a composition.")
-                        .Guide($"Remove '{suffix}'.")
+                        .What(string.Format(FactoryBindingAnalyzer_CheckInvocation_What, call, StepName(context)))
+                        .Found(FactoryBindingAnalyzer_CheckInvocation_Found)
+                        .Guide(string.Format(FactoryBindingAnalyzer_CheckInvocation_Guide, suffix))
                         .BuildDiagnostic());
                 return;
             }
@@ -690,7 +706,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 call.Expression.GetLocation(),
                 call.ToString(),
                 method.ToDisplayString(),
-                FindHiddenStep(context, call.Expression, symbols) ?? $"Foam operation {name}");
+                FindHiddenStep(context, call.Expression, symbols)
+                    ?? string.Format(FactoryBindingAnalyzer_CheckInvocation_ExpectedOperation, name));
             return;
         }
         if (CompositionOperations.IsFactory(method, symbols) || !CompositionOperations.IsFramework(method, marker))
@@ -723,7 +740,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 keyword.GetLocation(),
                 keyword.Parent?.ToString() ?? keyword.Text,
                 method.ToDisplayString(),
-                $"Foam query operation {method.Name}");
+                string.Format(FactoryBindingAnalyzer_CheckQueryMethod_ExpectedOperation, method.Name));
         }
     }
 
@@ -750,7 +767,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 expression.GetLocation(),
                 expression.ToString(),
                 method.ToDisplayString(),
-                FindHiddenStep(context, expression, symbols) ?? $"the declared Foam factory for {method.Name}");
+                FindHiddenStep(context, expression, symbols)
+                    ?? string.Format(FactoryBindingAnalyzer_CheckMethodGroup_ExpectedFactory, method.Name));
         }
     }
 

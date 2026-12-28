@@ -36,7 +36,10 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
             if (changed != context.Document)
             {
                 context.RegisterCodeFix(
-                    CodeAction.Create("Import the step factory", _ => Task.FromResult(changed), UnknownStep),
+                    CodeAction.Create(
+                        FoamCodeFixesResources.StaticImportCodeFixProvider_RegisterCodeFixesAsync_Title,
+                        _ => Task.FromResult(changed),
+                        UnknownStep),
                     diagnostic);
             }
         }

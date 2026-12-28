@@ -5,6 +5,7 @@ using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Inspectors;
 
@@ -133,11 +134,8 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                 : SymbolExtensions.GetAttributeTypes(method.GetReturnTypeAttributes(), symbols.EnsuringAttributes),
             OpenEnsures = method is null
                 ? default
-                : OpenConditions.Read(
-                        method,
-                        method.GetReturnTypeAttributes(),
-                        symbols.ProvesNameAttribute,
-                        model.Compilation)
+                : OpenConditions
+                    .Read(method, method.GetReturnTypeAttributes(), symbols.ProvesNameAttribute, model.Compilation)
                     .Open
         };
     }
@@ -197,9 +195,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                     ? FoamDiagnosticBuilder
                         .Create(Errors.ReservedStepType, site)
                         .Step(type.TypeName())
-                        .What($"Step type '{type.Name}' uses a reserved name.")
-                        .Found($"Foam reserves '{type.Name}' for the generated factory or extension type.")
-                        .Guide("Rename the record to a non-reserved name and update its uses.")
+                        .What(string.Format(DeclarationInspector_ValidateDeclaration_What, type.Name))
+                        .Found(string.Format(DeclarationInspector_ValidateDeclaration_Found, type.Name))
+                        .Guide(DeclarationInspector_ValidateDeclaration_Guide)
                         .Build()
                     : InvalidRecord());
             return null;
@@ -221,12 +219,18 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                 FoamDiagnosticBuilder
                     .Create(Errors.NonPositionalStorage, site)
                     .Step(type.TypeName())
-                    .What($"'{type.Name}' does not use its positional inputs directly.")
+                    .What(
+                        string.Format(DeclarationInspector_ValidateDeclaration_WhatNonPositionalConstructor, type.Name))
                     .Found(
-                        $"'{constructor}' bypasses the input list '{declaration.ParameterList?.ToString() ?? "()"}'.")
+                        string.Format(
+                            DeclarationInspector_ValidateDeclaration_FoundNonPositionalConstructor,
+                            constructor,
+                            declaration.ParameterList?.ToString() ?? "()"))
                     .Guide(
-                        $"Use only the record's own positional inputs: '{StepInputInspector.RecordDeclaration(declaration)}'. Move custom construction logic into Execute.")
-                    .Avoid("Do not redeclare a positional property.")
+                        string.Format(
+                            DeclarationInspector_ValidateDeclaration_GuideNonPositionalConstructor,
+                            StepInputInspector.RecordDeclaration(declaration)))
+                    .Avoid(DeclarationInspector_ValidateDeclaration_Avoid)
                     .Build());
             return null;
         }
@@ -249,9 +253,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             return FoamDiagnosticBuilder
                 .Create(Errors.InvalidStepRecord, site)
                 .Step(type.TypeName())
-                .What($"'{type.Name}' has an invalid step declaration.")
-                .Found($"Found '{authored.Trim()}'.")
-                .Guide($"Declare it as a concrete, top-level partial record: '{replacement}'.")
+                .What(string.Format(DeclarationInspector_InvalidRecord_What, type.Name))
+                .Found(string.Format(DeclarationInspector_InvalidRecord_Found, authored.Trim()))
+                .Guide(string.Format(DeclarationInspector_InvalidRecord_Guide, replacement))
                 .Build();
         }
     }
@@ -351,7 +355,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                 : null;
         if (leaf?.OpenErrorType is { } openError)
         {
-            diagnostics.Add(OpenGenericLeafResult(context, execution, $"error type '{openError}'"));
+            diagnostics.Add(OpenGenericLeafResult(context, execution, openError, isError: true));
             return null;
         }
         if (context.HasUnnameableType)
@@ -372,10 +376,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         {
             return null;
         }
-        var conditions = new ConditionAttributeInspector(
-            context,
-            kind == ExecutionMethodKind.Composition,
-            resultType);
+        var conditions = new ConditionAttributeInspector(context, kind == ExecutionMethodKind.Composition, resultType);
         inputs = conditions.InspectInputs(inputs);
         var contract = new StepContract(type.NamespaceName(), type.Name, type.Arity, value, inputs)
         {
@@ -405,8 +406,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         var plan =
             failing is not null ? new PlanBodyInfo(site, default, PlanInspector.Reject(failing), CallCount: 0)
             : kind == ExecutionMethodKind.Composition
-                ? context.Inspect<PlanBodyInfo>(new PlanInspector(context, usingResolver, overloads), body)
-            : null;
+                ? context.Inspect<PlanBodyInfo>(new PlanInspector(context, usingResolver, overloads), body) : null;
         if (plan is not null)
         {
             plan = plan with
@@ -704,9 +704,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         => FoamDiagnosticBuilder
             .Create(Errors.ReservedStepMember, location)
             .Step(context.Type.TypeName())
-            .What($"'{context.Type.Name}' declares reserved member '{name}'.")
-            .Found($"Foam reserves '{name}' on this step.")
-            .Guide($"Rename '{name}' to a non-reserved name and update its uses.")
+            .What(string.Format(DeclarationInspector_ReservedStepMember_What, context.Type.Name, name))
+            .Found(string.Format(DeclarationInspector_ReservedStepMember_Found, name))
+            .Guide(string.Format(DeclarationInspector_ReservedStepMember_Guide, name))
             .Build();
 
     private static bool IsGeneratedPlan(ISymbol member, INamedTypeSymbol owner, KnownTypeSymbols symbols)

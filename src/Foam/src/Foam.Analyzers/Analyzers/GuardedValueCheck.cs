@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Text;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -86,17 +87,19 @@ internal sealed class GuardedValueCheck(
                 ", ",
                 requirements.Select(static requirement => $"'{requirement.Condition}'").Distinct());
             var owner = context.ContainingSymbol!.ContainingType;
-            var action = stored is null ? "creates" : "passes on";
             context.ReportDiagnostic(
                 FoamDiagnosticBuilder
                     .Create(Errors.UnexecutedStep, expression.GetLocation())
                     .Step(owner.TypeName())
-                    .What($"'{expression}' {action} an unexecuted step in '{owner}'.")
-                    .Found($"The step requires {conditions}. Foam cannot check a step's conditions inside a value.")
-                    .Guide(
-                        stored is null
-                            ? "Run the step with 'from' or 'Then' and pass on its returned value instead."
-                            : "Call the step in the composition and pass on its returned value instead.")
+                    .What(
+                        string.Format(
+                            stored is null
+                                ? GuardedValueCheck_Check_WhatInlineStep
+                                : GuardedValueCheck_Check_WhatStoredStep,
+                            expression,
+                            owner))
+                    .Found(string.Format(GuardedValueCheck_Check_Found, conditions))
+                    .Guide(stored is null ? GuardedValueCheck_Check_Guide : GuardedValueCheck_Check_GuideStoredStep)
                     .BuildDiagnostic());
         }
         for (var site = expression; site is not null; site = FindEnclosingResult(site))

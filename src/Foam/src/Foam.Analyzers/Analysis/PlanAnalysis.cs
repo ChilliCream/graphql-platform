@@ -3,6 +3,7 @@ using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis.Text;
+using static Foam.Analyzers.AnalyzerResources;
 using static Foam.Analyzers.Models.PlanOperationKind;
 
 namespace Foam.Analyzers.Analysis;
@@ -160,9 +161,9 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                 FoamDiagnosticBuilder
                     .Create(Errors.ReservedStepMember, site)
                     .Step(contract.DisplayName)
-                    .What($"'{contract.Name}' declares reserved member 'Error'.")
-                    .Found("Foam reserves 'Error' on this step.")
-                    .Guide("Rename 'Error' to a non-reserved name and update its uses.")
+                    .What(string.Format(PlanAnalysis_ValidateBody_What, contract.Name))
+                    .Found(PlanAnalysis_ValidateBody_Found)
+                    .Guide(PlanAnalysis_ValidateBody_Guide)
                     .PlanRejection("reserved error name", contract.DisplayName)
                     .Build());
         }
@@ -173,27 +174,23 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             var child = contract.Inputs.First(static input => input.IsChild).Name;
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.IncorrectChildExecution, site.ToLocation())
-                .What($"Wrapper '{contract.Name}' does not run child '{child}' exactly once on every successful path.")
+                .What(string.Format(PlanAnalysis_ValidateBody_WhatChildExecution, contract.Name, child))
                 .Step(contract.DisplayName)
                 .Input(child);
             if (_state.RecoversMoreThanChild)
             {
                 diagnostic
-                    .Found(
-                        $"It handles an error that does not come from '{child}', "
-                            + $"so Foam cannot tell whether '{child}' ran.")
-                    .Guide(
-                        $"Handle only the errors of '{child}'. Move the other step or operator into a wrapper of its "
-                            + $"own, and pass that wrapper to '{contract.Name}'.");
+                    .Found(string.Format(PlanAnalysis_ValidateBody_FoundRecoveryBeyondChild, child, child))
+                    .Guide(string.Format(PlanAnalysis_ValidateBody_GuideRecoveryBeyondChild, child, contract.Name));
             }
             else
             {
                 diagnostic
-                    .Guide($"Run the original child '{child}' once on each successful path.")
-                    .Avoid("Do not replace the child with a synthetic Ok.");
+                    .Guide(string.Format(PlanAnalysis_ValidateBody_GuideChildCallCount, child))
+                    .Avoid(PlanAnalysis_ValidateBody_Avoid);
                 if (result.CanSucceed && state.ChildCalls == ChildCallCount.None)
                 {
-                    diagnostic.Found("A successful path runs it '0' times.");
+                    diagnostic.Found(PlanAnalysis_ValidateBody_FoundChildNotCalled);
                 }
             }
             _state.Diagnostics.Add(diagnostic.Build());
@@ -310,10 +307,9 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
 
         var result = AnalyzeCore(operation, state, region);
         result.SuccessEnd ??= operation.Location;
-        var target =
-            operation is CallOperationInfo call
-                ? OpenConditions.Close(call, _state.Plan.GetBinding(call), state, out _)
-                : null;
+        var target = operation is CallOperationInfo call
+            ? OpenConditions.Close(call, _state.Plan.GetBinding(call), state, out _)
+            : null;
         return RecordSite(operation, result, target);
     }
 
@@ -381,7 +377,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                     .At(
                         fail.Location.ToLocation(),
                         _state.Plan.Owner.Contract.DisplayName,
-                        fail.Source ?? "error expression",
+                        fail.Source ?? PlanAnalysis_AnalyzeFail_ErrorExpression,
                         fail.ObservedErrorType,
                         null)
                     .Build());
@@ -477,10 +473,12 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             _state.Diagnostics.Add(
                 FoamDiagnosticBuilder
                     .Create(Errors.ParallelForEachWithoutAsynchronousWork, loop.Location)
-                    .What($"'{call}' in '{step}' runs one item at a time.")
+                    .What(string.Format(PlanAnalysis_CheckParallelLoop_What, call, step))
                     .Found(
-                        $"'{_state.AuthoredText(loop.Children[0].Location)}' never suspends, and ParallelForEach does not use extra threads.")
-                    .Guide("Use 'ForEach', or make the step asynchronous if it does I/O.")
+                        string.Format(
+                            PlanAnalysis_CheckParallelLoop_Found,
+                            _state.AuthoredText(loop.Children[0].Location)))
+                    .Guide(PlanAnalysis_CheckParallelLoop_Guide)
                     .Step(step)
                     .Build());
         }
@@ -619,7 +617,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         }
 
         _hasInvalidRecovery = true;
-        var value = expected?.AuthoredName ?? source.ValueType?.Replace("global::", "") ?? "the source result type";
+        var value =
+            expected?.AuthoredName
+            ?? source.ValueType?.Replace("global::", "")
+            ?? PlanAnalysis_ValidateResult_SourceResultType;
         _state.Diagnostics.Add(
             HandlerRules
                 .InvalidOrElse(
@@ -708,7 +709,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                                     site.ToLocation(),
                                     _state.Plan.Owner.Contract.DisplayName,
                                     sourceFailures.Handler,
-                                    _state.AuthoredText(sourceFailures.Source) ?? "the source",
+                                    _state.AuthoredText(sourceFailures.Source) ?? PlanAnalysis_AnalyzeBranches_Source,
                                     error.Name.Replace("global::", ""))
                                 .Build());
                     }
@@ -744,8 +745,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         return proofs.Count == 0 || operation.UnresolvedOperands.All(IsBool) ? proofs : [];
 
         bool IsBool(TextSpan operand)
-            => _linkedTypes?.ReadValue(operand, state).Type
-                is { IsBuiltInValue: true, Name: "global::System.Boolean" };
+            => _linkedTypes?.ReadValue(operand, state).Type is { IsBuiltInValue: true, Name: "global::System.Boolean" };
     }
 
     private List<AnswerProof>? ReadAnswer(TextSpan call, FlowState state)
@@ -809,9 +809,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             var isCertain = branches.All(static branch =>
                 !branch.Result.CanSucceed || branch.Result.Value.CertainType is not null
             );
-            combined.Value = new FlowValue(
-                combined.Value.Type,
-                valueType: isCertain ? combined.Value.StaticType : null)
+            combined.Value = new FlowValue(combined.Value.Type, valueType: isCertain ? combined.Value.StaticType : null)
             {
                 HasUnknownFacts = common is null,
                 HasDeclaredType = branches.All(static branch =>
@@ -835,8 +833,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var step = _state.Plan.Owner.Contract.DisplayName;
         if (operation.HasFailingPattern)
         {
-            return _state.Reject(
-                FailingPattern.Reject(operation.Location.ToLocation(), step, operation.Arguments[0]));
+            return _state.Reject(FailingPattern.Reject(operation.Location.ToLocation(), step, operation.Arguments[0]));
         }
         if (operation.DescriptorId == Errors.UnrecognizedPlanConstruct.Id)
         {
@@ -845,9 +842,9 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                     FoamDiagnosticBuilder
                         .Create(Errors.UnrecognizedPlanConstruct, operation.Location)
                         .Step(step)
-                        .What($"'{step}' cannot compose '{operation.Arguments[0]}'.")
-                        .Found("The MapError switch has no natural result type.")
-                        .Guide("Write the error type: '(MyError)...'."))
+                        .What(string.Format(PlanAnalysis_AnalyzeUnsupported_What, step, operation.Arguments[0]))
+                        .Found(PlanAnalysis_AnalyzeUnsupported_Found)
+                        .Guide(PlanAnalysis_AnalyzeUnsupported_Guide))
                 : _state.UnsupportedExpression(operation, operation.Arguments[0], operation.Arguments[1]);
         }
         if (operation.DescriptorId == Errors.ErrorFromOrElse.Id)
@@ -867,58 +864,61 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             rule.Id switch
             {
                 "FOAM213" => diagnostic
-                    .What($"'{step}' builds steps dynamically in '{args[0]}'.")
-                    .Found($"'{args[0]}' determines the work at runtime.")
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatDynamicComposition, step, args[0]))
+                    .Found(string.Format(PlanAnalysis_AnalyzeUnsupported_FoundDynamicComposition, args[0]))
                     .Guide(
-                        $"Run the data-dependent work inside a leaf returning 'Result<{_state.Plan.Owner.Contract.Value}>'. Compose that leaf at this site.")
-                    .Avoid("Do not move dynamic plan construction into an 'IStep<T>' helper."),
+                        string.Format(
+                            PlanAnalysis_AnalyzeUnsupported_GuideDynamicComposition,
+                            _state.Plan.Owner.Contract.Value))
+                    .Avoid(PlanAnalysis_AnalyzeUnsupported_AvoidDynamicComposition),
                 "FOAM215" => diagnostic
-                    .What($"'{step}' initializes '{args[0]}' outside its positional inputs.")
-                    .Found($"Found '{args[1]}' on '{args[2]}'.")
-                    .Guide("Pass the values as positional inputs.")
-                    .Avoid("Do not replace the initializer with a with-expression."),
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatObjectInitializer, step, args[0]))
+                    .Found(string.Format(PlanAnalysis_AnalyzeUnsupported_FoundObjectInitializer, args[1], args[2]))
+                    .Guide(PlanAnalysis_AnalyzeUnsupported_GuideObjectInitializer)
+                    .Avoid(PlanAnalysis_AnalyzeUnsupported_AvoidObjectInitializer),
                 "FOAM216" => diagnostic
-                    .What($"'{args[0]}' in '{step}' uses the wrong constructor.")
-                    .Found($"C# selects '{args[1]}', not positional constructor '{args[2]}'.")
-                    .Guide($"Call the positional constructor '{args[2]}'."),
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatWrongConstructor, args[0], step))
+                    .Found(string.Format(PlanAnalysis_AnalyzeUnsupported_FoundWrongConstructor, args[1], args[2]))
+                    .Guide(string.Format(PlanAnalysis_AnalyzeUnsupported_GuideWrongConstructor, args[2])),
                 "FOAM218" => diagnostic
-                    .What($"'{step}' exceeds the composition nesting limit.")
-                    .Found($"The generator reaches depth '{args[0]}' at '{args[1]}'.")
-                    .Guide("Extract this subchain into a named '[Step]' composition and call it at this site."),
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatNestingLimit, step))
+                    .Found(string.Format(PlanAnalysis_AnalyzeUnsupported_FoundNestingLimit, args[0], args[1]))
+                    .Guide(PlanAnalysis_AnalyzeUnsupported_GuideNestingLimit),
                 "FOAM219" => diagnostic
-                    .What($"'{step}' cannot compose query clause '{args[0]}'.")
-                    .Found($"'{args[1]}' is not a Foam query clause.")
-                    .Guide(
-                        "Perform that data operation in a leaf returning a value or a 'Result<T>'. Compose that leaf at this site."),
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatUnsupportedQueryClause, step, args[0]))
+                    .Found(string.Format(PlanAnalysis_AnalyzeUnsupported_FoundUnsupportedQueryClause, args[1]))
+                    .Guide(PlanAnalysis_AnalyzeUnsupported_GuideUnsupportedQueryClause),
                 "FOAM221" => diagnostic
-                    .What($"'{args[0]}' in '{step}' does not run steps.")
-                    .Found($"C# selects '{args[1]}'.")
-                    .FixWithMessage(args[3], $"Write 'ForEach({args[2]}, ...)'."),
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatWrongFlowOverload, args[0], step))
+                    .Found(string.Format(PlanAnalysis_AnalyzeUnsupported_FoundWrongFlowOverload, args[1]))
+                    .FixWithMessage(
+                        args[3],
+                        string.Format(PlanAnalysis_AnalyzeUnsupported_FixWrongFlowOverload, args[2])),
                 "FOAM229" => diagnostic
                     .Input("failure")
-                    .What($"'{step}' cannot compose the IfNull error '{args[0]}'.")
-                    .Found("The argument does not show a direct Foam error.")
-                    .Guide("Write '() => Error(error)', with the error for the missing value."),
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatIfNullFailure, step, args[0]))
+                    .Found(PlanAnalysis_AnalyzeUnsupported_FoundIfNullFailure)
+                    .Guide(PlanAnalysis_AnalyzeUnsupported_GuideIfNullFailure),
                 "FOAM401" or "FOAM205" => diagnostic
-                    .What($"'{args[0]}' in '{step}' requires '{args[1]}'.")
-                    .Found("Foam checks the conditions of a step only where the composition calls it.")
-                    .Guide("Call the step in the composition.")
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatGuardedStepValue, args[0], step, args[1]))
+                    .Found(PlanAnalysis_AnalyzeUnsupported_FoundGuardedStepValue)
+                    .Guide(PlanAnalysis_AnalyzeUnsupported_GuideGuardedStepValue)
                     .PlanRejection(GuardedStepValueRejection, step),
                 "FOAM306" => diagnostic
-                    .What($"'{args[0]}' in '{step}' uses the error '{args[1]}' directly.")
-                    .Guide($"Switch on '{args[1]}' or return it unchanged. To read an error's data, match its type."),
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatDirectErrorUse, args[0], step, args[1]))
+                    .Guide(string.Format(PlanAnalysis_AnalyzeUnsupported_GuideDirectErrorUse, args[1])),
                 "FOAM510" => diagnostic
                     .Input(args[0])
-                    .What($"'{step}' cannot compose the '{args[0]}' callback for Using.")
-                    .Found($"Found '{args[1]}'.")
-                    .Guide("Use a single-parameter expression lambda that calls a declared step."),
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatResourceCallback, step, args[0]))
+                    .Found(string.Format(PlanAnalysis_AnalyzeUnsupported_FoundResourceCallback, args[1]))
+                    .Guide(PlanAnalysis_AnalyzeUnsupported_GuideResourceCallback),
                 "FOAM511" => diagnostic
                     .Input("onCancellation")
-                    .What($"'{step}' cannot compose the cancellation handler '{args[0]}'.")
-                    .Found("The handler does not expose a direct Foam failure.")
-                    .Guide(
-                        "Use a parameterless failure lambda of the form '() => Error(error)', with your cancellation error."),
-                _ => diagnostic.What($"'{step}' cannot compose '{operation.Kind.ToString()}'.")
+                    .What(string.Format(PlanAnalysis_AnalyzeUnsupported_WhatCancellationHandler, step, args[0]))
+                    .Found(PlanAnalysis_AnalyzeUnsupported_FoundCancellationHandler)
+                    .Guide(PlanAnalysis_AnalyzeUnsupported_GuideCancellationHandler),
+                _ => diagnostic.What(
+                    string.Format(PlanAnalysis_AnalyzeUnsupported_What, step, operation.Kind.ToString()))
             });
     }
 }

@@ -52,7 +52,7 @@ internal static class UnmappedErrorCheck
             .GetRequiredService<EndpointDataSource>()
             .Endpoints.Select(static endpoint => endpoint.Metadata.GetMetadata<UnmappedEndpointErrors>())
             .OfType<UnmappedEndpointErrors>()
-            .OrderBy(static endpoint => endpoint.Endpoint, StringComparer.Ordinal)
+            .OrderBy(static endpoint => endpoint.DisplayName, StringComparer.Ordinal)
             .ToArray();
         if (missing.Length > 0)
         {

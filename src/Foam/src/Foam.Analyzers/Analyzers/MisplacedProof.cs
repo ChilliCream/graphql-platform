@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -17,7 +18,8 @@ internal static class MisplacedProof
         // The syntax rules out almost every attribute before it is bound.
         var attribute = (AttributeSyntax)context.Node;
         if (attribute.Parent is not AttributeListSyntax { Parent: { } owner } list
-            || (owner is not ParameterSyntax
+            || (
+                owner is not ParameterSyntax
                 && !IsOnAccessorValue(owner, list)
                 && list.Target?.Identifier.IsKind(SyntaxKind.ReturnKeyword) != true)
             || context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken).Symbol?.ContainingType
@@ -28,9 +30,10 @@ internal static class MisplacedProof
         }
 
         // C# declares no symbol for a lambda.
-        var target = owner is LambdaExpressionSyntax
-            ? context.SemanticModel.GetSymbolInfo(owner, context.CancellationToken).Symbol
-            : context.SemanticModel.GetDeclaredSymbol(owner, context.CancellationToken);
+        var target =
+            owner is LambdaExpressionSyntax
+                ? context.SemanticModel.GetSymbolInfo(owner, context.CancellationToken).Symbol
+                : context.SemanticModel.GetDeclaredSymbol(owner, context.CancellationToken);
         if (target is IMethodSymbol accessor && IsOnAccessorValue(owner, list))
         {
             target = accessor.Parameters.Last();
@@ -43,14 +46,14 @@ internal static class MisplacedProof
 
         var problem = target is IParameterSymbol input
             ? DescribeInput(input, declaring)
-            : $"{DescribeOwner(declaring)} is no step, and Foam reads 'return: Proves' only on a leaf.";
+            : DescribeNonStepProof(declaring);
         if (problem is not null)
         {
             context.ReportDiagnostic(
                 FoamDiagnosticBuilder
                     .Create(Errors.ProofWithoutAnswer, attribute.GetLocation())
                     .What(problem)
-                    .Guide("Declare it on an input of a method or leaf that returns 'bool'.")
+                    .Guide(MisplacedProof_Analyze_Guide)
                     .BuildDiagnostic());
         }
     }
@@ -67,7 +70,7 @@ internal static class MisplacedProof
         var method = declaring as IMethodSymbol;
         if (block is null && method?.MethodKind != MethodKind.Ordinary)
         {
-            return $"'Proves' on '{input.Name}' has no effect, because Foam follows only the answer of a method.";
+            return string.Format(MisplacedProof_DescribeInput_WhatIgnoredProof, input.Name);
         }
 
         // The receiver of an extension block with static members alone needs no name.
@@ -108,17 +111,18 @@ internal static class MisplacedProof
     {
         var type = method.ReturnType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
         return method.ReturnsByRef ? "ref " + type
-            : method.ReturnsByRefReadonly ? "ref readonly " + type
-            : type;
+            : method.ReturnsByRefReadonly ? "ref readonly " + type : type;
     }
 
     // An accessor has the name of its property, and a lambda has none.
-    private static string DescribeOwner(ISymbol declaring)
+    private static string DescribeNonStepProof(ISymbol declaring)
         => declaring switch
         {
-            IMethodSymbol { AssociatedSymbol: { } member } => $"'{member.Name}'",
-            { Name.Length: 0 } => "A lambda",
-            _ => $"'{declaring.Name}'"
+            IMethodSymbol { AssociatedSymbol: { } member } => string.Format(
+                MisplacedProof_DescribeNonStepProof_WhatNamed,
+                member.Name),
+            { Name.Length: 0 } => MisplacedProof_DescribeNonStepProof_WhatLambda,
+            _ => string.Format(MisplacedProof_DescribeNonStepProof_WhatNamed, declaring.Name)
         };
 
     // A factory repeats the attributes of its step.

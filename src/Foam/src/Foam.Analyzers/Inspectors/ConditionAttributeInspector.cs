@@ -3,6 +3,7 @@ using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Inspectors;
 
@@ -50,20 +51,17 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
     public EquatableArray<string> InspectResult(IMethodSymbol execute)
     {
         var attributes = execute.GetReturnTypeAttributes();
-        Inspect(attributes, "the result");
+        Inspect(attributes, target: null);
         InspectAnswers(attributes, input: null);
         return isComposition
             ? default
             : KeepTypeParameters(
-                OpenConditions.Read(
-                        execute,
-                        attributes,
-                        context.Symbols.ProvesNameAttribute,
-                        context.SemanticModel.Compilation)
+                OpenConditions
+                    .Read(execute, attributes, context.Symbols.ProvesNameAttribute, context.SemanticModel.Compilation)
                     .Open);
     }
 
-    private void Inspect(ImmutableArray<AttributeData> attributes, string target)
+    private void Inspect(ImmutableArray<AttributeData> attributes, string? target)
     {
         var symbols = context.Symbols;
         foreach (var attribute in attributes)
@@ -76,8 +74,7 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
                     WrongKind(attribute, $"Ensures<{fact}>", target)
                         .FixWithMessage(
                             $"Proves<{fact}>",
-                            $"Foam verifies 'Ensures' only on a composition. Write 'Proves<{fact}>' "
-                                + $"if the code of '{context.Type.Name}' checks this."));
+                            string.Format(ConditionAttributeInspector_Inspect_Fix, fact, context.Type.Name)));
             }
             else if (isComposition && type.IsDefinition(symbols.ProvesAttribute))
             {
@@ -86,17 +83,17 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
                     WrongKind(attribute, $"Proves<{fact}>", target)
                         .FixWithMessage(
                             $"Ensures<{fact}>",
-                            $"Foam verifies what a composition guarantees. Write 'Ensures<{fact}>'."));
+                            string.Format(ConditionAttributeInspector_Inspect_FixCompositionProof, fact)));
             }
-            else if ((type.IsDefinition(symbols.ProvesNameAttribute)
-                    || type.IsDefinition(symbols.RequiresNameAttribute))
+            else if ((
+                    type.IsDefinition(symbols.ProvesNameAttribute) || type.IsDefinition(symbols.RequiresNameAttribute))
                 && OpenConditions.ReadName(attribute) is { } name)
             {
                 if (isComposition && type.IsDefinition(symbols.ProvesNameAttribute))
                 {
                     Report(
                         WrongKind(attribute, $"Proves(nameof({name}))", target)
-                            .Guide("Foam verifies what a composition guarantees. Remove the attribute."));
+                            .Guide(ConditionAttributeInspector_Inspect_Guide));
                 }
                 else if (!IsTypeParameter(name))
                 {
@@ -130,51 +127,61 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
                     Create(Errors.ProofWithoutAnswer, attribute)
                         .What(
                             input is null
-                                ? $"'{context.Type.Name}' declares 'When' on its return value."
-                                : $"'{context.Type.Name}' declares 'When' on '{input}', but its value is "
-                                    + $"'{value.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}', "
-                                    + "not 'bool'.")
+                                ? string.Format(ConditionAttributeInspector_InspectAnswers_What, context.Type.Name)
+                                : string.Format(
+                                    ConditionAttributeInspector_InspectAnswers_WhatInputWithoutAnswer,
+                                    context.Type.Name,
+                                    input,
+                                    value.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)))
                         .Guide(
-                            (input is null ? "'When' applies only to an input. " : "")
-                                + "Remove 'When'. Success is then the proof."));
+                            input is null
+                                ? ConditionAttributeInspector_InspectAnswers_GuideReturn
+                                : ConditionAttributeInspector_InspectAnswers_GuideInput));
             }
             else if (!dependsOnAnswer && input is not null && HasAnswer)
             {
                 Report(
                     Create(Errors.ProofIgnoresAnswer, attribute)
                         .What(
-                            $"'{context.Type.Name}' returns a 'bool', but success alone proves '{fact}' on '{input}', "
-                                + "also when the answer is 'false'.")
-                        .Guide("Write 'When = true' if the answer decides."));
+                            string.Format(
+                                ConditionAttributeInspector_InspectAnswers_WhatProofIgnoresAnswer,
+                                context.Type.Name,
+                                fact,
+                                input))
+                        .Guide(ConditionAttributeInspector_InspectAnswers_Guide));
             }
         }
     }
 
     private string? ReadProof(AttributeData attribute)
-        => attribute.AttributeClass.IsDefinition(context.Symbols.ProvesAttribute)
-            ? ReadFact(attribute.AttributeClass!)
-            : attribute.AttributeClass.IsDefinition(context.Symbols.ProvesNameAttribute)
-                && OpenConditions.ReadName(attribute) is { } name
-                && IsTypeParameter(name)
-                ? name
-                : null;
+        => attribute.AttributeClass.IsDefinition(context.Symbols.ProvesAttribute) ? ReadFact(attribute.AttributeClass!)
+        : attribute.AttributeClass.IsDefinition(context.Symbols.ProvesNameAttribute)
+        && OpenConditions.ReadName(attribute) is { } name
+        && IsTypeParameter(name)
+            ? name : null;
 
-    private FoamDiagnosticBuilder WrongKind(AttributeData attribute, string declared, string target)
+    private FoamDiagnosticBuilder WrongKind(AttributeData attribute, string declared, string? target)
         => Create(Errors.WrongConditionAttribute, attribute)
             .What(
-                $"'{context.Type.Name}' declares '{declared}' on '{target}', "
-                    + $"but it is a {(isComposition ? "composition" : "leaf")}.");
+                string.Format(
+                    isComposition
+                        ? ConditionAttributeInspector_WrongKind_Composition
+                        : ConditionAttributeInspector_WrongKind_Leaf,
+                    context.Type.Name,
+                    declared,
+                    target ?? ConditionAttributeInspector_WrongKind_Result));
 
     private FoamDiagnosticBuilder UnknownName(AttributeData attribute, string name)
     {
         var parameters = context.Type.TypeParameters;
         return Create(Errors.UnknownConditionName, attribute)
-            .What(
-                $"'{context.Type.Name}' names the condition '{name}', but it has no type parameter with this name.")
+            .What(string.Format(ConditionAttributeInspector_UnknownName_What, context.Type.Name, name))
             .Guide(
                 parameters.IsEmpty
-                    ? "Write the condition as a type argument."
-                    : $"Write {string.Join(" or ", parameters.Select(static item => $"'nameof({item.Name})'"))}.");
+                    ? ConditionAttributeInspector_UnknownName_Guide
+                    : string.Format(
+                        ConditionAttributeInspector_UnknownName_GuideTypeParameters,
+                        string.Join(" or ", parameters.Select(static item => $"'nameof({item.Name})'"))));
     }
 
     private FoamDiagnosticBuilder Create(DiagnosticDescriptor descriptor, AttributeData attribute)
@@ -195,6 +202,5 @@ internal sealed class ConditionAttributeInspector(InspectionContext context, boo
     private EquatableArray<string> KeepTypeParameters(EquatableArray<string> names)
         => names.All(IsTypeParameter) ? names : new(names.Where(IsTypeParameter));
 
-    private bool IsTypeParameter(string name)
-        => context.Type.TypeParameters.Any(parameter => parameter.Name == name);
+    private bool IsTypeParameter(string name) => context.Type.TypeParameters.Any(parameter => parameter.Name == name);
 }

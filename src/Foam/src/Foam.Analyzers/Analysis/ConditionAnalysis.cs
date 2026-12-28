@@ -1,6 +1,7 @@
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using static Foam.Analyzers.Analysis.PlanAnalysisState;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -44,7 +45,9 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             {
                 childArgument = (argument, contract.HasUncertainChildInputOrder ? -1 : inputIndex);
             }
-            if (input.Requires.Count == 0 && input.Ensures.Count == 0 && input.AnswerProofs.Count == 0)
+            if (input.Requires.Count == 0
+                && input.Ensures.Count == 0
+                && input.AnswerProofs.Count == 0)
             {
                 continue;
             }
@@ -109,10 +112,9 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         return FoamDiagnosticBuilder
             .Create(Errors.UnrecognizedPlanConstruct, operation.Location)
             .Step(step)
-            .What($"'{step}' cannot compose '{call}'.")
-            .Found($"The step '{contract.DisplayName}' hides 'Flow.{hidden}' and cannot take these arguments.")
-            .Guide(
-                $"Write 'Flow.{hidden}(...)' for Foam's operation, or pass arguments that '{contract.DisplayName}' accepts.")
+            .What(string.Format(ConditionAnalysis_ReportRejectedByHidingStep_What, step, call))
+            .Found(string.Format(ConditionAnalysis_ReportRejectedByHidingStep_Found, contract.DisplayName, hidden))
+            .Guide(string.Format(ConditionAnalysis_ReportRejectedByHidingStep_Guide, hidden, contract.DisplayName))
             .Build();
     }
 
@@ -122,21 +124,23 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         string call,
         CallArgumentInfo argument)
     {
-        var argumentValue = string.IsNullOrWhiteSpace(argument.Source) ? "missing expression" : argument.Source;
+        var argumentValue = string.IsNullOrWhiteSpace(argument.Source)
+            ? ConditionAnalysis_UnmatchedArgument_MissingExpression
+            : argument.Source;
         var suppliedArgument = argument.Parameter is { } parameter ? $"{parameter}: {argumentValue}" : argumentValue;
         var inputs =
             contract.Inputs.Count == 0
-                ? "no inputs"
+                ? ConditionAnalysis_UnmatchedArgument_NoInputs
                 : string.Join(", ", contract.Inputs.Select(static item => item.Name));
         return FoamDiagnosticBuilder
             .Create(Errors.UnmatchedArgument, argument.Location)
             .Step(contract.DisplayName)
-            .What($"'{call}' cannot bind argument '{suppliedArgument}'.")
-            .Found($"'{contract.DisplayName}' accepts '{inputs}'.")
+            .What(string.Format(ConditionAnalysis_UnmatchedArgument_What, call, suppliedArgument))
+            .Found(string.Format(ConditionAnalysis_UnmatchedArgument_Found, contract.DisplayName, inputs))
             .Guide(
                 operation.HiddenOperation is { } hidden
-                    ? $"Match that argument to the declared input list, or write 'Flow.{hidden}(...)' for Foam's operation."
-                    : "Match that argument to the declared input list.");
+                    ? string.Format(ConditionAnalysis_UnmatchedArgument_Guide, hidden)
+                    : ConditionAnalysis_UnmatchedArgument_GuideUnmatchedInput);
     }
 
     internal static ConstructedCallInfo? FindConstructedTypes(CallOperationInfo operation, StepContract contract)
@@ -220,17 +224,32 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             && (input.Ensures.Count != 0 || input.AnswerProofs.Count != 0))
         {
             (diagnostics ??= []).Add(
-                UnnamedArgument(contract, call, argument.Location, input, argument.Source ?? "unnamed value"));
+                UnnamedArgument(
+                    contract,
+                    call,
+                    argument.Location,
+                    input,
+                    argument.Source ?? ConditionAnalysis_UnnamedValue));
         }
         foreach (var required in input.Requires)
         {
             if (variable?.HasUnknownFacts != true && !state.Has(checkedValue, required))
             {
-                var value = argument.Source ?? (name == "$input" ? "the preceding result" : name ?? "unnamed value");
+                var value =
+                    argument.Source
+                    ?? (
+                        name == "$input"
+                            ? ConditionAnalysis_CheckArgument_PrecedingResult
+                            : name ?? ConditionAnalysis_UnnamedValue);
                 var (start, _) = state.FindUncheckedPath(variable, required);
-                var what = $"'{call}' requires '{DisplayType(required)}' on input '{input.Name}' with value '{value}'.";
+                var what = string.Format(
+                    ConditionAnalysis_MissingInputCondition_What,
+                    call,
+                    DisplayType(required),
+                    input.Name,
+                    value);
                 var found = start is { } path
-                    ? $"The path '{analysis.DescribePath(path)}' reaches the call without that fact."
+                    ? string.Format(ConditionAnalysis_CheckArgument_FoundPath, analysis.DescribePath(path))
                     : null;
                 var builder = MissingInputCondition(contract, input, required, (call, value), argument.Location);
                 if (start is { } related)
@@ -238,7 +257,9 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                     builder.At(related.ToLocation()).Found(found!);
                 }
                 var answerAdvice = AdviseAnswerTest(variable, required);
-                var issue = builder.Guide(answerAdvice ?? $"Check '{value}' before '{call}' on that path.").Build();
+                var issue = builder
+                    .Guide(answerAdvice ?? string.Format(ConditionAnalysis_CheckArgument_Guide, value, call))
+                    .Build();
                 if (answerAdvice is null
                     && (checkedValue?.StaticType ?? target ?? variable?.StaticType) is { } actualType)
                 {
@@ -294,7 +315,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                 }
                 if (!supplied && input.Requires.Count != 0)
                 {
-                    var defaultValue = input.Default ?? "the default value";
+                    var defaultValue = input.Default ?? ConditionAnalysis_CheckOmittedInputs_DefaultValue;
                     (diagnostics ??= []).Add(MissingOmittedCondition(operation, contract, input, call, defaultValue));
                 }
                 else if (!supplied)
@@ -305,7 +326,9 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                             call,
                             operation.Location,
                             input,
-                            input.Default is { } value ? $"default: {value}" : "omitted argument"));
+                            input.Default is { } value
+                                ? string.Format(ConditionAnalysis_CheckOmittedInputs_DefaultArgument, value)
+                                : ConditionAnalysis_CheckOmittedInputs_OmittedArgument));
                 }
             }
         }
@@ -320,11 +343,10 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         string value)
     {
         var fact = input.Requires[0];
-        var found = $"The call omits '{input.Name}' and uses '{value}'.";
+        var found = string.Format(ConditionAnalysis_MissingOmittedCondition_Found, input.Name, value);
         var issue = MissingInputCondition(contract, input, fact, (call, value), operation.Location)
             .Found(found)
-            .Guide(
-                $"Bind '{value}' to a name and check that value before '{call}'. Pass the checked name as '{input.Name}'.")
+            .Guide(string.Format(ConditionAnalysis_MissingOmittedCondition_Guide, value, call, input.Name))
             .Build();
         var target = FindConstructedTypes(operation, contract)?.FindInput(input.Name) ?? input.StaticType;
         return target is null
@@ -335,7 +357,12 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                     analysis.Plan.Owner.Contract.Namespace,
                     fact,
                     new(
-                        $"'{call}' requires '{DisplayType(fact)}' on input '{input.Name}' with value '{value}'.",
+                        string.Format(
+                            ConditionAnalysis_MissingInputCondition_What,
+                            call,
+                            DisplayType(fact),
+                            input.Name,
+                            value),
                         found),
                     new(Value: null, target, default, Continuation: null, Local: ""),
                     RequiredInput(operation, contract, input.Name, target, call))
@@ -389,22 +416,22 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         {
             if (!actual.Contains(fact))
             {
-                var value = input ?? "the result";
+                var value = input ?? ConditionAnalysis_Verify_Result;
                 var condition = DisplayType(fact);
                 var diagnostic = FoamDiagnosticBuilder
                     .Create(Errors.UnprovenPostcondition, location.ToLocation())
-                    .What($"'{contract.Name}' does not establish '{condition}' on '{value}'.")
+                    .What(string.Format(ConditionAnalysis_Verify_What, contract.Name, condition, value))
                     .Guide(
                         AdviseAnswerTest(checkedValue, fact)
-                            ?? $"Establish '{condition}' on '{value}' before returning success on that path.")
-                    .Avoid("Do not add another Ensures annotation to stand in for a check.")
+                            ?? string.Format(ConditionAnalysis_Verify_Guide, condition, value))
+                    .Avoid(ConditionAnalysis_Verify_Avoid)
                     .Step(contract.DisplayName)
                     .Fact(fact);
                 if (result.CanSucceed
                     && (state.FindUncheckedPath(checkedValue, fact).End ?? result.SuccessEnd) is { } end)
                 {
                     diagnostic
-                        .Found($"The successful path '{analysis.DescribePath(end)}' lacks that fact.")
+                        .Found(string.Format(ConditionAnalysis_Verify_Found, analysis.DescribePath(end)))
                         .At(end.ToLocation());
                 }
                 if (input is not null)
@@ -423,9 +450,12 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             if (proof.Subject.Identity == value?.Identity && proof.Fact == fact)
             {
                 var (answer, combination) = proof.When ? ("true", "&&") : ("false", "||");
-                return
-                    $"'{proof.Call}' proves '{DisplayType(fact)}' only when its answer is '{answer}'. "
-                    + $"Test the answer in a conditional, alone or as an operand of '{combination}'.";
+                return string.Format(
+                    ConditionAnalysis_AdviseAnswerTest_Guide,
+                    proof.Call,
+                    DisplayType(fact),
+                    answer,
+                    combination);
             }
         }
         return null;
@@ -440,8 +470,13 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         => FoamDiagnosticBuilder
             .Create(Errors.MissingInputCondition, location.ToLocation())
             .What(
-                $"'{authored.Call}' requires '{DisplayType(fact)}' on input '{input.Name}' with value '{authored.Value}'.")
-            .Avoid("Do not assign to the checked name in Execute. A written name carries no facts.")
+                string.Format(
+                    ConditionAnalysis_MissingInputCondition_What,
+                    authored.Call,
+                    DisplayType(fact),
+                    input.Name,
+                    authored.Value))
+            .Avoid(ConditionAnalysis_MissingInputCondition_Avoid)
             .Step(contract.DisplayName)
             .Input(input.Name)
             .Fact(fact);
@@ -463,9 +498,13 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             .Input(input.Name)
             .Fact(facts.Length == 1 ? facts[0] : "")
             .What(
-                $"'{call}' establishes '{string.Join(", ", facts.Select(Short))}' on input '{input.Name}', but there is no named value.")
-            .Found($"Found '{expression}' for '{input.Name}'.")
-            .Guide($"Bind the value before the call. Pass the same name to '{contract.DisplayName}'.")
+                string.Format(
+                    ConditionAnalysis_UnnamedArgument_What,
+                    call,
+                    string.Join(", ", facts.Select(Short)),
+                    input.Name))
+            .Found(string.Format(ConditionAnalysis_UnnamedArgument_Found, expression, input.Name))
+            .Guide(string.Format(ConditionAnalysis_UnnamedArgument_Guide, contract.DisplayName))
             .Build();
     }
 
@@ -483,7 +522,8 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         /// </summary>
         public bool HasOpenType(StepInputInfo input)
             => input.HasUncertainChildType
-            || (input is { IsChild: false, StaticType: { IsTypeParameter: true } type }
+            || (
+                input is { IsChild: false, StaticType: { IsTypeParameter: true } type }
                 && Constructed?.FindInput(input.Name) is null
                 && !Owner.Inputs.Any(own => (own.ChildResultType ?? own.StaticType)?.Contains(type) == true)
                 && Contract.Inputs.Any(other => other.ChildResultType?.IsSameType(type) == true));

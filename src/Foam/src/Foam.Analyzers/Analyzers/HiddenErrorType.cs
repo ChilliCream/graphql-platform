@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -52,9 +53,9 @@ internal static class HiddenErrorType
                 FoamDiagnosticBuilder
                     .Create(Errors.ReservedStepMember, name.GetLocation())
                     .Step(step.TypeName())
-                    .What($"'{ErrorName}' in '{step.Name}' names the generated type '{type}', not '{hidden}'.")
-                    .Found($"Foam reserves '{ErrorName}' on this step.")
-                    .FixWithMessage(hidden, $"Write '{hidden}' instead, or '{type}' if you mean the generated type.")
+                    .What(string.Format(HiddenErrorType_Analyze_What, ErrorName, step.Name, type, hidden))
+                    .Found(string.Format(HiddenErrorType_Analyze_Found, ErrorName))
+                    .FixWithMessage(hidden, string.Format(HiddenErrorType_Analyze_Fix, hidden, type))
                     .BuildDiagnostic());
         }
     }

@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -77,9 +78,14 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
                 FoamDiagnosticBuilder
                     .Create(Errors.ResolverWithoutValue, returned.GetLocation())
                     .Step(step.TypeName())
-                    .What($"'{member.ContainingType.Name}.{member.Name}' returns '{Name(step)}', which has no value.")
-                    .Found("A GraphQL field needs one.")
-                    .Guide("Return a value from the step, such as the deleted entity or its id.")
+                    .What(
+                        string.Format(
+                            ResolverAnalyzer_Analyze_What,
+                            member.ContainingType.Name,
+                            member.Name,
+                            Name(step)))
+                    .Found(ResolverAnalyzer_Analyze_Found)
+                    .Guide(ResolverAnalyzer_Analyze_Guide)
                     .BuildDiagnostic());
             return;
         }
@@ -93,13 +99,18 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var builder = FoamDiagnosticBuilder
-            .Create(Errors.ResolverHidesStep, returned.GetLocation())
-            .What($"Foam cannot generate the field of '{member.ContainingType.Name}.{member.Name}'.");
+        var builder = FoamDiagnosticBuilder.Create(Errors.ResolverHidesStep, returned.GetLocation());
         if (!HotChocolateResolverInspector.HasConfiguredField(member, types)
             && Explain(builder, context, type, step, expression, symbols))
         {
-            context.ReportDiagnostic(builder.BuildDiagnostic());
+            context.ReportDiagnostic(
+                builder
+                    .What(
+                        string.Format(
+                            ResolverAnalyzer_Analyze_WhatUnsupportedResolverReturn,
+                            member.ContainingType.Name,
+                            member.Name))
+                    .BuildDiagnostic());
             return;
         }
 
@@ -124,30 +135,27 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
     {
         if (step is null)
         {
-            builder.Found("A field runs one step.").Guide("Declare a [Step] that uses ForEach, and return that step.");
+            builder.Found(ResolverAnalyzer_Explain_Found).Guide(ResolverAnalyzer_Explain_Guide);
             return true;
         }
 
         if (step.TypeKind == TypeKind.Interface)
         {
-            var example = expression is not null
+            var guide =
+                expression is not null
                 && context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type
                     is INamedTypeSymbol { Arity: 0 } record
                 && record.HasAttribute(symbols.StepAttribute)
-                    ? $", such as '{record.Name}'."
-                    : ".";
-            builder
-                .Found($"'{Name(step)}' does not list the errors of the step.")
-                .Guide($"Return the step record itself{example}");
+                    ? string.Format(ResolverAnalyzer_Explain_GuideStepExample, record.Name)
+                    : ResolverAnalyzer_Explain_GuideStepRecord;
+            builder.Found(string.Format(ResolverAnalyzer_Explain_FoundStepInterface, Name(step))).Guide(guide);
             return true;
         }
 
         builder.Step(step.TypeName());
         if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
         {
-            builder
-                .Found("The step can be null.")
-                .Guide("Return a step in every case, and let the step decide that there is no value.");
+            builder.Found(ResolverAnalyzer_Explain_FoundNullableStep).Guide(ResolverAnalyzer_Explain_GuideNullableStep);
             return true;
         }
 
@@ -159,24 +167,22 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
             builder
                 .Found(
                     isWrapper
-                        ? $"'{Name(step)}' does not list the errors of its child."
-                        : $"'{Name(step)}' is a generic step.")
-                .Guide(
-                    $"Declare a [Step]{(isWrapper ? "" : " without type parameters")} whose Execute returns this "
-                        + "expression, and return that step.");
+                        ? string.Format(ResolverAnalyzer_Explain_FoundGenericWrapper, Name(step))
+                        : string.Format(ResolverAnalyzer_Explain_FoundGenericStep, Name(step)))
+                .Guide(isWrapper ? ResolverAnalyzer_Explain_GuideWrapper : ResolverAnalyzer_Explain_GuideGeneric);
             return true;
         }
 
         if (context.Node is PropertyDeclarationSyntax property)
         {
-            builder.Found("Foam runs a step only from a method.");
+            builder.Found(ResolverAnalyzer_Explain_FoundResolverProperty);
             if (WriteMethod(property, expression, context.ContainingSymbol!.ContainingType, step) is { } method)
             {
-                builder.FixWithMessage(method, $"Write '{method}'.");
+                builder.FixWithMessage(method, string.Format(ResolverAnalyzer_Explain_Fix, method));
             }
             else
             {
-                builder.Guide("Write a method instead of the property.");
+                builder.Guide(ResolverAnalyzer_Explain_GuideResolverProperty);
             }
             return true;
         }
@@ -203,9 +209,11 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
             expression
                 .DescendantNodesAndSelf()
                 .OfType<IdentifierNameSyntax>()
-                .Where(item => item.Identifier.ValueText == name
+                .Where(item =>
+                    item.Identifier.ValueText == name
                     && item.Parent is InvocationExpressionSyntax call
-                    && call.Expression == item),
+                    && call.Expression == item
+                ),
             (item, _) => factory.WithTriviaFrom(item));
         return $"{property.Modifiers} {property.Type} {name}() => {returned};";
     }
@@ -213,15 +221,16 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
     // Finds a step record, a nullable step struct, or an interface that only steps implement.
     private static INamedTypeSymbol? FindStep(ITypeSymbol type, KnownTypeSymbols symbols)
     {
-        var step = type
-            is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
-                ? nullable.TypeArguments[0] as INamedTypeSymbol
-                : type as INamedTypeSymbol;
-        return step is not null
-            && (step.HasAttribute(symbols.StepAttribute)
+        var step = type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
+            ? nullable.TypeArguments[0] as INamedTypeSymbol
+            : type as INamedTypeSymbol;
+        return
+            step is not null
+            && (
+                step.HasAttribute(symbols.StepAttribute)
                 || step.TypeKind == TypeKind.Interface && IsStepInterface(step, symbols))
-                    ? step
-                    : null;
+            ? step
+            : null;
     }
 
     private static bool IsStepInterface(INamedTypeSymbol type, KnownTypeSymbols symbols)
@@ -239,7 +248,8 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
         }
 
         return type is INamedTypeSymbol list
-            && (list.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T
+            && (
+                list.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T
                 || IsListInterface(list)
                     ? HoldsStep(list)
                     : list.AllInterfaces.Any(item => IsListInterface(item) && HoldsStep(item)));
@@ -267,7 +277,6 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
             .Any(item => item.IsDefinition(symbols.Step) && item.TypeArguments[0].IsDefinition(symbols.Unit));
 
     private static string Name(INamedTypeSymbol type)
-        => type
-            .WithNullableAnnotation(NullableAnnotation.None)
+        => type.WithNullableAnnotation(NullableAnnotation.None)
             .ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
 }

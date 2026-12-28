@@ -21,7 +21,7 @@ public sealed record ValidationFailed
     {
         if (errors.IsDefaultOrEmpty || errors.Contains(null!))
         {
-            throw new ArgumentException("Supply at least one error and no null entries.", nameof(errors));
+            throw ThrowHelper.MissingValidationError(nameof(errors));
         }
 
         Errors = errors;

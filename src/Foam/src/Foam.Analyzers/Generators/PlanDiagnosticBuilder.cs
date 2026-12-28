@@ -5,6 +5,7 @@ using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Generators;
 
@@ -34,159 +35,160 @@ internal static class PlanDiagnosticBuilder
                 value),
             "unresolved factory construction" when rejection.Detail is { } example => FoamDiagnosticBuilder
                 .Create(Errors.UnexpectedOperation, location)
-                .What($"Foam cannot infer the type arguments for '{expression}' in '{owner}'.")
-                .Guide(
-                    $"Specify the type arguments explicitly: '{example}'. Replace the type parameter names with actual types."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatTypeArguments, expression, owner))
+                .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideUnknownFactoryArguments, example)),
             "verified factory type arguments" when rejection.Detail is { } example => FoamDiagnosticBuilder
                 .Create(Errors.UnexpectedOperation, location)
-                .What($"Foam cannot infer the type arguments for '{expression}' in '{owner}'.")
-                .Guide($"Specify the type arguments explicitly: '{example}'."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatTypeArguments, expression, owner))
+                .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideKnownFactoryArguments, example)),
             "unverified imported wrapper construction" => FoamDiagnosticBuilder
                 .Create(Errors.UnexpectedOperation, location)
-                .What($"Foam cannot infer the type arguments for '{expression}' in '{owner}'.")
-                .Found("The generator cannot verify the constructed factory.")
-                .Guide("Write the factory's type arguments explicitly, or compose the child step directly."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatTypeArguments, expression, owner))
+                .Found(PlanDiagnosticBuilder_Build_FoundUnverifiedFactory)
+                .Guide(PlanDiagnosticBuilder_Build_GuideImportedWrapper),
             "unresolved factory construction" => FoamDiagnosticBuilder
                 .Create(Errors.UnexpectedOperation, location)
-                .What($"'{expression}' in '{owner}' binds to the wrong operation.")
-                .Found("The generator cannot verify the constructed factory.")
-                .Guide("Qualify the intended target and write its type arguments explicitly."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnverifiedFactory, expression, owner))
+                .Found(PlanDiagnosticBuilder_Build_FoundUnverifiedFactory)
+                .Guide(PlanDiagnosticBuilder_Build_GuideUnverifiedFactory),
             "unknown type argument" when rejection.Detail is { } unknown => FoamDiagnosticBuilder
                 .Create(Errors.UnexpectedOperation, location)
-                .What($"Foam does not know the type argument '{unknown}' of '{expression}' in '{owner}'.")
-                .Found("Another source generator can declare it, but source generators do not see each other's code.")
-                .Guide(
-                    $"Declare '{unknown}' in your own code, or write a type argument that Foam knows, "
-                        + "such as 'object'."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnknownTypeArgument, unknown, expression, owner))
+                .Found(PlanDiagnosticBuilder_Build_FoundUnknownTypeArgument)
+                .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideUnknownTypeArgument, unknown)),
             "statements before return" => Statements(location, node, owner),
             "step-returning helper" => FoamDiagnosticBuilder
                 .Create(Errors.StepReturningHelper, location)
                 .What(
-                    $"'{owner}' composes the result of helper '{(node is InvocationExpressionSyntax call ? call.Expression : expression)}'.")
-                .Guide("Compose the helper's steps directly at this call site.")
-                .Avoid("Do not replace the helper with another method that returns a step."),
+                    string.Format(
+                        PlanDiagnosticBuilder_Build_WhatStepHelper,
+                        owner,
+                        (node is InvocationExpressionSyntax call ? call.Expression : expression)))
+                .Guide(PlanDiagnosticBuilder_Build_GuideStepHelper)
+                .Avoid(PlanDiagnosticBuilder_Build_AvoidStepHelper),
             ComputedPlanTypes.DynamicStepRejection => FoamDiagnosticBuilder
                 .Create(Errors.DynamicallyBuiltStep, location)
-                .What($"'{owner}' builds steps dynamically in '{expression}'.")
-                .Found($"'{expression}' determines the work at runtime.")
-                .Guide(
-                    $"Run the data-dependent work inside a leaf returning 'Result<{rejection.Detail ?? "T"}>'. "
-                        + "Compose that leaf at this site.")
-                .Avoid("Do not move dynamic plan construction into an 'IStep<T>' helper."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatDynamicSteps, owner, expression))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundDynamicSteps, expression))
+                .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideDynamicSteps, rejection.Detail ?? "T"))
+                .Avoid(PlanDiagnosticBuilder_Build_AvoidDynamicSteps),
             "method syntax or directives" when directive is DirectiveTriviaSyntax => FoamDiagnosticBuilder
                 .Create(Errors.DirectiveInsideComposition, location)
-                .What($"'{owner}.Execute' contains a directive inside the composition.")
-                .Found($"Found '{directive}'.")
-                .Guide("Place the directive around the complete Execute declaration, not inside it."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatDirective, owner))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundDirective, directive))
+                .Guide(PlanDiagnosticBuilder_Build_GuideDirective),
             "method syntax or directives" => FoamDiagnosticBuilder
                 .Create(Errors.DirectiveInsideComposition, location)
-                .What($"'{owner}.Execute' does not have a liftable body.")
-                .Guide("Correct the method syntax and return one composition expression."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedBody, owner))
+                .Guide(PlanDiagnosticBuilder_Build_GuideUnsupportedBody),
             ForEachTypes.MissingItem => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found($"The generator cannot infer the {rejection.Detail} item type.")
-                .Guide("Write the item type: '(Line line) => ...'."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundMissingItemType, rejection.Detail))
+                .Guide(PlanDiagnosticBuilder_Build_GuideMissingItemType),
             ForEachTypes.DynamicItem => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found($"'{rejection.Detail}' does not support 'dynamic' items.")
-                .Guide(
-                    "Convert the items to a static type before the loop, for example with "
-                        + "'items.Select(item => (Line)item)', and do not declare the item as 'dynamic'."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundDynamicItem, rejection.Detail))
+                .Guide(PlanDiagnosticBuilder_Build_GuideDynamicItem),
             "unresolved Ok argument" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found("The generator cannot infer the value type of 'Flow.Ok'.")
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(PlanDiagnosticBuilder_Build_FoundUnresolvedOk)
                 .Guide(
-                    "Specify the type argument on 'Flow.Ok', for example 'Flow.Ok<int>(y + 1)'."
-                        + (
-                            rejection.Detail is { } form
-                                ? $" For this call, replace 'T' in '{form}' with the value type."
-                                : "")),
+                    rejection.Detail is { } form
+                        ? string.Format(PlanDiagnosticBuilder_Build_GuideUnresolvedOkWithForm, form)
+                        : PlanDiagnosticBuilder_Build_GuideUnresolvedOk),
             ComputedPlanTypes.OkValueRejection => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found($"'Flow.Ok' cannot take a value of the type '{rejection.Detail}'.")
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundInvalidOkValue, rejection.Detail))
                 .Guide(
                     rejection.Detail == "void"
-                        ? "Make this call in a step whose 'Execute' returns 'void', and compose that step."
-                        : "Pass a value whose type can be a type argument, for example an array instead of a span."),
+                        ? PlanDiagnosticBuilder_Build_GuideVoid
+                        : PlanDiagnosticBuilder_Build_GuideTypeArgument),
             ComputedPlanTypes.RefStructRejection => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose the branch that reads '{expression}'.")
-                .Found($"'{expression}' has the type '{rejection.Detail}', and a branch cannot take a ref struct.")
-                .Guide(
-                    "Match the value that it comes from, for example the string or the array, or compute what the branch needs with 'Map' first."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatRefStruct, owner, expression))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundRefStruct, expression, rejection.Detail))
+                .Guide(PlanDiagnosticBuilder_Build_GuideRefStruct),
             "projection binding error" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found("The generator cannot bind the Map block.")
-                .Guide("Check the block's references and types before composing it."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(PlanDiagnosticBuilder_Build_FoundInvalidProjection)
+                .Guide(PlanDiagnosticBuilder_Build_GuideInvalidProjection),
             "projection writes slot" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found($"The projection writes '{rejection.Detail}', a value from the composition.")
-                .Guide("Copy the value to a local variable before changing it."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundProjectionWritesSlot, rejection.Detail))
+                .Guide(PlanDiagnosticBuilder_Build_GuideProjectionWritesSlot),
             "expression writes slot" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found($"The expression writes '{rejection.Detail}', a value from the composition.")
-                .Guide("Compute the new value with let or Map, or change it inside a leaf."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundExpressionWritesSlot, rejection.Detail))
+                .Guide(PlanDiagnosticBuilder_Build_GuideExpressionWritesSlot),
             "value outside the copy" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose the expression that reads '{rejection.Detail}'.")
-                .Found(
-                    $"'{rejection.Detail}' is declared outside that expression, and generated code cannot carry its value there.")
-                .Guide(
-                    $"Declare '{rejection.Detail}' in the expression that reads it, or pass the value on with 'let', 'Then' or a pattern of the condition."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatOutOfScopeRead, owner, rejection.Detail))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundOutOfScopeRead, rejection.Detail))
+                .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideOutOfScopeRead, rejection.Detail)),
             "expression hides slot" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose the expression.")
-                .Found(
-                    $"The expression reads the outer variable '{rejection.Detail}' and declares a local variable '{rejection.Detail}'.")
-                .Guide($"Rename the local variable '{rejection.Detail}'."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatHiddenSlot, owner))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundHiddenSlot, rejection.Detail, rejection.Detail))
+                .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideRenameVariable, rejection.Detail)),
             "projection hides slot" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose the projection.")
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatProjectionHidesSlot, owner))
                 .Found(
-                    $"The projection reads the outer variable '{rejection.Detail}' and declares a local variable '{rejection.Detail}'.")
-                .Guide($"Rename the local variable '{rejection.Detail}'."),
+                    string.Format(
+                        PlanDiagnosticBuilder_Build_FoundProjectionHidesSlot,
+                        rejection.Detail,
+                        rejection.Detail))
+                .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideRenameVariable, rejection.Detail)),
             TypeNameDiagnostic.FileLocal or TypeNameDiagnostic.Anonymous or TypeNameDiagnostic.Dynamic =>
                 TypeNameDiagnostic.Build(location, owner, rejection.Reason, rejection.Detail),
             "unnameable computed value" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found("Generated code cannot name the type of the computed value.")
-                .Guide("Use a named type or tuple for the computed value."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(PlanDiagnosticBuilder_Build_FoundUnnamedType)
+                .Guide(PlanDiagnosticBuilder_Build_GuideUnnamedType),
             ComputedPlanTypes.ChildValueRejection => FoamDiagnosticBuilder
                 .Create(Errors.UnmatchedArgument, location)
                 .What(
-                    $"'{node?.Ancestors().FirstOrDefault(static item => item is InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax)}' cannot bind argument '{expression}'.")
-                .Found(
-                    $"The wrapper takes a child that returns a reference type. This one returns '{rejection.Detail}'.")
-                .Guide("Map the child to a reference type, or use a wrapper without 'where T : class'."),
+                    string.Format(
+                        PlanDiagnosticBuilder_Build_WhatValueTypeChild,
+                        node?.Ancestors()
+                            .FirstOrDefault(static item =>
+                                item is InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax
+                            ),
+                        expression))
+                .Found(string.Format(PlanDiagnosticBuilder_Build_FoundValueTypeChild, rejection.Detail))
+                .Guide(PlanDiagnosticBuilder_Build_GuideValueTypeChild),
             ComputedPlanTypes.GuessedTypeRejection => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found("An extension method hides the type of this expression until the step factories exist.")
-                .Guide($"Cast the value to its type: '({rejection.Detail})({expression})'."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(PlanDiagnosticBuilder_Build_FoundGuessedType)
+                .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideGuessedType, rejection.Detail, expression)),
             FailingPattern.Rejection => FailingPattern.Reject(location, owner, expression),
             "no liftable composition" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}.Execute' has no liftable composition plan.")
-                .Guide($"Fix the diagnostics for '{owner}.Execute' before composing it."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatMissingPlan, owner))
+                .Guide(string.Format(PlanDiagnosticBuilder_Build_GuideMissingPlan, owner)),
             "callee has no liftable plan" => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found("The called step has no liftable composition plan.")
-                .Guide("Fix the diagnostics for the called step before composing it."),
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(PlanDiagnosticBuilder_Build_FoundMissingChildPlan)
+                .Guide(PlanDiagnosticBuilder_Build_GuideMissingChildPlan),
             _ => FoamDiagnosticBuilder
                 .Create(Errors.UnrecognizedPlanConstruct, location)
-                .What($"'{owner}' cannot compose '{expression}'.")
-                .Found(node is null ? rejection.Reason + "." : $"'{node.Kind()}' has no plan node for this use.")
-                .Guide("Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site.")
-                .Avoid("Do not cast the expression to 'IStep<T>' to hide its shape.")
+                .What(string.Format(PlanDiagnosticBuilder_Build_WhatUnsupportedExpression, owner, expression))
+                .Found(
+                    node is null
+                        ? string.Format(PlanDiagnosticBuilder_Build_FoundReason, rejection.Reason)
+                        : string.Format(PlanDiagnosticBuilder_Build_FoundUnsupportedSyntax, node.Kind()))
+                .Guide(PlanDiagnosticBuilder_Build_GuideUnsupportedSyntax)
+                .Avoid(PlanDiagnosticBuilder_Build_AvoidUnsupportedSyntax)
         };
         return diagnostic.Step(owner).PlanRejection(rejection.Reason, owner).Build();
     }
@@ -195,16 +197,16 @@ internal static class PlanDiagnosticBuilder
     {
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.StatementsBeforeCompositionReturn, location)
-            .What($"'{step}.Execute' contains statements before its composition return.")
-            .Guide("Return one composition expression. Move imperative work into a leaf.");
+            .What(string.Format(PlanDiagnosticBuilder_Statements_What, step))
+            .Guide(PlanDiagnosticBuilder_Statements_Guide);
         if (node?.FirstAncestorOrSelf<MethodDeclarationSyntax>()?.Body?.Statements.LastOrDefault()
             is ReturnStatementSyntax { Expression: { } returned })
         {
-            diagnostic.Found($"Found '{node}' before '{returned}'.");
+            diagnostic.Found(string.Format(PlanDiagnosticBuilder_Statements_FoundWithReturn, node, returned));
         }
         else if (node is not null)
         {
-            diagnostic.Found($"Found '{node}'.");
+            diagnostic.Found(string.Format(PlanDiagnosticBuilder_Statements_FoundWithoutReturn, node));
         }
         return diagnostic;
     }

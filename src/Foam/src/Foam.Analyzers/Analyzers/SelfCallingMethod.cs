@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -33,8 +34,8 @@ internal static class SelfCallingMethod
             context.ReportDiagnostic(
                 FoamDiagnosticBuilder
                     .Create(Errors.SelfCallingMethod, returned.GetLocation())
-                    .What($"'{method.ContainingType.Name}.{method.Name}' calls itself and never creates a step.")
-                    .Guide("Give the method another name, or call the step factory by its full name.")
+                    .What(string.Format(SelfCallingMethod_Analyze_What, method.ContainingType.Name, method.Name))
+                    .Guide(SelfCallingMethod_Analyze_Guide)
                     .BuildDiagnostic());
             return;
         }
@@ -46,14 +47,20 @@ internal static class SelfCallingMethod
             var argument = isInterface ? $"<{type.ToMinimalDisplayString(context.SemanticModel, call.SpanStart)}>" : "";
             fix = $"{method.ReturnType.Name}.FromResult{argument}({fix})";
         }
-        var example = SuggestName(method) is { } suggestion ? $", such as '{suggestion}'," : ",";
+        var guide = SuggestName(method) is { } suggestion
+            ? string.Format(SelfCallingMethod_Analyze_FixSuggestedName, suggestion, fix)
+            : string.Format(SelfCallingMethod_Analyze_FixRename, fix);
         context.ReportDiagnostic(
             FoamDiagnosticBuilder
                 .Create(Errors.SelfCallingMethod, returned.GetLocation())
                 .Step(step.TypeName())
                 .What(
-                    $"'{method.ContainingType.Name}.{method.Name}' calls itself and never creates the step '{step.Name}'.")
-                .FixWithMessage(fix, $"Give the method another name{example} or write '{fix}'.")
+                    string.Format(
+                        SelfCallingMethod_Analyze_WhatKnownStep,
+                        method.ContainingType.Name,
+                        method.Name,
+                        step.Name))
+                .FixWithMessage(fix, guide)
                 .BuildDiagnostic());
     }
 
@@ -81,10 +88,11 @@ internal static class SelfCallingMethod
         var type = method.ReturnType.IsTask()
             ? ((INamedTypeSymbol)method.ReturnType).TypeArguments[0]
             : method.ReturnType;
-        return type is INamedTypeSymbol named
+        return
+            type is INamedTypeSymbol named
             && (named.Name == method.Name && IsStep(named, symbols) || named.IsDefinition(symbols.Step))
-                ? named
-                : null;
+            ? named
+            : null;
     }
 
     // Behind the interface, the step is the only one in sight whose factory takes the call and returns the interface.
@@ -102,11 +110,12 @@ internal static class SelfCallingMethod
             .Select(static import => import.NamespaceOrType)
             .Where(static import => import.Name == "Steps");
         INamedTypeSymbol? step = null;
-        foreach (var ns in records
-            .Concat(imports)
-            .OfType<INamedTypeSymbol>()
-            .Select(static type => type.NamespaceName())
-            .Distinct())
+        foreach (
+            var ns in records
+                .Concat(imports)
+                .OfType<INamedTypeSymbol>()
+                .Select(static type => type.NamespaceName())
+                .Distinct())
         {
             var factory = SyntaxFactory.ParseExpression(WriteFactoryCall(ns, call), options: call.SyntaxTree.Options);
             if (model

@@ -9,7 +9,7 @@ namespace Foam.AspNetCore;
 
 internal sealed class EndpointErrorMappings(EndpointBuilder endpoint)
 {
-    private readonly string _endpoint = GetEndpointName(endpoint);
+    private readonly string? _endpoint = GetEndpointName(endpoint);
 
     private readonly ErrorMapping[][] _levels = ApplicationErrors
         .For(endpoint.ApplicationServices.GetRequiredService<IHostApplicationLifetime>())
@@ -76,7 +76,7 @@ internal sealed class EndpointErrorMappings(EndpointBuilder endpoint)
         return null;
     }
 
-    private static string GetEndpointName(EndpointBuilder endpoint)
+    private static string? GetEndpointName(EndpointBuilder endpoint)
     {
         if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: { } pattern }
             && endpoint.Metadata.OfType<IHttpMethodMetadata>().LastOrDefault() is { } methods)
@@ -84,6 +84,6 @@ internal sealed class EndpointErrorMappings(EndpointBuilder endpoint)
             return $"{string.Join(", ", methods.HttpMethods)} {pattern}";
         }
 
-        return endpoint.DisplayName ?? "Unnamed endpoint";
+        return endpoint.DisplayName;
     }
 }

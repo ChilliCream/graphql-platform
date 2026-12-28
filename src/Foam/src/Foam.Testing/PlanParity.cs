@@ -70,7 +70,7 @@ public static class PlanParity
         var stripped = plan.WithoutCompiledMethods();
         if (stripped.Root.HasCompiledMethod)
         {
-            throw new InvalidOperationException("The stripped plan root still has a compiled method.");
+            throw ThrowHelper.StrippedRootStillCompiled();
         }
         return stripped;
     }
@@ -92,7 +92,7 @@ public static class PlanParity
                 probe,
                 default,
                 exception,
-                "Direct throw",
+                threwDirectly: true,
                 probe.CallerAmbientSnapshot?.Invoke());
         }
 
@@ -111,7 +111,7 @@ public static class PlanParity
             error = exception;
         }
 
-        return Snapshot(probe, result, error, "Task", ambientAtReturn) with
+        return Snapshot(probe, result, error, threwDirectly: false, ambientAtReturn) with
         {
             CallerAmbientAfterAwait = probe.CallerAmbientSnapshot?.Invoke(),
             CompletedAtReturn = completedAtReturn,
@@ -123,7 +123,7 @@ public static class PlanParity
         PlanExecutionProbe<TRoot> probe,
         Result<TResult> result,
         Exception? error,
-        string delivery,
+        bool threwDirectly,
         object? callerAmbient)
         => new(
             result,
@@ -131,7 +131,7 @@ public static class PlanParity
             probe.ExceptionIdentity,
             probe.ValueIdentity,
             probe.Context.CancellationToken,
-            delivery,
+            threwDirectly,
             callerAmbient,
             probe.EventSnapshot?.Invoke().ToImmutableArray() ?? []);
 
@@ -141,7 +141,12 @@ public static class PlanParity
         Observation<TResult> other)
     {
         var differences = ImmutableArray.CreateBuilder<PlanParityDifference>();
-        Compare("Delivery", original.Delivery, other.Delivery);
+        if (original.ThrewDirectly != other.ThrewDirectly)
+        {
+            differences.Add(
+                new("Delivery", FormatDelivery(original.ThrewDirectly), FormatDelivery(other.ThrewDirectly)));
+        }
+
         if (original.Status is not null && other.Status is not null)
         {
             Compare("Task status", original.Status, other.Status);
@@ -189,7 +194,11 @@ public static class PlanParity
             var secondId = other.ExceptionIdentity?.Invoke(second);
             if (firstId is not null || secondId is not null ? firstId != secondId : !ReferenceEquals(first, second))
             {
-                differences.Add(new(path + ".Instance", firstId ?? "original instance", secondId ?? "other instance"));
+                differences.Add(
+                    new(
+                        path + ".Instance",
+                        firstId ?? FoamTestingResources.PlanParity_CompareExceptions_OriginalInstance,
+                        secondId ?? FoamTestingResources.PlanParity_CompareExceptions_OtherInstance));
             }
 
             Compare(path + ".Message", first.Message, second.Message);
@@ -287,7 +296,16 @@ public static class PlanParity
         }
 
         static string Describe(Observation<TResult> observation)
-            => observation.Error?.GetType().ToString() ?? (observation.Result.IsOk ? "Success" : "Failure");
+            => observation.Error?.GetType().ToString()
+            ?? (
+                observation.Result.IsOk
+                    ? FoamTestingResources.PlanParity_Describe_Success
+                    : FoamTestingResources.PlanParity_Describe_Failure);
+
+        static string FormatDelivery(bool threwDirectly)
+            => threwDirectly
+                ? FoamTestingResources.PlanParity_FormatDelivery_DirectThrow
+                : FoamTestingResources.PlanParity_FormatDelivery_Task;
     }
 
     private static IStructuralEquatable? AsImmutableArray<T>(T value)
@@ -311,7 +329,7 @@ public static class PlanParity
         }
         catch (InvalidOperationException)
         {
-            return "<default>";
+            return FoamTestingResources.PlanParity_FormatImmutableArray_Default;
         }
 
         return $"[{string.Join(", ", items.Cast<object?>().Select(static item =>
@@ -340,7 +358,7 @@ public static class PlanParity
         Func<Exception, string?>? ExceptionIdentity,
         Func<object, string?>? ValueIdentity,
         CancellationToken RequestToken,
-        string Delivery,
+        bool ThrewDirectly,
         object? CallerAmbientAtReturn,
         ImmutableArray<string> Events)
     {

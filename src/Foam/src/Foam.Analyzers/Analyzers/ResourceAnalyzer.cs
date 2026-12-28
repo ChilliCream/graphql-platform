@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analyzers;
 
@@ -102,10 +103,9 @@ public sealed class ResourceAnalyzer : DiagnosticAnalyzer
             context.ReportDiagnostic(
                 FoamDiagnosticBuilder
                     .Create(descriptor, location)
-                    .What($"'{step.Name}' does not release resource '{acquire}' in Using.")
-                    .Found($"'{type}' implements neither IDisposable nor IAsyncDisposable.")
-                    .Guide(
-                        $"Declare an infallible 'Result<Unit>' leaf that releases '{type}'. Supply its call as the third argument to Using.")
+                    .What(string.Format(ResourceAnalyzer_CheckDisposal_What, step.Name, acquire))
+                    .Found(string.Format(ResourceAnalyzer_CheckDisposal_Found, type))
+                    .Guide(string.Format(ResourceAnalyzer_CheckDisposal_Guide, type))
                     .Step(step.GetStepIdentity().DisplayName)
                     .BuildDiagnostic());
         }

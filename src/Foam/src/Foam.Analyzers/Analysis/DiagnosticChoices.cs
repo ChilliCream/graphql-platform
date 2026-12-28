@@ -4,6 +4,7 @@ using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using static Foam.Analyzers.AnalyzerResources;
 
 namespace Foam.Analyzers.Analysis;
 
@@ -52,11 +53,17 @@ internal static class DiagnosticChoices
     {
         var entries = values.ToArray();
         var displayed = string.Join(", ", entries.Take(Limit).Select(static entry => $"'{entry}'"));
-        return entries.Length == 0 ? "none" : displayed + Suffix(entries.Length);
+        return entries.Length == 0 ? DiagnosticChoices_List_None : ListWithRemaining(displayed, entries.Length);
     }
 
-    public static string Suffix(int count)
-        => count > Limit ? " and " + (count - Limit).ToString(CultureInfo.InvariantCulture) + " more" : "";
+    public static string ListWithRemaining(string displayed, int count)
+        => count > Limit
+            ? string.Format(
+                CultureInfo.InvariantCulture,
+                DiagnosticChoices_ListWithRemaining_Truncated,
+                displayed,
+                count - Limit)
+            : displayed;
 
     public static string QualifyCall(CallOperationInfo operation, EquatableArray<StepIdentityInfo> choices)
     {
@@ -70,9 +77,14 @@ internal static class DiagnosticChoices
             var name = call.Expression is MemberAccessExpressionSyntax member
                 ? member.Name
                 : (SimpleNameSyntax)call.Expression;
-            return $"Name the intended factory explicitly: {List(choices.Select(choice => Factory(choice) + name.ToString().Substring(name.Identifier.Text.Length) + call.ArgumentList))}.";
+            return string.Format(
+                DiagnosticChoices_QualifyCall_GuideQualified,
+                List(
+                    choices.Select(choice =>
+                        Factory(choice) + name.ToString().Substring(name.Identifier.Text.Length) + call.ArgumentList
+                    )));
         }
-        return "Name the intended factory explicitly, including its namespace and type arguments where needed.";
+        return DiagnosticChoices_QualifyCall_Guide;
     }
 
     public static DiagnosticInfo WithRepair(DiagnosticInfo diagnostic, ContractRepair repair, StepContract[] steps)
@@ -97,13 +109,15 @@ internal static class DiagnosticChoices
             if (calls.Length == 0)
             {
                 builder.Guide(
-                    $"Place the call inside the required scope using {List(DisplayNames(steps.Select(static step => step.Identity)))}. Pass the wrapper's other required inputs.");
+                    string.Format(
+                        DiagnosticChoices_WithRepair_Guide,
+                        List(DisplayNames(steps.Select(static step => step.Identity)))));
             }
             else
             {
                 builder.FixWithMessage(
                     calls.Length == 1 ? calls[0] : "",
-                    $"Place the call inside the required scope: {List(calls)}.");
+                    string.Format(DiagnosticChoices_WithRepair_Fix, List(calls)));
             }
         }
         else if (repair is ContractRepair.Condition condition)
@@ -114,14 +128,10 @@ internal static class DiagnosticChoices
                 .ToArray();
             var names = List(DisplayNames(steps.Select(static step => step.Identity)));
             var advice =
-                condition.Check.Value is null
-                    ? $"Bind the value once. Check it using {names} and pass the same value to the call."
-                : calls.Length == 0
-                    ? $"Check the same value before the call using {names}. Supply the check's required inputs."
-                : $"Check the same value before the call using {names}: {List(calls)}.";
-            builder
-                .Guide(advice)
-                .Avoid("Do not assign to the checked name in Execute. A written name carries no facts.");
+                condition.Check.Value is null ? string.Format(DiagnosticChoices_WithRepair_GuideBind, names)
+                : calls.Length == 0 ? string.Format(DiagnosticChoices_WithRepair_GuideRequiredInputs, names)
+                : string.Format(DiagnosticChoices_WithRepair_GuideCalls, names, List(calls));
+            builder.Guide(advice).Avoid(DiagnosticChoices_WithRepair_Avoid);
         }
         return builder.Build().WithCandidates(steps.Select(step => Identity(step.Identity))) with
         {
