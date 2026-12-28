@@ -752,6 +752,75 @@ internal static class LogEntryHelper
             .Build();
     }
 
+    public static LogEntry ConnectorMutationFieldNotProvided(
+        MutableObjectTypeDefinition type,
+        MutableOutputFieldDefinition field,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorMutationFieldNotProvided,
+                type.Name,
+                field.Name,
+                schema.Name)
+            .SetCode(LogEntryCodes.ConnectorFieldNotProvided)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(field.Coordinate)
+            .SetTypeSystemMember(field)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorMapOnMutationRoot(
+        Directive directive,
+        MutableOutputFieldDefinition field,
+        bool isTranslated,
+        bool canDeclareFieldsOnRoot,
+        MutableSchemaDefinition schema)
+    {
+        var coordinate = field.Coordinate;
+        var builder = LogEntryBuilder.New();
+
+        if (isTranslated && canDeclareFieldsOnRoot)
+        {
+            builder.SetMessage(
+                LogEntryHelper_ConnectorMapOnMutationRootTranslatedGrouping,
+                coordinate.ToString(),
+                schema.Name,
+                coordinate.Name);
+        }
+        else if (isTranslated)
+        {
+            builder.SetMessage(
+                LogEntryHelper_ConnectorMapOnMutationRootTranslated,
+                coordinate.ToString(),
+                schema.Name);
+        }
+        else if (canDeclareFieldsOnRoot)
+        {
+            builder.SetMessage(
+                LogEntryHelper_ConnectorMapOnMutationRootGrouping,
+                coordinate.ToString(),
+                schema.Name,
+                coordinate.Name);
+        }
+        else
+        {
+            builder.SetMessage(
+                LogEntryHelper_ConnectorMapOnMutationRoot,
+                coordinate.ToString(),
+                schema.Name);
+        }
+
+        return builder
+            .SetCode(LogEntryCodes.ConnectorMapOnMutationRoot)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
     public static LogEntry ConnectorSubscriptionNotSupported(MutableSchemaDefinition schema)
     {
         return LogEntryBuilder.New()
@@ -775,6 +844,26 @@ internal static class LogEntryHelper
                 schema.Name,
                 providedField.Coordinate.ToString())
             .SetCode(LogEntryCodes.ConnectorSelectionProvidesFieldWithArguments)
+            .SetSeverity(LogSeverity.Error)
+            .SetCoordinate(field.Coordinate)
+            .SetTypeSystemMember(directive)
+            .SetSchema(schema)
+            .Build();
+    }
+
+    public static LogEntry ConnectorSelectionProvidesMutationField(
+        Directive directive,
+        MutableOutputFieldDefinition field,
+        MutableOutputFieldDefinition providedField,
+        MutableSchemaDefinition schema)
+    {
+        return LogEntryBuilder.New()
+            .SetMessage(
+                LogEntryHelper_ConnectorSelectionProvidesMutationField,
+                field.Coordinate.ToString(),
+                schema.Name,
+                providedField.Coordinate.ToString())
+            .SetCode(LogEntryCodes.ConnectorSelectionProvidesMutationField)
             .SetSeverity(LogSeverity.Error)
             .SetCoordinate(field.Coordinate)
             .SetTypeSystemMember(directive)

@@ -69,7 +69,7 @@
     "eslint-plugin-storybook": "10.6.7",
     "http-server": "^14.1.1",
     "node-html-markdown": "^2.0.0",
-    "node-html-parser": "^9.0.7",
+    "node-html-parser": "^9.0.22",
     "playwright": "1.65.0",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
@@ -85,9 +85,7 @@
     "@joshwooding/vite-plugin-react-docgen-typescript": {
       "glob": "15.0.0"
     },
-    "css-select": {
-      "css-what": "8.1.0"
-    }
+    "node-html-parser": "$node-html-parser"
   },
   "devEngines": {
     "packageManager": {

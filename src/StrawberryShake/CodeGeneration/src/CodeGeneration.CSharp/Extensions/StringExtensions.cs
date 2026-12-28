@@ -7,6 +7,16 @@ internal static class StringExtensions
         return "\"" + str + "\"";
     }
 
+    public static IEnumerable<string> ReadLines(this string str)
+    {
+        using var reader = new StringReader(str.ReplaceLineEndings("\n"));
+
+        while (reader.ReadLine() is { } line)
+        {
+            yield return line;
+        }
+    }
+
     public static string WithGeneric(this string str, params string[] generics)
     {
         return str + "<" + string.Join(", ", generics) + ">";

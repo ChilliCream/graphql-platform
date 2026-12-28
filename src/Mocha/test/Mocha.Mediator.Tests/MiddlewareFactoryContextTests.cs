@@ -244,9 +244,11 @@ public sealed class MiddlewareFactoryContextTests
         // Arrange
         bool? result = null;
 
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var mediator = BuildMediator(
             CheckMiddleware(ctx => result = ctx.IsMessageAssignableTo(typeof(PipelineTestCommand))),
             registerCommand: true);
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // Act
         await mediator.SendAsync(new PipelineTestCommand("test"), TestContext.Current.CancellationToken);
@@ -261,9 +263,11 @@ public sealed class MiddlewareFactoryContextTests
         // Arrange
         bool? result = null;
 
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var mediator = BuildMediator(
             CheckMiddleware(ctx => result = ctx.IsResponseAssignableTo(typeof(string))),
             registerCommand: true);
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // Act
         await mediator.SendAsync(new PipelineTestCommand("test"), TestContext.Current.CancellationToken);
@@ -278,9 +282,11 @@ public sealed class MiddlewareFactoryContextTests
         // Arrange
         bool? result = null;
 
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var mediator = BuildMediator(
             CheckMiddleware(ctx => result = ctx.IsResponseAssignableTo(typeof(int))),
             registerCommand: true);
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // Act
         await mediator.SendAsync(new PipelineTestCommand("test"), TestContext.Current.CancellationToken);
