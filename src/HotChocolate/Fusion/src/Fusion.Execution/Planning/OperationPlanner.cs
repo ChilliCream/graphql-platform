@@ -37,6 +37,8 @@ public sealed partial class OperationPlanner
     private readonly IPolicyResolver _policyResolver;
     private readonly FrozenSet<string>? _protectedFieldNames;
     private bool? _schemaHasDivergentInterfaceFields;
+    private bool? _schemaHasRequirementDivergentInterfaceFields;
+    private FrozenSet<(string SchemaName, string TypeName)>? _abstractlyReturnedTypes;
 
     public OperationPlanner(
         FusionSchemaDefinition schema,
@@ -73,7 +75,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 47, 0);
+    public static Version Version { get; } = new(2, 56, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -221,12 +223,19 @@ public sealed partial class OperationPlanner
             // fragment (the lookup requirement inlining later resolves IDs against this operation).
             // The __typename injection for abstract selections runs after planning and naturally
             // covers the expanded fragments. The schema-level guard skips the walk entirely for the
-            // common case where no interface field diverges.
-            if (SchemaHasDivergentInterfaceFields())
+            // common case where no interface field diverges. A requirement on a concrete type counts
+            // as divergence only when no @defer lies below the root.
+            if (SchemaHasDivergentInterfaceFields(includeRequirements: true))
             {
-                operationDefinition = ExpandDivergentInterfaceFields(
-                    operationDefinition,
-                    _schema.GetOperationType(operationDefinition.Operation));
+                var includeRequirements = !HasDeferBelowRoot(operationDefinition);
+
+                if (includeRequirements || SchemaHasDivergentInterfaceFields(includeRequirements: false))
+                {
+                    operationDefinition = ExpandDivergentInterfaceFields(
+                        operationDefinition,
+                        _schema.GetOperationType(operationDefinition.Operation),
+                        includeRequirements);
+                }
             }
 
             // Split deferred selections into a main operation and incremental
@@ -2978,7 +2987,8 @@ public sealed partial class OperationPlanner
 
     /// <summary>
     /// Determines whether the field of <paramref name="workItem"/> can be fetched by <paramref name="step"/>:
-    /// the requirements have the same type conditions, and a field with a type condition is not selected twice.
+    /// the requirements have the same type conditions, a field with a type condition is not selected twice,
+    /// and the requirements of a field in a fragment on a type do not decide for the other types of the step.
     /// All fields can share an operation if <see cref="PlanNode.HasDeferredFragments"/> is set.
     /// </summary>
     internal static bool CanShareOperation(
@@ -2993,7 +3003,51 @@ public sealed partial class OperationPlanner
                     workItem.Selection.Path,
                     workItem.Selection.Field.DeclaringType,
                     workItem.Selection.Field.Sources[current.SchemaName].Requirements)
-                && !FetchesFieldWithTypeConditions(schema, current, step, workItem));
+                && !FetchesFieldWithTypeConditions(schema, current, step, workItem)
+                && !IsLimitedToFragmentType(schema, current, step, workItem));
+
+    /// <summary>
+    /// Determines whether the field of <paramref name="workItem"/> has requirements and stands in a fragment
+    /// on a type below the target of <paramref name="step"/>, while the step selects fields for other types there.
+    /// </summary>
+    private static bool IsLimitedToFragmentType(
+        FusionSchemaDefinition schema,
+        PlanNode current,
+        OperationPlanStep step,
+        FieldRequirementWorkItem workItem)
+    {
+        var path = workItem.Selection.Path;
+
+        if (path.Length <= step.Target.Length
+            || workItem.Selection.Field.Sources[current.SchemaName].Requirements is null
+            || !step.Target.IsParentOfOrSame(path)
+            || !HasInlineFragment(path, step.Target.Length)
+            || FindSelectionSet(step.Definition.SelectionSet, current.SelectionSetIndex, step.RootSelectionSetId)
+                is not { } selectionSet)
+        {
+            return false;
+        }
+
+        return RequirementTypeConditions.IsLimitedToFragmentType(
+            schema,
+            step,
+            selectionSet,
+            path,
+            step.Target.Length);
+    }
+
+    private static bool HasInlineFragment(SelectionPath path, int start)
+    {
+        for (var i = start; i < path.Length; i++)
+        {
+            if (path[i].Kind is SelectionPathSegmentKind.InlineFragment)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Determines whether the field of <paramref name="workItem"/> has a requirement with a type condition
@@ -5160,6 +5214,124 @@ public sealed partial class OperationPlanner
         }
     }
 
+    /// <summary>
+    /// Moves the fields that a possible type of the target selection set does not have
+    /// into an inline fragment on <paramref name="type"/>.
+    /// </summary>
+    private SelectionSetNode ScopeToRuntimeType(
+        SelectionSetNode selections,
+        ITypeDefinition type,
+        OperationType operation,
+        List<ISyntaxNode> path)
+    {
+        var rootType = _schema.GetOperationType(operation);
+        if (StaticTypeHasFields())
+        {
+            return selections;
+        }
+
+        var possibleTypes = _schema.GetPossibleTypes(rootType, includeInaccessible: true);
+
+        foreach (var node in path)
+        {
+            if (node is FieldNode { Name.Value: var fieldName })
+            {
+                ImmutableArray<FusionObjectTypeDefinition> childTypes = [];
+                foreach (var parentType in possibleTypes)
+                {
+                    var returnType = parentType.Fields.GetField(fieldName, allowInaccessibleFields: true)
+                        .Type.NamedType();
+                    var returnTypes = _schema.GetPossibleTypes(returnType, includeInaccessible: true);
+                    if (childTypes.IsEmpty)
+                    {
+                        childTypes = returnTypes;
+                    }
+                    else if (childTypes != returnTypes)
+                    {
+                        foreach (var childType in returnTypes)
+                        {
+                            if (!childTypes.Contains(childType))
+                            {
+                                childTypes = childTypes.Add(childType);
+                            }
+                        }
+                    }
+                }
+
+                possibleTypes = childTypes;
+            }
+            else if (node is InlineFragmentNode { TypeCondition.Name.Value: var typeName })
+            {
+                var fragmentType = _schema.Types.GetType(typeName, allowInaccessibleFields: true);
+                var fragmentTypes = _schema.GetPossibleTypes(fragmentType, includeInaccessible: true);
+                possibleTypes = possibleTypes.RemoveAll(t => !fragmentTypes.Contains(t));
+            }
+        }
+
+        var scoped = selections.Selections
+            .Where(s => s is FieldNode { Name.Value: var name }
+                && !name.StartsWith("__", StringComparison.Ordinal)
+                && possibleTypes.Any(t => !t.Fields.ContainsName(name, allowInaccessibleFields: true)))
+            .ToArray();
+
+        return scoped.Length == 0
+            ? selections
+            : new SelectionSetNode(
+            [
+                .. selections.Selections.Except(scoped),
+                new InlineFragmentNode(null, new NamedTypeNode(type.Name), [], new SelectionSetNode(scoped))
+            ]);
+
+        bool StaticTypeHasFields()
+        {
+            ITypeDefinition staticType = rootType;
+            var start = 0;
+            for (var i = path.Count - 1; i >= 0; i--)
+            {
+                if (path[i] is InlineFragmentNode { TypeCondition.Name.Value: var typeName })
+                {
+                    staticType = _schema.Types.GetType(typeName, allowInaccessibleFields: true);
+                    start = i + 1;
+                    break;
+                }
+            }
+
+            for (var i = start; i < path.Count; i++)
+            {
+                if (path[i] is FieldNode { Name.Value: var fieldName })
+                {
+                    if (staticType is not FusionComplexTypeDefinition parentType
+                        || !parentType.Fields.TryGetField(
+                            fieldName,
+                            allowInaccessibleFields: true,
+                            out var field))
+                    {
+                        return false;
+                    }
+
+                    staticType = field.Type.NamedType();
+                }
+            }
+
+            if (staticType is not FusionComplexTypeDefinition complexType)
+            {
+                return false;
+            }
+
+            foreach (var selection in selections.Selections)
+            {
+                if (selection is FieldNode { Name.Value: var name }
+                    && !name.StartsWith("__", StringComparison.Ordinal)
+                    && !complexType.Fields.ContainsName(name, allowInaccessibleFields: true))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
     private OperationDefinitionNode InlineSelections(
         OperationDefinitionNode operation,
         SelectionSetIndexBuilder index,
@@ -5198,11 +5370,16 @@ public sealed partial class OperationPlanner
 
                 if (inlineInternal)
                 {
-                    var size = selectionSet.Selections.Count + selectionsToInline.Selections.Count;
+                    var internalSelections = ScopeToRuntimeType(
+                        selectionsToInline,
+                        selectionSetType,
+                        operation.Operation,
+                        path);
+                    var size = selectionSet.Selections.Count + internalSelections.Selections.Count;
                     var selections = new List<ISelectionNode>(size);
                     selections.AddRange(originalSelectionSet.Selections);
 
-                    foreach (var selection in selectionsToInline.Selections)
+                    foreach (var selection in internalSelections.Selections)
                     {
                         var markedSelection = MarkInternalSubtree(selection, index);
 
@@ -5363,14 +5540,28 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
+    /// Returns whether <paramref name="operation"/> has a <c>@defer</c> fragment below the operation root.
+    /// </summary>
+    private bool HasDeferBelowRoot(OperationDefinitionNode operation)
+        => _options.EnableDefer
+            && DeferOperationRewriter.HasDeferDirective(operation)
+            && DeferPartitioner.Partition(
+                    operation,
+                    new DeferConditionCollection(_operationCompiler.MaxAllowedDeferConditions))
+                .AllDeliveryGroups.Any(static g => g.Path is { IsRoot: false });
+
+    /// <summary>
     /// Returns whether the composite schema has any interface field whose ownership diverges
     /// across concrete types (see <see cref="InterfaceFieldOwnershipDiverges"/>). The result is
     /// computed once per schema and cached so that operations against a schema without divergence
-    /// (the common case) skip the expansion walk entirely.
+    /// (the common case) skip the expansion walk entirely. With <paramref name="includeRequirements"/> set, a
+    /// requirement on a concrete type counts as divergence as well.
     /// </summary>
-    private bool SchemaHasDivergentInterfaceFields()
+    private bool SchemaHasDivergentInterfaceFields(bool includeRequirements)
     {
-        if (_schemaHasDivergentInterfaceFields is { } cached)
+        if ((includeRequirements
+            ? _schemaHasRequirementDivergentInterfaceFields
+            : _schemaHasDivergentInterfaceFields) is { } cached)
         {
             return cached;
         }
@@ -5386,7 +5577,7 @@ public sealed partial class OperationPlanner
 
             foreach (var field in interfaceType.Fields)
             {
-                if (InterfaceFieldOwnershipDiverges(interfaceType, field.Name))
+                if (InterfaceFieldOwnershipDiverges(interfaceType, field.Name, includeRequirements))
                 {
                     result = true;
                     break;
@@ -5399,7 +5590,15 @@ public sealed partial class OperationPlanner
             }
         }
 
-        _schemaHasDivergentInterfaceFields = result;
+        if (includeRequirements)
+        {
+            _schemaHasRequirementDivergentInterfaceFields = result;
+        }
+        else
+        {
+            _schemaHasDivergentInterfaceFields = result;
+        }
+
         return result;
     }
 
@@ -5419,7 +5618,8 @@ public sealed partial class OperationPlanner
     /// </remarks>
     private OperationDefinitionNode ExpandDivergentInterfaceFields(
         OperationDefinitionNode operation,
-        ITypeDefinition rootType)
+        ITypeDefinition rootType,
+        bool includeRequirements)
     {
         var rewriter = SyntaxRewriter.Create<Stack<ITypeDefinition>>(
             (node, path) =>
@@ -5445,7 +5645,7 @@ public sealed partial class OperationPlanner
                     // instead of resolving a stale value at the interface level.
                     if (selection is FieldNode fieldNode
                         && !fieldNode.Name.Value.Equals(IntrospectionFieldNames.TypeName)
-                        && InterfaceFieldOwnershipDiverges(interfaceType, fieldNode.Name.Value))
+                        && InterfaceFieldOwnershipDiverges(interfaceType, fieldNode.Name.Value, includeRequirements))
                     {
                         rewritten ??= [.. selectionSet.Selections.Take(i)];
 
@@ -5578,11 +5778,14 @@ public sealed partial class OperationPlanner
     /// interface's possible object types. Divergence occurs when a source schema declares the
     /// field on the interface, yet a concrete type that implements the interface in that schema
     /// does not own the field there (for example after an <c>@override</c> moved the field to
-    /// another schema). Such a field cannot be resolved uniformly at the interface level.
+    /// another schema), or has a requirement for it there when <paramref name="includeRequirements"/>
+    /// is set and that schema can return the type through an interface or union. Such a field
+    /// cannot be resolved uniformly at the interface level.
     /// </summary>
     private bool InterfaceFieldOwnershipDiverges(
         FusionInterfaceTypeDefinition interfaceType,
-        string fieldName)
+        string fieldName,
+        bool includeRequirements)
     {
         if (!interfaceType.Fields.TryGetField(fieldName, allowInaccessibleFields: true, out var interfaceField))
         {
@@ -5611,7 +5814,10 @@ public sealed partial class OperationPlanner
 
                 if (!possibleType.Fields.TryGetField(fieldName, allowInaccessibleFields: true, out var concreteField)
                     || !concreteField.Sources.TryGetMember(schemaName, out var concreteSource)
-                    || concreteSource.IsExternal)
+                    || concreteSource.IsExternal
+                    || (includeRequirements
+                        && concreteSource.Requirements is not null
+                        && IsReturnedAbstractly(schemaName, possibleType.Name)))
                 {
                     return true;
                 }
@@ -5619,6 +5825,45 @@ public sealed partial class OperationPlanner
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Returns whether the source schema can return the object type through an interface or
+    /// union, from a lookup or from any other field.
+    /// </summary>
+    private bool IsReturnedAbstractly(string schemaName, string typeName)
+    {
+        _abstractlyReturnedTypes ??= CollectAbstractlyReturnedTypes();
+        return _abstractlyReturnedTypes.Contains((schemaName, typeName));
+    }
+
+    private FrozenSet<(string SchemaName, string TypeName)> CollectAbstractlyReturnedTypes()
+    {
+        var returned = new HashSet<(string SchemaName, string TypeName)>();
+
+        foreach (var type in _schema.Types.OfType<FusionComplexTypeDefinition>())
+        {
+            foreach (var lookup in _schema.GetPossibleLookups(type))
+            {
+                if (type is FusionObjectTypeDefinition && lookup.FieldType.IsAbstractType())
+                {
+                    returned.Add((lookup.SchemaName, type.Name));
+                }
+            }
+
+            foreach (var field in type.Fields)
+            {
+                if (field.Type.NamedType() is { } fieldType && fieldType.IsAbstractType())
+                {
+                    returned.UnionWith(
+                        from fieldSource in field.Sources
+                        from possibleType in _schema.GetPossibleTypes(fieldType, includeInaccessible: true)
+                        select (fieldSource.SchemaName, possibleType.Name));
+                }
+            }
+        }
+
+        return returned.ToFrozenSet();
     }
 
     private OperationDefinitionNode AddTypeNameToAbstractSelections(

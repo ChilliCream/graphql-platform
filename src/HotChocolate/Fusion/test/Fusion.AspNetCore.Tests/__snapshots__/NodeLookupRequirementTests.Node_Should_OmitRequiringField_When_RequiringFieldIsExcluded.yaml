@@ -1,0 +1,211 @@
+title: Node_Should_OmitRequiringField_When_RequiringFieldIsExcluded
+request:
+  document: |
+    query($a: Boolean!, $b: Boolean!) {
+      node(id: "SXRlbTox") {
+        ... on Item {
+          x: stock @skip(if: $a) @include(if: $b)
+          y: label @include(if: $b)
+        }
+      }
+    }
+  variables: |
+    {
+      "a": false,
+      "b": false
+    }
+response:
+  body: |
+    {
+      "data": {
+        "node": {}
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable
+      }
+
+      type Item implements Node @key(fields: "id") {
+        id: ID!
+        ownerName: String
+        stock: String
+      }
+
+      interface Node @key(fields: "id") {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_cd562371_3($a: Boolean!, $b: Boolean!) {
+              node(id: "SXRlbTox") {
+                __typename
+                ... on Item {
+                  __typename
+                  x: stock @skip(if: $a) @include(if: $b)
+                  id
+                  ownerName
+                }
+              }
+            }
+          variables: |
+            {
+              "a": false,
+              "b": false
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Item",
+                    "id": "SXRlbTox",
+                    "ownerName": "owner-SXRlbTox"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable
+      }
+
+      type Item implements Node @key(fields: "id") {
+        label(name: String @require(field: "ownerName")): String
+        id: ID!
+        title: String
+      }
+
+      interface Node @key(fields: "id") {
+        id: ID!
+      }
+operationPlan:
+  id: 16546eaa3a7ea7c4acdb906578e37ca370d16f549fb65381f069adc904e7bb1d
+  operation:
+    - document: |
+        query($a: Boolean!, $b: Boolean!) {
+          node(id: "SXRlbTox") {
+            __typename @fusion__requirement
+            ... on Item {
+              id @fusion__requirement
+              ownerName @fusion__requirement
+              x: stock @skip(if: $a) @include(if: $b)
+              y: label @include(if: $b)
+            }
+          }
+        }
+      kind: Query
+      id: 39a9bd64630480fb296787e2a90d6ce0
+      hash: cd562371494e14fcf0940546094abfc9
+      shortHash: cd562371
+  searchSpace: 2
+  expandedNodes: 5
+  nodes:
+    - id: 1
+      type: Node
+      idValue: "\"SXRlbTox\""
+      responseName: node
+      branches:
+        Item: 3
+      fallback: 2
+    - id: 2
+      type: Operation
+      operation:
+        name: Op_cd562371_2
+        kind: Query
+        document: |
+          query Op_cd562371_2 {
+            node(id: "SXRlbTox") {
+              __typename
+            }
+          }
+        hash: 3cc7d6a5dc46c55d1a17d34375e7ca9fff7ebf2054913577369b0c66d0f92b20
+        shortHash: 3cc7d6a5
+        xxHash: 392603726196695689
+      resultSelectionSet: >-
+        { node }
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_cd562371_3
+        kind: Query
+        document: |
+          query Op_cd562371_3($a: Boolean!, $b: Boolean!) {
+            node(id: "SXRlbTox") {
+              __typename
+              ... on Item {
+                __typename
+                x: stock @skip(if: $a) @include(if: $b)
+                id
+                ownerName
+              }
+            }
+          }
+        hash: 914b1827aa59dfd134ad69a4b240f05a5e4729203f54598857683c3fbd4e4ae8
+        shortHash: 914b1827
+        xxHash: 14005923955278980844
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { node { __typename ... on Item { __typename x id ownerName } } }
+      forwardedVariables:
+        - a
+        - b
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: c
+      operation:
+        name: Op_cd562371_4
+        kind: Query
+        document: |
+          query Op_cd562371_4($b: Boolean!, $__fusion_1_id: ID!, $__fusion_2_name: String) {
+            node(id: $__fusion_1_id) {
+              __typename
+              ... on Item {
+                y: label(name: $__fusion_2_name) @include(if: $b)
+              }
+            }
+          }
+        hash: 6101e2ba1b35de524d4de56d993ec3ef39f369ce56d8c635d5161cd6e2495433
+        shortHash: 6101e2ba
+        xxHash: 4311321675288467879
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { y }
+      source: $.node<Item>
+      target: $.node<Item>
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.node<Item>
+          selectionMap: >-
+            id
+        - name: __fusion_2_name
+          type: String
+          path: $.node<Item>
+          selectionMap: >-
+            ownerName
+      conditions:
+        - variable: $b
+          passingValue: true
+      forwardedVariables:
+        - b
+      dependencies:
+        - id: 3

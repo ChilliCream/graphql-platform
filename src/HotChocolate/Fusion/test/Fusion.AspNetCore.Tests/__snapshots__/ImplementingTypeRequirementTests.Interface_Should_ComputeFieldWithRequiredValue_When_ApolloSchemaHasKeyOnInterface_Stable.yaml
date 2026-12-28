@@ -1,0 +1,374 @@
+title: Interface_Should_ComputeFieldWithRequiredValue_When_ApolloSchemaHasKeyOnInterface
+request:
+  document: |
+    {
+      orders {
+        nr
+        box {
+          sku
+          label
+          boxCost
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 1,
+            "box": {
+              "sku": "c1",
+              "label": "label c1",
+              "boxCost": "c1:101"
+            }
+          },
+          {
+            "nr": 2,
+            "box": {
+              "sku": "b2",
+              "label": "label b2",
+              "boxCost": "b2:202"
+            }
+          },
+          {
+            "nr": 3,
+            "box": {
+              "sku": "c3",
+              "label": "label c3",
+              "boxCost": "c3:103"
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Order {
+        nr: Int!
+        box: Box!
+      }
+
+      interface Box {
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_d5b8c939_1 {
+              orders {
+                nr
+                box {
+                  __typename
+                  sku
+                  ... on Bag {
+                    weight
+                  }
+                  ... on Crate {
+                    weight
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 1,
+                      "box": {
+                        "__typename": "Crate",
+                        "sku": "c1",
+                        "weight": 101
+                      }
+                    },
+                    {
+                      "nr": 2,
+                      "box": {
+                        "__typename": "Bag",
+                        "sku": "b2",
+                        "weight": 202
+                      }
+                    },
+                    {
+                      "nr": 3,
+                      "box": {
+                        "__typename": "Crate",
+                        "sku": "c3",
+                        "weight": 103
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema
+        @link(
+          url: "https://specs.apollo.dev/federation/v2.6"
+          import: ["@external", "@key", "@requires", "@tag", "FieldSet"]
+        ) {
+        query: Query
+      }
+
+      type Query {
+        _service: _Service!
+        _entities(representations: [_Any!]!): [_Entity]!
+      }
+
+      "This type provides a field named sdl: String! which exposes the SDL of the service's schema. This SDL (schema definition language) is a printed version of the service's schema including the annotations of federation directives. This SDL does not include the additions of the federation spec."
+      type _Service {
+        sdl: String!
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        boxCost: String @requires(fields: "weight")
+        sku: String!
+        weight: Int @external
+        label: String
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        boxCost: String @requires(fields: "weight")
+        sku: String!
+        weight: Int @external
+        label: String
+      }
+
+      interface Box @key(fields: "sku") {
+        sku: String!
+        label: String
+        boxCost: String
+      }
+
+      "Union of all types that key directive applied. This information is needed by the Apollo federation gateway."
+      union _Entity = Crate | Bag
+
+      "Defines the possible serialization types for GraphQL scalar values."
+      enum ScalarSerializationType {
+        "The scalar serializes to a string value."
+        STRING
+        "The scalar serializes to a boolean value."
+        BOOLEAN
+        "The scalar serializes to an integer value."
+        INT
+        "The scalar serializes to a floating-point value."
+        FLOAT
+        "The scalar serializes to an object value."
+        OBJECT
+        "The scalar serializes to a list value."
+        LIST
+      }
+
+      "The _Any scalar is used to pass representations of entities from external services into the root _entities field for execution. Validation of the _Any scalar is done by matching the __typename and @external fields defined in the schema."
+      scalar _Any @serializeAs(type: OBJECT)
+
+      "Scalar representing a set of fields."
+      scalar FieldSet @serializeAs(type: STRING)
+
+      "Links definitions within the document to external schemas."
+      directive @link(
+        "Gets imported specification URL."
+        url: String!
+        "Gets optional list of imported element names."
+        import: [String!]
+      ) repeatable on SCHEMA
+
+      "Used to annotate the required input fieldset from a base type for a resolver."
+      directive @requires(fields: FieldSet!) on FIELD_DEFINITION
+
+      directive @serializeAs(
+        "The primitive type a scalar is serialized to."
+        type: [ScalarSerializationType!]!
+        "The ECMA-262 regex pattern that the serialized scalar value conforms to."
+        pattern: String
+      ) on SCALAR
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query($representations: [_Any!]!) {
+              _entities(representations: $representations) {
+                ... on Box {
+                  __typename
+                  label
+                  ... on Crate {
+                    boxCost
+                  }
+                  ... on Bag {
+                    boxCost
+                  }
+                }
+              }
+            }
+          variables: |
+            {
+              "representations": [
+                {
+                  "__typename": "Box",
+                  "sku": "c1",
+                  "weight": 101
+                },
+                {
+                  "__typename": "Box",
+                  "sku": "b2",
+                  "weight": 202
+                },
+                {
+                  "__typename": "Box",
+                  "sku": "c3",
+                  "weight": 103
+                }
+              ]
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "_entities": [
+                    {
+                      "__typename": "Crate",
+                      "label": "label c1",
+                      "boxCost": "c1:101"
+                    },
+                    {
+                      "__typename": "Bag",
+                      "label": "label b2",
+                      "boxCost": "b2:202"
+                    },
+                    {
+                      "__typename": "Crate",
+                      "label": "label c3",
+                      "boxCost": "c3:103"
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: 3eaab8ac44e9585ca0be12151f49bd76a39c6d678a497bebea6e8746ce1c13bb
+  operation:
+    - document: |
+        {
+          orders {
+            nr
+            box {
+              __typename @fusion__requirement
+              sku
+              sku @fusion__requirement
+              label
+              ... on Bag {
+                boxCost
+                weight @fusion__requirement
+              }
+              ... on Crate {
+                boxCost
+                weight @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 5b2a4199ae77cf467e560cbabaf79690
+      hash: d5b8c939b42f000ad7ad276d368cfc50
+      shortHash: d5b8c939
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_d5b8c939_1
+        kind: Query
+        document: |
+          query Op_d5b8c939_1 {
+            orders {
+              nr
+              box {
+                __typename
+                sku
+                ... on Bag {
+                  weight
+                }
+                ... on Crate {
+                  weight
+                }
+              }
+            }
+          }
+        hash: ebac057fcb370322b73c7a7a2ac59a8581fee3a549120394ab3266c1b1a20906
+        shortHash: ebac057f
+        xxHash: 11707736030155161537
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: ApolloOperation
+      schema: shipping
+      operation:
+        name: Op_d5b8c939_2
+        kind: Query
+        document: |
+          query($representations: [_Any!]!) {
+            _entities(representations: $representations) {
+              ... on Box {
+                __typename
+                label
+                ... on Crate {
+                  boxCost
+                }
+                ... on Bag {
+                  boxCost
+                }
+              }
+            }
+          }
+        hash: ad538cf690a1e0512100e4ed464ed450274cdd4490461806ab3b7058a1f88fc3
+        shortHash: ad538cf6
+        xxHash: 12196979976426077494
+      entityType: Box
+      resultSelectionSet: >-
+        { __typename label ... on Crate { boxCost } ... on Bag { boxCost } }
+      source: $._entities
+      target: $.orders.box
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.box
+          selectionMap: >-
+            sku
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.box<Bag>
+          selectionMap: >-
+            weight
+        - name: __fusion_3_weight
+          type: Int
+          path: $.orders.box<Crate>
+          selectionMap: >-
+            weight
+      dependencies:
+        - id: 1

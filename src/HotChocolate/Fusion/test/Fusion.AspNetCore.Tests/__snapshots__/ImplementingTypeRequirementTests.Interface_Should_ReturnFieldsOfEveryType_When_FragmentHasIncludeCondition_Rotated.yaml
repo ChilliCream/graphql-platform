@@ -1,0 +1,397 @@
+title: Interface_Should_ReturnFieldsOfEveryType_When_FragmentHasIncludeCondition
+request:
+  document: |
+    query($include: Boolean!) {
+      orders {
+        nr
+        box {
+          sku
+          label
+          ... on Crate @include(if: $include) {
+            crateOnly
+            boxCost
+          }
+        }
+      }
+    }
+  variables: |
+    {
+      "include": true
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 2,
+            "box": {
+              "sku": "b2",
+              "label": "label b2"
+            }
+          },
+          {
+            "nr": 3,
+            "box": {
+              "sku": "c3",
+              "label": "label c3",
+              "crateOnly": "crate c3",
+              "boxCost": "c3:103"
+            }
+          },
+          {
+            "nr": 1,
+            "box": {
+              "sku": "c1",
+              "label": "label c1",
+              "crateOnly": "crate c1",
+              "boxCost": "c1:101"
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Order {
+        nr: Int!
+        box: Box!
+      }
+
+      interface Box {
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_a69db31b_1($include: Boolean!) {
+              orders {
+                nr
+                box {
+                  __typename
+                  sku
+                  ... on Crate @include(if: $include) {
+                    sku
+                    weight
+                  }
+                }
+              }
+            }
+          variables: |
+            {
+              "include": true
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 2,
+                      "box": {
+                        "__typename": "Bag",
+                        "sku": "b2"
+                      }
+                    },
+                    {
+                      "nr": 3,
+                      "box": {
+                        "__typename": "Crate",
+                        "sku": "c3",
+                        "weight": 103
+                      }
+                    },
+                    {
+                      "nr": 1,
+                      "box": {
+                        "__typename": "Crate",
+                        "sku": "c1",
+                        "weight": 101
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        boxBySku(sku: String!): Box @lookup @internal
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        boxCost(weight: Int @require(field: "weight")): String
+        sku: String!
+        label: String
+        bagOnly: String
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        boxCost(weight: Int @require(field: "weight")): String
+        sku: String!
+        label: String
+        crateOnly: String
+      }
+
+      interface Box @key(fields: "sku") {
+        label: String
+        boxCost: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          kind: OperationBatch
+          items:
+            - document: |
+                query Op_a69db31b_2($include: Boolean!, $__fusion_1_sku: String!) {
+                  boxBySku(sku: $__fusion_1_sku) {
+                    __typename
+                    label
+                    ... on Crate {
+                      ... @include(if: $include) {
+                        crateOnly
+                      }
+                    }
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "include": true,
+                    "__fusion_1_sku": "b2"
+                  },
+                  {
+                    "include": true,
+                    "__fusion_1_sku": "c3"
+                  },
+                  {
+                    "include": true,
+                    "__fusion_1_sku": "c1"
+                  }
+                ]
+            - document: |
+                query Op_a69db31b_3($__fusion_2_weight: Int, $__fusion_3_sku: String!) {
+                  boxBySku(sku: $__fusion_3_sku) {
+                    __typename
+                    ... on Crate {
+                      boxCost(weight: $__fusion_2_weight)
+                    }
+                  }
+                }
+              variables: |
+                [
+                  {
+                    "__fusion_2_weight": 103,
+                    "__fusion_3_sku": "c3"
+                  },
+                  {
+                    "__fusion_2_weight": 101,
+                    "__fusion_3_sku": "c1"
+                  }
+                ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "boxBySku": {
+                    "__typename": "Bag",
+                    "label": "label b2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "boxBySku": {
+                    "__typename": "Crate",
+                    "label": "label c3",
+                    "crateOnly": "crate c3"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "boxBySku": {
+                    "__typename": "Crate",
+                    "label": "label c1",
+                    "crateOnly": "crate c1"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "boxBySku": {
+                    "__typename": "Crate",
+                    "boxCost": "c3:103"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "boxBySku": {
+                    "__typename": "Crate",
+                    "boxCost": "c1:101"
+                  }
+                }
+              }
+operationPlan:
+  id: 959ea91a933fa5edc409470ece13160241a2b9c9f0ec5ee19f875da94a4ae284
+  operation:
+    - document: |
+        query($include: Boolean!) {
+          orders {
+            nr
+            box {
+              __typename @fusion__requirement
+              sku
+              sku @fusion__requirement
+              label
+              ... on Crate @include(if: $include) {
+                crateOnly
+                boxCost
+                sku @fusion__requirement
+                weight @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 4041e42b7204b267e6322cb55bb05dd2
+      hash: a69db31ba967fd3c59782ed716703c86
+      shortHash: a69db31b
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_a69db31b_1
+        kind: Query
+        document: |
+          query Op_a69db31b_1($include: Boolean!) {
+            orders {
+              nr
+              box {
+                __typename
+                sku
+                ... on Crate @include(if: $include) {
+                  sku
+                  weight
+                }
+              }
+            }
+          }
+        hash: 1ea3e53e35015b09122bd17868c48fc7125cd31eb4724d4c827ffbdc31b327fb
+        shortHash: 1ea3e53e
+        xxHash: 143996348788560434
+      resultSelectionSet: >-
+        { orders }
+      forwardedVariables:
+        - include
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_a69db31b_2
+        kind: Query
+        document: |
+          query Op_a69db31b_2($include: Boolean!, $__fusion_1_sku: String!) {
+            boxBySku(sku: $__fusion_1_sku) {
+              __typename
+              label
+              ... on Crate {
+                ... @include(if: $include) {
+                  crateOnly
+                }
+              }
+            }
+          }
+        hash: 192421697d94ce28609d0f8f2562b7f6537ef2e3c807ddadf9694b9147f8e987
+        shortHash: "19242169"
+        xxHash: 1409767800992850816
+      lookupTypeName: Box
+      resultSelectionSet: >-
+        { __typename label ... on Crate { ... { crateOnly } } }
+      source: $.boxBySku
+      target: $.orders.box
+      batchingGroupId: 4
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.box
+          selectionMap: >-
+            sku
+      forwardedVariables:
+        - include
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_a69db31b_3
+        kind: Query
+        document: |
+          query Op_a69db31b_3($__fusion_2_weight: Int, $__fusion_3_sku: String!) {
+            boxBySku(sku: $__fusion_3_sku) {
+              __typename
+              ... on Crate {
+                boxCost(weight: $__fusion_2_weight)
+              }
+            }
+          }
+        hash: c1acc460af4a28657d7ba9de7cafb6c6815747bdaad12c727fb0f7d420cc22a2
+        shortHash: c1acc460
+        xxHash: 4096329413649332461
+      lookupTypeName: Crate
+      resultSelectionSet: >-
+        { boxCost }
+      source: $.boxBySku<Crate>
+      target: $.orders.box<Crate>
+      batchingGroupId: 4
+      requirements:
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.box<Crate>
+          selectionMap: >-
+            weight
+        - name: __fusion_3_sku
+          type: String!
+          path: $.orders.box<Crate>
+          selectionMap: >-
+            sku
+      conditions:
+        - variable: $include
+          passingValue: true
+      dependencies:
+        - id: 1

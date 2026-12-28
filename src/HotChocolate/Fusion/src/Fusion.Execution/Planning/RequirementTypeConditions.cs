@@ -82,6 +82,134 @@ internal static class RequirementTypeConditions
         FieldRequirements requirements)
         => HasConditions(schema, declaringType, requirements) && !AcceptsEveryEntity(schema, sourceSchemaName);
 
+    /// <summary>
+    /// Determines whether <paramref name="path"/> passes, after its first <paramref name="start"/> segments, a
+    /// fragment on a type that does not match every possible type there, while <paramref name="selectionSet"/>,
+    /// the root selection set of <paramref name="step"/>, selects fields for other types at that place.
+    /// </summary>
+    public static bool IsLimitedToFragmentType(
+        FusionSchemaDefinition schema,
+        OperationPlanStep step,
+        SelectionSetNode selectionSet,
+        SelectionPath path,
+        int start)
+    {
+        if (AcceptsEveryEntity(schema, step.SchemaName!))
+        {
+            return false;
+        }
+
+        var type = step.Type;
+
+        for (var i = start; i < path.Length; i++)
+        {
+            var segment = path[i];
+
+            if (segment.Kind is SelectionPathSegmentKind.InlineFragment)
+            {
+                if (!schema.Types.TryGetType<IOutputTypeDefinition>(
+                    segment.Name,
+                    allowInaccessibleFields: true,
+                    out var fragmentType))
+                {
+                    return false;
+                }
+
+                if (!CoversEveryType(schema, fragmentType, type)
+                    && SelectsForOtherTypes(schema, selectionSet, fragmentType))
+                {
+                    return true;
+                }
+
+                type = fragmentType;
+                continue;
+            }
+
+            if (type is not FusionComplexTypeDefinition complexType
+                || FindField(selectionSet, segment.Name) is not { SelectionSet: { } child } field
+                || !complexType.Fields.TryGetField(
+                    field.Name.Value,
+                    allowInaccessibleFields: true,
+                    out var compositeField))
+            {
+                return false;
+            }
+
+            type = compositeField.Type.NamedType();
+            selectionSet = child;
+        }
+
+        return false;
+    }
+
+    private static bool CoversEveryType(
+        FusionSchemaDefinition schema,
+        IOutputTypeDefinition fragmentType,
+        ITypeDefinition type)
+    {
+        foreach (var possibleType in schema.GetPossibleTypes(type, includeInaccessible: true))
+        {
+            if (!fragmentType.IsAssignableFrom(possibleType))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Determines whether the selection set selects a field outside of the fragments on the type.
+    private static bool SelectsForOtherTypes(
+        FusionSchemaDefinition schema,
+        SelectionSetNode selectionSet,
+        IOutputTypeDefinition fragmentType)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            switch (selection)
+            {
+                case FieldNode { Name.Value: IntrospectionFieldNames.TypeName }:
+                case FieldNode { Directives: [{ Name.Value: "fusion__empty" }] }:
+                    break;
+
+                case FieldNode:
+                    return true;
+
+                case InlineFragmentNode { TypeCondition: { } typeCondition }
+                    when schema.Types.TryGetType<IOutputTypeDefinition>(
+                            typeCondition.Name.Value,
+                            allowInaccessibleFields: true,
+                            out var conditionType)
+                        && fragmentType.IsAssignableFrom(conditionType):
+                    break;
+
+                case InlineFragmentNode fragment when SelectsForOtherTypes(schema, fragment.SelectionSet, fragmentType):
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Finds the field with the response name in the selection set or in one of its fragments.
+    private static FieldNode? FindField(SelectionSetNode selectionSet, string responseName)
+    {
+        foreach (var selection in selectionSet.Selections)
+        {
+            switch (selection)
+            {
+                case FieldNode field
+                    when responseName.Equals(field.Alias?.Value ?? field.Name.Value, StringComparison.Ordinal):
+                    return field;
+
+                case InlineFragmentNode fragment when FindField(fragment.SelectionSet, responseName) is { } found:
+                    return found;
+            }
+        }
+
+        return null;
+    }
+
     // An Apollo Federation source schema receives the entity with the values that are available.
     private static bool AcceptsEveryEntity(FusionSchemaDefinition schema, string sourceSchemaName)
         => schema.GetSourceSchemaConnectorKind(sourceSchemaName) == ConnectorKindNames.ApolloFederation;

@@ -1,0 +1,225 @@
+title: Node_Should_ReturnRequiringField_When_FragmentAlsoSelectsFieldOfLookupSchema
+request:
+  document: |
+    {
+      node(id: "SXRlbTox") {
+        ... on Item {
+          stock
+          label
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "node": {
+          "stock": "stock-SXRlbTox",
+          "label": "label-SXRlbTox:owner-SXRlbTox"
+        }
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable
+      }
+
+      type Item implements Node @key(fields: "id") {
+        id: ID!
+        ownerName: String
+        stock: String
+      }
+
+      interface Node @key(fields: "id") {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_e9e1bfa0_3 {
+              node(id: "SXRlbTox") {
+                __typename
+                ... on Item {
+                  __typename
+                  stock
+                  id
+                  ownerName
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Item",
+                    "stock": "stock-SXRlbTox",
+                    "id": "SXRlbTox",
+                    "ownerName": "owner-SXRlbTox"
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable
+      }
+
+      type Item implements Node @key(fields: "id") {
+        label(name: String @require(field: "ownerName")): String
+        id: ID!
+        title: String
+      }
+
+      interface Node @key(fields: "id") {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_e9e1bfa0_4($__fusion_1_id: ID!, $__fusion_2_name: String) {
+              node(id: $__fusion_1_id) {
+                __typename
+                ... on Item {
+                  label(name: $__fusion_2_name)
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "SXRlbTox",
+              "__fusion_2_name": "owner-SXRlbTox"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Item",
+                    "label": "label-SXRlbTox:owner-SXRlbTox"
+                  }
+                }
+              }
+operationPlan:
+  id: eb9bf6331de34eac5aa34930854ba83f556ad4eedcb56d476463e55a3ab192ef
+  operation:
+    - document: |
+        {
+          node(id: "SXRlbTox") {
+            __typename @fusion__requirement
+            ... on Item {
+              stock
+              label
+              id @fusion__requirement
+              ownerName @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: f0e6359111fe1ba1bd1b7d106149c226
+      hash: e9e1bfa04a67698c6f0e78fdf02ffb6d
+      shortHash: e9e1bfa0
+  searchSpace: 3
+  expandedNodes: 6
+  nodes:
+    - id: 1
+      type: Node
+      idValue: "\"SXRlbTox\""
+      responseName: node
+      branches:
+        Item: 3
+      fallback: 2
+    - id: 2
+      type: Operation
+      operation:
+        name: Op_e9e1bfa0_2
+        kind: Query
+        document: |
+          query Op_e9e1bfa0_2 {
+            node(id: "SXRlbTox") {
+              __typename
+            }
+          }
+        hash: 690abda1938829bfb57841684d48394cebfcffbd996d4129765ce93c66d37e3a
+        shortHash: 690abda1
+        xxHash: 12780633252972508049
+      resultSelectionSet: >-
+        { node }
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_e9e1bfa0_3
+        kind: Query
+        document: |
+          query Op_e9e1bfa0_3 {
+            node(id: "SXRlbTox") {
+              __typename
+              ... on Item {
+                __typename
+                stock
+                id
+                ownerName
+              }
+            }
+          }
+        hash: a165399f8358dae84dc500960dab6377300c346c8195d36cec6aca1bfc8f9eb8
+        shortHash: a165399f
+        xxHash: 7832757310821056165
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { node { __typename ... on Item { __typename stock id ownerName } } }
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: c
+      operation:
+        name: Op_e9e1bfa0_4
+        kind: Query
+        document: |
+          query Op_e9e1bfa0_4($__fusion_1_id: ID!, $__fusion_2_name: String) {
+            node(id: $__fusion_1_id) {
+              __typename
+              ... on Item {
+                label(name: $__fusion_2_name)
+              }
+            }
+          }
+        hash: ec6a5dbe28d62ed319c3f36fe94dc66737d76e6e3ecd5bed294bcf31aa49a612
+        shortHash: ec6a5dbe
+        xxHash: 14201178600847083466
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { label }
+      source: $.node<Item>
+      target: $.node<Item>
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.node<Item>
+          selectionMap: >-
+            id
+        - name: __fusion_2_name
+          type: String
+          path: $.node<Item>
+          selectionMap: >-
+            ownerName
+      dependencies:
+        - id: 3
