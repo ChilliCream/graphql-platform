@@ -202,7 +202,11 @@ public sealed partial record PreviewProject(int Id)
 
 ## A value contains a guarded step
 
-Foam cannot check a step's `[Requires]` condition when the step is created inside a value. This includes a collection or tuple, a step factory passed as a method group, and a lambda passed as data. Establish the condition, run the step with `from` or `Then`, and pass on its returned value instead.
+Foam cannot check a step's `[Requires]` condition when you create it or pass it on as data. For example, passing a stored `Rename` to `Ok` or to a leaf passes on the step, not its result. The same rule applies to a delegate that returns `Rename` and to a call or method group for a helper that declares `Rename` as its return type. Reading an input such as `stored.Project`, testing the step, or formatting it does not pass it on.
+
+Foam does not look inside a container that already holds a step, a helper that returns it as `object` or `IStep<T>`, or a cast from `object` back to the step type.
+
+Establish the condition, call the step with `from` or `Then`, and pass on its returned value instead.
 
 ```csharp
 using Foam;

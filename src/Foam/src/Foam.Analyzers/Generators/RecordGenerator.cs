@@ -103,6 +103,7 @@ internal sealed class RecordGenerator(
                                         || issue.DescriptorId == Errors.UnknownErrorType.Id
                                         // It can be a FOAM204, which otherwise leaves the plan to be generated.
                                         || issue.Properties.Rejects(ConditionAnalysis.HiddenOperationRejection)
+                                        || issue.Properties.Rejects(PlanAnalysis.GuardedStepValueRejection)
                                     ))
                         })
                 .WithTrackingName(stage),
@@ -355,6 +356,7 @@ internal sealed class RecordGenerator(
         => issue.DescriptorId == Errors.CollectionForEach.Id
         || issue.DescriptorId == Errors.ProofIgnoresAnswer.Id
         || issue.DescriptorId == Errors.HandwrittenContractNotUsed.Id
+        || issue.Properties.Rejects(PlanAnalysis.GuardedStepValueRejection)
         || issue.DescriptorId == Errors.FallbackHandlesEveryError.Id
         || issue.DescriptorId == Errors.HandlerOnStepWithoutErrors.Id
         || issue.DescriptorId == Errors.ValidateWithoutErrors.Id

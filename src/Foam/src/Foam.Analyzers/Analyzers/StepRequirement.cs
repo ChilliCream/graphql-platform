@@ -51,7 +51,9 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
                         }
                     }
                 }
-                if (condition is { TypeKind: not TypeKind.Error })
+                // A metadata contract still requires a condition whose assembly is not referenced.
+                if (condition is not null
+                    && (condition.TypeKind != TypeKind.Error || step.DeclaringSyntaxReferences.IsEmpty))
                 {
                     (requirements ??= []).Add(new(condition, input));
                 }

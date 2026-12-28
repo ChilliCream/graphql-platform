@@ -48,6 +48,46 @@ Both `where` and `Do` run a check and continue with the same project if it succe
 
 If the project is read-only, `CanWrite` returns an `AccessDenied` error to the caller, and `Rename` does not run.
 
+# The composition does not call the step
+
+Foam checks the conditions of a step only where the composition calls it. A stored `Rename` from another project does not show the call. Even if the composition runs `CanWrite`, it cannot show that the check applies to that `Rename`.
+
+```csharp
+using Foam;
+using Projects;
+using static Projects.Steps;
+
+namespace App;
+
+[Step]
+public sealed partial record RenameStored(Project Project, string Name)
+{
+    private readonly Rename _pending = Rename(Project, Name);
+
+    private IStep<Project> Execute() => _pending; // FOAM401
+}
+```
+
+Call `Rename` in the composition itself and check the project you pass to it. If the condition is not visible from your project, Foam reports [FOAM205](./foam205.md) instead. Put the checked composition in the project that can see the condition, and call that composition.
+
+```csharp
+using Foam;
+using Projects;
+using static Foam.Flow;
+using static Projects.Steps;
+
+namespace App;
+
+[Step]
+public sealed partial record RenameStored(Project Project, string Name)
+{
+    private IStep<Project> Execute()
+        => Ok(Project)
+            .Do(project => CanWrite(project))
+            .Then(project => Rename(project, Name));
+}
+```
+
 # The check ran on a different project
 
 A check establishes a condition only for the exact value it receives. In this example, `CanWrite` checks the loaded `project`. The operation then creates a copy with the ID `7` and passes `copy` to `Rename`:

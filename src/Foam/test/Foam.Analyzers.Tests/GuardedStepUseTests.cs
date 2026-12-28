@@ -810,7 +810,7 @@ public sealed class GuardedStepUseTests
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task Analyze_Should_LeaveExecuteToPlanAnalysis_When_TheCodeCopiesIntoThePlan(
+    public async Task Analyze_Should_ReportAGuardedInputOnce_When_TheCodeCopiesItIntoThePlan(
         bool reference,
         bool directCall)
     {
@@ -848,7 +848,8 @@ public sealed class GuardedStepUseTests
 
         // assert
         run.AssertValid();
-        Assert.Equal(directCall ? ["FOAM207"] : [], issues.Select(static issue => issue.Id));
+        Assert.Equal(directCall ? ["FOAM205", "FOAM207"] : ["FOAM205"], issues.Select(static issue => issue.Id));
+        Assert.Equal("Input", Span(issues[0]));
         Assert.Contains(
             run.Result.GeneratedSources,
             static source =>

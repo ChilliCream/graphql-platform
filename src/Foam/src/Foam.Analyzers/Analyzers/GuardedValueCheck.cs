@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
-/// Checks creations in copied values without treating the step operands of a plan as data.
+/// Checks guarded steps in copied values without treating the step operands of a plan as data.
 /// </summary>
 internal sealed class GuardedValueCheck(
     SyntaxNodeAnalysisContext context,
@@ -32,7 +32,7 @@ internal sealed class GuardedValueCheck(
     {
         var step = expression switch
         {
-            InvocationExpressionSyntax when method is not null && IsFactory(method) => method.ReturnType,
+            InvocationExpressionSyntax => method?.ReturnType,
             BaseObjectCreationExpressionSyntax or WithExpressionSyntax or DefaultExpressionSyntax => context
                 .SemanticModel.GetTypeInfo(expression, context.CancellationToken)
                 .Type,
@@ -43,7 +43,18 @@ internal sealed class GuardedValueCheck(
                 expression),
             _ => null
         };
-        if (step is not INamedTypeSymbol named || !named.HasAttribute(symbols.StepAttribute))
+        var stored = step is null ? ReadStored(expression) : null;
+        step ??= stored;
+        if (step is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+        {
+            step = nullable.TypeArguments[0];
+        }
+        if (step is not INamedTypeSymbol named
+            || !named.HasAttribute(symbols.StepAttribute)
+                // A referenced step can have a handwritten contract. The plan enforces its conditions too.
+                && (
+                    !named.HasAttribute(symbols.StepContractAttribute)
+                    || SymbolEqualityComparer.Default.Equals(named.ContainingAssembly, context.Compilation.Assembly)))
         {
             return;
         }
@@ -62,23 +73,32 @@ internal sealed class GuardedValueCheck(
         {
             use = enclosing;
         }
-        if (factories.HasCompilerErrorBefore(context.Node) || HasDedicatedError(expression, use))
+        if (stored is not null && !PassesOnStep(use)
+            || factories.HasCompilerErrorBefore(context.Node)
+            || HasDedicatedError(expression, use, method, stored is not null))
         {
             return;
         }
 
-        var conditions = string.Join(
-            ", ",
-            requirements.Select(static requirement => $"'{requirement.Condition}'").Distinct());
-        var owner = context.ContainingSymbol!.ContainingType;
-        context.ReportDiagnostic(
-            FoamDiagnosticBuilder
-                .Create(Errors.UnexecutedStep, expression.GetLocation())
-                .Step(owner.TypeName())
-                .What($"'{expression}' creates an unexecuted step in '{owner}'.")
-                .Found($"The step requires {conditions}. Foam cannot check a step's conditions inside a value.")
-                .Guide("Run the step with 'from' or 'Then' and pass on its returned value instead.")
-                .BuildDiagnostic());
+        if (stored is null || !HasReportedSource(expression))
+        {
+            var conditions = string.Join(
+                ", ",
+                requirements.Select(static requirement => $"'{requirement.Condition}'").Distinct());
+            var owner = context.ContainingSymbol!.ContainingType;
+            var action = stored is null ? "creates" : "passes on";
+            context.ReportDiagnostic(
+                FoamDiagnosticBuilder
+                    .Create(Errors.UnexecutedStep, expression.GetLocation())
+                    .Step(owner.TypeName())
+                    .What($"'{expression}' {action} an unexecuted step in '{owner}'.")
+                    .Found($"The step requires {conditions}. Foam cannot check a step's conditions inside a value.")
+                    .Guide(
+                        stored is null
+                            ? "Run the step with 'from' or 'Then' and pass on its returned value instead."
+                            : "Call the step in the composition and pass on its returned value instead.")
+                    .BuildDiagnostic());
+        }
         for (var site = expression; site is not null; site = FindEnclosingResult(site))
         {
             (_reported ??= []).Add(site.Span);
@@ -139,8 +159,143 @@ internal sealed class GuardedValueCheck(
                     as IMethodReferenceOperation)?.Method;
             }
         }
-        return method is not null && IsFactory(method) ? method.ReturnType : null;
+        return method?.ReturnType;
     }
+
+    private ITypeSymbol? ReadStored(ExpressionSyntax expression)
+    {
+        if (expression
+                is not (
+                    IdentifierNameSyntax
+                    or MemberAccessExpressionSyntax
+                    or ElementAccessExpressionSyntax
+                    or ConditionalAccessExpressionSyntax
+                    or ThisExpressionSyntax)
+            || expression.Parent switch
+            {
+                MemberAccessExpressionSyntax member => member.Name == expression,
+                ConditionalAccessExpressionSyntax access => access.WhenNotNull == expression,
+                AssignmentExpressionSyntax assignment => assignment.Left == expression,
+                MemberBindingExpressionSyntax or BaseExpressionColonSyntax or NameEqualsSyntax => true,
+                _ => SyntaxFacts.IsInNamespaceOrTypeContext(expression)
+            })
+        {
+            return null;
+        }
+
+        var type = expression switch
+        {
+            IdentifierNameSyntax or MemberAccessExpressionSyntax => ReadBinding(expression).Symbol switch
+            {
+                IFieldSymbol field => field.Type,
+                IPropertySymbol property => property.Type,
+                ILocalSymbol local => local.Type,
+                IParameterSymbol parameter => parameter.Type,
+                IRangeVariableSymbol => ReadType(expression),
+                _ => null
+            },
+            ConditionalAccessExpressionSyntax { WhenNotNull: InvocationExpressionSyntax } => null,
+            _ => ReadType(expression)
+        };
+        return type is INamedTypeSymbol { DelegateInvokeMethod: { } invoke } ? invoke.ReturnType : type;
+    }
+
+    private ITypeSymbol? ReadType(ExpressionSyntax expression)
+        => context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type;
+
+    private bool HasReportedSource(ExpressionSyntax expression)
+    {
+        if (_reported is null && _projections is null)
+        {
+            return false;
+        }
+
+        // Follow a copied value back to its binding, not to unrelated diagnostics in Execute.
+        while (
+            (
+                expression switch
+                {
+                    MemberAccessExpressionSyntax member => member.Expression,
+                    ElementAccessExpressionSyntax element => element.Expression,
+                    ConditionalAccessExpressionSyntax conditional => conditional.Expression,
+                    _ => null
+                })
+                is { } receiver
+        )
+        {
+            expression = receiver;
+        }
+        var symbol = expression is IdentifierNameSyntax ? ReadBinding(expression).Symbol : null;
+        if (symbol is not (ILocalSymbol or IParameterSymbol or IRangeVariableSymbol)
+            || symbol.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(context.CancellationToken)
+                is not { } declaration)
+        {
+            return false;
+        }
+
+        var source = declaration switch
+        {
+            VariableDeclaratorSyntax { Initializer.Value: { } initializer } => initializer,
+            LetClauseSyntax let => let.Expression,
+            FromClauseSyntax from => from.Expression,
+            ForEachStatementSyntax loop => loop.Expression,
+            ParameterSyntax parameter => ReadContinuationSource(parameter),
+            _ => null
+        };
+        return source is not null
+            && (
+                _reported?.Any(source.Span.Contains) is true
+                || _projections?.Any(issue => source.Span.Contains(issue.Location.SourceSpan)) is true);
+    }
+
+    private ExpressionSyntax? ReadContinuationSource(ParameterSyntax parameter)
+        => (parameter.Parent is ParameterListSyntax list ? list.Parent : parameter.Parent)
+            is AnonymousFunctionExpressionSyntax lambda
+        && lambda.FirstAncestorOrSelf<ArgumentSyntax>()
+            is { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member } call }
+        && GetMethod(call) is { ReducedFrom: not null } method
+        && IsFrameworkOperation(method)
+            ? member.Expression
+            : null;
+
+    // Observing a member, testing or formatting the step does not pass on the step itself.
+    private bool PassesOnStep(ExpressionSyntax use)
+        => use.Parent switch
+        {
+            MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax call } member
+                when call.Expression == member => IsPassingReceiver(call),
+            ConditionalAccessExpressionSyntax { WhenNotNull: InvocationExpressionSyntax call } => IsPassingReceiver(
+                call),
+            InvocationExpressionSyntax
+            or MemberAccessExpressionSyntax
+            or ConditionalAccessExpressionSyntax
+            or ElementAccessExpressionSyntax
+            or IsPatternExpressionSyntax
+            or SwitchExpressionSyntax
+            or SwitchStatementSyntax
+            or InterpolationSyntax
+            or WithExpressionSyntax => false,
+            BinaryExpressionSyntax binary => binary.Kind()
+                is not (
+                    SyntaxKind.IsExpression
+                    or SyntaxKind.EqualsExpression
+                    or SyntaxKind.NotEqualsExpression
+                    or SyntaxKind.LessThanExpression
+                    or SyntaxKind.GreaterThanExpression
+                    or SyntaxKind.LessThanOrEqualExpression
+                    or SyntaxKind.GreaterThanOrEqualExpression)
+                && ReadType(binary)?.SpecialType != SpecialType.System_String,
+            // Statements in Execute already report FOAM211; local reads inside a lambda are checked here.
+            EqualsValueClauseSyntax { Parent.Parent.Parent: LocalDeclarationStatementSyntax statement }
+                when statement.Parent?.Parent == context.Node => false,
+            ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call } => GetMethod(call) is { } method
+                ? method.ReturnType.SpecialType != SpecialType.System_Boolean
+                : context.SemanticModel.GetOperation(call, context.CancellationToken) is not INameOfOperation,
+            _ => true
+        };
+
+    private bool IsPassingReceiver(InvocationExpressionSyntax call)
+        => GetMethod(call) is { ReducedFrom: not null, ReturnType.SpecialType: not SpecialType.System_Boolean };
 
     private bool IsFactory(IMethodSymbol method)
         => CompositionFactoryCheck.IsFactory(method, context.Compilation, symbols);
@@ -175,9 +330,11 @@ internal sealed class GuardedValueCheck(
                     suppression),
                 CastExpressionSyntax cast
                     when cast.Expression == node
-                        && context
-                            .SemanticModel.GetTypeInfo(cast.Type, context.CancellationToken)
-                            .Type.IsDefinition(symbols.Step) => IsPlanPosition(cast),
+                        && (
+                            ReadType(cast.Type).IsDefinition(symbols.Step)
+                            || context.SemanticModel.GetOperation(cast, context.CancellationToken)
+                                is IDelegateCreationOperation { Target: IMethodReferenceOperation }) => IsPlanPosition(
+                    cast),
                 ConditionalExpressionSyntax conditional when conditional.Condition != node => IsPlanPosition(
                     conditional),
                 SwitchExpressionArmSyntax arm when arm.Expression == node => IsPlanPosition(arm.Parent!),
@@ -236,10 +393,24 @@ internal sealed class GuardedValueCheck(
             || method.ContainingType.IsDefinition(symbols.StepExtensions))
         && CompositionOperationTable.Find(method.Name) is not null;
 
-    private bool HasDedicatedError(ExpressionSyntax creation, ExpressionSyntax use)
+    private bool HasDedicatedError(
+        ExpressionSyntax creation,
+        ExpressionSyntax use,
+        IMethodSymbol? target,
+        bool readsStored)
     {
+        if (creation is InvocationExpressionSyntax invocation
+            && target is not null
+            && (
+                CompositionOperations.IsHiddenExecution(context, invocation, target, marker, symbols)
+                || CompositionOperations.IsUnexpectedInvocation(context, invocation, target, marker, symbols)))
+        {
+            return true;
+        }
+
         var call = use.Parent switch
         {
+            InvocationExpressionSyntax invoked when invoked.Expression == use => invoked,
             MemberAccessExpressionSyntax member
                 when member.Expression == use
                     && member.Parent is InvocationExpressionSyntax invoked
@@ -251,11 +422,14 @@ internal sealed class GuardedValueCheck(
         };
         if (call is not null && GetMethod(call) is { } method)
         {
-            // An opaque operation on the step itself is already unsafe to compose (FOAM206).
-            // An ordinary argument is data, even when the called method returns a step.
+            // A rejected invocation already reports passing a stored step to that call. A creation in an
+            // argument is a separate operation unless the invocation itself executes or assumes the step.
             if (CompositionOperations.IsAssumption(method, symbols, context.CancellationToken)
                 || CompositionOperations.IsHiddenExecution(context, call, method, marker, symbols)
-                || use.Parent is MemberAccessExpressionSyntax or ConditionalAccessExpressionSyntax
+                || (
+                    readsStored
+                    || call.Expression == use
+                    || use.Parent is MemberAccessExpressionSyntax or ConditionalAccessExpressionSyntax)
                     && CompositionOperations.IsUnexpectedInvocation(context, call, method, marker, symbols))
             {
                 return true;

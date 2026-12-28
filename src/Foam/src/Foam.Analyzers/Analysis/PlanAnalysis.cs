@@ -12,6 +12,8 @@ namespace Foam.Analyzers.Analysis;
 /// </summary>
 internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, FlowResult>
 {
+    public const string GuardedStepValueRejection = "guarded step value";
+
     private readonly PlanAnalysisState _state;
     private readonly ConditionAnalysis _conditions;
     private readonly ResourceAnalysis _resources;
@@ -897,6 +899,11 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
                     .What($"'{step}' cannot compose the IfNull error '{args[0]}'.")
                     .Found("The argument does not show a direct Foam error.")
                     .Guide("Write '() => Error(error)', with the error for the missing value."),
+                "FOAM401" or "FOAM205" => diagnostic
+                    .What($"'{args[0]}' in '{step}' requires '{args[1]}'.")
+                    .Found("Foam checks the conditions of a step only where the composition calls it.")
+                    .Guide("Call the step in the composition.")
+                    .PlanRejection(GuardedStepValueRejection, step),
                 "FOAM306" => diagnostic
                     .What($"'{args[0]}' in '{step}' uses the error '{args[1]}' directly.")
                     .Guide($"Switch on '{args[1]}' or return it unchanged. To read an error's data, match its type."),

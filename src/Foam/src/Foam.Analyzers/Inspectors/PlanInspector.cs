@@ -140,6 +140,15 @@ internal sealed partial class PlanInspector(
                         return Unsupported(expression);
                     }
 
+                    if (type is INamedTypeSymbol concrete
+                        && _imports.ReadComposedRequirements(concrete, Owner, CancellationToken)
+                            is { Conditions: { } conditions } requirements
+                        && !IsLetVariable(expression))
+                    {
+                        var rule = requirements.CanName ? Errors.MissingInputCondition : Errors.UnexecutedStep;
+                        return Unsupported(expression, rule.Id, Source(expression), conditions);
+                    }
+
                     return new HandwrittenCallOperationInfo(
                         site,
                         _values.FindReference(expression)?.Name,
@@ -192,6 +201,13 @@ internal sealed partial class PlanInspector(
                 node is (InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax or WithExpressionSyntax)
                 && CreatesStep((ExpressionSyntax)node)
             );
+
+    // A step stored by a let clause already reports FOAM205 where it is used as data.
+    private bool IsLetVariable(ExpressionSyntax expression)
+        => Model.GetSymbolInfo(UnwrapRead(expression), CancellationToken).Symbol is IRangeVariableSymbol variable
+        && variable.DeclaringSyntaxReferences.Any(reference =>
+            reference.GetSyntax(CancellationToken) is LetClauseSyntax
+        );
 
     private bool CanNameChild(ExpressionSyntax expression)
     {

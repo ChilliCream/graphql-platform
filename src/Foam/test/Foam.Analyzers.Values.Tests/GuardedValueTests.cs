@@ -40,6 +40,10 @@ public sealed class GuardedValueTests
         }
         [Step] public sealed partial record Pass<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
         [Step] public sealed partial record Accept(object Value, Project Project) { private Project Execute() => Project; }
+        [Step] public sealed partial record AcceptFunc(System.Func<Project, Touch> Value, Project Project)
+        {
+            private Project Execute() => Project;
+        }
         [Step] public sealed partial record AcceptDelegate(System.Delegate Value, Project Project)
         {
             private Project Execute() => Project;
@@ -413,6 +417,82 @@ public sealed class GuardedValueTests
         Assert.Equal(["Touch(P)"], GuardedSites(await run.AnalyzeAsync()));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Analyze_Should_ReportHelpersReturningGuardedSteps_When_UsedInsideAValue(
+        bool referenced,
+        bool mixed)
+    {
+        var start = mixed ? "App.Steps.OwnLoad(P)" : "Load(P)";
+        var rows =
+            from helper in new[] { "Make", "Helpers.Make" }
+            from row in new (string Body, string Id)[]
+            {
+                ("AcceptFunc(HELPER, p)", "FOAM205"),
+                ("AcceptDelegate(HELPER, p)", "FOAM205"),
+                ("Accept(HELPER, p)", "FOAM205"),
+                ("AcceptFunc(value => HELPER(value), p)", "FOAM206"),
+                ("AcceptDelegate((Project value) => HELPER(value), p)", "FOAM206"),
+                ("Accept(HELPER(p), p)", "FOAM206"),
+                ("Accept((Project value) => HELPER(value), p)", "FOAM206")
+            }
+            select (
+                Body: $"{start}.Then(p => {row.Body.Replace("HELPER", helper, StringComparison.Ordinal)})",
+                row.Id,
+                helper);
+        var examples = rows.ToArray();
+        var run = Compile(examples.Select(static row => row.Body), referenced);
+
+        AssertNoCompilerErrors(run);
+        var issues = (await run.AnalyzeAsync()).Where(static issue => issue.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(
+            examples.Select(static row => (row.Id, row.helper)),
+            issues.Select(static issue => (issue.Id, Span(issue))));
+    }
+
+    [Theory]
+    [InlineData("Accept(nameof(Make), P)")]
+    [InlineData("Accept(nameof(Helpers.Make), P)")]
+    [InlineData("Check(P).Then(_ => Touch(P))")]
+    [InlineData("Accept(OpenFor, P)")]
+    [InlineData("Accept(MakeObject(P), P)")]
+    [InlineData("Accept(Helpers.MakeStep, P)")]
+    [InlineData("Accept(Helpers.MakeStep(P), P)", "FOAM206")]
+    [InlineData("Accept(((Func<Project, Touch>)Make)(P), P)", "FOAM206")]
+    public async Task Analyze_Should_KeepExistingBehavior_When_AHelperOrValueIsNotAGuardedCreation(
+        string body,
+        string? existingError = null)
+    {
+        foreach (var referenced in new[] { false, true })
+        {
+            var run = Compile([body], referenced);
+
+            AssertNoCompilerErrors(run);
+            var issues = (await run.AnalyzeAsync())
+                .Where(static issue => issue.Severity == DiagnosticSeverity.Error)
+                .Select(static issue => issue.Id);
+            Assert.Equal(existingError is null ? [] : [existingError], issues);
+        }
+    }
+
+    [Theory]
+    [InlineData("Template")]
+    [InlineData("GuardedInput")]
+    public async Task Analyze_Should_ReportTheRead_When_AStoredGuardedStepIsPassedAsData(string value)
+    {
+        foreach (var referenced in new[] { false, true })
+        {
+            var run = Compile([$"Accept({value}, P)"], referenced);
+
+            AssertNoCompilerErrors(run);
+            var issue = Assert.Single(await run.AnalyzeAsync());
+            Assert.Equal("FOAM205", issue.Id);
+            Assert.Equal(value, Span(issue));
+        }
+    }
+
     private static void AssertNoCompilerErrors(RunResult run)
         => Assert.DoesNotContain(
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
@@ -438,12 +518,17 @@ public sealed class GuardedValueTests
                 (body, i) =>
                     $$"""
                     [Step] public sealed partial record Compose{{i}}(Project P, IStepExecutor Executor{{(
-                        body == "Input" ? ", IStep<Project> Input" : "")}})
+                        body == "Input" ? ", IStep<Project> Input" : "")}}{{(
+                        body.Contains("GuardedInput", StringComparison.Ordinal) ? ", Touch GuardedInput" : "")}})
                     {
                         private static readonly Touch Template = new(new Project(0));
                         private static readonly StepTable Table = new();
                         {{(body == "Input" ? "" : "private IStep<Project> Input => Stored.Field;")}}
                         private IStep<Project> Execute() {{(body.StartsWith('{') ? body : $"=> {body};")}}
+                        private static Touch Make(Project project) => new(project);
+                        private static object MakeObject(Project project) => new Touch(project);
+                        private static IStep<Project> OpenFor(Project project)
+                            => Ok<Project?>(project).IfNull(() => Error(new Missing()));
                         private static bool Use<T>(T value) => true;
                         private static Project Ignore<T>(T value, Project project) => project;
                     }
@@ -469,6 +554,11 @@ public sealed class GuardedValueTests
             {
                 public IStep<Project> this[object value] => Stored.Field;
                 public IStep<Project> this[Func<Project, IStep<Project>> make, Project p] => make(p);
+            }
+            public static class Helpers
+            {
+                public static Touch Make(Project project) => new(project);
+                public static IStep<Project> MakeStep(Project project) => (IStep<Project>)(object)new Touch(project);
             }
             public static class Stored
             {

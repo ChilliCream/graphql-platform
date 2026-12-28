@@ -38,8 +38,10 @@ public partial class GuideTests
         // arrange
         var examples = GuideExample.ReadAll(Read(page));
         var example = examples[index];
-        var test = GuideProject.IsStandalone(example.Code)
-            ? GuideProject.CompileStandalone(example.Code)
+        var test =
+            page == "diagnostics/foam401" && example.Code.Contains("record RenameStored(", StringComparison.Ordinal)
+                ? new CompilationTest(example.Code, "App", CreateGuideProject(page).Compile().Run().EmitReference())
+            : GuideProject.IsStandalone(example.Code) ? GuideProject.CompileStandalone(example.Code)
             : CreateGuideProject(page)
                 // Code outside of a tab belongs to both styles. One of them is enough to compile it.
                 .AddDeclarations(examples.Take(index), example.Syntax.Length == 0 ? "Linq" : example.Syntax)

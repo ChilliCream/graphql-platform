@@ -842,6 +842,24 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     public StepContract? ReadFactoryContract(IMethodSymbol method, INamedTypeSymbol? owner = null)
         => ReadContract((INamedTypeSymbol)method.ReturnType, method, owner, out _);
 
+    public (string? Conditions, bool CanName) ReadComposedRequirements(
+        INamedTypeSymbol step,
+        INamedTypeSymbol owner,
+        CancellationToken cancellationToken)
+    {
+        if (SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
+            || !step.HasAttribute(_symbols.StepContractAttribute)
+            || StepRequirement.Read(step, _symbols, cancellationToken) is not { } requirements)
+        {
+            return default;
+        }
+
+        return (
+            PlanAnalysisState.DisplayTypes(
+                requirements.Select(static requirement => requirement.Condition.ToDisplayString()).Distinct()),
+            requirements.All(requirement => CanNameType(requirement.Condition, NameKind.Type, owner)));
+    }
+
     private StepContract? ReadContract(
         INamedTypeSymbol type,
         IMethodSymbol factory,

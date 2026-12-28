@@ -1,0 +1,189 @@
+using Microsoft.CodeAnalysis;
+
+namespace Foam.Analyzers.Tests;
+
+public sealed class GuardedComposedStepTests
+{
+    private const string Library = """
+        using Foam;
+        using static Foam.Flow;
+
+        namespace Library;
+
+        public sealed class Ready;
+        internal sealed class Hidden;
+        public sealed record Missing;
+
+        [Step] public sealed partial record Check([Proves<Ready>] int Value)
+        {
+            private Result<Unit> Execute() => Ok();
+        }
+
+        [Step] public sealed partial record Work([Requires<Ready>] int Value)
+        {
+            private void Execute() { }
+        }
+
+        [Step] public sealed partial record HiddenWork([Requires<Hidden>] int Value)
+        {
+            private void Execute() { }
+        }
+
+        [Step, Requires<Ready>] public sealed partial record ScopedWork
+        {
+            private void Execute() { }
+        }
+
+        [Step] public sealed partial record Unguarded
+        {
+            private void Execute() { }
+        }
+
+        [Step] public sealed partial record WorkWith<T>([Requires(nameof(T))] int Value)
+        {
+            private void Execute() { }
+        }
+
+        [Step] public sealed partial record Refuse
+        {
+            private Result<Unit> Execute() => Error(new Missing());
+        }
+
+        [Step] public sealed partial record Forward(IStep<Unit> Child)
+        {
+            private IStep<Unit> Execute() => Child;
+        }
+        """;
+
+    private static readonly Lazy<MetadataReference> s_reference = new(() =>
+        new CompilationTest(Library, "Library").Run().EmitReference()
+    );
+
+    [Theory]
+    [InlineData("from value in Stored select value", "Stored")]
+    [InlineData("Ok().Then(_ => _instance)", "_instance")]
+    [InlineData("Match<Unit>(Id == 1 ? Property : Ok())", "Property")]
+    [InlineData("Match<Unit>(Id switch { 1 => Input, _ => Ok() })", "Input")]
+    [InlineData("Ok().Do(_ => Items[0])", "Items[0]")]
+    [InlineData("Refuse().OrElse(_ => Stored)", "Stored")]
+    [InlineData("Forward(Items[0])", "Items[0]")]
+    [InlineData("Using(Ok(new MemoryStream()), _ => Stored)", "Stored")]
+    [InlineData("Stored.Finally(Ok())", "Stored")]
+    [InlineData("Ok().Finally(Stored)", "Stored")]
+    [InlineData("Stored.When(Id == 1)", "Stored")]
+    [InlineData("from value in Closed select value", "Closed")]
+    [InlineData("LocalRead().Then(_ => Stored)", "Stored")]
+    [InlineData("Check(Id).Then(_ => Stored)", "Stored")]
+    [InlineData("from value in Scoped select value", "Scoped")]
+    [InlineData("from value in HiddenStep select value", "HiddenStep", "FOAM205", "Library.Hidden")]
+    public async Task Generate_Should_ReportTheRequiredCondition_When_AComposedStepHidesItsInputs(
+        string body,
+        string expression,
+        string id = "FOAM401",
+        string condition = "Library.Ready")
+    {
+        // arrange
+        var test = Create(body, imported: true);
+
+        // act
+        var run = test.Run(allowAuthoredErrors: true);
+
+        // assert
+        var issue = Assert.Single(
+            await run.AnalyzeAsync(),
+            static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(id, issue.Id);
+        var tree = Assert.IsType<SyntaxTree>(issue.Location.SourceTree, exactMatch: false);
+        Assert.Equal(
+            expression,
+            tree.GetText(TestContext.Current.CancellationToken).ToString(issue.Location.SourceSpan));
+        var page = id.ToLowerInvariant();
+        Assert.Equal(
+            $"'{expression}' in 'App.Job' requires '{condition}'. "
+                + "Foam checks the conditions of a step only where the composition calls it. "
+                + "Call the step in the composition. "
+                + $"See https://chillicream.com/docs/foam/diagnostics/{page} or docs/diagnostics/{page}.md in the Foam package.",
+            issue.GetMessage());
+    }
+
+    [Theory]
+    [InlineData("from value in Stored select value", false, "FOAM214")]
+    [InlineData("from value in Ok() let item = Stored from result in item select result", true, "FOAM205")]
+    [InlineData("Forward(Property)", true, "FOAM214")]
+    [InlineData("Ok().Finally(WithoutConditions)", true, "FOAM503")]
+    public async Task Generate_Should_KeepTheExistingError_When_TheCompositionAlreadyRejectsTheStepValue(
+        string body,
+        bool imported,
+        string expected)
+    {
+        // arrange
+        var test = Create(body, imported);
+
+        // act
+        var run = test.Run(allowAuthoredErrors: true);
+
+        // assert
+        var issue = Assert.Single(
+            await run.AnalyzeAsync(),
+            static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(expected, issue.Id);
+    }
+
+    [Theory]
+    [InlineData("Ok().Then(_ => WithoutConditions)")]
+    [InlineData("from value in Plain select value")]
+    [InlineData("Check(Id).Then(_ => Work(Id))")]
+    [InlineData("Check(Id).Then(_ => Forward(Work(Id)))")]
+    public async Task Generate_Should_KeepUnguardedValuesAndVisibleCheckedCalls(string body)
+    {
+        // arrange
+        var test = Create(body, imported: true);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+    }
+
+    private static CompilationTest Create(string body, bool imported)
+    {
+        var test = new CompilationTest(
+            $$"""
+            using System.IO;
+            using Foam;
+            using Library;
+            using static Foam.Flow;
+            using static Library.Steps;
+            using static App.Steps;
+
+            namespace App;
+
+            [Step] public sealed partial record LocalRead
+            {
+                private void Execute() { }
+            }
+
+            [Step] public sealed partial record Job(int Id, Work Input, Unguarded Plain)
+            {
+                private static readonly IStep<Unit> WithoutConditions = Ok();
+                private static readonly Work Stored = new(1);
+                private static readonly Work[] Items = [Stored];
+                private static readonly WorkWith<Ready> Closed = new(1);
+                private static readonly ScopedWork Scoped = new();
+                private static readonly HiddenWork HiddenStep = new(1);
+                private readonly Work _instance = new(1);
+                private Work Property => Stored;
+
+                private IStep<Unit> Execute() => {{body}};
+            }
+            """,
+            reference: imported ? s_reference.Value : null);
+        if (!imported)
+        {
+            test.Add(Library, "Library.cs");
+        }
+        return test;
+    }
+}
