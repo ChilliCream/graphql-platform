@@ -214,7 +214,7 @@ public sealed class RequireTypeConditionTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Require_Should_NullEachItemWithError_When_PhotoLookupSchemaIsOffline()
+    public async Task Require_Should_NullEachItemWithItsOwnError_When_PhotoLookupSchemaIsOffline()
     {
         // arrange
         using var gateway = await CreateGatewayAsync(

@@ -63,7 +63,7 @@ public sealed class SharedNullRequirementTests : FusionTestBase
                 "items": [
                   {
                     "sku": "i1",
-                    "costH": null,
+                    "costH": "201",
                     "dims": {
                       "w": 101,
                       "h": 201
@@ -76,7 +76,7 @@ public sealed class SharedNullRequirementTests : FusionTestBase
                   },
                   {
                     "sku": "i3",
-                    "costH": null,
+                    "costH": "203",
                     "dims": {
                       "w": 103,
                       "h": 203
@@ -85,6 +85,14 @@ public sealed class SharedNullRequirementTests : FusionTestBase
                 ]
               },
               "errors": [
+                {
+                  "message": "A value that this field requires is not available.",
+                  "path": [
+                    "items",
+                    1,
+                    "costH"
+                  ]
+                },
                 {
                   "message": "Height unavailable.",
                   "path": [

@@ -60,6 +60,20 @@ public sealed class InterfaceObjectNullRequirementTests : FusionTestBase
               },
               "errors": [
                 {
+                  "message": "A value that this field requires is not available.",
+                  "path": [
+                    "trendingMedia",
+                    "costH"
+                  ]
+                },
+                {
+                  "message": "A value that this field requires is not available.",
+                  "path": [
+                    "trendingMedia",
+                    "costW"
+                  ]
+                },
+                {
                   "message": "Unexpected Execution Error",
                   "path": [
                     "trendingMedia",

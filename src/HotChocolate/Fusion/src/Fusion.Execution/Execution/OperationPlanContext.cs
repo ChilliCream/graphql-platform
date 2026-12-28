@@ -973,8 +973,10 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     }
 
     /// <summary>
-    /// Creates the variable value sets of a lookup and reports a non-null violation for every
-    /// non-null field of <paramref name="resultSelectionSet"/> on a target that gets no variable set.
+    /// Creates the variable value sets of a lookup and completes every target that gets no variable set:
+    /// each field of <paramref name="resultSelectionSet"/> on a target that misses a required value
+    /// reports that the requirement is not available, and every other non-null field reports a non-null
+    /// violation.
     /// </summary>
     /// <returns>
     /// <c>true</c>, if the execution can continue.
@@ -1020,8 +1022,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     }
 
     /// <summary>
-    /// Reports a non-null violation for every non-null field without a value on the lookup
-    /// targets of <paramref name="node"/>, which a skipped or failed dependency kept from running.
+    /// Completes the lookup targets of <paramref name="node"/>, which a skipped or failed dependency kept
+    /// from running: below a failed dependency, each field reports that its requirement is not available.
     /// </summary>
     internal void CompleteSkippedTargets(ExecutionNode node)
     {
@@ -1033,7 +1035,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                     CompleteSkippedTargets(
                         [operation.Target],
                         operation.Requirements,
-                        operation.ResultSelectionSet);
+                        operation.ResultSelectionSet,
+                        _executionState.HasFailedDependency(operation));
                 }
 
                 break;
@@ -1052,8 +1055,8 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     }
 
     /// <summary>
-    /// Reports a non-null violation for every non-null field without a value on the lookup
-    /// targets of <paramref name="operation"/>, which a skipped or failed dependency kept from running.
+    /// Completes the lookup targets of <paramref name="operation"/>, which a skipped or failed dependency
+    /// kept from running: below a failed dependency, each field reports that its requirement is not available.
     /// </summary>
     /// <returns>
     /// <c>true</c>, if the execution can continue.
@@ -1066,12 +1069,22 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             return true;
         }
 
+        var hasFailedDependency = _executionState.HasFailedDependency(operation);
+
         return operation switch
         {
             SingleOperationDefinition single
-                => CompleteSkippedTargets([single.Target], single.Requirements, single.ResultSelectionSet),
+                => CompleteSkippedTargets(
+                    [single.Target],
+                    single.Requirements,
+                    single.ResultSelectionSet,
+                    hasFailedDependency),
             BatchOperationDefinition batch
-                => CompleteSkippedTargets(batch.Targets, batch.Requirements, batch.ResultSelectionSet),
+                => CompleteSkippedTargets(
+                    batch.Targets,
+                    batch.Requirements,
+                    batch.ResultSelectionSet,
+                    hasFailedDependency),
             _ => true
         };
     }
@@ -1079,14 +1092,15 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     private bool CompleteSkippedTargets(
         ReadOnlySpan<SelectionPath> selectionSets,
         ReadOnlySpan<OperationRequirement> requirements,
-        ResultSelectionSet resultSelectionSet)
+        ResultSelectionSet resultSelectionSet,
+        bool hasFailedDependency)
     {
         if (requirements.Length == 0 || CountImportedRequirementKeys(requirements) > 0)
         {
             return true;
         }
 
-        if (!_resultStore.CompleteSkippedTargets(selectionSets, resultSelectionSet))
+        if (!_resultStore.CompleteSkippedTargets(selectionSets, requirements, resultSelectionSet, hasFailedDependency))
         {
             ExecutionState.CancelProcessing();
             return false;
