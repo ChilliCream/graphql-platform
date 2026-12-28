@@ -1298,11 +1298,124 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         }
     }
 
+    [Fact]
+    public async Task NestedList_Should_NotReadUnrelatedKey_When_ListBranchesAreDisjoint()
+    {
+        // arrange
+        const string operation = "{ items { id ... on Bike { bits { id rating } } ... on Car { bits { name } } } }";
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation, failKeyFor: "1");
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "name": "Bit 1"
+                    },
+                    {
+                      "name": "Bit 2"
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    }
+                  ]
+                }
+              ]
+            }
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "name": "Bit 2"
+                    },
+                    {
+                      "name": "Bit 1"
+                    }
+                  ]
+                }
+              ]
+            }
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task NestedList_Should_KeepNamesWithTheirKeys_When_ProviderKeyIsGuarded()
+    {
+        // arrange
+        const string operation = """
+            query($b: Boolean!) {
+              items {
+                id
+                bits { ... @include(if: $b) { id label } }
+                ... on Car { bits { name } }
+              }
+            }
+            """;
+        var variables = new Dictionary<string, object?> { ["b"] = true };
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation, variables);
+
+        // assert
+        Assert.Collection(results, Check, Check);
+
+        static void Check(string result)
+        {
+            var lines = result.Split('\n', 2);
+            Assert.Equal("A: 1, B: 2", lines[0]);
+            using var data = JsonDocument.Parse(lines[1]);
+            var car = data.RootElement.GetProperty("items").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "1");
+            var names = car.GetProperty("bits").EnumerateArray().ToDictionary(
+                bit => bit.GetProperty("id").GetString()!, bit => bit.GetProperty("name").GetString());
+            Assert.Equal("Bit 1", names["1"]);
+            Assert.Equal("Bit 2", names["2"]);
+        }
+    }
+
     private async Task<List<string>> ExecuteInBothListOrdersAsync(
         string operation,
         Dictionary<string, object?>? variables = null,
         bool rotate = true,
-        bool failSecondKey = false)
+        bool failSecondKey = false,
+        string? failKeyFor = null)
     {
         var results = new List<string>();
 
@@ -1316,7 +1429,7 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
                 b => b
                     .AddQueryType<B.Query>()
                     .AddObjectType<B.Item>(d => d.Directive(InterfaceObject.Instance)),
-                services => services.AddSingleton(new ListOrder(start, rotate, failSecondKey)));
+                services => services.AddSingleton(new ListOrder(start, rotate, failSecondKey, failKeyFor)));
             using var serverD = CreateSourceSchema(
                 "D",
                 b => b.AddQueryType<D.Query>());
@@ -1355,11 +1468,12 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
     /// Orders each list starting at <paramref name="start"/>. When <paramref name="rotate"/> is true,
     /// successive reads of the same field rotate by one item.
     /// </summary>
-    public sealed class ListOrder(int start, bool rotate, bool failSecondKey)
+    public sealed class ListOrder(int start, bool rotate, bool failSecondKey, string? failKeyFor)
     {
         private readonly ConcurrentDictionary<string, int> _calls = [];
 
-        public bool FailsKey(string field) => failSecondKey && _calls[field] > 0;
+        public bool FailsKey(string field, string itemId)
+            => itemId == failKeyFor || failSecondKey && _calls[field] > 0;
 
         public List<T> Apply<T>(string field, List<T> list)
         {
@@ -1427,7 +1541,7 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
             {
                 var field = $"bits of {Id}";
                 var bits = order.Apply(field, [new Bit("1", false), new Bit("2", false)]);
-                return order.FailsKey(field)
+                return order.FailsKey(field, Id)
                     ? [.. bits.Select(bit => bit.Value == "2" ? bit with { FailKey = true } : bit)]
                     : bits;
             }
@@ -1445,6 +1559,8 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
             public string Id => FailKey ? throw new GraphQLException("keyfail") : Value;
 
             public string Name => $"Bit {Value}";
+
+            public string Label => $"Label {Value}";
         }
     }
 
