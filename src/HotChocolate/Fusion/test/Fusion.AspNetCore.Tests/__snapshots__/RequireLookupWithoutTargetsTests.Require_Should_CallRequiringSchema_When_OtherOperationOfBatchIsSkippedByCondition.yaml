@@ -1,0 +1,326 @@
+title: Require_Should_CallRequiringSchema_When_OtherOperationOfBatchIsSkippedByCondition
+request:
+  document: |
+    query($withCover: Boolean!) {
+      items {
+        id
+        ownerLabel
+        cover @include(if: $withCover) {
+          owner {
+            name
+          }
+        }
+      }
+    }
+  variables: |
+    {
+      "withCover": false
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "ownerLabel": "Label: none"
+          },
+          {
+            "id": "i2",
+            "ownerLabel": "Label: none"
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        mediaById(id: String!): Media @lookup @internal
+        coverById(id: String!): Cover @lookup @internal
+      }
+
+      type Cover @key(fields: "id") {
+        owner: Owner
+        id: String! @shareable
+      }
+
+      type Media @key(fields: "id") {
+        owner: Owner
+        id: String! @shareable
+      }
+
+      type Owner {
+        name: String
+      }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Cover {
+        id: String! @shareable
+      }
+
+      type Item {
+        id: String! @shareable
+        media: Media
+        cover: Cover
+      }
+
+      type Media {
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_af491d1d_1($withCover: Boolean!) {
+              items {
+                id
+                cover @include(if: $withCover) {
+                  id
+                }
+                media {
+                  id
+                }
+              }
+            }
+          variables: |
+            {
+              "withCover": false
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "media": null
+                    },
+                    {
+                      "id": "i2",
+                      "media": null
+                    }
+                  ]
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        ownerLabel(name: String @require(field: "media.owner.name")): String
+        coverLabel(name: String @require(field: "cover.owner.name")): String
+        id: String! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_af491d1d_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+              itemById(id: $__fusion_1_id) {
+                ownerLabel(name: $__fusion_2_name)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "i1",
+                "__fusion_2_name": null
+              },
+              {
+                "__fusion_1_id": "i2",
+                "__fusion_2_name": null
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: none"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Label: none"
+                  }
+                }
+              }
+operationPlan:
+  id: 7df32a7007b86f46ccfbafa5653388fda1a8ca647cb4313ca81c501fd1c86a79
+  operation:
+    - document: |
+        query($withCover: Boolean!) {
+          items {
+            id
+            id @fusion__requirement
+            ownerLabel
+            media @fusion__requirement {
+              owner @fusion__requirement {
+                name @fusion__requirement
+              }
+              id @fusion__requirement
+            }
+            cover @include(if: $withCover) {
+              owner {
+                name
+              }
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: ad27e86314ab37e8e5531ed56942907d
+      hash: af491d1d21eaccb47af9087b10db49d2
+      shortHash: af491d1d
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_af491d1d_1
+        kind: Query
+        document: |
+          query Op_af491d1d_1($withCover: Boolean!) {
+            items {
+              id
+              cover @include(if: $withCover) {
+                id
+              }
+              media {
+                id
+              }
+            }
+          }
+        hash: f6bba27ec0467b37a2f05c35978241dc8a71a67c48d23d2cfefd833e1fcc9753
+        shortHash: f6bba27e
+        xxHash: 17784647609783377008
+      resultSelectionSet: >-
+        { items }
+      forwardedVariables:
+        - withCover
+    - id: 2
+      type: Operation
+      schema: r
+      operation:
+        name: Op_af491d1d_2
+        kind: Query
+        document: |
+          query Op_af491d1d_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+            itemById(id: $__fusion_1_id) {
+              ownerLabel(name: $__fusion_2_name)
+            }
+          }
+        hash: 4b0b36e51e3259786174e702633bfa7674396e3329a23f4a3e0d50397daf7d14
+        shortHash: 4b0b36e5
+        xxHash: 15580328466742176316
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_2_name
+          type: String
+          path: $.items
+          selectionMap: >-
+            media.owner.name
+      dependencies:
+        - id: 1
+        - id: 5
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_af491d1d_3
+        kind: Query
+        document: |
+          query Op_af491d1d_3($__fusion_3_id: String!) {
+            mediaById(id: $__fusion_3_id) {
+              owner {
+                name
+              }
+            }
+          }
+        hash: b6cfe43e67a790c19bdfbae007b7fc847ca0ed4ceeae65f41bd8e61590890929
+        shortHash: b6cfe43e
+        xxHash: 14896043010751803484
+      lookupTypeName: Media
+      resultSelectionSet: >-
+        { owner }
+      source: $.mediaById
+      target: $.items.media
+      batchingGroupId: 5
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.items.media
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: b
+      operation:
+        name: Op_af491d1d_4
+        kind: Query
+        document: |
+          query Op_af491d1d_4($__fusion_4_id: String!) {
+            coverById(id: $__fusion_4_id) {
+              owner {
+                name
+              }
+            }
+          }
+        hash: a787a1e656a9a756e528eee0312a1b05e33e3c369d581471b16e5f828fb27e1a
+        shortHash: a787a1e6
+        xxHash: 11849672213215987694
+      lookupTypeName: Cover
+      resultSelectionSet: >-
+        { owner }
+      source: $.coverById
+      target: $.items.cover
+      batchingGroupId: 5
+      requirements:
+        - name: __fusion_4_id
+          type: String!
+          path: $.items.cover
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $withCover
+          passingValue: true
+      dependencies:
+        - id: 1

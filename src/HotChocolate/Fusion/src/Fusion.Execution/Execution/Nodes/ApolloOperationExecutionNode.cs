@@ -215,6 +215,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
 
             if (contextGroups.IsEmpty)
             {
+                context.TrackNothingToFetch(this);
                 return ValueTask.FromResult(ExecutionStatus.Skipped);
             }
 
@@ -245,7 +246,13 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
         if (representation.IsEmpty)
         {
             // When every entity was taken from the result, the node completed its work.
-            return ValueTask.FromResult(reusedCount > 0 ? ExecutionStatus.Success : ExecutionStatus.Skipped);
+            if (reusedCount > 0)
+            {
+                return ValueTask.FromResult(ExecutionStatus.Success);
+            }
+
+            context.TrackNothingToFetch(this);
+            return ValueTask.FromResult(ExecutionStatus.Skipped);
         }
 
         return ExecuteEntitiesAsync(context, representation, cancellationToken);

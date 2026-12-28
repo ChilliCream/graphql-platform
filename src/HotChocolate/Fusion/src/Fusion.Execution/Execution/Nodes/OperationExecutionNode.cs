@@ -136,7 +136,13 @@ public sealed class OperationExecutionNode : ExecutionNode
         if (variables.Length == 0 && (_requirements.Length > 0 || _forwardedVariables.Length > 0))
         {
             // When every entity was taken from the result, the node completed its work.
-            return reusedCount > 0 ? ExecutionStatus.Success : ExecutionStatus.Skipped;
+            if (reusedCount > 0)
+            {
+                return ExecutionStatus.Success;
+            }
+
+            context.TrackNothingToFetch(this);
+            return ExecutionStatus.Skipped;
         }
 
         var schemaName = _schemaName ?? context.GetDynamicSchemaName(this);
