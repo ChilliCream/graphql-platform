@@ -344,8 +344,9 @@ public abstract class FusionCommandTestBase(NitroCommandFixture fixture) : Schem
     }
 
     /// <summary>
-    /// Serves what Nitro serves for a stage without a configuration: an empty archive that
-    /// carries the requested gateway format.
+    /// Serves an empty archive that carries the requested gateway format. Nitro answers a request
+    /// for a stage without a configuration with 404 today; this answer pins that composition does
+    /// not keep the gateway formats of the archive it composes onto.
     /// </summary>
     protected void SetupEmptyFusionConfigurationDownload()
     {

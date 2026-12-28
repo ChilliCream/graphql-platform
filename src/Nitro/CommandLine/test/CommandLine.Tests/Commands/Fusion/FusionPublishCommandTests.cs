@@ -1431,7 +1431,7 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
     }
 
     [Fact]
-    public async Task Publish_Should_WriteGatewayFormat2_0_When_TheStageIsEmptyAndNoSchemaHasAConnector()
+    public async Task Publish_Should_NotKeepTheGatewayFormatsOfTheStageArchive_When_NoSchemaHasAConnector()
     {
         // arrange
         SetupSourceSchemaFile();
