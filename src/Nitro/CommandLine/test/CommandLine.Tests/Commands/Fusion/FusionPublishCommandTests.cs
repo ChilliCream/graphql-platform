@@ -2,6 +2,7 @@ using System.Text.Json;
 using ChilliCream.Nitro.Client;
 using ChilliCream.Nitro.Client.FusionConfiguration;
 using ChilliCream.Nitro.CommandLine.FusionCompatibility;
+using HotChocolate.Fusion;
 using HotChocolate.Fusion.Packaging;
 using Moq;
 
@@ -1343,6 +1344,87 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
             """);
         var schema = await GetFusionSchemaAsync(capturedStream);
         AssertComposedFusionSchema(schema);
+    }
+
+    [Fact]
+    public async Task Publish_Should_ComposeOntoTheStage_When_TheStageHoldsAConnectorConfiguration()
+    {
+        // arrange
+        SetupSourceSchemaFile();
+        SetupStageCompositionSettings();
+        SetupArchiveFile();
+        SetupRequestDeploymentSlotMutation();
+        SetupRequestDeploymentSlotSubscription();
+        SetupClaimDeploymentSlotMutation();
+        SetupFusionConfigurationDownloadByNitroRule(await CreateConnectorArchiveAsync());
+        SetupFusionConfigurationValidationMutation();
+        SetupFusionConfigurationValidationSubscription();
+        var capturedStream = SetupFusionConfigurationUploadMutation();
+        SetupFusionConfigurationUploadSubscription();
+
+        // act
+        var result = await ExecuteCommandAsync(
+            "fusion",
+            "publish",
+            "--api-id",
+            ApiId,
+            "--stage",
+            Stage,
+            "--tag",
+            Tag,
+            "--source-schema-file",
+            SourceSchemaFile);
+
+        // assert
+        Assert.Equal(0, result.ExitCode);
+        using var archive = FusionArchive.Open(capturedStream);
+        Assert.Equal(
+            [WellKnownVersions.ConnectorGatewayFormatVersion],
+            await archive.GetSupportedGatewayFormatsAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(
+            ["products", "weather"],
+            await archive.GetSourceSchemaNamesAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Publish_Should_WriteGatewayFormat2_0_When_TheStageIsEmptyAndNoSchemaHasAConnector()
+    {
+        // arrange
+        SetupSourceSchemaFile();
+        SetupStageCompositionSettings();
+        SetupArchiveFile();
+        SetupRequestDeploymentSlotMutation();
+        SetupRequestDeploymentSlotSubscription();
+        SetupClaimDeploymentSlotMutation();
+        SetupEmptyFusionConfigurationDownload();
+        SetupFusionConfigurationValidationMutation();
+        SetupFusionConfigurationValidationSubscription();
+        var capturedStream = SetupFusionConfigurationUploadMutation();
+        SetupFusionConfigurationUploadSubscription();
+
+        // act
+        var result = await ExecuteCommandAsync(
+            "fusion",
+            "publish",
+            "--api-id",
+            ApiId,
+            "--stage",
+            Stage,
+            "--tag",
+            Tag,
+            "--source-schema-file",
+            SourceSchemaFile);
+
+        // assert
+        Assert.Equal(0, result.ExitCode);
+        using var archive = FusionArchive.Open(capturedStream);
+        using var configuration = await archive.TryGetGatewayConfigurationAsync(
+            WellKnownVersions.LatestGatewayFormatVersion,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(
+            [WellKnownVersions.LatestGatewayFormatVersion],
+            await archive.GetSupportedGatewayFormatsAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(WellKnownVersions.LatestGatewayFormatVersion, configuration?.Version);
     }
 
     [Fact]

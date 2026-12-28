@@ -25,7 +25,7 @@ public sealed class FusionDownloadCommandTests(NitroCommandFixture fixture) : Fu
             Options:
               --api-id <api-id> (REQUIRED)  The ID of the API [env: NITRO_API_ID]
               --stage <stage> (REQUIRED)    The name of the stage [env: NITRO_STAGE]
-              --version <version>           The version of the archive to download [default: 2.0.0]
+              --version <version>           The version of the archive to download [default: 2.1.0]
               --output-file <output-file>   The file path to write the output to [env: NITRO_OUTPUT_FILE]
               --cloud-url <cloud-url>       The URL of the Nitro backend (only needed for self-hosted or dedicated deployments) [env: NITRO_CLOUD_URL]
               --api-key <api-key>           The API key or PAT used for authentication [env: NITRO_API_KEY]
@@ -148,6 +148,32 @@ public sealed class FusionDownloadCommandTests(NitroCommandFixture fixture) : Fu
     }
 
     [Fact]
+    public async Task Download_Should_WriteTheConfiguration_When_TheStageHoldsAConnectorConfiguration()
+    {
+        // arrange
+        SetupFusionConfigurationDownloadByNitroRule(await CreateConnectorArchiveAsync());
+        var outputStream = SetupCreateFile(ArchiveFile);
+
+        // act
+        var result = await ExecuteCommandAsync(
+            "fusion",
+            "download",
+            "--api-id",
+            ApiId,
+            "--stage",
+            Stage,
+            "--output-file",
+            ArchiveFile);
+
+        // assert
+        result.AssertSuccess(
+            """
+            Downloaded Fusion configuration to '/some/working/directory/fusion.far'.
+            """);
+        Assert.True(outputStream.ToArray().Length > 0);
+    }
+
+    [Fact]
     public async Task DownloadFgpFile_ReturnsSuccess()
     {
         // arrange
@@ -239,7 +265,7 @@ public sealed class FusionDownloadCommandTests(NitroCommandFixture fixture) : Fu
         // assert
         result.AssertError(
             """
-            The API with the given ID does not exist or there is no Fusion configuration that supports version '2.0.0'.
+            The API with the given ID does not exist or there is no Fusion configuration that supports version '2.1.0'.
             """);
     }
 }

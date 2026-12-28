@@ -50,7 +50,7 @@ public sealed class NitroSeedCacheTests : IDisposable
               "apiId": "api-1",
               "stage": "dev",
               "downloadedAt": "2026-07-29T12:00:00+00:00",
-              "fusionVersion": "2.0.0",
+              "fusionVersion": "2.1.0",
               "contentMarker": "<marker>"
             }
             """);
@@ -270,6 +270,36 @@ public sealed class NitroSeedCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task TryGetAsync_Should_DiscardTheEntry_When_ItWasDownloadedForGatewayFormat2_0()
+    {
+        // arrange
+        // an entry that was downloaded with a request for gateway format 2.0.0 is downloaded again
+        var cache = CreateCache();
+        var key = new NitroSeedKey(s_apiUrl, "api-1", "dev");
+        await PromoteAsync(cache, key, "products");
+        var metadataPath = cache.GetMetadataPath(key);
+        var metadata = await File.ReadAllTextAsync(metadataPath, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            metadataPath,
+            metadata.Replace(
+                "\"fusionVersion\": \"2.1.0\"",
+                "\"fusionVersion\": \"2.0.0\"",
+                StringComparison.Ordinal),
+            TestContext.Current.CancellationToken);
+        var logger = new FakeLogger<NitroSeedCacheTests>();
+
+        // act
+        var entry = await cache.TryGetAsync(key, logger, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Null(entry);
+        Assert.EndsWith(
+            "was discarded because it was downloaded for the gateway format version 2.0.0 "
+            + "instead of 2.1.0.",
+            Assert.Single(logger.Collector.GetSnapshot()).Message);
+    }
+
+    [Fact]
     public async Task TryGetAsync_Should_DiscardTheEntry_When_ItTargetsAnotherFusionVersion()
     {
         // arrange
@@ -297,7 +327,7 @@ public sealed class NitroSeedCacheTests : IDisposable
         Assert.Null(entry);
         Assert.EndsWith(
             "was discarded because it was downloaded for the gateway format version 1.0.0 "
-            + "instead of 2.0.0.",
+            + "instead of 2.1.0.",
             Assert.Single(logger.Collector.GetSnapshot()).Message);
     }
 

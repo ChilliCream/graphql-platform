@@ -1692,7 +1692,7 @@ internal class SchemaComposition(
         using var archive = FusionArchive.Open(archivePath);
         using var configuration = await archive
             .TryGetGatewayConfigurationAsync(
-                WellKnownVersions.LatestGatewayFormatVersion,
+                WellKnownVersions.ConnectorGatewayFormatVersion,
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -1769,7 +1769,7 @@ internal class SchemaComposition(
         using var archive = FusionArchive.Open(archivePath);
         using var configuration = await archive
             .TryGetGatewayConfigurationAsync(
-                WellKnownVersions.LatestGatewayFormatVersion,
+                WellKnownVersions.ConnectorGatewayFormatVersion,
                 cancellationToken)
             .ConfigureAwait(false);
 

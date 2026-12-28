@@ -202,6 +202,86 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ComposeOnGatewayStartAsync_Should_ReadTheComposedConfiguration_When_TheSeedHasAConnector()
+    {
+        // arrange
+        var seed = await NitroTestArchive.CreateAsync(
+            TestContext.Current.CancellationToken,
+            new NitroTestSourceSchema(
+                "weather",
+                """
+                type Query {
+                  temperature: String
+                    @http(route: "https://weather.example.com/now", selection: "temperature")
+                }
+                """,
+                CreateSettings("weather", "https://weather.example.com/graphql")));
+        _server.DownloadHandler = _ => FakeNitroResponse.Archive(seed);
+        var harness = CompositionHarness.Create(
+            CreateCoordinator(new RecordingSchemaValidator(blockUntilReleased: false)),
+            notifier: new NoopValidationNotifier(),
+            waitForRunningState: true);
+        var (model, gateway) = await CreateModelAsync(harness, GatewayApiId);
+        using var compositionGate = new SemaphoreSlim(1, 1);
+
+        // act
+        await harness.Composition.ComposeOnGatewayStartAsync(
+            gateway,
+            model,
+            compositionGate,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var archive = FusionArchive.Open(_gatewayArchivePath);
+        var messages = harness.Logger.Collector.GetSnapshot()
+            .Select(entry => entry.Message)
+            .ToArray();
+        Assert.Equal(
+            [WellKnownVersions.ConnectorGatewayFormatVersion],
+            await archive.GetSupportedGatewayFormatsAsync(TestContext.Current.CancellationToken));
+        Assert.EndsWith(
+            "Source schemas from Nitro: weather (https://weather.example.com/graphql).",
+            Assert.Single(
+                messages,
+                message => message.Contains("Source schemas from Nitro", StringComparison.Ordinal)));
+        Assert.DoesNotContain(
+            messages,
+            message => message.Contains("could not be captured", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ComposeOnGatewayStartAsync_Should_WriteGatewayFormat2_0_When_NitroHasNoArchiveYet()
+    {
+        // arrange
+        _server.DownloadHandler = _ => FakeNitroResponse.Status(StatusCodes.Status404NotFound);
+        _server.GraphQLHandler = request => request.Body.Contains(
+            NitroOperationDocuments.ResolveApiNameOperationName,
+            StringComparison.Ordinal)
+                ? FakeNitroResponse.Json("""{"data":{"node":{"name":"Gateway"}}}""")
+                : CreateCompositionSettingsResponse();
+        var harness = CompositionHarness.Create(CreateCoordinator(), waitForRunningState: true);
+        var (model, gateway) = await CreateModelAsync(harness, GatewayApiId, disableSchemaValidation: true);
+        using var compositionGate = new SemaphoreSlim(1, 1);
+
+        // act
+        await harness.Composition.ComposeOnGatewayStartAsync(
+            gateway,
+            model,
+            compositionGate,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var archive = FusionArchive.Open(_gatewayArchivePath);
+        using var configuration = await archive.TryGetGatewayConfigurationAsync(
+            WellKnownVersions.LatestGatewayFormatVersion,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(
+            [WellKnownVersions.LatestGatewayFormatVersion],
+            await archive.GetSupportedGatewayFormatsAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(WellKnownVersions.LatestGatewayFormatVersion, configuration?.Version);
+    }
+
+    [Fact]
     public async Task ComposeOnGatewayStartAsync_Should_UseInitialSettings_When_NitroHasNoArchiveYet()
     {
         // arrange
@@ -431,7 +511,7 @@ public sealed class NitroSchemaCompositionTests : IAsyncLifetime
             """
             Source schemas: orders, products, reviews
             Warnings:
-            Attempt 1 of 1 to download the Fusion configuration for the API QXBpCmdhdGV3YXk and the stage production from https://nitro.test/api/v1/apis/QXBpCmdhdGV3YXk/fusion/configurations/latest/download?stage=production&format=far&fusionVersion=2.0.0 failed. Nitro returned the status code 503.
+            Attempt 1 of 1 to download the Fusion configuration for the API QXBpCmdhdGV3YXk and the stage production from https://nitro.test/api/v1/apis/QXBpCmdhdGV3YXk/fusion/configurations/latest/download?stage=production&format=far&fusionVersion=2.1.0 failed. Nitro returned the status code 503.
             A fresh Fusion configuration could NOT be fetched from Nitro. The Fusion configuration for the API 'QXBpCmdhdGV3YXk' and the stage 'production' could not be downloaded from 'https://nitro.test/' after 1 attempts (Nitro returned the status code 503.). Falling back to the Fusion configuration that was downloaded at 2026-07-29 12:00:00Z, which may be out of date.
             The source schema 'orders' does not specify a 'devUrl' for its HTTP transport. The composed configuration uses its 'url', which might not be reachable from the local development environment.
             gateway composed against a Fusion configuration that could NOT be refreshed. The configuration of the Nitro API QXBpCmdhdGV3YXk for the stage production was downloaded at 2026-07-29 12:00:00Z and may be out of date, run 'nitro login' when the sign-in expired. Source schemas from Nitro: orders (https://orders.example.com/graphql), reviews (https://reviews.dev.example.com/graphql).
