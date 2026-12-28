@@ -74,6 +74,9 @@ internal static class ResultDataMapper
                 return Applies(pathList.Path, schema, contextRoots)
                     && Applies(pathList.ListValueSelection.ElementSelection, schema, contextRoots);
 
+            case ListValueSelectionNode list:
+                return Applies(list.ElementSelection, schema, contextRoots);
+
             default:
                 return true;
         }
@@ -141,6 +144,9 @@ internal static class ResultDataMapper
 
             case PathListValueSelectionNode pathList:
                 return VisitPathList(pathList, result, type, schema, contextRoots, internalAlias, writer);
+
+            case ListValueSelectionNode list:
+                return VisitList(list, result, GetElementType(type), schema, contextRoots, writer);
 
             default:
                 throw new NotSupportedException("Unknown value selection node type.");

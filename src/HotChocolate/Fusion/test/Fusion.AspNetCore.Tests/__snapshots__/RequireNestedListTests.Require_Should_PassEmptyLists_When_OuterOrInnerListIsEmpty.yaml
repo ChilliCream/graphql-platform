@@ -1,0 +1,241 @@
+title: Require_Should_PassEmptyLists_When_OuterOrInnerListIsEmpty
+request:
+  document: |
+    {
+      items {
+        id
+        tagLabel
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "items": [
+          {
+            "id": "i1",
+            "tagLabel": "[]"
+          },
+          {
+            "id": "i2",
+            "tagLabel": "[[]]"
+          },
+          {
+            "id": "i3",
+            "tagLabel": "[[e1],[]]"
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        featured: Item!
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        tagGroups: [[Tag!]!]!
+        nullableGroups: [[Tag!]]!
+        emptyGroups: [[Tag!]!]!
+        optionalGroups: [[Tag!]!]
+        id: String!
+      }
+
+      type Tag {
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_c8cc36a9_1 {
+              items {
+                id
+                emptyGroups {
+                  name
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "items": [
+                    {
+                      "id": "i1",
+                      "emptyGroups": []
+                    },
+                    {
+                      "id": "i2",
+                      "emptyGroups": [
+                        []
+                      ]
+                    },
+                    {
+                      "id": "i3",
+                      "emptyGroups": [
+                        [
+                          {
+                            "name": "e1"
+                          }
+                        ],
+                        []
+                      ]
+                    }
+                  ]
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        tagLabel(names: [[String]] @require(field: "emptyGroups[[name]]")): String!
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_c8cc36a9_2($__fusion_1_id: String!, $__fusion_2_names: [[String]]) {
+              itemById(id: $__fusion_1_id) {
+                tagLabel(names: $__fusion_2_names)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "i1",
+                "__fusion_2_names": []
+              },
+              {
+                "__fusion_1_id": "i2",
+                "__fusion_2_names": [
+                  []
+                ]
+              },
+              {
+                "__fusion_1_id": "i3",
+                "__fusion_2_names": [
+                  [
+                    "e1"
+                  ],
+                  []
+                ]
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "tagLabel": "[]"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "tagLabel": "[[]]"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "tagLabel": "[[e1],[]]"
+                  }
+                }
+              }
+operationPlan:
+  id: b50840ab51bee98c5e0ef035bc596e7707c8854feef0fbadf30a8e83c2c9e46c
+  operation:
+    - document: |
+        {
+          items {
+            id
+            id @fusion__requirement
+            tagLabel
+            emptyGroups @fusion__requirement {
+              name @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: c8cc36a965a7cdd8931bdc2c9d88a963
+      hash: c8cc36a965a7cdd8931bdc2c9d88a963
+      shortHash: c8cc36a9
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_c8cc36a9_1
+        kind: Query
+        document: |
+          query Op_c8cc36a9_1 {
+            items {
+              id
+              emptyGroups {
+                name
+              }
+            }
+          }
+        hash: ed628400c0a7608073f38299268bd6562a9b6d276c322e99a8507c7ea30ed368
+        shortHash: ed628400
+        xxHash: 1650136533883646047
+      resultSelectionSet: >-
+        { items }
+    - id: 2
+      type: Operation
+      schema: r
+      operation:
+        name: Op_c8cc36a9_2
+        kind: Query
+        document: |
+          query Op_c8cc36a9_2($__fusion_1_id: String!, $__fusion_2_names: [[String]]) {
+            itemById(id: $__fusion_1_id) {
+              tagLabel(names: $__fusion_2_names)
+            }
+          }
+        hash: de99578d2f1f483f1999b6b1d94998c65a51cb823a35fdb93a4affd02a70779c
+        shortHash: de99578d
+        xxHash: 18269364041089627103
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { tagLabel }
+      source: $.itemById
+      target: $.items
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.items
+          selectionMap: >-
+            id
+        - name: __fusion_2_names
+          type: "[[String]]"
+          path: $.items
+          selectionMap: >-
+            emptyGroups[[name]]
+      dependencies:
+        - id: 1
