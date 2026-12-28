@@ -98,8 +98,8 @@ internal static class CompositionOperationTable
         PlanOperationKind.Validate,
         FlowFunction | ComposedArgument);
 
-    private static readonly CompositionOperation s_match = new(
-        "Match",
+    private static readonly CompositionOperation s_choice = new(
+        "Choice",
         PlanOperationKind.Choice,
         FlowFunction | ComposedArgument);
 
@@ -124,7 +124,7 @@ internal static class CompositionOperationTable
         s_parallelForEach,
         s_whenAll,
         s_validate,
-        s_match
+        s_choice
     ];
 
     public static CompositionOperation? Find(string? name)
@@ -149,7 +149,7 @@ internal static class CompositionOperationTable
             "ParallelForEach" => s_parallelForEach,
             "WhenAll" => s_whenAll,
             "Validate" => s_validate,
-            "Match" => s_match,
+            "Choice" => s_choice,
             _ => null
         };
 

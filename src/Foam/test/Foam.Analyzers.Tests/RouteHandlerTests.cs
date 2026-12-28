@@ -66,7 +66,7 @@ public sealed partial class RouteHandlerTests
     [InlineData("Find(id).Then(x => Find(x))", "IStep<int>")]
     [InlineData("FindMaybe(id).IfNull(() => Error(new Missing()))", "IStep<string>")]
     [InlineData("Find(id).OrElse(_ => Find(0))", "IStep<int>")]
-    [InlineData("Match<int>(Find(id))", "IStep<int>")]
+    [InlineData("Choice<int>(Find(id))", "IStep<int>")]
     public Task Analyze_Should_ReportFOAM605_When_TheHandlerReturnsAChain(string expression, string type)
         => AssertOpenStepAsync(expression, type);
 

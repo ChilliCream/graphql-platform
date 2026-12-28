@@ -113,12 +113,12 @@ public sealed class GuardedValueTests
             ("Ok(new[] { Template with { Project = P } }).Map(_ => P)", "Template with { Project = P }"),
             ("Accept((object)Touch(P), P)", "Touch(P)"),
             ("AcceptGeneric(Touch(P), P)", "Touch(P)"),
-            ("Accept((object)Match<Project>(P.Id > 0 ? Touch(P) : Input), P)", "Touch(P)"),
+            ("Accept((object)Choice<Project>(P.Id > 0 ? Touch(P) : Input), P)", "Touch(P)"),
             ("Ok(new[] { Pass(Touch(P)) }).Map(_ => P)", "Touch(P)"),
             ("Ok(new[] { Audited(P) }).Map(_ => P)", "Audited(P)"),
             ("Ok(new[] { Named<Writable>(P) }).Map(_ => P)", "Named<Writable>(P)"),
             ("Ok<object>(Touch(P)).Map(_ => P)", "Touch(P)"),
-            ("Ok(Match<Project>(Touch(P))).Map(_ => P)", "Touch(P)"),
+            ("Ok(Choice<Project>(Touch(P))).Map(_ => P)", "Touch(P)"),
             ("from p in Ok(P) let work = new IStep<Project>[] { Touch(p) } from r in work[0] select r", "Touch(p)"),
             ("Ok(P).Map(p => new IStep<Project>[] { Touch(p) }).Then(work => work[0])", "Touch(p)"),
             ("ForEach(new IStep<Project>[] { Touch(P) }, s => s).Map(items => items[0])", "Touch(P)"),
@@ -154,7 +154,7 @@ public sealed class GuardedValueTests
                 "Check(P).Then(_ => new Pass<Project>(Touch(P)))",
                 "Check(P).Then(_ => P.Id > 0 ? Touch(P) : Input)",
                 "Check(P).Then(_ => P.Id switch { 1 => Touch(P), _ => Input })",
-                "Check(P).Then(_ => Match<Project>(P.Id > 0 ? Touch(P) : Input))",
+                "Check(P).Then(_ => Choice<Project>(P.Id > 0 ? Touch(P) : Input))",
                 "Check(P).Then(_ => WhenAll(Touch(P), Load(P)).Map((p, _) => p))",
                 "Check(P).Then(_ => Validate(Touch(P), Load(P)).Map((p, _) => p))",
                 "Check(P).Then(_ => Fail().OrElse(_ => Touch(P)))",
@@ -259,7 +259,7 @@ public sealed class GuardedValueTests
     [Theory]
     [InlineData("Touch(P).Assume<Writable>()", "FOAM206")]
     [InlineData("Executor.ExecuteAsync(Touch(P))", "FOAM207")]
-    [InlineData("Executor.ExecuteAsync(Match<Project>(Touch(P)))", "FOAM207")]
+    [InlineData("Executor.ExecuteAsync(Choice<Project>(Touch(P)))", "FOAM207")]
     [InlineData("Touch(P).RunAsync(default)", "FOAM207")]
     public async Task Analyze_Should_KeepTheExistingErrorForOnlyTheCreationItCovers(string first, string error)
     {
@@ -281,7 +281,7 @@ public sealed class GuardedValueTests
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task Analyze_Should_ReportCreations_When_MatchOrACastIsInsideAValue(bool referenced, bool mixed)
+    public async Task Analyze_Should_ReportCreations_When_ChoiceOrACastIsInsideAValue(bool referenced, bool mixed)
     {
         // arrange
         string[] shapes =
@@ -299,7 +299,7 @@ public sealed class GuardedValueTests
             "from p in SOURCE let a = new Box(CREATE) from r in a.Child select r",
             "SOURCE.Map(p => new[] { CREATE }).Then(a => a[0])"
         ];
-        string[] creations = ["Touch(p)", "((IStep<Project>)Touch(p))", "Match<Project>(Touch(p))"];
+        string[] creations = ["Touch(p)", "((IStep<Project>)Touch(p))", "Choice<Project>(Touch(p))"];
         var source = mixed ? "App.Steps.OwnLoad(P)" : "Load(P)";
         var bodies =
             from shape in shapes

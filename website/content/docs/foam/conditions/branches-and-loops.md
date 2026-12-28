@@ -17,7 +17,7 @@ In this example, the operation renames the project only if its name is different
 ```csharp
 from project in GetProjectById(Id)
 where CanWrite(project)
-from result in Match<Project>(project.Name == Name
+from result in Choice<Project>(project.Name == Name
     ? Ok(project)
     : Rename(project, Name))
 select result
@@ -29,7 +29,7 @@ select result
 ```csharp
 GetProjectById(Id)
     .Do(project => CanWrite(project))
-    .Then(project => Match<Project>(project.Name == Name
+    .Then(project => Choice<Project>(project.Name == Name
         ? Ok(project)
         : Rename(project, Name)))
 ```
@@ -37,7 +37,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-See [Choose between two steps](../composition/when-and-switch.md#choose-between-two-steps) for why the example uses `Match<Project>`.
+See [Choose between two steps](../composition/when-and-switch.md#choose-between-two-steps) for why the example uses `Choice<Project>`.
 
 A check before the choice covers every later use of the same project, both inside the branches and after the choice. It does not cover a different project that a branch loads or returns.
 
@@ -48,7 +48,7 @@ Since only `Rename` requires the condition in this operation, you can move the c
 
 ```csharp
 from project in GetProjectById(Id)
-from result in Match<Project>(project.Name == Name
+from result in Choice<Project>(project.Name == Name
     ? Ok(project)
     : CanWrite(project).Then(_ => Rename(project, Name)))
 select result
@@ -59,7 +59,7 @@ select result
 
 ```csharp
 GetProjectById(Id)
-    .Then(project => Match<Project>(project.Name == Name
+    .Then(project => Choice<Project>(project.Name == Name
         ? Ok(project)
         : CanWrite(project).Then(_ => Rename(project, Name))))
 ```
@@ -81,7 +81,7 @@ If a step after the choice requires a condition, every branch that leads to that
 ```csharp
 from project in GetProjectById(Id)
 from allowed in HasWriteAccess(project)
-from result in Match<Project>(allowed
+from result in Choice<Project>(allowed
     ? Rename(project, Name)
     : Ok(project))
 select result
@@ -93,7 +93,7 @@ select result
 ```csharp
 GetProjectById(Id)
     .Then(project => HasWriteAccess(project)
-        .Then(allowed => Match<Project>(allowed
+        .Then(allowed => Choice<Project>(allowed
             ? Rename(project, Name)
             : Ok(project))))
 ```
@@ -139,7 +139,7 @@ GetProjectById(Id)
 ```csharp
 from project in GetProjectById(Id)
 from allowed in HasWriteAccess(project)
-from result in Match<Project>(allowed && project.Name != Name
+from result in Choice<Project>(allowed && project.Name != Name
     ? Rename(project, Name)
     : Ok(project))
 select result
@@ -151,7 +151,7 @@ select result
 ```csharp
 GetProjectById(Id)
     .Then(project => HasWriteAccess(project)
-        .Then(allowed => Match<Project>(allowed && project.Name != Name
+        .Then(allowed => Choice<Project>(allowed && project.Name != Name
             ? Rename(project, Name)
             : Ok(project))))
 ```
@@ -169,7 +169,7 @@ With `||`, one test is enough to reach the first branch. Here `IsExternal` is a 
 ```csharp
 from project in GetProjectById(Id)
 from allowed in HasWriteAccess(project)
-from result in Match<Project>(allowed || IsExternal
+from result in Choice<Project>(allowed || IsExternal
     ? Rename(project, Name) // FOAM401
     : Ok(project))
 select result
@@ -181,7 +181,7 @@ select result
 ```csharp
 GetProjectById(Id)
     .Then(project => HasWriteAccess(project)
-        .Then(allowed => Match<Project>(allowed || IsExternal
+        .Then(allowed => Choice<Project>(allowed || IsExternal
             ? Rename(project, Name) // FOAM401
             : Ok(project))))
 ```
@@ -198,10 +198,10 @@ In the version with `&&`, `HasWriteAccess` runs for every project. If you want t
 
 ```csharp
 from project in GetProjectById(Id)
-from result in Match<Project>(project.Name == Name
+from result in Choice<Project>(project.Name == Name
     ? Ok(project)
     : HasWriteAccess(project)
-        .Then(allowed => Match<Project>(allowed
+        .Then(allowed => Choice<Project>(allowed
             ? Rename(project, Name)
             : Ok(project))))
 select result
@@ -212,10 +212,10 @@ select result
 
 ```csharp
 GetProjectById(Id)
-    .Then(project => Match<Project>(project.Name == Name
+    .Then(project => Choice<Project>(project.Name == Name
         ? Ok(project)
         : HasWriteAccess(project)
-            .Then(allowed => Match<Project>(allowed
+            .Then(allowed => Choice<Project>(allowed
                 ? Rename(project, Name)
                 : Ok(project)))))
 ```
@@ -238,7 +238,7 @@ public static class ProjectRules
 
 ```csharp
 from project in GetProjectById(Id)
-from result in Match<Project>(project.Name != Name && project.IsWritable()
+from result in Choice<Project>(project.Name != Name && project.IsWritable()
     ? Rename(project, Name)
     : Ok(project))
 select result
@@ -249,7 +249,7 @@ select result
 
 ```csharp
 GetProjectById(Id)
-    .Then(project => Match<Project>(project.Name != Name && project.IsWritable()
+    .Then(project => Choice<Project>(project.Name != Name && project.IsWritable()
         ? Rename(project, Name)
         : Ok(project)))
 ```

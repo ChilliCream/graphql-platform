@@ -479,7 +479,7 @@ internal sealed class GuardedValueCheck(
                 when binary.IsKind(SyntaxKind.AsExpression) && binary.Left == expression
                     || binary.IsKind(SyntaxKind.CoalesceExpression) => binary,
             ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call }
-                when GetMethod(call) is { Name: "Match" } match && match.ContainingType.IsDefinition(symbols.Flow) =>
+                when GetMethod(call) is { Name: "Choice" } method && method.ContainingType.IsDefinition(symbols.Flow) =>
                 call,
             ConditionalExpressionSyntax conditional when conditional.Condition != expression => conditional,
             SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax match } arm when arm.Expression == expression =>

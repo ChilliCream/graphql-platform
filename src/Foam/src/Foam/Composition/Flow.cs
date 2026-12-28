@@ -55,7 +55,7 @@ public static partial class Flow
     /// Gives the branches of a conditional or switch expression the common type that C# needs.
     /// Returns the selected step itself.
     /// </summary>
-    public static IStep<T> Match<T>(IStep<T> choice)
+    public static IStep<T> Choice<T>(IStep<T> choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
 

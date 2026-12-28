@@ -25,9 +25,9 @@ public sealed class CompositionStyleDetectorTests
     }
 
     [Theory]
-    [InlineData("Match<int>")]
-    [InlineData("Flow.Match<int>")]
-    public void At_Should_KeepQueryStyle_When_TheQueryIsAMatchArm(string call)
+    [InlineData("Choice<int>")]
+    [InlineData("Flow.Choice<int>")]
+    public void At_Should_KeepQueryStyle_When_TheQueryIsAChoiceArm(string call)
     {
         var token = TestContext.Current.CancellationToken;
         var tree = CSharpSyntaxTree.ParseText(

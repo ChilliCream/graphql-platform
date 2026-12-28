@@ -1392,15 +1392,15 @@ public sealed class HiddenOperationNameTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Generate_Should_KeepANonGenericMatchStepDistinctFromFlowMatch(bool imported)
+    public void Generate_Should_KeepANonGenericChoiceStepDistinctFromFlowChoice(bool imported)
     {
         // arrange
         const string body =
-            "from text in Match<string>(E == P ? ParseEmail(E) : ParsePassword(P)) "
-            + "from length in Match(text) select length.Length";
+            "from text in Choice<string>(E == P ? ParseEmail(E) : ParsePassword(P)) "
+            + "from length in Choice(text) select length.Length";
         var test = imported
-            ? Compile("Match", Place(body), EmitLibrary("Match", UserStep))
-            : Compile("Match", UserStep + "\n" + Place(body));
+            ? Compile("Choice", Place(body), EmitLibrary("Choice", UserStep))
+            : Compile("Choice", UserStep + "\n" + Place(body));
 
         // act
         var run = test.Run();
@@ -1410,11 +1410,11 @@ public sealed class HiddenOperationNameTests
     }
 
     [Theory]
-    [InlineData("Match<string>", "Match", ", bool Match", "")]
-    [InlineData("Match<string>", "Match(E)", "", Inherited)]
-    [InlineData("Flow.Match<string>", "Match(E)", "", Inherited)]
-    [InlineData("Match<string>", "System.Text.RegularExpressions.Regex.Match(E, P).Success", "", "")]
-    public void Generate_Should_KeepOtherNamesInTheCondition_When_MatchSuppliesTheTargetType(
+    [InlineData("Choice<string>", "Choice", ", bool Choice", "")]
+    [InlineData("Choice<string>", "Choice(E)", "", Inherited)]
+    [InlineData("Flow.Choice<string>", "Choice(E)", "", Inherited)]
+    [InlineData("Choice<string>", "Rules.Choice(E)", "", Inherited)]
+    public void Generate_Should_KeepOtherNamesInTheCondition_When_ChoiceSuppliesTheTargetType(
         string target,
         string condition,
         string input,
@@ -1422,14 +1422,12 @@ public sealed class HiddenOperationNameTests
     {
         // arrange
         var test = Compile(
-            "Match",
+            "Choice",
             Place(
                 $"{target}({condition} ? ParseEmail(E) : ParsePassword(P)).Map(value => value.Length)",
                 input: input,
                 baseList: inherited.Length > 0 ? " : Rules" : ""),
             inherited: inherited);
-        test.AddReference(
-            MetadataReference.CreateFromFile(typeof(System.Text.RegularExpressions.Regex).Assembly.Location));
 
         // act
         var run = test.Run();
@@ -1441,7 +1439,7 @@ public sealed class HiddenOperationNameTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Generate_Should_LeaveSameSignatureAmbiguous_When_BothMatchFactoriesAreImported(bool imported)
+    public void Generate_Should_LeaveSameSignatureAmbiguous_When_BothChoiceFactoriesAreImported(bool imported)
     {
         // arrange
         const string step = """
@@ -1450,10 +1448,10 @@ public sealed class HiddenOperationNameTests
                 private IStep<T> Execute() => Next;
             }
             """;
-        var place = Place("Match<string>(E == P ? ParseEmail(E) : ParsePassword(P)).Map(value => value.Length)");
+        var place = Place("Choice<string>(E == P ? ParseEmail(E) : ParsePassword(P)).Map(value => value.Length)");
         var test = imported
-            ? Compile("Match", place, EmitLibrary("Match", step))
-            : Compile("Match", step + "\n" + place);
+            ? Compile("Choice", place, EmitLibrary("Choice", step))
+            : Compile("Choice", step + "\n" + place);
 
         // act
         var run = test.Run(allowAuthoredErrors: true);

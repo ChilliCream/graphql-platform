@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Tests;
 
-public sealed partial class MatchTests
+public sealed partial class ChoiceTests
 {
     private const string OutcomeChoice = "Flag ? Ok(new Project(Id, Name))SUPPRESS : Error(new Rejected(Id))SUPPRESS";
     private const string OutcomeSwitch =
@@ -15,8 +15,8 @@ public sealed partial class MatchTests
             [
                 OutcomeChoice,
                 OutcomeSwitch,
-                "Match<Project>(" + OutcomeChoice + ")",
-                "Match<Project>(" + OutcomeSwitch + ")",
+                "Choice<Project>(" + OutcomeChoice + ")",
+                "Choice<Project>(" + OutcomeSwitch + ")",
                 "Load(Id).Then(p => Ok(p)SUPPRESS)",
                 "Load(Id).Then<Project, Project>(p => " + OutcomeChoice + ")",
                 "Load(Id).Do(CanWrite).Then(p => Rename(p, Name).OrElse(e => Error(e)SUPPRESS))",

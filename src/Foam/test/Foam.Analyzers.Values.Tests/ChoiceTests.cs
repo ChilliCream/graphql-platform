@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Tests;
 
-public sealed partial class MatchTests
+public sealed partial class ChoiceTests
 {
     private const string Library = """
         using Foam;
@@ -90,23 +90,23 @@ public sealed partial class MatchTests
     private const string CheckedQuery = "from project in Load(Id) where CanWrite(project) ";
     private const string UncheckedQuery = "from project in Load(Id) ";
     private const string AnswerQuery = UncheckedQuery + "from allowed in Ask(project) ";
-    private const string Choice = "MATCH<Project>(Flag ? Rename(project, Name) : Ok(project))";
+    private const string Choice = "CHOICE<Project>(Flag ? Rename(project, Name) : Ok(project))";
     private const string SelectChoice = "from result in " + Choice + " select result";
-    private const string RootChoice = "MATCH<Project>(Flag ? Load(Id) : Reject(Id))";
+    private const string RootChoice = "CHOICE<Project>(Flag ? Load(Id) : Reject(Id))";
 
     [Fact]
-    public void Match_Should_ReturnTheSameStep_When_TheChoiceIsNotNull()
+    public void Choice_Should_ReturnTheSameStep_When_TheChoiceIsNotNull()
     {
         // arrange
         IStep<int> choice = Flow.Ok(1);
 
         // act and assert
-        Assert.Same(choice, Flow.Match(choice));
+        Assert.Same(choice, Flow.Choice(choice));
     }
 
     [Fact]
-    public void Match_Should_RejectNull_When_TheChoiceIsMissing()
-        => Assert.Throws<ArgumentNullException>("choice", () => Flow.Match<int>(null!));
+    public void Choice_Should_RejectNull_When_TheChoiceIsMissing()
+        => Assert.Throws<ArgumentNullException>("choice", () => Flow.Choice<int>(null!));
 
     public static TheoryData<string, string, string, string> EquivalentPlans
         => new()
@@ -115,7 +115,7 @@ public sealed partial class MatchTests
             {
                 "switch in query",
                 CheckedQuery
-                    + "from result in MATCH<Project>(Id switch { 1 => Rename(project, Name), _ => Ok(project) }) "
+                    + "from result in CHOICE<Project>(Id switch { 1 => Rename(project, Name), _ => Ok(project) }) "
                     + "select result",
                 "",
                 "Launch"
@@ -128,17 +128,17 @@ public sealed partial class MatchTests
             },
             {
                 "switch in Then",
-                "Load(Id).Do(project => CanWrite(project)).Then(p => MATCH<Project>(Id switch { 1 => Rename(p, Name), _ => Ok(p) }))",
+                "Load(Id).Do(project => CanWrite(project)).Then(p => CHOICE<Project>(Id switch { 1 => Rename(p, Name), _ => Ok(p) }))",
                 "",
                 "Launch"
             },
             { "conditional body", RootChoice, "", "Draft" },
-            { "switch body", "MATCH<Project>(Flag switch { true => Load(Id), _ => Reject(Id) })", "", "Draft" },
+            { "switch body", "CHOICE<Project>(Flag switch { true => Load(Id), _ => Reject(Id) })", "", "Draft" },
             {
                 "nested arm",
                 CheckedQuery
-                    + "from result in MATCH<Project>(Flag ? "
-                    + "MATCH<Project>(Id switch { 1 => Rename(project, Name), _ => Ok(project) }) : Reject(Id)) "
+                    + "from result in CHOICE<Project>(Flag ? "
+                    + "CHOICE<Project>(Id switch { 1 => Rename(project, Name), _ => Ok(project) }) : Reject(Id)) "
                     + "select result",
                 "",
                 "Launch"
@@ -146,7 +146,7 @@ public sealed partial class MatchTests
             {
                 "conditional pattern variable",
                 CheckedQuery
-                    + "from result in MATCH<Project>(project is { Name: var text } p && Flag "
+                    + "from result in CHOICE<Project>(project is { Name: var text } p && Flag "
                     + "? Rename(p, text + Name) : Ok(project)) select result",
                 "",
                 "DraftLaunch"
@@ -154,21 +154,21 @@ public sealed partial class MatchTests
             {
                 "switch pattern and when",
                 CheckedQuery
-                    + "from result in MATCH<Project>(project switch "
+                    + "from result in CHOICE<Project>(project switch "
                     + "{ { Name: var text } p when Flag => Rename(p, text + Name), _ => Reject(Id) }) select result",
                 "",
                 "DraftLaunch"
             },
             {
                 "nullable value",
-                "from found in Find(Id) from result in MATCH<Project>(found switch { null => Reject(Id), var p => Ok(p) }) "
+                "from found in Find(Id) from result in CHOICE<Project>(found switch { null => Reject(Id), var p => Ok(p) }) "
                     + "select result",
                 "",
                 "Draft"
             },
             {
                 "ForEach body",
-                "ForEach(new[] { Id }, id => MATCH<Project>(Flag ? Load(id) : Reject(id))).Map(all => all[0])",
+                "ForEach(new[] { Id }, id => CHOICE<Project>(Flag ? Load(id) : Reject(id))).Map(all => all[0])",
                 "",
                 "Draft"
             },
@@ -180,14 +180,14 @@ public sealed partial class MatchTests
                 """
                     [Step] public sealed partial record Pick<T>(IStep<T> Next, bool Flag)
                     {
-                        private IStep<T> Execute() => MATCH<T>(Flag ? Next : Next);
+                        private IStep<T> Execute() => CHOICE<T>(Flag ? Next : Next);
                     }
                     """,
                 "Draft"
             },
             {
                 "non-branch",
-                CheckedQuery + "from result in MATCH<Project>(Rename(project, Name)) select result",
+                CheckedQuery + "from result in CHOICE<Project>(Rename(project, Name)) select result",
                 "",
                 "Launch"
             },
@@ -210,20 +210,20 @@ public sealed partial class MatchTests
 
             // act
             var cast = Compile(Expand(source, cast: true), library).Run();
-            var match = Compile(Expand(source, cast: false), library).Run(allowAuthoredErrors: true);
+            var choice = Compile(Expand(source, cast: false), library).Run(allowAuthoredErrors: true);
 
             // assert
             cast.AssertValid();
-            match.AssertValid();
-            Assert.Equal(Generated(cast, site), Generated(match, site));
-            Assert.Equal(expected, (await ExecuteAsync(match, library)).Outcome);
+            choice.AssertValid();
+            Assert.Equal(Generated(cast, site), Generated(choice, site));
+            Assert.Equal(expected, (await ExecuteAsync(choice, library)).Outcome);
         }
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Generate_Should_PreserveWrapperCalls_When_MatchSuppliesTheChild(bool imported)
+    public async Task Generate_Should_PreserveWrapperCalls_When_ChoiceSuppliesTheChild(bool imported)
     {
         // arrange
         const string probe = """
@@ -258,60 +258,60 @@ public sealed partial class MatchTests
 
         // act
         var cast = Compile(Expand(source, cast: true), library, withTesting: true).Run();
-        var match = Compile(Expand(source, cast: false), library, withTesting: true).Run();
+        var choice = Compile(Expand(source, cast: false), library, withTesting: true).Run();
 
         // assert
         await AssertValidAsync(cast);
-        await AssertValidAsync(match);
-        AssertWrapperSourceParity(cast, match);
+        await AssertValidAsync(choice);
+        AssertWrapperSourceParity(cast, choice);
         Assert.Equal(["Projects.Missing", "Projects.Rejected"], ContractErrors(cast));
-        Assert.Equal(ContractErrors(cast), ContractErrors(match));
-        await AssertWrapperExecutionParity(cast, match, library);
+        Assert.Equal(ContractErrors(cast), ContractErrors(choice));
+        await AssertWrapperExecutionParity(cast, choice, library);
     }
 
-    private static void AssertWrapperSourceParity(RunResult cast, RunResult match)
+    private static void AssertWrapperSourceParity(RunResult cast, RunResult choice)
     {
         const string site = "wrapper child";
         const string planFile = "Foam.PlanNodes.App.Run.0";
-        var call = WrapperChildMatchCall();
-        var text = match.GetSource(planFile);
+        var call = WrapperChildChoiceCall();
+        var text = choice.GetSource(planFile);
         var normalized = call.Replace(text, "((IStep<Project>)($1))");
 
         // The two branches each keep their authored spelling in the wrapper's factory call.
         Assert.Equal(2, call.Matches(text).Count);
         Assert.Equal(
             Generated(cast, site),
-            Generated(match, site)
+            Generated(choice, site)
                 .Select(file => file.Name == $"{site}: {planFile}.g.cs" ? (file.Name, normalized) : file));
     }
 
-    [GeneratedRegex(@"(?<=Keep<Project>\()Match<Project>   \((__child2?_+)\) (?=\);)")]
-    private static partial Regex WrapperChildMatchCall();
+    [GeneratedRegex(@"(?<=Keep<Project>\()Choice<Project>  \((__child2?_+)\) (?=\);)")]
+    private static partial Regex WrapperChildChoiceCall();
 
-    private static async Task AssertWrapperExecutionParity(RunResult cast, RunResult match, RunResult? library)
+    private static async Task AssertWrapperExecutionParity(RunResult cast, RunResult choice, RunResult? library)
     {
         var castRuns = await InvokeAsync<(bool Compiled, string Result, string[] Calls)[]>(
             cast,
             library,
             "App.WrapperProbe",
             []);
-        var matchRuns = await InvokeAsync<(bool Compiled, string Result, string[] Calls)[]>(
-            match,
+        var choiceRuns = await InvokeAsync<(bool Compiled, string Result, string[] Calls)[]>(
+            choice,
             library,
             "App.WrapperProbe",
             []);
 
-        Assert.Equal([true, true, true, false, false, false], matchRuns.Select(static run => run.Compiled));
+        Assert.Equal([true, true, true, false, false, false], choiceRuns.Select(static run => run.Compiled));
         Assert.Equal(
             castRuns.Select(static run => (run.Compiled, run.Result)),
-            matchRuns.Select(static run => (run.Compiled, run.Result)));
+            choiceRuns.Select(static run => (run.Compiled, run.Result)));
         Assert.Equal(
-            matchRuns.Take(3).Select(static run => run.Result),
-            matchRuns.Skip(3).Select(static run => run.Result));
+            choiceRuns.Take(3).Select(static run => run.Result),
+            choiceRuns.Skip(3).Select(static run => run.Result));
         Assert.Equal(
             ["Load(1)", "Load(3)", "Reject(2)"],
-            matchRuns.Take(3).Select(static run => Assert.Single(run.Calls, static call => call != "Keep<Project>")));
-        Assert.All(castRuns.Zip(matchRuns), static pair => Assert.Equal(pair.First.Calls, pair.Second.Calls));
+            choiceRuns.Take(3).Select(static run => Assert.Single(run.Calls, static call => call != "Keep<Project>")));
+        Assert.All(castRuns.Zip(choiceRuns), static pair => Assert.Equal(pair.First.Calls, pair.Second.Calls));
     }
 
     private static IEnumerable<(string Name, string Text)> Generated(RunResult run, string site)
@@ -325,36 +325,39 @@ public sealed partial class MatchTests
                 (UncheckedQuery + SelectChoice, "FOAM401"),
                 (
                     UncheckedQuery
-                        + "from result in MATCH<Project>(Id switch "
+                        + "from result in CHOICE<Project>(Id switch "
                         + "{ 1 => CanWrite(project).Then(_ => Rename(project, Name)), _ => Rename(project, Name) }) "
                         + "select result",
                     "FOAM401"),
                 (
                     AnswerQuery
-                        + "from result in MATCH<Project>(allowed || Flag ? Rename(project, Name) : Ok(project)) "
+                        + "from result in CHOICE<Project>(allowed || Flag ? Rename(project, Name) : Ok(project)) "
                         + "select result",
                     "FOAM401"),
                 (
                     AnswerQuery
-                        + "from result in MATCH<Project>(allowed ? Ok(project) : Rename(project, Name)) "
+                        + "from result in CHOICE<Project>(allowed ? Ok(project) : Rename(project, Name)) "
                         + "select result",
                     "FOAM401"),
                 (
                     UncheckedQuery
-                        + "from check in MATCH<Unit>(Flag ? CanWrite(project) : Ok()) "
+                        + "from check in CHOICE<Unit>(Flag ? CanWrite(project) : Ok()) "
                         + "from result in Rename(project, Name) select result",
                     "FOAM401"),
                 (
                     UncheckedQuery
-                        + "from result in MATCH<Project>(Flag ? CanWrite(project).Map(_ => project) : Ok(project)) "
+                        + "from result in CHOICE<Project>(Flag ? CanWrite(project).Map(_ => project) : Ok(project)) "
                         + "select result",
                     "FOAM402"),
                 (RootChoice + ".OrElse(e => e switch { Missing => Ok(new Project(Id, Name)) })", "FOAM310"),
                 (UncheckedQuery + "from result in " + Choice + "! select result", "FOAM401"),
                 (
-                    UncheckedQuery + "from result in MATCH<Project>(Flag ? " + Choice + " : Ok(project)) select result",
+                    UncheckedQuery
+                        + "from result in CHOICE<Project>(Flag ? "
+                        + Choice
+                        + " : Ok(project)) select result",
                     "FOAM401"),
-                (UncheckedQuery + "from result in MATCH<Project>(Rename(project, Name)) select result", "FOAM401"),
+                (UncheckedQuery + "from result in CHOICE<Project>(Rename(project, Name)) select result", "FOAM401"),
                 ("Load(Id).Then(project => Keep<Project>(" + Choice + "))", "FOAM401")
             ],
             [false, true]);
@@ -384,21 +387,21 @@ public sealed partial class MatchTests
             [
                 (
                     AnswerQuery
-                        + "from result in MATCH<Project>(allowed ? Rename(project, Name) : Ok(project)) select result",
+                        + "from result in CHOICE<Project>(allowed ? Rename(project, Name) : Ok(project)) select result",
                     "Draft"),
                 (
                     AnswerQuery
-                        + "from result in MATCH<Project>(allowed && Flag ? Rename(project, Name) : Ok(project)) "
+                        + "from result in CHOICE<Project>(allowed && Flag ? Rename(project, Name) : Ok(project)) "
                         + "select result",
                     "Draft"),
                 (
                     UncheckedQuery
-                        + "from result in MATCH<Project>(Flag && project.IsWritable() "
+                        + "from result in CHOICE<Project>(Flag && project.IsWritable() "
                         + "? Rename(project, Name) : Ok(project)) select result",
                     "Draft"),
                 (
                     UncheckedQuery
-                        + "from check in MATCH<Unit>(Flag ? CanWrite(project) : CanWrite(project).Then(_ => Ok())) "
+                        + "from check in CHOICE<Unit>(Flag ? CanWrite(project) : CanWrite(project).Then(_ => Ok())) "
                         + "from result in Rename(project, Name) select result",
                     "Denied")
             ],
@@ -463,8 +466,8 @@ public sealed partial class MatchTests
 
         // act
         var cast = Compile(Expand(source, cast: true), library).Run();
-        var match = Compile(Expand(source, cast: false), library).Run(allowAuthoredErrors: true);
-        await AssertSameGuardDiagnostic(cast, match);
+        var choice = Compile(Expand(source, cast: false), library).Run(allowAuthoredErrors: true);
+        await AssertSameGuardDiagnostic(cast, choice);
         var repairedSource = source.Replace(
             "Rename(project, Name)",
             "CanWrite(project).Then(_ => Rename(project, Name))",
@@ -522,8 +525,8 @@ public sealed partial class MatchTests
     }
 
     [Theory]
-    [InlineData("Match(Flag ? Ok(new Project(Id, Name)) : Ok(new Project(Id, \"Draft\")))")]
-    [InlineData("Flow.Match<Project>(choice: Flag ? Load(Id).Map(p => p with { Name = Name }) : Reject(Id))")]
+    [InlineData("Choice(Flag ? Ok(new Project(Id, Name)) : Ok(new Project(Id, \"Draft\")))")]
+    [InlineData("Flow.Choice<Project>(choice: Flag ? Load(Id).Map(p => p with { Name = Name }) : Reject(Id))")]
     public async Task Generate_Should_Run_When_TheTypeIsInferredOrTheCallIsQualified(string plan)
     {
         foreach (var imported in new[] { false, true })
@@ -536,10 +539,10 @@ public sealed partial class MatchTests
         }
     }
 
-    private static async Task AssertSameGuardDiagnostic(RunResult cast, RunResult match)
+    private static async Task AssertSameGuardDiagnostic(RunResult cast, RunResult choice)
     {
         var expected = Assert.Single(await cast.AnalyzeAsync());
-        var actual = Assert.Single(await match.AnalyzeAsync());
+        var actual = Assert.Single(await choice.AnalyzeAsync());
         Assert.Equal(("FOAM401", DiagnosticSeverity.Error), (actual.Id, actual.Severity));
         Assert.Equal(
             (expected.GetMessage(), LocationDetails(expected.Location)),
@@ -595,7 +598,7 @@ public sealed partial class MatchTests
 
     private static async Task<T> InvokeAsync<T>(RunResult run, RunResult? library, string probeType, object[] args)
     {
-        var context = new AssemblyLoadContext(nameof(MatchTests), isCollectible: true);
+        var context = new AssemblyLoadContext(nameof(ChoiceTests), isCollectible: true);
         try
         {
             if (library is not null)
@@ -632,14 +635,14 @@ public sealed partial class MatchTests
         var changes = new List<TextChange>();
         foreach (var call in tree.GetRoot(token).DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
-            if (call.Expression is GenericNameSyntax { Identifier.ValueText: "MATCH" } name)
+            if (call.Expression is GenericNameSyntax { Identifier.ValueText: "CHOICE" } name)
             {
                 var type = name.TypeArgumentList.Arguments.Single();
                 var args = call.ArgumentList;
                 changes.Add(
                     new(
                         TextSpan.FromBounds(name.SpanStart, args.OpenParenToken.Span.End),
-                        cast ? $"((IStep<{type}>)(" : $"Match<{type}>   ("));
+                        cast ? $"((IStep<{type}>)(" : $"Choice<{type}>  ("));
                 changes.Add(new(args.CloseParenToken.Span, cast ? "))" : ") "));
             }
         }
