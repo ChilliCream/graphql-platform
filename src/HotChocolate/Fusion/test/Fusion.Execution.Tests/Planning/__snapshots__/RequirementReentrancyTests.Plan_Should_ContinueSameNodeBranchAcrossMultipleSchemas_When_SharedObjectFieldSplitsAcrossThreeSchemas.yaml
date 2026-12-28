@@ -1,0 +1,131 @@
+id: 580eca8ab59f2e0567c2d9d123251b95b8f7e9ea8ee36eaba0d7a14eb41e8146
+operation:
+  - document: |
+      {
+        node(id: "x") {
+          __typename @fusion__requirement
+          ... on Account {
+            settings {
+              canManageBilling
+              canAudit
+            }
+            id @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 6
+nodes:
+  - id: 1
+    type: Node
+    idValue: "\"x\""
+    responseName: node
+    branches:
+      Account: 3
+    fallback: 2
+  - id: 2
+    type: Operation
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2 {
+          node(id: "x") {
+            __typename
+          }
+        }
+      hash: c7038ee63c4aaacc3168c5b7fc15383a990a64fa5908038b6467bf5a5e0881ee
+      shortHash: c7038ee6
+      xxHash: 3661026348002002461
+    resultSelectionSet: >-
+      { node }
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: accounts
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3 {
+          node: accountById(id: "x") {
+            __typename
+            settings {
+              __typename
+            }
+            id
+          }
+        }
+      hash: a2fb1411dcb3c2019b8a96e9950ab29094754552cf3df5da82e31003ecc119a2
+      shortHash: a2fb1411
+      xxHash: 4744648978653951076
+    lookupTypeName: Account
+    resultSelectionSet: >-
+      { node { __typename settings { __typename } id } }
+    dependencies:
+      - id: 1
+  - id: 4
+    type: Operation
+    schema: audit
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_1_id: ID!) {
+          accountById(id: $__fusion_1_id) {
+            settings {
+              canAudit
+            }
+          }
+        }
+      hash: e0d75ff0fbc84fd3241faa2cf3f704b261b1f1c9a2c464da49c2a191a8c8eb9a
+      shortHash: e0d75ff0
+      xxHash: 8988419803994551678
+    lookupTypeName: Account
+    resultSelectionSet: >-
+      { settings { canAudit } }
+    source: $.accountById
+    target: $.node<Account>
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.node<Account>
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 3
+  - id: 5
+    type: Operation
+    schema: billing
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_2_id: ID!) {
+          accountById(id: $__fusion_2_id) {
+            settings {
+              canManageBilling
+            }
+          }
+        }
+      hash: 46629412a19c4c38ede008d0d615c636dd996597043395c59161257182774850
+      shortHash: "46629412"
+      xxHash: 17004078640899057175
+    lookupTypeName: Account
+    resultSelectionSet: >-
+      { settings { canManageBilling } }
+    source: $.accountById
+    target: $.node<Account>
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.node<Account>
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 3
