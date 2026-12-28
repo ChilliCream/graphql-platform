@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 55, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -3984,6 +3984,51 @@ public sealed partial class OperationPlanner
         }
     }
 
+    /// <summary>
+    /// Moves the fields that a possible type of the target selection set does not have
+    /// into an inline fragment on <paramref name="type"/>.
+    /// </summary>
+    private SelectionSetNode ScopeToRuntimeType(
+        SelectionSetNode selections,
+        ITypeDefinition type,
+        OperationType operation,
+        List<ISyntaxNode> path)
+    {
+        ITypeDefinition currentType = _schema.GetOperationType(operation);
+        var possibleTypes = _schema.GetPossibleTypes(currentType, includeInaccessible: true);
+
+        foreach (var node in path)
+        {
+            if (node is FieldNode field)
+            {
+                currentType = ((FusionComplexTypeDefinition)currentType)
+                    .Fields.GetField(field.Name.Value, allowInaccessibleFields: true)
+                    .Type.NamedType();
+                possibleTypes = _schema.GetPossibleTypes(currentType, includeInaccessible: true);
+            }
+            else if (node is InlineFragmentNode { TypeCondition.Name.Value: var typeName })
+            {
+                currentType = _schema.Types.GetType(typeName, allowInaccessibleFields: true);
+                var fragmentTypes = _schema.GetPossibleTypes(currentType, includeInaccessible: true);
+                possibleTypes = possibleTypes.RemoveAll(t => !fragmentTypes.Contains(t));
+            }
+        }
+
+        var scoped = selections.Selections
+            .Where(s => s is FieldNode { Name.Value: var name }
+                && !name.StartsWith("__", StringComparison.Ordinal)
+                && possibleTypes.Any(t => !t.Fields.ContainsName(name, allowInaccessibleFields: true)))
+            .ToArray();
+
+        return scoped.Length == 0
+            ? selections
+            : new SelectionSetNode(
+            [
+                .. selections.Selections.Except(scoped),
+                new InlineFragmentNode(null, new NamedTypeNode(type.Name), [], new SelectionSetNode(scoped))
+            ]);
+    }
+
     private OperationDefinitionNode InlineSelections(
         OperationDefinitionNode operation,
         SelectionSetIndexBuilder index,
@@ -4022,11 +4067,16 @@ public sealed partial class OperationPlanner
 
                 if (inlineInternal)
                 {
-                    var size = selectionSet.Selections.Count + selectionsToInline.Selections.Count;
+                    var internalSelections = ScopeToRuntimeType(
+                        selectionsToInline,
+                        selectionSetType,
+                        operation.Operation,
+                        path);
+                    var size = selectionSet.Selections.Count + internalSelections.Selections.Count;
                     var selections = new List<ISelectionNode>(size);
                     selections.AddRange(originalSelectionSet.Selections);
 
-                    foreach (var selection in selectionsToInline.Selections)
+                    foreach (var selection in internalSelections.Selections)
                     {
                         var markedSelection = MarkInternalSubtree(selection, index);
 
