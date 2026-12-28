@@ -150,27 +150,10 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
             .ConfigureAwait(false);
         await using var transactionDisposal = transaction.ConfigureAwait(false);
 
-        IConsumerSavepoint? outer = null;
-        if (canCheckResponse)
-        {
-            outer = context.Features.Get<IConsumerSavepoint>();
-            context.Features.Set<IConsumerSavepoint>(
-                new EntityFrameworkConsumerSavepoint(dbContext, transaction, outer));
-        }
-
-        try
-        {
-            await _sendAfterCommit
-                .CommitAsync(context, next, dbContext, transaction, CommitAsync)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            if (canCheckResponse)
-            {
-                context.Features.Set(outer);
-            }
-        }
+        using var scope = EntityFrameworkConsumerSavepoint.Push(context, dbContext, transaction, canCheckResponse);
+        await _sendAfterCommit
+            .CommitAsync(context, next, dbContext, transaction, CommitAsync)
+            .ConfigureAwait(false);
     }
 
     private static async ValueTask CommitAsync(
