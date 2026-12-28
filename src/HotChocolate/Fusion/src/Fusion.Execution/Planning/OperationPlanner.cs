@@ -75,7 +75,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 55, 0);
+    public static Version Version { get; } = new(2, 56, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -225,14 +225,17 @@ public sealed partial class OperationPlanner
             // covers the expanded fragments. The schema-level guard skips the walk entirely for the
             // common case where no interface field diverges. A requirement on a concrete type counts
             // as divergence only when no @defer lies below the root.
-            var hasDeferBelowRoot = HasDeferBelowRoot(operationDefinition);
-
-            if (SchemaHasDivergentInterfaceFields(includeRequirements: !hasDeferBelowRoot))
+            if (SchemaHasDivergentInterfaceFields(includeRequirements: true))
             {
-                operationDefinition = ExpandDivergentInterfaceFields(
-                    operationDefinition,
-                    _schema.GetOperationType(operationDefinition.Operation),
-                    includeRequirements: !hasDeferBelowRoot);
+                var includeRequirements = !HasDeferBelowRoot(operationDefinition);
+
+                if (includeRequirements || SchemaHasDivergentInterfaceFields(includeRequirements: false))
+                {
+                    operationDefinition = ExpandDivergentInterfaceFields(
+                        operationDefinition,
+                        _schema.GetOperationType(operationDefinition.Operation),
+                        includeRequirements);
+                }
             }
 
             // Split deferred selections into a main operation and incremental
@@ -3014,6 +3017,7 @@ public sealed partial class OperationPlanner
         if (path.Length <= step.Target.Length
             || workItem.Selection.Field.Sources[current.SchemaName].Requirements is null
             || !step.Target.IsParentOfOrSame(path)
+            || !HasInlineFragment(path, step.Target.Length)
             || FindSelectionSet(step.Definition.SelectionSet, current.SelectionSetIndex, step.RootSelectionSetId)
                 is not { } selectionSet)
         {
@@ -3026,6 +3030,19 @@ public sealed partial class OperationPlanner
             selectionSet,
             path,
             step.Target.Length);
+    }
+
+    private static bool HasInlineFragment(SelectionPath path, int start)
+    {
+        for (var i = start; i < path.Length; i++)
+        {
+            if (path[i].Kind is SelectionPathSegmentKind.InlineFragment)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -5402,7 +5419,8 @@ public sealed partial class OperationPlanner
     /// Returns whether the composite schema has any interface field whose ownership diverges
     /// across concrete types (see <see cref="InterfaceFieldOwnershipDiverges"/>). The result is
     /// computed once per schema and cached so that operations against a schema without divergence
-    /// (the common case) skip the expansion walk entirely.
+    /// (the common case) skip the expansion walk entirely. With <paramref name="includeRequirements"/> set, a
+    /// requirement on a concrete type counts as divergence as well.
     /// </summary>
     private bool SchemaHasDivergentInterfaceFields(bool includeRequirements)
     {
