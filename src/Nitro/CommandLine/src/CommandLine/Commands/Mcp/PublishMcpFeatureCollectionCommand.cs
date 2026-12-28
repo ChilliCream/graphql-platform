@@ -65,135 +65,134 @@ internal sealed class PublishMcpFeatureCollectionCommand : Command
 
         var source = SourceMetadataParser.Parse(sourceMetadataJson);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Publishing new version '{tag.EscapeMarkup()}' of MCP feature collection '{mcpFeatureCollectionId.EscapeMarkup()}' to stage '{stage.EscapeMarkup()}'",
-            "Failed to publish a new MCP feature collection version."))
+            "Failed to publish a new MCP feature collection version.");
+
+        if (force)
         {
-            if (force)
+            activity.Update(Messages.ForcePushEnabled, ActivityUpdateKind.Warning);
+        }
+
+        var publishRequest = await client.StartMcpFeatureCollectionPublishAsync(
+            mcpFeatureCollectionId,
+            stage,
+            tag,
+            force,
+            waitForApproval,
+            source,
+            ct);
+
+        if (publishRequest.Errors?.Count > 0)
+        {
+            await activity.FailAllAsync();
+
+            foreach (var error in publishRequest.Errors)
             {
-                activity.Update(Messages.ForcePushEnabled, ActivityUpdateKind.Warning);
+                var errorMessage = error switch
+                {
+                    IUnauthorizedOperation err => err.Message,
+                    IPublishMcpFeatureCollectionCommandMutation_PublishMcpFeatureCollection_Errors_InvalidSourceMetadataInputError err => err.Message,
+                    IStageNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IMcpFeatureCollectionNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IMcpFeatureCollectionVersionNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
+
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            var publishRequest = await client.StartMcpFeatureCollectionPublishAsync(
-                mcpFeatureCollectionId,
-                stage,
-                tag,
-                force,
-                waitForApproval,
-                source,
-                ct);
+            return ExitCodes.Error;
+        }
 
-            if (publishRequest.Errors?.Count > 0)
+        if (publishRequest.Id is not { } id)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Update($"Publication request created. {$"(ID: {id})".Dim()}");
+
+        await foreach (var update in client.SubscribeToMcpFeatureCollectionPublishAsync(id, ct))
+        {
+            switch (update)
             {
-                await activity.FailAllAsync();
+                case IProcessingTaskIsQueued v:
+                    activity.Update(Messages.QueuedAtPosition(v.QueuePosition), ActivityUpdateKind.Waiting);
+                    break;
 
-                foreach (var error in publishRequest.Errors)
-                {
-                    var errorMessage = error switch
+                case IMcpFeatureCollectionVersionPublishFailed { Errors: var errors }:
+                    var errorTree = new Tree("");
+
+                    foreach (var error in errors)
                     {
-                        IUnauthorizedOperation err => err.Message,
-                        IPublishMcpFeatureCollectionCommandMutation_PublishMcpFeatureCollection_Errors_InvalidSourceMetadataInputError err => err.Message,
-                        IStageNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IMcpFeatureCollectionNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IMcpFeatureCollectionVersionNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                        switch (error)
+                        {
+                            case IMcpFeatureCollectionValidationError e:
+                                errorTree.AddMcpFeatureCollectionValidationErrors(e);
+                                break;
+                            case IConcurrentOperationError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                            case IUnexpectedProcessingError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                            case IProcessingTimeoutError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                        }
+                    }
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
+                    await activity.FailAllAsync(errorTree, "MCP feature collection version was rejected.");
 
-                return ExitCodes.Error;
-            }
+                    throw new ExitException("MCP feature collection version was rejected.");
 
-            if (publishRequest.Id is not { } id)
-            {
-                throw MutationReturnedNoData();
-            }
+                case IMcpFeatureCollectionVersionPublishSuccess:
+                    activity.Success($"Published new version '{tag.EscapeMarkup()}' of MCP feature collection '{mcpFeatureCollectionId.EscapeMarkup()}' to stage '{stage.EscapeMarkup()}'.");
+                    return ExitCodes.Success;
 
-            activity.Update($"Publication request created. {$"(ID: {id})".Dim()}");
+                case IProcessingTaskIsReady:
+                    activity.Update(Messages.RequestReadyForProcessing);
+                    break;
 
-            await foreach (var update in client.SubscribeToMcpFeatureCollectionPublishAsync(id, ct))
-            {
-                switch (update)
-                {
-                    case IProcessingTaskIsQueued v:
-                        activity.Update(Messages.QueuedAtPosition(v.QueuePosition), ActivityUpdateKind.Waiting);
-                        break;
+                case IOperationInProgress:
+                    activity.Update(Messages.RequestBeingProcessed);
+                    break;
 
-                    case IMcpFeatureCollectionVersionPublishFailed { Errors: var errors }:
-                        var errorTree = new Tree("");
+                case IWaitForApproval waitForApprovalEvent:
+                    if (waitForApprovalEvent.Deployment is IMcpFeatureCollectionDeployment deployment)
+                    {
+                        var approvalErrorTree = new Tree("");
 
-                        foreach (var error in errors)
+                        foreach (var error in deployment.Errors)
                         {
                             switch (error)
                             {
                                 case IMcpFeatureCollectionValidationError e:
-                                    errorTree.AddMcpFeatureCollectionValidationErrors(e);
-                                    break;
-                                case IConcurrentOperationError e:
-                                    errorTree.AddErrorMessage(e.Message);
-                                    break;
-                                case IUnexpectedProcessingError e:
-                                    errorTree.AddErrorMessage(e.Message);
-                                    break;
-                                case IProcessingTimeoutError e:
-                                    errorTree.AddErrorMessage(e.Message);
+                                    approvalErrorTree.AddMcpFeatureCollectionValidationErrors(e);
                                     break;
                             }
                         }
 
-                        await activity.FailAllAsync(errorTree, "MCP feature collection version was rejected.");
+                        activity.Update(Messages.ValidationFailed, ActivityUpdateKind.Warning, approvalErrorTree);
+                    }
 
-                        throw new ExitException("MCP feature collection version was rejected.");
+                    activity.Update(Messages.WaitingForApproval, ActivityUpdateKind.Waiting);
+                    break;
 
-                    case IMcpFeatureCollectionVersionPublishSuccess:
-                        activity.Success($"Published new version '{tag.EscapeMarkup()}' of MCP feature collection '{mcpFeatureCollectionId.EscapeMarkup()}' to stage '{stage.EscapeMarkup()}'.");
-                        return ExitCodes.Success;
+                case IProcessingTaskApproved:
+                    activity.Update(Messages.RequestApproved);
+                    break;
 
-                    case IProcessingTaskIsReady:
-                        activity.Update(Messages.RequestReadyForProcessing);
-                        break;
-
-                    case IOperationInProgress:
-                        activity.Update(Messages.RequestBeingProcessed);
-                        break;
-
-                    case IWaitForApproval waitForApprovalEvent:
-                        if (waitForApprovalEvent.Deployment is IMcpFeatureCollectionDeployment deployment)
-                        {
-                            var approvalErrorTree = new Tree("");
-
-                            foreach (var error in deployment.Errors)
-                            {
-                                switch (error)
-                                {
-                                    case IMcpFeatureCollectionValidationError e:
-                                        approvalErrorTree.AddMcpFeatureCollectionValidationErrors(e);
-                                        break;
-                                }
-                            }
-
-                            activity.Update(Messages.ValidationFailed, ActivityUpdateKind.Warning, approvalErrorTree);
-                        }
-
-                        activity.Update(Messages.WaitingForApproval, ActivityUpdateKind.Waiting);
-                        break;
-
-                    case IProcessingTaskApproved:
-                        activity.Update(Messages.RequestApproved);
-                        break;
-
-                    default:
-                        activity.Update(Messages.UnknownServerResponse, ActivityUpdateKind.Warning);
-                        break;
-                }
+                default:
+                    activity.Update(Messages.UnknownServerResponse, ActivityUpdateKind.Warning);
+                    break;
             }
-
-            await activity.FailAllAsync();
         }
+
+        await activity.FailAllAsync();
 
         return ExitCodes.Error;
     }

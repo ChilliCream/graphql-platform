@@ -60,6 +60,7 @@ public sealed partial class OperationPlanner
                 reservedRequirementIds,
                 budget,
                 hasDeferredFragments,
+                splitResult.IncrementalPlanDescriptors.Length > 1,
                 cancellationToken);
 
             var rewrittenIncrementalPlan = ApplyDeferRequirementsToParent(
@@ -211,6 +212,7 @@ public sealed partial class OperationPlanner
         FrozenSet<uint> reservedRequirementIds,
         PlanningBudget budget,
         bool hasDeferredFragments,
+        bool hasMultipleIncrementalPlans,
         CancellationToken cancellationToken)
     {
         var deferredOperation = descriptor.Operation;
@@ -333,7 +335,11 @@ public sealed partial class OperationPlanner
 
         var plan = Plan(
             operationId + "#defer_" + incrementalPlanId,
-            node with { HasDeferredFragments = hasDeferredFragments },
+            node with
+            {
+                HasDeferredFragments = hasDeferredFragments,
+                HasMultipleIncrementalPlans = hasMultipleIncrementalPlans
+            },
             selectionSet,
             budget,
             cancellationToken);

@@ -235,12 +235,21 @@ public sealed partial class OperationPlanner
         SelectionSetIndexBuilder index,
         string contextName)
     {
-        var pathSegments = ReverseSelectionPath(
-            current.InternalOperationDefinition,
-            selection.Path,
-            _schema,
-            index,
-            selection.SelectionSetId);
+        // A request with a deferred part below the operation root, or an incremental plan of a request
+        // with more than one, keeps the walk that takes the first fragment of each type segment.
+        var pathSegments = !current.HasDeferredFragments && !current.HasMultipleIncrementalPlans
+            ? ReverseSelectionPathToTerminal(
+                current.InternalOperationDefinition,
+                selection.Path,
+                _schema,
+                index,
+                selection.SelectionSetId)
+            : ReverseSelectionPath(
+                current.InternalOperationDefinition,
+                selection.Path,
+                _schema,
+                index,
+                selection.SelectionSetId);
 
         if (pathSegments is null)
         {

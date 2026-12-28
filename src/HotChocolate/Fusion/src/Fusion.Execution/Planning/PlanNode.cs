@@ -129,6 +129,11 @@ internal sealed record PlanNode
     /// </summary>
     public bool HasDeferredFragments { get; init; }
 
+    /// <summary>
+    /// <c>true</c> if this node belongs to an incremental plan of an operation that has more than one incremental plan.
+    /// </summary>
+    public bool HasMultipleIncrementalPlans { get; init; }
+
     public double PathCost
         => (MaxDepth * Options.DepthWeight)
             + (OperationStepCount * Options.OperationWeight)
