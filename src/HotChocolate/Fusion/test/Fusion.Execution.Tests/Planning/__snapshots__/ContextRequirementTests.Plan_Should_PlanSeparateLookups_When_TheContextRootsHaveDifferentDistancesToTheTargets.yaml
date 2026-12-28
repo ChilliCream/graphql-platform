@@ -1,4 +1,4 @@
-id: 73c3f25706b44b90643c691822f32c1e88e96d653d96bda86860de10e4e3a80b
+id: d9d0817fbd8cc249290fd2d5fb928a0c0aa1e68d236c3228ce4c3eea8adf5b81
 operation:
   - document: |
       {
@@ -72,6 +72,7 @@ nodes:
       { amount }
     source: $.transactionById
     target: $.users.account.transactions
+    batchingGroupId: 4
     requirements:
       - name: __fusion_1_currency
         type: String!
@@ -88,7 +89,6 @@ nodes:
           id
     dependencies:
       - id: 1
-      - id: 3
   - id: 3
     type: Operation
     schema: a
@@ -109,6 +109,7 @@ nodes:
       { amount }
     source: $.transactionById
     target: $.users.transactions
+    batchingGroupId: 4
     requirements:
       - name: __fusion_3_currency
         type: String!

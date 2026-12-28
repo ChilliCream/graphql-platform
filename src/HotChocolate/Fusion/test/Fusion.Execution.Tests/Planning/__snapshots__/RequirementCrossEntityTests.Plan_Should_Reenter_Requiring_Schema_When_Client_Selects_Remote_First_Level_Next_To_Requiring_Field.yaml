@@ -1,4 +1,4 @@
-id: 9977a578aeea5460dce568ef6aea2f41aa9e8056685a443144d1c6c6208919ce
+id: 295b77c59a177611f5d156b83f07e4474315104c10b845631d5d6d1c4d5fcb77
 operation:
   - document: |
       {
@@ -7,10 +7,10 @@ operation:
           id @fusion__requirement
           customer {
             id
+            id @fusion__requirement
           }
           customer @fusion__requirement {
             discount @fusion__requirement
-            id @fusion__requirement
           }
           price
         }
@@ -22,6 +22,26 @@ operation:
 searchSpace: 1
 expandedNodes: 2
 nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            id
+            customer {
+              id
+            }
+          }
+        }
+      hash: cec2b404c95bc7affc030d2dc5ca62da9713fbc88f98694b2f8ad7a548fb97bc
+      shortHash: cec2b404
+      xxHash: 1788127414664045830
+    resultSelectionSet: >-
+      { orders }
   - id: 2
     type: Operation
     schema: a
@@ -54,8 +74,8 @@ nodes:
         selectionMap: >-
           customer.discount
     dependencies:
+      - id: 1
       - id: 3
-      - id: 5
   - id: 3
     type: Operation
     schema: a
@@ -83,45 +103,4 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 5
-  - id: 1
-    type: Operation
-    schema: b
-    operation:
-      name: Op_123456789101112_1
-      kind: Query
-      document: |
-        query Op_123456789101112_1 {
-          orders {
-            id
-            customer {
-              id
-            }
-          }
-        }
-      hash: cec2b404c95bc7affc030d2dc5ca62da9713fbc88f98694b2f8ad7a548fb97bc
-      shortHash: cec2b404
-      xxHash: 1788127414664045830
-    resultSelectionSet: >-
-      { orders }
-    batchingGroupId: 5
-  - id: 4
-    type: Operation
-    schema: b
-    operation:
-      name: Op_123456789101112_4
-      kind: Query
-      document: |
-        query Op_123456789101112_4 {
-          orders {
-            customer {
-              id
-            }
-          }
-        }
-      hash: 307bb99506bdce7750e096d1faa67970834baf448cc3313ddb5b709a8b52d02c
-      shortHash: 307bb995
-      xxHash: 15024668562130399254
-    resultSelectionSet: >-
-      { orders }
-    batchingGroupId: 5
+      - id: 1

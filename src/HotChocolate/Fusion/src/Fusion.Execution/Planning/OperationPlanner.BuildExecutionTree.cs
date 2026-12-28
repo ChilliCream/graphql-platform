@@ -28,6 +28,7 @@ public sealed partial class OperationPlanner
         Operation operation,
         OperationDefinitionNode operationDefinition,
         ImmutableList<PlanStep> planSteps,
+        bool hasDeferredFragments,
         ImmutableArray<DeliveryGroup> deliveryGroups,
         ImmutableArray<IncrementalPlan> incrementalPlans,
         int searchSpace,
@@ -61,12 +62,12 @@ public sealed partial class OperationPlanner
             return introspectionPlan;
         }
 
-        var ctx = new ExecutionPlanBuildContext(nextNodeId);
+        var ctx = new ExecutionPlanBuildContext(nextNodeId, hasDeferredFragments);
         var marker = policyContext is null
             ? null
             : PolicyMarker.TryCreate(_schema, policyContext, operation);
 
-        planSteps = TransformPlanSteps(planSteps, operationDefinition, marker);
+        planSteps = TransformPlanSteps(planSteps, operationDefinition, marker, hasDeferredFragments);
 
         var hasVariables = operationDefinition.VariableDefinitions.Count > 0
             || marker is { HasVariables: true };
@@ -380,7 +381,7 @@ public sealed partial class OperationPlanner
 
         var count = 0;
 
-        foreach (var step in RemoveKeyOnlyLookupSteps(remaining.ToImmutable()))
+        foreach (var step in RemoveKeyOnlyLookupSteps(remaining.ToImmutable(), ignoreConditions: true))
         {
             if (step is OperationPlanStep)
             {
@@ -533,7 +534,8 @@ public sealed partial class OperationPlanner
     private static ImmutableList<PlanStep> TransformPlanSteps(
         ImmutableList<PlanStep> planSteps,
         OperationDefinitionNode originalOperation,
-        PolicyMarker? marker)
+        PolicyMarker? marker,
+        bool hasDeferredFragments)
     {
         var forwardVariableContext = new ForwardVariableRewriter.Context();
 
@@ -566,7 +568,7 @@ public sealed partial class OperationPlanner
             }
         }
 
-        return RemoveKeyOnlyLookupSteps(updatedPlanSteps.ToImmutable());
+        return RemoveKeyOnlyLookupSteps(updatedPlanSteps.ToImmutable(), hasDeferredFragments);
 
         static OperationPlanStep AddVariableDefinitions(
             OperationPlanStep step,
@@ -600,9 +602,12 @@ public sealed partial class OperationPlanner
 
     /// <summary>
     /// Removes lookup steps that select nothing but the entry key a step they depend on already
-    /// selects, and makes their dependents depend on the steps the removed step depended on.
+    /// selects, and makes their dependents depend on the steps the removed step depended on. With
+    /// <paramref name="ignoreConditions"/> the key counts whatever the conditions of its selection.
     /// </summary>
-    private static ImmutableList<PlanStep> RemoveKeyOnlyLookupSteps(ImmutableList<PlanStep> planSteps)
+    private static ImmutableList<PlanStep> RemoveKeyOnlyLookupSteps(
+        ImmutableList<PlanStep> planSteps,
+        bool ignoreConditions)
     {
         var removed = true;
 
@@ -615,7 +620,7 @@ public sealed partial class OperationPlanner
                 if (planSteps[i] is not OperationPlanStep { Lookup: not null } candidate
                     || !IsKeyOnlyLookup(candidate)
                     || IsReferencedByNodeStep(planSteps, candidate.Id)
-                    || !TryGetKeyProducers(planSteps, candidate, out var producerIndexes))
+                    || !TryGetKeyProducers(planSteps, candidate, ignoreConditions, out var producerIndexes))
                 {
                     continue;
                 }
@@ -639,13 +644,6 @@ public sealed partial class OperationPlanner
         }
 
         return planSteps;
-
-        static bool IsKeyOnlyLookup(OperationPlanStep step)
-        {
-            return step.Definition.SelectionSet.Selections is
-                [FieldNode { Alias: null, SelectionSet: { } entrySelectionSet }]
-                && SyntaxComparer.BySyntax.Equals(entrySelectionSet, step.Lookup!.Requirements);
-        }
 
         static bool IsReferencedByNodeStep(ImmutableList<PlanStep> planSteps, int stepId)
         {
@@ -676,6 +674,7 @@ public sealed partial class OperationPlanner
         static bool TryGetKeyProducers(
             ImmutableList<PlanStep> planSteps,
             OperationPlanStep candidate,
+            bool ignoreConditions,
             out List<int> producerIndexes)
         {
             producerIndexes = [];
@@ -695,7 +694,8 @@ public sealed partial class OperationPlanner
                     && ContainsSelectionsAtPath(
                         GetEntrySelectionSet(producer),
                         candidate.Target.RelativeTo(producer.Target),
-                        candidate.Lookup!.Requirements))
+                        candidate.Lookup!.Requirements,
+                        ignoreConditions ? null : candidate.Conditions))
                 {
                     providesKey = true;
                 }
@@ -712,6 +712,97 @@ public sealed partial class OperationPlanner
                     : step.Definition.SelectionSet;
         }
     }
+
+    /// <summary>
+    /// Determines whether the longest dependency chain of the plan becomes longer when the two
+    /// steps are merged.
+    /// </summary>
+    private static bool IncreasesPlanDepth(
+        int stepId,
+        int otherStepId,
+        Dictionary<int, (int Before, int After)> chainLengths)
+    {
+        var step = chainLengths.GetValueOrDefault(stepId);
+        var otherStep = chainLengths.GetValueOrDefault(otherStepId);
+        var before = Math.Max(step.Before, otherStep.Before);
+        var after = Math.Max(step.After, otherStep.After);
+
+        foreach (var lengths in chainLengths.Values)
+        {
+            if (lengths.Before >= before + after)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Replaces <paramref name="mergedStepId"/> with <paramref name="stepId"/>, which takes over its
+    /// dependencies.
+    /// </summary>
+    private static void MergeDependencies(
+        Dictionary<int, HashSet<int>> dependenciesByStepId,
+        int stepId,
+        int mergedStepId)
+    {
+        if (dependenciesByStepId.Remove(mergedStepId, out var mergedDependencies))
+        {
+            if (dependenciesByStepId.TryGetValue(stepId, out var dependencies))
+            {
+                dependencies.UnionWith(mergedDependencies);
+            }
+            else
+            {
+                dependenciesByStepId.Add(stepId, mergedDependencies);
+            }
+        }
+
+        RedirectDependencyReferences(dependenciesByStepId, [mergedStepId], stepId);
+    }
+
+    /// <summary>
+    /// Gets for every step the length of the longest dependency chain before it and after it.
+    /// </summary>
+    private static Dictionary<int, (int Before, int After)> GetChainLengths(
+        Dictionary<int, HashSet<int>> dependenciesByStepId)
+    {
+        var depthLookup = new Dictionary<int, int>();
+        var recursionStack = new HashSet<int>();
+
+        foreach (var stepId in dependenciesByStepId.Keys)
+        {
+            GetDependencyDepth(stepId, dependenciesByStepId, depthLookup, recursionStack);
+        }
+
+        var chainLengths = new Dictionary<int, (int Before, int After)>(depthLookup.Count);
+
+        // A step is visited after all steps that depend on it.
+        foreach (var (stepId, depth) in depthLookup.OrderByDescending(t => t.Value))
+        {
+            var after = chainLengths.GetValueOrDefault(stepId).After;
+            chainLengths[stepId] = (depth, after);
+
+            if (!dependenciesByStepId.TryGetValue(stepId, out var dependencies))
+            {
+                continue;
+            }
+
+            foreach (var dependency in dependencies)
+            {
+                var dependencyAfter = chainLengths.GetValueOrDefault(dependency).After;
+                chainLengths[dependency] = (depthLookup[dependency], Math.Max(dependencyAfter, after + 1));
+            }
+        }
+
+        return chainLengths;
+    }
+
+    private static bool IsKeyOnlyLookup(OperationPlanStep step)
+        => step.Definition.SelectionSet.Selections is
+            [FieldNode { Alias: null, SelectionSet: { } entrySelectionSet }]
+            && SyntaxComparer.BySyntax.Equals(entrySelectionSet, step.Lookup!.Requirements);
 
     private static void IndexDependencies(
         ImmutableList<PlanStep> planSteps,
@@ -1211,7 +1302,7 @@ public sealed partial class OperationPlanner
                     List<int> levelIds = [];
 
                     foreach (var group in PartitionIntoMergeableGroups(
-                        level, ctx.DependenciesByStepId, mergePolicy))
+                        level, ctx.DependenciesByStepId, mergePolicy, ctx.HasDeferredFragments))
                     {
                         levelIds.Add(MergeGroup(ctx, group, mergeResults));
                     }
@@ -1231,7 +1322,7 @@ public sealed partial class OperationPlanner
             }
 
             foreach (var group in PartitionIntoMergeableGroups(
-                equivalentNodes, ctx.DependenciesByStepId, mergePolicy))
+                equivalentNodes, ctx.DependenciesByStepId, mergePolicy, ctx.HasDeferredFragments))
             {
                 MergeGroup(ctx, group, mergeResults);
             }
@@ -3082,12 +3173,14 @@ public sealed partial class OperationPlanner
     /// transitively depends on the other, because merging them would
     /// create a cycle in the dependency graph. The <paramref name="mergePolicy"/>
     /// further restricts which candidates may share a group based on their
-    /// dependency depth.
+    /// dependency depth. Candidates with conditions only share a group if the
+    /// longest dependency chain of the plan stays as it is.
     /// </summary>
     private static List<List<OperationExecutionNode>> PartitionIntoMergeableGroups(
         List<OperationExecutionNode> candidates,
         Dictionary<int, HashSet<int>> dependenciesByStepId,
-        OperationMergePolicy mergePolicy)
+        OperationMergePolicy mergePolicy,
+        bool hasDeferredFragments)
     {
         // Pre-compute dependency depths when the policy needs them.
         Dictionary<int, int>? depthLookup = null;
@@ -3102,6 +3195,16 @@ public sealed partial class OperationPlanner
             {
                 GetDependencyDepth(candidate.Id, dependenciesByStepId, depthLookup, recursionStack);
             }
+        }
+
+        Dictionary<int, (int Before, int After)>? chainLengths = null;
+
+        // Structurally identical candidates have the same conditions. The groups are merged in a
+        // copy of the dependencies, so that a group is checked against the groups before it.
+        if (!hasDeferredFragments && candidates[0].Conditions.Length > 0)
+        {
+            dependenciesByStepId = dependenciesByStepId.ToDictionary(t => t.Key, t => new HashSet<int>(t.Value));
+            chainLengths = GetChainLengths(dependenciesByStepId);
         }
 
         var groups = new List<List<OperationExecutionNode>>();
@@ -3136,6 +3239,11 @@ public sealed partial class OperationPlanner
                     }
                 }
 
+                if (chainLengths is not null && IncreasesPlanDepth(group[0].Id, candidate.Id, chainLengths))
+                {
+                    canJoin = false;
+                }
+
                 if (canJoin)
                 {
                     foreach (var existing in group)
@@ -3160,6 +3268,12 @@ public sealed partial class OperationPlanner
 
                 if (canJoin)
                 {
+                    if (chainLengths is not null)
+                    {
+                        MergeDependencies(dependenciesByStepId, group[0].Id, candidate.Id);
+                        chainLengths = GetChainLengths(dependenciesByStepId);
+                    }
+
                     group.Add(candidate);
                     placed = true;
                     break;
@@ -3966,19 +4080,6 @@ public sealed partial class OperationPlanner
 
             return false;
         }
-
-        static bool IsSubset(ExecutionNodeCondition[] subset, ExecutionNodeCondition[] superset)
-        {
-            foreach (var condition in subset)
-            {
-                if (Array.IndexOf(superset, condition) < 0)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
     }
 
     private static ExecutionNodeCondition[] SortConditions(HashSet<ExecutionNodeCondition> conditions)
@@ -4177,10 +4278,11 @@ public sealed partial class OperationPlanner
     /// <paramref name="nextNodeId"/> must be greater than every identifier
     /// already used by the plan steps.
     /// </summary>
-    private sealed class ExecutionPlanBuildContext(int nextNodeId)
+    private sealed class ExecutionPlanBuildContext(int nextNodeId, bool hasDeferredFragments)
     {
         private int _nextNodeId = nextNodeId;
 
+        public bool HasDeferredFragments { get; } = hasDeferredFragments;
         public HashSet<int> ProcessedStepIds { get; } = [];
         public Dictionary<int, ExecutionNode> ExecutionNodes { get; } = [];
         public Dictionary<int, OperationSourceText> ApolloLookupOperationsByStepId { get; } = [];

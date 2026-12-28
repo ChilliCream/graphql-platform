@@ -210,8 +210,8 @@ operationPlan:
       id: abc8e71a3d7290a665f514f8cdf13656
       hash: 82564408cdf9eca368d06ff474d3d2a5
       shortHash: "82564408"
-  searchSpace: 2
-  expandedNodes: 5
+  searchSpace: 1
+  expandedNodes: 3
   nodes:
     - id: 1
       type: Operation

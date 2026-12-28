@@ -170,49 +170,6 @@ sourceSchemas:
       type Owner {
         name: String @shareable
       }
-    interactions:
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query Op_b2071886_7($__fusion_9_id: String!) {
-              coverById(id: $__fusion_9_id) {
-                owner {
-                  name
-                }
-              }
-            }
-          variables: |
-            [
-              {
-                "__fusion_9_id": "c1"
-              },
-              {
-                "__fusion_9_id": "c2"
-              }
-            ]
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "coverById": {
-                    "owner": {
-                      "name": "Owner of c1"
-                    }
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "coverById": {
-                    "owner": {
-                      "name": "Owner of c2"
-                    }
-                  }
-                }
-              }
   - name: r
     schema: |
       schema {
@@ -243,7 +200,7 @@ sourceSchemas:
         id: String! @shareable
       }
 operationPlan:
-  id: 54ca9e41b3a4c76fa923a03163d083d6944ca74c41597a11af4b1ad2cf510c23
+  id: e72de9cb49e8725eb628f108cacffc24166353b79371bcb49f04376e672dfe3e
   operation:
     - document: |
         query($includeCoverLabel: Boolean!) {
@@ -389,6 +346,9 @@ operationPlan:
           path: $.items.cover
           selectionMap: >-
             id
+      conditions:
+        - variable: $includeCoverLabel
+          passingValue: true
       dependencies:
         - id: 1
     - id: 4

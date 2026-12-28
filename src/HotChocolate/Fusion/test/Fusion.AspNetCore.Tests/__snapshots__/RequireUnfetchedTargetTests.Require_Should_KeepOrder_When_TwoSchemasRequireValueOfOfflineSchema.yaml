@@ -141,7 +141,7 @@ sourceSchemas:
         id: String! @shareable
       }
 operationPlan:
-  id: bcae883b627d85d0ff21ca1a382361dbf713ec13e81528c7c0a2e699891b00f9
+  id: 6c81b1068fce8ed983bee00d2b8f6f27f30f36abc657c34986a60485da40b931
   operation:
     - document: |
         {
@@ -193,15 +193,14 @@ operationPlan:
           query Op_72eed15b_2($__fusion_1_id: String!, $__fusion_2_discount: Int) {
             orderById(id: $__fusion_1_id) {
               price(discount: $__fusion_2_discount)
-              id
             }
           }
-        hash: e7c3c645ec6bfe91682e794a747ae50e77e5af701047014ef9afe32b5f437378
-        shortHash: e7c3c645
-        xxHash: 2582332549648614673
+        hash: aeb446d4b4765fe3255fb864894b2007e712e1cd3c378e34500e52d82eb9fc30
+        shortHash: aeb446d4
+        xxHash: 8156988044657070611
       lookupTypeName: Order
       resultSelectionSet: >-
-        { price id }
+        { price }
       source: $.orderById
       target: $.firstOrder
       requirements:
@@ -217,35 +216,7 @@ operationPlan:
             customer.discount
       dependencies:
         - id: 1
-        - id: 3
-    - id: 3
-      type: Operation
-      schema: a
-      operation:
-        name: Op_72eed15b_3
-        kind: Query
-        document: |
-          query Op_72eed15b_3($__fusion_3_id: String!) {
-            customerById(id: $__fusion_3_id) {
-              discount
-            }
-          }
-        hash: b1fc38ef2db714abbe4711028bdb388085f01a9b451e04c31dceab778ed7edcc
-        shortHash: b1fc38ef
-        xxHash: 17200986906842898830
-      lookupTypeName: Customer
-      resultSelectionSet: >-
-        { discount }
-      source: $.customerById
-      target: $.firstOrder.customer
-      requirements:
-        - name: __fusion_3_id
-          type: String!
-          path: $.firstOrder.customer
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
+        - id: 6
     - id: 4
       type: Operation
       schema: c
@@ -279,63 +250,35 @@ operationPlan:
             customer.discount
       dependencies:
         - id: 1
-        - id: 5
-    - id: 5
-      type: Operation
+        - id: 6
+    - id: 3
+      type: OperationBatch
       schema: a
       operation:
-        name: Op_72eed15b_5
+        name: Op_72eed15b_3
         kind: Query
         document: |
-          query Op_72eed15b_5($__fusion_6_id: String!) {
-            customerById(id: $__fusion_6_id) {
+          query Op_72eed15b_3($__fusion_3_id: String!) {
+            customerById(id: $__fusion_3_id) {
               discount
             }
           }
-        hash: 6ebdbfd06db673aa245af23d9df646773e0faf2e02acfedcf2bd15b67fefaa13
-        shortHash: 6ebdbfd0
-        xxHash: 18241694653957450879
+        hash: b1fc38ef2db714abbe4711028bdb388085f01a9b451e04c31dceab778ed7edcc
+        shortHash: b1fc38ef
+        xxHash: 17200986906842898830
       lookupTypeName: Customer
       resultSelectionSet: >-
         { discount }
       source: $.customerById
-      target: $.firstOrder.customer
+      targets:
+        - $.firstOrder.customer
+        - $.firstOrder.customer
+      batchingGroupId: 6
       requirements:
-        - name: __fusion_6_id
+        - name: __fusion_3_id
           type: String!
           path: $.firstOrder.customer
           selectionMap: >-
             id
       dependencies:
-        - id: 3
-        - id: 6
-    - id: 6
-      type: Operation
-      schema: b
-      operation:
-        name: Op_72eed15b_6
-        kind: Query
-        document: |
-          query Op_72eed15b_6($__fusion_7_id: String!) {
-            orderById(id: $__fusion_7_id) {
-              customer {
-                id
-              }
-            }
-          }
-        hash: ac85eaeafa8a023fa8b6ca44981c0b96f0c61f6abebb038d1274ea5e24830254
-        shortHash: ac85eaea
-        xxHash: 16301322549097469149
-      lookupTypeName: Order
-      resultSelectionSet: >-
-        { customer }
-      source: $.orderById
-      target: $.firstOrder
-      requirements:
-        - name: __fusion_7_id
-          type: String!
-          path: $.firstOrder
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 2
+        - id: 1

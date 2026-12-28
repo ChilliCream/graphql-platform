@@ -95,18 +95,26 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
     }
 
     /// <summary>
-    /// Gets the <paramref name="provided"/> fields that a selection set of <paramref name="type"/>
-    /// can select itself, or <c>null</c> if there are none. A field provided below a type condition
-    /// for a narrower type is not one of them.
+    /// Gets the <paramref name="provided"/> fields that a reader of <paramref name="readerType"/> can
+    /// select in a selection set of <paramref name="type"/>, or <c>null</c> if there are none. A field
+    /// provided below a type condition is one of them only when <paramref name="readerType"/> is an
+    /// object type that meets the condition.
     /// </summary>
-    public SelectionSetNode? GetFieldsProvidedOnType(ITypeDefinition type, SelectionSetNode? provided)
+    public SelectionSetNode? GetFieldsProvidedOnType(
+        ITypeDefinition type,
+        ITypeDefinition readerType,
+        SelectionSetNode? provided)
     {
         if (provided is null || !type.IsAbstractType())
         {
             return provided;
         }
 
-        var fields = GetProvidedSelectionSet(type, provided)!.Selections.OfType<FieldNode>().ToArray();
+        // A reader of an object type also reads the fields provided below its type condition.
+        var providedType = readerType.Kind is TypeKind.Object && type.IsAssignableFrom(readerType)
+            ? readerType
+            : type;
+        var fields = GetProvidedSelectionSet(providedType, provided)!.Selections.OfType<FieldNode>().ToArray();
         return fields.Length > 0 ? new SelectionSetNode(fields) : null;
     }
 
