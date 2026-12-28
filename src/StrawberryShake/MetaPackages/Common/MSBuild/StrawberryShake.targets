@@ -66,6 +66,7 @@
     <ItemGroup Condition="'$(GraphQLPersistedOperationOutput)' != '' AND '$(GraphQLPersistedOperationFormat)' != 'relay'">
       <_PersistedGraphQLOperation Include="$(GraphQLOperationGenerationRoot)\*.graphql" />
       <GenerateGraphQLCodeItems Remove="@(_PersistedGraphQLOperation)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+      <GraphQL Remove="@(_PersistedGraphQLOperation)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
     </ItemGroup>
 
     <WriteLinesToFile

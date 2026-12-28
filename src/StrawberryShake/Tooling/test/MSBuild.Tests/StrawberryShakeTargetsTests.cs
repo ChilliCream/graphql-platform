@@ -325,6 +325,26 @@ public sealed partial class StrawberryShakeTargetsTests : IDisposable
     }
 
     [Fact]
+    public async Task GenerateGraphQLCode_Should_RemoveClient_When_OnlyPersistedOperationsRemain()
+    {
+        // arrange
+        WriteProjectFile("Directory.Build.targets", CreatePersistedOperationsProperties());
+        await RunTargetAsync("GenerateGraphQLCode");
+
+        foreach (var file in Directory.GetFiles(ProjectDirectory, "*.graphql"))
+        {
+            File.Delete(file);
+        }
+
+        // act
+        await RunTargetAsync("GenerateGraphQLCode");
+
+        // assert
+        Assert.Equal(2, GetPersistedOperationFileNames().Length);
+        Assert.Empty(GetGeneratedFileNames());
+    }
+
+    [Fact]
     public async Task Clean_Should_RemoveGeneratedCode_When_ClientWasGenerated()
     {
         // arrange
