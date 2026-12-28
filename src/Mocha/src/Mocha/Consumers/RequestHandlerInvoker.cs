@@ -29,6 +29,7 @@ internal sealed class RequestHandlerInvoker<TRequest, TResponse>(FailureCheckFea
 
         if (savepoint is not null && _failureChecks!.IsFailure(response))
         {
+            // The reply is sent after this, so the rollback does not undo it.
             await savepoint.RollbackAsync(context.CancellationToken).ConfigureAwait(false);
         }
 

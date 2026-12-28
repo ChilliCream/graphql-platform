@@ -469,6 +469,24 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         Assert.Empty(await app.ReadOrdersAsync());
     }
 
+    [Fact]
+    public async Task RequestAsync_Should_RollBackAndReply_When_ACheckRejectsTheDerivedResponse()
+    {
+        // arrange
+        await using var app = await StartAsync(new Setup { RegisterCheck = false }, static builder => builder
+            .AddRequestHandler<StoreOrderWithResultHandler>()
+            .AddMessage<RejectedOrder>()
+            .AddFailureCheck<RejectedOrder>(static _ => true));
+
+        // act
+        var response = await app.RequestAsync(new StoreOrderWithResult(1));
+
+        // assert
+        var rejection = Assert.IsType<RejectedOrder>(response);
+        Assert.Equal(1, rejection.OrderId);
+        Assert.Empty(await app.ReadOrdersAsync());
+    }
+
     private static Task<T> ReadAsync<T>(Channel<T> channel)
         => channel.Reader.ReadAsync(TestToken).AsTask().WaitAsync(s_timeout, TestToken);
 
@@ -906,6 +924,25 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
             db.Orders.Add(new Order { Id = request.Id });
             await db.SaveChangesAsync(cancellationToken);
             return new OrderStatus(false);
+        }
+    }
+
+    public record OrderResult(int OrderId);
+
+    public sealed record RejectedOrder(int OrderId) : OrderResult(OrderId);
+
+    public sealed record StoreOrderWithResult(int Id) : IEventRequest<OrderResult>;
+
+    public sealed class StoreOrderWithResultHandler(OrderContext db)
+        : IEventRequestHandler<StoreOrderWithResult, OrderResult>
+    {
+        public async ValueTask<OrderResult> HandleAsync(
+            StoreOrderWithResult request,
+            CancellationToken cancellationToken)
+        {
+            db.Orders.Add(new Order { Id = request.Id });
+            await db.SaveChangesAsync(cancellationToken);
+            return new RejectedOrder(request.Id);
         }
     }
 

@@ -16,10 +16,13 @@ public static class MessageBusHostBuilderExtensions
 {
     /// <summary>
     /// Adds a check for non-null request responses assignable to <typeparamref name="TResponse"/>; with
-    /// <c>UseTransaction()</c>, a failure reported by any check undoes the handler's changes without suppressing
-    /// the reply. Only handlers whose declared response type could match a check need savepoints; an interface
-    /// or <see cref="object"/> response or check can require a savepoint without ever matching at runtime.
+    /// <c>UseTransaction()</c>, a failure reported by any check undoes the handler's changes and the reply is still
+    /// sent. A request whose declared response type could match a check fails before its handler runs if savepoints
+    /// are unavailable.
     /// </summary>
+    /// <remarks>
+    /// An interface or <see cref="object"/> response or check can require a savepoint even if no response matches.
+    /// </remarks>
     /// <typeparam name="TResponse">The response type the check applies to.</typeparam>
     /// <param name="builder">The host builder.</param>
     /// <param name="isFailure">Returns <see langword="true"/> when the response is a failure.</param>

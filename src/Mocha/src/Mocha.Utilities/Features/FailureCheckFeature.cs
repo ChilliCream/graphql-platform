@@ -57,9 +57,10 @@ internal sealed class FailureCheckFeature
             return checkType.IsInterface && CanSupplyInterfacesDynamically(responseType);
         }
 
-        if (responseType.IsInterface && IsExactType(checkType))
+        if (IsExactType(checkType))
         {
-            return responseType.IsAssignableFrom(checkType) || CanSupplyInterfacesDynamically(checkType);
+            return responseType.IsAssignableFrom(checkType)
+                || (responseType.IsInterface && CanSupplyInterfacesDynamically(checkType));
         }
 
         if (IsNonVariantClass(checkType) && IsNonVariantClass(responseType))
