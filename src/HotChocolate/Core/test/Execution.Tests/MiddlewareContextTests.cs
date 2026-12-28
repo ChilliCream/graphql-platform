@@ -116,7 +116,7 @@ public sealed class MiddlewareContextTests
     {
         // arrange
         var services = new ServiceCollection()
-            .AddSingleton(typeof(string), "hello")
+            .AddSingleton("hello")
             .BuildServiceProvider();
 
         // assert

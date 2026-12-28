@@ -56,37 +56,36 @@ internal sealed class DownloadSchemaCommand : Command
             schemaFilePath = Path.Combine(fileSystem.GetCurrentDirectory(), schemaFilePath);
         }
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Downloading schema from stage '{stageName.EscapeMarkup()}' of API '{apiId.EscapeMarkup()}'",
-            "Failed to download the schema."))
+            "Failed to download the schema.");
+
+        Stream schemaStream;
+        try
         {
-            Stream schemaStream;
-            try
-            {
-                schemaStream = await client.DownloadLatestSchemaAsync(
-                    apiId,
-                    stageName,
-                    cancellationToken);
-            }
-            catch (NitroClientNotFoundException ex)
-            {
-                throw Exit(ex.Message);
-            }
-
-            await using (schemaStream)
-            {
-                if (fileSystem.FileExists(schemaFilePath))
-                {
-                    fileSystem.DeleteFile(schemaFilePath);
-                }
-
-                await using var fileStream = fileSystem.CreateFile(schemaFilePath);
-                await schemaStream.CopyToAsync(fileStream, cancellationToken);
-            }
-
-            activity.Success($"Downloaded the schema from stage '{stageName.EscapeMarkup()}'.");
-
-            return ExitCodes.Success;
+            schemaStream = await client.DownloadLatestSchemaAsync(
+                apiId,
+                stageName,
+                cancellationToken);
         }
+        catch (NitroClientNotFoundException ex)
+        {
+            throw Exit(ex.Message);
+        }
+
+        await using (schemaStream)
+        {
+            if (fileSystem.FileExists(schemaFilePath))
+            {
+                fileSystem.DeleteFile(schemaFilePath);
+            }
+
+            await using var fileStream = fileSystem.CreateFile(schemaFilePath);
+            await schemaStream.CopyToAsync(fileStream, cancellationToken);
+        }
+
+        activity.Success($"Downloaded the schema from stage '{stageName.EscapeMarkup()}'.");
+
+        return ExitCodes.Success;
     }
 }

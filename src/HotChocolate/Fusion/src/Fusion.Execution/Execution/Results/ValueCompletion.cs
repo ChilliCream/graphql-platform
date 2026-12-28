@@ -336,7 +336,8 @@ internal sealed class ValueCompletion
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet,
         IError error,
-        CompactPath path)
+        CompactPath path,
+        bool sourceFailed)
     {
         if (target.IsNullOrInvalidated)
         {
@@ -358,7 +359,7 @@ internal sealed class ValueCompletion
             }
         }
 
-        return CompleteErrorResult(target, resultSelectionSet);
+        return CompleteErrorResult(target, resultSelectionSet, sourceFailed);
     }
 
     public bool BuildErrorResult(Path path, IError error)
@@ -383,7 +384,8 @@ internal sealed class ValueCompletion
 
     public bool CompleteErrorResult(
         CompositeResultElement target,
-        ResultSelectionSet resultSelectionSet)
+        ResultSelectionSet resultSelectionSet,
+        bool sourceFailed)
     {
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
@@ -392,10 +394,17 @@ internal sealed class ValueCompletion
                 return true;
             }
 
-            if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal
-                || fieldResult.IsExcluded
-                || fieldResult.Selection is not { IsNonNull: true })
+            if (!target.TryGetProperty(responseName, out var fieldResult) || fieldResult.IsExcluded)
+            {
+                continue;
+            }
+
+            if (sourceFailed && fieldResult.Selection is { IsValueTypeNamedType: true })
+            {
+                RecordFailedSource(fieldResult, ChildSet(target, fieldResult, resultSelectionSet));
+            }
+
+            if (fieldResult.IsInternal || fieldResult.Selection is not { IsNonNull: true })
             {
                 continue;
             }
@@ -704,6 +713,7 @@ internal sealed class ValueCompletion
         {
             if (errorTrie?.FindFieldError() is { } sharedError)
             {
+                RecordFailedSource(target, resultSelectionSet);
                 PocketErrors(target.Path, resultSelectionSet, sharedError);
             }
 
@@ -743,7 +753,7 @@ internal sealed class ValueCompletion
                 target.CompactPath);
         }
 
-        return BuildErrorResult(target, resultSelectionSet, fallbackError, target.CompactPath);
+        return BuildErrorResult(target, resultSelectionSet, fallbackError, target.CompactPath, sourceFailed: true);
     }
 
     /// <summary>
@@ -776,6 +786,8 @@ internal sealed class ValueCompletion
     {
         var path = target.Path;
         var lookupError = errorTrie.Error;
+        RecordFailedSource(target, resultSelectionSet);
+
         if (errorTrie.Count > 0)
         {
             foreach (var responseName in resultSelectionSet.ResponseNames)
@@ -892,6 +904,38 @@ internal sealed class ValueCompletion
         }
 
         return ApplyPocketedErrors(target);
+    }
+
+    private static ResultSelectionSet? ChildSet(
+        CompositeResultElement parent, CompositeResultElement field, ResultSelectionSet selections)
+        => selections.TryGetChild(field.AssertSelection().ResponseName, parent.AssertSelectionSet().Type);
+
+    private static void RecordFailedSource(CompositeResultElement target, ResultSelectionSet? selections)
+    {
+        if (target.ValueKind is JsonValueKind.Undefined)
+        {
+            target.RecordSourceNull(failed: true);
+        }
+        else if (selections is not null && target.ValueKind is JsonValueKind.Array)
+        {
+            foreach (var item in target.EnumerateArray())
+            {
+                RecordFailedSource(item, selections);
+            }
+        }
+        else if (selections is not null && target.ValueKind is JsonValueKind.Object)
+        {
+            foreach (var name in selections.ResponseNames)
+            {
+                if (target.TryGetProperty(name, out var field)
+                    && !field.IsExcluded
+                    && field.Selection is { IsValueTypeNamedType: true } selection
+                    && IsLookupField(selections, selection))
+                {
+                    RecordFailedSource(field, ChildSet(target, field, selections));
+                }
+            }
+        }
     }
 
     private static bool IsLookupField(ResultSelectionSet selections, Selection selection)
@@ -1061,6 +1105,11 @@ internal sealed class ValueCompletion
         IError error,
         Path path)
     {
+        if (selection.IsValueTypeNamedType)
+        {
+            fieldResult.RecordSourceNull(failed: true);
+        }
+
         ForwardError(error, path);
 
         switch (_errorHandlingMode)
@@ -1204,13 +1253,21 @@ internal sealed class ValueCompletion
 
         if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
         {
-            if (errorTrie?.FindFieldError() is { } error
-                && resultSelectionSet is not null)
+            var error = errorTrie?.FindFieldError();
+            if (error is null)
             {
-                PocketErrors(target.Path, resultSelectionSet, error);
+                target.RecordSourceNull(failed: false);
+            }
+            else
+            {
+                RecordFailedSource(target, resultSelectionSet);
+                if (resultSelectionSet is not null)
+                {
+                    PocketErrors(target.Path, resultSelectionSet, error);
+                }
             }
 
-            // For shared parent types we keep the target untouched so that
+            // For shared parent types we keep the target uninitialized so that
             // sibling subgraph results can still initialize and populate it.
             return true;
         }

@@ -104,24 +104,22 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
 
         // assert - Reopen and verify persistence
         stream.Position = 0;
-        using (var readArchive = McpFeatureCollectionArchive.Open(stream, leaveOpen: true))
-        {
-            var retrievedMetadata = await readArchive.GetArchiveMetadataAsync(TestContext.Current.CancellationToken);
-            Assert.NotNull(retrievedMetadata);
-            Assert.Equal(metadata.FormatVersion, retrievedMetadata.FormatVersion);
+        using var readArchive = McpFeatureCollectionArchive.Open(stream, leaveOpen: true);
+        var retrievedMetadata = await readArchive.GetArchiveMetadataAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(retrievedMetadata);
+        Assert.Equal(metadata.FormatVersion, retrievedMetadata.FormatVersion);
 
-            var prompt = await readArchive.TryGetPromptAsync("GetUsersPrompt", TestContext.Current.CancellationToken);
-            Assert.NotNull(prompt);
-            Assert.True(JsonElement.DeepEquals(promptSettings.RootElement, prompt.Settings.RootElement));
-            prompt.Dispose();
+        var prompt = await readArchive.TryGetPromptAsync("GetUsersPrompt", TestContext.Current.CancellationToken);
+        Assert.NotNull(prompt);
+        Assert.True(JsonElement.DeepEquals(promptSettings.RootElement, prompt.Settings.RootElement));
+        prompt.Dispose();
 
-            using var tool = await readArchive.TryGetToolAsync("GetUsers", TestContext.Current.CancellationToken);
-            Assert.NotNull(tool);
-            Assert.Equal(operation, tool.Document.ToArray());
-            Assert.NotNull(tool.Settings);
-            Assert.True(JsonElement.DeepEquals(toolSettings.RootElement, tool.Settings.RootElement));
-            Assert.Equal(viewHtml, tool.ViewHtml?.ToArray());
-        }
+        using var tool = await readArchive.TryGetToolAsync("GetUsers", TestContext.Current.CancellationToken);
+        Assert.NotNull(tool);
+        Assert.Equal(operation, tool.Document.ToArray());
+        Assert.NotNull(tool.Settings);
+        Assert.True(JsonElement.DeepEquals(toolSettings.RootElement, tool.Settings.RootElement));
+        Assert.Equal(viewHtml, tool.ViewHtml?.ToArray());
     }
 
     [Fact]
@@ -130,8 +128,8 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
         // arrange
         await using var stream = CreateStream();
         var metadata = CreateTestMetadata();
-        using var settings1 = JsonDocument.Parse("""{ "messages": [] }""");
-        using var settings2 = JsonDocument.Parse("""{ "messages": [] }""");
+        using var settings1 = JsonDocument.Parse("""{ "title": "Prompt1" }""");
+        using var settings2 = JsonDocument.Parse("""{ "title": "Prompt2" }""");
         const string name1 = "Prompt1";
         const string name2 = "Prompt2";
 
@@ -153,18 +151,16 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
 
         // assert - Verify both prompts exist
         stream.Position = 0;
-        using (var readArchive = McpFeatureCollectionArchive.Open(stream, leaveOpen: true))
-        {
-            var prompt1 = await readArchive.TryGetPromptAsync(name1, TestContext.Current.CancellationToken);
-            Assert.NotNull(prompt1);
-            Assert.True(JsonElement.DeepEquals(settings1.RootElement, prompt1.Settings.RootElement));
-            prompt1.Dispose();
+        using var readArchive = McpFeatureCollectionArchive.Open(stream, leaveOpen: true);
+        var prompt1 = await readArchive.TryGetPromptAsync(name1, TestContext.Current.CancellationToken);
+        Assert.NotNull(prompt1);
+        Assert.True(JsonElement.DeepEquals(settings1.RootElement, prompt1.Settings.RootElement));
+        prompt1.Dispose();
 
-            var prompt2 = await readArchive.TryGetPromptAsync(name2, TestContext.Current.CancellationToken);
-            Assert.NotNull(prompt2);
-            Assert.True(JsonElement.DeepEquals(settings2.RootElement, prompt2.Settings.RootElement));
-            prompt2.Dispose();
-        }
+        var prompt2 = await readArchive.TryGetPromptAsync(name2, TestContext.Current.CancellationToken);
+        Assert.NotNull(prompt2);
+        Assert.True(JsonElement.DeepEquals(settings2.RootElement, prompt2.Settings.RootElement));
+        prompt2.Dispose();
     }
 
     [Fact]
@@ -301,15 +297,13 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
 
         // assert - Reopen and verify persistence
         stream.Position = 0;
-        using (var readArchive = McpFeatureCollectionArchive.Open(stream, leaveOpen: true))
-        {
-            var prompt = await readArchive.TryGetPromptAsync("GetUsersPrompt", TestContext.Current.CancellationToken);
+        using var readArchive = McpFeatureCollectionArchive.Open(stream, leaveOpen: true);
+        var prompt = await readArchive.TryGetPromptAsync("GetUsersPrompt", TestContext.Current.CancellationToken);
 
-            Assert.NotNull(prompt);
-            Assert.Equal("Test Prompt", prompt.Settings.RootElement.GetProperty("title").GetString());
+        Assert.NotNull(prompt);
+        Assert.Equal("Test Prompt", prompt.Settings.RootElement.GetProperty("title").GetString());
 
-            prompt.Dispose();
-        }
+        prompt.Dispose();
     }
 
     [Fact]
@@ -471,14 +465,12 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
 
         // assert - Reopen and verify persistence
         stream.Position = 0;
-        using (var readArchive = McpFeatureCollectionArchive.Open(stream, leaveOpen: true))
-        {
-            using var tool = await readArchive.TryGetToolAsync("GetUserById", TestContext.Current.CancellationToken);
+        using var readArchive = McpFeatureCollectionArchive.Open(stream, leaveOpen: true);
+        using var tool = await readArchive.TryGetToolAsync("GetUserById", TestContext.Current.CancellationToken);
 
-            Assert.NotNull(tool);
-            Assert.Equal(operation, tool.Document.ToArray());
-            Assert.Equal("TestTool", tool.Settings?.RootElement.GetProperty("title").GetString());
-        }
+        Assert.NotNull(tool);
+        Assert.Equal(operation, tool.Document.ToArray());
+        Assert.Equal("TestTool", tool.Settings?.RootElement.GetProperty("title").GetString());
     }
 
     [Fact]
@@ -500,7 +492,8 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
         var prompt = await archive.TryGetPromptAsync("GetUserPrompt", TestContext.Current.CancellationToken);
 
         Assert.NotNull(prompt);
-        Assert.True(JsonElement.DeepEquals(prompt.Settings.RootElement, prompt.Settings.RootElement));
+        Assert.True(
+            JsonElement.DeepEquals(promptSettings.RootElement, prompt.Settings.RootElement));
 
         // assert - Tools
         using var tool = await archive.TryGetToolAsync("GetUser", TestContext.Current.CancellationToken);
@@ -656,7 +649,7 @@ public sealed class McpFeatureCollectionArchiveTests : IDisposable
 
             var readSettings = McpPromptSettingsSerializer.Parse(prompt!.Settings);
 
-            parsedDefinition = PromptDefinition.Create("TestPrompt", readSettings);
+            parsedDefinition = PromptDefinition.Create(promptName, readSettings);
         }
 
         // assert
