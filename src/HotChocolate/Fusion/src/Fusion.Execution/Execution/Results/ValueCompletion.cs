@@ -336,7 +336,8 @@ internal sealed class ValueCompletion
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet,
         IError error,
-        CompactPath path)
+        CompactPath path,
+        bool sourceFailed)
     {
         if (target.IsNullOrInvalidated)
         {
@@ -358,7 +359,7 @@ internal sealed class ValueCompletion
             }
         }
 
-        return CompleteErrorResult(target, resultSelectionSet);
+        return CompleteErrorResult(target, resultSelectionSet, sourceFailed);
     }
 
     public bool BuildErrorResult(Path path, IError error)
@@ -383,7 +384,54 @@ internal sealed class ValueCompletion
 
     public bool CompleteErrorResult(
         CompositeResultElement target,
-        ResultSelectionSet resultSelectionSet)
+        ResultSelectionSet resultSelectionSet,
+        bool sourceFailed)
+    {
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (target.IsNullOrInvalidated)
+            {
+                return true;
+            }
+
+            if (!target.TryGetProperty(responseName, out var fieldResult) || fieldResult.IsExcluded)
+            {
+                continue;
+            }
+
+            if (sourceFailed && fieldResult.Selection is { IsValueTypeNamedType: true })
+            {
+                RecordFailedSource(fieldResult, ChildSet(target, fieldResult, resultSelectionSet));
+            }
+
+            if (fieldResult.IsInternal || fieldResult.Selection is not { IsNonNull: true })
+            {
+                continue;
+            }
+
+            if (_errorHandlingMode is ErrorHandlingMode.Propagate
+                && PropagateNullValues(fieldResult))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Completes a target that its lookup does not fetch: every non-null field of
+    /// <paramref name="resultSelectionSet"/> without a value and without a path in
+    /// <paramref name="errorPaths"/> reports a non-null violation, whose path is added when the field stays.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution needs to be halted.
+    /// </returns>
+    public bool CompleteUnmappedTarget(
+        CompositeResultElement target,
+        ResultSelectionSet resultSelectionSet,
+        ref HashSet<Path>? errorPaths)
     {
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
@@ -395,15 +443,37 @@ internal sealed class ValueCompletion
             if (!target.TryGetProperty(responseName, out var fieldResult)
                 || fieldResult.IsInternal
                 || fieldResult.IsExcluded
-                || fieldResult.Selection is not { IsNonNull: true })
+                || fieldResult.ValueKind is not JsonValueKind.Undefined
+                || fieldResult.Selection is not { IsNonNull: true } selection
+                || !IsLookupField(resultSelectionSet, selection))
             {
                 continue;
             }
 
-            if (_errorHandlingMode is ErrorHandlingMode.Propagate
+            Path? fieldPath = null;
+
+            if (errorPaths is not null)
+            {
+                fieldPath = fieldResult.CompactPath.ToPath(fieldResult.Operation);
+
+                if (errorPaths.Contains(fieldPath))
+                {
+                    continue;
+                }
+            }
+
+            if (!TryCompleteNullValue(JsonValueKind.Null, fieldResult, errorTrie: null, selection, null)
+                && _errorHandlingMode is ErrorHandlingMode.Propagate
                 && PropagateNullValues(fieldResult))
             {
                 return false;
+            }
+
+            // A field whose null did not propagate stays reachable through the same target again.
+            if (!target.IsNullOrInvalidated)
+            {
+                errorPaths ??= [];
+                errorPaths.Add(fieldPath ?? fieldResult.CompactPath.ToPath(fieldResult.Operation));
             }
         }
 
@@ -643,6 +713,7 @@ internal sealed class ValueCompletion
         {
             if (errorTrie?.FindFieldError() is { } sharedError)
             {
+                RecordFailedSource(target, resultSelectionSet);
                 PocketErrors(target.Path, resultSelectionSet, sharedError);
             }
 
@@ -682,7 +753,7 @@ internal sealed class ValueCompletion
                 target.CompactPath);
         }
 
-        return BuildErrorResult(target, resultSelectionSet, fallbackError, target.CompactPath);
+        return BuildErrorResult(target, resultSelectionSet, fallbackError, target.CompactPath, sourceFailed: true);
     }
 
     /// <summary>
@@ -715,6 +786,8 @@ internal sealed class ValueCompletion
     {
         var path = target.Path;
         var lookupError = errorTrie.Error;
+        RecordFailedSource(target, resultSelectionSet);
+
         if (errorTrie.Count > 0)
         {
             foreach (var responseName in resultSelectionSet.ResponseNames)
@@ -831,6 +904,38 @@ internal sealed class ValueCompletion
         }
 
         return ApplyPocketedErrors(target);
+    }
+
+    private static ResultSelectionSet? ChildSet(
+        CompositeResultElement parent, CompositeResultElement field, ResultSelectionSet selections)
+        => selections.TryGetChild(field.AssertSelection().ResponseName, parent.AssertSelectionSet().Type);
+
+    private static void RecordFailedSource(CompositeResultElement target, ResultSelectionSet? selections)
+    {
+        if (target.ValueKind is JsonValueKind.Undefined)
+        {
+            target.RecordSourceNull(failed: true);
+        }
+        else if (selections is not null && target.ValueKind is JsonValueKind.Array)
+        {
+            foreach (var item in target.EnumerateArray())
+            {
+                RecordFailedSource(item, selections);
+            }
+        }
+        else if (selections is not null && target.ValueKind is JsonValueKind.Object)
+        {
+            foreach (var name in selections.ResponseNames)
+            {
+                if (target.TryGetProperty(name, out var field)
+                    && !field.IsExcluded
+                    && field.Selection is { IsValueTypeNamedType: true } selection
+                    && IsLookupField(selections, selection))
+                {
+                    RecordFailedSource(field, ChildSet(target, field, selections));
+                }
+            }
+        }
     }
 
     private static bool IsLookupField(ResultSelectionSet selections, Selection selection)
@@ -1000,6 +1105,11 @@ internal sealed class ValueCompletion
         IError error,
         Path path)
     {
+        if (selection.IsValueTypeNamedType)
+        {
+            fieldResult.RecordSourceNull(failed: true);
+        }
+
         ForwardError(error, path);
 
         switch (_errorHandlingMode)
@@ -1143,13 +1253,21 @@ internal sealed class ValueCompletion
 
         if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
         {
-            if (errorTrie?.FindFieldError() is { } error
-                && resultSelectionSet is not null)
+            var error = errorTrie?.FindFieldError();
+            if (error is null)
             {
-                PocketErrors(target.Path, resultSelectionSet, error);
+                target.RecordSourceNull(failed: false);
+            }
+            else
+            {
+                RecordFailedSource(target, resultSelectionSet);
+                if (resultSelectionSet is not null)
+                {
+                    PocketErrors(target.Path, resultSelectionSet, error);
+                }
             }
 
-            // For shared parent types we keep the target untouched so that
+            // For shared parent types we keep the target uninitialized so that
             // sibling subgraph results can still initialize and populate it.
             return true;
         }

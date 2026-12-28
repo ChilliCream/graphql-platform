@@ -101,7 +101,7 @@ public sealed partial class OperationPlanContext
             DeferConditionFlags,
             requestContext.Schema.GetOptions().PathSegmentLocalPoolCapacity);
 
-        _executionState.Initialize(_collectTelemetry, cancellationTokenSource);
+        _executionState.Initialize(this, _collectTelemetry, cancellationTokenSource);
 
         var maxNodeId = operationPlan.MaxNodeId;
         EnsureNodeArrayCapacity(maxNodeId);

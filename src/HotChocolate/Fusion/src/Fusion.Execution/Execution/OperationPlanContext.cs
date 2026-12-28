@@ -972,6 +972,129 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         }
     }
 
+    /// <summary>
+    /// Creates the variable value sets of a lookup and reports a non-null violation for every
+    /// non-null field of <paramref name="resultSelectionSet"/> on a target that gets no variable set.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution was halted.
+    /// </returns>
+    internal bool TryCreateLookupVariableValueSets(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<string> forwardedVariables,
+        ReadOnlySpan<OperationRequirement> requirements,
+        EntityReuseCandidateList? candidates,
+        ResultSelectionSet resultSelectionSet,
+        out ImmutableArray<VariableValues> variableValueSets,
+        out int reusedCount)
+    {
+        // Imported requirements carry the variable sets of the enclosing scope, which this
+        // result's targets cannot be matched against.
+        if (requirements.Length == 0 || CountImportedRequirementKeys(requirements) > 0)
+        {
+            variableValueSets = CreateVariableValueSets(
+                selectionSets,
+                forwardedVariables,
+                requirements,
+                candidates,
+                out reusedCount);
+            return true;
+        }
+
+        variableValueSets = _resultStore.CreateLookupVariableValueSets(
+            selectionSets,
+            GetPathThroughVariables(forwardedVariables),
+            requirements,
+            forwardedVariables.Length == 0 ? candidates : null,
+            resultSelectionSet,
+            out reusedCount,
+            out var canExecutionContinue);
+
+        if (!canExecutionContinue)
+        {
+            ExecutionState.CancelProcessing();
+        }
+
+        return canExecutionContinue;
+    }
+
+    /// <summary>
+    /// Reports a non-null violation for every non-null field without a value on the lookup
+    /// targets of <paramref name="node"/>, which a skipped or failed dependency kept from running.
+    /// </summary>
+    internal void CompleteSkippedTargets(ExecutionNode node)
+    {
+        switch (node)
+        {
+            case OperationExecutionNode operation:
+                if (!ExecutionNode.IsSkipped(Variables, operation.Conditions, operation.ConditionAlternatives))
+                {
+                    CompleteSkippedTargets(
+                        [operation.Target],
+                        operation.Requirements,
+                        operation.ResultSelectionSet);
+                }
+
+                break;
+
+            case OperationBatchExecutionNode batch:
+                foreach (var operation in batch.Operations)
+                {
+                    if (!CompleteSkippedTargets(operation))
+                    {
+                        return;
+                    }
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Reports a non-null violation for every non-null field without a value on the lookup
+    /// targets of <paramref name="operation"/>, which a skipped or failed dependency kept from running.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c>, if the execution can continue.
+    /// <c>false</c>, if the execution was halted.
+    /// </returns>
+    internal bool CompleteSkippedTargets(OperationDefinition operation)
+    {
+        if (ExecutionNode.IsSkipped(Variables, operation.Conditions, operation.ConditionAlternatives))
+        {
+            return true;
+        }
+
+        return operation switch
+        {
+            SingleOperationDefinition single
+                => CompleteSkippedTargets([single.Target], single.Requirements, single.ResultSelectionSet),
+            BatchOperationDefinition batch
+                => CompleteSkippedTargets(batch.Targets, batch.Requirements, batch.ResultSelectionSet),
+            _ => true
+        };
+    }
+
+    private bool CompleteSkippedTargets(
+        ReadOnlySpan<SelectionPath> selectionSets,
+        ReadOnlySpan<OperationRequirement> requirements,
+        ResultSelectionSet resultSelectionSet)
+    {
+        if (requirements.Length == 0 || CountImportedRequirementKeys(requirements) > 0)
+        {
+            return true;
+        }
+
+        if (!_resultStore.CompleteSkippedTargets(selectionSets, resultSelectionSet))
+        {
+            ExecutionState.CancelProcessing();
+            return false;
+        }
+
+        return true;
+    }
+
     internal ImmutableArray<CompactPath> GetResultPaths(SelectionPath selectionSet)
         => _resultStore.GetResultPaths(selectionSet);
 
