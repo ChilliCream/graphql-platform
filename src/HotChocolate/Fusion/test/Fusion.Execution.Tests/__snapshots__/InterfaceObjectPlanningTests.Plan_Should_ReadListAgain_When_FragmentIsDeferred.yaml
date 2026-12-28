@@ -1,0 +1,159 @@
+id: d2bf7775bf6c7f8b6f7509aa552f521c2fa24ade9dff3bf7d9737034ac809177
+operation:
+  - document: |
+      {
+        items {
+          __typename @fusion__requirement
+          id
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+          }
+        }
+      hash: efd9f65c8271fd13995bb7f4dd46e9ad1866548b471f11f9d71703e6370d0319
+      shortHash: efd9f65c
+      xxHash: 8425488985817744940
+    resultSelectionSet: >-
+      { items { id } }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_defer_1
+      kind: Query
+      document: |
+        query Op_defer_1($__fusion_1_id: ID!) {
+          itemById(id: $__fusion_1_id) {
+            __typename
+            ... on Car {
+              id
+            }
+            id
+          }
+        }
+      hash: b3aae7ebc900abed2d89aad3bf84aef2c0bb9497d17054f37ff604b89741fdfe
+      shortHash: b3aae7eb
+      xxHash: 17492794352048367033
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { __typename id ... on Car { __typename id } }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.items
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+deliveryGroups:
+  - id: 0
+    path: $.items
+incrementalPlans:
+  - deliveryGroupIds:
+      - 0
+    parentNodeId: 2
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.items
+        selectionMap: >-
+          id
+    operation:
+      - document: |
+          {
+            items {
+              __typename @fusion__requirement
+              twins {
+                __typename @fusion__requirement
+                id
+              }
+              id @fusion__requirement
+              ... on Car {
+                twins {
+                  __typename @fusion__requirement
+                  title
+                }
+                id @fusion__requirement
+              }
+            }
+          }
+        kind: Query
+        id: 123456789101112#defer_0
+        hash: 123456789101112#defer_0
+        shortHash: "123456789101112"
+    nodes:
+      - id: 1
+        type: Operation
+        schema: a
+        operation:
+          name: Op_defer_3
+          kind: Query
+          document: |
+            query Op_defer_3($__fusion_3_id: ID!) {
+              itemById(id: $__fusion_3_id) {
+                __typename
+              }
+            }
+          hash: 9546b30ae5e0a2bcf7706ae055ba271620c0f0d4eb622becbd503ea1edbe6c65
+          shortHash: 9546b30a
+          xxHash: 1105274243985656312
+        lookupTypeName: Item
+        resultSelectionSet: >-
+          { __typename }
+        source: $.itemById
+        target: $.items
+        requirements:
+          - name: __fusion_3_id
+            type: ID!
+            path: $.items
+            selectionMap: >-
+              id
+        dependencies:
+          - parentNodeId: 2
+      - id: 2
+        type: Operation
+        schema: b
+        operation:
+          name: Op_defer_4
+          kind: Query
+          document: |
+            query Op_defer_4($__fusion_4_id: ID!) {
+              itemById(id: $__fusion_4_id) {
+                twins {
+                  title
+                }
+              }
+            }
+          hash: 001ad8e8bfeaaca89b6166107d3d96508b411779e9cb4d4a65f34746aab4ad20
+          shortHash: 001ad8e8
+          xxHash: 10856726754158046858
+        lookupTypeName: Car
+        resultSelectionSet: >-
+          { twins { title } }
+        source: $.itemById
+        target: $.items<Car>
+        requirements:
+          - name: __fusion_4_id
+            type: ID!
+            path: $.items<Car>
+            selectionMap: >-
+              id

@@ -209,6 +209,52 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
         }
         """;
 
+    private const string ItemSchemaA =
+        """
+        # name: a
+        type Query {
+          itemById(id: ID!): Item @lookup @internal
+        }
+        interface Item @key(fields: "id") {
+          id: ID!
+          stock: String
+        }
+        type Car implements Item @key(fields: "id") {
+          id: ID!
+          stock: String
+        }
+        type Bike implements Item @key(fields: "id") {
+          id: ID!
+          stock: String
+        }
+        """;
+
+    private const string ItemSchemaB =
+        """
+        # name: b
+        type Query {
+          items: [Item!]!
+          itemById(id: ID!): Item @lookup @internal
+        }
+        type Item @interfaceObject @key(fields: "id") {
+          id: ID!
+          title: String!
+          twins: [Item!]!
+        }
+        """;
+
+    private const string ItemSchemaC =
+        """
+        # name: c
+        type Query {
+          itemById(id: ID!): Item @lookup @internal
+        }
+        type Item @interfaceObject @key(fields: "id") {
+          id: ID!
+          rating: String
+        }
+        """;
+
     [Fact]
     public void Plan_Should_Route_Fragment_Narrowing_To_Covering_Lookup()
     {
@@ -572,6 +618,71 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
                   __typename
                   id
                   balance
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_KeepConditionsOfFragment_When_ListBelowItIsLookedUpOnItsItems()
+    {
+        // arrange
+        var schema = ComposeSchema(ItemSchemaA, ItemSchemaB, ItemSchemaC);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($a: Boolean!) {
+              items {
+                id
+                twins {
+                  id
+                }
+                ... on Car @include(if: $a) {
+                  t: twins {
+                    title
+                  }
+                  twins {
+                    title
+                    stock
+                    rating
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ReadListAgain_When_FragmentIsDeferred()
+    {
+        // arrange
+        var schema = ComposeSchema(ItemSchemaA, ItemSchemaB, ItemSchemaC);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                ... @defer {
+                  twins {
+                    id
+                  }
+                  ... on Car {
+                    twins {
+                      title
+                    }
+                  }
                 }
               }
             }

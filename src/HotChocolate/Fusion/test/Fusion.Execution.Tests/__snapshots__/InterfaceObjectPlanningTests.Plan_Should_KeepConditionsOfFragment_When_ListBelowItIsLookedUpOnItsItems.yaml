@@ -1,0 +1,219 @@
+id: 4159038f6df2917aad85b25a3dfd1527a21370d9f4e48f1e743735049bb11a68
+operation:
+  - document: |
+      query($a: Boolean!) {
+        items {
+          __typename @fusion__requirement
+          id
+          id @fusion__requirement
+          twins {
+            __typename @fusion__requirement
+            id
+          }
+          ... on Car @include(if: $a) {
+            t: twins {
+              __typename @fusion__requirement
+              title
+            }
+            twins {
+              __typename @fusion__requirement
+              title
+              stock
+              rating
+            }
+            id @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+            twins {
+              id
+            }
+          }
+        }
+      hash: b99cf9892f0d60f1accbb1ab27af776fc76fd57f376fc93a0d8323fbfe94eaf1
+      shortHash: b99cf989
+      xxHash: 17203214008677401579
+    resultSelectionSet: >-
+      { items { id twins { id } } }
+  - id: 2
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($a: Boolean!, $__fusion_1_id: ID!) {
+          itemById(id: $__fusion_1_id) {
+            __typename
+            ... on Car @include(if: $a) {
+              id
+            }
+          }
+        }
+      hash: 71bc48dc2311d4f37797150736dcf744d3732c5dfa788273b26c4db873952c1a
+      shortHash: 71bc48dc
+      xxHash: 9291947370055680389
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { __typename ... on Car { id } }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.items
+        selectionMap: >-
+          id
+    forwardedVariables:
+      - a
+    dependencies:
+      - id: 1
+  - id: 5
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_4_id: ID!) {
+          itemById(id: $__fusion_4_id) {
+            __typename
+            stock
+          }
+        }
+      hash: c228bebdd0eb146ac1dc38c9ea954b5cf471a14ba375165f344c42b2ac7d8ba7
+      shortHash: c228bebd
+      xxHash: 8567812743213064302
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { __typename stock }
+    source: $.itemById
+    target: $.items<Car>.twins
+    requirements:
+      - name: __fusion_4_id
+        type: ID!
+        path: $.items<Car>.twins
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+      - id: 2
+  - id: 6
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_6
+      kind: Query
+      document: |
+        query Op_123456789101112_6($__fusion_5_id: ID!) {
+          itemById(id: $__fusion_5_id) {
+            rating
+          }
+        }
+      hash: 985fcfbc65fedf66a6093cbe47a56cbac56ed7f7e2dfe06cd579e08784a18185
+      shortHash: 985fcfbc
+      xxHash: 15174572636641587035
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { rating }
+    source: $.itemById
+    target: $.items<Car>.twins
+    requirements:
+      - name: __fusion_5_id
+        type: ID!
+        path: $.items<Car>.twins
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+      - id: 2
+  - id: 3
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_id: ID!) {
+          itemById(id: $__fusion_2_id) {
+            t: twins {
+              title
+            }
+          }
+        }
+      hash: 80f744b8dc85bb0063ff437dda9c07b8194be9c93b9a6dda896e106fa7041cd9
+      shortHash: 80f744b8
+      xxHash: 14719473854143560136
+    lookupTypeName: Car
+    resultSelectionSet: >-
+      { t { title } }
+    source: $.itemById
+    target: $.items<Car>
+    batchingGroupId: 7
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.items<Car>
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 2
+  - id: 4
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_3_id: ID!) {
+          itemById(id: $__fusion_3_id) {
+            title
+          }
+        }
+      hash: 46837d6f001481f27ab18d2a4dad1d282aedbc087152d30625a95dcda7c628bb
+      shortHash: 46837d6f
+      xxHash: 13551077520821939778
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { title }
+    source: $.itemById
+    target: $.items<Car>.twins
+    batchingGroupId: 7
+    requirements:
+      - name: __fusion_3_id
+        type: ID!
+        path: $.items<Car>.twins
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+      - id: 2

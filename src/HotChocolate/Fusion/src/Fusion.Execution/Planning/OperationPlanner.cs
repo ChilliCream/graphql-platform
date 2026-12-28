@@ -73,7 +73,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 17, 0);
+    public static Version Version { get; } = new(2, 42, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1131,6 +1131,36 @@ public sealed partial class OperationPlanner
         Backlog backlog,
         PlanQueue possiblePlans)
     {
+        if (workItem.ProviderStepIds is { } providerStepIds)
+        {
+            PlanLookupFromProviders(workItem, lookup, providerStepIds, current, backlog, possiblePlans);
+            return;
+        }
+
+        if (TrySplitFetchedLists(workItem, lookup, ref current, out var remaining, out var listWorkItems))
+        {
+            for (var i = listWorkItems.Count - 1; i >= 0; i--)
+            {
+                backlog = backlog.Push(listWorkItems[i]);
+            }
+
+            if (remaining is null)
+            {
+                possiblePlans.EnqueueBranches(current with
+                {
+                    Backlog = backlog,
+                    RemainingCost = PlannerCostEstimator.EstimateRemainingCost(
+                        current.Options,
+                        current.MaxDepth,
+                        current.OpsPerLevel,
+                        backlog.Cost)
+                });
+                return;
+            }
+
+            workItem = workItem with { SelectionSet = workItem.SelectionSet with { Node = remaining } };
+        }
+
         var depthUpdates = CreateDependencyDepthUpdates(current);
         current = InlineLookupRequirements(
             workItem.SelectionSet,
@@ -1247,9 +1277,10 @@ public sealed partial class OperationPlanner
             sourceSchemaNodePolicy: workItem.SourceSchemaNodePolicy is null
                 ? null
                 : SourceSchemaNodePlanningPolicy.Descendant,
-            sibling: current.Options.UseDependencyDepth && lookup is not null
-                ? workItem
-                : null,
+            sibling: (current.Options.UseDependencyDepth && lookup is not null)
+                || workItem.ProviderStepIds is not null
+                    ? workItem
+                    : null,
             keyProviderStepId: current.Options.UseDependencyDepth ? stepId : null);
         backlog = backlog.PushRequirements(
             fieldsWithRequirements,
@@ -1388,28 +1419,7 @@ public sealed partial class OperationPlanner
             ? null
             : SourceSchemaNodePlanningPolicy.Descendant;
 
-        if (index.IsRegistered(selectionSet))
-        {
-            // if we already used the same requirements object and have indexed it
-            // we will do a deep clone of the syntax tree so that the planner does
-            // not get confused and sees them as different requirements.
-            selectionSet = SyntaxRewriter.Create(
-                node =>
-                {
-                    if (node is FieldNode { SelectionSet: null } leafField)
-                    {
-                        return new FieldNode(
-                            leafField.Name,
-                            leafField.Alias,
-                            leafField.Directives,
-                            leafField.Arguments,
-                            leafField.SelectionSet);
-                    }
-
-                    return node;
-                }).Rewrite(selectionSet)!;
-        }
-
+        selectionSet = CloneIfRegistered(selectionSet, index);
         index.Register(workItemSelectionSet.Id, selectionSet);
 
         var internalOperation = InlineSelectionsIntoOverallOperation(
@@ -1609,6 +1619,38 @@ public sealed partial class OperationPlanner
             SelectionSetIndex = index,
             InternalOperationDefinition = internalOperation
         };
+    }
+
+    /// <summary>
+    /// Returns <paramref name="requirements"/>, or a copy with new leaf field nodes
+    /// when <paramref name="index"/> already registered it.
+    /// </summary>
+    private static SelectionSetNode CloneIfRegistered(
+        SelectionSetNode requirements,
+        SelectionSetIndexBuilder index)
+    {
+        if (!index.IsRegistered(requirements))
+        {
+            return requirements;
+        }
+
+        // A registered requirements object is cloned, so that the planner does not
+        // see the copy as the same requirement.
+        return SyntaxRewriter.Create(
+            node =>
+            {
+                if (node is FieldNode { SelectionSet: null } leafField)
+                {
+                    return new FieldNode(
+                        leafField.Name,
+                        leafField.Alias,
+                        leafField.Directives,
+                        leafField.Arguments,
+                        null);
+                }
+
+                return node;
+            }).Rewrite(requirements)!;
     }
 
     internal static bool IsEligibleLookupKeyProvider(

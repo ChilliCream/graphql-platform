@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Types.Metadata;
 
@@ -25,6 +26,12 @@ internal sealed record OperationWorkItem(
     /// The template before alternative lookup branches were omitted, or null when none were omitted.
     /// </summary>
     public PlanNode? LookupOrderSplit { get; init; }
+
+    /// <summary>
+    /// The steps that already hold the lookup key and the type of the lookup target,
+    /// or null when the key is inlined into a step during planning.
+    /// </summary>
+    public ImmutableHashSet<int>? ProviderStepIds { get; init; }
 
     public override int EstimatedDepth
         => Kind is OperationWorkItemKind.Root
