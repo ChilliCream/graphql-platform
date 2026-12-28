@@ -210,9 +210,7 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
             // same downstream schema.
             if (!context.Unresolvable.IsEmpty)
             {
-                var currentPath = context.BuildPath();
-                var currentConditions = context.SnapshotConditions();
-                MergeChildUnresolvableEntries(context, type, currentPath, currentConditions, unresolvableSelections);
+                MergeChildUnresolvableEntries(context, type, unresolvableSelections);
             }
 
             var unresolvableSelectionSet = new SelectionSetNode(unresolvableSelections);
@@ -385,13 +383,18 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
     private static void MergeChildUnresolvableEntries(
         Context context,
         ITypeDefinition type,
-        SelectionPath currentPath,
-        ExecutionNodeCondition[] currentConditions,
         List<ISelectionNode> unresolvableSelections)
     {
+        var isAbstractType = type.IsAbstractType();
+        if (!isAbstractType && !HasMatchingFragment())
+        {
+            return;
+        }
+
+        var currentPath = context.BuildPath();
+        var currentConditions = context.SnapshotConditions();
         List<ConditionedSelectionSet>? kept = null;
         var anyMerged = false;
-        var isAbstractType = type.IsAbstractType();
 
         foreach (var entry in context.Unresolvable)
         {
@@ -450,6 +453,19 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
 
             context.Unresolvable = stack;
         }
+
+        bool HasMatchingFragment()
+        {
+            foreach (var entry in context.Unresolvable)
+            {
+                if (EndsInFragment(entry.SelectionSet.Path, type.Name))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 
     /// <summary>
@@ -461,18 +477,21 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
         SelectionPath currentPath,
         SelectionPath entryPath)
     {
-        if (entryPath.Length <= currentPath.Length || !currentPath.IsParentOfOrSame(entryPath))
+        if (type.IsAbstractType())
+        {
+            return entryPath.Length == currentPath.Length + 1
+                && entryPath[entryPath.Length - 1].Kind == SelectionPathSegmentKind.InlineFragment
+                && currentPath.IsParentOfOrSame(entryPath);
+        }
+
+        if (!EndsInFragment(entryPath, type.Name)
+            || entryPath.Length <= currentPath.Length
+            || !currentPath.IsParentOfOrSame(entryPath))
         {
             return false;
         }
 
-        if (type.IsAbstractType())
-        {
-            return entryPath.Length == currentPath.Length + 1
-                && entryPath[entryPath.Length - 1].Kind == SelectionPathSegmentKind.InlineFragment;
-        }
-
-        for (var i = currentPath.Length; i < entryPath.Length; i++)
+        for (var i = currentPath.Length; i < entryPath.Length - 1; i++)
         {
             if (entryPath[i].Kind != SelectionPathSegmentKind.InlineFragment)
             {
@@ -480,8 +499,13 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
             }
         }
 
-        return entryPath[entryPath.Length - 1].Name.Equals(type.Name, StringComparison.Ordinal);
+        return true;
     }
+
+    private static bool EndsInFragment(SelectionPath path, string typeName)
+        => path.Length > 0
+            && path[path.Length - 1] is { Kind: SelectionPathSegmentKind.InlineFragment, Name: var name }
+            && name.Equals(typeName, StringComparison.Ordinal);
 
     /// <summary>
     /// Checks whether <paramref name="prefix"/> is a prefix of <paramref name="conditions"/>.

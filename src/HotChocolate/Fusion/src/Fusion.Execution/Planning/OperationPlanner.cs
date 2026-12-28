@@ -3994,22 +3994,46 @@ public sealed partial class OperationPlanner
         OperationType operation,
         List<ISyntaxNode> path)
     {
-        ITypeDefinition currentType = _schema.GetOperationType(operation);
-        var possibleTypes = _schema.GetPossibleTypes(currentType, includeInaccessible: true);
+        var rootType = _schema.GetOperationType(operation);
+        if (StaticTypeHasFields())
+        {
+            return selections;
+        }
+
+        var possibleTypes = _schema.GetPossibleTypes(rootType, includeInaccessible: true);
 
         foreach (var node in path)
         {
-            if (node is FieldNode field)
+            if (node is FieldNode { Name.Value: var fieldName })
             {
-                currentType = ((FusionComplexTypeDefinition)currentType)
-                    .Fields.GetField(field.Name.Value, allowInaccessibleFields: true)
-                    .Type.NamedType();
-                possibleTypes = _schema.GetPossibleTypes(currentType, includeInaccessible: true);
+                ImmutableArray<FusionObjectTypeDefinition> childTypes = [];
+                foreach (var parentType in possibleTypes)
+                {
+                    var returnType = parentType.Fields.GetField(fieldName, allowInaccessibleFields: true)
+                        .Type.NamedType();
+                    var returnTypes = _schema.GetPossibleTypes(returnType, includeInaccessible: true);
+                    if (childTypes.IsEmpty)
+                    {
+                        childTypes = returnTypes;
+                    }
+                    else if (childTypes != returnTypes)
+                    {
+                        foreach (var childType in returnTypes)
+                        {
+                            if (!childTypes.Contains(childType))
+                            {
+                                childTypes = childTypes.Add(childType);
+                            }
+                        }
+                    }
+                }
+
+                possibleTypes = childTypes;
             }
             else if (node is InlineFragmentNode { TypeCondition.Name.Value: var typeName })
             {
-                currentType = _schema.Types.GetType(typeName, allowInaccessibleFields: true);
-                var fragmentTypes = _schema.GetPossibleTypes(currentType, includeInaccessible: true);
+                var fragmentType = _schema.Types.GetType(typeName, allowInaccessibleFields: true);
+                var fragmentTypes = _schema.GetPossibleTypes(fragmentType, includeInaccessible: true);
                 possibleTypes = possibleTypes.RemoveAll(t => !fragmentTypes.Contains(t));
             }
         }
@@ -4027,6 +4051,55 @@ public sealed partial class OperationPlanner
                 .. selections.Selections.Except(scoped),
                 new InlineFragmentNode(null, new NamedTypeNode(type.Name), [], new SelectionSetNode(scoped))
             ]);
+
+        bool StaticTypeHasFields()
+        {
+            ITypeDefinition staticType = rootType;
+            var start = 0;
+            for (var i = path.Count - 1; i >= 0; i--)
+            {
+                if (path[i] is InlineFragmentNode { TypeCondition.Name.Value: var typeName })
+                {
+                    staticType = _schema.Types.GetType(typeName, allowInaccessibleFields: true);
+                    start = i + 1;
+                    break;
+                }
+            }
+
+            for (var i = start; i < path.Count; i++)
+            {
+                if (path[i] is FieldNode { Name.Value: var fieldName })
+                {
+                    if (staticType is not FusionComplexTypeDefinition parentType
+                        || !parentType.Fields.TryGetField(
+                            fieldName,
+                            allowInaccessibleFields: true,
+                            out var field))
+                    {
+                        return false;
+                    }
+
+                    staticType = field.Type.NamedType();
+                }
+            }
+
+            if (staticType is not FusionComplexTypeDefinition complexType)
+            {
+                return false;
+            }
+
+            foreach (var selection in selections.Selections)
+            {
+                if (selection is FieldNode { Name.Value: var name }
+                    && !name.StartsWith("__", StringComparison.Ordinal)
+                    && !complexType.Fields.ContainsName(name, allowInaccessibleFields: true))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     private OperationDefinitionNode InlineSelections(
