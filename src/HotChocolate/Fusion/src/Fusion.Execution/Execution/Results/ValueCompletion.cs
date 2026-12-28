@@ -1412,9 +1412,6 @@ TryCompleteList_MoveNext:
         return !propagateItemNull || TryCompleteNullContainer(target);
     }
 
-    /// <summary>
-    /// Completes the items of <paramref name="source"/> into a list that another result has written already.
-    /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private bool TryCompleteExistingList(
         SourceResultElementSnapshot source,
@@ -1427,7 +1424,8 @@ TryCompleteList_MoveNext:
         int depth,
         ResultSelectionSet? resultSelectionSet)
     {
-        var targetOrder = GetTargetOrder(source, target, selection, elementTypeKind, resultSelectionSet);
+        var targetOrder = ListItemMatcher.Match(
+            this, _schema, source, target, selection, elementTypeKind is TypeKind.Object, resultSelectionSet);
 
         try
         {
@@ -1451,58 +1449,6 @@ TryCompleteList_MoveNext:
                 ArrayPool<int>.Shared.Return(targetOrder);
             }
         }
-    }
-
-    private int[]? GetTargetOrder(
-        SourceResultElementSnapshot source,
-        CompositeResultElement target,
-        Selection selection,
-        TypeKind elementTypeKind,
-        ResultSelectionSet? resultSelectionSet)
-    {
-        var isOpaque = resultSelectionSet?.ProducesOpaqueElements ?? false;
-        var targetItems = target.EnumerateArray().GetEnumerator();
-        var sourceItems = source.EnumerateElementSnapshots();
-        SelectionSet? keySelectionSet = null;
-        Selection[][]? key = null;
-
-        // A complete first candidate in both items guarantees the key for this type.
-        while (sourceItems.MoveNext() && targetItems.MoveNext())
-        {
-            var sourceItem = sourceItems.Current;
-            var selectionSet = ListItemMatcher.GetSelectionSet(targetItems.Current, out var targetItem);
-
-            if (!ReferenceEquals(selectionSet, GetItemSelectionSet(sourceItem, selection, isOpaque)))
-            {
-                return ListItemMatcher.Match(this, _schema, source, target, selection, isOpaque, resultSelectionSet);
-            }
-
-            if (selectionSet is null)
-            {
-                continue;
-            }
-
-            var firstPair = !ReferenceEquals(selectionSet, keySelectionSet);
-            if (firstPair)
-            {
-                keySelectionSet = selectionSet;
-                key = ListItemMatcher.GetKeys(_schema, selectionSet).FirstOrDefault();
-
-                if (key is null && elementTypeKind is TypeKind.Object)
-                {
-                    return null;
-                }
-            }
-
-            if (key is not null
-                && (!ListItemMatcher.HasSameKey(targetItem, sourceItem, key, resultSelectionSet, out var hasKeys)
-                    || (firstPair && !hasKeys)))
-            {
-                return ListItemMatcher.Match(this, _schema, source, target, selection, isOpaque, resultSelectionSet);
-            }
-        }
-
-        return null;
     }
 
     internal SelectionSet? GetItemSelectionSet(SourceResultElementSnapshot item, Selection selection, bool isOpaque)

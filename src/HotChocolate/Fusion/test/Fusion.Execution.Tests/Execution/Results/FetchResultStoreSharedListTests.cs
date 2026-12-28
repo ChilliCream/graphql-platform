@@ -925,6 +925,102 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
             """);
     }
 
+    [Fact]
+    public void AddPartialResult_Should_PreferFirstSharedKey_When_FirstPairHasOnlySecondKey()
+    {
+        // act
+        var result = Merge(
+            s_schema,
+            "{ items { id sku a b } }",
+            ("A", """
+                {"data":{"items":[
+                  {"sku":"K0","a":"A0"},{"id":"1","sku":"K1","a":"A1"},{"id":"2","sku":"K2","a":"A2"}
+                ]}}
+                """),
+            ("B", """
+                {"data":{"items":[
+                  {"sku":"K0","b":"B0"},{"id":"2","sku":"K1","b":"B2"},{"id":"1","sku":"K2","b":"B1"}
+                ]}}
+                """));
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "items": [
+                {
+                  "id": null,
+                  "sku": "K0",
+                  "a": "A0",
+                  "b": "B0"
+                },
+                {
+                  "id": "1",
+                  "sku": "K2",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                {
+                  "id": "2",
+                  "sku": "K1",
+                  "a": "A2",
+                  "b": "B2"
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData("sku", "a", "a")]
+    [InlineData("id", "a", "\\u0061")]
+    [InlineData("id", "\\u0061b", "a\\u0062")]
+    public void BuildResult_Should_NotAllocate_When_ListKeysAreAligned(string field, string left, string right)
+    {
+        // arrange
+        var plan = PlanOperation(s_schema, "{ items { id sku a b } }");
+        var nodes = plan.RootNodes.Cast<OperationExecutionNode>().ToDictionary(node => node.SchemaName!);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = new FetchResultStore();
+        store.Initialize(
+            resultArena, s_schema, DefaultErrorHandler.Default, plan.Operation, ErrorHandlingMode.Propagate,
+            default, deferFlags: default, pathSegmentLocalPoolCapacity: 16);
+        var completion = new ValueCompletion(store, 16);
+        completion.Initialize(s_schema, DefaultErrorHandler.Default, ErrorHandlingMode.Propagate);
+        var a = Encoding.UTF8.GetBytes($$"""
+            {"items":[{"{{field}}":"{{left}}","a":"A1"},{"{{field}}":"2","a":"A2"}]}
+            """);
+        var b = Encoding.UTF8.GetBytes($$"""
+            {"items":[{"{{field}}":"{{right}}","b":"B1"},{"{{field}}":"2","b":"B2"}]}
+            """);
+        var first = SourceResultDocument.Parse(sourceArena, a, a.Length).Root;
+        var second = SourceResultDocument.Parse(sourceArena, b, b.Length).Root;
+        var firstSelections = nodes["A"].ResultSelectionSet;
+        var secondSelections = nodes["B"].ResultSelectionSet;
+        var target = store.Result.Data;
+        for (var i = 0; i < 1_000; i++)
+        {
+            completion.BuildResult(first, target, null, firstSelections);
+            completion.BuildResult(second, target, null, secondSelections);
+        }
+
+        // act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1_000; i++)
+        {
+            completion.BuildResult(first, target, null, firstSelections);
+            completion.BuildResult(second, target, null, secondSelections);
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // assert
+        Assert.Equal(0, allocated);
+        var items = target.GetProperty("items");
+        Assert.Equal("A1/B1", $"{items[0].GetProperty("a").GetString()}/{items[0].GetProperty("b").GetString()}");
+        Assert.Equal("A2/B2", $"{items[1].GetProperty("a").GetString()}/{items[1].GetProperty("b").GetString()}");
+    }
+
     private static string Merge(
         FusionSchemaDefinition schema,
         string operation,

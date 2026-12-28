@@ -6,38 +6,35 @@ using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
 using HotChocolate.Text.Json;
+using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Execution.Results;
 
-/// <summary>
-/// Matches the items of a list that is written a second time to the items written already, by the key of their
-/// type. A key is a lookup whose requirements are plain fields, each read from any selection of the field.
-/// </summary>
+// Matches second writes by the first shared lookup key of each item type.
 internal static class ListItemMatcher
 {
     private static readonly ConditionalWeakTable<SelectionSet, Selection[][][]> s_keys = [];
 
-    public static SelectionSet? GetSelectionSet(CompositeResultElement item, out CompositeObjectContext targetItem)
-    {
-        if (item.ValueKind is JsonValueKind.Object
-            && item.TryGetObjectContext(out targetItem)
-            && targetItem.HasSelectionProperties)
-        {
-            return targetItem.SelectionSet;
-        }
+    private static readonly ObjectPool<Dictionary<SelectionSet, Selection[][]?>> s_sharedKeys =
+        ObjectPool.Create<Dictionary<SelectionSet, Selection[][]?>>();
 
+    private static SelectionSet? GetSelectionSet(CompositeResultElement item, out CompositeObjectContext targetItem)
+    {
         targetItem = default;
-        return null;
+        return item.ValueKind is JsonValueKind.Object
+            && item.TryGetObjectContext(out targetItem)
+            && targetItem.HasSelectionProperties
+                ? targetItem.SelectionSet
+                : null;
     }
 
-    public static Selection[][][] GetKeys(FusionSchemaDefinition schema, SelectionSet selectionSet)
-        => s_keys.GetOrAdd(selectionSet, static (set, schema) => CreateKeys(schema, set), schema);
+    private static Selection[][][] GetKeys(FusionSchemaDefinition schema, SelectionSet selectionSet)
+        => s_keys.GetOrAdd(selectionSet, static (set, schema) =>
+            [.. schema.GetPossibleLookups(set.Type)
+                .Select(lookup => lookup.Requirements.Selections.Select(r => GetSelections(set, r)).ToArray())
+                .Where(key => key.Length > 0 && key.All(field => field.Length > 0))], schema);
 
-    /// <summary>
-    /// Gets whether the target item and the source item have the same value for <paramref name="key"/>, or both
-    /// have none, and whether both items have a complete key.
-    /// </summary>
-    public static bool HasSameKey(
+    private static bool HasSameKey(
         CompositeObjectContext targetItem,
         SourceResultElementSnapshot sourceItem,
         Selection[][] key,
@@ -61,115 +58,166 @@ internal static class ListItemMatcher
         return hasTargetKey == hasSourceKey && (!hasSourceKey || isEqual);
     }
 
-    /// <summary>
-    /// Gets the index of the target item of each source item in a pooled buffer, or <c>null</c> when each
-    /// source item goes to the target item at its own index. The n-th source item with a key goes to the n-th
-    /// target item with that key, and the items without a partner go to the items left over, in their order.
-    /// </summary>
     public static int[]? Match(
         ValueCompletion completion,
         FusionSchemaDefinition schema,
         SourceResultElementSnapshot source,
         CompositeResultElement target,
         Selection selection,
-        bool isOpaque,
+        bool isObjectList,
         ResultSelectionSet? resultSelectionSet)
     {
-        var length = target.GetArrayLength();
-        var heads = ArrayPool<int>.Shared.Rent(length);
-        var next = ArrayPool<int>.Shared.Rent(length);
-        var targetOrder = ArrayPool<int>.Shared.Rent(length);
-        var keys = new Dictionary<SelectionSet, Selection[][]?>();
-        var isMoved = false;
-
+        var isOpaque = resultSelectionSet?.ProducesOpaqueElements ?? false;
+        Dictionary<SelectionSet, Selection[][]?>? keys = null;
+        SelectionSet? previous = null;
+        Selection[][]? key = null;
         try
         {
-            var sourceItems = source.EnumerateElementSnapshots();
-
-            while (sourceItems.MoveNext())
+            var sources = source.EnumerateElementSnapshots();
+            var targets = target.EnumerateArray().GetEnumerator();
+            var aligned = true;
+            while (sources.MoveNext())
             {
-                if (completion.GetItemSelectionSet(sourceItems.Current, selection, isOpaque) is { } selectionSet
-                    && keys.TryAdd(selectionSet, null))
-                {
-                    keys[selectionSet] = FindSharedKey(selectionSet, source);
-                }
-            }
-
-            // The targets are chained by the hash of their selection set and key from the last to the first, so a
-            // chain is in list order. A taken target leaves its chain and gets -2 as its next index.
-            heads.AsSpan(0, length).Fill(-1);
-
-            for (var j = length - 1; j >= 0; j--)
-            {
-                next[j] = -1;
-
-                if (GetSelectionSet(target[j], out var targetItem) is { } selectionSet
-                    && keys.GetValueOrDefault(selectionSet) is { } key
-                    && GetBucket(targetItem, selectionSet, key, length) is var bucket and >= 0)
-                {
-                    next[j] = heads[bucket];
-                    heads[bucket] = j;
-                }
-            }
-
-            sourceItems = source.EnumerateElementSnapshots();
-
-            for (var i = 0; sourceItems.MoveNext(); i++)
-            {
-                targetOrder[i] = -1;
-
-                if (completion.GetItemSelectionSet(sourceItems.Current, selection, isOpaque) is not { } selectionSet
-                    || keys.GetValueOrDefault(selectionSet) is not { } key
-                    || GetBucket(sourceItems.Current, selectionSet, key, resultSelectionSet, length)
-                        is not (var bucket and >= 0))
+                var item = sources.Current;
+                var set = completion.GetItemSelectionSet(item, selection, isOpaque);
+                CompositeObjectContext targetItem = default;
+                aligned = aligned && targets.MoveNext()
+                    && ReferenceEquals(GetSelectionSet(targets.Current, out targetItem), set);
+                if (set is null)
                 {
                     continue;
                 }
 
-                ref var link = ref heads[bucket];
-
-                while (link >= 0)
+                if (!ReferenceEquals(set, previous))
                 {
-                    var j = link;
-                    if (ReferenceEquals(GetSelectionSet(target[j], out var targetItem), selectionSet)
-                        && HasSameKey(targetItem, sourceItems.Current, key, resultSelectionSet, out _))
+                    if (previous is not null)
                     {
-                        link = next[j];
-                        next[j] = -2;
-                        targetOrder[i] = j;
-                        break;
+                        (keys ??= s_sharedKeys.Get())[previous] = key;
                     }
 
-                    link = ref next[j];
-                }
-            }
-
-            for (int i = 0, leftOver = 0; i < length; i++)
-            {
-                if (targetOrder[i] < 0)
-                {
-                    while (next[leftOver] == -2)
+                    previous = set;
+                    if (keys?.TryGetValue(set, out key) is not true)
                     {
-                        leftOver++;
+                        key = GetKeys(schema, set).FirstOrDefault();
+                        var complete = false;
+                        var agrees = aligned && key is not null
+                            && HasSameKey(targetItem, item, key, resultSelectionSet, out complete);
+                        if (complete)
+                        {
+                            aligned = agrees;
+                            continue;
+                        }
+
+                        if (key is not null)
+                        {
+                            key = FindSharedKey(set, source);
+                        }
                     }
 
-                    next[leftOver] = -2;
-                    targetOrder[i] = leftOver;
+                    if (key is null && isObjectList)
+                    {
+                        return null;
+                    }
                 }
 
-                isMoved |= targetOrder[i] != i;
+                aligned = aligned && (key is null || HasSameKey(targetItem, item, key, resultSelectionSet, out _));
             }
 
-            return isMoved ? targetOrder : null;
+            return aligned ? null : Reorder(source);
         }
         finally
         {
-            ArrayPool<int>.Shared.Return(heads);
-            ArrayPool<int>.Shared.Return(next);
+            if (keys is not null)
+            {
+                keys.Clear();
+                s_sharedKeys.Return(keys);
+            }
+        }
 
-            if (!isMoved)
+        Selection[][]? GetKey(SelectionSet set) => ReferenceEquals(set, previous) ? key : keys?.GetValueOrDefault(set);
+
+        int[] Reorder(SourceResultElementSnapshot sourceList)
+        {
+            var length = target.GetArrayLength();
+            var heads = ArrayPool<int>.Shared.Rent(length);
+            var next = ArrayPool<int>.Shared.Rent(length);
+            var targetOrder = ArrayPool<int>.Shared.Rent(length);
+            try
+            {
+                // The targets are chained by the hash of their selection set and key from the last to the first, so a
+                // chain is in list order. A taken target leaves its chain and gets -2 as its next index.
+                heads.AsSpan(0, length).Fill(-1);
+
+                for (var j = length - 1; j >= 0; j--)
+                {
+                    next[j] = -1;
+
+                    if (GetSelectionSet(target[j], out var targetItem) is { } selectionSet
+                        && GetKey(selectionSet) is { } key
+                        && GetBucket(selectionSet, key, length, targetItem, default, null) is var bucket and >= 0)
+                    {
+                        next[j] = heads[bucket];
+                        heads[bucket] = j;
+                    }
+                }
+
+                var sourceItems = sourceList.EnumerateElementSnapshots();
+
+                for (var i = 0; sourceItems.MoveNext(); i++)
+                {
+                    targetOrder[i] = -1;
+
+                    if (completion.GetItemSelectionSet(sourceItems.Current, selection, isOpaque) is not { } selectionSet
+                        || GetKey(selectionSet) is not { } key
+                        || GetBucket(selectionSet, key, length, default, sourceItems.Current, resultSelectionSet)
+                            is not (var bucket and >= 0))
+                    {
+                        continue;
+                    }
+
+                    ref var link = ref heads[bucket];
+
+                    while (link >= 0)
+                    {
+                        var j = link;
+                        if (ReferenceEquals(GetSelectionSet(target[j], out var targetItem), selectionSet)
+                            && HasSameKey(targetItem, sourceItems.Current, key, resultSelectionSet, out _))
+                        {
+                            link = next[j];
+                            next[j] = -2;
+                            targetOrder[i] = j;
+                            break;
+                        }
+
+                        link = ref next[j];
+                    }
+                }
+
+                for (int i = 0, leftOver = 0; i < length; i++)
+                {
+                    if (targetOrder[i] < 0)
+                    {
+                        while (next[leftOver] == -2)
+                        {
+                            leftOver++;
+                        }
+
+                        next[leftOver] = -2;
+                        targetOrder[i] = leftOver;
+                    }
+                }
+
+                return targetOrder;
+            }
+            catch
             {
                 ArrayPool<int>.Shared.Return(targetOrder);
+                throw;
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(heads);
+                ArrayPool<int>.Shared.Return(next);
             }
         }
 
@@ -183,16 +231,15 @@ internal static class ListItemMatcher
                 while (!hasTargetKey && targets.MoveNext())
                 {
                     hasTargetKey = ReferenceEquals(GetSelectionSet(targets.Current, out var item), selectionSet)
-                        && GetBucket(item, selectionSet, key, length) >= 0;
+                        && GetBucket(selectionSet, key, 1, item, default, null) >= 0;
                 }
 
                 var sources = sourceList.EnumerateElementSnapshots();
-
                 while (hasTargetKey && sources.MoveNext())
                 {
                     var sourceSet = completion.GetItemSelectionSet(sources.Current, selection, isOpaque);
                     if (ReferenceEquals(sourceSet, selectionSet)
-                        && GetBucket(sources.Current, selectionSet, key, resultSelectionSet, length) >= 0)
+                        && GetBucket(selectionSet, key, 1, default, sources.Current, resultSelectionSet) >= 0)
                     {
                         return key;
                     }
@@ -203,47 +250,24 @@ internal static class ListItemMatcher
         }
     }
 
-    private static Selection[][][] CreateKeys(FusionSchemaDefinition schema, SelectionSet selectionSet)
-        => [.. schema.GetPossibleLookups(selectionSet.Type)
-            .Select(lookup => lookup.Requirements.Selections.Select(r => GetSelections(selectionSet, r)).ToArray())
-            .Where(key => key.Length > 0 && key.All(field => field.Length > 0))];
-
     private static Selection[] GetSelections(SelectionSet selectionSet, ISelectionNode requirement)
         => requirement is FieldNode { SelectionSet: null } field
             ? [.. selectionSet.Selections.ToArray().Where(s => s.Field.Name.Equals(field.Name.Value))]
             : [];
 
-    private static int GetBucket(CompositeObjectContext item, SelectionSet selectionSet, Selection[][] key, int length)
-    {
-        var hash = new HashCode();
-        hash.Add(selectionSet.Id);
-
-        foreach (var field in key)
-        {
-            if (!TryGetValue(item, field, out var value))
-            {
-                return -1;
-            }
-
-            HashKeyValue(ref hash, value);
-        }
-
-        return (int)((uint)hash.ToHashCode() % (uint)length);
-    }
-
     private static int GetBucket(
-        SourceResultElementSnapshot item,
-        SelectionSet selectionSet,
-        Selection[][] key,
-        ResultSelectionSet? resultSelectionSet,
-        int length)
+        SelectionSet selectionSet, Selection[][] key, int length, CompositeObjectContext target,
+        SourceResultElementSnapshot source, ResultSelectionSet? resultSelectionSet)
     {
+        var isTarget = target.HasSelectionProperties;
         var hash = new HashCode();
         hash.Add(selectionSet.Id);
 
         foreach (var field in key)
         {
-            if (!TryGetValue(item, field, resultSelectionSet, out var value))
+            if (!(isTarget
+                ? TryGetValue(target, field, out var value)
+                : TryGetValue(source, field, resultSelectionSet, out value)))
             {
                 return -1;
             }
@@ -255,9 +279,39 @@ internal static class ListItemMatcher
     }
 
     private static bool KeyValuesEqual(ReadOnlySpan<byte> left, ReadOnlySpan<byte> right)
-        => left.SequenceEqual(right)
-            || (left[0] == '"' && right[0] == '"' && (IsEscapedString(left) || IsEscapedString(right))
-                && ReadString(left).GetString() == ReadString(right).GetString());
+    {
+        if (left.SequenceEqual(right))
+        {
+            return true;
+        }
+
+        if (left[0] != '"' || right[0] != '"' || (!IsEscapedString(left) && !IsEscapedString(right)))
+        {
+            return false;
+        }
+
+        var reader = ReadString(left);
+        if (!IsEscapedString(right))
+        {
+            return reader.ValueIsEscaped && reader.ValueTextEquals(right[1..^1]);
+        }
+
+        byte[]? rented = null;
+        var decoded = right.Length <= JsonConstants.StackallocByteThreshold
+            ? stackalloc byte[JsonConstants.StackallocByteThreshold]
+            : (rented = ArrayPool<byte>.Shared.Rent(right.Length));
+        try
+        {
+            return reader.ValueTextEquals(decoded[..ReadString(right).CopyString(decoded)]);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+    }
 
     private static Utf8JsonReader ReadString(ReadOnlySpan<byte> value)
     {
