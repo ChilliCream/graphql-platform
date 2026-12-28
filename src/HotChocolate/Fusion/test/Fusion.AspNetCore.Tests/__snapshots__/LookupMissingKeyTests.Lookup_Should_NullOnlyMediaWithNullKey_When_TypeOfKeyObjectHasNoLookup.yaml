@@ -1,4 +1,4 @@
-title: Lookup_Should_NullOnlyMediaWithMissingKey_When_KeyOfOneMediaWasNeverWritten
+title: Lookup_Should_NullOnlyMediaWithNullKey_When_TypeOfKeyObjectHasNoLookup
 request:
   document: |
     {
@@ -28,13 +28,16 @@ response:
       },
       "errors": [
         {
-          "message": "A value that this field requires is not available.",
+          "message": "Cannot return null for non-nullable field.",
           "path": [
             "items",
             0,
             "media",
             "ownerLabel"
-          ]
+          ],
+          "extensions": {
+            "code": "HC0018"
+          }
         }
       ]
     }

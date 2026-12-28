@@ -10,10 +10,10 @@ namespace HotChocolate.Fusion;
 public sealed class LookupMissingKeyTests : FusionTestBase
 {
     [Fact]
-    public async Task Lookup_Should_NullOnlyMediaWithMissingKey_When_KeyOfOneMediaWasNeverWritten()
+    public async Task Lookup_Should_NullOnlyMediaWithNullKey_When_TypeOfKeyObjectHasNoLookup()
     {
         // arrange
-        // Without an owner lookup, the null that c returns for the owner of the photo is not written.
+        // c returns null for the owner of the photo, and Owner has no lookup.
         using var gateway = await CreateGatewayAsync(
             CreateSourceSchema("b", b => b.AddQueryType<PhotoProvider.Query>()));
         using var client = GraphQLHttpClient.Create(gateway.CreateClient());

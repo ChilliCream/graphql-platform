@@ -334,7 +334,7 @@ public sealed class RequireMissingValueTests : FusionTestBase
     }
 
     [Fact]
-    public async Task Require_Should_NullItemWithOneError_When_TypedMediaWithoutLookupIsNull()
+    public async Task Require_Should_PassNullToResolver_When_TypedMediaWithoutLookupIsNull()
     {
         // arrange
         using var gateway = await CreateGatewayAsync(
