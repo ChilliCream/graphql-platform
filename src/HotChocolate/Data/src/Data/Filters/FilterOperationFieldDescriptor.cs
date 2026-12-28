@@ -114,6 +114,11 @@ public class FilterOperationFieldDescriptor
         TDirective directiveInstance)
         where TDirective : class
     {
+        if (FilterOperationFieldDescriptorExtensions.IsCostDirective(directiveInstance))
+        {
+            FilterOperationFieldDescriptorExtensions.RemoveCostDirectives(Configuration);
+        }
+
         base.Directive(directiveInstance);
         return this;
     }
@@ -121,6 +126,11 @@ public class FilterOperationFieldDescriptor
     public new IFilterOperationFieldDescriptor Directive<TDirective>()
         where TDirective : class, new()
     {
+        if (FilterOperationFieldDescriptorExtensions.IsCostDirectiveType(typeof(TDirective)))
+        {
+            FilterOperationFieldDescriptorExtensions.RemoveCostDirectives(Configuration);
+        }
+
         base.Directive<TDirective>();
         return this;
     }
@@ -129,6 +139,11 @@ public class FilterOperationFieldDescriptor
         string name,
         params ArgumentNode[] arguments)
     {
+        if (FilterOperationFieldDescriptorExtensions.IsCostDirectiveName(name))
+        {
+            FilterOperationFieldDescriptorExtensions.RemoveCostDirectives(Configuration);
+        }
+
         base.Directive(name, arguments);
         return this;
     }
