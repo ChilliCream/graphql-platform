@@ -31,12 +31,14 @@ public sealed class SortInputTypeTests : SortTestBase
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = CreateSchema(
             s => s.AddType(
                 new SortInputType<Foo>(
                     d => d.Name(dep => dep.Name + "Foo")
                         .DependsOn(typeof(StringType))
                         .Field(x => x.Bar))));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         schema.MatchSnapshot();

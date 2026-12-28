@@ -1,0 +1,120 @@
+id: 2223609c000d445d3e1f7d8de66e13c739b89a2663d56755a426379e8c04322d
+operation:
+  - document: |
+      mutation {
+        a: createUser(name: "a") {
+          id
+          id @fusion__requirement
+          orders {
+            id
+          }
+        }
+        b: inviteUser(email: "e") {
+          id
+          id @fusion__requirement
+          orders {
+            id
+          }
+        }
+      }
+    kind: Mutation
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Mutation_createUser_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_1 {
+          a: createUser(name: "a") {
+            id
+          }
+        }
+      hash: b5714d7f4ee06d420eb508ba1b52f698fd17e0806134e3382a2d84470b151e45
+      shortHash: b5714d7f
+      xxHash: 1084960988238263131
+    resultSelectionSet: >-
+      { a }
+  - id: 2
+    type: Operation
+    schema: crm_User_orders_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          fusion__lookup_userById(id: $__fusion_1_id) {
+            orders {
+              id
+            }
+          }
+        }
+      hash: c7fe0fb757ed9e5d34b532e240154636f0596a97dedc8cc087e2833849599e5c
+      shortHash: c7fe0fb7
+      xxHash: 4531139135224098036
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { orders }
+    source: $.fusion__lookup_userById
+    target: $.a
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.a
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: crm_Mutation_inviteUser_0
+    operation:
+      name: Op_123456789101112_3
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_3 {
+          b: inviteUser(email: "e") {
+            id
+          }
+        }
+      hash: c33e9b613ae53cb857ec5d3128edb9f5484b205db5083e6d8a0d27333c34659f
+      shortHash: c33e9b61
+      xxHash: 8575873953329238475
+    resultSelectionSet: >-
+      { b }
+  - id: 4
+    type: Operation
+    schema: crm_User_orders_0
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_2_id: ID!) {
+          fusion__lookup_userById(id: $__fusion_2_id) {
+            orders {
+              id
+            }
+          }
+        }
+      hash: 8d9c2244daf83e79b32714af9658e3a182c0b23dea74ef60b1884ca04ebad487
+      shortHash: 8d9c2244
+      xxHash: 13922207028966342590
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { orders }
+    source: $.fusion__lookup_userById
+    target: $.b
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.b
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 3

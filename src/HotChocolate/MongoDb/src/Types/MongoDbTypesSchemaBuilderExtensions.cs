@@ -28,20 +28,20 @@ public static class MongoDbTypesSchemaBuilderExtensions
     public static ISchemaBuilder AddBsonType(this ISchemaBuilder builder)
     {
         builder.AddType<BsonType>();
-        builder.BindRuntimeType(typeof(BsonValue), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonDocument), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonBoolean), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonDouble), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonDecimal128), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonDateTime), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonTimestamp), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonObjectId), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonBinaryData), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonInt32), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonInt64), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonNull), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonBoolean), typeof(BsonType));
-        builder.BindRuntimeType(typeof(BsonString), typeof(BsonType));
+        builder.BindRuntimeType<BsonValue, BsonType>();
+        builder.BindRuntimeType<BsonDocument, BsonType>();
+        builder.BindRuntimeType<BsonBoolean, BsonType>();
+        builder.BindRuntimeType<BsonDouble, BsonType>();
+        builder.BindRuntimeType<BsonDecimal128, BsonType>();
+        builder.BindRuntimeType<BsonDateTime, BsonType>();
+        builder.BindRuntimeType<BsonTimestamp, BsonType>();
+        builder.BindRuntimeType<BsonObjectId, BsonType>();
+        builder.BindRuntimeType<BsonBinaryData, BsonType>();
+        builder.BindRuntimeType<BsonInt32, BsonType>();
+        builder.BindRuntimeType<BsonInt64, BsonType>();
+        builder.BindRuntimeType<BsonNull, BsonType>();
+        builder.BindRuntimeType<BsonBoolean, BsonType>();
+        builder.BindRuntimeType<BsonString, BsonType>();
         return builder;
     }
 }
