@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using HotChocolate.Transport.Http;
-using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using HotChocolate.Types.Relay;
 using Microsoft.Extensions.DependencyInjection;

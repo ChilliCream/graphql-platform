@@ -1,6 +1,5 @@
 using System.Text.Json;
 using HotChocolate.Buffers;
-using HotChocolate.Execution;
 using HotChocolate.Execution.Errors;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Language;
