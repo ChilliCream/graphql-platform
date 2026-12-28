@@ -48,7 +48,7 @@ internal static class ListItemMatcher
         foreach (var field in key)
         {
             var hasTargetValue = TryGetValue(targetItem, field, out var targetValue);
-            var hasSourceValue = TryGetValue(sourceItem, field, resultSelectionSet, out var sourceValue);
+            var hasSourceValue = TryGetValue(sourceItem, field, resultSelectionSet, false, out var sourceValue);
             hasTargetKey &= hasTargetValue;
             hasSourceKey &= hasSourceValue;
             isEqual &= !(hasTargetValue && hasSourceValue) || KeyValuesEqual(targetValue, sourceValue);
@@ -68,6 +68,7 @@ internal static class ListItemMatcher
         ResultSelectionSet? resultSelectionSet)
     {
         var isOpaque = resultSelectionSet?.ProducesOpaqueElements ?? false;
+        var checkPresence = !isOpaque && resultSelectionSet is not { HasSourceResponseNameMappings: true };
         Dictionary<SelectionSet, Selection[][]?>? keys = null;
         SelectionSet? previous = null;
         Selection[][]? key = null;
@@ -98,19 +99,15 @@ internal static class ListItemMatcher
                     previous = set;
                     if (keys?.TryGetValue(set, out key) is not true)
                     {
-                        key = GetKeys(schema, set).FirstOrDefault();
+                        var candidates = GetKeys(schema, set);
                         var complete = false;
-                        var agrees = aligned && key is not null
-                            && HasSameKey(targetItem, item, key, resultSelectionSet, out complete);
+                        var agrees = aligned && candidates.Length > 0
+                            && HasSameKey(targetItem, item, candidates[0], resultSelectionSet, out complete);
+                        key = complete ? candidates[0] : FindSharedKey(set, source, item);
                         if (complete)
                         {
                             aligned = agrees;
                             continue;
-                        }
-
-                        if (key is not null)
-                        {
-                            key = FindSharedKey(set, source);
                         }
                     }
 
@@ -221,10 +218,23 @@ internal static class ListItemMatcher
             }
         }
 
-        Selection[][]? FindSharedKey(SelectionSet selectionSet, SourceResultElementSnapshot sourceList)
+        Selection[][]? FindSharedKey(
+            SelectionSet selectionSet, SourceResultElementSnapshot sourceList, SourceResultElementSnapshot firstItem)
         {
             foreach (var key in GetKeys(schema, selectionSet))
             {
+                var fieldIndex = 0;
+                while (checkPresence && fieldIndex < key.Length
+                    && TryGetValue(firstItem, key[fieldIndex], resultSelectionSet, presenceOnly: true, out _))
+                {
+                    fieldIndex++;
+                }
+
+                if (checkPresence && fieldIndex < key.Length)
+                {
+                    continue;
+                }
+
                 var targets = target.EnumerateArray().GetEnumerator();
                 var hasTargetKey = false;
 
@@ -267,7 +277,7 @@ internal static class ListItemMatcher
         {
             if (!(isTarget
                 ? TryGetValue(target, field, out var value)
-                : TryGetValue(source, field, resultSelectionSet, out value)))
+                : TryGetValue(source, field, resultSelectionSet, presenceOnly: false, out value)))
             {
                 return -1;
             }
@@ -369,15 +379,16 @@ internal static class ListItemMatcher
         SourceResultElementSnapshot item,
         Selection[] field,
         ResultSelectionSet? resultSelectionSet,
+        bool presenceOnly,
         out ReadOnlySpan<byte> value)
     {
         foreach (var selection in field)
         {
             if (TryGetProperty(item, selection, resultSelectionSet, out var property)
-                && property.ValueKind is JsonValueKind.String or JsonValueKind.Number
-                    or JsonValueKind.True or JsonValueKind.False)
+                && (presenceOnly || property.ValueKind is JsonValueKind.String or JsonValueKind.Number
+                    or JsonValueKind.True or JsonValueKind.False))
             {
-                value = property.GetRawValue();
+                value = presenceOnly ? default : property.GetRawValue();
                 return true;
             }
         }

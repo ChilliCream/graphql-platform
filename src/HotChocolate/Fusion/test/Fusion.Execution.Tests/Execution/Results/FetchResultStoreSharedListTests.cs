@@ -778,7 +778,8 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void AddPartialResult_Should_DiscoverKeyInLaterItems_When_FirstItemLacksKey(bool reverseWrites)
+    public void AddPartialResult_Should_DiscoverLaterKeys_When_FirstSourceKeyIsNullOrFirstTargetKeyIsAbsent(
+        bool reverseWrites)
     {
         // arrange
         var first = ("A", """
@@ -786,11 +787,17 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
               {"id":"1","a":"A1"},{"id":"2","a":"A2"},{"id":"3","a":"A3"}
             ]}}
             """);
-        var second = ("B", """
-            {"data":{"items":[
-              {"b":"B1"},{"id":"3","b":"B3"},{"id":"2","b":"B2"}
-            ]}}
-            """);
+        var second = ("B", reverseWrites
+            ? """
+              {"data":{"items":[
+                {"b":"B1"},{"id":"3","b":"B3"},{"id":"2","b":"B2"}
+              ]}}
+              """
+            : """
+              {"data":{"items":[
+                {"id":null,"b":"B1"},{"id":"3","b":"B3"},{"id":"2","b":"B2"}
+              ]}}
+              """);
 
         // act
         var result = Merge(s_schema, "{ items { id a b } }", reverseWrites ? [second, first] : [first, second]);
@@ -822,7 +829,7 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
               {
                 "items": [
                   {
-                    "id": "1",
+                    "id": null,
                     "a": "A1",
                     "b": "B1"
                   },
@@ -842,7 +849,7 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
     }
 
     [Fact]
-    public void AddPartialResult_Should_DiscoverKeyIndependentlyPerType_When_FirstItemsLackKey()
+    public void AddPartialResult_Should_DiscoverKeyIndependentlyPerType_When_FirstKeyOfOneTypeIsNull()
     {
         // act
         var result = Merge(
@@ -859,7 +866,7 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
             ("B", """
                 {"data":{"things":[
                   {"__typename":"Van","sku":"4","b":"B4"},
-                  {"__typename":"Car","b":"B1"},
+                  {"__typename":"Car","id":null,"b":"B1"},
                   {"__typename":"Car","id":"3","b":"B3"},
                   {"__typename":"Car","id":"2","b":"B2"}
                 ]}}
@@ -872,7 +879,7 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
               "things": [
                 {
                   "b": "B1",
-                  "id": "1",
+                  "id": null,
                   "a": "A1"
                 },
                 {
@@ -939,7 +946,7 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
                 """),
             ("B", """
                 {"data":{"items":[
-                  {"sku":"K0","b":"B0"},{"id":"2","sku":"K1","b":"B2"},{"id":"1","sku":"K2","b":"B1"}
+                  {"id":null,"sku":"K0","b":"B0"},{"id":"2","sku":"K1","b":"B2"},{"id":"1","sku":"K2","b":"B1"}
                 ]}}
                 """));
 
