@@ -54,44 +54,43 @@ internal sealed class CreateClientCommand : Command
         var name = await console
             .PromptAsync("Name", defaultValue: null, parseResult, Opt<ClientNameOption>.Instance, cancellationToken);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Creating client '{name.EscapeMarkup()}' for API '{apiId.EscapeMarkup()}'",
-            "Failed to create the client."))
+            "Failed to create the client.");
+
+        var data = await client.CreateClientAsync(apiId, name, cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.CreateClientAsync(apiId, name, cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        ICreateClientCommandMutation_CreateClient_Errors_ApiNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        ICreateClientCommandMutation_CreateClient_Errors_UnauthorizedOperation err => err.Message,
-                        ICreateClientCommandMutation_CreateClient_Errors_DuplicateNameError => Messages.DuplicateName(name, "Client"),
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    ICreateClientCommandMutation_CreateClient_Errors_ApiNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    ICreateClientCommandMutation_CreateClient_Errors_UnauthorizedOperation err => err.Message,
+                    ICreateClientCommandMutation_CreateClient_Errors_DuplicateNameError => Messages.DuplicateName(name, "Client"),
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                return ExitCodes.Error;
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            if (data.Client is not IClientDetailPrompt_Client createdClient)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Created client '{name.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(ClientDetailPrompt.From(createdClient).ToObject()));
-
-            return ExitCodes.Success;
+            return ExitCodes.Error;
         }
+
+        if (data.Client is not IClientDetailPrompt_Client createdClient)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Created client '{name.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(ClientDetailPrompt.From(createdClient).ToObject()));
+
+        return ExitCodes.Success;
     }
 }

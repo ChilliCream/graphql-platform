@@ -159,7 +159,9 @@ public sealed class DirectiveDescriptorTests
         var descriptor = DirectiveTypeDescriptor.New<CustomDirective>(Context);
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         descriptor.Argument(t => t.FieldA).Type(typeof(NonNullType<StringType>));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var description = descriptor.CreateConfiguration();
