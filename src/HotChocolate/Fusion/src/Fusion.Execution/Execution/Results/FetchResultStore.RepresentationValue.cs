@@ -1141,7 +1141,8 @@ internal sealed partial class FetchResultStore
             {
                 if (skipOnNull || (!node.Nodes.IsDefault && !node.IsList))
                 {
-                    return !skipOnNull && TryWriteNullLeafStructure(count == 0 ? [] : node.Nodes, selected[..count], writer);
+                    return !skipOnNull
+                        && TryWriteNullLeafStructure(count == 0 ? [] : node.Nodes, selected[..count], writer);
                 }
 
                 writer.WriteNullValue();
