@@ -85,11 +85,34 @@ public sealed class LookupKeyPathTests : FusionTestBase
             TestContext.Current.CancellationToken);
 
         // assert
-        var body = await result.HttpResponseMessage.Content.ReadAsStringAsync(
-            TestContext.Current.CancellationToken);
-        body.MatchInlineSnapshot(
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
             """
-            {"data":{"b":{"products":[{"id":"1"}],"chosen":"1 extra-1-badge"},"topProducts":{"products":[{"id":"1"},{"id":"2"}],"selected":{"id":"2"}}}}
+            {
+              "data": {
+                "b": {
+                  "products": [
+                    {
+                      "id": "1"
+                    }
+                  ],
+                  "chosen": "1 extra-1-badge"
+                },
+                "topProducts": {
+                  "products": [
+                    {
+                      "id": "1"
+                    },
+                    {
+                      "id": "2"
+                    }
+                  ],
+                  "selected": {
+                    "id": "2"
+                  }
+                }
+              }
+            }
             """);
     }
 

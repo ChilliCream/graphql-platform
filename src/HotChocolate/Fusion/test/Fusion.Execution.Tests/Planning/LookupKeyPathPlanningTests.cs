@@ -105,21 +105,35 @@ public sealed class LookupKeyPathPlanningTests : FusionTestBase
 
         // assert
         // Each topProducts field keeps its own condition, so each has its own lookup of the link
-        // schema, and each lookup waits for a step of the products schema.
+        // schema. The products of the field with @skip(if: $t) are fetched under $t, those of the
+        // field in the fragment with @skip(if: $s) under $s, and each lookup waits for its own.
         var operations = GetOperations(plan);
-        var productIds = operations
-            .Where(o => o.SchemaName == "products")
-            .Select(o => o.Node.Id)
-            .Concat(plan.AllNodes.Where(n => n.SchemaName == "products").Select(n => n.Id))
-            .ToHashSet();
         var lookupsOfLink = operations
             .Where(o => o.SchemaName == "link"
                 && o.RequirementPaths.Contains("$.topProducts.products"))
             .ToArray();
-        Assert.Equal(2, lookupsOfLink.Length);
-        Assert.All(
+        var lookupOfFieldSkippedByT = Assert.Single(
             lookupsOfLink,
-            o => Assert.Contains(o.Node.Dependencies.ToArray(), d => productIds.Contains(d.Id)));
+            o => o.ConditionVariables.Contains("t"));
+        var lookupOfFieldSkippedByS = Assert.Single(
+            lookupsOfLink,
+            o => !o.ConditionVariables.Contains("t"));
+        Assert.True(WaitsForProductsFetchedUnder(operations, lookupOfFieldSkippedByT, "t"));
+        Assert.True(WaitsForProductsFetchedUnder(operations, lookupOfFieldSkippedByS, "s"));
+    }
+
+    private static bool WaitsForProductsFetchedUnder(
+        List<PlannedOperation> operations,
+        PlannedOperation lookup,
+        string variableName)
+    {
+        var dependencies = lookup.Node.Dependencies.ToArray();
+
+        return operations.Any(
+            o => o.SchemaName == "products"
+                && o.SourceText.Contains("products {", StringComparison.Ordinal)
+                && o.ConditionVariables.SequenceEqual([variableName])
+                && dependencies.Any(d => d.Id == o.StepId));
     }
 
     // The lookup of the link schema that reads its key from $.topProducts.products must wait for
@@ -150,9 +164,11 @@ public sealed class LookupKeyPathPlanningTests : FusionTestBase
                 operations.Add(
                     new PlannedOperation(
                         operationNode,
+                        operationNode.Id,
                         operationNode.SchemaName,
                         ToText(operationNode.Operation),
-                        GetPaths(operationNode.Requirements)));
+                        GetPaths(operationNode.Requirements),
+                        GetVariableNames(operationNode.Conditions)));
             }
             else if (node is OperationBatchExecutionNode batchNode)
             {
@@ -161,9 +177,11 @@ public sealed class LookupKeyPathPlanningTests : FusionTestBase
                     operations.Add(
                         new PlannedOperation(
                             operation,
+                            batchNode.Id,
                             operation.SchemaName,
                             ToText(operation.SourceText),
-                            GetPaths(operation.Requirements)));
+                            GetPaths(operation.Requirements),
+                            GetVariableNames(operation.Conditions)));
                 }
             }
         }
@@ -184,6 +202,18 @@ public sealed class LookupKeyPathPlanningTests : FusionTestBase
         }
 
         return paths;
+    }
+
+    private static string[] GetVariableNames(ReadOnlySpan<ExecutionNodeCondition> conditions)
+    {
+        var names = new string[conditions.Length];
+
+        for (var i = 0; i < conditions.Length; i++)
+        {
+            names[i] = conditions[i].VariableName;
+        }
+
+        return names;
     }
 
     private static FusionSchemaDefinition CreateSchema()
@@ -283,9 +313,12 @@ public sealed class LookupKeyPathPlanningTests : FusionTestBase
             }
             """);
 
+    // StepId is the ID of the node that runs the operation, the batch node for batched operations.
     private sealed record PlannedOperation(
         IOperationPlanNode Node,
+        int StepId,
         string? SchemaName,
         string SourceText,
-        string[] RequirementPaths);
+        string[] RequirementPaths,
+        string[] ConditionVariables);
 }
