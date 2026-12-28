@@ -246,6 +246,32 @@ public sealed class RequirementOnInterfaceFieldPlanningTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Plan_Should_ReadRequiredFieldForEachType_When_LookupReturnsInterface()
+    {
+        // arrange
+        var schema = CreateInterfaceLookupSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                nr
+                box {
+                  sku
+                  label
+                  boxCost
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static FusionSchemaDefinition CreateInterfaceLookupSchema()
         => ComposeSchema(
             """
