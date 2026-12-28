@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -1240,11 +1241,55 @@ internal sealed class ValueCompletion
         {
             return ReportSharedListLengthMismatch(target);
         }
+        else if (elementTypeKind is TypeKind.Object or TypeKind.Interface or TypeKind.Union)
+        {
+            return TryCompleteExistingList(
+                source,
+                target,
+                errorTrie,
+                selection,
+                elementType,
+                elementTypeKind,
+                isNonNull,
+                depth,
+                resultSelectionSet);
+        }
         else
         {
             targetEnumerator = target.EnumerateArray().GetEnumerator();
         }
 
+        return TryCompleteListElements(
+            source,
+            target,
+            targetEnumerator,
+            targetOrder: null,
+            errorTrie,
+            selection,
+            elementType,
+            elementTypeKind,
+            isNonNull,
+            depth,
+            resultSelectionSet);
+    }
+
+    /// <summary>
+    /// Completes source item <c>i</c> into target item <c>targetOrder[i]</c>, or into target item <c>i</c>
+    /// when <paramref name="targetOrder"/> is <c>null</c>.
+    /// </summary>
+    private bool TryCompleteListElements(
+        SourceResultElementSnapshot source,
+        CompositeResultElement target,
+        CompositeResultElement.ArrayEnumerator targetEnumerator,
+        int[]? targetOrder,
+        ErrorTrie? errorTrie,
+        Selection selection,
+        IType elementType,
+        TypeKind elementTypeKind,
+        bool isNonNull,
+        int depth,
+        ResultSelectionSet? resultSelectionSet)
+    {
         var listObjectType = elementTypeKind is TypeKind.Object
             ? (IComplexTypeDefinition)selection.NamedType
             : null;
@@ -1258,11 +1303,14 @@ internal sealed class ValueCompletion
             var success = targetEnumerator.MoveNext();
             Debug.Assert(success, "The lists must have the same size.");
 
+            var targetIndex = targetOrder?[i] ?? i;
+            var targetElement = targetOrder is null ? targetEnumerator.Current : target[targetIndex];
+
             ErrorTrie? errorTrieForIndex = null;
 
             if (errorTrie is not null)
             {
-                errorTrieForIndex = GetListElementErrorTrie(errorTrie, target, i);
+                errorTrieForIndex = GetListElementErrorTrie(errorTrie, target, i, targetIndex);
             }
 
             var elementSnapshot = elements.Current;
@@ -1273,15 +1321,15 @@ internal sealed class ValueCompletion
                 // so the errors below it are forwarded with their paths.
                 if (errorTrieForIndex is { Count: > 0 })
                 {
-                    ForwardListElementErrors(errorTrieForIndex, target, i, elementType, selection);
+                    ForwardListElementErrors(errorTrieForIndex, target, targetIndex, elementType, selection);
                 }
 
                 if (isNonNull)
                 {
                     if (errorTrieForIndex?.FindFirstError() is null)
                     {
-                        var item = targetEnumerator.Current;
-                        var error = ErrorHelper.NonNullViolation(item.CompactPath.ToPath(item.Operation));
+                        var error = ErrorHelper.NonNullViolation(
+                            targetElement.CompactPath.ToPath(targetElement.Operation));
                         _store.AddError(_errorHandler.Handle(error));
                     }
 
@@ -1293,11 +1341,10 @@ internal sealed class ValueCompletion
                     propagateItemNull |= _propagateNullValues;
                 }
 
-                targetEnumerator.Current.SetNullValue();
+                targetElement.SetNullValue();
                 goto TryCompleteList_MoveNext;
             }
 
-            var targetElement = targetEnumerator.Current;
             bool completed;
 
             switch (elementTypeKind)
@@ -1365,6 +1412,108 @@ TryCompleteList_MoveNext:
         return !propagateItemNull || TryCompleteNullContainer(target);
     }
 
+    /// <summary>
+    /// Completes the items of <paramref name="source"/> into a list that another result has written already.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool TryCompleteExistingList(
+        SourceResultElementSnapshot source,
+        CompositeResultElement target,
+        ErrorTrie? errorTrie,
+        Selection selection,
+        IType elementType,
+        TypeKind elementTypeKind,
+        bool isNonNull,
+        int depth,
+        ResultSelectionSet? resultSelectionSet)
+    {
+        var targetOrder = GetTargetOrder(source, target, selection, elementTypeKind, resultSelectionSet);
+
+        try
+        {
+            return TryCompleteListElements(
+                source,
+                target,
+                target.EnumerateArray().GetEnumerator(),
+                targetOrder,
+                errorTrie,
+                selection,
+                elementType,
+                elementTypeKind,
+                isNonNull,
+                depth,
+                resultSelectionSet);
+        }
+        finally
+        {
+            if (targetOrder is not null)
+            {
+                ArrayPool<int>.Shared.Return(targetOrder);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the target index of each source item in a pooled buffer, or <c>null</c> for the same order.
+    /// </summary>
+    private int[]? GetTargetOrder(
+        SourceResultElementSnapshot source,
+        CompositeResultElement target,
+        Selection selection,
+        TypeKind elementTypeKind,
+        ResultSelectionSet? resultSelectionSet)
+    {
+        var isOpaque = resultSelectionSet?.ProducesOpaqueElements ?? false;
+        var targetItems = target.EnumerateArray().GetEnumerator();
+        var sourceItems = source.EnumerateElementSnapshots();
+        SelectionSet? keySelectionSet = null;
+        Selection[][]? key = null;
+
+        // The key is chosen from the first pair of items of a type; an object type has one selection set.
+        while (sourceItems.MoveNext() && targetItems.MoveNext())
+        {
+            var sourceItem = sourceItems.Current;
+            var selectionSet = ListItemMatcher.GetSelectionSet(targetItems.Current, out var targetItem);
+
+            if (!ReferenceEquals(selectionSet, GetItemSelectionSet(sourceItem, selection, isOpaque)))
+            {
+                return ListItemMatcher.Match(this, _schema, source, target, selection, isOpaque, resultSelectionSet);
+            }
+
+            if (selectionSet is null)
+            {
+                continue;
+            }
+
+            if (!ReferenceEquals(selectionSet, keySelectionSet))
+            {
+                keySelectionSet = selectionSet;
+                key = ListItemMatcher.GetSharedKey(_schema, selectionSet, targetItem, sourceItem, resultSelectionSet);
+
+                if (key is null && elementTypeKind is TypeKind.Object)
+                {
+                    return null;
+                }
+            }
+
+            if (key is not null
+                && !ListItemMatcher.HasSameKey(targetItem, sourceItem, key, resultSelectionSet, out _))
+            {
+                return ListItemMatcher.Match(this, _schema, source, target, selection, isOpaque, resultSelectionSet);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Gets the selection set that a source item is completed with, or <c>null</c> when it is not an object.
+    /// </summary>
+    internal SelectionSet? GetItemSelectionSet(SourceResultElementSnapshot item, Selection selection, bool isOpaque)
+        => item.ValueKind is JsonValueKind.Object
+            ? selection.GetSelectionSet(GetType(selection.NamedType, item.Element, isOpaque))
+            : null;
+
     private static bool TryCompleteNullContainer(CompositeResultElement target)
     {
         if (!target.IsNullable)
@@ -1402,20 +1551,21 @@ TryCompleteList_MoveNext:
     }
 
     /// <summary>
-    /// Gets the error trie of the list element at <paramref name="index"/> and reports
-    /// the error that is attached to the element itself.
+    /// Gets the error trie of the source element at <paramref name="index"/> and reports the error
+    /// that is attached to the element itself at the target element at <paramref name="targetIndex"/>.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private ErrorTrie? GetListElementErrorTrie(
         ErrorTrie errorTrie,
         CompositeResultElement target,
-        int index)
+        int index,
+        int targetIndex)
     {
         errorTrie.TryGetValue(index, out var errorTrieForIndex);
 
         if (errorTrieForIndex?.Error is { } error)
         {
-            ForwardError(error, target.CompactPath.ToPath(target.Operation, index));
+            ForwardError(error, target.CompactPath.ToPath(target.Operation, targetIndex));
         }
 
         return errorTrieForIndex;

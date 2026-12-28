@@ -1,0 +1,539 @@
+using System.Collections.Concurrent;
+using HotChocolate.Transport;
+using HotChocolate.Transport.Http;
+using HotChocolate.Types;
+using HotChocolate.Types.Composite;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace HotChocolate.Fusion;
+
+public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
+{
+    [Fact]
+    public async Task NestedList_Should_KeepLookedUpFieldOfEachItem_When_FragmentReadsListAgain()
+    {
+        // arrange
+        const string operation =
+            """
+            {
+              items {
+                id
+                bits {
+                  id
+                  rating
+                }
+                ... on Car {
+                  bits {
+                    name
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task NestedList_Should_KeepLookedUpFieldOfEachItem_When_FragmentSelectsKeyAgain()
+    {
+        // arrange
+        const string operation =
+            """
+            {
+              items {
+                id
+                bits {
+                  id
+                  rating
+                }
+                ... on Car {
+                  bits {
+                    id
+                    name
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task NestedList_Should_KeepLookedUpFieldOfEachItem_When_ListIsBelowObject()
+    {
+        // arrange
+        const string operation =
+            """
+            {
+              items {
+                id
+                twin {
+                  id
+                  bits {
+                    id
+                    rating
+                  }
+                  ... on Car {
+                    bits {
+                      name
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"1","twin":{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}},{"id":"2","twin":{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]}}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"2","twin":{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}},{"id":"1","twin":{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]}}]}
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task NestedList_Should_KeepLookedUpFieldOfEachItem_When_FieldOfParentFails()
+    {
+        // arrange
+        const string operation =
+            """
+            {
+              items {
+                id
+                twins {
+                  id
+                  badn
+                  bits {
+                    id
+                    rating
+                  }
+                  ... on Car {
+                    bits {
+                      name
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"1","twins":[{"id":"1","badn":"Bad[Owner 1]","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","badn":null,"bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]},{"id":"2","twins":[{"id":"3","badn":"Bad[Owner 3]","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"4","badn":null,"bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}]}[{"message":"bad","path":["items",0,"twins",1,"badn"]},{"message":"bad","path":["items",1,"twins",1,"badn"]}]
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"2","twins":[{"id":"4","badn":null,"bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"3","badn":"Bad[Owner 3]","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]},{"id":"1","twins":[{"id":"2","badn":null,"bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","badn":"Bad[Owner 1]","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}]}[{"message":"bad","path":["items",0,"twins",0,"badn"]},{"message":"bad","path":["items",1,"twins",0,"badn"]}]
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task NestedList_Should_KeepLookedUpFieldOfEachItem_When_FragmentHasInclude()
+    {
+        // arrange
+        const string operation =
+            """
+            query($a: Boolean!) {
+              items {
+                id
+                bits {
+                  id
+                  rating
+                }
+                ... on Car @include(if: $a) {
+                  bits {
+                    name
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(
+            operation,
+            new Dictionary<string, object?> { ["a"] = true });
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task NestedList_Should_ReadKeyByItsField_When_KeyHasAlias()
+    {
+        // arrange
+        const string operation =
+            """
+            {
+              items {
+                id
+                bits {
+                  x: id
+                  rating
+                }
+                ... on Car {
+                  bits {
+                    name
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"1","bits":[{"x":"1","rating":"Rating 1","name":"Bit 1"},{"x":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"x":"1","rating":"Rating 1"},{"x":"2","rating":"Rating 2"}]}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"2","bits":[{"x":"2","rating":"Rating 2"},{"x":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"x":"2","rating":"Rating 2","name":"Bit 2"},{"x":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task NestedList_Should_KeepLookedUpFieldOfEachItem_When_KeyOccursTwice()
+    {
+        // arrange
+        const string operation =
+            """
+            {
+              items {
+                id
+                pairedBits {
+                  id
+                  rating
+                }
+                ... on Car {
+                  pairedBits {
+                    name
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"1","pairedBits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","pairedBits":[{"id":"1","rating":"Rating 1"},{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"2","pairedBits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","pairedBits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            """
+        ]);
+    }
+
+    /// <summary>
+    /// Executes the operation once for each order in which the first read can receive the items.
+    /// Every result holds the requests per source schema and the response.
+    /// </summary>
+    [Fact]
+    public async Task NestedList_Should_ReadKeyFromAnySelection_When_FirstSelectionOfKeyIsExcluded()
+    {
+        // arrange
+        const string operation =
+            """
+            query($b: Boolean!) {
+              items {
+                id
+                bits {
+                  x: id @include(if: $b)
+                  id
+                  rating
+                }
+                ... on Car {
+                  bits {
+                    name
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        List<string> results =
+        [
+            .. await ExecuteInBothListOrdersAsync(operation, new Dictionary<string, object?> { ["b"] = false }),
+            .. await ExecuteInBothListOrdersAsync(operation, new Dictionary<string, object?> { ["b"] = true })
+        ];
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","x":"1","name":"Bit 1"},{"id":"2","rating":"Rating 2","x":"2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1","x":"1"},{"id":"2","rating":"Rating 2","x":"2"}]}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2","x":"2"},{"id":"1","rating":"Rating 1","x":"1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","x":"2","name":"Bit 2"},{"id":"1","rating":"Rating 1","x":"1","name":"Bit 1"}]}]}
+            """
+        ]);
+    }
+
+    [Fact]
+    public async Task NestedList_Should_CompareKeyUnderBothNames_When_FirstReadHasKeyOnlyForLookup()
+    {
+        // arrange
+        const string operation =
+            """
+            {
+              items {
+                i: id
+                bits {
+                  rating
+                }
+                ... on Car {
+                  bits {
+                    x: id
+                    name
+                  }
+                }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"i":"1","bits":[{"rating":"Rating 1","x":"1","name":"Bit 1"},{"rating":"Rating 2","x":"2","name":"Bit 2"}]},{"i":"2","bits":[{"rating":"Rating 1"},{"rating":"Rating 2"}]}]}
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {"items":[{"i":"2","bits":[{"rating":"Rating 2"},{"rating":"Rating 1"}]},{"i":"1","bits":[{"rating":"Rating 2","x":"2","name":"Bit 2"},{"rating":"Rating 1","x":"1","name":"Bit 1"}]}]}
+            """
+        ]);
+    }
+
+    private async Task<List<string>> ExecuteInBothListOrdersAsync(
+        string operation,
+        Dictionary<string, object?>? variables = null)
+    {
+        var results = new List<string>();
+
+        foreach (var start in new[] { 0, 1 })
+        {
+            using var serverA = CreateSourceSchema(
+                "A",
+                b => b.AddQueryType<A.Query>().AddType<A.Car>().AddType<A.Bike>());
+            using var serverB = CreateSourceSchema(
+                "B",
+                b => b
+                    .AddQueryType<B.Query>()
+                    .AddObjectType<B.Item>(d => d.Directive(InterfaceObject.Instance)),
+                services => services.AddSingleton(new ListOrder(start)));
+            using var serverD = CreateSourceSchema(
+                "D",
+                b => b.AddQueryType<D.Query>());
+
+            using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("A", serverA),
+                ("B", serverB),
+                ("D", serverD)
+            ]);
+
+            using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+            using var result = await client.PostAsync(
+                new OperationRequest(operation, variables: variables),
+                new Uri("http://localhost:5000/graphql"),
+                TestContext.Current.CancellationToken);
+
+            using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+
+            var requests = gateway.Interactions
+                .OrderBy(t => t.Key, StringComparer.Ordinal)
+                .Select(t => $"{t.Key}: {t.Value.Count}");
+
+            results.Add($"{string.Join(", ", requests)}\n{response.Data}{response.Errors}");
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// Rotates every list that is returned for the same field by one more item than the list
+    /// returned before, starting at <paramref name="start"/> items.
+    /// </summary>
+    public sealed class ListOrder(int start)
+    {
+        private readonly ConcurrentDictionary<string, int> _calls = [];
+
+        public List<T> Apply<T>(string field, List<T> list)
+        {
+            var call = _calls.AddOrUpdate(field, 0, (_, count) => count + 1);
+            var offset = (start + call) % list.Count;
+            return [.. list.Skip(offset), .. list.Take(offset)];
+        }
+    }
+
+    public static class A
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public IItem GetItemById(string id) => id is "1" or "3" ? new Car(id) : new Bike(id);
+        }
+
+        [InterfaceType("Item")]
+        [EntityKey("id")]
+        public interface IItem
+        {
+            string Id { get; }
+
+            string? OwnerName { get; }
+        }
+
+        [EntityKey("id")]
+        public sealed record Car(string Id) : IItem
+        {
+            public string? OwnerName => $"Owner {Id}";
+        }
+
+        [EntityKey("id")]
+        public sealed record Bike(string Id) : IItem
+        {
+            public string? OwnerName => $"Owner {Id}";
+        }
+    }
+
+    public static class B
+    {
+        public sealed class Query
+        {
+            public List<Item> GetItems([Service] ListOrder order)
+                => order.Apply("items", [new Item("1"), new Item("2")]);
+
+            [Lookup]
+            [Internal]
+            public Item GetItemById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Item(string Id)
+        {
+            public Item GetTwin() => new(Id == "1" ? "2" : "1");
+
+            public List<Item> GetTwins([Service] ListOrder order)
+                => order.Apply<Item>(
+                    $"twins of {Id}",
+                    Id == "1" ? [new Item("1"), new Item("2")] : [new Item("3"), new Item("4")]);
+
+            // Bit has no lookup in this schema, so the list is read again for a fragment.
+            public List<Bit> GetBits([Service] ListOrder order)
+                => order.Apply($"bits of {Id}", [new Bit("1"), new Bit("2")]);
+
+            public List<Bit> GetPairedBits([Service] ListOrder order)
+                => order.Apply($"paired bits of {Id}", [new Bit("1"), new Bit("1"), new Bit("2")]);
+
+            public string? GetBadn([Require("ownerName")] string? name)
+                => Id is "2" or "4" ? throw new GraphQLException("bad") : $"Bad[{name}]";
+        }
+
+        [EntityKey("id")]
+        public sealed record Bit(string Id)
+        {
+            public string Name => $"Bit {Id}";
+        }
+    }
+
+    public static class D
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Bit? GetBitById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Bit(string Id)
+        {
+            public string Rating => $"Rating {Id}";
+        }
+    }
+}
