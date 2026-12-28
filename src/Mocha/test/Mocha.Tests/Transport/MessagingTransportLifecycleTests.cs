@@ -144,6 +144,90 @@ public sealed class MessagingTransportLifecycleTests
     }
 
     [Fact]
+    public async Task StopAsync_Should_StopOnce_When_CallsOverlap()
+    {
+        // arrange
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        var first = transport.GetEndpoint("first");
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.StopCallback = async ct => await release.Task.WaitAsync(ct);
+
+        // act
+        var runtimeStop = runtime.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        await first.StopStarted.Task.WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+        var overlapping = Task.WhenAll(
+            runtime.StopAsync(TestContext.Current.CancellationToken).AsTask(),
+            transport.StopAsync(runtime, TestContext.Current.CancellationToken).AsTask(),
+            first.StopAsync(runtime, TestContext.Current.CancellationToken).AsTask());
+        var completedEarly = overlapping.IsCompleted;
+        release.SetResult();
+        await Task.WhenAll(runtimeStop, overlapping)
+            .WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.False(completedEarly);
+        Assert.Equal(["after", "before", "first", "reply", "second"], transport.Stops.Order());
+        Assert.False(transport.IsStarted);
+        Assert.False(runtime.IsStarted);
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_RethrowSameFailureAndAllowRetry_When_OverlappingStopFails()
+    {
+        // arrange
+        var failure = new InvalidOperationException("Stop failed.");
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        var first = transport.GetEndpoint("first");
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.StopFailure = failure;
+        first.StopCallback = async ct => await release.Task.WaitAsync(ct);
+
+        // act
+        var firstStop = runtime.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        await first.StopStarted.Task.WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+        var secondStop = runtime.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        release.SetResult();
+        var firstException = await Assert.ThrowsAsync<InvalidOperationException>(() => firstStop);
+        var secondException = await Assert.ThrowsAsync<InvalidOperationException>(() => secondStop);
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Same(failure, firstException);
+        Assert.Same(failure, secondException);
+        Assert.False(transport.IsStarted);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_CancelRunningStop_When_HandlersAreStillRunning()
+    {
+        // arrange
+        var transport = new TestTransport();
+        await using var provider = CreateProvider(transport);
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        var first = transport.GetEndpoint("first");
+        first.StopCallback = static async ct => await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        var stop = runtime.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        await first.StopStarted.Task.WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+
+        // act
+        await runtime.DisposeAsync().AsTask()
+            .WaitAsync(s_timeout, TestContext.Current.CancellationToken);
+
+        // assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => stop.WaitAsync(s_timeout, TestContext.Current.CancellationToken));
+        Assert.Equal(1, first.StopCount);
+        Assert.True(transport.IsDisposed);
+    }
+
+    [Fact]
     public async Task StartAsync_Should_StopStartedEndpointsAndRethrow_When_EndpointStartFails()
     {
         // arrange

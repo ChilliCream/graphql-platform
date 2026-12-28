@@ -38,6 +38,7 @@ public sealed class MessagingRuntime(
     IEndpointRouter endpointRouter,
     IFeatureCollection features) : IMessagingRuntime, IAsyncDisposable
 {
+    private readonly StopCoordinator _stopCoordinator = new();
     private bool _stopped;
     private bool _disposed;
 
@@ -158,6 +159,12 @@ public sealed class MessagingRuntime(
     public async ValueTask StopAsync(CancellationToken cancellationToken)
     {
         _stopped = true;
+
+        await _stopCoordinator.StopAsync(StopCoreAsync, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask StopCoreAsync(CancellationToken cancellationToken)
+    {
         ExceptionDispatchInfo? failure = null;
 
         foreach (var transport in transports)

@@ -94,6 +94,24 @@ public sealed class ChannelProcessorTests
     }
 
     [Fact]
+    public async Task DisposeAsync_Should_CompleteWithoutError_When_CalledAgain()
+    {
+        // arrange
+        var channel = Channel.CreateUnbounded<int>();
+        var processor = new ChannelProcessor<int>(
+            channel.Reader.ReadAllAsync,
+            static (_, _) => Task.CompletedTask,
+            concurrency: 2);
+        await processor.DisposeAsync();
+
+        // act
+        var exception = await Record.ExceptionAsync(() => processor.DisposeAsync().AsTask());
+
+        // assert
+        Assert.Null(exception);
+    }
+
+    [Fact]
     public async Task Handler_Should_ContinueProcessing_When_HandlerThrows()
     {
         // arrange

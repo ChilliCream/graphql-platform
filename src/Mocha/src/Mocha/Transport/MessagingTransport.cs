@@ -31,6 +31,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     /// </summary>
     public IReadOnlyTransportOptions Options { get; private set; } = null!;
 
+    private readonly StopCoordinator _stopCoordinator = new();
     private ImmutableHashSet<ReceiveEndpoint> _receiveEndpoints = [];
     private ImmutableHashSet<DispatchEndpoint> _dispatchEndpoints = [];
 
@@ -269,6 +270,15 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     /// <param name="cancellationToken">A token to cancel the shutdown sequence.</param>
     /// <exception cref="InvalidOperationException">Thrown if the transport is not currently started.</exception>
     public async ValueTask StopAsync(IMessagingRuntimeContext context, CancellationToken cancellationToken)
+    {
+        await _stopCoordinator
+            .StopAsync(ct => StopStartedAsync(context, ct), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async ValueTask StopStartedAsync(
+        IMessagingRuntimeContext context,
+        CancellationToken cancellationToken)
     {
         if (!IsStarted)
         {
