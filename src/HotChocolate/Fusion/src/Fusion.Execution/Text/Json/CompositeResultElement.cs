@@ -68,6 +68,25 @@ public readonly partial struct CompositeResultElement
     /// </summary>
     public JsonValueKind ValueKind => TokenType.ToValueKind();
 
+    internal JsonValueKind RequirementValueKind
+    {
+        get
+        {
+            var kind = ValueKind;
+            return kind is JsonValueKind.Undefined && _parent?.HasCleanSourceNull(_cursor) == true
+                ? JsonValueKind.Null
+                : kind;
+        }
+    }
+
+    internal void RecordSourceNull(bool failed)
+    {
+        if (ValueKind is JsonValueKind.Undefined)
+        {
+            _parent.RecordSourceNull(_cursor, failed);
+        }
+    }
+
     /// <summary>
     /// Gets the element at the specified index when the current element is an array.
     /// </summary>

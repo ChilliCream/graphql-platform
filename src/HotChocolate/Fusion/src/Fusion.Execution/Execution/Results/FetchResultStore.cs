@@ -607,7 +607,8 @@ internal sealed partial class FetchResultStore : IDisposable
                         element,
                         resultSelectionSet,
                         error,
-                        element.CompactPath);
+                        element.CompactPath,
+                        sourceFailed: true);
                 if (!canExecutionContinue)
                 {
                     resultData.Invalidate();
@@ -651,7 +652,8 @@ AddErrors_Next:
                         element,
                         resultSelectionSet,
                         error,
-                        path);
+                        path,
+                        sourceFailed: true);
                 if (!canExecutionContinue)
                 {
                     resultData.Invalidate();

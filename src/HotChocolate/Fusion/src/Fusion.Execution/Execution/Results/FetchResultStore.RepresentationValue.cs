@@ -1031,7 +1031,7 @@ internal sealed partial class FetchResultStore
                 return false;
             }
 
-            var valueKind = value.ValueKind;
+            var valueKind = value.RequirementValueKind;
 
             if (valueKind is JsonValueKind.Undefined)
             {
@@ -2223,7 +2223,7 @@ internal sealed partial class FetchResultStore
 
             var target = targetPath.IsRoot ? resultData : GetStartObjectResultUnsafe(targetPath);
             return target.IsNullOrInvalidated
-                || _valueCompletion.CompleteErrorResult(target, resultSelectionSet);
+                || _valueCompletion.CompleteErrorResult(target, resultSelectionSet, sourceFailed: true);
         }
     }
 
@@ -2482,7 +2482,8 @@ internal sealed partial class FetchResultStore
                     target,
                     resultSelectionSet,
                     error,
-                    target.CompactPath))
+                    target.CompactPath,
+                    sourceFailed: true))
             {
                 return true;
             }
