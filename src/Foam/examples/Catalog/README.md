@@ -7,7 +7,7 @@ This ASP.NET Core Minimal API uses Foam to read products and categories, then ch
 From `Foam/`, use the .NET 11 SDK.
 
 ```sh
-dotnet restore examples/Catalog --locked-mode
+dotnet restore examples/Catalog
 dotnet run --project examples/Catalog --no-restore -- --urls http://127.0.0.1:5080
 ```
 
@@ -35,42 +35,27 @@ private IStep<ProductDetails> Execute()
        select new ProductDetails(product.Id, product.Name, category.Id, category.Name, product.IsWritable);
 ```
 
-If the product lookup fails, Foam returns its error and skips the category lookup. Foam includes both possible failures in the generated `GetProductDetails.Error` type. The [HTTP endpoint](CatalogEndpoints.cs) runs the step with the injected `IStepExecutor` and matches the product, or either error, in one `switch`.
+If the product lookup fails, Foam returns its error and skips the category lookup. Both errors are in the generated `GetProductDetails.Error` type. The [HTTP handler](CatalogEndpoints.cs) returns the step. Foam runs it and sends the details as JSON with status 200.
 
 ```csharp
-using static Catalog.Steps;
+app.MapError((ProductNotFound error) => TypedResults.NotFound(new ProductMissing(error.ProductId)));
+app.MapError((CategoryNotFound error) => TypedResults.Conflict(new CategoryMissing(error.CategoryId)));
 
-return await executor.ExecuteAsync(GetProductDetails(id), cancellationToken) switch
-{
-    ProductDetails details => Results.Ok(details),
-    ProductNotFound error => ProductMissing(error),
-    CategoryNotFound error => CategoryMissing(error)
-};
+app.MapGet("/products/{id:int}/details", (int id) => GetProductDetails(id));
 ```
+
+The app mappings apply to every step endpoint unless the route overrides them. The category lookup overrides `CategoryNotFound` to return 404 instead of 409.
 
 ## Evolve the update
 
-To try the update before the write rule, make these three edits in a scratch checkout of the repository.
+To try the update without the write rule, make these edits in a scratch checkout:
 
-1. In [UpdateProduct.cs](Steps/UpdateProduct.cs), remove the line `where CanWrite(product)` from `UpdateProduct.Execute`.
-2. In [SaveProduct.cs](Steps/SaveProduct.cs), remove `[Requires<Writable>]` from the `Product` parameter of `SaveProduct`.
-3. In [CatalogEndpoints.cs](CatalogEndpoints.cs), remove `AccessDenied error => ProductReadOnly(error),` from `UpdateProductAsync` only. Keep the matching case in `DeleteProductAsync`.
+1. Remove `where CanWrite(product)` from [UpdateProduct.cs](Steps/UpdateProduct.cs).
+2. Remove `[Requires<Writable>]` from the `Product` parameter in [SaveProduct.cs](Steps/SaveProduct.cs).
 
-From `Foam/`, run `dotnet build examples/Catalog` to build this version.
+Keep the app's `MapError` for `AccessDenied`. Build and start the app as above. The update no longer declares that error and can update product 2. The delete still needs the mapping.
 
-Before the write rule, `SaveProduct` takes a product without a precondition. This update loads the product and the replacement category, then saves the changes. Its generated error cases are `ProductNotFound`, `CategoryNotFound` and `ProductChanged`. The last case covers a concurrent update or delete.
-
-```csharp
-private IStep<Product> Execute()
-    => from product in GetProductById(Id)
-       from category in GetCategoryById(CategoryId)
-       from updated in SaveProduct(product, Name, category)
-       select updated;
-```
-
-[CanWrite](Steps/CanWrite.cs) declares `[Ensures<Writable>]` on its product input. Foam trusts a `true` answer from `IsWritable` because of `[Proves<Writable>]` and verifies that `CanWrite` succeeds only on that answer for the same product snapshot. Restore `[Requires<Writable>]` on the `Product` parameter of `SaveProduct`. Building without the check now gives `FOAM401` at the `product` argument of `SaveProduct`.
-
-Add the check between the lookup and the write. [GetProductById](Steps/GetProductById.cs) stays the lookup that the GET route uses, and the check sits next to the write it protects.
+Restore `[Requires<Writable>]` on the `Product` parameter of `SaveProduct` and build. Foam reports `FOAM401` at the `product` argument of `SaveProduct` because nothing has checked it. Add `where CanWrite(product)` after the lookup and build again: the build passes.
 
 ```diff
      => from product in GetProductById(Id)
@@ -78,11 +63,15 @@ Add the check between the lookup and the write. [GetProductById](Steps/GetProduc
         from category in GetCategoryById(CategoryId)
 ```
 
-Foam adds `AccessDenied` to `UpdateProduct.Error`. Restore the `AccessDenied` case in `UpdateProductAsync` to map it to `403`. To see both compiler checks, temporarily remove `where CanWrite(product)` again and build. Foam reports `FOAM401` at the save. If you remove `[Requires<Writable>]` from `SaveProduct` too, C# reports `CS8121` at the endpoint's `AccessDenied` arm because the update can no longer produce that case. Restore both to continue.
+[CanWrite](Steps/CanWrite.cs) declares `[Ensures<Writable>]` on its product input. Foam trusts the `true` answer from `IsWritable` because of `[Proves<Writable>]` and verifies that `CanWrite` succeeds only on that answer for the same product snapshot.
+
+The check adds `AccessDenied` to `UpdateProduct.Error`. Leave the check in place, remove the app's `MapError` for `AccessDenied` in [CatalogEndpoints.cs](CatalogEndpoints.cs), and start the app again. Startup fails with [FOAM931](https://chillicream.com/docs/foam/diagnostics/foam931), naming both the PUT and DELETE routes. Restore the mapping to return 403 for that error.
 
 [DeleteProduct](Steps/DeleteProduct.cs) runs the same check with `Do` before it removes the product. [CatalogStore](Model/CatalogStore.cs) applies each change only if the checked snapshot is still current.
 
-Try the writes against a freshly started server. On a fresh run the POST creates product 3 and returns its URL in the `Location` header. Both write bodies take `name` and `categoryId`.
+The POST uses `IStepExecutor` directly because it returns 201 Created with a `Location` header. The POST and PUT share an input filter that checks for a name and a positive category ID.
+
+Try the writes against a freshly started server. The POST creates product 3. Both write bodies take `name` and `categoryId`.
 
 ```sh
 curl -i -X PUT -H 'Content-Type: application/json' \
