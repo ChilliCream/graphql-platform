@@ -97,15 +97,16 @@ internal static class LookupPathSearch
 
             if (pathSegments.TryPeek(out var parentPathSegment))
             {
-                var parentSelectionSet = parentPathSegment switch
+                var parentSelectionSetId = parentPathSegment switch
                 {
-                    FieldSelectionSegment f => f.Node.SelectionSet!,
-                    InlineFragmentSegment f => f.Node.SelectionSet,
+                    FieldSelectionSegment f => selectionSetIndexBuilder.GetId(f.Node.SelectionSet!),
+                    InlineFragmentSegment f => f.SelectionSetId
+                        ?? selectionSetIndexBuilder.GetId(f.Node.SelectionSet),
                     _ => throw new InvalidOperationException(
                         "Expected parent selection to either be field or inline fragment")
                 };
 
-                selectionSetIndexBuilder.Register(parentSelectionSet, finalSelectionSet);
+                selectionSetIndexBuilder.Register(parentSelectionSetId, finalSelectionSet);
 
                 var parentType = parentPathSegment switch
                 {
