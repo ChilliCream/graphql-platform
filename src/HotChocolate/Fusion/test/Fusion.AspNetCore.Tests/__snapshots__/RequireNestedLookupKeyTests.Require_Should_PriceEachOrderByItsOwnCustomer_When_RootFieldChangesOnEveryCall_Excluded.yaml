@@ -147,7 +147,7 @@ sourceSchemas:
       }
     interactions:
       - request:
-          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
           document: |
             query Op_c2b78bc0_3($__fusion_3_id: String!) {
               customerById(id: $__fusion_3_id) {
@@ -169,7 +169,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: afe6e839828804ac69c001d12087c70aca2bc47263fb2b33142e34fefe669a48
+  id: 160eba6d246be47f8cda21750dd36c78953bc2eb39cdc26a3336f2fb0a0946e9
   operation:
     - document: |
         query($a: Boolean!) {
@@ -232,6 +232,67 @@ operationPlan:
         { firstOrder other }
       forwardedVariables:
         - a
+    - id: 3
+      type: Operation
+      schema: c
+      operation:
+        name: Op_c2b78bc0_3
+        kind: Query
+        document: |
+          query Op_c2b78bc0_3($__fusion_3_id: String!) {
+            customerById(id: $__fusion_3_id) {
+              factor
+            }
+          }
+        hash: e36f18aed72d7dcf7456b9cbcfb4369973b81f1e1bf807e2cdf4a5c020ae41b1
+        shortHash: e36f18ae
+        xxHash: 16609041206492083207
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { factor }
+      source: $.customerById
+      target: $.other.customer
+      batchingGroupId: 6
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.other.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 5
+      type: Operation
+      schema: c
+      operation:
+        name: Op_c2b78bc0_5
+        kind: Query
+        document: |
+          query Op_c2b78bc0_5($__fusion_6_id: String!) {
+            customerById(id: $__fusion_6_id) {
+              factor
+            }
+          }
+        hash: 65ceb2bd683b4f09c6d686e854ca02f69a0c0ecc2941cabecce4ff8c8d14e57b
+        shortHash: 65ceb2bd
+        xxHash: 8519425660107062051
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { factor }
+      source: $.customerById
+      target: $.firstOrder.customer
+      batchingGroupId: 6
+      requirements:
+        - name: __fusion_6_id
+          type: String!
+          path: $.firstOrder.customer
+          selectionMap: >-
+            id
+      conditions:
+        - variable: $a
+          passingValue: true
+      dependencies:
+        - id: 1
     - id: 2
       type: Operation
       schema: a
@@ -252,7 +313,7 @@ operationPlan:
         { cprice }
       source: $.orderById
       target: $.other
-      batchingGroupId: 6
+      batchingGroupId: 7
       requirements:
         - name: __fusion_1_id
           type: String!
@@ -288,7 +349,7 @@ operationPlan:
         { plain cprice }
       source: $.orderById
       target: $.firstOrder
-      batchingGroupId: 6
+      batchingGroupId: 7
       requirements:
         - name: __fusion_4_id
           type: String!
@@ -305,35 +366,4 @@ operationPlan:
           passingValue: true
       dependencies:
         - id: 1
-        - id: 3
-    - id: 3
-      type: OperationBatch
-      schema: c
-      operation:
-        name: Op_c2b78bc0_3
-        kind: Query
-        document: |
-          query Op_c2b78bc0_3($__fusion_3_id: String!) {
-            customerById(id: $__fusion_3_id) {
-              factor
-            }
-          }
-        hash: e36f18aed72d7dcf7456b9cbcfb4369973b81f1e1bf807e2cdf4a5c020ae41b1
-        shortHash: e36f18ae
-        xxHash: 16609041206492083207
-      lookupTypeName: Customer
-      resultSelectionSet: >-
-        { factor }
-      source: $.customerById
-      targets:
-        - $.other.customer
-        - $.firstOrder.customer
-      batchingGroupId: 7
-      requirements:
-        - name: __fusion_3_id
-          type: String!
-          path: $.other.customer
-          selectionMap: >-
-            id
-      dependencies:
-        - id: 1
+        - id: 5
