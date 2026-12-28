@@ -137,56 +137,8 @@ sourceSchemas:
         label: String
         boxCost: String
       }
-    interactions:
-      - request:
-          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
-          document: |
-            query testQuery_cf837d25_2(
-              $include: Boolean!
-              $__fusion_1_sku: String!
-              $__fusion_2_weight: Int
-            ) {
-              boxBySku(sku: $__fusion_1_sku) {
-                __typename
-                ... on Crate {
-                  boxCost(weight: $__fusion_2_weight) @include(if: $include)
-                }
-              }
-            }
-          variables: |
-            [
-              {
-                "include": false,
-                "__fusion_1_sku": "c3",
-                "__fusion_2_weight": 103
-              },
-              {
-                "include": false,
-                "__fusion_1_sku": "c1",
-                "__fusion_2_weight": 101
-              }
-            ]
-        response:
-          contentType: application/jsonl; charset=utf-8
-          results:
-            - |
-              {
-                "data": {
-                  "boxBySku": {
-                    "__typename": "Crate"
-                  }
-                }
-              }
-            - |
-              {
-                "data": {
-                  "boxBySku": {
-                    "__typename": "Crate"
-                  }
-                }
-              }
 operationPlan:
-  id: fb8f237c40353a9f72b120ea31f9e7f89cb3ae2bd37b0821cbdb029c1274f3a0
+  id: 7a97a318dc342c7abb2db6c554cdc8049450b42cff20f6c2d5b355d591cfdba6
   operation:
     - document: |
         query testQuery($include: Boolean!) {
@@ -272,6 +224,9 @@ operationPlan:
           path: $.orders.box<Crate>
           selectionMap: >-
             weight
+      conditions:
+        - variable: $include
+          passingValue: true
       forwardedVariables:
         - include
       dependencies:

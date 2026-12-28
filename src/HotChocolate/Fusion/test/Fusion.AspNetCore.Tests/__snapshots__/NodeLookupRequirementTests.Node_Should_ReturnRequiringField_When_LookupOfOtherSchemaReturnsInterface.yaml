@@ -126,7 +126,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: 3832c41c34add86f30c698f1ccae3365e51e4de318d5b87257099e8cfff63e7b
+  id: 16546eaa3a7ea7c4acdb906578e37ca370d16f549fb65381f069adc904e7bb1d
   operation:
     - document: |
         query($a: Boolean!, $b: Boolean!) {
@@ -144,8 +144,8 @@ operationPlan:
       id: 39a9bd64630480fb296787e2a90d6ce0
       hash: cd562371494e14fcf0940546094abfc9
       shortHash: cd562371
-  searchSpace: 3
-  expandedNodes: 6
+  searchSpace: 2
+  expandedNodes: 5
   nodes:
     - id: 1
       type: Node
@@ -235,6 +235,9 @@ operationPlan:
           path: $.node<Item>
           selectionMap: >-
             ownerName
+      conditions:
+        - variable: $b
+          passingValue: true
       forwardedVariables:
         - b
       dependencies:

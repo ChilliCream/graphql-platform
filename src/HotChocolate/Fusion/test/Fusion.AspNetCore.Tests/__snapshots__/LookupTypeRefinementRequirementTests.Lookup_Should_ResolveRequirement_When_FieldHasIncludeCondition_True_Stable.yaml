@@ -192,7 +192,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: fb8f237c40353a9f72b120ea31f9e7f89cb3ae2bd37b0821cbdb029c1274f3a0
+  id: 7a97a318dc342c7abb2db6c554cdc8049450b42cff20f6c2d5b355d591cfdba6
   operation:
     - document: |
         query testQuery($include: Boolean!) {
@@ -278,6 +278,9 @@ operationPlan:
           path: $.orders.box<Crate>
           selectionMap: >-
             weight
+      conditions:
+        - variable: $include
+          passingValue: true
       forwardedVariables:
         - include
       dependencies:
