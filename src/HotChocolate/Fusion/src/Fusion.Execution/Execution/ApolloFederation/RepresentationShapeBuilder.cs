@@ -805,8 +805,11 @@ internal static class RepresentationShapeBuilder
             existing.ElementInputType = MergeElementInputType(existing.ElementInputType, elementType);
 
             // Requirements of the same path read the same list, so its elements carry the
-            // fields of all of them; a list of another path stays with its first requirement.
+            // fields of all of them; a list of another path, or with items read under a type
+            // condition, stays with its first requirement.
             if (!HasListSource(existing, requirementIndex)
+                && !existing.HasTypedItems
+                && !HasTypeCondition(elementSelection)
                 && requiredData[existing.RequirementIndex].Path.Equals(requiredData[requirementIndex].Path))
             {
                 existing.ListSources ??= [(existing.RequirementIndex, existing.LhsPath)];
@@ -832,6 +835,7 @@ internal static class RepresentationShapeBuilder
         listNode.TypeCondition = segment.TypeName?.Value;
         listNode.SkipOnNull = IsNonNullPosition(inputType);
         listNode.ElementInputType = elementType;
+        listNode.HasTypedItems = HasTypeCondition(elementSelection);
         currentLevel.Add(listNode);
 
         // Element fields resolve against a single list element, so the input
@@ -844,6 +848,10 @@ internal static class RepresentationShapeBuilder
             [],
             rootResponseName: null);
     }
+
+    private static bool HasTypeCondition(IFieldSelectionMapSyntaxNode node)
+        => node is PathNode { TypeName: not null } or PathSegmentNode { TypeName: not null }
+            || node.GetNodes().Any(HasTypeCondition);
 
     private static bool HasListSource(MutableRepresentationShapeNode listNode, int requirementIndex)
     {
@@ -1230,6 +1238,8 @@ internal static class RepresentationShapeBuilder
         public string[] LhsPath { get; set; } = [];
 
         public List<(int RequirementIndex, string[] LhsPath)>? ListSources { get; set; }
+
+        public bool HasTypedItems { get; set; }
 
         public bool IsList { get; set; }
 

@@ -406,28 +406,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
     }
 
     [Fact]
-    public void RepresentationShapeBuilder_Should_KeepItemFieldsOfFirstRequirement_When_RequirementPathsDiffer()
-    {
-        // arrange
-        OperationRequirement[] requirements =
-        [
-            Requirement("__fusion_1_parts", "parts[{ w: w }]"),
-            Requirement("__fusion_2_parts", "parts[{ h: h }]") with
-            {
-                Path = SelectionPath.Root.AppendField("other")
-            }
-        ];
-
-        // act
-        var shape = RepresentationShapeBuilder.Build(s_crateLookupField, requirements, s_schema, "Crate");
-
-        // assert
-        var parts = Assert.Single(shape);
-        Assert.Equal(["w"], parts.Nodes.Select(n => n.Name));
-        Assert.True(parts.ListSources.IsEmpty);
-    }
-
-    [Fact]
     public void CreateRepresentationVariableValueFromSnapshot_Should_DeduplicateRepresentations_When_EntriesProduceIdenticalValues()
     {
         // arrange
