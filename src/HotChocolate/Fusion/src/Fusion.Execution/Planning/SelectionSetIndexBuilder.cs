@@ -11,6 +11,7 @@ public sealed class SelectionSetIndexBuilder : ISelectionSetIndex, ISelectionSet
     private readonly ImmutableDictionary<uint, SelectionSetNode>.Builder _selectionSetById;
     private ImmutableDictionary<uint, uint> _clonedToOriginalMap;
     private ImmutableDictionary<uint, ConcreteBranchScope> _concreteBranchScopes;
+    private ImmutableDictionary<ConcreteBranchScope, uint> _concreteBranchIds;
     private uint _nextId;
 
     internal SelectionSetIndexBuilder(
@@ -18,12 +19,14 @@ public sealed class SelectionSetIndexBuilder : ISelectionSetIndex, ISelectionSet
         ImmutableDictionary<uint, SelectionSetNode> selectionSetById,
         ImmutableDictionary<uint, uint> clonedToOriginalMap,
         ImmutableDictionary<uint, ConcreteBranchScope> concreteBranchScopes,
+        ImmutableDictionary<ConcreteBranchScope, uint> concreteBranchIds,
         uint nextId)
     {
         _selectionSets = selectionSets;
         _selectionSetById = selectionSetById.ToBuilder();
         _clonedToOriginalMap = clonedToOriginalMap;
         _concreteBranchScopes = concreteBranchScopes;
+        _concreteBranchIds = concreteBranchIds;
         _nextId = nextId;
     }
 
@@ -94,9 +97,11 @@ public sealed class SelectionSetIndexBuilder : ISelectionSetIndex, ISelectionSet
 
         Register(branch);
 
-        _concreteBranchScopes = _concreteBranchScopes.SetItem(
-            GetId(branch),
-            new ConcreteBranchScope(parentSelectionSetId, typeCondition));
+        var branchId = GetId(branch);
+        var scope = new ConcreteBranchScope(parentSelectionSetId, typeCondition);
+
+        _concreteBranchScopes = _concreteBranchScopes.SetItem(branchId, scope);
+        _concreteBranchIds = _concreteBranchIds.SetItem(scope, branchId);
     }
 
     internal bool TryTakeConcreteBranchScope(
@@ -111,6 +116,23 @@ public sealed class SelectionSetIndexBuilder : ISelectionSetIndex, ISelectionSet
         }
 
         return false;
+    }
+
+    internal bool TryGetConcreteBranchId(
+        uint parentSelectionSetId,
+        string typeCondition,
+        out uint branchSelectionSetId)
+    {
+        while (_clonedToOriginalMap.TryGetValue(
+            parentSelectionSetId,
+            out var originalSelectionSetId))
+        {
+            parentSelectionSetId = originalSelectionSetId;
+        }
+
+        return _concreteBranchIds.TryGetValue(
+            new ConcreteBranchScope(parentSelectionSetId, typeCondition),
+            out branchSelectionSetId);
     }
 
     public void OnMerge(FieldNode field1, FieldNode field2)
@@ -288,6 +310,7 @@ public sealed class SelectionSetIndexBuilder : ISelectionSetIndex, ISelectionSet
             _selectionSetById.ToImmutable(),
             _clonedToOriginalMap,
             _concreteBranchScopes,
+            _concreteBranchIds,
             _nextId);
 
     public SelectionSetIndexBuilder ToBuilder()
