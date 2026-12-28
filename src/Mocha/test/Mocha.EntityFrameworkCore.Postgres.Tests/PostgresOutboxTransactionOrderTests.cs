@@ -108,7 +108,7 @@ public sealed class PostgresOutboxTransactionOrderTests(PostgresFixture fixture)
 
         // assert
         var rows = await MessageRows.ReadOutboxAsync(connectionString, TestToken);
-        Assert.Equal(["0:1", "0:2"], dispatch.Accepted);
+        Assert.Equal(["0:1", "0:2"], dispatch.Accepted.Order());
         Assert.Equal([(ids[0], null, 1)], rows);
     }
 
