@@ -32,12 +32,21 @@ internal static class GeneratorHelpers
             Combine(path, schemaPath)
         ];
 
+        var pathComparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+
         return files
             .Select(GetFullPath)
             .Distinct()
-            .ExceptBy(buildArtifacts, GetFullPath)
+            .ExceptBy(buildArtifacts, GetFullPath, pathComparer)
             .ToArray();
     }
+
+    public static string[] GetPersistedOperationFiles(string outputDir)
+        => Directory.Exists(outputDir)
+            ? Directory.GetFiles(GetFullPath(outputDir), "*.graphql")
+            : [];
 
     public static IReadOnlyList<string> GetBuildArtifacts(string path)
     {
