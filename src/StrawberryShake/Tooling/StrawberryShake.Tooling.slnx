@@ -5,5 +5,6 @@
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/Configuration.Tests/StrawberryShake.Tools.Configuration.Tests.csproj" />
+    <Project Path="test/MSBuild.Tests/StrawberryShake.Tools.MSBuild.Tests.csproj" />
   </Folder>
 </Solution>
