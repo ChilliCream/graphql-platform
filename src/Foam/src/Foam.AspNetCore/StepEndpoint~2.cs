@@ -2,6 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,11 +19,6 @@ internal static class StepEndpoint<T, TError>
             ? []
             : typeof(TError).DeclaringType?.GetCustomAttribute<StepContractAttribute>()?.Errors ?? [];
 
-    [UnconditionalSuppressMessage(
-        "Trimming",
-        "IL2026",
-        Justification = StepEndpointRouteBuilderExtensions.TrimJustification)]
-    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = StepEndpointRouteBuilderExtensions.AotJustification)]
     public static RouteHandlerBuilder Map(
         IEndpointRouteBuilder endpoints,
         string pattern,
@@ -33,7 +30,7 @@ internal static class StepEndpoint<T, TError>
             pattern,
             handler,
             [httpMethod],
-            RequestDelegateFactory.InferMetadata,
+            InferMetadata,
             CreateRequestDelegate);
         if (s_declaredErrors.Length > 0)
         {
@@ -41,6 +38,53 @@ internal static class StepEndpoint<T, TError>
         }
 
         return route;
+    }
+
+    [UnconditionalSuppressMessage(
+        "Trimming",
+        "IL2026",
+        Justification = StepEndpointRouteBuilderExtensions.TrimJustification)]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = StepEndpointRouteBuilderExtensions.AotJustification)]
+    private static RequestDelegateMetadataResult InferMetadata(
+        MethodInfo handler,
+        RequestDelegateFactoryOptions? options)
+    {
+        var metadata = options!.EndpointBuilder!.Metadata;
+        var firstInferred = metadata.Count;
+        var result = RequestDelegateFactory.InferMetadata(handler, options);
+
+        // The inferred handler response precedes metadata added by parameter and return-type providers.
+        for (var i = firstInferred; i < metadata.Count; i++)
+        {
+            if (metadata[i] is ProducesResponseTypeMetadata { StatusCode: StatusCodes.Status200OK } response
+                && response.Type == handler.ReturnType)
+            {
+                // A cookie marker before the response belongs to JSON body binding, not to the return type.
+                if (typeof(T) != typeof(Unit)
+                    && (i == firstInferred || metadata[i - 1] is not IDisableCookieRedirectMetadata)
+                    && i + 1 < metadata.Count
+                    && metadata[i + 1] is IDisableCookieRedirectMetadata)
+                {
+                    metadata.RemoveAt(i + 1);
+                }
+
+                metadata.RemoveAt(i);
+                break;
+            }
+        }
+
+        if (typeof(T) == typeof(Unit))
+        {
+            metadata.Add(new ProducesResponseTypeMetadata(StatusCodes.Status204NoContent, typeof(void)));
+        }
+        else
+        {
+            RequestDelegateFactory.InferMetadata(((Func<T>)Value).Method, options);
+        }
+
+        return result;
+
+        static T Value() => default!;
     }
 
     private static async ValueTask<object?> RunStepAsync(
@@ -90,6 +134,14 @@ internal static class StepEndpoint<T, TError>
         if (mappings.FindUnmapped(s_declaredErrors) is { } unmapped)
         {
             builder.Metadata.Add(unmapped);
+        }
+
+        mappings.PopulateMetadata(s_declaredErrors, handler.Method, builder);
+
+        // Without response metadata, OpenAPI falls back to the handler's return type, which is the step.
+        if (!builder.Metadata.Any(static item => item is IProducesResponseTypeMetadata or IApiResponseMetadataProvider))
+        {
+            builder.Metadata.Add(new ProducesResponseTypeMetadata(StatusCodes.Status200OK, typeof(void)));
         }
 
         // The last filter is the innermost one, so the filters of the application see the value of the step.

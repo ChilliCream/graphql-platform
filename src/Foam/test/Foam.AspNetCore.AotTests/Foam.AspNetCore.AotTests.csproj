@@ -4,6 +4,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <ProjectReference Include="../../src/Foam.AspNetCore/Foam.AspNetCore.csproj" />
     <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../Foam.AspNetCore.AotTests.Endpoints/Foam.AspNetCore.AotTests.Endpoints.csproj" />

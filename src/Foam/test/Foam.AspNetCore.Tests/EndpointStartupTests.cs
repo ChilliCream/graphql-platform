@@ -88,6 +88,37 @@ public sealed class EndpointStartupTests
         Assert.Equal(2, builds);
     }
 
+    [Fact]
+    public async Task MapError_Should_ReuseTheServiceEndpoints_When_ReadingAnOpenApiDocument()
+    {
+        // arrange
+        var builds = 0;
+        await using var app = await TestApp.StartAsync(
+            app =>
+            {
+                app.MapOpenApi();
+                app.MapGet("/ordinary", () => "ordinary").Add(_ => builds++);
+                app.MapGet("/step", () => RejectValue("label"));
+                app.MapError((ProductNotFound _) => TypedResults.NotFound());
+            },
+            services => services.AddOpenApi());
+        var buildsAtStartup = builds;
+        using var client = app.GetTestClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var body = await client.GetStringAsync("/ordinary", cancellationToken);
+        var buildsAfterRequest = builds;
+
+        // act
+        var document = await client.GetStringAsync("/openapi/v1.json", cancellationToken);
+
+        // assert
+        Assert.Equal("ordinary", body);
+        Assert.Contains("\"/step\"", document, StringComparison.Ordinal);
+        Assert.Equal(1, buildsAtStartup);
+        Assert.Equal(2, buildsAfterRequest);
+        Assert.Equal(2, builds);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

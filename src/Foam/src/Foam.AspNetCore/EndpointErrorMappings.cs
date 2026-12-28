@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -33,6 +34,25 @@ internal sealed class EndpointErrorMappings(EndpointBuilder endpoint)
         return mapping is null
             ? throw ThrowHelper.UnmappedErrors([new(_endpoint, [failure.Type])])
             : mapping.Map(value);
+    }
+
+    public void PopulateMetadata(Type[] declaredErrors, MethodInfo handler, EndpointBuilder builder)
+    {
+        if (declaredErrors.Length == 0)
+        {
+            return;
+        }
+
+        var types = declaredErrors.Concat(
+            _levels
+                .SelectMany(static level => level)
+                .Select(static mapping => mapping.ErrorType)
+                .Where(type => declaredErrors.Any(error => error.IsAssignableFrom(type))));
+
+        foreach (var mapping in types.Distinct().Select(Find).OfType<ErrorMapping>().Distinct())
+        {
+            mapping.PopulateMetadata?.Invoke(handler, builder);
+        }
     }
 
     private ErrorMapping? Find(Type type)

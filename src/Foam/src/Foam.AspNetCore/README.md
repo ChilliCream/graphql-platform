@@ -57,4 +57,6 @@ products.MapDelete("/{id:int}", (int id) => DeleteProduct(id))
 
 If no mapping covers a declared error, startup fails with [FOAM931](https://chillicream.com/docs/foam/diagnostics/foam931), which names the endpoint and the error. If you map Foam endpoints only on route groups or only through `UseEndpoints` in a `Map` branch or a host without `WebApplication`, the check runs just after the server starts and stops the app with exit code 1 on failure.
 
+OpenAPI describes the step's success value and the responses from error mappings that supply metadata, not `IStep`. For `TypedResults.Json` with a status code, add `.Produces<T>(statusCode)` on the route. For `TypedResults.Problem`, add `.ProducesProblem(statusCode)`. Write the error type on the lambda parameter, as in `MapError((ProductNotFound error) => TypedResults.NotFound(error))`: `MapError<ProductNotFound>(...)` does not add the status to the document.
+
 For Native AOT, use inline handler lambdas with parameter types that the Foam generator can name. Register a source-generated JSON context for request bodies and response values. Form-bound classes and structs with `BindAsync` are not supported under Native AOT. Structs that implement `IEndpointParameterMetadataProvider` are also not supported under Native AOT.

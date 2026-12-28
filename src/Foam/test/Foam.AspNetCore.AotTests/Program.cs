@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Foam.AspNetCore.AotTests.Endpoints;
 using Foam.HostingFixtures.Domain;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -13,6 +14,7 @@ internal static class Program
 {
     private const string Text = "200 text/plain; charset=utf-8 ";
     private const string Json = "200 application/json; charset=utf-8 ";
+    private const string OpenApiDocument = "v1";
 
     public static async Task<int> Main()
     {
@@ -31,8 +33,12 @@ internal static class Program
         builder.Services.AddKeyedSingleton("stock", new Stock(7));
         builder.Services.AddSingleton<IPriceList, PriceList>();
         builder.Services.AddSingleton<Repository>();
+        builder.Services.AddOpenApi(
+            OpenApiDocument,
+            options => options.ShouldInclude = description => description.GroupName == OpenApiDocument);
 
         await using var app = builder.Build();
+        app.MapOpenApi();
         app.MapGet("/products/{id:int}", (int id) => GetProductById(id));
         app.MapGet("/search", (string term, int? page) => WriteText($"{term}:{page ?? 0}"));
         app.MapGet("/types/{id:guid}", (Guid id, DateOnly date, DayOfWeek day) => WriteText($"{id}|{date:O}|{day}"));
@@ -55,7 +61,7 @@ internal static class Program
         app.MapGet("/service", (Repository repository) => WriteText(repository.Name));
         app.MapPut("/counts", (CountBody input) => WriteText($"count {input.Count}"));
         app.MapPost("/form", ([FromForm] string name) => WriteText(name)).DisableAntiforgery();
-        app.MapDelete("/products", () => ClearProducts());
+        app.MapDelete("/products", () => ClearProducts()).WithGroupName(OpenApiDocument);
         app.MapGet("/text", () => WriteText("plain text"));
         var filterValue = "filter did not run";
         app.MapGet("/filter/{id:int}", (int id) => GetProductById(id))
@@ -79,7 +85,11 @@ internal static class Program
             .MapError((SupplierNotFound error) => TypedResults.NotFound(error));
         app.MapGroup("/errors/composition")
             .MapError((ProductChanged error) => TypedResults.Conflict(error))
-            .MapGet("/{id:int}", (int id) => FindUnchangedProduct(id));
+            .MapGet("/{id:int}", (int id) => FindUnchangedProduct(id))
+            .WithGroupName(OpenApiDocument);
+
+        app.MapGet("/results/ok/{id:int}", (int id) => ReturnProductOk(id)).WithGroupName(OpenApiDocument);
+        app.MapGet("/results/union/{id:int}", (int id) => ReturnProductOrNotFound(id)).WithGroupName(OpenApiDocument);
 
         await app.StartAsync();
         var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
@@ -140,6 +150,10 @@ internal static class Program
             "404 application/json; charset=utf-8 " + """{"message":"Supplier 2 is not known."}""");
         await Check(HttpMethod.Get, "/errors/composition/1", "409 application/json; charset=utf-8 " + """{"id":1}""");
         await Check(HttpMethod.Get, "/errors/composition/2", "404 application/json; charset=utf-8 " + """{"id":2}""");
+        await Check(HttpMethod.Get, "/results/ok/1", Json + """{"id":1,"name":"P1"}""");
+        await Check(HttpMethod.Get, "/results/union/1", Json + """{"id":1,"name":"P1"}""");
+        await Check(HttpMethod.Get, "/results/union/2", "404");
+        matches &= await CheckOpenApiAsync(client);
         await app.StopAsync();
         Console.WriteLine(filterValue);
         return matches && filterValue == "filter saw Product(9)" ? 0 : 1;
@@ -158,6 +172,45 @@ internal static class Program
                 matches = false;
             }
         }
+    }
+
+    private static async Task<bool> CheckOpenApiAsync(HttpClient client)
+    {
+        await using var stream = await client.GetStreamAsync($"/openapi/{OpenApiDocument}.json");
+        using var document = await JsonDocument.ParseAsync(stream);
+        var paths = document.RootElement.GetProperty("paths");
+        var clear = ResponseCodes(Responses("/products", "delete"));
+        var find = ResponseCodes(Responses("/errors/composition/{id}", "get"));
+        var ok = Responses("/results/ok/{id}", "get");
+        var union = Responses("/results/union/{id}", "get");
+        var okCodes = ResponseCodes(ok);
+        var unionCodes = ResponseCodes(union);
+        Console.WriteLine(
+            $"OpenAPI: DELETE /products -> {clear}; GET /errors/composition/{{id}} -> {find}; "
+                + $"GET /results/ok/{{id}} -> {okCodes}; GET /results/union/{{id}} -> {unionCodes}");
+        return clear == "204"
+            && find == "200,404,409"
+            && okCodes == "200"
+            && unionCodes == "200,404"
+            && HasProductSchema(ok)
+            && HasProductSchema(union);
+
+        JsonElement Responses(string path, string verb)
+            => paths.GetProperty(path).GetProperty(verb).GetProperty("responses");
+
+        static string ResponseCodes(JsonElement responses)
+            => string.Join(
+                ',',
+                responses.EnumerateObject().Select(static property => property.Name).Order(StringComparer.Ordinal));
+
+        static bool HasProductSchema(JsonElement responses)
+            => responses
+                .GetProperty("200")
+                .GetProperty("content")
+                .GetProperty("application/json")
+                .GetProperty("schema")
+                .GetProperty("$ref")
+                .GetString() == "#/components/schemas/Product";
     }
 
     private static async Task<bool> RejectUnmappedGenericAtStartAsync()
