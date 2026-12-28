@@ -20,6 +20,7 @@ public sealed class SelectionSetIndexer : SyntaxWalker
             indexer._selectionSetById.ToImmutableDictionary(),
             [],
             [],
+            [],
             indexer._nextId);
     }
 
