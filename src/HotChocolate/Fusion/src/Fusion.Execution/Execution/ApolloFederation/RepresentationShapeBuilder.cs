@@ -811,7 +811,13 @@ internal static class RepresentationShapeBuilder
             {
                 existing.ListSources ??= [(existing.RequirementIndex, existing.LhsPath)];
                 existing.ListSources.Add((requirementIndex, [.. lhsPath]));
-                AddObjectFields(existing.Children!, elementSelection, requiredData, requirementIndex, [], rootResponseName: null);
+                AddObjectFields(
+                    existing.Children!,
+                    elementSelection,
+                    requiredData,
+                    requirementIndex,
+                    [],
+                    rootResponseName: null);
             }
 
             return;
@@ -830,7 +836,13 @@ internal static class RepresentationShapeBuilder
 
         // Element fields resolve against a single list element, so the input
         // path restarts at the list boundary.
-        AddObjectFields(listNode.Children, elementSelection, requiredData, requirementIndex, [], rootResponseName: null);
+        AddObjectFields(
+            listNode.Children,
+            elementSelection,
+            requiredData,
+            requirementIndex,
+            [],
+            rootResponseName: null);
     }
 
     private static bool HasListSource(MutableRepresentationShapeNode listNode, int requirementIndex)

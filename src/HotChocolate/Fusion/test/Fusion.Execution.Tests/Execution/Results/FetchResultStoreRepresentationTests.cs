@@ -336,7 +336,7 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
     }
 
     [Fact]
-    public void CreateRepresentationVariableValueFromSnapshot_Should_WriteEveryItem_When_ListsHoldMoreThan64Items()
+    public void CreateRepresentationVariableValueFromSnapshot_Should_WriteEveryItem_When_ListsTotalMoreThan64Items()
     {
         // arrange
         using var arena = new MemoryArena();
