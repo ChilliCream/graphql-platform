@@ -70,6 +70,10 @@ internal static class RepresentationShapeBuilder
             var operationLevel = entitySelectionSet;
             var resultLevel = resultSelectionSet;
             string? typeCondition = null;
+            var levelTypeName = target.Length > 0
+                && target[target.Length - 1].Kind is SelectionPathSegmentKind.InlineFragment
+                    ? target.Name
+                    : null;
 
             for (var p = target.Length; p < requirement.Path.Length; p++)
             {
@@ -77,7 +81,10 @@ internal static class RepresentationShapeBuilder
 
                 if (segment.Kind is SelectionPathSegmentKind.InlineFragment)
                 {
-                    if (path.Count == 0)
+                    // A fragment on the type of the current level may be absent from the result selection.
+                    var isLevelType = string.Equals(segment.Name, levelTypeName, StringComparison.Ordinal);
+
+                    if (path.Count == 0 && !isLevelType)
                     {
                         typeCondition = segment.Name;
                     }
@@ -87,11 +94,21 @@ internal static class RepresentationShapeBuilder
                         operationLevel = fragmentLevel;
                     }
 
-                    resultLevel = resultLevel.TryGetFragment(segment.Name)
-                        ?? throw new InvalidOperationException(
+                    if (resultLevel.TryGetFragment(segment.Name) is { } resultFragment)
+                    {
+                        resultLevel = resultFragment;
+                    }
+                    else if (!isLevelType)
+                    {
+                        throw new InvalidOperationException(
                             $"The result selection has no fragment for type '{segment.Name}'.");
+                    }
+
+                    levelTypeName = segment.Name;
                     continue;
                 }
+
+                levelTypeName = null;
 
                 var responseName = segment.Name;
                 var sourceResponseName = resultLevel.TryMapResponseName(responseName, out var mapping)

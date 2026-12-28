@@ -1102,6 +1102,75 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
     }
 
     [Fact]
+    public void CreateBindings_Should_BindRequirementAtEntity_When_PathRepeatsTypeOfTarget()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              boxes: [Box]
+            }
+
+            interface Box {
+              sku: String!
+            }
+
+            type Crate implements Box {
+              sku: String!
+              weight: Int
+              boxCost: String
+            }
+            """);
+        var operationText =
+            """
+            query {
+              _entities {
+                ... on Crate {
+                  boxCost
+                  c: boxCost
+                }
+              }
+            }
+            """u8.ToArray();
+        var operation = new OperationSourceText(
+            "Op",
+            OperationType.Query,
+            operationText,
+            OperationSourceTextHash.Compute(operationText));
+        var target = SelectionPath.Root.AppendField("boxes").AppendFragment("Crate");
+        var requirements = new[]
+        {
+            new OperationRequirement(
+                "__fusion_1_weight",
+                new NamedTypeNode("Int"),
+                target.AppendFragment("Crate"),
+                new FieldSelectionMapParser("weight").Parse(),
+                [])
+        };
+        var resultSelection = Utf8GraphQLParser.Parse("{ boxCost c: boxCost }")
+            .Definitions
+            .OfType<OperationDefinitionNode>()
+            .Single()
+            .SelectionSet;
+        var resultSelectionSet = ResultSelectionSet.CreateFromPlan(resultSelection, schema);
+
+        // act
+        var bindings = RepresentationShapeBuilder.CreateBindings(
+            operation,
+            "Crate",
+            target,
+            requirements,
+            resultSelectionSet);
+
+        // assert
+        var binding = Assert.Single(bindings);
+        Assert.Equal("__fusion_1_weight", binding.RequirementKey);
+        Assert.Empty(binding.Path);
+        Assert.Null(binding.TypeCondition);
+    }
+
+    [Fact]
     public void RepresentationShapeBuilder_Should_SetParentTypeCondition_When_MapIsTypeConditioned()
     {
         // arrange
