@@ -303,6 +303,121 @@ public static class QueryableExecutableTests
             r => Assert.Equal("c", r));
     }
 
+    [Theory]
+    [InlineData("Count")]
+    [InlineData("FirstOrDefault")]
+    [InlineData("SingleOrDefault")]
+    [InlineData("ToList")]
+    [InlineData("ToAsyncEnumerable")]
+    public static async Task Execute_Should_WaitForRunningQuery_When_Canceled(string method)
+    {
+        // arrange
+        using var queryable = new BlockingQueryable();
+        var executable = Executable.From(queryable);
+        using var cts = new CancellationTokenSource();
+
+        // act
+        var execution = ExecuteAsync(executable, method, cts.Token);
+        await queryable.Started.WaitAsync(TestContext.Current.CancellationToken);
+        await cts.CancelAsync();
+        var first = await Task.WhenAny(
+            execution,
+            Task.Delay(200, TestContext.Current.CancellationToken));
+        queryable.Release();
+
+        // assert
+        Assert.NotSame(execution, first);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
+        Assert.True(queryable.HasEnded);
+    }
+
+    private static async Task ExecuteAsync(
+        IQueryableExecutable<string> executable,
+        string method,
+        CancellationToken cancellationToken)
+    {
+        switch (method)
+        {
+            case "Count":
+                await executable.CountAsync(cancellationToken);
+                break;
+
+            case "FirstOrDefault":
+                await executable.FirstOrDefaultAsync(cancellationToken);
+                break;
+
+            case "SingleOrDefault":
+                await executable.SingleOrDefaultAsync(cancellationToken);
+                break;
+
+            case "ToList":
+                await executable.ToListAsync(cancellationToken);
+                break;
+
+            default:
+                await foreach (var _ in executable.ToAsyncEnumerable(cancellationToken))
+                {
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>
+    /// A synchronous data source whose queries run until they are released.
+    /// </summary>
+    private sealed class BlockingQueryable : IQueryable<string>, IQueryProvider, IDisposable
+    {
+        private readonly TaskCompletionSource _started =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ManualResetEventSlim _released = new();
+        private volatile bool _hasEnded;
+
+        public Task Started => _started.Task;
+
+        public bool HasEnded => _hasEnded;
+
+        public Type ElementType => typeof(string);
+
+        public Expression Expression => Expression.Constant(this, typeof(IQueryable<string>));
+
+        public IQueryProvider Provider => this;
+
+        public void Release() => _released.Set();
+
+        public IEnumerator<string> GetEnumerator()
+        {
+            Run();
+            return Enumerable.Repeat("a", 1).GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public TResult Execute<TResult>(Expression expression)
+        {
+            Run();
+            return typeof(TResult) == typeof(int) ? (TResult)(object)1 : (TResult)(object)"a";
+        }
+
+        public object Execute(Expression expression)
+            => throw new NotSupportedException();
+
+        public IQueryable CreateQuery(Expression expression)
+            => throw new NotSupportedException();
+
+        public IQueryable<TElement> CreateQuery<TElement>(Expression expression)
+            => throw new NotSupportedException();
+
+        public void Dispose() => _released.Dispose();
+
+        private void Run()
+        {
+            _started.TrySetResult();
+            _released.Wait(TimeSpan.FromSeconds(30));
+            _hasEnded = true;
+        }
+    }
+
     private sealed class EmptyAsyncEnumerable : IQueryable<string>, IAsyncEnumerable<string>
     {
         public Type ElementType
