@@ -2103,6 +2103,53 @@ public sealed class ConnectorSchemaSplitterTests
     [Theory]
     [InlineData(
         """
+        r: JSON @require(field: "{ a: id->trim() }")
+        """,
+        """
+        type User
+          @fusion__type(schema: CRM_QUERY_USER_BY_ID_0)
+          @fusion__type(schema: CRM_USER_ORDERS_0)
+          @fusion__lookup(
+            schema: CRM_QUERY_USER_BY_ID_0
+            key: "id"
+            field: "userById(id: ID!): User"
+            map: ["id"]
+            path: null
+            internal: false
+          )
+          @fusion__lookup(
+            schema: CRM_USER_ORDERS_0
+            key: "id"
+            field: "fusion__lookup_userById(id: ID!): User"
+            map: ["id"]
+            path: null
+            internal: true
+          ) {
+          id: ID!
+            @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+            @fusion__field(schema: CRM_USER_ORDERS_0)
+          region: String @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+          tags: [String] @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+          data: JSON @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+          address: Address @fusion__field(schema: CRM_QUERY_USER_BY_ID_0)
+          orders: [Order]
+            @fusion__field(schema: CRM_USER_ORDERS_0)
+            @fusion__http(
+              schema: CRM_USER_ORDERS_0
+              source: "crm"
+              method: "POST"
+              route: "/users/{$args.userId}/orders"
+              body: "{ r: $args.r }"
+              selection: "items[{ id }]"
+              requirements: [
+                { argument: "userId", map: "id" }
+                { argument: "r", map: "{ a: id->trim() }" }
+              ]
+            )
+        }
+        """)]
+    [InlineData(
+        """
         r: Int @require(field: "id->parseInt()")
         """,
         """
@@ -2643,49 +2690,7 @@ public sealed class ConnectorSchemaSplitterTests
         string expected)
     {
         // arrange
-        var sourceSchemaText = new SourceSchemaText(
-            "crm",
-            $$"""
-            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
-                query: Query
-            }
-
-            type Query {
-                userById(id: ID!): User
-                    @lookup
-                    @http(
-                        source: "crm"
-                        route: "/users/{$args.id}"
-                        selection: "{ id region tags data address: { city } }"
-                    )
-            }
-
-            type User {
-                id: ID!
-                region: String
-                tags: [String]
-                data: JSON
-                address: Address
-                orders(userId: ID! @require(field: "id"), {{argument}}): [Order]
-                    @http(
-                        source: "crm"
-                        method: POST
-                        route: "/users/{$args.userId}/orders"
-                        body: "{ r: $args.r }"
-                        selection: "items[{ id }]"
-                    )
-            }
-
-            type Address {
-                city: String
-            }
-
-            type Order {
-                id: ID!
-            }
-
-            scalar JSON
-            """);
+        var sourceSchemaText = CreateRequirementSchema(argument);
 
         // act
         var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
@@ -2694,6 +2699,40 @@ public sealed class ConnectorSchemaSplitterTests
         Assert.True(log.IsEmpty, string.Join("\n", log.Select(e => e.Message)));
         Assert.True(result.IsSuccess);
         result.Value.Types["User"].ToString().MatchInlineSnapshot(expected);
+    }
+
+    [Theory]
+    [InlineData(
+        """
+        r: JSON @require(field: "{ a: id, b: missing->trim() }")
+        """,
+        """
+        REQUIRE_INVALID_FIELDS: Expected an input object type but found 'JSON'.
+        The required field 'User.id' must not be served by the requiring source schema 'crm_User_orders_0'.
+        """)]
+    [InlineData(
+        """
+        r: JSON @require(field: "{ a: id, b: address.city->trim() }")
+        """,
+        """
+        REQUIRE_INVALID_FIELDS: Expected an input object type but found 'JSON'.
+        The required field 'User.id' must not be served by the requiring source schema 'crm_User_orders_0'.
+        """)]
+    public void Compose_Should_Fail_When_ObjectMapReadsANonKeyFieldInsideAFunction(
+        string argument,
+        string expected)
+    {
+        // arrange
+        var sourceSchemaText = CreateRequirementSchema(argument);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas([sourceSchemaText]);
+
+        // assert
+        Assert.True(result.IsFailure);
+        var error = Assert.Single(log);
+        var details = (IEnumerable<string>)error.Extensions["errors"]!;
+        $"{error.Code}: {string.Join("\n", details)}".MatchInlineSnapshot(expected);
     }
 
     [Fact]
@@ -4059,6 +4098,51 @@ public sealed class ConnectorSchemaSplitterTests
                 city: String
             }
             """");
+
+    private static SourceSchemaText CreateRequirementSchema(string argument)
+        => new(
+            "crm",
+            $$"""
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                userById(id: ID!): User
+                    @lookup
+                    @http(
+                        source: "crm"
+                        route: "/users/{$args.id}"
+                        selection: "{ id region tags data address: { city } }"
+                    )
+            }
+
+            type User {
+                id: ID!
+                region: String
+                tags: [String]
+                data: JSON
+                address: Address
+                orders(userId: ID! @require(field: "id"), {{argument}}): [Order]
+                    @http(
+                        source: "crm"
+                        method: POST
+                        route: "/users/{$args.userId}/orders"
+                        body: "{ r: $args.r }"
+                        selection: "items[{ id }]"
+                    )
+            }
+
+            type Address {
+                city: String
+            }
+
+            type Order {
+                id: ID!
+            }
+
+            scalar JSON
+            """);
 
     private static string? GetProvides(MutableOutputFieldDefinition field)
         => field.Directives.FirstOrDefault("provides")?.Arguments["fields"]
