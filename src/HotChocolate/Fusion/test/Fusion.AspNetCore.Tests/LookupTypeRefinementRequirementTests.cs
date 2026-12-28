@@ -452,7 +452,8 @@ public sealed class LookupTypeRefinementRequirementTests : FusionTestBase
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Lookup_Should_ResolveRequirement_When_RequiredValueComesFromThirdSchemaAndEachTypeHasFragment(bool rotate)
+    public async Task Lookup_Should_ResolveRequirement_When_RequiredValueComesFromThirdSchemaAndEachTypeHasFragment(
+        bool rotate)
     {
         // arrange
         using var orders = CreateOrders(
@@ -513,7 +514,8 @@ public sealed class LookupTypeRefinementRequirementTests : FusionTestBase
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Lookup_Should_ResolveRequirement_When_RequiredValueComesFromThirdSchemaAndOneTypeHasFragment(bool rotate)
+    public async Task Lookup_Should_ResolveRequirement_When_RequiredValueComesFromThirdSchemaAndOneTypeHasFragment(
+        bool rotate)
     {
         // arrange
         using var orders = CreateOrders(
@@ -907,7 +909,8 @@ public sealed class LookupTypeRefinementRequirementTests : FusionTestBase
         }
     }
 
-    // The inventory owns the part of each box, with the size 100 plus the number of a crate and 200 plus the number of a bag.
+    // The inventory owns the part of each box, with the size 100 plus the number of a crate
+    // and 200 plus the number of a bag.
     public static class PartInventory
     {
         public sealed class Query
