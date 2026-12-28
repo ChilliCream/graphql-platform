@@ -336,7 +336,8 @@ internal sealed class ValueCompletion
         CompositeResultElement target,
         ResultSelectionSet resultSelectionSet,
         IError error,
-        CompactPath path)
+        CompactPath path,
+        bool sourceFailed)
     {
         if (target.IsNullOrInvalidated)
         {
@@ -358,7 +359,7 @@ internal sealed class ValueCompletion
             }
         }
 
-        return CompleteErrorResult(target, resultSelectionSet);
+        return CompleteErrorResult(target, resultSelectionSet, sourceFailed);
     }
 
     public bool BuildErrorResult(Path path, IError error)
@@ -383,7 +384,8 @@ internal sealed class ValueCompletion
 
     public bool CompleteErrorResult(
         CompositeResultElement target,
-        ResultSelectionSet resultSelectionSet)
+        ResultSelectionSet resultSelectionSet,
+        bool sourceFailed)
     {
         foreach (var responseName in resultSelectionSet.ResponseNames)
         {
@@ -392,10 +394,17 @@ internal sealed class ValueCompletion
                 return true;
             }
 
-            if (!target.TryGetProperty(responseName, out var fieldResult)
-                || fieldResult.IsInternal
-                || fieldResult.IsExcluded
-                || fieldResult.Selection is not { IsNonNull: true })
+            if (!target.TryGetProperty(responseName, out var fieldResult) || fieldResult.IsExcluded)
+            {
+                continue;
+            }
+
+            if (sourceFailed && fieldResult.Selection is { IsValueTypeNamedType: true })
+            {
+                fieldResult.RecordSourceNull(failed: true);
+            }
+
+            if (fieldResult.IsInternal || fieldResult.Selection is not { IsNonNull: true })
             {
                 continue;
             }
@@ -643,6 +652,7 @@ internal sealed class ValueCompletion
         {
             if (errorTrie?.FindFieldError() is { } sharedError)
             {
+                target.RecordSourceNull(failed: true);
                 PocketErrors(target.Path, resultSelectionSet, sharedError);
             }
 
@@ -682,7 +692,7 @@ internal sealed class ValueCompletion
                 target.CompactPath);
         }
 
-        return BuildErrorResult(target, resultSelectionSet, fallbackError, target.CompactPath);
+        return BuildErrorResult(target, resultSelectionSet, fallbackError, target.CompactPath, sourceFailed: true);
     }
 
     /// <summary>
@@ -715,6 +725,17 @@ internal sealed class ValueCompletion
     {
         var path = target.Path;
         var lookupError = errorTrie.Error;
+        foreach (var responseName in resultSelectionSet.ResponseNames)
+        {
+            if (target.TryGetProperty(responseName, out var field)
+                && !field.IsExcluded
+                && field.Selection is { IsValueTypeNamedType: true } selection
+                && IsLookupField(resultSelectionSet, selection))
+            {
+                field.RecordSourceNull(failed: true);
+            }
+        }
+
         if (errorTrie.Count > 0)
         {
             foreach (var responseName in resultSelectionSet.ResponseNames)
@@ -1000,6 +1021,11 @@ internal sealed class ValueCompletion
         IError error,
         Path path)
     {
+        if (selection.IsValueTypeNamedType)
+        {
+            fieldResult.RecordSourceNull(failed: true);
+        }
+
         ForwardError(error, path);
 
         switch (_errorHandlingMode)
@@ -1143,13 +1169,14 @@ internal sealed class ValueCompletion
 
         if (sourceValueKind is JsonValueKind.Null && selection.IsValueTypeNamedType)
         {
-            if (errorTrie?.FindFieldError() is { } error
-                && resultSelectionSet is not null)
+            var error = errorTrie?.FindFieldError();
+            target.RecordSourceNull(failed: error is not null);
+            if (error is not null && resultSelectionSet is not null)
             {
                 PocketErrors(target.Path, resultSelectionSet, error);
             }
 
-            // For shared parent types we keep the target untouched so that
+            // For shared parent types we keep the target uninitialized so that
             // sibling subgraph results can still initialize and populate it.
             return true;
         }

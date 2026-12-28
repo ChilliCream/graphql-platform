@@ -91,6 +91,17 @@ public sealed partial class CompositeResultDocument : IDisposable
     internal ElementTokenType GetElementTokenType(Cursor cursor)
         => _metaDb.GetElementTokenType(cursor);
 
+    // An undefined row has no length. Replacing its value clears the source outcome.
+    internal bool HasCleanSourceNull(Cursor cursor) => _metaDb.GetSizeOrLength(cursor) == 1;
+
+    internal void RecordSourceNull(Cursor cursor, bool failed)
+    {
+        if (failed || _metaDb.GetSizeOrLength(cursor) == 0)
+        {
+            _metaDb.SetSizeOrLength(cursor, failed ? 2 : 1);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Operation GetOperation()
         => _operation;
