@@ -18,7 +18,7 @@ public sealed class ApolloListRequiresTypeConditionTests : FusionTestBase
     public async Task Execute_Should_ResolveEveryCrate_When_FirstRequirementReadsItemsInTypeFragment()
     {
         // arrange
-        using var gateway = await CreateGatewayAsync();
+        using var gateway = await CreateGatewayAsync(nullDimsSkus: []);
         using var client = GraphQLHttpClient.Create(gateway.CreateClient());
         var request = new OperationRequest("{ orders { box { sku label costBW costH } } }");
 
@@ -40,7 +40,7 @@ public sealed class ApolloListRequiresTypeConditionTests : FusionTestBase
     public async Task Execute_Should_ResolveEveryCrate_When_FirstRequirementReadsItemObjectsInTypeFragment()
     {
         // arrange
-        using var gateway = await CreateGatewayAsync();
+        using var gateway = await CreateGatewayAsync(nullDimsSkus: []);
         using var client = GraphQLHttpClient.Create(gateway.CreateClient());
         var request = new OperationRequest("{ orders { box { sku label costBDH costDW } } }");
 
@@ -58,7 +58,29 @@ public sealed class ApolloListRequiresTypeConditionTests : FusionTestBase
             Render(second, "costDW"));
     }
 
-    private async Task<Gateway> CreateGatewayAsync()
+    [Fact]
+    public async Task Execute_Should_ResolveEveryCrate_When_ObjectOfItemReadByFirstRequirementIsNull()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(nullDimsSkus: ["c1", "c2"]);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest("{ orders { box { sku label costDW costH } } }");
+
+        // act
+        // every call returns the orders rotated by one more position
+        using var first = await PostAsync(client, request);
+        using var second = await PostAsync(client, request);
+
+        // assert
+        Assert.Equal(
+            "c1 label c1 c1:21 | c2 label c2 c2:42,22 | c3 label c3 c3:43 | c4 label c4 c4:",
+            Render(first, "costH"));
+        Assert.Equal(
+            "c2 label c2 c2:42,22 | c3 label c3 c3:43 | c4 label c4 c4: | c1 label c1 c1:21",
+            Render(second, "costH"));
+    }
+
+    private async Task<Gateway> CreateGatewayAsync(string[] nullDimsSkus)
     {
         var orders = CreateSourceSchema(
             "orders",
@@ -67,7 +89,9 @@ public sealed class ApolloListRequiresTypeConditionTests : FusionTestBase
                 .AddType<Orders.Crate>()
                 .AddType<Orders.Bolt>()
                 .AddType<Orders.Nut>(),
-            configureServices: services => services.AddSingleton<RotatingOrderNumbers>());
+            configureServices: services => services
+                .AddSingleton<RotatingOrderNumbers>()
+                .AddSingleton(new Orders.NullDims(nullDimsSkus)));
         var shipping = CreateSourceSchema(
             "shipping",
             builder => builder
@@ -142,6 +166,9 @@ public sealed class ApolloListRequiresTypeConditionTests : FusionTestBase
     // orders holds the crates c1 [Bolt], c2 [Nut, Bolt], c3 [Nut] and c4 [] with their parts.
     public static class Orders
     {
+        // The crates whose bolt has no dims.
+        public sealed record NullDims(string[] Skus);
+
         public sealed class Query
         {
             public IEnumerable<Order> GetOrders([Service] RotatingOrderNumbers numbers)
@@ -170,21 +197,19 @@ public sealed class ApolloListRequiresTypeConditionTests : FusionTestBase
         [EntityKey("sku")]
         public sealed record Crate(string Sku)
         {
-            public IPiece[]? Parts
+            public IPiece[]? GetParts([Service] NullDims nullDims)
             {
-                get
+                var n = int.Parse(Sku[1..]);
+                var dims = nullDims.Skus.Contains(Sku) ? null : new Dims(110 + n, 120 + n);
+                var bolt = new Bolt(10 + n, 20 + n, dims);
+                var nut = new Nut(40 + n, new Dims(130 + n, 140 + n));
+                return n switch
                 {
-                    var n = int.Parse(Sku[1..]);
-                    var bolt = new Bolt(10 + n, 20 + n, new Dims(110 + n, 120 + n));
-                    var nut = new Nut(40 + n, new Dims(130 + n, 140 + n));
-                    return n switch
-                    {
-                        1 => [bolt],
-                        2 => [nut, bolt],
-                        3 => [nut],
-                        _ => []
-                    };
-                }
+                    1 => [bolt],
+                    2 => [nut, bolt],
+                    3 => [nut],
+                    _ => []
+                };
             }
         }
     }

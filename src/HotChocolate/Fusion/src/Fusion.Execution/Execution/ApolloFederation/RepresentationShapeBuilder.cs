@@ -805,11 +805,11 @@ internal static class RepresentationShapeBuilder
             existing.ElementInputType = MergeElementInputType(existing.ElementInputType, elementType);
 
             // Requirements of the same path read the same list, so its elements carry the
-            // fields of all of them; a list of another path, or with items read under a type
-            // condition, stays with its first requirement.
+            // plain fields of all of them; a list of another path, or with items of which more
+            // than plain fields are read, stays with its first requirement.
             if (!HasListSource(existing, requirementIndex)
-                && !existing.HasTypedItems
-                && !HasTypeCondition(elementSelection)
+                && existing.HasPlainItems
+                && HasPlainFields(elementSelection)
                 && requiredData[existing.RequirementIndex].Path.Equals(requiredData[requirementIndex].Path))
             {
                 existing.ListSources ??= [(existing.RequirementIndex, existing.LhsPath)];
@@ -835,7 +835,7 @@ internal static class RepresentationShapeBuilder
         listNode.TypeCondition = segment.TypeName?.Value;
         listNode.SkipOnNull = IsNonNullPosition(inputType);
         listNode.ElementInputType = elementType;
-        listNode.HasTypedItems = HasTypeCondition(elementSelection);
+        listNode.HasPlainItems = HasPlainFields(elementSelection);
         currentLevel.Add(listNode);
 
         // Element fields resolve against a single list element, so the input
@@ -849,9 +849,22 @@ internal static class RepresentationShapeBuilder
             rootResponseName: null);
     }
 
-    private static bool HasTypeCondition(IFieldSelectionMapSyntaxNode node)
-        => node is PathNode { TypeName: not null } or PathSegmentNode { TypeName: not null }
-            || node.GetNodes().Any(HasTypeCondition);
+    private static bool HasPlainFields(ObjectValueSelectionNode elementSelection)
+    {
+        foreach (var field in elementSelection.Fields)
+        {
+            if (field.ValueSelection is not (null or PathNode
+                {
+                    TypeName: null,
+                    PathSegment: { TypeName: null, PathSegment: null }
+                }))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static bool HasListSource(MutableRepresentationShapeNode listNode, int requirementIndex)
     {
@@ -1239,7 +1252,7 @@ internal static class RepresentationShapeBuilder
 
         public List<(int RequirementIndex, string[] LhsPath)>? ListSources { get; set; }
 
-        public bool HasTypedItems { get; set; }
+        public bool HasPlainItems { get; set; }
 
         public bool IsList { get; set; }
 

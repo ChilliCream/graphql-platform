@@ -357,36 +357,6 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
     }
 
     [Fact]
-    public void CreateRepresentationVariableValueFromSnapshot_Should_MergeNestedItems_When_ListIsInsideListItems()
-    {
-        // arrange
-        using var arena = new MemoryArena();
-        using var source = CreateSnapshotStore(arena);
-        using var target = CreateSnapshotStore(arena);
-        var entry = CreatePartsEntry(
-            source,
-            new ListValueNode(
-                new ObjectValueNode(Field("subs", Parts("w", 1, 3))),
-                new ObjectValueNode(Field("subs", Parts("w")))),
-            new ListValueNode(
-                new ObjectValueNode(Field("subs", Parts("h", 2, 4))),
-                new ObjectValueNode(Field("subs", Parts("h")))));
-
-        // act
-        var representation = CreatePartsRepresentation(
-            target,
-            entry,
-            "parts[{ subs: subs[{ w: w }] }]",
-            "parts[{ subs: subs[{ h: h }] }]");
-
-        // assert
-        Normalize(representation.Value).MatchInlineSnapshot(
-            """
-            {"representations":[{"__typename":"Crate","parts":[{"subs":[{"w":1,"h":2},{"w":3,"h":4}]},{"subs":[]}]}]}
-            """);
-    }
-
-    [Fact]
     public void RepresentationShapeBuilder_Should_MergeListItemFields_When_RequirementsShareThePath()
     {
         // arrange
