@@ -69,7 +69,8 @@ public sealed class LiveRepresentationPathTests : FusionTestBase
             : $"{expectedBaz},{expectedQux}";
 
         // act
-        var actual = Project(query, reverse ? [qux, baz] : [baz, qux], [("input", new NamedTypeNode("String"), map)]);
+        var actual = Project(Schema, query, reverse ? [qux, baz] : [baz, qux],
+            [("input", new NamedTypeNode("String"), map)]);
 
         // assert
         actual.MatchInlineSnapshot($$"""{"representations":[{{expected}}]}""");
@@ -89,7 +90,7 @@ public sealed class LiveRepresentationPathTests : FusionTestBase
         const string box = """{"sku":"nil","data":null}""";
 
         // act
-        var actual = Project(query, [box], [("input", new NamedTypeNode("String"), map)]);
+        var actual = Project(Schema, query, [box], [("input", new NamedTypeNode("String"), map)]);
 
         // assert
         actual.MatchInlineSnapshot($$"""{"representations":[{"__typename":"Box","sku":"nil","data":{{expected}}}]}""");
@@ -109,11 +110,32 @@ public sealed class LiveRepresentationPathTests : FusionTestBase
         const string box = """{"sku":"nil","wrapper":null}""";
 
         // act
-        var actual = Project(query, [box], [("input", new NamedTypeNode("String"), map)]);
+        var actual = Project(Schema, query, [box], [("input", new NamedTypeNode("String"), map)]);
 
         // assert
         actual.MatchInlineSnapshot($$$"""
             {"representations":[{"__typename":"Box","sku":"nil","wrapper":{"data":{{{expected}}}}}]}
+            """);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValue_Should_KeepEmptyEnvelope_When_NullAncestorHas129TypedPaths()
+    {
+        // arrange
+        var fields = Enumerable.Range(1, 129).Select(i => $"leaf{i}").ToArray();
+        var definitions = string.Join(' ', fields.Select(field => $"{field}: Int"));
+        var schema = $"{Schema}\nextend type Qux {{ {definitions} }}";
+        var query = "{ boxes { sku wrapper { data { __typename ... on Qux { "
+            + string.Join(' ', fields) + " } } } } }";
+        var map = "{ " + string.Join(' ', fields.Select(field => $"{field}: wrapper.data<Qux>.{field}")) + " }";
+        const string box = """{"sku":"nil","wrapper":null}""";
+
+        // act
+        var actual = Project(schema, query, [box], [("input", new NamedTypeNode("String"), map)]);
+
+        // assert
+        actual.MatchInlineSnapshot("""
+            {"representations":[{"__typename":"Box","sku":"nil","wrapper":{"data":{}}}]}
             """);
     }
 
@@ -129,7 +151,7 @@ public sealed class LiveRepresentationPathTests : FusionTestBase
         var strict = ("h", (ITypeNode)new ListTypeNode(new NonNullTypeNode(new NamedTypeNode("Input"))), "parts[{h}]");
 
         // act
-        var actual = Project(query, [box], reverse ? [strict, relaxed] : [relaxed, strict]);
+        var actual = Project(Schema, query, [box], reverse ? [strict, relaxed] : [relaxed, strict]);
 
         // assert
         Assert.Equal(string.Empty, actual);
@@ -150,12 +172,13 @@ public sealed class LiveRepresentationPathTests : FusionTestBase
     }
 
     private static string Project(
+        string schemaText,
         string query,
         string[] boxes,
         (string Key, ITypeNode Type, string Map)[] maps)
     {
         var target = SelectionPath.Root.AppendField("boxes");
-        var schema = ComposeSchema(Schema);
+        var schema = ComposeSchema(schemaText);
         var plan = PlanOperation(schema, query);
         OperationRequirement[] requirements =
         [

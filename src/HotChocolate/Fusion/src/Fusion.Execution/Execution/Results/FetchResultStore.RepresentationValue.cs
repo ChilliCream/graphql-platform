@@ -1407,17 +1407,29 @@ internal sealed partial class FetchResultStore
         RepresentationShapeNode node, ReadOnlySpan<int> active, JsonWriter writer)
     {
         var length = node.Reads.Length;
-        Span<int> selected = length <= 128 ? stackalloc int[length] : new int[length];
-        var count = 0;
-        foreach (var read in node.Reads)
+        int[]? rented = null;
+        var selected = length <= 128
+            ? stackalloc int[length] : (rented = ArrayPool<int>.Shared.Rent(length)).AsSpan();
+        try
         {
-            if (read.ValueType is null && (active.IsEmpty || active.Contains(read.PathId)))
+            var count = 0;
+            foreach (var read in node.Reads)
             {
-                selected[count++] = read.PathId;
+                if (read.ValueType is null && (active.IsEmpty || active.Contains(read.PathId)))
+                {
+                    selected[count++] = read.PathId;
+                }
+            }
+
+            return TryWriteNullLeafStructure(count == 0 ? [] : node.Nodes, selected[..count], writer);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<int>.Shared.Return(rented);
             }
         }
-
-        return TryWriteNullLeafStructure(count == 0 ? [] : node.Nodes, selected[..count], writer);
     }
 
     private static bool TryWriteLeafArray(
