@@ -27,6 +27,7 @@ internal sealed class RepresentationShapeNode
         ImmutableArray<RepresentationShapeBranch> branches,
         int requirementIndex,
         ImmutableArray<string> lhsPath,
+        ImmutableArray<(int RequirementIndex, ImmutableArray<string> LhsPath)> listSources,
         bool isList,
         bool skipOnNull,
         ITypeNode? elementInputType,
@@ -46,6 +47,7 @@ internal sealed class RepresentationShapeNode
         Branches = branches;
         RequirementIndex = requirementIndex;
         LhsPath = lhsPath;
+        ListSources = listSources;
         IsList = isList;
         SkipOnNull = skipOnNull;
         ElementInputType = elementInputType;
@@ -113,6 +115,13 @@ internal sealed class RepresentationShapeNode
     /// list element.
     /// </summary>
     public ImmutableArray<string> LhsPath { get; }
+
+    /// <summary>
+    /// Gets the requirements whose values together supply the elements of this list node, each
+    /// with the path of the list inside its value. The array is empty when only the requirement
+    /// at <see cref="RequirementIndex"/> supplies the list.
+    /// </summary>
+    public ImmutableArray<(int RequirementIndex, ImmutableArray<string> LhsPath)> ListSources { get; }
 
     /// <summary>
     /// Gets whether this node represents a list selection whose
