@@ -256,6 +256,7 @@ internal static class RepresentationShapeBuilder
             AddValueSelection(
                 level,
                 requiredData[index].Map,
+                requiredData,
                 index,
                 [],
                 requiredData[index].Type,
@@ -669,6 +670,7 @@ internal static class RepresentationShapeBuilder
     private static void AddValueSelection(
         List<MutableRepresentationShapeNode> level,
         IValueSelectionNode selection,
+        ReadOnlySpan<OperationRequirement> requiredData,
         int requirementIndex,
         List<string> lhsPath,
         ITypeNode? inputType,
@@ -681,7 +683,7 @@ internal static class RepresentationShapeBuilder
                 break;
 
             case ObjectValueSelectionNode objectValue:
-                AddObjectFields(level, objectValue, requirementIndex, lhsPath, rootResponseName);
+                AddObjectFields(level, objectValue, requiredData, requirementIndex, lhsPath, rootResponseName);
                 break;
 
             case PathObjectValueSelectionNode pathObject:
@@ -689,13 +691,14 @@ internal static class RepresentationShapeBuilder
                 AddObjectFields(
                     terminal,
                     pathObject.ObjectValueSelection,
+                    requiredData,
                     requirementIndex,
                     lhsPath,
                     rootResponseName: null);
                 break;
 
             case PathListValueSelectionNode pathList:
-                AddPathList(level, pathList, requirementIndex, lhsPath, inputType, rootResponseName);
+                AddPathList(level, pathList, requiredData, requirementIndex, lhsPath, inputType, rootResponseName);
                 break;
 
             default:
@@ -748,6 +751,7 @@ internal static class RepresentationShapeBuilder
     private static void AddPathList(
         List<MutableRepresentationShapeNode> level,
         PathListValueSelectionNode pathList,
+        ReadOnlySpan<OperationRequirement> requiredData,
         int requirementIndex,
         List<string> lhsPath,
         ITypeNode? inputType,
@@ -795,11 +799,21 @@ internal static class RepresentationShapeBuilder
                     + $"for '{segment.FieldName.Value}'.");
             }
 
-            // A list value is supplied as a whole by its first requirement, but
-            // a null value must skip the entity when any requirement's input
+            // A null value must skip the entity when any requirement's input
             // position cannot be satisfied by null.
             existing.SkipOnNull |= IsNonNullPosition(inputType);
             existing.ElementInputType = MergeElementInputType(existing.ElementInputType, elementType);
+
+            // Requirements of the same path read the same list, so its elements carry the
+            // fields of all of them; a list of another path stays with its first requirement.
+            if (!HasListSource(existing, requirementIndex)
+                && requiredData[existing.RequirementIndex].Path.Equals(requiredData[requirementIndex].Path))
+            {
+                existing.ListSources ??= [(existing.RequirementIndex, existing.LhsPath)];
+                existing.ListSources.Add((requirementIndex, [.. lhsPath]));
+                AddObjectFields(existing.Children!, elementSelection, requiredData, requirementIndex, [], rootResponseName: null);
+            }
+
             return;
         }
 
@@ -816,12 +830,34 @@ internal static class RepresentationShapeBuilder
 
         // Element fields resolve against a single list element, so the input
         // path restarts at the list boundary.
-        AddObjectFields(listNode.Children, elementSelection, requirementIndex, [], rootResponseName: null);
+        AddObjectFields(listNode.Children, elementSelection, requiredData, requirementIndex, [], rootResponseName: null);
+    }
+
+    private static bool HasListSource(MutableRepresentationShapeNode listNode, int requirementIndex)
+    {
+        if (listNode.RequirementIndex == requirementIndex)
+        {
+            return true;
+        }
+
+        if (listNode.ListSources is { } sources)
+        {
+            foreach (var source in sources)
+            {
+                if (source.RequirementIndex == requirementIndex)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static void AddObjectFields(
         List<MutableRepresentationShapeNode> level,
         ObjectValueSelectionNode objectValue,
+        ReadOnlySpan<OperationRequirement> requiredData,
         int requirementIndex,
         List<string> lhsPath,
         string? rootResponseName)
@@ -851,6 +887,7 @@ internal static class RepresentationShapeBuilder
                 AddValueSelection(
                     level,
                     field.ValueSelection,
+                    requiredData,
                     requirementIndex,
                     lhsPath,
                     inputType: null,
@@ -1094,12 +1131,31 @@ internal static class RepresentationShapeBuilder
                     FreezeBranches(node.Branches),
                     node.RequirementIndex,
                     [.. node.LhsPath],
+                    FreezeListSources(node.ListSources),
                     node.IsList,
                     node.SkipOnNull,
                     node.ElementInputType,
                     node.ParentTypeCondition,
                     node.TypeCondition,
                     node.RequiresTypeName));
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<(int RequirementIndex, ImmutableArray<string> LhsPath)> FreezeListSources(
+        List<(int RequirementIndex, string[] LhsPath)>? sources)
+    {
+        if (sources is null)
+        {
+            return [];
+        }
+
+        var builder = ImmutableArray.CreateBuilder<(int, ImmutableArray<string>)>(sources.Count);
+
+        foreach (var (requirementIndex, lhsPath) in sources)
+        {
+            builder.Add((requirementIndex, [.. lhsPath]));
         }
 
         return builder.MoveToImmutable();
@@ -1160,6 +1216,8 @@ internal static class RepresentationShapeBuilder
         public int RequirementIndex { get; set; } = -1;
 
         public string[] LhsPath { get; set; } = [];
+
+        public List<(int RequirementIndex, string[] LhsPath)>? ListSources { get; set; }
 
         public bool IsList { get; set; }
 

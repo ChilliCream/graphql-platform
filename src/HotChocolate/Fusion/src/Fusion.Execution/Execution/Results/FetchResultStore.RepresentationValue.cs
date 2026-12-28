@@ -1441,6 +1441,16 @@ internal sealed partial class FetchResultStore
                 continue;
             }
 
+            if (!node.ListSources.IsEmpty)
+            {
+                if (!TryWriteListFromSources(values, slices, node, writer))
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
             var (start, length) = slices[node.RequirementIndex];
 
             if (start < 0)
@@ -1455,6 +1465,200 @@ internal sealed partial class FetchResultStore
         }
 
         return true;
+    }
+
+    // Writes a list that several requirements read: element i is written from element i of
+    // every requirement's list, and lists of unequal shape leave the entity out.
+    private bool TryWriteListFromSources(
+        ReadOnlySequence<byte> values,
+        ReadOnlySpan<(long Start, long Length)> slices,
+        RepresentationShapeNode node,
+        JsonWriter writer)
+    {
+        var sources = node.ListSources;
+        var lists = sources.Length <= 8
+            ? stackalloc (long Start, long Length)[sources.Length]
+            : new (long Start, long Length)[sources.Length];
+        var nullLists = 0;
+
+        for (var i = 0; i < sources.Length; i++)
+        {
+            var (requirementIndex, lhsPath) = sources[i];
+            var (start, length) = slices[requirementIndex];
+
+            if (start < 0)
+            {
+                return false;
+            }
+
+            var list = values.Slice(start, length);
+
+            for (var j = 0; j < lhsPath.Length; j++)
+            {
+                if (!TryResolveProperty(list, lhsPath[j], out list))
+                {
+                    return false;
+                }
+            }
+
+            lists[i] = (values.Slice(values.Start, list.Start).Length, list.Length);
+
+            var reader = new Utf8JsonReader(list);
+
+            if (!reader.Read())
+            {
+                return false;
+            }
+
+            if (reader.TokenType is JsonTokenType.Null)
+            {
+                nullLists++;
+            }
+            else if (reader.TokenType is not JsonTokenType.StartArray)
+            {
+                return false;
+            }
+        }
+
+        writer.WritePropertyName(node.NameUtf8);
+
+        if (nullLists > 0)
+        {
+            if (nullLists < sources.Length)
+            {
+                return false;
+            }
+
+            writer.WriteNullValue();
+            return true;
+        }
+
+        var count = CountListElements(values.Slice(lists[0].Start, lists[0].Length));
+        var total = count * sources.Length;
+        (long Start, long Length)[]? rented = null;
+        var elements = total <= 64
+            ? stackalloc (long Start, long Length)[total]
+            : (rented = ArrayPool<(long Start, long Length)>.Shared.Rent(total)).AsSpan(0, total);
+
+        try
+        {
+            for (var i = 0; i < sources.Length; i++)
+            {
+                if (!TryCollectListElements(values, lists[i], elements.Slice(i * count, count)))
+                {
+                    return false;
+                }
+            }
+
+            var elementSlices = slices.Length <= 32
+                ? stackalloc (long Start, long Length)[slices.Length]
+                : new (long Start, long Length)[slices.Length];
+
+            writer.WriteStartArray();
+
+            for (var i = 0; i < count; i++)
+            {
+                var isNull = elements[i].Start < 0;
+                elementSlices.Fill((-1, 0));
+
+                for (var j = 0; j < sources.Length; j++)
+                {
+                    var element = elements[j * count + i];
+
+                    if ((element.Start < 0) != isNull)
+                    {
+                        return false;
+                    }
+
+                    elementSlices[sources[j].RequirementIndex] = element;
+                }
+
+                if (isNull)
+                {
+                    writer.WriteNullValue();
+                    continue;
+                }
+
+                writer.WriteStartObject();
+
+                if (!TryWriteShapeLevelFromSnapshot(values, elementSlices, node.Nodes, writer))
+                {
+                    return false;
+                }
+
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+            return true;
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<(long Start, long Length)>.Shared.Return(rented);
+            }
+        }
+    }
+
+    private static int CountListElements(ReadOnlySequence<byte> list)
+    {
+        var reader = new Utf8JsonReader(list);
+        var count = 0;
+
+        if (!reader.Read())
+        {
+            return 0;
+        }
+
+        while (reader.Read() && reader.TokenType is not JsonTokenType.EndArray)
+        {
+            reader.Skip();
+            count++;
+        }
+
+        return count;
+    }
+
+    // Collects the element slices of a list as offsets into the values; a null element gets a
+    // negative start. Returns false when the list does not have exactly the expected length or
+    // holds an element that is neither an object nor null.
+    private static bool TryCollectListElements(
+        ReadOnlySequence<byte> values,
+        (long Start, long Length) list,
+        Span<(long Start, long Length)> elements)
+    {
+        var reader = new Utf8JsonReader(values.Slice(list.Start, list.Length));
+        var count = 0;
+
+        if (!reader.Read())
+        {
+            return false;
+        }
+
+        while (reader.Read())
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.EndArray:
+                    return count == elements.Length;
+
+                case JsonTokenType.Null when count < elements.Length:
+                    elements[count++] = (-1, 0);
+                    continue;
+
+                case JsonTokenType.StartObject when count < elements.Length:
+                    var start = reader.TokenStartIndex;
+                    reader.Skip();
+                    elements[count++] = (list.Start + start, reader.BytesConsumed - start);
+                    continue;
+
+                default:
+                    return false;
+            }
+        }
+
+        return false;
     }
 
     private bool TryWriteBranchedCompositeFromSnapshot(
