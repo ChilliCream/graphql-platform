@@ -1,4 +1,4 @@
-id: 6e9df35488fbdcdfbb715e50d9ca70654ed1525eaf9467111d22bac5edcd3428
+id: 46293de85589c547b7bc8502b43b839bfca7949505159e1a434f35aff0741efb
 operation:
   - document: |
       query($a: Boolean!, $b: Boolean!) {
@@ -80,18 +80,25 @@ nodes:
       name: Op_123456789101112_4
       kind: Query
       document: |
-        query Op_123456789101112_4($__fusion_1_id: ID!, $__fusion_2_name: String) {
+        query Op_123456789101112_4(
+          $b: Boolean!
+          $__fusion_1_id: ID!
+          $__fusion_2_name: String
+        ) {
           node(id: $__fusion_1_id) {
-            y: label(name: $__fusion_2_name)
+            __typename
+            ... on Item {
+              y: label(name: $__fusion_2_name) @include(if: $b)
+            }
           }
         }
-      hash: 84ef5d597659d0d24fd1244610125a71e37d052c7603b67d57fde131dd4732a1
-      shortHash: 84ef5d59
-      xxHash: 1638988689711801837
+      hash: 96bd1ee73ade6f6938ca6f5faeaeecb8427cd615e717ba116efbaa5d988a9a27
+      shortHash: 96bd1ee7
+      xxHash: 2846825865140015357
     lookupTypeName: Item
     resultSelectionSet: >-
       { y }
-    source: $.node
+    source: $.node<Item>
     target: $.node<Item>
     requirements:
       - name: __fusion_1_id
@@ -107,5 +114,7 @@ nodes:
     conditions:
       - variable: $b
         passingValue: true
+    forwardedVariables:
+      - b
     dependencies:
       - id: 3
