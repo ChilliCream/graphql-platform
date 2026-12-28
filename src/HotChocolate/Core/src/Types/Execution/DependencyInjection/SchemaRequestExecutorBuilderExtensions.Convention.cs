@@ -70,7 +70,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(type);
 
-        return builder.ConfigureSchema(b => b.AddConvention(typeof(T), type, scope));
+        return builder.ConfigureSchema(b => b.AddConvention<T>(type, scope));
     }
 
     /// <summary>
@@ -102,8 +102,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        return builder.ConfigureSchema(
-            b => b.AddConvention(typeof(T), conventionFactory, scope));
+        return builder.ConfigureSchema(b => b.AddConvention<T>(conventionFactory, scope));
     }
 
     /// <summary>
@@ -245,7 +244,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(convention);
 
-        return builder.ConfigureSchema(b => b.AddConvention(typeof(T), convention, scope));
+        return builder.ConfigureSchema(b => b.AddConvention<T>(convention, scope));
     }
 
     /// <summary>
@@ -278,7 +277,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
 
         return builder.ConfigureSchema(
-            b => b.AddConvention(typeof(TConvention), typeof(TConcreteConvention), scope));
+            b => b.AddConvention<TConvention, TConcreteConvention>(scope));
     }
 
     /// <summary>
@@ -456,7 +455,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(conventionFactory);
 
-        return builder.ConfigureSchema(b => b.TryAddConvention(typeof(T), conventionFactory, scope));
+        return builder.ConfigureSchema(b => b.TryAddConvention<T>(conventionFactory, scope));
     }
 
     /// <summary>
@@ -488,7 +487,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(type);
 
-        return builder.ConfigureSchema(b => b.TryAddConvention(typeof(T), type, scope));
+        return builder.ConfigureSchema(b => b.TryAddConvention<T>(type, scope));
     }
 
     /// <summary>
@@ -520,7 +519,7 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(convention);
 
-        return builder.ConfigureSchema(b => b.TryAddConvention(typeof(T), convention, scope));
+        return builder.ConfigureSchema(b => b.TryAddConvention<T>(convention, scope));
     }
 
     /// <summary>
@@ -552,9 +551,6 @@ public static partial class SchemaRequestExecutorBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
 
         return builder.ConfigureSchema(
-            b => b.TryAddConvention(
-                typeof(TConvention),
-                typeof(TConcreteConvention),
-                scope));
+            b => b.TryAddConvention<TConvention, TConcreteConvention>(scope));
     }
 }

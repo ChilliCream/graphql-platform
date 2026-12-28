@@ -1,0 +1,211 @@
+title: Lookup_Should_ResolveRequirement_When_FieldIsSelectedBelowMutation
+request:
+  document: |
+    mutation testMutation {
+      addBox {
+        ... on Crate {
+          boxCost
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "addBox": {
+          "boxCost": "c1:101"
+        }
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+        mutation: Mutation
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Mutation {
+        addBox: Box!
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Order {
+        nr: Int!
+        box: Box!
+      }
+
+      interface Box {
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            mutation testMutation_3406c426_1 {
+              addBox {
+                __typename
+                ... on Crate {
+                  sku
+                  weight
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "addBox": {
+                    "__typename": "Crate",
+                    "sku": "c1",
+                    "weight": 101
+                  }
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        boxBySku(sku: String!): Box @lookup @internal
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        boxCost(weight: Int @require(field: "weight")): String
+        sku: String!
+        label: String
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        boxCost(weight: Int @require(field: "weight")): String
+        sku: String!
+        label: String
+      }
+
+      interface Box @key(fields: "sku") {
+        label: String
+        boxCost: String
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query testMutation_3406c426_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+              boxBySku(sku: $__fusion_1_sku) {
+                __typename
+                ... on Crate {
+                  boxCost(weight: $__fusion_2_weight)
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_sku": "c1",
+              "__fusion_2_weight": 101
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "boxBySku": {
+                    "__typename": "Crate",
+                    "boxCost": "c1:101"
+                  }
+                }
+              }
+operationPlan:
+  id: 0da62f8a3f447a1884e601a965c438c190f2185533333d30ee2f02cc5cbcfa39
+  operation:
+    - document: |
+        mutation testMutation {
+          addBox {
+            __typename @fusion__requirement
+            ... on Crate {
+              boxCost
+              sku @fusion__requirement
+              weight @fusion__requirement
+            }
+          }
+        }
+      name: testMutation
+      kind: Mutation
+      id: 44cbabc48796e9efddb3a44dc8697627
+      hash: 3406c4266d0a1098e352896881933131
+      shortHash: 3406c426
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: testMutation_3406c426_1
+        kind: Mutation
+        document: |
+          mutation testMutation_3406c426_1 {
+            addBox {
+              __typename
+              ... on Crate {
+                sku
+                weight
+              }
+            }
+          }
+        hash: b5be0ca145b17152afe0c02ae35d32624ccb4e0b8d344c21b87bc93e44764c0d
+        shortHash: b5be0ca1
+        xxHash: 15946571748142809779
+      resultSelectionSet: >-
+        { addBox }
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: testMutation_3406c426_2
+        kind: Query
+        document: |
+          query testMutation_3406c426_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+            boxBySku(sku: $__fusion_1_sku) {
+              __typename
+              ... on Crate {
+                boxCost(weight: $__fusion_2_weight)
+              }
+            }
+          }
+        hash: 8d8e9f27fa140480fc3665413a7d58d92fca4772fc0926941477b29a08b28ac6
+        shortHash: 8d8e9f27
+        xxHash: 7055131391496389769
+      lookupTypeName: Crate
+      resultSelectionSet: >-
+        { boxCost }
+      source: $.boxBySku<Crate>
+      target: $.addBox<Crate>
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.addBox<Crate>
+          selectionMap: >-
+            sku
+        - name: __fusion_2_weight
+          type: Int
+          path: $.addBox<Crate>
+          selectionMap: >-
+            weight
+      dependencies:
+        - id: 1
