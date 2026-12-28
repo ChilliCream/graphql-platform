@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using HotChocolate.Text.Json;
 using static HotChocolate.Fusion.Properties.FusionExecutionResources;
 
 namespace HotChocolate.Fusion.Text.Json;
@@ -508,6 +509,23 @@ public readonly partial struct SourceResultElement
     {
         CheckValidInstance();
         return _parent.GetRawValuePointer(_cursor, includeQuotes: true);
+    }
+
+    /// <summary>
+    /// Writes the bytes of this value to <paramref name="writer"/> as one JSON value, with their
+    /// white space and escape sequences unchanged. The writer must write minimized output, and the
+    /// depth of the value is not checked against the maximum depth of the writer.
+    /// </summary>
+    internal void WriteRawValueTo(JsonWriter writer)
+    {
+        Debug.Assert(
+            !writer.Options.Indented,
+            "Raw values are only supported for minimized output.");
+
+        var range = GetValuePointer();
+        writer.WriteRawValueStart([]);
+        _parent.WriteRawValueTo(writer.InnerWriter, range.Location, range.Size);
+        writer.WriteRawValueEnd();
     }
 
     internal SourceResultDocument.DbRow GetValueRow()

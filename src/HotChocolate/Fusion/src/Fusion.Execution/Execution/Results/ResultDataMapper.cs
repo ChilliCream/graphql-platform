@@ -207,7 +207,7 @@ internal static class ResultDataMapper
             return pathResult;
         }
 
-        var valueKind = resolved.ValueKind;
+        var valueKind = resolved.RequirementValueKind;
 
         if (valueKind is JsonValueKind.Null)
         {
@@ -367,7 +367,7 @@ internal static class ResultDataMapper
             return pathResult;
         }
 
-        var valueKind = resolved.ValueKind;
+        var valueKind = resolved.RequirementValueKind;
 
         if (valueKind is JsonValueKind.Null)
         {
@@ -404,7 +404,7 @@ internal static class ResultDataMapper
             return pathResult;
         }
 
-        switch (resolved.ValueKind)
+        switch (resolved.RequirementValueKind)
         {
             case JsonValueKind.Null:
                 if (IsNonNullPosition(type))
@@ -557,7 +557,7 @@ internal static class ResultDataMapper
                 return RequirementMapResult.NotApplicable;
             }
 
-            var fieldResultValueKind = fieldResult.ValueKind;
+            var fieldResultValueKind = fieldResult.RequirementValueKind;
 
             // A field that was never written, for instance because its lookup returned no entity,
             // failed or could not be called, has no value for any of the segments below it.
