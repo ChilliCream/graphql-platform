@@ -5,6 +5,7 @@ using HotChocolate.Fusion.Execution.Nodes;
 using HotChocolate.Fusion.Text.Json;
 using HotChocolate.Fusion.Types;
 using HotChocolate.Language;
+using HotChocolate.Text.Json;
 
 namespace HotChocolate.Fusion.Execution.Results;
 
@@ -16,9 +17,6 @@ internal static class ListItemMatcher
 {
     private static readonly ConditionalWeakTable<SelectionSet, Selection[][][]> s_keys = [];
 
-    /// <summary>
-    /// Gets the selection set of a target item, or <c>null</c> when the item is not an object.
-    /// </summary>
     public static SelectionSet? GetSelectionSet(CompositeResultElement item, out CompositeObjectContext targetItem)
     {
         if (item.ValueKind is JsonValueKind.Object
@@ -32,59 +30,34 @@ internal static class ListItemMatcher
         return null;
     }
 
-    /// <summary>
-    /// Gets the first key of the items of <paramref name="selectionSet"/> whose fields the target item and the
-    /// source item both have, or <c>null</c>.
-    /// </summary>
-    public static Selection[][]? GetSharedKey(
-        FusionSchemaDefinition schema,
-        SelectionSet selectionSet,
-        CompositeObjectContext targetItem,
-        SourceResultElementSnapshot sourceItem,
-        ResultSelectionSet? resultSelectionSet)
-    {
-        var keys = s_keys.GetOrAdd(selectionSet, static (set, schema) => CreateKeys(schema, set), schema);
-
-        foreach (var key in keys)
-        {
-            _ = HasSameKey(targetItem, sourceItem, key, resultSelectionSet, out var hasFields);
-
-            if (hasFields)
-            {
-                return key;
-            }
-        }
-
-        return null;
-    }
+    public static Selection[][][] GetKeys(FusionSchemaDefinition schema, SelectionSet selectionSet)
+        => s_keys.GetOrAdd(selectionSet, static (set, schema) => CreateKeys(schema, set), schema);
 
     /// <summary>
     /// Gets whether the target item and the source item have the same value for <paramref name="key"/>, or both
-    /// have none, and whether both items have its fields.
+    /// have none, and whether both items have a complete key.
     /// </summary>
     public static bool HasSameKey(
         CompositeObjectContext targetItem,
         SourceResultElementSnapshot sourceItem,
         Selection[][] key,
         ResultSelectionSet? resultSelectionSet,
-        out bool hasFields)
+        out bool hasKeys)
     {
         var hasTargetKey = true;
         var hasSourceKey = true;
         var isEqual = true;
-        hasFields = true;
 
         foreach (var field in key)
         {
-            var hasTargetValue = TryGetValue(targetItem, field, out var hasTargetField, out var targetValue);
-            var hasSourceValue = TryGetValue(
-                sourceItem, field, resultSelectionSet, out var hasSourceField, out var sourceValue);
+            var hasTargetValue = TryGetValue(targetItem, field, out var targetValue);
+            var hasSourceValue = TryGetValue(sourceItem, field, resultSelectionSet, out var sourceValue);
             hasTargetKey &= hasTargetValue;
             hasSourceKey &= hasSourceValue;
-            hasFields &= hasTargetField && hasSourceField;
-            isEqual &= !(hasTargetValue && hasSourceValue) || targetValue.SequenceEqual(sourceValue);
+            isEqual &= !(hasTargetValue && hasSourceValue) || KeyValuesEqual(targetValue, sourceValue);
         }
 
+        hasKeys = hasTargetKey && hasSourceKey;
         return hasTargetKey == hasSourceKey && (!hasSourceKey || isEqual);
     }
 
@@ -111,7 +84,6 @@ internal static class ListItemMatcher
 
         try
         {
-            // The key of an item type is chosen from the first source item and the first target item of the type.
             var sourceItems = source.EnumerateElementSnapshots();
 
             while (sourceItems.MoveNext())
@@ -119,15 +91,7 @@ internal static class ListItemMatcher
                 if (completion.GetItemSelectionSet(sourceItems.Current, selection, isOpaque) is { } selectionSet
                     && keys.TryAdd(selectionSet, null))
                 {
-                    for (var j = 0; j < length; j++)
-                    {
-                        if (ReferenceEquals(GetSelectionSet(target[j], out var targetItem), selectionSet))
-                        {
-                            keys[selectionSet] =
-                                GetSharedKey(schema, selectionSet, targetItem, sourceItems.Current, resultSelectionSet);
-                            break;
-                        }
-                    }
+                    keys[selectionSet] = FindSharedKey(selectionSet, source);
                 }
             }
 
@@ -162,24 +126,21 @@ internal static class ListItemMatcher
                     continue;
                 }
 
-                for (int j = heads[bucket], previous = -1; j >= 0; previous = j, j = next[j])
+                ref var link = ref heads[bucket];
+
+                while (link >= 0)
                 {
+                    var j = link;
                     if (ReferenceEquals(GetSelectionSet(target[j], out var targetItem), selectionSet)
                         && HasSameKey(targetItem, sourceItems.Current, key, resultSelectionSet, out _))
                     {
-                        if (previous < 0)
-                        {
-                            heads[bucket] = next[j];
-                        }
-                        else
-                        {
-                            next[previous] = next[j];
-                        }
-
+                        link = next[j];
                         next[j] = -2;
                         targetOrder[i] = j;
                         break;
                     }
+
+                    link = ref next[j];
                 }
             }
 
@@ -211,6 +172,35 @@ internal static class ListItemMatcher
                 ArrayPool<int>.Shared.Return(targetOrder);
             }
         }
+
+        Selection[][]? FindSharedKey(SelectionSet selectionSet, SourceResultElementSnapshot sourceList)
+        {
+            foreach (var key in GetKeys(schema, selectionSet))
+            {
+                var targets = target.EnumerateArray().GetEnumerator();
+                var hasTargetKey = false;
+
+                while (!hasTargetKey && targets.MoveNext())
+                {
+                    hasTargetKey = ReferenceEquals(GetSelectionSet(targets.Current, out var item), selectionSet)
+                        && GetBucket(item, selectionSet, key, length) >= 0;
+                }
+
+                var sources = sourceList.EnumerateElementSnapshots();
+
+                while (hasTargetKey && sources.MoveNext())
+                {
+                    var sourceSet = completion.GetItemSelectionSet(sources.Current, selection, isOpaque);
+                    if (ReferenceEquals(sourceSet, selectionSet)
+                        && GetBucket(sources.Current, selectionSet, key, resultSelectionSet, length) >= 0)
+                    {
+                        return key;
+                    }
+                }
+            }
+
+            return null;
+        }
     }
 
     private static Selection[][][] CreateKeys(FusionSchemaDefinition schema, SelectionSet selectionSet)
@@ -223,9 +213,6 @@ internal static class ListItemMatcher
             ? [.. selectionSet.Selections.ToArray().Where(s => s.Field.Name.Equals(field.Name.Value))]
             : [];
 
-    /// <summary>
-    /// Gets the chain of the target item's key, or <c>-1</c> when a field of the key has no value.
-    /// </summary>
     private static int GetBucket(CompositeObjectContext item, SelectionSet selectionSet, Selection[][] key, int length)
     {
         var hash = new HashCode();
@@ -233,12 +220,12 @@ internal static class ListItemMatcher
 
         foreach (var field in key)
         {
-            if (!TryGetValue(item, field, out _, out var value))
+            if (!TryGetValue(item, field, out var value))
             {
                 return -1;
             }
 
-            hash.AddBytes(value);
+            HashKeyValue(ref hash, value);
         }
 
         return (int)((uint)hash.ToHashCode() % (uint)length);
@@ -256,64 +243,85 @@ internal static class ListItemMatcher
 
         foreach (var field in key)
         {
-            if (!TryGetValue(item, field, resultSelectionSet, out _, out var value))
+            if (!TryGetValue(item, field, resultSelectionSet, out var value))
             {
                 return -1;
             }
 
-            hash.AddBytes(value);
+            HashKeyValue(ref hash, value);
         }
 
         return (int)((uint)hash.ToHashCode() % (uint)length);
     }
 
-    /// <summary>
-    /// Gets the first value of <paramref name="field"/> that is a leaf and not <c>null</c>, and whether it is written.
-    /// </summary>
-    private static bool TryGetValue(
-        CompositeObjectContext item,
-        Selection[] field,
-        out bool hasField,
-        out ReadOnlySpan<byte> value)
-    {
-        hasField = false;
+    private static bool KeyValuesEqual(ReadOnlySpan<byte> left, ReadOnlySpan<byte> right)
+        => left.SequenceEqual(right)
+            || (left[0] == '"' && right[0] == '"' && (IsEscapedString(left) || IsEscapedString(right))
+                && ReadString(left).GetString() == ReadString(right).GetString());
 
+    private static Utf8JsonReader ReadString(ReadOnlySpan<byte> value)
+    {
+        var reader = new Utf8JsonReader(value);
+        reader.Read();
+        return reader;
+    }
+
+    private static bool IsEscapedString(ReadOnlySpan<byte> value)
+        => value[0] == '"' && value.Contains((byte)'\\');
+
+    private static void HashKeyValue(ref HashCode hash, ReadOnlySpan<byte> value)
+    {
+        if (!IsEscapedString(value))
+        {
+            hash.AddBytes(value);
+            return;
+        }
+
+        byte[]? rented = null;
+        var decoded = value.Length <= JsonConstants.StackallocByteThreshold
+            ? stackalloc byte[JsonConstants.StackallocByteThreshold]
+            : (rented = ArrayPool<byte>.Shared.Rent(value.Length));
+
+        try
+        {
+            var written = ReadString(value).CopyString(decoded[1..]);
+            decoded[0] = decoded[written + 1] = (byte)'"';
+            hash.AddBytes(decoded[..(written + 2)]);
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+    }
+
+    private static bool TryGetValue(CompositeObjectContext item, Selection[] field, out ReadOnlySpan<byte> value)
+    {
         foreach (var selection in field)
         {
-            var property = item.GetProperty(selection);
-
-            if (property.TryGetLeafValueKey(out _, out value))
+            if (item.GetProperty(selection).TryGetLeafValueKey(out _, out value))
             {
-                hasField = true;
                 return true;
             }
-
-            hasField |= property.ValueKind is not JsonValueKind.Undefined;
         }
 
         value = default;
         return false;
     }
 
-    /// <summary>
-    /// Gets the first value of <paramref name="field"/> that is a leaf and not <c>null</c>, and whether it is sent.
-    /// </summary>
     private static bool TryGetValue(
         SourceResultElementSnapshot item,
         Selection[] field,
         ResultSelectionSet? resultSelectionSet,
-        out bool hasField,
         out ReadOnlySpan<byte> value)
     {
-        hasField = false;
-
         foreach (var selection in field)
         {
-            var hasProperty = TryGetProperty(item, selection, resultSelectionSet, out var property);
-            hasField |= hasProperty;
-
-            if (hasProperty && property.ValueKind is JsonValueKind.String or JsonValueKind.Number
-                or JsonValueKind.True or JsonValueKind.False)
+            if (TryGetProperty(item, selection, resultSelectionSet, out var property)
+                && property.ValueKind is JsonValueKind.String or JsonValueKind.Number
+                    or JsonValueKind.True or JsonValueKind.False)
             {
                 value = property.GetRawValue();
                 return true;

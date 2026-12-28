@@ -115,13 +115,45 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ items { id a b } }",
-            ("A", """{"data":{"items":[{"id":"1","a":"A1"},{"id":"2","a":"A2"},{"id":"3","a":"A3"}]}}"""),
-            ("B", """{"data":{"items":[{"id":"3","b":"B3"},{"id":"1","b":"B1"},{"id":"2","b":"B2"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"1","a":"A1"},
+                  {"id":"2","a":"A2"},
+                  {"id":"3","a":"A3"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"id":"3","b":"B3"},
+                  {"id":"1","b":"B1"},
+                  {"id":"2","b":"B2"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"id":"1","a":"A1","b":"B1"},{"id":"2","a":"A2","b":"B2"},{"id":"3","a":"A3","b":"B3"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                {
+                  "id": "2",
+                  "a": "A2",
+                  "b": "B2"
+                },
+                {
+                  "id": "3",
+                  "a": "A3",
+                  "b": "B3"
+                }
+              ]
+            }
             """);
     }
 
@@ -132,13 +164,45 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ items { id a b } }",
-            ("A", """{"data":{"items":[{"id":"1","a":"A1"},{"id":null,"a":"A2"},{"id":"3","a":"A3"}]}}"""),
-            ("B", """{"data":{"items":[{"id":"3","b":"B3"},{"id":null,"b":"B2"},{"id":"1","b":"B1"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"1","a":"A1"},
+                  {"id":null,"a":"A2"},
+                  {"id":"3","a":"A3"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"id":"3","b":"B3"},
+                  {"id":null,"b":"B2"},
+                  {"id":"1","b":"B1"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"id":"1","a":"A1","b":"B1"},{"id":null,"a":"A2","b":"B2"},{"id":"3","a":"A3","b":"B3"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                {
+                  "id": null,
+                  "a": "A2",
+                  "b": "B2"
+                },
+                {
+                  "id": "3",
+                  "a": "A3",
+                  "b": "B3"
+                }
+              ]
+            }
             """);
     }
 
@@ -149,13 +213,41 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ items { id a b } }",
-            ("A", """{"data":{"items":[{"id":"1","a":"A1"},{"id":"2","a":"A2"},{"id":"3","a":"A3"}]}}"""),
-            ("B", """{"data":{"items":[{"id":"3","b":"B3"},null,{"id":"1","b":"B1"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"1","a":"A1"},
+                  {"id":"2","a":"A2"},
+                  {"id":"3","a":"A3"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"id":"3","b":"B3"},
+                  null,
+                  {"id":"1","b":"B1"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"id":"1","a":"A1","b":"B1"},null,{"id":"3","a":"A3","b":"B3"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                null,
+                {
+                  "id": "3",
+                  "a": "A3",
+                  "b": "B3"
+                }
+              ]
+            }
             """);
     }
 
@@ -166,13 +258,41 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ items { id a b } }",
-            ("A", """{"data":{"items":[{"id":"1","a":"A1"},null,{"id":"3","a":"A3"}]}}"""),
-            ("B", """{"data":{"items":[{"id":"3","b":"B3"},{"id":"2","b":"B2"},{"id":"1","b":"B1"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"1","a":"A1"},
+                  null,
+                  {"id":"3","a":"A3"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"id":"3","b":"B3"},
+                  {"id":"2","b":"B2"},
+                  {"id":"1","b":"B1"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"id":"1","a":"A1","b":"B1"},null,{"id":"3","a":"A3","b":"B3"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                null,
+                {
+                  "id": "3",
+                  "a": "A3",
+                  "b": "B3"
+                }
+              ]
+            }
             """);
     }
 
@@ -183,13 +303,28 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ strictItems { id a b } }",
-            ("A", """{"data":{"strictItems":[{"id":"1","a":"A1"},{"id":"2","a":"A2"},{"id":"3","a":"A3"}]}}"""),
-            ("B", """{"data":{"strictItems":[null,{"id":"3","b":"B3"},{"id":"1","b":"B1"}]}}"""));
+            ("A",
+                """
+                {"data":{"strictItems":[
+                  {"id":"1","a":"A1"},
+                  {"id":"2","a":"A2"},
+                  {"id":"3","a":"A3"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"strictItems":[null,
+                  {"id":"3","b":"B3"},
+                  {"id":"1","b":"B1"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"strictItems":null}
+            {
+              "strictItems": null
+            }
             Cannot return null for non-nullable field. at strictItems[1]
             """);
     }
@@ -201,13 +336,38 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ items { id a b } }",
-            ("A", """{"data":{"items":[{"id":"1","a":"A1"},{"id":"2","a":"A2"}]}}"""),
-            ("B", """{"data":{"items":[{"id":"3","b":"B3"},{"id":"1","b":"B1"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"1","a":"A1"},
+                  {"id":"2","a":"A2"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"id":"3","b":"B3"},
+                  {"id":"1","b":"B1"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"id":"1","a":"A1","b":"B1"},{"id":"3","a":"A2","b":"B3"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                {
+                  "id": "3",
+                  "a": "A2",
+                  "b": "B3"
+                }
+              ]
+            }
             """);
     }
 
@@ -218,13 +378,45 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ items { id a b } }",
-            ("A", """{"data":{"items":[{"id":"1","a":"A1"},{"id":"1","a":"A1b"},{"id":"2","a":"A2"}]}}"""),
-            ("B", """{"data":{"items":[{"id":"2","b":"B2"},{"id":"1","b":"B1"},{"id":"1","b":"B1b"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"1","a":"A1"},
+                  {"id":"1","a":"A1b"},
+                  {"id":"2","a":"A2"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"id":"2","b":"B2"},
+                  {"id":"1","b":"B1"},
+                  {"id":"1","b":"B1b"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"id":"1","a":"A1","b":"B1"},{"id":"1","a":"A1b","b":"B1b"},{"id":"2","a":"A2","b":"B2"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                {
+                  "id": "1",
+                  "a": "A1b",
+                  "b": "B1b"
+                },
+                {
+                  "id": "2",
+                  "a": "A2",
+                  "b": "B2"
+                }
+              ]
+            }
             """);
     }
 
@@ -235,13 +427,28 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ items { id a b } }",
-            ("A", """{"data":{"items":[{"id":"1","a":"A1"},{"id":"2","a":"A2"}]}}"""),
-            ("B", """{"data":{"items":[{"id":"2","b":"B2"},{"id":"1","b":"B1"},{"id":"3","b":"B3"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"1","a":"A1"},
+                  {"id":"2","a":"A2"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"id":"2","b":"B2"},
+                  {"id":"1","b":"B1"},
+                  {"id":"3","b":"B3"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":null}
+            {
+              "items": null
+            }
             Cannot merge shared list results with different lengths. at items
             """);
     }
@@ -253,13 +460,38 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ items { id: a x: id b } }",
-            ("A", """{"data":{"items":[{"id":"A1","x":"1"},{"id":"A2","x":"2"}]}}"""),
-            ("B", """{"data":{"items":[{"x":"2","b":"B2"},{"x":"1","b":"B1"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"A1","x":"1"},
+                  {"id":"A2","x":"2"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"x":"2","b":"B2"},
+                  {"x":"1","b":"B1"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"id":"A1","x":"1","b":"B1"},{"id":"A2","x":"2","b":"B2"}]}
+            {
+              "items": [
+                {
+                  "id": "A1",
+                  "x": "1",
+                  "b": "B1"
+                },
+                {
+                  "id": "A2",
+                  "x": "2",
+                  "b": "B2"
+                }
+              ]
+            }
             """);
     }
 
@@ -270,13 +502,40 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         var result = Merge(
             s_schema,
             "{ items { id sku a b } }",
-            ("A", """{"data":{"items":[{"id":"1","sku":"K1","a":"A1"},{"id":"2","sku":"K2","a":"A2"}]}}"""),
-            ("B", """{"data":{"items":[{"sku":"K2","b":"B2"},{"sku":"K1","b":"B1"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"1","sku":"K1","a":"A1"},
+                  {"id":"2","sku":"K2","a":"A2"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"sku":"K2","b":"B2"},
+                  {"sku":"K1","b":"B1"}
+                ]}}
+                """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"id":"1","sku":"K1","a":"A1","b":"B1"},{"id":"2","sku":"K2","a":"A2","b":"B2"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "sku": "K1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                {
+                  "id": "2",
+                  "sku": "K2",
+                  "a": "A2",
+                  "b": "B2"
+                }
+              ]
+            }
             """);
     }
 
@@ -305,7 +564,25 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         // assert
         result.MatchInlineSnapshot(
             """
-            {"things":[{"b":"B1","id":"1","a":"A1"},{"b":"B2","sku":"1","a":"A2"},{"b":"B3","id":"2","a":"A3"}]}
+            {
+              "things": [
+                {
+                  "b": "B1",
+                  "id": "1",
+                  "a": "A1"
+                },
+                {
+                  "b": "B2",
+                  "sku": "1",
+                  "a": "A2"
+                },
+                {
+                  "b": "B3",
+                  "id": "2",
+                  "a": "A3"
+                }
+              ]
+            }
             """);
     }
 
@@ -328,7 +605,30 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"id":"1","a":"A1","b":"B1"},{"id":null,"a":"A2","b":"B2"},{"id":"3","a":"A3","b":"B3"},{"id":"4","a":"A4","b":"B4"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                {
+                  "id": null,
+                  "a": "A2",
+                  "b": "B2"
+                },
+                {
+                  "id": "3",
+                  "a": "A3",
+                  "b": "B3"
+                },
+                {
+                  "id": "4",
+                  "a": "A4",
+                  "b": "B4"
+                }
+              ]
+            }
             """);
     }
 
@@ -343,8 +643,22 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
             s_schema,
             operation,
             includeFlags: 0,
-            ("A", """{"data":{"items":[{"id":"1","a":"A1"},{"id":"2","a":"A2"},{"id":"3","a":"A3"}]}}"""),
-            ("B", """{"data":{"items":[{"id":"3","b":"B3"},{"id":"1","b":"B1"},{"id":"2","b":"B2"}]}}"""));
+            ("A",
+                """
+                {"data":{"items":[
+                  {"id":"1","a":"A1"},
+                  {"id":"2","a":"A2"},
+                  {"id":"3","a":"A3"}
+                ]}}
+                """),
+            ("B",
+                """
+                {"data":{"items":[
+                  {"id":"3","b":"B3"},
+                  {"id":"1","b":"B1"},
+                  {"id":"2","b":"B2"}
+                ]}}
+                """));
         var included = Merge(
             s_schema,
             operation,
@@ -362,10 +676,49 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         new[] { excluded, included }.MatchInlineSnapshots(
         [
             """
-            {"items":[{"id":"1","a":"A1","b":"B1"},{"id":"2","a":"A2","b":"B2"},{"id":"3","a":"A3","b":"B3"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                {
+                  "id": "2",
+                  "a": "A2",
+                  "b": "B2"
+                },
+                {
+                  "id": "3",
+                  "a": "A3",
+                  "b": "B3"
+                }
+              ]
+            }
             """,
             """
-            {"items":[{"id":"1","a":"A1","b":"B1","x":"1"},{"id":"2","a":"A2","b":"B2","x":"2"},{"id":"3","a":"A3","b":"B3","x":"3"}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "a": "A1",
+                  "b": "B1",
+                  "x": "1"
+                },
+                {
+                  "id": "2",
+                  "a": "A2",
+                  "b": "B2",
+                  "x": "2"
+                },
+                {
+                  "id": "3",
+                  "a": "A3",
+                  "b": "B3",
+                  "x": "3"
+                }
+              ]
+            }
             """
         ]);
     }
@@ -379,17 +732,196 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
             "{ items { tenant code a b } }",
             ("A",
                 """
-                {"data":{"items":[{"tenant":"t","code":"1","a":"A1"},{"tenant":"t","code":"2","a":"A2"},{"tenant":"t","code":"3","a":"A3"}]}}
+                {"data":{"items":[
+                  {"tenant":"t","code":"1","a":"A1"},
+                  {"tenant":"t","code":"2","a":"A2"},
+                  {"tenant":"t","code":"3","a":"A3"}
+                ]}}
                 """),
             ("B",
                 """
-                {"data":{"items":[{"tenant":"t","code":"3","b":"B3"},{"tenant":"t","code":"1","b":"B1"},{"tenant":"t","code":"2","b":"B2"}]}}
+                {"data":{"items":[
+                  {"tenant":"t","code":"3","b":"B3"},
+                  {"tenant":"t","code":"1","b":"B1"},
+                  {"tenant":"t","code":"2","b":"B2"}
+                ]}}
                 """));
 
         // assert
         result.MatchInlineSnapshot(
             """
-            {"items":[{"tenant":"t","code":"1","a":"A1","b":"B1"},{"tenant":"t","code":"2","a":"A2","b":"B2"},{"tenant":"t","code":"3","a":"A3","b":"B3"}]}
+            {
+              "items": [
+                {
+                  "tenant": "t",
+                  "code": "1",
+                  "a": "A1",
+                  "b": "B1"
+                },
+                {
+                  "tenant": "t",
+                  "code": "2",
+                  "a": "A2",
+                  "b": "B2"
+                },
+                {
+                  "tenant": "t",
+                  "code": "3",
+                  "a": "A3",
+                  "b": "B3"
+                }
+              ]
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AddPartialResult_Should_DiscoverKeyInLaterItems_When_FirstItemLacksKey(bool reverseWrites)
+    {
+        // arrange
+        var first = ("A", """
+            {"data":{"items":[
+              {"id":"1","a":"A1"},{"id":"2","a":"A2"},{"id":"3","a":"A3"}
+            ]}}
+            """);
+        var second = ("B", """
+            {"data":{"items":[
+              {"b":"B1"},{"id":"3","b":"B3"},{"id":"2","b":"B2"}
+            ]}}
+            """);
+
+        // act
+        var result = Merge(s_schema, "{ items { id a b } }", reverseWrites ? [second, first] : [first, second]);
+
+        // assert
+        result.MatchInlineSnapshot(reverseWrites
+            ? """
+              {
+                "items": [
+                  {
+                    "id": "1",
+                    "a": "A1",
+                    "b": "B1"
+                  },
+                  {
+                    "id": "3",
+                    "a": "A3",
+                    "b": "B3"
+                  },
+                  {
+                    "id": "2",
+                    "a": "A2",
+                    "b": "B2"
+                  }
+                ]
+              }
+              """
+            : """
+              {
+                "items": [
+                  {
+                    "id": "1",
+                    "a": "A1",
+                    "b": "B1"
+                  },
+                  {
+                    "id": "2",
+                    "a": "A2",
+                    "b": "B2"
+                  },
+                  {
+                    "id": "3",
+                    "a": "A3",
+                    "b": "B3"
+                  }
+                ]
+              }
+              """);
+    }
+
+    [Fact]
+    public void AddPartialResult_Should_DiscoverKeyIndependentlyPerType_When_FirstItemsLackKey()
+    {
+        // act
+        var result = Merge(
+            s_interfaceSchema,
+            "{ things { b ... on Car { id a } ... on Van { sku a } } }",
+            ("A", """
+                {"data":{"things":[
+                  {"__typename":"Car","id":"1","a":"A1"},
+                  {"__typename":"Car","id":"2","a":"A2"},
+                  {"__typename":"Car","id":"3","a":"A3"},
+                  {"__typename":"Van","sku":"4","a":"A4"}
+                ]}}
+                """),
+            ("B", """
+                {"data":{"things":[
+                  {"__typename":"Van","sku":"4","b":"B4"},
+                  {"__typename":"Car","b":"B1"},
+                  {"__typename":"Car","id":"3","b":"B3"},
+                  {"__typename":"Car","id":"2","b":"B2"}
+                ]}}
+                """));
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "things": [
+                {
+                  "b": "B1",
+                  "id": "1",
+                  "a": "A1"
+                },
+                {
+                  "b": "B2",
+                  "id": "2",
+                  "a": "A2"
+                },
+                {
+                  "b": "B3",
+                  "id": "3",
+                  "a": "A3"
+                },
+                {
+                  "b": "B4",
+                  "sku": "4",
+                  "a": "A4"
+                }
+              ]
+            }
+            """);
+    }
+
+    [Fact]
+    public void AddPartialResult_Should_CompareDecodedStringKeys_When_ListsUseDifferentEscaping()
+    {
+        // act
+        var result = Merge(
+            s_schema,
+            "{ items { id a b } }",
+            ("A", """{"data":{"items":[{"id":"a","a":"Aa"},{"id":"b","a":"Ab"}]}}"""),
+            ("B", """{"data":{"items":[{"id":"\u0062","b":"Bb"},{"id":"\u0061","b":"Ba"}]}}"""));
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "items": [
+                {
+                  "id": "\u0061",
+                  "a": "Aa",
+                  "b": "Ba"
+                },
+                {
+                  "id": "\u0062",
+                  "a": "Ab",
+                  "b": "Bb"
+                }
+              ]
+            }
             """);
     }
 
@@ -435,7 +967,7 @@ public sealed class FetchResultStoreSharedListTests : FusionTestBase
         store.FinalizePocketedErrors();
 
         using var buffer = new PooledArrayWriter();
-        store.Result.Data.WriteTo(buffer);
+        store.Result.Data.WriteTo(buffer, indented: true);
         var errors = store.Errors?.Select(error => $"{error.Message} at {error.Path?.Print()}") ?? [];
         return string.Join(Environment.NewLine, [Encoding.UTF8.GetString(buffer.WrittenSpan), .. errors]);
     }

@@ -1453,9 +1453,6 @@ TryCompleteList_MoveNext:
         }
     }
 
-    /// <summary>
-    /// Gets the target index of each source item in a pooled buffer, or <c>null</c> for the same order.
-    /// </summary>
     private int[]? GetTargetOrder(
         SourceResultElementSnapshot source,
         CompositeResultElement target,
@@ -1469,7 +1466,7 @@ TryCompleteList_MoveNext:
         SelectionSet? keySelectionSet = null;
         Selection[][]? key = null;
 
-        // The key is chosen from the first pair of items of a type; an object type has one selection set.
+        // A complete first candidate in both items guarantees the key for this type.
         while (sourceItems.MoveNext() && targetItems.MoveNext())
         {
             var sourceItem = sourceItems.Current;
@@ -1485,10 +1482,11 @@ TryCompleteList_MoveNext:
                 continue;
             }
 
-            if (!ReferenceEquals(selectionSet, keySelectionSet))
+            var firstPair = !ReferenceEquals(selectionSet, keySelectionSet);
+            if (firstPair)
             {
                 keySelectionSet = selectionSet;
-                key = ListItemMatcher.GetSharedKey(_schema, selectionSet, targetItem, sourceItem, resultSelectionSet);
+                key = ListItemMatcher.GetKeys(_schema, selectionSet).FirstOrDefault();
 
                 if (key is null && elementTypeKind is TypeKind.Object)
                 {
@@ -1497,7 +1495,8 @@ TryCompleteList_MoveNext:
             }
 
             if (key is not null
-                && !ListItemMatcher.HasSameKey(targetItem, sourceItem, key, resultSelectionSet, out _))
+                && (!ListItemMatcher.HasSameKey(targetItem, sourceItem, key, resultSelectionSet, out var hasKeys)
+                    || (firstPair && !hasKeys)))
             {
                 return ListItemMatcher.Match(this, _schema, source, target, selection, isOpaque, resultSelectionSet);
             }
@@ -1506,9 +1505,6 @@ TryCompleteList_MoveNext:
         return null;
     }
 
-    /// <summary>
-    /// Gets the selection set that a source item is completed with, or <c>null</c> when it is not an object.
-    /// </summary>
     internal SelectionSet? GetItemSelectionSet(SourceResultElementSnapshot item, Selection selection, bool isOpaque)
         => item.ValueKind is JsonValueKind.Object
             ? selection.GetSelectionSet(GetType(selection.NamedType, item.Element, isOpaque))

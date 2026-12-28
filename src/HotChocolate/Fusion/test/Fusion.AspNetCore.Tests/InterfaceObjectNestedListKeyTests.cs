@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using HotChocolate.Transport;
 using HotChocolate.Transport.Http;
 using HotChocolate.Types;
@@ -9,6 +10,8 @@ namespace HotChocolate.Fusion;
 
 public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
 {
+    private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
+
     [Fact]
     public async Task NestedList_Should_KeepLookedUpFieldOfEachItem_When_FragmentReadsListAgain()
     {
@@ -39,11 +42,73 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         [
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    }
+                  ]
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    }
+                  ]
+                }
+              ]
+            }
             """
         ]);
     }
@@ -79,11 +144,73 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         [
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    }
+                  ]
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    }
+                  ]
+                }
+              ]
+            }
             """
         ]);
     }
@@ -121,11 +248,85 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         [
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"1","twin":{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}},{"id":"2","twin":{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]}}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "twin": {
+                    "id": "2",
+                    "bits": [
+                      {
+                        "id": "1",
+                        "rating": "Rating 1"
+                      },
+                      {
+                        "id": "2",
+                        "rating": "Rating 2"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "2",
+                  "twin": {
+                    "id": "1",
+                    "bits": [
+                      {
+                        "id": "1",
+                        "rating": "Rating 1",
+                        "name": "Bit 1"
+                      },
+                      {
+                        "id": "2",
+                        "rating": "Rating 2",
+                        "name": "Bit 2"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"2","twin":{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}},{"id":"1","twin":{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]}}]}
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "twin": {
+                    "id": "1",
+                    "bits": [
+                      {
+                        "id": "2",
+                        "rating": "Rating 2",
+                        "name": "Bit 2"
+                      },
+                      {
+                        "id": "1",
+                        "rating": "Rating 1",
+                        "name": "Bit 1"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "1",
+                  "twin": {
+                    "id": "2",
+                    "bits": [
+                      {
+                        "id": "2",
+                        "rating": "Rating 2"
+                      },
+                      {
+                        "id": "1",
+                        "rating": "Rating 1"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
             """
         ]);
     }
@@ -164,11 +365,201 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         [
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"1","twins":[{"id":"1","badn":"Bad[Owner 1]","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","badn":null,"bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]},{"id":"2","twins":[{"id":"3","badn":"Bad[Owner 3]","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"4","badn":null,"bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}]}[{"message":"bad","path":["items",0,"twins",1,"badn"]},{"message":"bad","path":["items",1,"twins",1,"badn"]}]
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "twins": [
+                    {
+                      "id": "1",
+                      "badn": "Bad[Owner 1]",
+                      "bits": [
+                        {
+                          "id": "1",
+                          "rating": "Rating 1",
+                          "name": "Bit 1"
+                        },
+                        {
+                          "id": "2",
+                          "rating": "Rating 2",
+                          "name": "Bit 2"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "2",
+                      "badn": null,
+                      "bits": [
+                        {
+                          "id": "1",
+                          "rating": "Rating 1"
+                        },
+                        {
+                          "id": "2",
+                          "rating": "Rating 2"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "twins": [
+                    {
+                      "id": "3",
+                      "badn": "Bad[Owner 3]",
+                      "bits": [
+                        {
+                          "id": "1",
+                          "rating": "Rating 1",
+                          "name": "Bit 1"
+                        },
+                        {
+                          "id": "2",
+                          "rating": "Rating 2",
+                          "name": "Bit 2"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "4",
+                      "badn": null,
+                      "bits": [
+                        {
+                          "id": "1",
+                          "rating": "Rating 1"
+                        },
+                        {
+                          "id": "2",
+                          "rating": "Rating 2"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            [
+              {
+                "message": "bad",
+                "path": [
+                  "items",
+                  0,
+                  "twins",
+                  1,
+                  "badn"
+                ]
+              },
+              {
+                "message": "bad",
+                "path": [
+                  "items",
+                  1,
+                  "twins",
+                  1,
+                  "badn"
+                ]
+              }
+            ]
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"2","twins":[{"id":"4","badn":null,"bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"3","badn":"Bad[Owner 3]","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]},{"id":"1","twins":[{"id":"2","badn":null,"bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","badn":"Bad[Owner 1]","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}]}[{"message":"bad","path":["items",0,"twins",0,"badn"]},{"message":"bad","path":["items",1,"twins",0,"badn"]}]
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "twins": [
+                    {
+                      "id": "4",
+                      "badn": null,
+                      "bits": [
+                        {
+                          "id": "2",
+                          "rating": "Rating 2"
+                        },
+                        {
+                          "id": "1",
+                          "rating": "Rating 1"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "3",
+                      "badn": "Bad[Owner 3]",
+                      "bits": [
+                        {
+                          "id": "2",
+                          "rating": "Rating 2",
+                          "name": "Bit 2"
+                        },
+                        {
+                          "id": "1",
+                          "rating": "Rating 1",
+                          "name": "Bit 1"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "twins": [
+                    {
+                      "id": "2",
+                      "badn": null,
+                      "bits": [
+                        {
+                          "id": "2",
+                          "rating": "Rating 2"
+                        },
+                        {
+                          "id": "1",
+                          "rating": "Rating 1"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "1",
+                      "badn": "Bad[Owner 1]",
+                      "bits": [
+                        {
+                          "id": "2",
+                          "rating": "Rating 2",
+                          "name": "Bit 2"
+                        },
+                        {
+                          "id": "1",
+                          "rating": "Rating 1",
+                          "name": "Bit 1"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            [
+              {
+                "message": "bad",
+                "path": [
+                  "items",
+                  0,
+                  "twins",
+                  0,
+                  "badn"
+                ]
+              },
+              {
+                "message": "bad",
+                "path": [
+                  "items",
+                  1,
+                  "twins",
+                  0,
+                  "badn"
+                ]
+              }
+            ]
             """
         ]);
     }
@@ -205,11 +596,73 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         [
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    }
+                  ]
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    }
+                  ]
+                }
+              ]
+            }
             """
         ]);
     }
@@ -244,11 +697,73 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         [
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"1","bits":[{"x":"1","rating":"Rating 1","name":"Bit 1"},{"x":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"x":"1","rating":"Rating 1"},{"x":"2","rating":"Rating 2"}]}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "x": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "x": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "x": "1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "x": "2",
+                      "rating": "Rating 2"
+                    }
+                  ]
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"2","bits":[{"x":"2","rating":"Rating 2"},{"x":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"x":"2","rating":"Rating 2","name":"Bit 2"},{"x":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "x": "2",
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "x": "1",
+                      "rating": "Rating 1"
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "x": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    },
+                    {
+                      "x": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    }
+                  ]
+                }
+              ]
+            }
             """
         ]);
     }
@@ -283,11 +798,91 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         [
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"1","pairedBits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","pairedBits":[{"id":"1","rating":"Rating 1"},{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "pairedBits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "pairedBits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    }
+                  ]
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"2","pairedBits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","pairedBits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "pairedBits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "pairedBits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    }
+                  ]
+                }
+              ]
+            }
             """
         ]);
     }
@@ -331,19 +926,151 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         [
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","name":"Bit 1"},{"id":"2","rating":"Rating 2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1"},{"id":"2","rating":"Rating 2"}]}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    }
+                  ]
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2"},{"id":"1","rating":"Rating 1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","name":"Bit 2"},{"id":"1","rating":"Rating 1","name":"Bit 1"}]}]}
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1"
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "name": "Bit 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "name": "Bit 1"
+                    }
+                  ]
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"1","bits":[{"id":"1","rating":"Rating 1","x":"1","name":"Bit 1"},{"id":"2","rating":"Rating 2","x":"2","name":"Bit 2"}]},{"id":"2","bits":[{"id":"1","rating":"Rating 1","x":"1"},{"id":"2","rating":"Rating 2","x":"2"}]}]}
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "x": "1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "x": "2",
+                      "name": "Bit 2"
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "x": "1"
+                    },
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "x": "2"
+                    }
+                  ]
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"id":"2","bits":[{"id":"2","rating":"Rating 2","x":"2"},{"id":"1","rating":"Rating 1","x":"1"}]},{"id":"1","bits":[{"id":"2","rating":"Rating 2","x":"2","name":"Bit 2"},{"id":"1","rating":"Rating 1","x":"1","name":"Bit 1"}]}]}
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "x": "2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "x": "1"
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "id": "2",
+                      "rating": "Rating 2",
+                      "x": "2",
+                      "name": "Bit 2"
+                    },
+                    {
+                      "id": "1",
+                      "rating": "Rating 1",
+                      "x": "1",
+                      "name": "Bit 1"
+                    }
+                  ]
+                }
+              ]
+            }
             """
         ]);
     }
@@ -378,11 +1105,69 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         [
             """
             A: 1, B: 2, D: 1
-            {"items":[{"i":"1","bits":[{"rating":"Rating 1","x":"1","name":"Bit 1"},{"rating":"Rating 2","x":"2","name":"Bit 2"}]},{"i":"2","bits":[{"rating":"Rating 1"},{"rating":"Rating 2"}]}]}
+            {
+              "items": [
+                {
+                  "i": "1",
+                  "bits": [
+                    {
+                      "rating": "Rating 1",
+                      "x": "1",
+                      "name": "Bit 1"
+                    },
+                    {
+                      "rating": "Rating 2",
+                      "x": "2",
+                      "name": "Bit 2"
+                    }
+                  ]
+                },
+                {
+                  "i": "2",
+                  "bits": [
+                    {
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "rating": "Rating 2"
+                    }
+                  ]
+                }
+              ]
+            }
             """,
             """
             A: 1, B: 2, D: 1
-            {"items":[{"i":"2","bits":[{"rating":"Rating 2"},{"rating":"Rating 1"}]},{"i":"1","bits":[{"rating":"Rating 2","x":"2","name":"Bit 2"},{"rating":"Rating 1","x":"1","name":"Bit 1"}]}]}
+            {
+              "items": [
+                {
+                  "i": "2",
+                  "bits": [
+                    {
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "rating": "Rating 1"
+                    }
+                  ]
+                },
+                {
+                  "i": "1",
+                  "bits": [
+                    {
+                      "rating": "Rating 2",
+                      "x": "2",
+                      "name": "Bit 2"
+                    },
+                    {
+                      "rating": "Rating 1",
+                      "x": "1",
+                      "name": "Bit 1"
+                    }
+                  ]
+                }
+              ]
+            }
             """
         ]);
     }
@@ -428,7 +1213,11 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
                 .OrderBy(t => t.Key, StringComparer.Ordinal)
                 .Select(t => $"{t.Key}: {t.Value.Count}");
 
-            results.Add($"{string.Join(", ", requests)}\n{response.Data}{response.Errors}");
+            var data = JsonSerializer.Serialize(response.Data, s_indented);
+            var errors = response.Errors.ValueKind is JsonValueKind.Undefined
+                ? ""
+                : $"\n{JsonSerializer.Serialize(response.Errors, s_indented)}";
+            results.Add($"{string.Join(", ", requests)}\n{data}{errors}");
         }
 
         return results;
