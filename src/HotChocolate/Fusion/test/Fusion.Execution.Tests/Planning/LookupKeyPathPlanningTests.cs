@@ -40,6 +40,38 @@ public sealed class LookupKeyPathPlanningTests : FusionTestBase
     }
 
     [Fact]
+    public void Plan_Should_ReadLookupKeyFromFieldOfResponseName_When_AliasHasSameCondition()
+    {
+        // arrange
+        var schema = CreateSchema();
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($s: Boolean!) {
+              b: topProducts(first: 1) @include(if: $s) {
+                products {
+                  id
+                }
+                chosen
+              }
+              topProducts(first: 2) @include(if: $s) {
+                products {
+                  id
+                }
+                selected {
+                  id
+                }
+              }
+            }
+            """);
+
+        // assert
+        AssertLookupOfLinkWaitsForProductsOfTopProducts(plan);
+    }
+
+    [Fact]
     public void Plan_Should_WaitForProductsOfEachField_When_FieldsOfResponseNameHaveOtherConditions()
     {
         // arrange
