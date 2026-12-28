@@ -20,7 +20,7 @@
   <Target
     Name="GenerateGraphQLCode"
     BeforeTargets="BeforeBuild"
-    DependsOnTargets="_GraphQLCodeGenerationRoot; _GraphQLCodeGenerationInputs; _RemoveOutdatedGraphQLCode; _GenerateGraphQLCode">
+    DependsOnTargets="_GraphQLCodeGenerationRoot; _GraphQLCodeGenerationInputs; _RemoveOutdatedGraphQLCode; _RemoveUnusedGraphQLCode; _GenerateGraphQLCode">
     <ItemGroup>
       <Compile Include="$(GraphQLCodeGenerationRoot)\**\*.cs" Condition="'$(GraphQLCodeGenerationRoot)' != ''"/>
     </ItemGroup>
@@ -92,6 +92,13 @@
     </ItemGroup>
 
     <Delete Files="@(_OutdatedGraphQLCode)" />
+  </Target>
+
+  <Target
+    Name="_RemoveUnusedGraphQLCode"
+    DependsOnTargets="_GraphQLCodeGenerationRoot"
+    Condition="'@(GraphQL)' == ''">
+    <RemoveDir Directories="$(GraphQLCodeGenerationRoot)" ContinueOnError="true" />
   </Target>
 
   <Target
