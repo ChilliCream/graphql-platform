@@ -580,6 +580,31 @@ public sealed class RequirementNestedLookupKeyTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Plan_Should_ReadNestedLookupKeyInRequirementSelection_When_SelectedMediaHasInclude()
+    {
+        // arrange
+        var schema = CreateSchema(withItemLookup: false);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($x: Boolean!) {
+              items {
+                id
+                ownerLabel
+                media @include(if: $x) {
+                  id
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private const string PublicOrderLookup =
         """
         type Query {

@@ -107,6 +107,189 @@ public sealed class RequireNestedLookupKeyTests : FusionTestBase
         Assert.Equal(1, itemList.Calls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Require_Should_ReadPhotoOwnerFromLookup_When_IncludeExcludesSelectedMedia(bool withItemLookup)
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(withItemLookup);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($x: Boolean!) {
+              items {
+                id
+                ownerLabel
+                media @include(if: $x) {
+                  id
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["x"] = false });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            postFix: withItemLookup ? "WithItemLookup" : "WithoutItemLookup");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Require_Should_ReadPhotoOwnerFromLookup_When_SkipExcludesSelectedMedia(bool withItemLookup)
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(withItemLookup);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($x: Boolean!) {
+              items {
+                id
+                ownerLabel
+                media @skip(if: $x) {
+                  id
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["x"] = true });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            postFix: withItemLookup ? "WithItemLookup" : "WithoutItemLookup");
+    }
+
+    [Fact]
+    public async Task Require_Should_DeliverOwnerLabelWithEveryEvent_When_RequiringFieldIsDeferredBelowSubscription()
+    {
+        // arrange
+        using var gateway = await CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()),
+            CreateSourceSchema(
+                "c",
+                b => b
+                    .AddQueryType<Catalog.Query>()
+                    .AddSubscriptionType<ItemFeed.Subscription>()
+                    .AddType<Catalog.Photo>()
+                    .AddType<Catalog.Video>()));
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            subscription {
+              itemCreated {
+                id
+                ... @defer {
+                  ownerLabel
+                }
+              }
+            }
+            """);
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        var events = new List<string>();
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results => events.AddRange(results.Select(r => r.Data.GetRawText())));
+        Assert.Equal(
+            [
+                """{"itemCreated":{"id":"i1","ownerLabel":"Owner Ola"}}""",
+                """{"itemCreated":{"id":"i2","ownerLabel":null}}"""
+            ],
+            events);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Require_Should_PriceEachOrderByItsOwnCustomer_When_RootFieldChangesOnEveryCall(bool include)
+    {
+        // arrange
+        var orderList = new OrderFeed.OrderList();
+        using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("a", CreateSourceSchema("a", b => b.AddQueryType<OrderPrices.Query>())),
+                ("b", CreateSourceSchema(
+                    "b",
+                    b => b.AddQueryType<OrderFeed.Query>(),
+                    configureServices: services => services.AddSingleton(orderList))),
+                ("c", CreateSourceSchema("c", b => b.AddQueryType<CustomerFactors.Query>()))
+            ],
+            enableGlobalObjectIdentification: false);
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+        var request = new OperationRequest(
+            """
+            query($a: Boolean!) {
+              firstOrder {
+                id
+                ... @include(if: $a) {
+                  plain
+                  cprice
+                }
+              }
+              other: firstOrder {
+                id
+                cprice
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["a"] = include });
+
+        // act
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: include ? "Included" : "Excluded");
+        Assert.Equal(2, orderList.Calls);
+    }
+
+    private Task<Gateway> CreateGatewayAsync(bool withItemLookup)
+        => CreateGatewayAsync(
+            CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()),
+            withItemLookup
+                ? CreateSourceSchema(
+                    "c",
+                    b => b
+                        .AddQueryType<CatalogWithItemLookup.Query>()
+                        .AddType<Catalog.Photo>()
+                        .AddType<Catalog.Video>())
+                : CreateSourceSchema(
+                    "c",
+                    b => b
+                        .AddQueryType<Catalog.Query>()
+                        .AddType<Catalog.Photo>()
+                        .AddType<Catalog.Video>()));
+
     private Task<Gateway> CreateGatewayAsync(Catalog.CallCounter counter)
         => CreateGatewayAsync(
             CreateSourceSchema("b", b => b.AddQueryType<Provider.Query>()),
@@ -312,6 +495,108 @@ public sealed class RequireNestedLookupKeyTests : FusionTestBase
             [ExternalField]
             [GraphQLType<StringType>]
             public string? Name => null;
+        }
+    }
+
+    // c lists i1 with the photo m1 and i2 with the video m2, and has a lookup for Item.
+    public static class CatalogWithItemLookup
+    {
+        public sealed class Query
+        {
+            public List<Catalog.Item> GetItems() => [new("i1"), new("i2")];
+
+            [Lookup]
+            [Internal]
+            public Catalog.Item? GetItemById(string id) => new(id);
+        }
+    }
+
+    // c reports the creation of i1 with the photo m1 and then of i2 with the video m2.
+    public static class ItemFeed
+    {
+        public sealed class Subscription
+        {
+            public async IAsyncEnumerable<Catalog.Item> ItemCreatedStream()
+            {
+                yield return new Catalog.Item("i1");
+                await Task.Delay(200);
+                yield return new Catalog.Item("i2");
+            }
+
+            [Subscribe(With = nameof(ItemCreatedStream))]
+            public Catalog.Item ItemCreated([EventMessage] Catalog.Item item) => item;
+        }
+    }
+
+    // a prices the order o<n> at n * 100 plus the factor of its customer.
+    public static class OrderPrices
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Order? GetOrderById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Order(string Id)
+        {
+            public string? Plain => "plain " + Id;
+
+            public int? GetCprice([Require("customer.factor")] int? factor)
+                => factor is null ? null : int.Parse(Id[1..]) * 100 + factor;
+        }
+    }
+
+    // b returns another first order on every call (o1, o2, o3) and gives the order o<n> the customer c<n>.
+    public static class OrderFeed
+    {
+        public sealed class Query
+        {
+            public Order GetFirstOrder([Service] OrderList orderList) => orderList.GetNext();
+
+            [Lookup]
+            [Internal]
+            public Order? GetOrderById(string id) => new(id);
+
+            [Lookup]
+            [Internal]
+            public Customer? GetCustomerById(string id) => new(id);
+        }
+
+        public sealed class OrderList
+        {
+            private int _calls;
+
+            public int Calls => _calls;
+
+            public Order GetNext() => new("o" + ((Interlocked.Increment(ref _calls) - 1) % 3 + 1));
+        }
+
+        [EntityKey("id")]
+        public sealed record Order(string Id)
+        {
+            public Customer? Customer => new("c" + Id[1..]);
+        }
+
+        [EntityKey("id")]
+        public sealed record Customer(string Id);
+    }
+
+    // c gives the customer c<n> the factor n * 7.
+    public static class CustomerFactors
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Customer? GetCustomerById(string id) => new(id);
+        }
+
+        [EntityKey("id")]
+        public sealed record Customer(string Id)
+        {
+            public int? Factor => int.Parse(Id[1..]) * 7;
         }
     }
 }
