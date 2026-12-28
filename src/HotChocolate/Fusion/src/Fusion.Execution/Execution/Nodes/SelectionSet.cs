@@ -97,6 +97,12 @@ public sealed class SelectionSet : ISelectionSet
     /// </summary>
     internal ObjectTemplate ObjectTemplate => _objectTemplate;
 
+    /// <summary>
+    /// Gets the <see cref="PropertyNameTable"/> of this selection set, or <c>null</c> before the
+    /// selection set is sealed.
+    /// </summary>
+    internal byte[]? PropertyNames { get; private set; }
+
     IEnumerable<ISelection> ISelectionSet.GetSelections() => _selections;
 
     /// <summary>
@@ -169,5 +175,6 @@ public sealed class SelectionSet : ISelectionSet
         }
 
         _objectTemplate = ObjectTemplate.Create(this);
+        PropertyNames = PropertyNameTable.Create(Selections, _objectTemplate.Rows);
     }
 }

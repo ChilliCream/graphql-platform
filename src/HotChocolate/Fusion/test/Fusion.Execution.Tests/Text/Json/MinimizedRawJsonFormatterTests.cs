@@ -71,6 +71,7 @@ public sealed class MinimizedRawJsonFormatterTests : FusionTestBase
           active: Boolean
           tags: [String]
           scores: [Int]
+          matrix: [[Int]]
           child: Item
           children: [Item]
         }
@@ -617,6 +618,753 @@ public sealed class MinimizedRawJsonFormatterTests : FusionTestBase
         Assert.Equal(reference, nameTables);
     }
 
+    [Fact]
+    public void Write_Should_WriteEmptyString_When_SourceStringHasNoBytes()
+    {
+        // arrange
+        // the value row of name becomes a string row without a length
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    name
+                    count
+                }
+            }
+            """);
+        using var document = Materialize(
+            operation,
+            """
+            {"item":{"id":"1","name":"Table","count":7,"padding":"keeps the values away from the end of the data"}}
+            """);
+        var name = document.Data.GetProperty("item").GetProperty("name");
+        var row = document._metaDb.Get(name.Cursor);
+        document._metaDb.Replace(
+            name.Cursor,
+            ElementTokenType.String,
+            location: row.Location,
+            sizeOrLength: 0,
+            sourceDocumentId: row.SourceDocumentId,
+            parentRow: row.Parent,
+            flags: row.Flags);
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Encoding.UTF8.GetString(nameTables).MatchInlineSnapshot(
+            """
+            {"item":{"id":"1","name":"","count":7}}
+            """);
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_WriteEscapesAsTheyAre_When_SourceStringsHoldEscapes()
+    {
+        // arrange
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    name
+                    count
+                }
+            }
+            """);
+        using var document = Materialize(
+            operation,
+            """
+            {"item":{"id":"1","name":"a\"b\\c\u00e9\n\t\/","count":7,"padding":"keeps the values away from the end"}}
+            """);
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Encoding.UTF8.GetString(nameTables).MatchInlineSnapshot(
+            """
+            {"item":{"id":"1","name":"a\"b\\c\u00e9\n\t\/","count":7}}
+            """);
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_WriteLongSourceStrings_When_StringExceedsBlockSize()
+    {
+        // arrange
+        // the first source chunk has 1024 bytes, so the longer name lies in several chunks
+        var operation = Compile(
+            """
+            {
+                item {
+                    children {
+                        id
+                        name
+                        count
+                    }
+                }
+            }
+            """);
+        var medium = new string('m', 48);
+        var large = new string('L', 2500);
+        var data =
+            $$$"""{"item":{"children":[{"id":"1","name":"{{{medium}}}","count":1}"""
+            + $$$""",{"id":"2","name":"{{{large}}}","count":2}]}}""";
+        using var document = Materialize(operation, [data], sourceSegmentSize: 1024);
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Assert.Equal(data, Encoding.UTF8.GetString(nameTables));
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_SeparateListElements_When_StringLiesInSeveralChunks()
+    {
+        // arrange
+        // the first source chunk has 1024 bytes, so the second string lies in several chunks
+        var operation = Compile(
+            """
+            {
+                item {
+                    tags
+                }
+            }
+            """);
+        var large = new string('L', 2500);
+        var data = $$$"""{"item":{"tags":["a","{{{large}}}","b"]}}""";
+        using var document = Materialize(operation, [data], sourceSegmentSize: 1024);
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Assert.Equal(data, Encoding.UTF8.GetString(nameTables));
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Theory]
+    [InlineData(2046)]
+    [InlineData(2047)]
+    [InlineData(5000)]
+    public void Write_Should_WriteSameBytesAsPropertyRowPath_When_StringLengthIsAroundTheBlockValueLimit(
+        int length)
+    {
+        // arrange
+        // only the single span has room for the longest value that is written in blocks, which has
+        // 2046 characters
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    name
+                    count
+                }
+            }
+            """);
+        var name = new string('n', length);
+        using var document = Materialize(
+            operation,
+            $$$"""{"item":{"id":"1","name":"{{{name}}}","count":7,"padding":"{{{name}}}"}}""");
+
+        // act
+        var singleSpan = WriteIntoSingleSpan(document);
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Assert.Equal(
+            $$$"""{"item":{"id":"1","name":"{{{name}}}","count":7}}""",
+            Encoding.UTF8.GetString(singleSpan));
+        Assert.Equal(nameTables, singleSpan);
+        Assert.Equal(propertyRows, singleSpan);
+        Assert.Equal(reference, singleSpan);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(40)]
+    public void Write_Should_WriteSameBytesAsPropertyRowPath_When_ValuesAreCloseToTheEndOfSourceData(
+        int paddingLength)
+    {
+        // arrange
+        // a padding of 16 characters is the shortest one that leaves a readable block at the count
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    name
+                    count
+                }
+            }
+            """);
+        var padding = new string('p', paddingLength);
+        using var document = Materialize(
+            operation,
+            $$$"""{"item":{"id":"1","name":"Table","count":7,"padding":"{{{padding}}}"}}""");
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Encoding.UTF8.GetString(nameTables).MatchInlineSnapshot(
+            """
+            {"item":{"id":"1","name":"Table","count":7}}
+            """);
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(29)]
+    [InlineData(31)]
+    [InlineData(61)]
+    public void Write_Should_NotReadBehindSourceData_When_LastValueIsCloseToTheEnd(int length)
+    {
+        // arrange
+        // the blocks of 29 and 61 characters end with the source data, the others end behind it
+        const byte sentinel = 0xFE;
+        var operation = Compile(
+            """
+            {
+                item {
+                    name
+                }
+            }
+            """);
+        var name = new string('n', length);
+        var data = Encoding.UTF8.GetBytes($$"""{"name":"{{name}}"}""");
+        byte[] payload = [.. data, .. Enumerable.Repeat(sentinel, 64)];
+        var source = SourceResultDocument
+            .Parse(CommonTestExtensions.CreateArena(), payload, data.Length)
+            .Root;
+        using var document = new CompositeResultDocument(
+            CommonTestExtensions.CreateArena(),
+            operation,
+            includeFlags: 0);
+        var item = document.Data.GetProperty("item");
+        item.SetObjectValue(operation.GetSelectionSet(item.AssertSelection()));
+        item.GetProperty("name").SetLeafValue(source.GetProperty("name"));
+        var buffer = new GuardedBufferWriter();
+
+        // act
+        Write(document, buffer);
+
+        // assert
+        Assert.Equal(
+            $$$"""{"item":{"name":"{{{name}}}"}}""",
+            Encoding.UTF8.GetString(buffer.ToArray()));
+        Assert.Equal(-1, buffer.UncommittedBytes.IndexOf(sentinel));
+    }
+
+    [Theory]
+    [InlineData(1966, 1, new[] { 1, 2048 }, new[] { 0, 0 })]
+    [InlineData(1966, 2, new[] { 1, 2048 }, new[] { 0, 0 })]
+    [InlineData(1967, 1, new[] { 1, 2048, 2048 }, new[] { 0, 0, 1985 })]
+    public void Write_Should_WriteNameAndShortValueIntoOneSpan_When_OutputSpanIsAlmostFull(
+        int nameLength,
+        int sourceCount,
+        int[] expectedSizeHints,
+        int[] expectedPositions)
+    {
+        // arrange
+        // 64 bytes are left behind the shorter name, one block for the alias and one for its
+        // value, which is the first value of its source document when there are two of them
+        var operation = Compile(
+            """
+            {
+                item {
+                    name
+                    aliasWithTwentyEightBytes000: count
+                }
+            }
+            """);
+        var name = new string('n', nameLength);
+        var properties = $$"""
+            "name":"{{name}}","aliasWithTwentyEightBytes000":7
+            """;
+        var data =
+            $$$"""{"item":{{{{properties}}},"padding":"keeps the values away from the end"}}""";
+        using var document = Materialize(operation, [.. Enumerable.Repeat(data, sourceCount)]);
+        var buffer = new GuardedBufferWriter();
+
+        // act
+        Write(document, buffer);
+
+        // assert
+        Assert.Equal(
+            $$$"""{"item":{{{{properties}}}}}""",
+            Encoding.UTF8.GetString(buffer.ToArray()));
+        Assert.Equal(expectedSizeHints, buffer.SizeHints);
+        Assert.Equal(expectedPositions, buffer.RequestPositions);
+    }
+
+    [Theory]
+    [InlineData(1997, new[] { 1, 2048, 2048 }, new[] { 0, 0, 4096 })]
+    [InlineData(1998, new[] { 1, 2048, 2049 }, new[] { 0, 0, 2048 })]
+    public void Write_Should_LeaveOneByteBehindLongValue_When_OutputSpanIsAlmostFull(
+        int nameLength,
+        int[] expectedSizeHints,
+        int[] expectedPositions)
+    {
+        // arrange
+        // the alias takes 32 bytes and its value 2048, and the longer name leaves exactly as many
+        var operation = Compile(
+            """
+            {
+                item {
+                    name
+                    aliasWithTwentyEightBytes000: description
+                }
+            }
+            """);
+        var name = new string('n', nameLength);
+        var description = new string('d', 2046);
+        var data = $$$"""
+            {"item":{"name":"{{{name}}}","aliasWithTwentyEightBytes000":"{{{description}}}"}}
+            """;
+        using var document = Materialize(operation, data);
+        var buffer = new GuardedBufferWriter { MinimumLength = 4096 };
+
+        // act
+        Write(document, buffer);
+
+        // assert
+        Assert.Equal(data, Encoding.UTF8.GetString(buffer.ToArray()));
+        Assert.Equal(expectedSizeHints, buffer.SizeHints);
+        Assert.Equal(expectedPositions, buffer.RequestPositions);
+    }
+
+    [Fact]
+    public void Write_Should_WriteSameBytesAsReference_When_OutputSpansFillUp()
+    {
+        // arrange
+        // the 3000 objects fill more than 100 output spans, which end at different properties
+        var operation = Compile(
+            """
+            {
+                item {
+                    children {
+                        id
+                        name
+                        count
+                        active
+                    }
+                }
+            }
+            """);
+        var data = CreateChildren(3000);
+        using var document = Materialize(operation, data);
+        var buffer = new GuardedBufferWriter();
+
+        // act
+        Write(document, buffer);
+        var nameTables = buffer.ToArray();
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Assert.Equal(data, Encoding.UTF8.GetString(nameTables));
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_WriteSameBytesAsPropertyRowPath_When_SourceDataFillsChunksOfEverySize()
+    {
+        // arrange
+        // the data of 7000 objects fills a source chunk of every size up to the largest, 128 KB
+        var operation = Compile(
+            """
+            {
+                item {
+                    children {
+                        id
+                        name
+                        count
+                        active
+                    }
+                }
+            }
+            """);
+        var data = CreateChildren(7000);
+        using var document = Materialize(operation, data);
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Assert.Equal(data, Encoding.UTF8.GetString(nameTables));
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_WriteSameBytesAsPropertyRowPath_When_ValuesAlternateBetweenChunks()
+    {
+        // arrange
+        // the padding fills the first source chunk of 1024 bytes, so that `id` and `count` lie in
+        // it and `name` and `description` in the second one
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    name
+                    count
+                    description
+                }
+            }
+            """);
+        var padding = new string('p', 1024);
+        var data = $$$"""
+            {"item":{"id":"1","count":7,"padding":"{{{padding}}}","name":"a","description":"b"}}
+            """;
+        using var document = Materialize(operation, [data], sourceSegmentSize: 1024);
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Encoding.UTF8.GetString(nameTables).MatchInlineSnapshot(
+            """
+            {"item":{"id":"1","name":"a","count":7,"description":"b"}}
+            """);
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_WriteSameBytesAsPropertyRowPath_When_ValueLiesInFrontOfCachedChunk()
+    {
+        // arrange
+        // `id` is written first, and `count` starts one byte in front of the chunk that holds `id`
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    count
+                }
+            }
+            """);
+        const string dataStart = "{\"item\":{\"padding\":\"";
+        const string countName = "\",\"count\":";
+        var idChunkStart = SourceResultDocument.EncodeDataLocation(ChunkSchedule.RampLength + 1, 0);
+        var countStart = (int)SourceResultDocument.PackedToLinear(idChunkStart) - 1;
+        var padding = new string('p', countStart - dataStart.Length - countName.Length);
+        var data = dataStart + padding + countName + "123,\"id\":\"1\"}}";
+        using var document = Materialize(operation, data);
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Assert.Equal(
+            idChunkStart - 1,
+            SourceResultDocument.LinearToPacked(data.IndexOf("123", StringComparison.Ordinal)));
+        Encoding.UTF8.GetString(nameTables).MatchInlineSnapshot(
+            """
+            {"item":{"id":"1","count":123}}
+            """);
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_WriteValuesFromAllSources_When_SourceCountExceedsChunkCache()
+    {
+        // arrange
+        // 40 children take their names in turn from 20 source documents, which share 16 slots
+        const int childCount = 40;
+        const int sourceCount = 20;
+        var operation = Compile(
+            """
+            {
+                item {
+                    children {
+                        name
+                    }
+                }
+            }
+            """);
+        var sources = Enumerable.Range(0, sourceCount)
+            .Select(source => CreateData(_ => source))
+            .ToArray();
+        using var document = Materialize(operation, sources);
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Assert.Equal(
+            CreateData(child => child % sourceCount),
+            Encoding.UTF8.GetString(nameTables));
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+
+        static string CreateData(Func<int, int> getSource)
+        {
+            var children = Enumerable.Range(0, childCount)
+                .Select(child => $$"""{"name":"child {{child}} of source {{getSource(child)}}"}""");
+            return $$$"""{"item":{"children":[{{{string.Join(',', children)}}}]}}""";
+        }
+    }
+
+    [Fact]
+    public void Write_Should_WriteSourceObjectsAndArrays_When_SourceValuesAreNotLeaves()
+    {
+        // arrange
+        // scores and both elements of tags hold an object or an array of a second source
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    tags
+                    scores
+                    name
+                }
+            }
+            """);
+        using var document = Materialize(
+            operation,
+            """{"item":{"id":"1","tags":[null,null],"name":"Table"}}""");
+        var payload = """{"a":{"b":[1,{}]},"d":[{"e":null},[]]}"""u8.ToArray();
+        var source = SourceResultDocument
+            .Parse(CommonTestExtensions.CreateArena(), payload, payload.Length)
+            .Root;
+        var item = document.Data.GetProperty("item");
+        var tags = item.GetProperty("tags");
+        tags[0].SetLeafValue(source.GetProperty("a"));
+        tags[1].SetLeafValue(source.GetProperty("d"));
+        item.GetProperty("scores").SetLeafValue(source.GetProperty("a"));
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Encoding.UTF8.GetString(nameTables).MatchInlineSnapshot(
+            """
+            {"item":{"id":"1","tags":[{"b":[1,{}]},[{"e":null},[]]],"scores":{"b":[1,{}]},"name":"Table"}}
+            """);
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_WriteSameBytesAsPropertyRowPath_When_ListsHoldLists()
+    {
+        // arrange
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    matrix
+                    name
+                }
+            }
+            """);
+        using var document = Materialize(
+            operation,
+            """{"item":{"id":"1","matrix":[[1,2],[],null,[3,null]],"name":"Table"}}""");
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Encoding.UTF8.GetString(nameTables).MatchInlineSnapshot(
+            """
+            {"item":{"id":"1","matrix":[[1,2],[],null,[3,null]],"name":"Table"}}
+            """);
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_FollowReferencesToReferences_When_UpgradedObjectHoldsObjectsAndLists()
+    {
+        // arrange
+        // a slot of the upgraded item refers to a slot of the first item, which refers to its value
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    child {
+                        name
+                    }
+                    tags
+                    children {
+                        id
+                    }
+                }
+            }
+            """);
+        using var document = Materialize(
+            operation,
+            """
+            {"item":{"id":"1","child":{"name":"a"},"tags":["x",null],"children":[{"id":"2"}]}}
+            """);
+        var item = document.Data.GetProperty("item");
+        document.UpgradeObject(item, operation.GetSelectionSet(item.AssertSelection()));
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+
+        // assert
+        Encoding.UTF8.GetString(nameTables).MatchInlineSnapshot(
+            """
+            {"item":{"id":"1","child":{"name":"a"},"tags":["x",null],"children":[{"id":"2"}]}}
+            """);
+        Assert.Equal(propertyRows, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_ReadPropertyRows_When_StartRowNamesNoSelectionSet()
+    {
+        // arrange
+        // the start row names a selection, and only a selection set has a name table
+        var operation = Compile(
+            """
+            {
+                item {
+                    id
+                    name
+                }
+            }
+            """);
+        using var document = new CompositeResultDocument(
+            CommonTestExtensions.CreateArena(),
+            operation,
+            includeFlags: 0);
+        var item = document.Data.GetProperty("item");
+        var selections = operation.GetSelectionSet(item.AssertSelection()).Selections;
+        ref var metaDb = ref document._metaDb;
+
+        var start = metaDb.Append(
+            ElementTokenType.StartObject,
+            sizeOrLength: selections.Length,
+            parentRow: item.Cursor.Value,
+            operationReferenceId: selections[0].Id,
+            operationReferenceType: CompositeResultDocument.OperationReferenceType.Selection,
+            numberOfRows: (selections.Length * 2) + 1);
+
+        foreach (var selection in selections)
+        {
+            metaDb.AppendEmptyPropertyWithNullValue(
+                start.Value,
+                selection.Id,
+                CompositeResultDocument.ElementFlags.None);
+        }
+
+        metaDb.AppendEndObject();
+        metaDb.Replace(
+            item.Cursor,
+            ElementTokenType.Reference,
+            location: start.Value,
+            parentRow: (item.Cursor - 1).Value);
+
+        // act
+        var nameTables = Write(document, WriteMode.NameTables);
+        var propertyRows = Write(document, WriteMode.PropertyRows);
+        var reference = Write(document, WriteMode.Reference);
+
+        // assert
+        Encoding.UTF8.GetString(nameTables).MatchInlineSnapshot(
+            """
+            {"item":{"id":null,"name":null}}
+            """);
+        Assert.Equal(propertyRows, nameTables);
+        Assert.Equal(reference, nameTables);
+    }
+
+    [Fact]
+    public void Write_Should_UseNameTables_When_ElementStorageGrowsAfterFormatterIsCreated()
+    {
+        // arrange
+        // 63 bytes are left behind the name, and only with a name table do the alias and its
+        // value go into the next span together
+        var fields = string.Join(' ', Enumerable.Range(0, 160).Select(i => $"name{i}: name"));
+        var operation = Compile(
+            $$"""
+            {
+                item {
+                    name
+                    aliasWithTwentyEightBytes000: count
+                    child {
+                        {{fields}}
+                    }
+                }
+            }
+            """);
+        var name = new string('n', 1967);
+        var properties = $$"""
+            "name":"{{name}}","aliasWithTwentyEightBytes000":7
+            """;
+        using var document = Materialize(
+            operation,
+            $$$"""{"item":{{{{properties}}},"padding":"keeps the values away from the end"}}""");
+        var child = document.Data.GetProperty("item").GetProperty("child").AssertSelection();
+        var previousElements = operation.ElementsById;
+        var buffer = new GuardedBufferWriter();
+        var writer = new JsonWriter(
+            buffer,
+            new JsonWriterOptions { Indented = false, SkipValidation = true });
+        var formatter = new CompositeResultDocument.MinimizedRawJsonFormatter(
+            document,
+            useNameTables: true);
+        int[] expectedPositions = [0, 0, 1985];
+
+        // act
+        operation.GetSelectionSet(child);
+        formatter.Write(writer);
+
+        // assert
+        Assert.NotSame(previousElements, operation.ElementsById);
+        Assert.Equal(
+            $$$"""{"item":{{{{properties}}},"child":null}}""",
+            Encoding.UTF8.GetString(buffer.ToArray()));
+        Assert.Equal(expectedPositions, buffer.RequestPositions);
+    }
+
     private static Operation Compile(string operationText)
     {
         var document = Utf8GraphQLParser.Parse(operationText);
@@ -741,12 +1489,18 @@ public sealed class MinimizedRawJsonFormatterTests : FusionTestBase
 
             case JsonValueKind.Array:
                 target.SetArrayValue(values[0].GetArrayLength());
-                var index = 0;
+                var enumerators = Array.ConvertAll(values, value => value.EnumerateArray());
 
                 foreach (var element in target.EnumerateArray())
                 {
-                    var elementIndex = index++;
-                    var elementValues = Array.ConvertAll(values, value => value[elementIndex]);
+                    var elementValues = new SourceResultElement[enumerators.Length];
+
+                    for (var i = 0; i < enumerators.Length; i++)
+                    {
+                        enumerators[i].MoveNext();
+                        elementValues[i] = enumerators[i].Current;
+                    }
+
                     FillValue(operation, element, selection, elementValues, ref leafCount);
                 }
 
@@ -795,11 +1549,114 @@ public sealed class MinimizedRawJsonFormatterTests : FusionTestBase
         return buffer.WrittenSpan.ToArray();
     }
 
+    private static void Write(CompositeResultDocument document, IBufferWriter<byte> buffer)
+    {
+        var writer = new JsonWriter(
+            buffer,
+            new JsonWriterOptions { Indented = false, SkipValidation = true });
+        new CompositeResultDocument.MinimizedRawJsonFormatter(document, useNameTables: true)
+            .Write(writer);
+    }
+
+    /// <summary>
+    /// Writes a document whose result is smaller than 128 KB with name tables into one output
+    /// span that has room for the whole result.
+    /// </summary>
+    private static byte[] WriteIntoSingleSpan(CompositeResultDocument document)
+    {
+        using var buffer = new ChunkedArrayWriter();
+        Write(document, buffer);
+        return buffer.GetSequence(0, buffer.Length).ToArray();
+    }
+
+    /// <summary>
+    /// Creates the JSON data of an item with <paramref name="count"/> children whose names have
+    /// different lengths.
+    /// </summary>
+    private static string CreateChildren(int count)
+    {
+        var data = new StringBuilder("""{"item":{"children":[""");
+
+        for (var i = 0; i < count; i++)
+        {
+            if (i > 0)
+            {
+                data.Append(',');
+            }
+
+            var name = new string('n', i % 70);
+            var active = i % 2 == 0 ? "true" : "false";
+            data.Append(
+                $$"""{"id":"a{{i}}","name":"b{{name}}","count":1{{i}},"active":{{active}}}""");
+        }
+
+        return data.Append("]}}").ToString();
+    }
+
     public enum WriteMode
     {
         NameTables,
         PropertyRows,
         Reference
+    }
+
+    /// <summary>
+    /// A buffer writer whose spans are exactly as long as the size hint or
+    /// <see cref="MinimumLength"/>, whichever is greater. It fails when a byte behind the current
+    /// span was written.
+    /// </summary>
+    private sealed class GuardedBufferWriter : IBufferWriter<byte>
+    {
+        private const int GuardLength = 64;
+        private const byte GuardValue = 0xFF;
+
+        private readonly List<byte> _written = [];
+        private byte[] _buffer = [];
+        private int _length;
+        private int _committed;
+
+        /// <summary>
+        /// Gets the length of the shortest span.
+        /// </summary>
+        public int MinimumLength { get; init; } = 1;
+
+        /// <summary>
+        /// Gets the size hint of every requested span.
+        /// </summary>
+        public List<int> SizeHints { get; } = [];
+
+        /// <summary>
+        /// Gets the number of bytes that were committed before each requested span.
+        /// </summary>
+        public List<int> RequestPositions { get; } = [];
+
+        /// <summary>
+        /// Gets the bytes of the current span that were not committed.
+        /// </summary>
+        public ReadOnlySpan<byte> UncommittedBytes => _buffer.AsSpan(_committed.._length);
+
+        public void Advance(int count)
+        {
+            Assert.InRange(count, 0, _length);
+            Assert.Equal(-1, _buffer.AsSpan(_length).IndexOfAnyExcept(GuardValue));
+            _written.AddRange(_buffer.AsSpan(0, count));
+            _committed = count;
+        }
+
+        public Memory<byte> GetMemory(int sizeHint = 0)
+        {
+            SizeHints.Add(sizeHint);
+            RequestPositions.Add(_written.Count);
+            _committed = 0;
+            _length = Math.Max(sizeHint, MinimumLength);
+            _buffer = new byte[_length + GuardLength];
+            _buffer.AsSpan(_length).Fill(GuardValue);
+            return _buffer.AsMemory(0, _length);
+        }
+
+        public Span<byte> GetSpan(int sizeHint = 0) => GetMemory(sizeHint).Span;
+
+        public byte[] ToArray() => [.. _written];
     }
 
     private sealed class Segment : ReadOnlySequenceSegment<byte>
