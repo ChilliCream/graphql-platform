@@ -122,6 +122,21 @@ public sealed class NoUnusedVariablesRuleTests
     }
 
     [Fact]
+    public void VariableUsedByIncludeDirectiveInFragment()
+    {
+        ExpectValid(
+            """
+            query Q($v: Boolean!) {
+              ...F
+            }
+            fragment F on Query {
+              field @include(if: $v)
+            }
+            """
+        );
+    }
+
+    [Fact]
     public void MultipleVariablesNotUsed()
     {
         ExpectErrors(
