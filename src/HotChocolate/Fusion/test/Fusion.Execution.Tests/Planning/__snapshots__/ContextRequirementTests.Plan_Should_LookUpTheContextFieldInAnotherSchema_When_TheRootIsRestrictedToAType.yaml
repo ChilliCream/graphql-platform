@@ -1,4 +1,4 @@
-id: 65b5e2a05c559173ac419b3011a46ac9d068ecd5fa272f7e6d391a0f932c1fd3
+id: e4e5e8b61e2cf63edbd6ef1a8189f3686af8dc2c84c89732a4810c107bd5bd28
 operation:
   - document: |
       {
@@ -39,18 +39,15 @@ nodes:
                 id
               }
               ... on User {
-                __typename
-              }
-              ... on User {
                 id
               }
             }
             currency
           }
         }
-      hash: 1575186d15f674528524a7aba42ea616b229a424921b26aa7bddf42da974d520
-      shortHash: 1575186d
-      xxHash: 6886626349871248169
+      hash: fddf035ce8c5fac2ee90896ee1b754e4aae839025a22c4c8848aa8dd57848f39
+      shortHash: fddf035c
+      xxHash: 2357477190750595986
     resultSelectionSet: >-
       { org }
   - id: 2
