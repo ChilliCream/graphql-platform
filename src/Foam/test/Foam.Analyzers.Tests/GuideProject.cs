@@ -48,8 +48,19 @@ internal sealed partial class GuideProject
 
     private readonly Dictionary<string, string> _files = new() { ["Usings.cs"] = GuideModel.Usings };
 
-    public GuideProject(params string[] models)
+    private readonly bool _withAspNetCore;
+
+    public GuideProject(bool withAspNetCore = false, params string[] models)
     {
+        _withAspNetCore = withAspNetCore;
+        if (withAspNetCore)
+        {
+            _files["WebUsings.cs"] = """
+                global using Microsoft.AspNetCore.Builder;
+                global using Microsoft.AspNetCore.Http;
+                """;
+        }
+
         foreach (var model in models)
         {
             AddTypes(model);
@@ -155,7 +166,8 @@ internal sealed partial class GuideProject
                 : OutputKind.DynamicallyLinkedLibrary,
             withResilience: true,
             withMocha: true,
-            withImplementationOutput: withImplementationOutput);
+            withImplementationOutput: withImplementationOutput,
+            withAspNetCore: _withAspNetCore);
         AddReferences(test);
         foreach (var (path, source) in _files)
         {

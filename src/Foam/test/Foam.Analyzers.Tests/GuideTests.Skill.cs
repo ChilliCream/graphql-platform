@@ -18,6 +18,7 @@ public partial class GuideTests
         "composition",
         "conditions",
         "diagnostics",
+        "endpoints",
         "hotchocolate",
         "mocha",
         "observing",
@@ -215,7 +216,8 @@ public partial class GuideTests
             withResilience: true,
             withMocha: true,
             withHotChocolate: withHotChocolate,
-            withImplementationOutput: withHotChocolate);
+            withImplementationOutput: withHotChocolate,
+            withAspNetCore: page == "endpoints");
         if (withHotChocolate)
         {
             var folder = Path.Combine(FindFoamRoot(), "examples", "HotChocolate");

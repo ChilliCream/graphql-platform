@@ -41,6 +41,13 @@ internal static class GuideModel
 
             public Project? Find(int id) => _projects.GetValueOrDefault(id);
 
+            public Project Create(string name)
+            {
+                var project = new Project(_projects.Keys.DefaultIfEmpty().Max() + 1, name, true);
+                Save(project);
+                return project;
+            }
+
             public void Save(Project project) => _projects[project.Id] = project;
 
             public bool Remove(int id) => _projects.Remove(id);
@@ -384,27 +391,15 @@ internal static class GuideModel
         }
         """;
 
-    // The few members of ASP.NET Core, Entity Framework Core and OpenTelemetry that the guides call. The guides are
-    // checked for how they use Foam, so the test project does not reference these packages.
+    public const string Hosting = """
+        [Step] public readonly partial record struct CreateProject(string Name)
+        {
+            private Project Execute(ProjectStore store) => store.Create(Name);
+        }
+        """;
+
+    // Stand-ins for the Entity Framework Core and OpenTelemetry calls in the guides.
     public const string OtherLibraries = """
-        public sealed class WebApplication
-        {
-            public void MapGet(string pattern, Delegate handler) { }
-
-            public void MapPut(string pattern, Delegate handler) { }
-        }
-
-        public interface IResult;
-
-        public static class Results
-        {
-            public static IResult Ok(object? value) => throw new NotSupportedException();
-
-            public static IResult NotFound() => throw new NotSupportedException();
-
-            public static IResult StatusCode(int code) => throw new NotSupportedException();
-        }
-
         public static class OtherLibraryExtensions
         {
             public static void AddHttpClient<T>(this IServiceCollection services, Action<HttpClient> configure) { }

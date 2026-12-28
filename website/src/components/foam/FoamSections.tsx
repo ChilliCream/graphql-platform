@@ -255,7 +255,7 @@ export function HostingSection() {
       </ul>
       <div className="border-cc-card-border border-t pt-10">
         <h3 className="font-heading text-cc-heading text-h5 mb-6 flex items-center gap-3">
-          Return a step from a Minimal API endpoint <SoonTag />
+          Return a step from a Minimal API endpoint
         </h3>
         <CSharpSnippet code={MINIMAL_API_HOST} fit />
       </div>

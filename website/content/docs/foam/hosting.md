@@ -7,26 +7,97 @@ You can call a Foam operation from an HTTP endpoint, send it as a message throug
 
 # HTTP endpoints
 
-Inject `IStepExecutor` into the endpoint, run the operation and map each outcome to an HTTP response. For ASP.NET Core to provide the executor, register Foam once with `services.AddFoam()`.
+An ASP.NET Core Minimal API handler can return a step. The `Foam.AspNetCore` package runs it and writes the HTTP response.
 
-In the following example, `RenameProject` loads a project, checks that it may be edited and saves its new name.
+Add the package to your web project. This endpoint looks up a project by ID and returns 404 if the project is missing:
 
 ```csharp
-app.MapPut("/projects/{id:int}", async (
-    int id, string name, IStepExecutor executor, CancellationToken ct)
-    => await executor.ExecuteAsync(RenameProject(id, name), ct) switch
-    {
-        Project project => Results.Ok(project),
-        AccessDenied => Results.StatusCode(403),
-        ProjectNotFound => Results.NotFound()
-    });
+app.MapGet("/projects/{id:int}", (int id) => GetProjectById(id))
+    .MapError((ProjectNotFound error) => TypedResults.NotFound(error));
 ```
 
-The call to `RenameProject(id, name)` only creates the step, while `ExecuteAsync` runs it.
+ASP.NET Core binds the handler parameters as usual. Here it takes `id` from the route. If the lookup succeeds, the caller gets 200 and the project as JSON. A step that returns `Unit` gives 204 with no body. A string is sent as text, and an `IResult` writes its own response.
 
-If you later add another expected error to the operation, the compiler warns you that the `switch` does not handle it.
+You don't need `AddFoam()` for a step endpoint. Register the services your steps use, such as `ProjectStore`. Foam takes them from the request scope and passes the request's cancellation token to the step.
 
-Exceptions are not cases in the `switch`. They go to your application's usual [exception handling](./running-steps.md#unexpected-exceptions).
+## Map expected errors
+
+Use `MapError` on the app to share a response across endpoints. A route group can set its own response, and a single route can override it. The nearest mapping wins.
+
+Here a missing project gives 404 across the app. In the projects group, `AccessDenied` gives 403. The rename route overrides that response with 404 to hide the existence of a read-only project:
+
+```csharp
+app.MapError((ProjectNotFound error) => TypedResults.NotFound());
+
+var projects = app.MapGroup("/projects");
+projects.MapError((AccessDenied error) => TypedResults.StatusCode(403));
+projects.MapGet("/{id:int}", (int id) => GetProjectById(id));
+projects.MapPut("/{id:int}", (int id, string name) => RenameProject(id, name))
+    .MapError((AccessDenied error) => TypedResults.NotFound());
+```
+
+A mapping for a base type covers derived errors too. Foam looks at the actual error type first, so a route can give a derived error its own response. Exceptions still go to your application's [exception handler](./running-steps.md#unexpected-exceptions).
+
+## Check the mappings at startup
+
+Foam checks that every expected error has a response before the server starts listening. Remove `MapError` from the first example and [FOAM931](./diagnostics/foam931.md) names the route and the missing mapping:
+
+```text wrap
+[FOAM931] An endpoint has no response for an error of its step. 'GET /projects/{id:int}' has no MapError for 'Projects.ProjectNotFound'. Call 'MapError((ProjectNotFound error) => ...)' on the app, the route group or the route. See https://chillicream.com/docs/foam/diagnostics/foam931 or docs/diagnostics/foam931.md in the Foam package.
+```
+
+If all your step endpoints are in route groups and the app itself has no `MapError`, the check runs just after the server starts. A missing mapping then stops the app with exit code 1.
+
+## Describe responses in OpenAPI
+
+OpenAPI shows the step's value, not the step record. Write the error type on the lambda parameter as in the first example. That lets Foam get the 404 status and response type from `TypedResults.NotFound(error)`.
+
+For `TypedResults.Json` and `TypedResults.Problem`, the status is a value you choose at run time. Describe it on the route. This version of the rename endpoint returns the error as JSON for 403 and problem details for 404:
+
+```csharp
+app.MapPut("/projects/{id:int}", (int id, string name) => RenameProject(id, name))
+    .MapError((AccessDenied error) => TypedResults.Json(error, statusCode: 403))
+    .MapError((ProjectNotFound error) => TypedResults.Problem(statusCode: 404))
+    .Produces<AccessDenied>(403)
+    .ProducesProblem(404);
+```
+
+## Choose a different success response
+
+Keep an ordinary handler with `IStepExecutor` when you need to set the success status or headers yourself. Register the executor with `builder.Services.AddFoam()` before building the app. Here `CreateProject` takes a name and returns the saved project with its new ID. The handler returns 201 with the project's URL in the `Location` header:
+
+```csharp
+app.MapPost("/projects", async (
+    string name, IStepExecutor executor, CancellationToken ct) =>
+{
+    var result = await executor.ExecuteAsync(CreateProject(name), ct);
+    return TypedResults.Created($"/projects/{result.Value.Id}", result.Value);
+});
+```
+
+If the step can fail, [switch on its result](./running-steps.md) to choose the response for each error. `MapError` applies only to handlers that return a step.
+
+## Limits of step handlers
+
+Foam reports these handlers as build errors.
+
+| What doesn't work                                  | What to write instead                                                                         | Diagnostic                          |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------- |
+| A method group                                     | Pass a lambda. Repeat attributes such as `[Authorize]` and any default values on the lambda.  | [FOAM605](./diagnostics/foam605.md) |
+| An `async` handler or a `Task` that returns a step | Return the step directly. Put asynchronous work in a leaf.                                    | [FOAM605](./diagnostics/foam605.md) |
+| A chain or wrapper                                 | Put the expression in a named `[Step]` and return that step.                                  | [FOAM605](./diagnostics/foam605.md) |
+| More than eight parameters                         | Group related inputs in one parameter marked `[AsParameters]`.                                | [FOAM605](./diagnostics/foam605.md) |
+| `Map`, `MapMethods` or `MapFallback`               | Use `MapGet`, `MapPost`, `MapPut`, `MapPatch` or `MapDelete`.                                 | [FOAM605](./diagnostics/foam605.md) |
+| A step with `Requires`                             | Return the operation that runs the check first, such as `RenameProject` rather than `Rename`. | [FOAM410](./diagnostics/foam410.md) |
+
+## Publish with Native AOT
+
+Step endpoints work with Native AOT.
+
+- Register a `JsonSerializerContext` for request bodies, success values and errors.
+- Call `GetProjectById(id)` instead of `new GetProjectById(id)` to avoid CS9144 when the step is in the same project.
+- Use a class instead of a struct for `BindAsync` or `IEndpointParameterMetadataProvider` ([FOAM609](./diagnostics/foam609.md)).
+- Bind individual form values instead of a whole form class ([FOAM609](./diagnostics/foam609.md)).
 
 # Mocha
 
@@ -153,15 +224,3 @@ A leaf can also send a message itself. Take `ISender` as a parameter of `Execute
 # Hot Chocolate
 
 A Hot Chocolate resolver can return the step itself. Hot Chocolate runs it and gives the field the type of the step's value. See [Hot Chocolate](./hot-chocolate.md) for a query and a mutation that use the same lookup and report a missing project in different ways.
-
-# Planned: return a step from an endpoint
-
-<FeatureStatus status="planned" />
-
-The plan is to let a Minimal API endpoint return a step directly and have the framework run it. This does not work yet. For now, inject the executor and call it yourself.
-
-This endpoint would create and return the step for looking up a project by its ID, leaving ASP.NET Core to run it:
-
-```csharp
-app.MapGet("/projects/{id}", (int id) => GetProjectById(id));
-```

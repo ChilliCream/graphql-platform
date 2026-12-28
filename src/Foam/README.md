@@ -55,6 +55,7 @@ The example uses an in-memory store. The final title lookup prints `Launch` beca
 ## Optional integrations and tools
 
 - [Retry](https://chillicream.com/docs/foam/errors/retry) when storage can be busy, and [manage resources](https://chillicream.com/docs/foam/resources) when work needs cleanup. The [Transactions example](examples/Transactions) does both. [Write a wrapper](https://chillicream.com/docs/foam/wrapping-steps) to share a resource boundary or count calls.
+- [Return a step from a Minimal API handler](https://chillicream.com/docs/foam/hosting#http-endpoints) with `Foam.AspNetCore`. Use `MapError` to choose the HTTP response for each expected error.
 - [Dispatch a step through Mocha](https://chillicream.com/docs/foam/hosting#mocha) if your app already uses its mediator.
 - [Return a step from a Hot Chocolate resolver](https://chillicream.com/docs/foam/hot-chocolate). The [GraphQL example](examples/HotChocolate) shows queries, mutations, object fields and a node resolver.
 - [Observe steps](https://chillicream.com/docs/foam/observing-steps) with OpenTelemetry traces and metrics, or write a listener to log selected calls.

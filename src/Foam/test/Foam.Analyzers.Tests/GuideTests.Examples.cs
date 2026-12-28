@@ -78,6 +78,7 @@ public partial class GuideTests
 
     private static GuideProject CreateGuideProject(string page)
         => new(
+            page == "hosting",
             GuideModel.Projects,
             GuideModel.Errors,
             GuideModel.Resources,
@@ -86,6 +87,7 @@ public partial class GuideTests
             {
                 "best-practices" => GuideModel.BestPractices,
                 "diagnostics/foam401" => GuideModel.OptionalInput,
+                "hosting" => GuideModel.Hosting,
                 _ => ""
             });
 

@@ -139,7 +139,7 @@ Use a query when later steps need earlier values, and methods when one value flo
 
 ## Run a step
 
-Register Foam once with `services.AddFoam()`. The call returns the Foam builder, not the service collection, so put it last in a registration chain. Inject `IStepExecutor` where work starts, such as an endpoint or a message handler, and await `ExecuteAsync`, which is the one way to run a step. Inside a composition, call the factory and let the plan run the step.
+To inject `IStepExecutor`, register it once with `services.AddFoam()`. Put that call last in a registration chain because it returns the Foam builder. Await `ExecuteAsync` to run a step yourself. A [Minimal API handler](endpoints.md) can return the step instead. Inside a composition, call the factory and let the plan run the step.
 
 ```csharp
 // Program.cs
@@ -196,5 +196,5 @@ Failed: ProjectNotFound { Id = 3 }
 - [Testing](testing.md): a test of a leaf or a use case, or replacing a step in a test.
 - [Observing](observing.md): timing, logging or tracing steps.
 - [Diagnostics](diagnostics.md): a FOAM id, or a build error in a step that you do not understand.
-- [Hot Chocolate](hotchocolate.md): return a step from a GraphQL resolver.
+- Return a step from a [Minimal API endpoint](endpoints.md) or a [Hot Chocolate resolver](hotchocolate.md).
 - [Mocha](mocha.md): send a step as a message. The [docs index](../llms.txt) lists the guides for people.

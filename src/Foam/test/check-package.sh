@@ -8,6 +8,7 @@ trap 'rm -rf -- "$work"' EXIT
 
 cd "$root"
 dotnet pack src/Foam -c Release --no-restore -o "$work/feed" -m:1
+dotnet pack src/Foam.AspNetCore -c Release --no-restore -o "$work/feed" -m:1
 dotnet pack src/Foam.Resilience -c Release --no-restore -o "$work/feed" -m:1
 dotnet pack src/Foam.Testing/Foam.Testing.csproj -c Release --no-restore -o "$work/feed" -m:1
 dotnet pack src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj -c Release --no-restore -o "$work/feed" -m:1
@@ -25,7 +26,7 @@ if [[ "$features" == *runtime-async* ]]; then
     echo 'Expected the Foam package consumer to build without runtime async.'
     exit 1
 fi
-if grep -Eqi 'Foam[.]Resilience|Foam[.]Testing|Mocha[.]Mediator' obj/project.assets.json; then
+if grep -Eqi 'Foam[.]AspNetCore|Foam[.]Resilience|Foam[.]Testing|Mocha[.]Mediator' obj/project.assets.json; then
     echo 'Core pulled in an optional package.'
     exit 1
 fi
@@ -34,7 +35,7 @@ fi
 package="$NUGET_PACKAGES/foam/0.1.0"
 docs="$package/docs"
 for entry in index.md diagnostics/foam401.md \
-    agents/{SKILL,composition,conditions,diagnostics,hotchocolate,mocha,observing}.md \
+    agents/{SKILL,composition,conditions,diagnostics,endpoints,hotchocolate,mocha,observing}.md \
     agents/{recovery,resources,running,testing,wrappers}.md \
     composition/when-all.md observing-steps.md testing.md architecture.md llms.txt; do
     if [[ ! -f "$docs/$entry" ]]; then
@@ -229,6 +230,37 @@ if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error FOAM205' 
     cat build.log
     exit 1
 fi
+
+# Run the installed endpoint example with only Foam.AspNetCore as a direct dependency.
+(
+    cd "$work"
+    dotnet new web --no-restore --framework net11.0 -o Web
+    cd Web
+    dotnet add package Foam.AspNetCore --version 0.1.0 --source "$work/feed"
+    guide="$NUGET_PACKAGES/foam.aspnetcore/0.1.0/README.md"
+    awk '/^```csharp$/ { code = 1; next } /^```$/ { code = 0 } code' "$guide" > Program.cs
+    dotnet build --no-restore -m:2
+    dotnet bin/Debug/net11.0/Web.dll --urls http://127.0.0.1:0 > server.log 2>&1 &
+    server=$!
+    trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true' EXIT
+    for ((attempt = 0; ; attempt++)); do
+        base=$(sed -nE 's/.*Now listening on: (http:\/\/127\.0\.0\.1:[0-9]+).*/\1/p' server.log)
+        if [[ -n "$base" ]]; then
+            break
+        fi
+        if ! kill -0 "$server" 2>/dev/null || ((attempt >= 200)); then
+            cat server.log >&2
+            exit 1
+        fi
+        sleep 0.1
+    done
+    for id in 1 2; do
+        curl -sS --max-time 5 -w ' %{http_code}\n' "$base/products/$id" >> actual.txt
+    done
+    printf '%s\n' '{"id":1,"name":"Desk"} 200' '{"id":2} 404' > expected.txt
+    diff -u expected.txt actual.txt
+)
+
 # Install only the optional package. Its transitive Foam dependency must
 # provide both the runtime and the compiler to a clean consumer.
 cd "$work"
@@ -724,4 +756,4 @@ check_analyzers Library '' -p:RunAnalyzers=false -p:TreatWarningsAsErrors=true -
 check_analyzers Library '' -p:RunAnalyzers=false -p:DesignTimeBuild=true
 check_analyzers Host 'Host: warning FOAM701,Library: warning FOAM701' -p:RunAnalyzers=false
 
-echo 'Verified Foam, Foam.Resilience, Foam.Testing and Foam.Testing.Compilation packages, Mocha dispatch, the startup check across references, global usings next to Hot Chocolate, the warning for skipped analyzers, examples and compiler diagnostics.'
+echo 'Verified Foam, Foam.AspNetCore, Foam.Resilience, Foam.Testing and Foam.Testing.Compilation packages, Mocha dispatch, the startup check across references, global usings next to Hot Chocolate, the warning for skipped analyzers, examples and compiler diagnostics.'

@@ -16,6 +16,7 @@ To run one step per item, use `ForEach` for items that need an order or do not w
 - [Agent skill: testing](agents/testing.md): Test a leaf or a use case, and replace a step in a test.
 - [Agent skill: observing](agents/observing.md): Collect OpenTelemetry traces and metrics or log steps with a listener.
 - [Agent skill: diagnostics](agents/diagnostics.md): Find the page of a FOAM id, and fix the frequent ones.
+- [Agent skill: HTTP endpoints](agents/endpoints.md): Return a step from a Minimal API handler and map errors to responses.
 - [Agent skill: Hot Chocolate](agents/hotchocolate.md): Return a step from a GraphQL resolver.
 - [Agent skill: Mocha](agents/mocha.md): Send a step as a Mocha message.
 

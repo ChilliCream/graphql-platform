@@ -2,7 +2,7 @@
 
 Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. For depth, see the guide on [running work](../running-steps.md).
 
-There is one way to run a step: `await executor.ExecuteAsync(step, cancellationToken)`. It returns a `ValueTask`, also for a step in which nothing waits. A step has no method that you call yourself.
+To run a step yourself, use `await executor.ExecuteAsync(step, cancellationToken)`. It returns a `ValueTask`, also for a step in which nothing waits. A step has no method that you call yourself.
 
 ## Get an executor
 
@@ -191,5 +191,6 @@ Invalid: FOAM922, [FOAM922] Cannot verify the plan's service registrations. No s
 
 - **Several kinds of success.** When a caller must tell two successful outcomes apart, such as `Assigned` and `AlreadyAssigned`, the leaf declares a union of them as its value. See [Keep multiple successful outcomes together](../writing-steps.md#return-several-kinds-of-success).
 - **Runtime async.** Foam works with the default compiler settings. The guide on [running steps](../running-steps.md#runtime-async) names the project property that makes generated code faster.
+- **[Minimal API endpoints](endpoints.md).** Return a step from a handler with `Foam.AspNetCore`. Use `MapError` to choose the HTTP response for each expected error.
 - **[Hot Chocolate](hotchocolate.md).** Return a step from a GraphQL resolver instead of injecting `IStepExecutor`.
 - **Mocha.** If the application sends messages through Mocha's `ISender`, a step can be the message, see [Mocha](mocha.md).
