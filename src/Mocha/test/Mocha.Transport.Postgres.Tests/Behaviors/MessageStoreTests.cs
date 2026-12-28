@@ -440,6 +440,73 @@ public sealed class MessageStoreTests
         await connectionManager.DisposeAsync();
     }
 
+    [Fact]
+    public async Task GetNextScheduledTimeAsync_Should_ReturnElapsedTime_When_ReleasedMessageBackoffElapsed()
+    {
+        // arrange
+        await using var db = await _fixture.CreateDatabaseAsync();
+        var (connectionManager, messageStore) = await CreateStoreAsync(db);
+        await CreateQueueAsync(db, "elapsed-queue");
+        var consumerId = Guid.NewGuid();
+        await RegisterConsumerAsync(db, consumerId);
+
+        await messageStore.SendAsync("{}"u8.ToArray(), null, "elapsed-queue", null, CancellationToken.None);
+
+        using var batch = await messageStore.ReadMessagesAsync(
+            10,
+            "elapsed-queue",
+            consumerId,
+            CancellationToken.None);
+        await messageStore.ReleaseMessageAsync(batch.Messages[0].TransportMessageId, CancellationToken.None);
+        await ShiftLastDeliveredAsync(db, TimeSpan.FromHours(-1));
+
+        // act
+        var result = await messageStore.GetNextScheduledTimeAsync("elapsed-queue", CancellationToken.None);
+
+        // assert
+        Assert.NotNull(result);
+        Assert.True(result.Value <= DateTimeOffset.UtcNow, "Elapsed backoff should be reported as already due");
+
+        await connectionManager.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task GetNextScheduledTimeAsync_Should_ReturnBackoffTime_When_ScheduledMessageIsReleased()
+    {
+        // arrange
+        await using var db = await _fixture.CreateDatabaseAsync();
+        var (connectionManager, messageStore) = await CreateStoreAsync(db);
+        await CreateQueueAsync(db, "backoff-queue");
+        var consumerId = Guid.NewGuid();
+        await RegisterConsumerAsync(db, consumerId);
+
+        await messageStore.SendAsync(
+            "{}"u8.ToArray(),
+            null,
+            "backoff-queue",
+            DateTimeOffset.UtcNow.AddMinutes(-5),
+            CancellationToken.None);
+
+        using var batch = await messageStore.ReadMessagesAsync(
+            10,
+            "backoff-queue",
+            consumerId,
+            CancellationToken.None);
+        await messageStore.ReleaseMessageAsync(batch.Messages[0].TransportMessageId, CancellationToken.None);
+        await ShiftLastDeliveredAsync(db, TimeSpan.FromHours(1));
+
+        // act
+        var result = await messageStore.GetNextScheduledTimeAsync("backoff-queue", CancellationToken.None);
+
+        // assert
+        Assert.NotNull(result);
+        Assert.True(
+            result.Value > DateTimeOffset.UtcNow.AddMinutes(30),
+            "Pending backoff should be reported instead of the elapsed scheduled time");
+
+        await connectionManager.DisposeAsync();
+    }
+
     private async Task<(PostgresConnectionManager, PostgresMessageStore)> CreateStoreAsync(DatabaseContext db)
     {
         var logger = NullLogger<PostgresConnectionManager>.Instance;
@@ -484,6 +551,16 @@ public sealed class MessageStoreTests
             """;
         cmd.Parameters.AddWithValue("topicName", topicName);
         cmd.Parameters.AddWithValue("queueName", queueName);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static async Task ShiftLastDeliveredAsync(DatabaseContext db, TimeSpan offset)
+    {
+        await using var conn = new NpgsqlConnection(db.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE mocha_message SET last_delivered = last_delivered + @offset";
+        cmd.Parameters.AddWithValue("offset", offset);
         await cmd.ExecuteNonQueryAsync();
     }
 
