@@ -1651,6 +1651,71 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
     }
 
     [Theory]
+    [InlineData("Foo", true, "")]
+    [InlineData("Foo", false, """{"representations":[{"__typename":"Foo","id":"1","weight":null}]}""")]
+    [InlineData("Qux", true, """{"representations":[{"__typename":"Foo","id":"1"}]}""")]
+    public void CreateRepresentationVariableValue_Should_HandleNullValue_When_EntityConditionHasPathType(
+        string pathType,
+        bool nonNullWeight,
+        string expected)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              foos: [Foo]
+              qux: Qux
+            }
+
+            type Foo {
+              id: ID!
+              weight: Int
+            }
+
+            type Qux {
+              id: ID!
+              weight: Int
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ foos { id weight } }",
+            """{"data":{"foos":[{"id":"1","weight":null}]}}""",
+            resultArena,
+            sourceArena);
+
+        ITypeNode weightType = nonNullWeight
+            ? new NonNullTypeNode(new NamedTypeNode("Int"))
+            : new NamedTypeNode("Int");
+        var requirements = new[]
+        {
+            Requirement("__fusion_1_id", "id"),
+            Requirement("__fusion_2_weight", "weight", weightType)
+        };
+        ImmutableArray<RepresentationBinding> bindings =
+        [
+            new("__fusion_1_id", [], TypeCondition: null),
+            new("__fusion_2_weight", [], TypeCondition: pathType)
+        ];
+
+        // act
+        var value = store.CreateRepresentationVariableValue(
+            SelectionPath.Root.AppendField("foos"),
+            [],
+            requirements,
+            RepresentationShapeBuilder.Build(bindings, requirements, schema, "Foo"),
+            "Foo",
+            "representations");
+
+        // assert
+        Assert.Equal(expected, value.IsEmpty ? "" : Normalize(value.Value));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void CreateRepresentationVariableValue_Should_WriteValue_When_OneApplyingEntityConditionMatches(
