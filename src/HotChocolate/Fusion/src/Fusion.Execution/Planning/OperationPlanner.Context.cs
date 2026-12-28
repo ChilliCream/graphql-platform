@@ -267,10 +267,14 @@ public sealed partial class OperationPlanner
                 continue;
             }
 
-            var (selectionSet, type) = segment switch
+            var (selectionSetId, type) = segment switch
             {
-                FieldSelectionSegment f => (f.Node.SelectionSet!, f.Field.Type.NamedType<IOutputTypeDefinition>()),
-                InlineFragmentSegment f => (f.Node.SelectionSet, f.TypeCondition!),
+                FieldSelectionSegment f => (
+                    index.GetId(f.Node.SelectionSet!),
+                    f.Field.Type.NamedType<IOutputTypeDefinition>()),
+                InlineFragmentSegment f => (
+                    f.SelectionSetId ?? index.GetId(f.Node.SelectionSet),
+                    f.TypeCondition!),
                 _ => throw new InvalidOperationException(
                     "Expected the path segment to either be a field or an inline fragment.")
             };
@@ -290,7 +294,7 @@ public sealed partial class OperationPlanner
             {
                 var isComplete = settingTypes.Count == possibleTypes.Length;
                 var target = new RequirementTarget(
-                    index.GetId(selectionSet),
+                    selectionSetId,
                     type,
                     selection.Path.Slice(segmentLength));
 
