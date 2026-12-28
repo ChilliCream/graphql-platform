@@ -511,6 +511,7 @@ internal sealed partial class EntityReuseCandidateMap
                 || !node.LhsPath.IsEmpty
                 || node.ParentTypeCondition is not null
                 || node.TypeCondition is not null
+                || !node.EntityConditions.IsDefault
                 || (uint)node.RequirementIndex >= (uint)requirementFields.Length
                 || !node.ResponseName.Equals(requirementFields[node.RequirementIndex], StringComparison.Ordinal))
             {

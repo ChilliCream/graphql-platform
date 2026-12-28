@@ -10,9 +10,14 @@ namespace HotChocolate.Fusion.Execution.ApolloFederation;
 /// The structural fields from the entity root down to the selection set that binds the
 /// requirement. Empty when the requirement binds at the entity root.
 /// </param>
+/// <param name="TypeCondition">
+/// The type that the requirement path selects on the entity, or <c>null</c> when the
+/// requirement applies to every entity.
+/// </param>
 internal readonly record struct RepresentationBinding(
     string RequirementKey,
-    ImmutableArray<RepresentationPathSegment> Path);
+    ImmutableArray<RepresentationPathSegment> Path,
+    string? TypeCondition);
 
 /// <summary>
 /// Describes one structural field on the representation path of an operation requirement.
