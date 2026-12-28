@@ -1390,7 +1390,9 @@ internal sealed partial class FetchResultStore
             {
                 writer.WriteNullValue();
             }
-            else if (!TryWriteNullLeafStructure(node.Nodes, active, writer))
+            else if (!(node.RequiresTypeName && !node.Reads.IsEmpty
+                ? TryWriteTypedNullLeafStructure(node, active, writer)
+                : TryWriteNullLeafStructure(node.Nodes, active, writer)))
             {
                 return false;
             }
@@ -1398,6 +1400,23 @@ internal sealed partial class FetchResultStore
 
         writer.WriteEndObject();
         return true;
+    }
+
+    private static bool TryWriteTypedNullLeafStructure(
+        RepresentationShapeNode node, ReadOnlySpan<int> active, JsonWriter writer)
+    {
+        var length = node.Reads.Length;
+        Span<int> selected = length <= 128 ? stackalloc int[length] : new int[length];
+        var count = 0;
+        foreach (var read in node.Reads)
+        {
+            if (read.ValueType is null && (active.IsEmpty || active.Contains(read.PathId)))
+            {
+                selected[count++] = read.PathId;
+            }
+        }
+
+        return TryWriteNullLeafStructure(count == 0 ? [] : node.Nodes, selected[..count], writer);
     }
 
     private static bool TryWriteLeafArray(

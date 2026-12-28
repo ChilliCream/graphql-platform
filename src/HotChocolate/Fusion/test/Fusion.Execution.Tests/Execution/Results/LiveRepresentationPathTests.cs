@@ -18,7 +18,8 @@ public sealed class LiveRepresentationPathTests : FusionTestBase
         """
         # name: orders
         type Query { boxes: [Box!]! }
-        type Box { sku: ID!, data: Foo, parts: [Dims] }
+        type Box { sku: ID!, data: Foo, parts: [Dims], wrapper: Wrapper }
+        type Wrapper { data: Foo }
         interface Foo { common: Int }
         type Baz implements Foo { common: Int, dims: Dims }
         type Qux implements Foo { common: Int, qux: Int, dims: Dims }
@@ -92,6 +93,28 @@ public sealed class LiveRepresentationPathTests : FusionTestBase
 
         // assert
         actual.MatchInlineSnapshot($$"""{"representations":[{"__typename":"Box","sku":"nil","data":{{expected}}}]}""");
+    }
+
+    [Theory]
+    [InlineData("{ common: wrapper.data.common }", "{\"common\":null}")]
+    [InlineData("{ qux: wrapper.data<Qux>.qux }", "{}")]
+    [InlineData("{ common: wrapper.data.common qux: wrapper.data<Qux>.qux }", "{\"common\":null}")]
+    [InlineData("{ qux: wrapper.data<Qux>.qux common: wrapper.data.common }", "{\"common\":null}")]
+    public void CreateRepresentationVariableValue_Should_OmitTypeConditionedDescendants_When_AncestorIsNull(
+        string map,
+        string expected)
+    {
+        // arrange
+        const string query = "{ boxes { sku wrapper { data { __typename common ... on Qux { qux } } } } }";
+        const string box = """{"sku":"nil","wrapper":null}""";
+
+        // act
+        var actual = Project(query, [box], [("input", new NamedTypeNode("String"), map)]);
+
+        // assert
+        actual.MatchInlineSnapshot($$$"""
+            {"representations":[{"__typename":"Box","sku":"nil","wrapper":{"data":{{{expected}}}}}]}
+            """);
     }
 
     [Theory]
