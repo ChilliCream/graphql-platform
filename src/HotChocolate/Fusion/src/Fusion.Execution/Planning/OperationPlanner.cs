@@ -1536,7 +1536,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, step);
@@ -2499,7 +2500,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = current.OperationStepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, provider: null);
@@ -2829,7 +2831,8 @@ public sealed partial class OperationPlanner
                 OperationStepDepths = current.OperationStepDepths,
                 EventStreamDirective = current.EventStreamDirective,
                 DeferAnchorPath = current.DeferAnchorPath,
-                HasDeferredFragments = current.HasDeferredFragments
+                HasDeferredFragments = current.HasDeferredFragments,
+                HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
             };
 
             if (depthUpdates is not null)
@@ -2928,7 +2931,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates, step);
@@ -3570,7 +3574,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates: null, operationPlanStep);
@@ -3785,7 +3790,8 @@ public sealed partial class OperationPlanner
             OperationStepDepths = costState.StepDepths,
             EventStreamDirective = current.EventStreamDirective,
             DeferAnchorPath = current.DeferAnchorPath,
-            HasDeferredFragments = current.HasDeferredFragments
+            HasDeferredFragments = current.HasDeferredFragments,
+            HasMultipleIncrementalPlans = current.HasMultipleIncrementalPlans
         };
 
         possiblePlans.EnqueueBranches(next);
@@ -4157,6 +4163,12 @@ public sealed partial class OperationPlanner
                 // the required data is not natively resolvable in the requiring field's schema
                 // (composition forbids declaring the required leaves there), so a step of that
                 // schema could only carry the path, adding a dead selection and a spurious dependency.
+                continue;
+            }
+
+            if (!step.Target.IsParentOfOrSame(target.Path))
+            {
+                // a step provides required values only for the objects it fetches.
                 continue;
             }
 
