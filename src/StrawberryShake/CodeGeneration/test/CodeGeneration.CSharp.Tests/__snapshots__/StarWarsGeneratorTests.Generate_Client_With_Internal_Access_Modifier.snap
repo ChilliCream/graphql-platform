@@ -307,12 +307,7 @@ namespace Foo.Bar
     ///     __typename
     ///     name
     ///     appearsIn
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>
@@ -326,8 +321,8 @@ namespace Foo.Bar
 
         public static GetHeroQueryDocument Instance { get; } = new GetHeroQueryDocument();
         public global::StrawberryShake.OperationKind Kind => global::StrawberryShake.OperationKind.Query;
-        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name appearsIn ... on Droid { id } ... on Human { id } } }"u8;
-        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "a0ab93285495bb156c6c436ef4b49a3922666647");
+        public global::System.ReadOnlySpan<global::System.Byte> Body => "query GetHero { hero(episode: NEW_HOPE) { __typename name appearsIn id } }"u8;
+        public global::StrawberryShake.DocumentHash Hash { get; } = new global::StrawberryShake.DocumentHash("sha1Hash", "cbd93cbb5c6b4d73d74b9eb7c51378bdb6fd1948");
 
         public override global::System.String ToString()
         {
@@ -344,12 +339,7 @@ namespace Foo.Bar
     ///     __typename
     ///     name
     ///     appearsIn
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>
@@ -429,12 +419,7 @@ namespace Foo.Bar
     ///     __typename
     ///     name
     ///     appearsIn
-    ///     ... on Droid {
-    ///       id
-    ///     }
-    ///     ... on Human {
-    ///       id
-    ///     }
+    ///     id
     ///   }
     /// }
     /// </code>
