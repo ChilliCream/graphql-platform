@@ -1,0 +1,413 @@
+title: Require_Should_ReadTypeOfOwnItem_When_RequiringFieldIsIncludedAndKeyIsNotSelected
+request:
+  document: |
+    query($withCost: Boolean!) {
+      orders {
+        nr
+        half {
+          __typename
+          boxCost @include(if: $withCost)
+        }
+      }
+    }
+  variables: |
+    {
+      "withCost": true
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 1,
+            "half": {
+              "__typename": "Crate",
+              "boxCost": "c1:101"
+            }
+          },
+          {
+            "nr": 2,
+            "half": {
+              "__typename": "Bag",
+              "boxCost": "b2:202"
+            }
+          },
+          {
+            "nr": 3,
+            "half": {
+              "__typename": "Crate",
+              "boxCost": "c3:103"
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        weight: Int @external
+        sku: String!
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        weight: Int @external
+        sku: String!
+      }
+
+      type Order {
+        half: Box @provides(fields: "... on Crate { weight }")
+        box: Box @provides(fields: "... on Crate { weight } ... on Bag { weight }")
+        nr: Int!
+      }
+
+      interface Box {
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b04048ea_1($withCost: Boolean!) {
+              orders {
+                nr
+                half {
+                  __typename
+                  sku
+                  ... on Crate {
+                    weight @include(if: $withCost)
+                  }
+                }
+              }
+            }
+          variables: |
+            {
+              "withCost": true
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 1,
+                      "half": {
+                        "__typename": "Crate",
+                        "sku": "c1",
+                        "weight": 101
+                      }
+                    },
+                    {
+                      "nr": 2,
+                      "half": {
+                        "__typename": "Bag",
+                        "sku": "b2"
+                      }
+                    },
+                    {
+                      "nr": 3,
+                      "half": {
+                        "__typename": "Crate",
+                        "sku": "c3",
+                        "weight": 103
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        crateBySku(sku: String!): Crate @lookup @internal
+        bagBySku(sku: String!): Bag @lookup @internal
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        boxCost(weight: Int @require(field: "weight")): String
+        sku: String!
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        boxCost(weight: Int @require(field: "weight")): String
+        sku: String!
+      }
+
+      interface Box {
+        boxCost(weight: Int): String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_b04048ea_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+              crateBySku(sku: $__fusion_1_sku) {
+                boxCost(weight: $__fusion_2_weight)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_sku": "c1",
+                "__fusion_2_weight": 101
+              },
+              {
+                "__fusion_1_sku": "c3",
+                "__fusion_2_weight": 103
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "crateBySku": {
+                    "boxCost": "c1:101"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "crateBySku": {
+                    "boxCost": "c3:103"
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b04048ea_4($__fusion_4_weight: Int, $__fusion_5_sku: String!) {
+              bagBySku(sku: $__fusion_5_sku) {
+                boxCost(weight: $__fusion_4_weight)
+              }
+            }
+          variables: |
+            {
+              "__fusion_4_weight": 202,
+              "__fusion_5_sku": "b2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "bagBySku": {
+                    "boxCost": "b2:202"
+                  }
+                }
+              }
+  - name: inventory
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        crateBySku(sku: String!): Crate @lookup @internal
+        bagBySku(sku: String!): Bag @lookup @internal
+      }
+
+      type Bag @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Crate @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_b04048ea_5($__fusion_6_sku: String!) {
+              bagBySku(sku: $__fusion_6_sku) {
+                weight
+              }
+            }
+          variables: |
+            {
+              "__fusion_6_sku": "b2"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "bagBySku": {
+                    "weight": 202
+                  }
+                }
+              }
+operationPlan:
+  id: 18bdd9517965687d8c13806420febfea93e631ad9e2c40966f231f0d09b69d30
+  operation:
+    - document: |
+        query($withCost: Boolean!) {
+          orders {
+            nr
+            half {
+              __typename
+              sku @fusion__requirement
+              ... on Crate {
+                weight @fusion__requirement
+              }
+              ... on Bag {
+                weight @fusion__requirement
+              }
+              boxCost @include(if: $withCost)
+            }
+          }
+        }
+      kind: Query
+      id: b04048ea497fc12b3f3491a438576755
+      hash: b04048ea497fc12b3f3491a438576755
+      shortHash: b04048ea
+  searchSpace: 3
+  expandedNodes: 11
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_b04048ea_1
+        kind: Query
+        document: |
+          query Op_b04048ea_1($withCost: Boolean!) {
+            orders {
+              nr
+              half {
+                __typename
+                sku
+                ... on Crate {
+                  weight @include(if: $withCost)
+                }
+              }
+            }
+          }
+        hash: 1d6fe805b1f683d6331fdd4421b7815762e1355e07973dfb73ba510c6f81c70e
+        shortHash: 1d6fe805
+        xxHash: 946066821557485116
+      resultSelectionSet: >-
+        { orders { nr half { __typename sku ... on Crate { weight } } } }
+      forwardedVariables:
+        - withCost
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_b04048ea_2
+        kind: Query
+        document: |
+          query Op_b04048ea_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+            crateBySku(sku: $__fusion_1_sku) {
+              boxCost(weight: $__fusion_2_weight)
+            }
+          }
+        hash: 841a9ed9fa67aa163413dfa11c54d3ba3946d98f8c39b0e6935ff954e657478d
+        shortHash: 841a9ed9
+        xxHash: 8432034200984315597
+      lookupTypeName: Crate
+      resultSelectionSet: >-
+        { boxCost }
+      source: $.crateBySku
+      target: $.orders.half<Crate>
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.half<Crate>
+          selectionMap: >-
+            sku
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.half<Crate>
+          selectionMap: >-
+            weight
+      conditions:
+        - variable: $withCost
+          passingValue: true
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_b04048ea_4
+        kind: Query
+        document: |
+          query Op_b04048ea_4($__fusion_4_weight: Int, $__fusion_5_sku: String!) {
+            bagBySku(sku: $__fusion_5_sku) {
+              boxCost(weight: $__fusion_4_weight)
+            }
+          }
+        hash: fd7e7fd61cdcc3de2f1fa533553ade32909e8c5f3a464027b2f6f1d9eaa0436a
+        shortHash: fd7e7fd6
+        xxHash: 3589224979343260899
+      lookupTypeName: Bag
+      resultSelectionSet: >-
+        { boxCost }
+      source: $.bagBySku
+      target: $.orders.half<Bag>
+      requirements:
+        - name: __fusion_4_weight
+          type: Int
+          path: $.orders.half<Bag>
+          selectionMap: >-
+            weight
+        - name: __fusion_5_sku
+          type: String!
+          path: $.orders.half<Bag>
+          selectionMap: >-
+            sku
+      conditions:
+        - variable: $withCost
+          passingValue: true
+      dependencies:
+        - id: 1
+        - id: 5
+    - id: 5
+      type: Operation
+      schema: inventory
+      operation:
+        name: Op_b04048ea_5
+        kind: Query
+        document: |
+          query Op_b04048ea_5($__fusion_6_sku: String!) {
+            bagBySku(sku: $__fusion_6_sku) {
+              weight
+            }
+          }
+        hash: d29ef4f1234f60576c6640cc911009767e0b502b85de7f12085efa00c1ffbe13
+        shortHash: d29ef4f1
+        xxHash: 10935075977589489763
+      lookupTypeName: Bag
+      resultSelectionSet: >-
+        { weight }
+      source: $.bagBySku
+      target: $.orders.half<Bag>
+      requirements:
+        - name: __fusion_6_sku
+          type: String!
+          path: $.orders.half<Bag>
+          selectionMap: >-
+            sku
+      conditions:
+        - variable: $withCost
+          passingValue: true
+      dependencies:
+        - id: 1

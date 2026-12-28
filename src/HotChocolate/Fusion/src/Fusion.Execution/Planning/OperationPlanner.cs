@@ -74,7 +74,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 48, 0);
+    public static Version Version { get; } = new(2, 49, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -1403,6 +1403,16 @@ public sealed partial class OperationPlanner
             return;
         }
 
+        // A source schema is asked once for a root field that a root step already fetches.
+        var rootStepIndex = FindRootStepForSelections(
+            current, workItem, lookup, resolvable, stepConditions, out var mergeSelections);
+
+        if (rootStepIndex >= 0)
+        {
+            stepId = current.Steps[rootStepIndex].Id;
+            stepDepth = GetOperationStepDepth(current, stepId);
+        }
+
         // Steps that depend on this work item's data also depend on the parts that
         // this step could not resolve, so the child lookups inherit its dependents.
         backlog = backlog.PushUnresolvable(
@@ -1430,6 +1440,12 @@ public sealed partial class OperationPlanner
                 ? null
                 : SourceSchemaNodePlanningPolicy.Descendant,
             keyProviderStepId: current.Options.UseDependencyDepth ? stepId : null);
+
+        if (rootStepIndex >= 0)
+        {
+            UseRootStep(current, rootStepIndex, mergeSelections, workItem, resolvable, index, backlog, possiblePlans);
+            return;
+        }
 
         // Lookups are always queries. Root work items can also be rewritten to the query root
         // when walking shared paths (for example the viewer convention in mutations).
@@ -1536,6 +1552,136 @@ public sealed partial class OperationPlanner
 
     private bool IsQueryRootSelection(SelectionSet selectionSet)
         => selectionSet.Type.Name.Equals(_schema.QueryType.Name, StringComparison.Ordinal);
+
+    // Gets the index of the root query step of the current source schema that fetches the same root
+    // field as the selections of a root work item and serves them, or -1. Under the same conditions the selections are
+    // merged into it; otherwise it must run whenever they run and already select all of them.
+    private int FindRootStepForSelections(
+        PlanNode current,
+        OperationWorkItem workItem,
+        Lookup? lookup,
+        SelectionSetNode selections,
+        ExecutionNodeCondition[] conditions,
+        out bool mergeSelections)
+    {
+        mergeSelections = false;
+
+        if (lookup is not null
+            || !workItem.SelectionSet.Path.IsRoot
+            || !IsQueryRootSelection(workItem.SelectionSet)
+            || current.DeferAnchorPath is not null
+            || current.HasDeferredFragments)
+        {
+            return -1;
+        }
+
+        for (var i = 0; i < current.Steps.Count; i++)
+        {
+            if (current.Steps[i] is not OperationPlanStep { Lookup: null } step
+                || !step.Target.IsRoot
+                || step.Definition.Operation != OperationType.Query
+                || !string.Equals(step.SchemaName, current.SchemaName, StringComparison.Ordinal)
+                || IsOrDependsOnAny(step, workItem.Dependents, current.Steps)
+                || !HasSameRootField(step.Definition.SelectionSet, selections))
+            {
+                continue;
+            }
+
+            if (step.Conditions.SequenceEqual(conditions))
+            {
+                mergeSelections = true;
+                return i;
+            }
+
+            if (RunsForConditions(step, conditions) && ContainsSelections(step.Definition.SelectionSet, selections))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool HasSameRootField(SelectionSetNode existing, SelectionSetNode added)
+        => added.Selections.OfType<FieldNode>().Any(
+            addedField => existing.Selections.OfType<FieldNode>().Any(
+                existingField => SyntaxComparer.BySyntax.Equals(
+                    existingField.WithSelectionSet(null),
+                    addedField.WithSelectionSet(null))));
+
+    // A fragment that selects no field at any depth is never sent, so it counts as contained.
+    private static bool ContainsSelections(SelectionSetNode existing, SelectionSetNode added)
+        => added.Selections.All(
+            addedSelection => !SelectsField(addedSelection)
+                || existing.Selections.Any(existingSelection => ContainsSelection(existingSelection, addedSelection)));
+
+    private static bool ContainsSelection(ISelectionNode existing, ISelectionNode added)
+        => (existing, added) switch
+        {
+            (FieldNode existingField, FieldNode addedField)
+                => SyntaxComparer.BySyntax.Equals(
+                        existingField.WithSelectionSet(null),
+                        addedField.WithSelectionSet(null))
+                    && (addedField.SelectionSet is null
+                        || (existingField.SelectionSet is not null
+                            && ContainsSelections(existingField.SelectionSet, addedField.SelectionSet))),
+            (InlineFragmentNode existingFragment, InlineFragmentNode addedFragment)
+                => existingFragment.TypeCondition?.Name.Value == addedFragment.TypeCondition?.Name.Value
+                    && existingFragment.Directives.SequenceEqual(addedFragment.Directives, SyntaxComparer.BySyntax)
+                    && ContainsSelections(existingFragment.SelectionSet, addedFragment.SelectionSet),
+            _ => false
+        };
+
+    private static bool SelectsField(ISelectionNode selection)
+        => selection is not InlineFragmentNode fragment || fragment.SelectionSet.Selections.Any(SelectsField);
+
+    // Lets the root step at the given index serve the work item. With mergeSelections the
+    // selections are inlined into that step; otherwise the step already selects them.
+    private void UseRootStep(
+        PlanNode current,
+        int rootStepIndex,
+        bool mergeSelections,
+        OperationWorkItem workItem,
+        SelectionSetNode resolvable,
+        ISelectionSetIndex index,
+        Backlog backlog,
+        PlanQueue possiblePlans)
+    {
+        var step = (OperationPlanStep)current.Steps[rootStepIndex];
+
+        if (mergeSelections)
+        {
+            var indexBuilder = index.ToBuilder();
+            var operation = InlineSelections(
+                step.Definition,
+                indexBuilder,
+                workItem.SelectionSet.Type,
+                step.RootSelectionSetId,
+                resolvable);
+            EnsureAllSelectionSetsRegistered(operation.SelectionSet, indexBuilder);
+            step = step with
+            {
+                Definition = operation,
+                SelectionSets = SelectionSetIndexer.CreateIdSet(operation.SelectionSet, indexBuilder)
+            };
+            index = indexBuilder;
+        }
+
+        step = step with { Dependents = step.Dependents.Union(workItem.Dependents) };
+        var next = current with
+        {
+            SelectionSetIndex = index,
+            Backlog = backlog,
+            RemainingCost = PlannerCostEstimator.EstimateRemainingCost(
+                current.Options,
+                current.MaxDepth,
+                current.OpsPerLevel,
+                backlog.Cost),
+            Steps = current.Steps.SetItem(rootStepIndex, step)
+        };
+
+        EnqueueWithDependencyDepths(possiblePlans, next, depthUpdates: null, provider: step);
+    }
 
     private PlanNode InlineLookupRequirements(
         SelectionSet workItemSelectionSet,
