@@ -25,6 +25,8 @@ internal sealed class KnownTypeSymbols
     private ResolvedType? _callLog;
     private ResolvedType? _serviceCollection;
     private ResolvedType? _compilationStep;
+    private ResolvedType? _stepEndpointExtensions;
+    private ResolvedType? _asParametersAttribute;
     private ResolvedType? _compilationUnit;
     private ResolvedType? _func;
     private ResolvedType? _replacementCallback;
@@ -154,6 +156,12 @@ internal sealed class KnownTypeSymbols
         => Resolve(ref _serviceCollection, WellKnownTypes.ServiceCollection, Lookup.Compilation);
 
     public INamedTypeSymbol? CompilationStep => Resolve(ref _compilationStep, WellKnownTypes.Step, Lookup.Compilation);
+
+    public INamedTypeSymbol? StepEndpointExtensions
+        => Resolve(ref _stepEndpointExtensions, WellKnownTypes.StepEndpointExtensions, Lookup.Compilation);
+
+    public INamedTypeSymbol? AsParametersAttribute
+        => Resolve(ref _asParametersAttribute, WellKnownTypes.AsParametersAttribute, Lookup.Compilation);
 
     public INamedTypeSymbol? CompilationUnit => Resolve(ref _compilationUnit, WellKnownTypes.Unit, Lookup.Compilation);
 

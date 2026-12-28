@@ -1,0 +1,144 @@
+using System.Runtime.CompilerServices;
+using Foam.AspNetCore.AotTests.Endpoints;
+using Foam.HostingFixtures.Domain;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Mvc;
+using static Foam.AspNetCore.AotTests.Steps;
+using static Foam.HostingFixtures.Domain.Steps;
+
+namespace Foam.AspNetCore.AotTests;
+
+internal static class Program
+{
+    private const string Text = "200 text/plain; charset=utf-8 ";
+    private const string Json = "200 application/json; charset=utf-8 ";
+
+    public static async Task<int> Main()
+    {
+        Console.WriteLine($"dynamic code: {RuntimeFeature.IsDynamicCodeSupported}");
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.TypeInfoResolverChain.Insert(0, EndpointJsonContext.Default)
+        );
+        builder.Services.AddKeyedSingleton("stock", new Stock(7));
+        builder.Services.AddSingleton<IPriceList, PriceList>();
+        builder.Services.AddSingleton<Repository>();
+
+        await using var app = builder.Build();
+        app.MapGet("/products/{id:int}", (int id) => GetProductById(id));
+        app.MapGet("/search", (string term, int? page) => WriteText($"{term}:{page ?? 0}"));
+        app.MapGet("/types/{id:guid}", (Guid id, DateOnly date, DayOfWeek day) => WriteText($"{id}|{date:O}|{day}"));
+        app.MapGet("/custom", (Sku sku, Slug slug) => WriteText($"{sku.Value}|{slug.Value}"));
+        app.MapGet("/numbers", (int[] ids) => WriteText(string.Join(',', ids)));
+        app.MapGet("/names", ([FromQuery] string[] names) => WriteText(string.Join(',', names)));
+        app.MapGet("/header", ([FromHeader(Name = "X-Label")] string label) => WriteText(label));
+        app.MapGet("/stock", ([FromKeyedServices("stock")] Stock stock) => WriteText($"stock {stock.Count}"));
+        app.MapGet("/context", (HttpContext context) => WriteText(context.Request.Method));
+        app.MapGet("/page", (int page = 3) => WriteText($"page {page}"));
+        app.MapGet("/label", (string label = "draft") => WriteText(label));
+        app.MapPost("/products", (ProductBody input) => GetProductById(input.Id));
+        app.MapGet(
+            "/parameters",
+            ([AsParameters] SearchRequest input) =>
+                WriteText(
+                    $"{input.Code.Value}|{string.Join(',', input.Tags.Select(tag => tag.Value))}|{input.Sort?.Value ?? "none"}"));
+        app.MapGet("/bind", (Tenant tenant) => WriteText(tenant.Name));
+        app.MapGet("/interface-bind", (InterfaceTenant tenant) => WriteText(tenant.Name));
+        app.MapGet("/service", (Repository repository) => WriteText(repository.Name));
+        app.MapPut("/counts", (CountBody input) => WriteText($"count {input.Count}"));
+        app.MapPost("/form", ([FromForm] string name) => WriteText(name)).DisableAntiforgery();
+        app.MapDelete("/products", () => ClearProducts());
+        app.MapGet("/text", () => WriteText("plain text"));
+        var filterValue = "filter did not run";
+        app.MapGet("/filter/{id:int}", (int id) => GetProductById(id))
+            .AddEndpointFilter(
+                async (context, next) =>
+                {
+                    var value = await next(context);
+                    filterValue = value is Product product
+                        ? $"filter saw Product({product.Id})"
+                        : "filter did not see Product";
+                    return value;
+                });
+        app.MapGet("/generic/{id:int}", (int id) => EchoValue(id));
+        app.MapGet("/referenced", () => GetPrice());
+        LibraryEndpoints.Map(app);
+
+        await app.StartAsync();
+        var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
+        using var client = new HttpClient { BaseAddress = new Uri(addresses.Addresses.Single()) };
+        var matches = true;
+
+        await Check(HttpMethod.Get, "/products/1", Json + """{"id":1,"name":"P1"}""");
+        await Check(HttpMethod.Get, "/products/abc", "404");
+        await Check(HttpMethod.Get, "/search?term=a&page=2", Text + "a:2");
+        await Check(HttpMethod.Get, "/search?term=a", Text + "a:0");
+        await Check(HttpMethod.Get, "/search?term=a&page=bad", "400");
+        await Check(HttpMethod.Get, "/search?page=3", "400");
+        const string id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+        await Check(HttpMethod.Get, $"/types/{id}?date=2026-12-25&day=Friday", Text + $"{id}|2026-12-25|Friday");
+        await Check(HttpMethod.Get, "/custom?sku=S1&slug=book", Text + "S1|slug-book");
+        await Check(HttpMethod.Get, "/numbers?ids=1&ids=2", Text + "1,2");
+        await Check(HttpMethod.Get, "/names?names=a&names=b", Text + "a,b");
+        await Check(HttpMethod.Get, "/header", Text + "label");
+        await Check(HttpMethod.Get, "/stock", Text + "stock 7");
+        await Check(HttpMethod.Get, "/context", Text + "GET");
+        await Check(HttpMethod.Get, "/page", Text + "page 3");
+        await Check(HttpMethod.Get, "/page?page=5", Text + "page 5");
+        await Check(HttpMethod.Get, "/label", Text + "draft");
+        await Check(HttpMethod.Get, "/label?label=published", Text + "published");
+        await Check(HttpMethod.Post, "/products", Json + """{"id":4,"name":"P4"}""", JsonBody("""{"id":4}"""));
+        await Check(HttpMethod.Post, "/products", "400", JsonBody("""{"id":"""));
+        await Check(HttpMethod.Post, "/products", "400", JsonBody("""{"id":"bad"}"""));
+        await Check(HttpMethod.Post, "/products", "400", JsonBody("null"));
+        await Check(HttpMethod.Post, "/products", "400", JsonBody(""));
+        await Check(HttpMethod.Post, "/products", "415", new StringContent("id=4"));
+        await Check(HttpMethod.Get, "/parameters?code=x", Text + "nested-x||none");
+        await Check(
+            HttpMethod.Get,
+            "/parameters?code=x&tags=a&tags=b&sort=z",
+            Text + "nested-x|nested-a,nested-b|nested-z");
+        await Check(HttpMethod.Get, "/bind?tenant=blue", Text + "blue");
+        await Check(HttpMethod.Get, "/interface-bind?tenant=blue", Text + "interface-blue");
+        await Check(HttpMethod.Get, "/service", Text + "repository");
+        await Check(HttpMethod.Put, "/counts", Text + "count 2", JsonBody("""{"count":2}"""));
+        await Check(HttpMethod.Post, "/form", Text + "Ada", new FormUrlEncodedContent([new("name", "Ada")]));
+        await Check(HttpMethod.Delete, "/products", "204");
+        await Check(HttpMethod.Get, "/text", Text + "plain text");
+        await Check(HttpMethod.Get, "/filter/9", Json + """{"id":9,"name":"P9"}""");
+        await Check(HttpMethod.Get, "/generic/5", Json + "5");
+        await Check(HttpMethod.Get, "/referenced", Json + "1");
+        await Check(HttpMethod.Get, "/library/constructor?key=one", Text + "one");
+        await Check(HttpMethod.Get, "/library/helper?key=two", Text + "two");
+        await Check(HttpMethod.Get, "/library/conditional?key=three", Text + "three");
+        await Check(HttpMethod.Get, "/library/cast?key=four", Text + "four");
+        await Check(HttpMethod.Get, "/library/null-forgiving?key=five", Text + "five");
+        await Check(HttpMethod.Get, "/library/anonymous?key=six", Text + "six");
+        await Check(HttpMethod.Get, "/library/tagged?key=seven", Text + "seven");
+        await app.StopAsync();
+        Console.WriteLine(filterValue);
+        return matches && filterValue == "filter saw Product(9)" ? 0 : 1;
+
+        async Task Check(HttpMethod method, string path, string expected, HttpContent? content = null)
+        {
+            using var request = new HttpRequestMessage(method, path) { Content = content };
+            request.Headers.Add("X-Label", "label");
+            using var response = await client.SendAsync(request);
+            var actual =
+                $"{(int)response.StatusCode} {response.Content.Headers.ContentType} {await response.Content.ReadAsStringAsync()}".TrimEnd();
+            Console.WriteLine($"{method} {path} -> {actual}");
+            if (actual != expected)
+            {
+                Console.Error.WriteLine($"Expected {method} {path} -> {expected}");
+                matches = false;
+            }
+        }
+    }
+
+    private static StringContent JsonBody(string text) => new(text, null, "application/json");
+
+    private sealed class PriceList : IPriceList;
+}

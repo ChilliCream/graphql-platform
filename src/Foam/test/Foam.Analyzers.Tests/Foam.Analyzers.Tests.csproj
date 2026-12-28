@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../examples/Inspection/Inspection.csproj" />
+    <ProjectReference Include="../../src/Foam.AspNetCore/Foam.AspNetCore.csproj" />
     <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" />
     <ProjectReference Include="../../src/Foam.Resilience/Foam.Resilience.csproj" />
     <ProjectReference Include="../../src/Foam.Testing/Foam.Testing.csproj" />

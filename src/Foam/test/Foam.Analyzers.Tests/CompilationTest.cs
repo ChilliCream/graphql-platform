@@ -24,6 +24,7 @@ internal sealed class CompilationTest
             typeof(Microsoft.Extensions.DependencyInjection.IServiceCollection)
         }.Select(static t => MetadataReference.CreateFromFile(t.Assembly.Location)).ToArray());
     private static readonly Lazy<MetadataReference[]> s_hotChocolate = new(CreateHotChocolateReferences);
+    private static readonly Lazy<MetadataReference[]> s_aspNetCore = new(CreateAspNetCoreReferences);
 
     private readonly CSharpParseOptions _parseOptions;
     private readonly bool _withHotChocolate;
@@ -43,7 +44,8 @@ internal sealed class CompilationTest
         bool withRuntimeAsync = false,
         bool withImplementationOutput = false,
         string? projectReferences = null,
-        LanguageVersion languageVersion = LanguageVersion.CSharp15)
+        LanguageVersion languageVersion = LanguageVersion.CSharp15,
+        bool withAspNetCore = false)
     {
         var options = s_options.WithLanguageVersion(languageVersion);
         _parseOptions = withRuntimeAsync ? options.WithFeatures([new("runtime-async", "on")]) : options;
@@ -66,6 +68,10 @@ internal sealed class CompilationTest
         if (withTesting)
         {
             references = references.Append(s_testing);
+        }
+        if (withAspNetCore)
+        {
+            references = references.Concat(s_aspNetCore.Value);
         }
         Compilation = CSharpCompilation.Create(
             name,
@@ -120,6 +126,8 @@ internal sealed class CompilationTest
 
     public void AddReference(MetadataReference reference)
         => Compilation = Compilation.AddReferences(reference);
+
+    public void RemoveReference(MetadataReference reference) => Compilation = Compilation.RemoveReferences(reference);
 
     public void SetOptions(CSharpCompilationOptions options)
         => Compilation = Compilation.WithOptions(options);
@@ -249,6 +257,28 @@ internal sealed class CompilationTest
                 && (Path.GetDirectoryName(path) == runtime
                     || libraries.Any(name => Path.GetFileName(path).StartsWith(name, StringComparison.Ordinal))))
             .Select(static path => MetadataReference.CreateFromFile(path))];
+    }
+
+    private static MetadataReference[] CreateAspNetCoreReferences()
+    {
+        // This fixture is linked into other test projects that do not reference ASP.NET Core.
+        var trusted = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
+        var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
+        var routing = trusted.First(path => Path.GetFileName(path) == "Microsoft.AspNetCore.Routing.dll");
+        var sharedFramework = Path.GetDirectoryName(routing);
+        var known = s_references.Select(static reference => reference.Display).ToHashSet(StringComparer.Ordinal);
+        return
+        [
+            .. trusted
+                .Where(path =>
+                    !known.Contains(path)
+                    && (
+                        Path.GetDirectoryName(path) == runtime
+                        || Path.GetDirectoryName(path) == sharedFramework
+                        || Path.GetFileName(path) == "Foam.AspNetCore.dll")
+                )
+                .Select(static path => MetadataReference.CreateFromFile(path))
+        ];
     }
 
     // Stands in for the property that the Foam build target passes to the compiler.

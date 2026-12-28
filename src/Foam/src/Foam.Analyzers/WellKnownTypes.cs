@@ -53,6 +53,8 @@ internal static class WellKnownTypes
     public const string CommandHandler = "Mocha.Mediator.ICommandHandler`1";
     public const string CommandResponseHandler = "Mocha.Mediator.ICommandHandler`2";
     public const string MediatorModuleAttributeName = "MediatorModuleAttribute";
+    public const string StepEndpointExtensions = "Microsoft.AspNetCore.Builder.StepEndpointRouteBuilderExtensions";
+    public const string AsParametersAttribute = "Microsoft.AspNetCore.Http.AsParametersAttribute";
     public const string GraphQLDescriptorExtension = "HotChocolate.Types.IDescriptorExtension`1";
     public const string GraphQLModuleAttribute = "HotChocolate.ModuleAttribute";
     public const string GraphQLQueryTypeAttribute = "HotChocolate.Types.QueryTypeAttribute";

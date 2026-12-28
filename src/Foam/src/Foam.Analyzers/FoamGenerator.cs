@@ -39,5 +39,6 @@ public sealed class FoamGenerator : IIncrementalGenerator
         StepGenerator.Register(records, steps, invalid, forEach);
         records.RegisterOutput("Foam.Steps", invalid, isUnsupportedVersion);
         AssumptionGenerator.Register(context, steps, isUnsupportedVersion);
+        EndpointParameterGenerator.Register(context, isUnsupportedVersion);
     }
 }

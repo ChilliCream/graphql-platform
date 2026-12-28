@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Foam.AspNetCore/Foam.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Foam.AspNetCore.AotTests.Endpoints/Foam.AspNetCore.AotTests.Endpoints.csproj" />
+    <ProjectReference Include="../Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />
+  </ItemGroup>
+</Project>

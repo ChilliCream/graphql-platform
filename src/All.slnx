@@ -39,6 +39,7 @@
   </Folder>
   <Folder Name="/Foam/src/">
     <Project Path="Foam/src/Foam.Analyzers/Foam.Analyzers.csproj" />
+    <Project Path="Foam/src/Foam.AspNetCore/Foam.AspNetCore.csproj" />
     <Project Path="Foam/src/Foam.CodeFixes/Foam.CodeFixes.csproj" />
     <Project Path="Foam/src/Foam.Resilience/Foam.Resilience.csproj" />
     <Project Path="Foam/src/Foam.Testing/Foam.Testing.csproj" />
@@ -49,6 +50,9 @@
     <Project Path="Foam/test/Foam.Analyzers.Tests/Foam.Analyzers.Tests.csproj" />
     <Project Path="Foam/test/Foam.Analyzers.Values.Tests/Foam.Analyzers.Values.Tests.csproj" />
     <Project Path="Foam/test/Foam.AotTests/Foam.AotTests.csproj" />
+    <Project Path="Foam/test/Foam.AspNetCore.AotTests/Foam.AspNetCore.AotTests.csproj" />
+    <Project Path="Foam/test/Foam.AspNetCore.AotTests.Endpoints/Foam.AspNetCore.AotTests.Endpoints.csproj" />
+    <Project Path="Foam/test/Foam.AspNetCore.Tests/Foam.AspNetCore.Tests.csproj" />
     <Project Path="Foam/test/Foam.CodeFixes.Tests/Foam.CodeFixes.Tests.csproj" />
     <Project Path="Foam/test/Foam.ForwardingFixtures/Foam.ForwardingFixtures.csproj" />
     <Project Path="Foam/test/Foam.Hosting.Tests/Foam.Hosting.Tests.csproj" />

@@ -7,12 +7,13 @@ namespace Foam.Analyzers.Tests;
 internal static class FoamAnalyzerSet
 {
     public static ImmutableArray<DiagnosticAnalyzer> All { get; } =
-        [
-            new LeafOutcomeAnalyzer(),
-            new StepUsageAnalyzer(),
-            new FactoryBindingAnalyzer(),
-            new ResourceAnalyzer(),
-            new ResolverAnalyzer(),
-            new MappedCopySuppressor()
-        ];
+    [
+        new LeafOutcomeAnalyzer(),
+        new StepUsageAnalyzer(),
+        new FactoryBindingAnalyzer(),
+        new ResourceAnalyzer(),
+        new ResolverAnalyzer(),
+        new MappedCopySuppressor(),
+        new StepEndpointSuppressor()
+    ];
 }
