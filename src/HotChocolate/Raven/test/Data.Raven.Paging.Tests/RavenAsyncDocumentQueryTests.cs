@@ -416,12 +416,10 @@ public sealed class RavenAsyncDocumentQueryTests
                         .Use(
                             next => async context =>
                             {
-                                using (var session = database.OpenAsyncSession())
-                                {
-                                    context.LocalContextData =
-                                        context.LocalContextData.SetItem("session", session);
-                                    await next(context);
-                                }
+                                using var session = database.OpenAsyncSession();
+                                context.LocalContextData =
+                                    context.LocalContextData.SetItem("session", session);
+                                await next(context);
                             })
                         .Use(
                             next => async context =>
@@ -442,12 +440,10 @@ public sealed class RavenAsyncDocumentQueryTests
                         .Use(
                             next => async context =>
                             {
-                                using (var session = database.OpenAsyncSession())
-                                {
-                                    context.LocalContextData =
-                                        context.LocalContextData.SetItem("session", session);
-                                    await next(context);
-                                }
+                                using var session = database.OpenAsyncSession();
+                                context.LocalContextData =
+                                    context.LocalContextData.SetItem("session", session);
+                                await next(context);
                             })
                         .Use(
                             next => async context =>
