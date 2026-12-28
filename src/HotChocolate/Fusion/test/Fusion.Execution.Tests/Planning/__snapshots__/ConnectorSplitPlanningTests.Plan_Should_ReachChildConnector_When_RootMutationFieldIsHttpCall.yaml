@@ -1,0 +1,66 @@
+id: 230eb5dc1e9c90ff2e6ac0736c52b8d4f94d0d056f8bafddffb1e37764e205c5
+operation:
+  - document: |
+      mutation {
+        createUser(name: "a") {
+          id
+          id @fusion__requirement
+          stats {
+            count
+          }
+        }
+      }
+    kind: Mutation
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Mutation_createUser_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_1 {
+          createUser(name: "a") {
+            id
+          }
+        }
+      hash: 24f887f950d9b36e9230abcc989cdb49bce8c326d9fc50f19b8fb7b87f888314
+      shortHash: 24f887f9
+      xxHash: 17471343201693247448
+    resultSelectionSet: >-
+      { createUser }
+  - id: 2
+    type: Operation
+    schema: crm_User_stats_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          fusion__lookup_userById(id: $__fusion_1_id) {
+            stats {
+              count
+            }
+          }
+        }
+      hash: bd4a17bfc9a3c9fd684758b8d9768a986e9b04cc804a597eb8a4ad3adaa844af
+      shortHash: bd4a17bf
+      xxHash: 16691250623501143698
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { stats }
+    source: $.fusion__lookup_userById
+    target: $.createUser
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.createUser
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
