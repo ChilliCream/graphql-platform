@@ -6,6 +6,7 @@ using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
+using static HotChocolate.Fusion.Subscriptions.Kafka.Properties.KafkaResources;
 
 namespace HotChocolate.Fusion.Subscriptions.Kafka;
 
@@ -933,10 +934,8 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
             {
                 throw new TimeoutException(
                     names.Length == 0
-                        ? "The Kafka subscription could not describe its cluster within the "
-                            + "seeding deadline."
-                        : "The Kafka subscription could not describe its topics within the "
-                            + "seeding deadline.",
+                        ? KafkaEventStreamBroker_ClusterDescriptionTimedOut
+                        : KafkaEventStreamBroker_TopicDescriptionTimedOut,
                     ex);
             }
             finally

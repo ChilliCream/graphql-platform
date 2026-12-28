@@ -6,6 +6,7 @@ using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using Azure.Messaging.EventHubs;
 using Azure.Messaging.EventHubs.Consumer;
+using static HotChocolate.Fusion.Subscriptions.AzureEventHubs.Properties.AzureEventHubsResources;
 
 namespace HotChocolate.Fusion.Subscriptions.AzureEventHubs;
 
@@ -1508,8 +1509,9 @@ internal sealed class AzureEventHubsEventStreamBroker(AzureEventHubsEventStreamO
                 catch (OperationCanceledException) when (!startToken.IsCancellationRequested)
                 {
                     throw new TimeoutException(
-                        "The Azure Event Hubs subscription could not list the partitions of hub "
-                        + $"'{hubs[i]}' within the seeding query timeout.");
+                        string.Format(
+                            AzureEventHubsEventStreamBroker_PartitionListingTimedOut,
+                            hubs[i]));
                 }
             }
         }

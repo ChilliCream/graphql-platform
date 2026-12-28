@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using NATS.Client.JetStream.Models;
+using static HotChocolate.Fusion.Subscriptions.NATS.Properties.NatsResources;
 
 namespace HotChocolate.Fusion.Subscriptions.NATS;
 
@@ -401,8 +402,7 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
                     && !startToken.IsCancellationRequested
                     && !session.Token.IsCancellationRequested)
             {
-                throw new TimeoutException(
-                    "The NATS subscription could not be established in time.");
+                throw new TimeoutException(NatsEventStreamBroker_SubscriptionStartTimedOut);
             }
         }
 

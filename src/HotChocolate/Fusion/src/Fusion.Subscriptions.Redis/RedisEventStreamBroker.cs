@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using StackExchange.Redis;
+using static HotChocolate.Fusion.Subscriptions.Redis.Properties.RedisResources;
 
 namespace HotChocolate.Fusion.Subscriptions.Redis;
 
@@ -125,7 +126,7 @@ internal sealed class RedisEventStreamBroker(RedisEventStreamOptions options)
             {
                 throw new RedisConnectionException(
                     ConnectionFailureType.UnableToConnect,
-                    "The Redis server is not connected.");
+                    RedisEventStreamBroker_NotConnected);
             }
 
             await subscription

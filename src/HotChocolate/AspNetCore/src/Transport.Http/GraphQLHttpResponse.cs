@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.IO.Pipelines;
 using HotChocolate.Buffers;
 using HotChocolate.Fusion.Text.Json;
+using HotChocolate.Transport.Http;
 #else
 using System.Net;
 using System.Net.Http.Headers;
@@ -417,7 +418,8 @@ public sealed class GraphQLHttpResponse : IDisposable
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        throw new InvalidOperationException("Received a response with an unexpected content type.");
+        throw new InvalidOperationException(
+            HttpResources.GraphQLHttpResponse_UnexpectedContentType);
     }
 #else
     /// <summary>

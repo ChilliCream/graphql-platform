@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using static HotChocolate.Fusion.Subscriptions.AmazonSqs.Properties.AmazonSqsResources;
 
 namespace HotChocolate.Fusion.Subscriptions.AmazonSqs;
 
@@ -64,7 +65,7 @@ internal sealed class AmazonSqsEventStreamBrokerProvider : IEventStreamBrokerPro
             && options.TeardownTimeout != Timeout.InfiniteTimeSpan)
         {
             throw new InvalidOperationException(
-                "Amazon SQS teardown timeout must be greater than zero or infinite.");
+                AmazonSqsEventStreamBrokerProvider_InvalidTeardownTimeout);
         }
 
         if (string.IsNullOrWhiteSpace(options.QueueNamePrefix))
