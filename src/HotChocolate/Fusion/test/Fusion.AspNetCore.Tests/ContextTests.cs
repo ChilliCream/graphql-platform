@@ -953,6 +953,95 @@ public sealed class ContextTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Fact]
+    public async Task Execute_Should_PassTheLocaleToTheLabel_When_TheOtherTenantFieldIsSkipped()
+    {
+        // arrange
+        var server1 = CreateSourceSchema(
+            "A",
+            b => b.AddQueryType<TenantOrderLabels.Query>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("A", server1)
+            ],
+            includeOperationPlan: false);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            query($s: Boolean!, $t: Boolean!, $u: Boolean!) {
+              tenant @skip(if: $s) {
+                orders {
+                  id
+                }
+              }
+              tenant @skip(if: $t) {
+                orders {
+                  ... @include(if: $u) {
+                    label
+                    id
+                  }
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?> { ["s"] = true, ["t"] = false, ["u"] = true });
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        using var response = await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
+        response.MatchInlineSnapshot(
+            """
+            {
+              "data": {
+                "tenant": {
+                  "orders": [
+                    {
+                      "id": "1",
+                      "label": "Order 1 (de-CH)"
+                    },
+                    {
+                      "id": "2",
+                      "label": "Order 2 (de-CH)"
+                    }
+                  ]
+                }
+              }
+            }
+            """);
+    }
+
+    private static class TenantOrderLabels
+    {
+        public sealed class Query
+        {
+            public Tenant GetTenant() => new Tenant("de-CH");
+
+            [Lookup]
+            [Internal]
+            public Order? GetOrderById([ID] int id) => new Order(id);
+        }
+
+        [Context("tenant")]
+        public sealed record Tenant(string Locale)
+        {
+            public Order[] GetOrders() => [new Order(1), new Order(2)];
+        }
+
+        [EntityKey("id")]
+        public sealed record Order([property: ID] int Id)
+        {
+            public string GetLabel([Require("$tenant.locale")] string locale) => $"Order {Id} ({locale})";
+        }
+    }
+
     private static class ContextOnlySelectionBilling
     {
         public sealed class Query

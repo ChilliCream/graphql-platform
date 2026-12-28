@@ -2473,6 +2473,65 @@ public sealed class ContextRequirementTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void Plan_Should_FetchContextUnderTheFieldOfTheRequirement_When_FieldsOfResponseNameHaveOtherConditions()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            type Query {
+                tenant: Tenant
+                orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Tenant @context(name: "tenant") {
+                locale: String!
+                orders: [Order!]!
+            }
+
+            type Order @key(fields: "id") {
+                id: ID!
+                label(locale: String! @require(field: "$tenant.locale")): String!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            query($s: Boolean!, $t: Boolean!, $u: Boolean!) {
+              tenant @skip(if: $s) {
+                orders {
+                  id
+                }
+              }
+              tenant @skip(if: $t) {
+                orders {
+                  ... @include(if: $u) {
+                    label
+                    id
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        // label is selected only under the tenant field with @skip(if: $t), so the locale must be
+        // fetched there; the other tenant field is skipped when $s is true.
+        var producer = Assert.Single(
+            plan.AllNodes.OfType<OperationExecutionNode>(),
+            n => n.Requirements.IsEmpty);
+        var document = Utf8GraphQLParser.Parse(producer.Operation.Value.Span);
+        var operation = document.Definitions.OfType<OperationDefinitionNode>().Single();
+        var tenantOfLabel = operation.SelectionSet.Selections.OfType<FieldNode>().Single(
+            f => f.Name.Value == "tenant"
+                && f.Directives.Single().Arguments.Single().Value is VariableNode { Name.Value: "t" });
+        Assert.Contains(
+            tenantOfLabel.SelectionSet!.Selections.OfType<FieldNode>(),
+            f => f.Name.Value == "locale");
+    }
+
     private const string ContextOnlySelectionSchemaA =
         """
         type Query {
