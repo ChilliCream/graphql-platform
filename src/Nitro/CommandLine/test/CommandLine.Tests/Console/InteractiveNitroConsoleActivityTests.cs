@@ -309,16 +309,12 @@ public sealed class InteractiveNitroConsoleActivityTests
         // act
         await using (var activity = console.StartActivity("Root", "Root failed"))
         {
-            await using (var child = activity.StartChildActivity("Child", "Child failed"))
-            {
-                child.Update("Child step 1");
+            await using var child = activity.StartChildActivity("Child", "Child failed");
+            child.Update("Child step 1");
 
-                await using (var grandchild = child.StartChildActivity("Grandchild", "Grandchild failed"))
-                {
-                    grandchild.Update("Grandchild step 1");
-                    grandchild.Fail("Grandchild error");
-                }
-            }
+            await using var grandchild = child.StartChildActivity("Grandchild", "Grandchild failed");
+            grandchild.Update("Grandchild step 1");
+            grandchild.Fail("Grandchild error");
         }
 
         // assert — updates at child and grandchild stay visible; dispose-driven failure
@@ -343,10 +339,9 @@ public sealed class InteractiveNitroConsoleActivityTests
         // act
         await using (var activity = console.StartActivity("Root", "Root failed"))
         {
-            await using (var child = activity.StartChildActivity("Child", "Child failed"))
-            {
-                // child is not completed — DisposeAsync will call FailAllAsync
-            }
+            await using var child = activity.StartChildActivity("Child", "Child failed");
+
+            // child is not completed — DisposeAsync will call FailAllAsync
         }
 
         // assert
@@ -697,10 +692,8 @@ public sealed class InteractiveNitroConsoleActivityTests
         // act
         await using (var activity = console.StartActivity("Root", "Root failed"))
         {
-            await using (var child = activity.StartChildActivity("Child", "Child failed"))
-            {
-                await child.FailAllAsync(new Text("Error detail line 1\nError detail line 2"));
-            }
+            await using var child = activity.StartChildActivity("Child", "Child failed");
+            await child.FailAllAsync(new Text("Error detail line 1\nError detail line 2"));
         }
 
         // assert
@@ -780,13 +773,10 @@ public sealed class InteractiveNitroConsoleActivityTests
         // act
         await using (var activity = console.StartActivity("Root", "Root failed"))
         {
-            await using (var child = activity.StartChildActivity("Child", "Child failed"))
-            {
-                await using (var grandchild = child.StartChildActivity("Grandchild", "Grandchild failed"))
-                {
-                    // grandchild not completed — DisposeAsync cascades up
-                }
-            }
+            await using var child = activity.StartChildActivity("Child", "Child failed");
+            await using var grandchild = child.StartChildActivity("Grandchild", "Grandchild failed");
+
+            // grandchild not completed — DisposeAsync cascades up
         }
 
         // assert
@@ -857,10 +847,8 @@ public sealed class InteractiveNitroConsoleActivityTests
                 first.Fail("First error");
             }
 
-            await using (var second = activity.StartChildActivity("Second", "Second failed"))
-            {
-                await second.FailAllAsync();
-            }
+            await using var second = activity.StartChildActivity("Second", "Second failed");
+            await second.FailAllAsync();
         }
 
         // assert — both siblings stay visible; suppression only fires for explicit

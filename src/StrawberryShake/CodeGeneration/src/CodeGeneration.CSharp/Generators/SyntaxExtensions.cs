@@ -83,18 +83,17 @@ public static class SyntaxExtensions
     {
         if (value is { Length: > 0 })
         {
-            using var reader = new StringReader(value);
             var list = new List<XmlNodeSyntax>();
-            string? line;
 
-            do
+            foreach (var line in value.ReadLines())
             {
-                line = reader.ReadLine();
-                if (line is not null)
+                if (list.Count > 0)
                 {
-                    list.Add(XmlText(line));
+                    list.Add(XmlNewLine(Environment.NewLine));
                 }
-            } while (line is not null);
+
+                list.Add(XmlText(line));
+            }
 
             return member.AddSimple(XmlSummaryElement(list.ToArray()));
         }

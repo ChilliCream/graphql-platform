@@ -39,37 +39,36 @@ internal sealed class FusionConfigurationPublishCancelCommand : Command
             throw new ExitException(
                 Messages.NoFusionRequestId);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             "Canceling publication",
-            "Failed to cancel the publication."))
+            "Failed to cancel the publication.");
+
+        var result = await fusionConfigurationClient.ReleaseDeploymentSlotAsync(requestId, cancellationToken);
+
+        if (result.Errors is { Count: > 0 })
         {
-            var result = await fusionConfigurationClient.ReleaseDeploymentSlotAsync(requestId, cancellationToken);
-
-            if (result.Errors is { Count: > 0 })
+            foreach (var error in result.Errors)
             {
-                foreach (var error in result.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IUnauthorizedOperation err => err.Message,
-                        IFusionConfigurationRequestNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IInvalidProcessingStateTransitionError err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IUnauthorizedOperation err => err.Message,
+                    IFusionConfigurationRequestNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IInvalidProcessingStateTransitionError err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                throw new ExitException();
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            await FusionConfigurationPublishingState.ClearRequestId(fileSystem, requestId, cancellationToken);
-
-            activity.Success($"Canceled publication for request '{requestId.EscapeMarkup()}'.");
-
-            return ExitCodes.Success;
+            throw new ExitException();
         }
+
+        await FusionConfigurationPublishingState.ClearRequestId(fileSystem, requestId, cancellationToken);
+
+        activity.Success($"Canceled publication for request '{requestId.EscapeMarkup()}'.");
+
+        return ExitCodes.Success;
     }
 }
