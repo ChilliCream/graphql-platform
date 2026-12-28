@@ -356,6 +356,119 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         Assert.Equal(0, await app.CountClaimsAsync());
     }
 
+    [Fact]
+    public async Task RequestAsync_Should_Succeed_When_TheProviderHasNoSavepointsAndNoCheckApplies()
+    {
+        // arrange
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<Recorder>();
+        services.AddDbContext<MemoryOrderContext>(options => options
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+        var builder = services.AddMessageBus();
+        builder.AddEntityFramework<MemoryOrderContext>(ef => ef.UseTransaction());
+        builder.AddRequestHandler<MemoryOrderHandler>();
+        builder.AddFailureCheck<int>(static _ => true);
+        builder.AddInMemory();
+        await using var host = await MessagingTestHost.StartAsync(services.BuildServiceProvider(), TestToken);
+        await using var scope = host.Services.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        var response = await bus.RequestAsync(new MemoryOrder(), TestToken).AsTask().WaitAsync(s_timeout, TestToken);
+
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
+    }
+
+    [Fact]
+    public async Task RequestAsync_Should_NotCreateASavepoint_When_NoCheckApplies()
+    {
+        // arrange
+        var counter = new SavepointCounter();
+        await using var app = await StartAsync(
+            new Setup { RegisterCheck = false, SavepointCounter = counter },
+            static builder => builder.AddFailureCheck<int>(static _ => true));
+
+        // act
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Reject));
+        var orders = await app.ReadOrdersAsync();
+
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
+        Assert.Equal([1], orders);
+        Assert.Equal(0, counter.CountAtHandlerStart);
+    }
+
+    [Fact]
+    public async Task RequestAsync_Should_CreateASavepoint_When_ACheckCanApply()
+    {
+        // arrange
+        var counter = new SavepointCounter();
+        await using var app = await StartAsync(new Setup { SavepointCounter = counter });
+
+        // act
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Reject));
+
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
+        Assert.Equal(1, counter.CountAtHandlerStart);
+        Assert.Empty(await app.ReadOrdersAsync());
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_CommitWithoutCreatingASavepoint_When_TheBusHasFailureChecks()
+    {
+        // arrange
+        var counter = new SavepointCounter();
+        await using var app = await StartAsync(
+            new Setup { UseOutbox = false, SavepointCounter = counter },
+            static builder => builder.AddEventHandler<PersistOrderHandler>());
+
+        // act
+        await app.PublishAsync(new PersistOrder(1));
+        await ReadAsync(app.Recorder.Deliveries);
+        var orders = await app.ReadOrdersAsync();
+
+        // assert
+        Assert.Equal([1], orders);
+        Assert.Equal(0, counter.CountAtHandlerStart);
+    }
+
+    [Fact]
+    public async Task RequestAsync_Should_RollBackAndFault_When_TheResponseIsNull()
+    {
+        // arrange
+        await using var app = await StartAsync(new Setup());
+
+        // act
+        await Assert.ThrowsAsync<RemoteErrorException>(
+            () => app.RequestAsync(new StoreOrder(1, HandlerBehavior.ReturnNull)));
+        var delivery = await ReadAsync(app.Recorder.Deliveries);
+
+        // assert
+        var error = Assert.IsType<InvalidOperationException>(delivery.Exception);
+        Assert.Equal("Response is null.", error.Message);
+        Assert.Empty(await app.ReadOrdersAsync());
+    }
+
+    [Fact]
+    public async Task RequestAsync_Should_RollBack_When_ACheckRejectsAStructResponse()
+    {
+        // arrange
+        await using var app = await StartAsync(new Setup(), static builder => builder
+            .AddRequestHandler<StoreOrderWithStatusHandler>()
+            .AddFailureCheck<OrderStatus>(static response => !response.Success));
+
+        // act
+        var response = await app.RequestAsync(new StoreOrderWithStatus(1));
+
+        // assert
+        Assert.Equal(new OrderStatus(false), response);
+        Assert.Empty(await app.ReadOrdersAsync());
+    }
+
     private static Task<T> ReadAsync<T>(Channel<T> channel)
         => channel.Reader.ReadAsync(TestToken).AsTask().WaitAsync(s_timeout, TestToken);
 
@@ -416,7 +529,8 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
                 }
 
                 if (factory.Consumer.Identity != typeof(StoreOrderHandler)
-                    && factory.Consumer.Identity != typeof(MemoryOrderHandler))
+                    && factory.Consumer.Identity != typeof(MemoryOrderHandler)
+                    && factory.Consumer.Identity != typeof(PersistOrderHandler))
                 {
                     return next;
                 }
@@ -440,19 +554,29 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
             },
             "RecordDelivery");
 
-    private async Task<RunningBus> StartAsync(Setup setup)
+    private async Task<RunningBus> StartAsync(Setup setup, Action<IMessageBusHostBuilder>? configure = null)
     {
         var connectionString = await fixture.CreateDatabaseAsync();
         var recorder = new Recorder();
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(recorder);
+        if (setup.SavepointCounter is not null)
+        {
+            services.AddSingleton(setup.SavepointCounter);
+        }
+
         services.AddDbContext<OrderContext>(options =>
         {
             options.UseTestNpgsql(connectionString);
             if (setup.CommitInterceptor is not null)
             {
                 options.AddInterceptors(setup.CommitInterceptor);
+            }
+
+            if (setup.SavepointCounter is not null)
+            {
+                options.AddInterceptors(setup.SavepointCounter);
             }
         });
 
@@ -530,6 +654,8 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
             AddFailureCheck(builder);
         }
 
+        configure?.Invoke(builder);
+
         if (setup.TransportConnection is { } transport)
         {
             builder.AddPostgres(descriptor => descriptor.ConnectionString(transport));
@@ -565,6 +691,7 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         public string? TransportConnection { get; init; }
         public Func<IOrderOutcome, bool>? Check { get; init; }
         public FailFirstCommit? CommitInterceptor { get; init; }
+        public SavepointCounter? SavepointCounter { get; init; }
     }
 
     private sealed class RunningBus(MessagingTestHost host, string connectionString, Recorder recorder)
@@ -574,11 +701,17 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
 
         public Recorder Recorder => recorder;
 
-        public async Task<OrderOutcome> RequestAsync(StoreOrder request)
+        public async Task<TResponse> RequestAsync<TResponse>(IEventRequest<TResponse> request)
         {
             await using var scope = host.Services.CreateAsyncScope();
             var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
             return await bus.RequestAsync(request, TestToken).AsTask().WaitAsync(s_timeout, TestToken);
+        }
+
+        public async Task PublishAsync(PersistOrder message)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IMessageBus>().PublishAsync(message, TestToken);
         }
 
         public async Task SendAsync(StoreOrder request)
@@ -625,6 +758,25 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
                 : new ValueTask<InterceptionResult>(result);
     }
 
+    public sealed class SavepointCounter : DbTransactionInterceptor
+    {
+        private int _count;
+
+        public int CountAtHandlerStart { get; private set; } = -1;
+
+        public void RecordHandlerStart() => CountAtHandlerStart = Volatile.Read(ref _count);
+
+        public override ValueTask<InterceptionResult> CreatingSavepointAsync(
+            DbTransaction transaction,
+            TransactionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            return new ValueTask<InterceptionResult>(result);
+        }
+    }
+
     public sealed record Delivery(string? MessageId, bool HasReplyAddress, Exception? Exception);
 
     public sealed class Recorder
@@ -648,6 +800,7 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         Reject,
         RejectPending,
         RejectAbortedTransaction,
+        ReturnNull,
         Throw
     }
 
@@ -671,6 +824,7 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
     {
         public async ValueTask<OrderOutcome> HandleAsync(StoreOrder request, CancellationToken cancellationToken)
         {
+            services.GetService<SavepointCounter>()?.RecordHandlerStart();
             recorder.RecordHandlerRun();
             db.Orders.Add(new Order { Id = request.Id });
             if (services.GetService<IMessageOutbox>() is not null)
@@ -710,6 +864,7 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
             return request.Behavior switch
             {
                 HandlerBehavior.Accept => new OrderOutcome(true, "accepted"),
+                HandlerBehavior.ReturnNull => null!,
                 HandlerBehavior.Throw => throw new InvalidOperationException("Handler threw."),
                 _ => new OrderOutcome(false, "rejected")
             };
@@ -722,6 +877,35 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         {
             recorder.Events.Writer.TryWrite(message);
             return default;
+        }
+    }
+
+    public sealed record PersistOrder(int Id);
+
+    public sealed class PersistOrderHandler(OrderContext db, SavepointCounter counter) : IEventHandler<PersistOrder>
+    {
+        public async ValueTask HandleAsync(PersistOrder message, CancellationToken cancellationToken)
+        {
+            counter.RecordHandlerStart();
+            db.Orders.Add(new Order { Id = message.Id });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    public readonly record struct OrderStatus(bool Success);
+
+    public sealed record StoreOrderWithStatus(int Id) : IEventRequest<OrderStatus>;
+
+    public sealed class StoreOrderWithStatusHandler(OrderContext db)
+        : IEventRequestHandler<StoreOrderWithStatus, OrderStatus>
+    {
+        public async ValueTask<OrderStatus> HandleAsync(
+            StoreOrderWithStatus request,
+            CancellationToken cancellationToken)
+        {
+            db.Orders.Add(new Order { Id = request.Id });
+            await db.SaveChangesAsync(cancellationToken);
+            return new OrderStatus(false);
         }
     }
 

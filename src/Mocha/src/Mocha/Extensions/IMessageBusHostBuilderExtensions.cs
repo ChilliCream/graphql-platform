@@ -15,9 +15,10 @@ namespace Mocha;
 public static class MessageBusHostBuilderExtensions
 {
     /// <summary>
-    /// Adds a check for non-null request responses assignable to <typeparamref name="TResponse"/>; any matching check
-    /// returning <see langword="true"/> marks the response as a failure. With <c>UseTransaction()</c> and savepoint
-    /// support, a failure undoes the handler's changes without suppressing the reply.
+    /// Adds a check for non-null request responses assignable to <typeparamref name="TResponse"/>; with
+    /// <c>UseTransaction()</c>, a failure reported by any check undoes the handler's changes without suppressing
+    /// the reply. Only handlers whose declared response type could match a check need savepoints; an interface
+    /// or <see cref="object"/> response or check can require a savepoint without ever matching at runtime.
     /// </summary>
     /// <typeparam name="TResponse">The response type the check applies to.</typeparam>
     /// <param name="builder">The host builder.</param>

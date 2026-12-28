@@ -1,7 +1,7 @@
 namespace Mocha;
 
 /// <summary>
-/// A point to which the consumer can roll back without ending its transaction.
+/// Marks the start of request handler execution and allows its changes to be undone without ending the transaction.
 /// </summary>
 internal interface IConsumerSavepoint
 {

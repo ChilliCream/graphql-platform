@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Mocha.Features;
 using Mocha.Outbox;
 using Mocha.Scheduling;
 using System.Runtime.ExceptionServices;
@@ -138,7 +137,7 @@ internal sealed class EntityFrameworkConsumerExecutionStrategy(Type contextType)
     }
 }
 
-internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextType)
+internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextType, bool canCheckResponse)
 {
     private readonly OutboxSendAfterCommit _sendAfterCommit = new(contextType);
 
@@ -151,16 +150,13 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
             .ConfigureAwait(false);
         await using var transactionDisposal = transaction.ConfigureAwait(false);
 
-        if (context.Runtime.Features.Get<FailureCheckFeature>() is null)
+        IConsumerSavepoint? outer = null;
+        if (canCheckResponse)
         {
-            await _sendAfterCommit
-                .CommitAsync(context, next, dbContext, transaction, CommitAsync)
-                .ConfigureAwait(false);
-            return;
+            outer = context.Features.Get<IConsumerSavepoint>();
+            context.Features.Set<IConsumerSavepoint>(
+                new EntityFrameworkConsumerSavepoint(dbContext, transaction, outer));
         }
-
-        var outer = context.Features.Get<IConsumerSavepoint>();
-        context.Features.Set<IConsumerSavepoint>(new EntityFrameworkConsumerSavepoint(dbContext, transaction, outer));
 
         try
         {
@@ -170,7 +166,10 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
         }
         finally
         {
-            context.Features.Set(outer);
+            if (canCheckResponse)
+            {
+                context.Features.Set(outer);
+            }
         }
     }
 
@@ -194,9 +193,10 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
 
     public static ConsumerMiddlewareConfiguration Create(Type contextType)
         => new(
-            (_, next) =>
+            (factoryContext, next) =>
             {
-                var middleware = new EntityFrameworkTransactionConsumeMiddleware(contextType);
+                var canCheckResponse = factoryContext.Consumer is IFailureCheckConsumer { CanCheckResponse: true };
+                var middleware = new EntityFrameworkTransactionConsumeMiddleware(contextType, canCheckResponse);
                 return ctx => middleware.InvokeAsync(ctx, next);
             },
             "EntityFrameworkTransaction");
