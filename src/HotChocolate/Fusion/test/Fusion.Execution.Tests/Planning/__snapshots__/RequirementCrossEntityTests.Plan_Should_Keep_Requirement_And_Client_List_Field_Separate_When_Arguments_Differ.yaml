@@ -1,4 +1,4 @@
-id: 3ce15a7eff8f7452aa1acaecf01ca5e18c5c28148db45714507ceb8452a492f6
+id: fc807e71a8720ddd6bdab7a90281026da633a238d128b19454d44a0a859dbbea
 operation:
   - document: |
       {
@@ -124,13 +124,13 @@ nodes:
               id
             }
             fusion__requirement_comments_0: comments(limit: 3) {
-              __typename
+              id
             }
           }
         }
-      hash: 62b7a1324dec7dd7490388a33e856bcb32853c9bf7d2898500411afccaa696c7
-      shortHash: 62b7a132
-      xxHash: 1363662557268852506
+      hash: dcaf88267f19b1678aa018515284390e18e99db8b8cc23ef6355c7a451d506be
+      shortHash: dcaf8826
+      xxHash: 76701973772476209
     lookupTypeName: Post
     resultSelectionSet: >-
       { comments fusion__requirement_comments_0 }

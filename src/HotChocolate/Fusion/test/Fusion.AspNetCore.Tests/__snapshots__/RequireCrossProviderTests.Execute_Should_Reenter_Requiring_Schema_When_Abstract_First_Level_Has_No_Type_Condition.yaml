@@ -185,6 +185,7 @@ sourceSchemas:
                         id
                       }
                     }
+                    id
                   }
                 }
         response:
@@ -223,25 +224,28 @@ sourceSchemas:
                       "customer": {
                         "__typename": "Customer",
                         "id": 20
-                      }
+                      },
+                      "id": 1
                     },
                     {
                       "customer": {
                         "__typename": "Customer",
                         "id": 30
-                      }
+                      },
+                      "id": 2
                     },
                     {
                       "customer": {
                         "__typename": "Customer",
                         "id": 20
-                      }
+                      },
+                      "id": 3
                     }
                   ]
                 }
               }
 operationPlan:
-  id: 10b70c67a4f3786ff760deff7cd31eefaa3d0eb6a767d41700d895fd749b36c6
+  id: 74c71ca0008bba557f4ed1c22f91677825254cd672a30bdf1b0b151061429df6
   operation:
     - document: |
         {
@@ -361,11 +365,12 @@ operationPlan:
                   id
                 }
               }
+              id
             }
           }
-        hash: 2921cdd51540a6da8e182f5e825962dd6adefcbd09dafbcea027a4f3740cb8d7
-        shortHash: 2921cdd5
-        xxHash: 3193713425186979845
+        hash: ca543f2a9fb94ce2a168337fdb09c6f83f552420f298aa1f9d4e27fd8c18b6bd
+        shortHash: ca543f2a
+        xxHash: 17018399351005896653
       resultSelectionSet: >-
-        { orders { customer { __typename ... on Customer { id } } } }
+        { orders { customer { __typename ... on Customer { id } } id } }
       batchingGroupId: 5

@@ -805,7 +805,7 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_ReadListAsItIs_When_FirstReadSelectsFieldThatItsSchemaOnlyProvides()
+    public void Plan_Should_KeepReadsSeparate_When_FirstReadSelectsFieldThatItsSchemaOnlyProvides()
     {
         // arrange
         var schema = ComposeSchema(ItemSchemaA, ProvidedItemSchemaB, ProvidedItemSchemaC);
@@ -832,6 +832,116 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
 
         // assert
         MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_KeepTheFirstKeyResponseName_When_TheSecondReadNeedsTheKey()
+    {
+        // arrange
+        var schema = ComposeSchema(ItemSchemaA, ProvidedItemSchemaB, ProvidedItemSchemaC);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                bits { key: id label }
+                ... on Car { bits { name } }
+              }
+            }
+            """);
+
+        // assert
+        var lookup = Assert.Single(plan.AllNodes.OfType<ApolloOperationExecutionNode>());
+        System.Text.Encoding.UTF8.GetString(lookup.Operation.Value.Span).MatchInlineSnapshot(
+            "query($representations: [_Any!]!) { _entities(representations: $representations) "
+            + "{ ... on Item { bits { name key: id } } } }");
+    }
+
+    [Theory]
+    [InlineData(
+        "query($a: Boolean!) { items { id bits @include(if: $a) { id } ... on Car { bits { name } } } }",
+        true,
+        "bits { name id @include(if: $a) }")]
+    [InlineData(
+        "query($a: Boolean!) { items { id group @include(if: $a) { ... on Shelf { bits { id } } } "
+        + "... on Car { group { ... on Shelf { bits { name } } } } } }",
+        false,
+        "bits { name id @include(if: $a) }")]
+    [InlineData(
+        "query($a: Boolean!) { items { id bits { ... @include(if: $a) { key: id label } } "
+        + "... on Car { bits { name } } } }",
+        false,
+        "bits { name ... @include(if: $a) { key: id } }")]
+    [InlineData(
+        "query($a: Boolean!) { items { id bits @include(if: $a) { key: id } ... on Car { bits { key: name } } } }",
+        false,
+        "bits { key: name }")]
+    [InlineData(
+        "query($a: Boolean!) { items { id bits(first: 2, active: true) @include(if: $a) { id } "
+        + "... on Car { bits(active: true, first: 2) { name } } } }",
+        false,
+        "bits(active: true, first: 2) { name id @include(if: $a) }")]
+    [InlineData(
+        "query($a: Boolean!) { items { id bits(filter: { first: 2, active: true }) @include(if: $a) { id } "
+        + "... on Car { bits(filter: { active: true, first: 2 }) { name } } } }",
+        false,
+        "bits(filter: { active: true, first: 2 }) { name id @include(if: $a) }")]
+    [InlineData(
+        "query($a: Boolean!) { items { id chips { id ... @include(if: $a) { key: partId label } } "
+        + "... on Car { chips { name } } } }",
+        false,
+        "chips { name id ... @include(if: $a) { key: partId } }")]
+    [InlineData(
+        "query($a: Boolean!) { items { id chips { id ... @include(if: $a) { key: partId label } } "
+        + "... on Car { chips { key: name } } } }",
+        false,
+        "chips { key: name }")]
+    public void Plan_Should_RespectKeyScope_When_AListIsReadAgain(
+        string operation, bool namespaced, string expectedSelection)
+    {
+        // arrange
+        var lookup = namespaced
+            ? "type Query { items: [Item!]! catalog: Catalog! } "
+                + "type Catalog { version: String itemById(id: ID!): Item @lookup @internal }"
+            : "type Query { items: [Item!]! itemById(id: ID!): Item @lookup @internal }";
+        var schema = ComposeSchema(
+            ItemSchemaA,
+            $$"""
+            # name: b
+            {{lookup}}
+            type Item @interfaceObject @key(fields: "id") {
+              id: ID!
+              bits(first: Int, active: Boolean, filter: Filter): [Bit!]!
+              chips: [Chip!]!
+              group: Result
+            }
+            input Filter { first: Int active: Boolean }
+            union Result = Shelf
+            type Shelf { bits: [Bit!]! }
+            type Bit @key(fields: "id") { id: ID! label: String name: String }
+            type Chip @key(fields: "id partId") { id: ID! partId: ID! label: String name: String }
+            """,
+            """
+            # name: d
+            type Query {
+              bitById(id: ID!): Bit @lookup @internal
+              chipById(id: ID!, partId: ID!): Chip @lookup @internal
+            }
+            type Bit @key(fields: "id") { id: ID! rating: String }
+            type Chip @key(fields: "id partId") { id: ID! partId: ID! rating: String }
+            """);
+
+        // act
+        var plan = PlanOperation(schema, operation);
+
+        // assert
+        var requests = plan.AllNodes.OfType<OperationExecutionNode>().Where(n => n.SchemaName == "b").ToArray();
+        Assert.Equal(2, requests.Length);
+        var secondRead = Assert.Single(requests, node => !node.Source.IsRoot);
+        Assert.Contains(expectedSelection, System.Text.Encoding.UTF8.GetString(secondRead.Operation.Value.Span));
     }
 
     private static FusionSchemaDefinition ComposeInterfaceObjectSchema(

@@ -66,6 +66,7 @@ public sealed partial class OperationPlanner
             ? null
             : PolicyMarker.TryCreate(_schema, policyContext, operation);
 
+        planSteps = SelectKeysOfListsReadTwice(planSteps);
         planSteps = TransformPlanSteps(planSteps, operationDefinition, marker);
 
         var hasVariables = operationDefinition.VariableDefinitions.Count > 0
