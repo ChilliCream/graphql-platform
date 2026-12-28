@@ -38,15 +38,14 @@ internal sealed class FusionConfigurationPublishStartCommand : Command
             throw new ExitException(
                 Messages.NoFusionRequestId);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             "Starting composition",
-            "Failed to start the composition."))
-        {
-            await fusionConfigurationClient.ClaimDeploymentSlotAsync(requestId, cancellationToken);
+            "Failed to start the composition.");
 
-            activity.Success($"Started composition for request '{requestId.EscapeMarkup()}'.");
+        await fusionConfigurationClient.ClaimDeploymentSlotAsync(requestId, cancellationToken);
 
-            return ExitCodes.Success;
-        }
+        activity.Success($"Started composition for request '{requestId.EscapeMarkup()}'.");
+
+        return ExitCodes.Success;
     }
 }

@@ -43,6 +43,7 @@ public sealed class EnumTypeTests : TypeTestBase
     public void EnumType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddEnumType(d => d
                 .Name(dep => dep.Name + "Enum")
@@ -50,6 +51,7 @@ public sealed class EnumTypeTests : TypeTestBase
                 .Value("BAR"))
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<EnumType>("StringEnum");
@@ -77,6 +79,7 @@ public sealed class EnumTypeTests : TypeTestBase
     public void GenericEnumType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddEnumType(d => d
                 .Name(dep => dep.Name + "Enum")
@@ -84,6 +87,7 @@ public sealed class EnumTypeTests : TypeTestBase
                 .Value("ABC"))
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<EnumType>("StringEnum");

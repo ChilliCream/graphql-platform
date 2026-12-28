@@ -46,55 +46,54 @@ internal sealed class CreateEnvironmentCommand : Command
             Opt<EnvironmentNameOption>.Instance,
             cancellationToken);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Creating environment '{name.EscapeMarkup()}'",
-            "Failed to create the environment."))
+            "Failed to create the environment.");
+
+        var data = await client.CreateEnvironmentAsync(workspaceId, name, cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.CreateEnvironmentAsync(workspaceId, name, cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        ICreateEnvironmentCommandMutation_PushWorkspaceChanges_Errors_UnauthorizedOperation err => err.Message,
-                        ICreateEnvironmentCommandMutation_PushWorkspaceChanges_Errors_ChangeStructureInvalid err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    ICreateEnvironmentCommandMutation_PushWorkspaceChanges_Errors_UnauthorizedOperation err => err.Message,
+                    ICreateEnvironmentCommandMutation_PushWorkspaceChanges_Errors_ChangeStructureInvalid err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                return ExitCodes.Error;
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            var changeResult = data.Changes?.SingleOrDefault();
-            if (changeResult is null)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            if (changeResult.Error is IError changeError)
-            {
-                await activity.FailAllAsync();
-                console.Error.WriteErrorLine(changeError.Message);
-                return ExitCodes.Error;
-            }
-
-            if (changeResult.Result is not IEnvironmentDetailPrompt_Environment detail)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Created environment '{name.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(EnvironmentDetailPrompt.From(detail).ToObject()));
-
-            return ExitCodes.Success;
+            return ExitCodes.Error;
         }
+
+        var changeResult = data.Changes?.SingleOrDefault();
+        if (changeResult is null)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        if (changeResult.Error is IError changeError)
+        {
+            await activity.FailAllAsync();
+            console.Error.WriteErrorLine(changeError.Message);
+            return ExitCodes.Error;
+        }
+
+        if (changeResult.Result is not IEnvironmentDetailPrompt_Environment detail)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Created environment '{name.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(EnvironmentDetailPrompt.From(detail).ToObject()));
+
+        return ExitCodes.Success;
     }
 }

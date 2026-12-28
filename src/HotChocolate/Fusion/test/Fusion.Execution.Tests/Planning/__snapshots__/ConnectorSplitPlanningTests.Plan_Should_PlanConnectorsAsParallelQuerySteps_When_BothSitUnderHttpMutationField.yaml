@@ -1,0 +1,96 @@
+id: a484fb004d6882beb31d3e7e784664ee96812c9404d76cb9edf6e01ec840cdad
+operation:
+  - document: |
+      mutation {
+        user {
+          rename(name: "x") {
+            id
+            name
+          }
+          delete
+          id @fusion__requirement
+        }
+      }
+    kind: Mutation
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 5
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Mutation_user_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Mutation
+      document: |
+        mutation Op_123456789101112_1 {
+          user {
+            id
+          }
+        }
+      hash: 81bdf09c354d3c8441d9c4c4aa23140c4646e4673dd2919eeb1645fa82e1f499
+      shortHash: 81bdf09c
+      xxHash: 10018232792547223163
+    resultSelectionSet: >-
+      { user }
+  - id: 2
+    type: Operation
+    schema: crm_UserMutations_rename_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          fusion__lookup_userMutationsById(id: $__fusion_1_id) {
+            rename(name: "x") {
+              id
+              name
+            }
+          }
+        }
+      hash: c7ab7717fc22ea561bb374ed31979b5d564a349728433f0d996cc2712a94aed8
+      shortHash: c7ab7717
+      xxHash: 15117959291398661029
+    lookupTypeName: UserMutations
+    resultSelectionSet: >-
+      { rename }
+    source: $.fusion__lookup_userMutationsById
+    target: $.user
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.user
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: crm_UserMutations_delete_0
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_id: ID!) {
+          fusion__lookup_userMutationsById(id: $__fusion_2_id) {
+            delete
+          }
+        }
+      hash: d0097054706c81f335b6d3e4ce33a2a605155716db007331edff892f6e1a3df9
+      shortHash: d0097054
+      xxHash: 11305183752948642744
+    lookupTypeName: UserMutations
+    resultSelectionSet: >-
+      { delete }
+    source: $.fusion__lookup_userMutationsById
+    target: $.user
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.user
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
