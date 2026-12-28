@@ -27,151 +27,79 @@ internal static class SelectionPathWalker
         ISelectionSetIndex selectionSetIndex,
         uint terminalSelectionSetId)
     {
-        IOutputTypeDefinition currentType = compositeSchema.GetOperationType(operationDefinitionNode.Operation);
-        var currentSelectionSetNode = operationDefinitionNode.SelectionSet;
-
+        var walk = new PathWalk(path, compositeSchema, selectionSetIndex, terminalSelectionSetId);
+        var operationType = compositeSchema.GetOperationType(operationDefinitionNode.Operation);
         var segments = new Stack<ISelectionPathSegment>();
 
-        for (var i = 0; i < path.Length; i++)
+        if (walk.Descend(0, operationDefinitionNode.SelectionSet, operationType, segments))
         {
-            var segment = path[i];
-
-            switch (segment.Kind)
-            {
-                case SelectionPathSegmentKind.Root or SelectionPathSegmentKind.Field:
-                    var fieldAliasOrName = segment.Name;
-
-                    var fieldSelection = FindThroughAnonymousFragments<FieldNode>(
-                        currentSelectionSetNode,
-                        f => (f.Name.Value == fieldAliasOrName || f.Alias?.Value == fieldAliasOrName)
-                            && ChildSelectionSetIdMatches(
-                                f,
-                                selectionSetIndex,
-                                terminalSelectionSetId),
-                        segments);
-
-                    fieldSelection ??= FindThroughAnonymousFragments<FieldNode>(
-                        currentSelectionSetNode,
-                        f => f.Name.Value == fieldAliasOrName || f.Alias?.Value == fieldAliasOrName,
-                        segments);
-
-                    if (fieldSelection is null)
-                    {
-                        return null;
-                    }
-
-                    if (currentType is not FusionComplexTypeDefinition complexType
-                        || !complexType.Fields.TryGetField(fieldSelection.Name.Value, allowInaccessibleFields: true, out var field))
-                    {
-                        return null;
-                    }
-
-                    currentType = field.Type.NamedType<IOutputTypeDefinition>();
-                    currentSelectionSetNode = fieldSelection.SelectionSet!;
-
-                    segments.Push(new FieldSelectionSegment(fieldSelection, field));
-
-                    break;
-
-                case SelectionPathSegmentKind.InlineFragment:
-                    var inlineFragmentSelection = FindThroughAnonymousFragments<InlineFragmentNode>(
-                        currentSelectionSetNode,
-                        f => f.TypeCondition?.Name.Value == segment.Name,
-                        segments);
-
-                    // A concrete type segment below an abstract type without a matching fragment
-                    // narrows the selection set of the abstract type itself.
-                    if (inlineFragmentSelection is null
-                        && currentType.IsAbstractType()
-                        && compositeSchema.Types.TryGetType<FusionObjectTypeDefinition>(
-                            segment.Name,
-                            allowInaccessibleFields: true,
-                            out var segmentType)
-                        && compositeSchema.GetPossibleTypes(currentType, includeInaccessible: true).Contains(segmentType))
-                    {
-                        inlineFragmentSelection = new InlineFragmentNode(
-                            null,
-                            new NamedTypeNode(segment.Name),
-                            [],
-                            currentSelectionSetNode);
-                    }
-
-                    if (inlineFragmentSelection is null)
-                    {
-                        return null;
-                    }
-
-                    IOutputTypeDefinition? typeCondition = null;
-                    if (inlineFragmentSelection.TypeCondition?.Name.Value is { } typeConditionName)
-                    {
-                        if (!compositeSchema.Types.TryGetType(
-                            typeConditionName,
-                            allowInaccessibleFields: true,
-                            out typeCondition))
-                        {
-                            return null;
-                        }
-
-                        currentType = typeCondition;
-                    }
-
-                    currentSelectionSetNode = inlineFragmentSelection.SelectionSet;
-
-                    segments.Push(new InlineFragmentSegment(inlineFragmentSelection, typeCondition));
-
-                    break;
-
-                default:
-                    throw new NotImplementedException(
-                        $"Segment kind '{segment.Kind}' is not supported.");
-            }
+            return segments;
         }
 
+        if (walk.Places != 1)
+        {
+            return null;
+        }
+
+        // The path leads to exactly one place, so it is taken without the selection set ID.
+        walk.AcceptsAnyPlace = true;
+        walk.Descend(0, operationDefinitionNode.SelectionSet, operationType, segments);
         return segments;
     }
 
-    /// <summary>
-    /// Determines whether a field's child selection set has the expected logical identifier.
-    /// </summary>
-    /// <param name="field">The field whose child selection set should be matched.</param>
-    /// <param name="index">The selection set index that assigns logical identifiers.</param>
-    /// <param name="terminalSelectionSetId">The logical identifier to match against.</param>
-    /// <returns>
-    /// <c>true</c> when the field's child selection set matches
-    /// <paramref name="terminalSelectionSetId"/>, otherwise <c>false</c>.
-    /// </returns>
-    private static bool ChildSelectionSetIdMatches(
-        FieldNode field,
+    // The selection set is the terminal one or holds it in an anonymous fragment, which adds no
+    // segment to a path.
+    private static bool IsTerminalOrAnonymousBelow(
+        SelectionSetNode selectionSet,
         ISelectionSetIndex index,
         uint terminalSelectionSetId)
     {
-        if (field.SelectionSet is not { } childSelectionSet
-            || !index.IsRegistered(childSelectionSet))
+        if (IsTerminal(selectionSet, index, terminalSelectionSetId))
+        {
+            return true;
+        }
+
+        foreach (var selection in selectionSet.Selections)
+        {
+            if (selection is InlineFragmentNode { TypeCondition: null } anonymousFragment
+                && IsTerminalOrAnonymousBelow(
+                    anonymousFragment.SelectionSet,
+                    index,
+                    terminalSelectionSetId))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsTerminal(
+        SelectionSetNode selectionSet,
+        ISelectionSetIndex index,
+        uint terminalSelectionSetId)
+    {
+        if (!index.IsRegistered(selectionSet))
         {
             return false;
         }
 
-        var childId = index.GetId(childSelectionSet);
+        var id = index.GetId(selectionSet);
 
-        if (childId == terminalSelectionSetId)
+        if (id == terminalSelectionSetId)
         {
             return true;
         }
 
         // account for cloned selection-set IDs in either direction
         if (index.TryGetOriginalIdFromCloned(terminalSelectionSetId, out var originalTerminal)
-            && childId == originalTerminal)
+            && id == originalTerminal)
         {
             return true;
         }
 
-        if (index.TryGetOriginalIdFromCloned(childId, out var originalChild)
-            && originalChild == terminalSelectionSetId)
-        {
-            return true;
-        }
-
-        return false;
+        return index.TryGetOriginalIdFromCloned(id, out var originalId)
+            && originalId == terminalSelectionSetId;
     }
 
     private static T? FindThroughAnonymousFragments<T>(
@@ -206,6 +134,169 @@ internal static class SelectionPathWalker
         }
 
         return null;
+    }
+
+    // The walk of one selection path through an operation: field segments match fields by
+    // response name, and the walk stops at the first place that ends at the terminal selection set.
+    private sealed class PathWalk(
+        SelectionPath path,
+        FusionSchemaDefinition schema,
+        ISelectionSetIndex index,
+        uint terminalSelectionSetId)
+    {
+        /// <summary>
+        /// Gets the number of places the walk reached at the end of the path.
+        /// </summary>
+        public int Places { get; private set; }
+
+        /// <summary>
+        /// Gets or sets whether the walk stops at the first place it reaches, terminal or not.
+        /// </summary>
+        public bool AcceptsAnyPlace { get; set; }
+
+        /// <summary>
+        /// Walks the path from the segment at <paramref name="segmentIndex"/> into
+        /// <paramref name="selectionSet"/>, and returns <c>true</c> with the segments of the place
+        /// on <paramref name="segments"/> when it stops.
+        /// </summary>
+        public bool Descend(
+            int segmentIndex,
+            SelectionSetNode selectionSet,
+            IOutputTypeDefinition type,
+            Stack<ISelectionPathSegment> segments)
+        {
+            if (segmentIndex == path.Length)
+            {
+                Places++;
+                return AcceptsAnyPlace
+                    || IsTerminalOrAnonymousBelow(selectionSet, index, terminalSelectionSetId);
+            }
+
+            var segment = path[segmentIndex];
+
+            switch (segment.Kind)
+            {
+                case SelectionPathSegmentKind.Root or SelectionPathSegmentKind.Field:
+                    return type is FusionComplexTypeDefinition complexType
+                        && DescendIntoFields(segmentIndex, selectionSet, complexType, segments);
+
+                case SelectionPathSegmentKind.InlineFragment:
+                    return DescendIntoFragment(segmentIndex, selectionSet, type, segments);
+
+                default:
+                    throw new NotImplementedException(
+                        $"Segment kind '{segment.Kind}' is not supported.");
+            }
+        }
+
+        // Every field with the response name of the segment is tried, those of the selection set
+        // first and then those in its anonymous fragments.
+        private bool DescendIntoFields(
+            int segmentIndex,
+            SelectionSetNode selectionSet,
+            FusionComplexTypeDefinition type,
+            Stack<ISelectionPathSegment> segments)
+        {
+            var responseName = path[segmentIndex].Name;
+
+            foreach (var selection in selectionSet.Selections)
+            {
+                if (selection is FieldNode { SelectionSet: { } childSelectionSet } fieldNode
+                    && (fieldNode.Alias?.Value ?? fieldNode.Name.Value) == responseName
+                    && type.Fields.TryGetField(
+                        fieldNode.Name.Value,
+                        allowInaccessibleFields: true,
+                        out var field))
+                {
+                    segments.Push(new FieldSelectionSegment(fieldNode, field));
+
+                    if (Descend(
+                        segmentIndex + 1,
+                        childSelectionSet,
+                        field.Type.NamedType<IOutputTypeDefinition>(),
+                        segments))
+                    {
+                        return true;
+                    }
+
+                    segments.Pop();
+                }
+            }
+
+            foreach (var selection in selectionSet.Selections)
+            {
+                if (selection is InlineFragmentNode { TypeCondition: null } anonymousFragment)
+                {
+                    segments.Push(new InlineFragmentSegment(anonymousFragment, null));
+
+                    if (DescendIntoFields(
+                        segmentIndex,
+                        anonymousFragment.SelectionSet,
+                        type,
+                        segments))
+                    {
+                        return true;
+                    }
+
+                    segments.Pop();
+                }
+            }
+
+            return false;
+        }
+
+        // A type segment leads to one fragment: the first inline fragment with the type condition,
+        // or, below an abstract type without one, the selection set of the abstract type itself.
+        private bool DescendIntoFragment(
+            int segmentIndex,
+            SelectionSetNode selectionSet,
+            IOutputTypeDefinition type,
+            Stack<ISelectionPathSegment> segments)
+        {
+            var typeName = path[segmentIndex].Name;
+            var segmentCount = segments.Count;
+
+            var fragment = FindThroughAnonymousFragments<InlineFragmentNode>(
+                selectionSet,
+                f => f.TypeCondition?.Name.Value == typeName,
+                segments);
+
+            if (fragment is null
+                && type.IsAbstractType()
+                && schema.Types.TryGetType<FusionObjectTypeDefinition>(
+                    typeName,
+                    allowInaccessibleFields: true,
+                    out var segmentType)
+                && schema.GetPossibleTypes(type, includeInaccessible: true).Contains(segmentType))
+            {
+                fragment = new InlineFragmentNode(
+                    null,
+                    new NamedTypeNode(typeName),
+                    [],
+                    selectionSet);
+            }
+
+            if (fragment is not null
+                && schema.Types.TryGetType<IOutputTypeDefinition>(
+                    typeName,
+                    allowInaccessibleFields: true,
+                    out var typeCondition))
+            {
+                segments.Push(new InlineFragmentSegment(fragment, typeCondition));
+
+                if (Descend(segmentIndex + 1, fragment.SelectionSet, typeCondition, segments))
+                {
+                    return true;
+                }
+            }
+
+            while (segments.Count > segmentCount)
+            {
+                segments.Pop();
+            }
+
+            return false;
+        }
     }
 
     internal interface ISelectionPathSegment;
