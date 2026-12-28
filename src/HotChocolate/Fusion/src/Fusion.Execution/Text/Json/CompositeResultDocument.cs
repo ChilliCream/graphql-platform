@@ -622,7 +622,16 @@ public sealed partial class CompositeResultDocument : IDisposable
 
             if (newObject.TryGetProperty(selection.Utf8ResponseName, out var slot))
             {
-                AssignCompositeValue(slot, property.Value);
+                var row = _metaDb.Get(property.Value.Cursor);
+
+                if (row.TokenType is not ElementTokenType.None)
+                {
+                    AssignCompositeValue(slot, property.Value);
+                }
+                else if (row.SizeOrLength != 0)
+                {
+                    RecordSourceNull(slot.Cursor, failed: row.SizeOrLength == 2);
+                }
             }
         }
 
