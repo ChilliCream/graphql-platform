@@ -578,5 +578,6 @@
   </Folder>
   <Folder Name="/StrawberryShake/Tooling/test/">
     <Project Path="StrawberryShake/Tooling/test/Configuration.Tests/StrawberryShake.Tools.Configuration.Tests.csproj" />
+    <Project Path="StrawberryShake/Tooling/test/MSBuild.Tests/StrawberryShake.Tools.MSBuild.Tests.csproj" />
   </Folder>
 </Solution>
