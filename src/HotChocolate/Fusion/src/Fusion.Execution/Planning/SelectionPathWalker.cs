@@ -36,15 +36,8 @@ internal static class SelectionPathWalker
             return segments;
         }
 
-        if (walk.Places != 1)
-        {
-            return null;
-        }
-
-        // The path leads to exactly one place, so it is taken without the selection set ID.
-        walk.AcceptsAnyPlace = true;
-        walk.Descend(0, operationDefinitionNode.SelectionSet, operationType, segments);
-        return segments;
+        // A path that leads to exactly one place takes it without the selection set ID.
+        return walk.Places == 1 ? walk.FirstPlace : null;
     }
 
     // The selection set is the terminal one or holds it in an anonymous fragment, which adds no
@@ -150,9 +143,10 @@ internal static class SelectionPathWalker
         public int Places { get; private set; }
 
         /// <summary>
-        /// Gets or sets whether the walk stops at the first place it reaches, terminal or not.
+        /// Gets the segments of the first place the walk reached that does not end at the terminal
+        /// selection set, or <c>null</c> if there is none.
         /// </summary>
-        public bool AcceptsAnyPlace { get; set; }
+        public Stack<ISelectionPathSegment>? FirstPlace { get; private set; }
 
         /// <summary>
         /// Walks the path from the segment at <paramref name="segmentIndex"/> into
@@ -168,8 +162,14 @@ internal static class SelectionPathWalker
             if (segmentIndex == path.Length)
             {
                 Places++;
-                return AcceptsAnyPlace
-                    || IsTerminalOrAnonymousBelow(selectionSet, index, terminalSelectionSetId);
+
+                if (IsTerminalOrAnonymousBelow(selectionSet, index, terminalSelectionSetId))
+                {
+                    return true;
+                }
+
+                FirstPlace ??= new Stack<ISelectionPathSegment>(segments.Reverse());
+                return false;
             }
 
             var segment = path[segmentIndex];

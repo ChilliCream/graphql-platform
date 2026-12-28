@@ -100,7 +100,8 @@ public sealed class LookupKeyPathPlanningTests : FusionTestBase
                 chosen
               }
             }
-            """);
+            """,
+            new OperationPlannerOptions { MaxExpandedNodes = 50 });
 
         // assert
         // Each topProducts field keeps its own condition, so each has its own lookup of the link
