@@ -30,7 +30,11 @@ public sealed class RootStepDependencyDepthTests : FusionTestBase
         var options = new OperationPlannerOptions { UseDependencyDepth = true, DepthWeight = 10 };
         var pool = new DefaultObjectPool<OrderedDictionary<string, List<FieldSelectionNode>>>(
             new DefaultPooledObjectPolicy<OrderedDictionary<string, List<FieldSelectionNode>>>());
-        var planner = new OperationPlanner(schema, new OperationCompiler(schema, pool), options, TestPolicyResolver.Create());
+        var planner = new OperationPlanner(
+            schema,
+            new OperationCompiler(schema, pool),
+            options,
+            TestPolicyResolver.Create());
         var root = Parse("{ user { id } }");
         var index = SelectionSetIndexer.Create(root);
         var rootId = index.GetId(root.SelectionSet);
