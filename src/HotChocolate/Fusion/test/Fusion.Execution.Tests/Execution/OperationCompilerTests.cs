@@ -404,15 +404,37 @@ public sealed class OperationCompilerTests : FusionTestBase
         var definition = CreateStorageGrowthDefinition(lazy: true, selectionCount: 160);
         var operation = compiler.Compile("large", "large", "large", definition);
         var rootSelection = operation.RootSelectionSet.Selections[0];
-        var previousStorage = GetElementsById(operation);
+        var previousStorage = operation.ElementsById;
 
         // act
         operation.GetSelectionSet(rootSelection);
         OverwritePooledArray(previousStorage.Length);
 
         // assert
-        Assert.NotSame(previousStorage, GetElementsById(operation));
+        Assert.NotSame(previousStorage, operation.ElementsById);
         Assert.Same(rootSelection, previousStorage[rootSelection.Id]);
+    }
+
+    [Fact]
+    public void GetSelectionSet_Should_AddPropertyNameTable_When_StorageGrows()
+    {
+        // arrange
+        var compiler = new OperationCompiler(CreateSchema(), _fieldMapPool);
+        var definition = CreateStorageGrowthDefinition(lazy: true, selectionCount: 160);
+        var operation = compiler.Compile("large", "large", "large", definition);
+        var rootSelectionSet = operation.RootSelectionSet;
+        var previousElements = operation.ElementsById;
+
+        // act
+        var selectionSet = operation.GetSelectionSet(rootSelectionSet.Selections[0]);
+
+        // assert
+        // the row count of a table is one start row and two rows per property
+        Assert.NotSame(previousElements, operation.ElementsById);
+        Assert.Same(rootSelectionSet, previousElements[rootSelectionSet.Id]);
+        Assert.Same(selectionSet, operation.ElementsById[selectionSet.Id]);
+        Assert.Equal(3, PropertyNameTable.GetRowCount(rootSelectionSet.PropertyNames));
+        Assert.Equal(321, PropertyNameTable.GetRowCount(selectionSet.PropertyNames));
     }
 
     [Fact]
@@ -497,9 +519,6 @@ public sealed class OperationCompilerTests : FusionTestBase
         Array.Fill(array, new object());
         ArrayPool<object>.Shared.Return(array, clearArray: true);
     }
-
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_elementsById")]
-    private static extern ref object[] GetElementsById(Operation operation);
 
     public static FusionSchemaDefinition CreateSchema()
     {

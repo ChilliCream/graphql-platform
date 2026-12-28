@@ -147,6 +147,13 @@ public sealed class Operation : IOperation
     internal int DeferConditionCount => _deferConditions.Count;
 
     /// <summary>
+    /// Gets the selections and selection sets of this operation by ID. The array holds every
+    /// element that was obtained before this property is read, and its unused entries, which are
+    /// <c>null</c>, may be filled later.
+    /// </summary>
+    internal object?[] ElementsById => _elementsById;
+
+    /// <summary>
     /// Gets the selection set for the specified <paramref name="selection"/>
     /// if the selections named return type is an object type.
     /// </summary>

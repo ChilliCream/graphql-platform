@@ -184,11 +184,6 @@ public sealed partial class CompositeResultDocument
             => selectionAndFlags & OperationReferenceIdMask;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static OperationReferenceType ReadOperationReferenceType(int selectionAndFlags)
-            => (OperationReferenceType)(
-                (selectionAndFlags >>> OperationReferenceTypeShift) & OperationReferenceTypeMask);
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int PackSourceAndType(ElementTokenType tokenType, int sourceDocumentId)
             => ((int)tokenType & TokenTypeMask) | (sourceDocumentId << SourceDocumentIdShift);
 

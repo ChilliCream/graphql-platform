@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using HotChocolate.Buffers;
 using HotChocolate.Text.Json;
 
 namespace HotChocolate.Fusion.Text.Json;
@@ -159,21 +160,9 @@ public sealed partial class SourceResultDocument
     internal static int GetDataChunkIndex(int location) => location >>> DataOffsetBits;
 
     /// <summary>
-    /// Gets the offset of <paramref name="location"/> within its data chunk.
+    /// Gets the data chunk at <paramref name="chunkIndex"/>.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int GetDataChunkOffset(int location) => location & DataOffsetMask;
-
-    /// <summary>
-    /// Gets a reference to the first byte of the data chunk at <paramref name="chunkIndex"/>.
-    /// <paramref name="length"/> is the size of the chunk in bytes.
-    /// </summary>
-    internal ref byte GetDataChunk(int chunkIndex, out int length)
-    {
-        var segment = _segments[chunkIndex];
-        length = segment.Length;
-        return ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(segment.Buffer), segment.Offset);
-    }
+    internal MemorySegment GetDataSegment(int chunkIndex) => _segments[chunkIndex];
 
     /// <summary>
     /// Writes the value at <paramref name="cursor"/> into <paramref name="emitter"/>.
