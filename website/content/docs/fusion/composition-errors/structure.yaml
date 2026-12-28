@@ -1,0 +1,12 @@
+title: Composition Errors
+items:
+  - path: index
+    title: Overview
+  - path: invalid-field-sharing
+    title: Invalid Field Sharing
+  - path: invalid-shareable-usage
+    title: Invalid Shareable Usage
+  - path: override-from-self
+    title: Override from Self
+  - path: override-on-interface
+    title: Override on Interface
