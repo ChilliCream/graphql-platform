@@ -111,6 +111,7 @@ public static class GenerateCommand
 
             var statusCode = 0;
             var buildArtifacts = GetBuildArtifacts(args.Path);
+            var operationsByOutputDir = new Dictionary<string, List<SourceDocument>>();
 
             foreach (var configFileName in GetConfigFiles(args.Path, buildArtifacts))
             {
@@ -119,18 +120,26 @@ public static class GenerateCommand
                 var config = GraphQLConfig.FromJson(configBody);
                 var clientName = config.Extensions.StrawberryShake.Name;
                 var rootNamespace = args.RootNamespace ?? $"{clientName}NS";
-                var documents = GetGraphQLDocuments(configDir, config.Documents, buildArtifacts, config.Schema);
+                var operationOutputDir = args.OperationOutputDir ??
+                    Path.Combine(
+                        Path.GetDirectoryName(configFileName)!,
+                        config.Extensions.StrawberryShake.OutputDirectoryName ?? "Generated",
+                        "Operations");
+                var persistedOperations =
+                    args.Strategy is RequestStrategy.PersistedOperation && !args.RelayFormat
+                        ? GetPersistedOperationFiles(operationOutputDir)
+                        : [];
+                var documents = GetGraphQLDocuments(
+                    configDir,
+                    config.Documents,
+                    [.. buildArtifacts, .. persistedOperations],
+                    config.Schema);
                 var settings = CreateSettings(config, args, rootNamespace);
                 var result = GenerateClient(settings.ClientName, documents, settings);
                 var outputDir = args.OutputDir ??
                     Path.Combine(
                         Path.GetDirectoryName(configFileName)!,
                         config.Extensions.StrawberryShake.OutputDirectoryName ?? "Generated");
-                var operationOutputDir = args.OperationOutputDir ??
-                    Path.Combine(
-                        Path.GetDirectoryName(configFileName)!,
-                        config.Extensions.StrawberryShake.OutputDirectoryName ?? "Generated",
-                        "Operations");
 
                 if (result.HasErrors())
                 {
@@ -143,12 +152,29 @@ public static class GenerateCommand
 
                     if (args.Strategy is RequestStrategy.PersistedOperation)
                     {
-                        await WritePersistedOperationsAsync(
-                            result,
+                        if (!operationsByOutputDir.TryGetValue(
                             operationOutputDir,
-                            args.RelayFormat,
-                            cancellationToken);
+                            out var operations))
+                        {
+                            operations = [];
+                            operationsByOutputDir.Add(operationOutputDir, operations);
+                        }
+
+                        operations.AddRange(
+                            result.Documents.Where(d => d.Kind is SourceDocumentKind.GraphQL));
                     }
+                }
+            }
+
+            if (statusCode is 0)
+            {
+                foreach (var (operationOutputDir, operations) in operationsByOutputDir)
+                {
+                    await WritePersistedOperationsAsync(
+                        operations,
+                        operationOutputDir,
+                        args.RelayFormat,
+                        cancellationToken);
                 }
             }
 
@@ -202,7 +228,7 @@ public static class GenerateCommand
         }
 
         private static async Task WritePersistedOperationsAsync(
-            CSharpGeneratorResult result,
+            List<SourceDocument> operations,
             string outputDir,
             bool relayFormat,
             CancellationToken cancellationToken)
@@ -211,12 +237,9 @@ public static class GenerateCommand
             {
                 var map = new SortedDictionary<string, string>();
 
-                foreach (var doc in result.Documents)
+                foreach (var operation in operations)
                 {
-                    if (doc.Kind is SourceDocumentKind.GraphQL)
-                    {
-                        map[doc.Hash!] = doc.SourceText;
-                    }
+                    map[operation.Hash!] = operation.SourceText;
                 }
 
                 var fileName = Path.Combine(outputDir, "operations.json");
@@ -230,27 +253,21 @@ public static class GenerateCommand
             }
             else
             {
-                if (Directory.Exists(outputDir))
+                foreach (var oldFile in GetPersistedOperationFiles(outputDir))
                 {
-                    foreach (var oldFile in Directory.GetFiles(outputDir, "*.graphql"))
-                    {
-                        File.Delete(oldFile);
-                    }
+                    File.Delete(oldFile);
                 }
 
-                foreach (var doc in result.Documents)
+                foreach (var operation in operations)
                 {
-                    if (doc.Kind is SourceDocumentKind.GraphQL)
-                    {
-                        var fileName = Path.Combine(outputDir, $"{doc.Hash}.graphql");
+                    var fileName = Path.Combine(outputDir, $"{operation.Hash}.graphql");
 
-                        EnsureWeCanWriteTheFile(fileName);
+                    EnsureWeCanWriteTheFile(fileName);
 
-                        await File.WriteAllTextAsync(
-                            fileName,
-                            doc.SourceText,
-                            cancellationToken);
-                    }
+                    await File.WriteAllTextAsync(
+                        fileName,
+                        operation.SourceText,
+                        cancellationToken);
                 }
             }
         }
