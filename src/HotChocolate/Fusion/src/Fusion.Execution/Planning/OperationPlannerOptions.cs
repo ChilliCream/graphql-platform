@@ -109,6 +109,7 @@ public sealed class OperationPlannerOptions
     /// <summary>
     /// Gets or sets whether <c>@defer</c> support is enabled in the planner.
     /// When disabled, the planner skips defer processing entirely.
+    /// <c>@defer</c> is not applied in subscription operations.
     /// </summary>
     public bool EnableDefer
     {
