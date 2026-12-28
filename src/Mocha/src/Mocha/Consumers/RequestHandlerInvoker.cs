@@ -2,6 +2,9 @@ using Mocha.Features;
 
 namespace Mocha;
 
+/// <summary>
+/// Invokes a request handler and undoes its changes when a failure check rejects the response.
+/// </summary>
 internal sealed class RequestHandlerInvoker<TRequest, TResponse>(FailureCheckFeature? failureChecks)
     where TRequest : IEventRequest<TResponse>
 {
