@@ -12,11 +12,11 @@ public static class FusionSetupUtilities
     /// Gets the max supported Fusion version.
     /// </summary>
 #if NITRO
+    // Only this build asks for the connector format. The other gateway refuses a configuration
+    // with connectors only after it has cached it, so it keeps asking for the earlier format.
     public static Version Version => WellKnownVersions.ConnectorGatewayFormatVersion;
 #else
-    // This gateway refuses a configuration with connectors only after it has cached it, so it
-    // does not ask for that format and keeps its last good configuration instead.
-    public static Version Version => WellKnownVersions.LatestGatewayFormatVersion;
+    public static Version Version { get; } = new(2, 0, 0, 0);
 #endif
 
     public static IFusionGatewayBuilder Configure(

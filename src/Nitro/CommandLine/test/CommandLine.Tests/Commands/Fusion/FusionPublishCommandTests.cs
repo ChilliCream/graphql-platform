@@ -1387,6 +1387,50 @@ public sealed class FusionPublishCommandTests(NitroCommandFixture fixture) : Fus
     }
 
     [Fact]
+    public async Task Publish_Should_WriteOnlyGatewayFormat2_0_When_TheConnectorSchemaIsReplacedWithoutConnectors()
+    {
+        // arrange
+        SetupSourceSchemaFile(
+            "weather/schema.graphqls",
+            "weather/schema-settings.json",
+            "weather",
+            "type Query { temperature: String }");
+        SetupStageCompositionSettings();
+        SetupArchiveFile();
+        SetupRequestDeploymentSlotMutation();
+        SetupRequestDeploymentSlotSubscription();
+        SetupClaimDeploymentSlotMutation();
+        SetupFusionConfigurationDownloadByNitroRule(await CreateConnectorArchiveAsync());
+        SetupFusionConfigurationValidationMutation();
+        SetupFusionConfigurationValidationSubscription();
+        var capturedStream = SetupFusionConfigurationUploadMutation();
+        SetupFusionConfigurationUploadSubscription();
+
+        // act
+        var result = await ExecuteCommandAsync(
+            "fusion",
+            "publish",
+            "--api-id",
+            ApiId,
+            "--stage",
+            Stage,
+            "--tag",
+            Tag,
+            "--source-schema-file",
+            "weather/schema.graphqls");
+
+        // assert
+        Assert.Equal(0, result.ExitCode);
+        using var archive = FusionArchive.Open(capturedStream);
+        Assert.Equal(
+            [WellKnownVersions.LatestGatewayFormatVersion],
+            await archive.GetSupportedGatewayFormatsAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(
+            ["weather"],
+            await archive.GetSourceSchemaNamesAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Publish_Should_WriteGatewayFormat2_0_When_TheStageIsEmptyAndNoSchemaHasAConnector()
     {
         // arrange
