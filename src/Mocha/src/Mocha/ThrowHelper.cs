@@ -39,6 +39,12 @@ internal static class ThrowHelper
             + "Register it via the source generator or AddMessage<T>(). "
             + "Set IsAotCompatible = false to allow runtime type registration.");
 
+    public static Exception NestedMessageTypesRequireReflection()
+        => new InvalidOperationException(
+            "AddNestedMessageTypes() finds the nested types of an abstract message type by reflection, "
+            + "which is not available when IsAotCompatible is true. "
+            + "Remove AddNestedMessageTypes() and register each nested message type with AddMessage<T>().");
+
     public static Exception DuplicateMessageIdentity(string identity, Type messageType, Type existingMessageType)
         => new InvalidOperationException(
             $"The message type '{messageType.FullName}' has the identity '{identity}', which is already "
