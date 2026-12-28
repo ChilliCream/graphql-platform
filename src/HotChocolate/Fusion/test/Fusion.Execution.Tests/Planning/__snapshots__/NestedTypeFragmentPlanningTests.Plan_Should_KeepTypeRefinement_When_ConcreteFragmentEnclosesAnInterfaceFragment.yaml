@@ -1,0 +1,79 @@
+id: d4ade002b58f2cc89bcaada91ac7c643417a9c6a3a257d48f812e80e096b0446
+operation:
+  - document: |
+      {
+        orders {
+          nr
+          box {
+            __typename @fusion__requirement
+            sku
+            ... on Crate {
+              grade
+              heavyCost
+              label
+              sku @fusion__requirement
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            nr
+            box {
+              __typename
+              sku
+              ... on Crate {
+                sku
+              }
+            }
+          }
+        }
+      hash: 216fa31abb9e4747b849f99857f2429881c3a63b2b5787e957adf68b6e1fddef
+      shortHash: 216fa31a
+      xxHash: 13071732201032662747
+    resultSelectionSet: >-
+      { orders { nr box { __typename sku ... on Crate { sku } } } }
+  - id: 2
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_sku: ID!) {
+          crateBySku(sku: $__fusion_1_sku) {
+            grade
+            heavyCost
+            label
+          }
+        }
+      hash: 18bb8aa3917c6a55fd719c893498e30ec7fc4a9d55342729b6058e1f65fa25d6
+      shortHash: 18bb8aa3
+      xxHash: 2299239464725121923
+    lookupTypeName: Crate
+    resultSelectionSet: >-
+      { grade heavyCost label }
+    source: $.crateBySku
+    target: $.orders.box<Crate>
+    requirements:
+      - name: __fusion_1_sku
+        type: ID!
+        path: $.orders.box<Crate>
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1
