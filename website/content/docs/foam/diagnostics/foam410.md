@@ -4,7 +4,7 @@ metaTitle: "FOAM410: Guarded step outside of a composition - Foam"
 description: "Run a step that declares Requires in a composition that establishes its conditions."
 ---
 
-FOAM410 reports uses of a step with `Requires` outside a composition's `Execute` when Foam sees the concrete type at a direct run, a conversion to a runnable interface, a delegate binding, or a Hot Chocolate resolver return. Run the step in a composition that establishes its conditions, or name the assumptions when testing the step on its own.
+FOAM410 reports uses of a step with `Requires` outside a composition's `Execute` when Foam sees the concrete type at a direct run, a conversion to a runnable interface, a delegate binding, a route handler that returns the step, or a Hot Chocolate resolver return. Run the step in a composition that establishes its conditions, or name the assumptions when testing the step on its own.
 
 # What you saw
 

@@ -13,6 +13,7 @@ internal static class FoamAnalyzerSet
         new FactoryBindingAnalyzer(),
         new ResourceAnalyzer(),
         new ResolverAnalyzer(),
+        new RouteHandlerAnalyzer(),
         new MappedCopySuppressor(),
         new StepEndpointSuppressor()
     ];

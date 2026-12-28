@@ -73,7 +73,9 @@ FOAM601 | Foam | Error | Incompatible message response
 FOAM602 | Foam | Error | Multiple message interfaces
 FOAM603 | Foam | Error | Message entry precondition
 FOAM604 | Foam | Error | Method that calls itself
+FOAM605 | Foam | Error | Step not run by the endpoint
 FOAM606 | Foam | Error | Resolver without a value
 FOAM607 | Foam | Error | Resolver that hides its step
 FOAM608 | Foam | Warning | Resolver type that Foam cannot use
+FOAM609 | Foam | Warning | Endpoint parameter not supported under Native AOT
 FOAM702 | Foam | Error | Unsupported C# version

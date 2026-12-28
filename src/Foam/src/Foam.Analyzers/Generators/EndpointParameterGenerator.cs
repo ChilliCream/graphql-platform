@@ -60,75 +60,34 @@ internal static class EndpointParameterGenerator
         var types = new List<ParameterType>();
         var names = GeneratedTypeNames.For(compilation);
         var asParameters = symbols.AsParametersAttribute;
-        var parameters = handler switch
+        foreach (var parameter in StepEndpointSyntax.GetParameters(handler))
         {
-            ParenthesizedLambdaExpressionSyntax lambda => lambda.ParameterList.Parameters,
-            SimpleLambdaExpressionSyntax lambda => SyntaxFactory.SingletonSeparatedList(lambda.Parameter),
-            AnonymousMethodExpressionSyntax { ParameterList: { } list } => list.Parameters,
-            _ => default
-        };
-        foreach (var parameter in parameters)
-        {
-            if (model.GetDeclaredSymbol(parameter, token) is IParameterSymbol authored)
+            if (model.GetDeclaredSymbol(parameter, token) is not IParameterSymbol authored)
             {
-                var group =
-                    asParameters is not null
-                    && authored
-                        .GetAttributes()
-                        .Any(attribute =>
-                            SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, asParameters)
-                        );
-                Add(authored.Type, group);
+                continue;
             }
-        }
-
-        return new(types);
-
-        void Add(ITypeSymbol type, bool group)
-        {
-            while (type is IArrayTypeSymbol array)
+            foreach (var binding in EndpointParameterTypes.Read(authored, compilation, asParameters))
             {
-                type = array.ElementType;
-            }
-            if (type is INamedTypeSymbol nullable
-                && nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
-            {
-                type = nullable.TypeArguments[0];
-            }
-            if (type is not INamedTypeSymbol { TypeKind: not TypeKind.Enum } named
-                || !CanName(named, compilation))
-            {
-                return;
-            }
-
-            if (named.TypeKind != TypeKind.Interface || DeclaresBinder(named))
-            {
-                Keep(named);
-            }
-
-            foreach (var contract in named.AllInterfaces)
-            {
-                if (DeclaresBinder(contract) && CanName(contract, compilation))
+                if (!binding.CanName || binding.Type is not INamedTypeSymbol { TypeKind: not TypeKind.Enum } named)
                 {
-                    Keep(contract);
+                    continue;
                 }
-            }
-
-            if (group)
-            {
-                for (var current = named; current is not null; current = current.BaseType)
+                if (named.TypeKind != TypeKind.Interface
+                    || EndpointParameterTypes.DeclaresBinder(named))
                 {
-                    foreach (var property in current.GetMembers().OfType<IPropertySymbol>())
+                    Keep(named);
+                }
+                foreach (var contract in EndpointParameterTypes.BinderInterfaces(named))
+                {
+                    if (EndpointParameterTypes.CanName(contract, compilation))
                     {
-                        if (property is
-                            { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsIndexer: false })
-                        {
-                            Add(property.Type, group: false);
-                        }
+                        Keep(contract);
                     }
                 }
             }
         }
+
+        return new(types);
 
         void Keep(INamedTypeSymbol type)
         {
@@ -156,35 +115,6 @@ internal static class EndpointParameterGenerator
 
         return false;
     }
-
-    private static bool DeclaresBinder(INamedTypeSymbol contract)
-        => contract
-            .GetMembers("BindAsync")
-            .Any(static member => member is IMethodSymbol { IsStatic: true, IsAbstract: false })
-        || contract
-            .GetMembers("TryParse")
-            .Any(static member =>
-                member
-                    is IMethodSymbol
-                {
-                    IsStatic: true,
-                    IsAbstract: false,
-                    IsExtern: false,
-                    Parameters.Length: > 0
-                } method
-                && method.Parameters[0].Type.SpecialType == SpecialType.System_String
-            );
-
-    private static bool CanName(ITypeSymbol type, Compilation compilation)
-        => type switch
-        {
-            INamedTypeSymbol { TypeKind: not TypeKind.Error, IsAnonymousType: false, IsFileLocal: false } named =>
-                compilation.IsSymbolAccessibleWithin(named, compilation.Assembly)
-                    && (named.ContainingType is null || CanName(named.ContainingType, compilation))
-                    && named.TypeArguments.All(argument => CanName(argument, compilation)),
-            IArrayTypeSymbol array => CanName(array.ElementType, compilation),
-            _ => false
-        };
 
     private static string? Write(IEnumerable<ParameterType> inputs)
     {

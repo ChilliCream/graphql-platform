@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Tests;
 
@@ -92,6 +93,113 @@ public sealed class GuardedStepUseTests
             private int Execute() => To.Id - From.Id;
         }
         """;
+
+    [Fact]
+    public async Task Analyze_Should_ReportGuardedUse_When_ARouteHandlerReturnsTheStep()
+    {
+        // arrange
+        var run = CompileRoute("(Project project) => Rename(project, \"x\")");
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        Assert.Equal("StepEndpointRouteBuilderExtensions", RouteOwner(run));
+        var issue = Assert.Single(issues);
+        Assert.Equal(("FOAM410", "Rename(project, \"x\")"), (issue.Id, Span(issue)));
+        Assert.Equal(
+            "'Rename(project, \"x\")' requires 'Projects.Writable' on input 'Project'. "
+                + "Foam verifies this only in the Execute of a composition. "
+                + "Call 'Rename' in a [Step] that establishes 'Projects.Writable' first, and run that step. "
+                + "Do not remove the condition from 'Rename'."
+                + DiagnosticMessages.Docs("FOAM410"),
+            issue.GetMessage());
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportGuardedUse_When_ARouteHandlerIsTheGuardedFactory()
+    {
+        // arrange
+        var run = CompileRoute("Projects.Steps.Rename");
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        Assert.Equal("EndpointRouteBuilderExtensions", RouteOwner(run));
+        Assert.Equal(["FOAM410", "FOAM605"], issues.Select(static issue => issue.Id));
+        Assert.All(issues, static issue => Assert.Equal("Projects.Steps.Rename", Span(issue)));
+    }
+
+    [Fact]
+    public async Task Analyze_Should_AcceptTheHandler_When_ItReturnsACompositionThatEstablishesTheCondition()
+    {
+        // arrange
+        var run = CompileRoute(
+            "(Project project) => RenameChecked(project)",
+            """
+            public sealed record Denied;
+
+            [Step] public sealed partial record CheckWrite([Ensures<Writable>] Project Project)
+            {
+                private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new Denied());
+
+                private static bool IsWritable([Proves<Writable>] Project project) => project.Id > 0;
+            }
+
+            [Step] public sealed partial record RenameChecked(Project Project)
+            {
+                private IStep<Project> Execute() => CheckWrite(Project).Then(_ => Rename(Project, "x"));
+            }
+            """);
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        Assert.Equal("StepEndpointRouteBuilderExtensions", RouteOwner(run));
+        Assert.Empty(issues);
+    }
+
+    private static string RouteOwner(RunResult run)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var tree = run.Output.SyntaxTrees.Single(tree => tree.FilePath == "Steps.cs");
+        var mapping = tree.GetRoot(token)
+            .DescendantNodes()
+            .OfType<InvocationExpressionSyntax>()
+            .Single(static call => call.Expression.ToString() == "app.MapPost");
+        var method =
+            Assert.IsType<IMethodSymbol>(
+                run.Output.GetSemanticModel(tree).GetSymbolInfo(mapping, token).Symbol,
+                exactMatch: false);
+        return method.ContainingType.Name;
+    }
+
+    private static RunResult CompileRoute(string handler, string extra = "")
+    {
+        var test = new CompilationTest(
+            $$"""
+            using Microsoft.AspNetCore.Builder;
+            using Microsoft.AspNetCore.Routing;
+            using Foam;
+            using static Foam.Flow;
+            using static Projects.Steps;
+            namespace Projects;
+            public static class Routes
+            {
+                public static void Map(IEndpointRouteBuilder app)
+                    => app.MapPost("/rename", {{handler}});
+            }
+            {{extra}}
+            """,
+            withAspNetCore: true);
+        test.Add(Steps, "Projects.cs");
+        return test.Run();
+    }
 
     [Theory]
     [InlineData("await e.ExecuteAsync(Rename(p, \"x\"));", "Rename(p, \"x\")")]

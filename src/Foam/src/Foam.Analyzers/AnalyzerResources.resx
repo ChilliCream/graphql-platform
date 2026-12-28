@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="EndpointNativeAotChecks_Advice_ConstructorName" xml:space="preserve">
+    <value>{0} constructor</value>
+  </data>
+  <data name="EndpointNativeAotChecks_Advice_FormModel" xml:space="preserve">
+    <value>ASP.NET Core cannot read '{0}' from a form there, and every endpoint of the application answers 500. Take the form values as single parameters.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_Advice_MetadataStruct" xml:space="preserve">
+    <value>'{0}' is a struct that implements 'IEndpointParameterMetadataProvider', and every endpoint of the application answers 500 there. Make '{0}' a class.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_Advice_StructBinder" xml:space="preserve">
+    <value>'{0}' is a struct with 'BindAsync', and this endpoint answers 500 there. Make '{0}' a class.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_Advice_UnusableType" xml:space="preserve">
+    <value>Foam cannot name '{0}' in generated code, so the trimmer removes what the binding reads. Use a type that is at least internal and has no type parameter.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_Analyze_CannotBindParameter" xml:space="preserve">
+    <value>'{0}' cannot bind '{1}' in a Native AOT application.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_Analyze_OpaqueHandler" xml:space="preserve">
+    <value>'{0}' gets its handler from '{1}', and Foam cannot see its parameters in a Native AOT application.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_Analyze_WriteInlineLambda" xml:space="preserve">
+    <value>Write the lambda in the call.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_BinderAdvice_DynamicCode" xml:space="preserve">
+    <value>The binder '{0}' has [RequiresDynamicCode]: {1} Use a binder that works in Native AOT.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_BinderAdvice_DynamicCodeThenUnreferencedCode" xml:space="preserve">
+    <value>The binder '{0}' has [RequiresDynamicCode]: {1} The binder '{0}' has [RequiresUnreferencedCode]: {2} Use a binder that works in Native AOT.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_BinderAdvice_UnreferencedCode" xml:space="preserve">
+    <value>The binder '{0}' has [RequiresUnreferencedCode]: {1} Use a binder that works in Native AOT.</value>
+  </data>
+  <data name="EndpointNativeAotChecks_BinderAdvice_UnreferencedCodeThenDynamicCode" xml:space="preserve">
+    <value>The binder '{0}' has [RequiresUnreferencedCode]: {1} The binder '{0}' has [RequiresDynamicCode]: {2} Use a binder that works in Native AOT.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_ExplicitReturnType" xml:space="preserve">
+    <value>Omit the explicit return type so C# can select the Foam overload.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_InlineLambda" xml:space="preserve">
+    <value>Call '{0}.{1}' with the lambda itself.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_MethodGroup" xml:space="preserve">
+    <value>'{0}' is a method group. Write a lambda: '{1}'.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_MethodGroupWithMetadata" xml:space="preserve">
+    <value>'{0}' is a method group. Write a lambda: '{1}'. Repeat the attributes and default values of '{0}' on the lambda.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_MissingPackage" xml:space="preserve">
+    <value>The project does not reference 'Foam.AspNetCore'. Add the package.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_NullableStep" xml:space="preserve">
+    <value>Return a non-nullable step from the handler.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_OpenErrorContract" xml:space="preserve">
+    <value>Foam cannot list the errors of '{0}'. Declare a [Step] whose Execute returns this expression, and return that step.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_TaskResult" xml:space="preserve">
+    <value>The handler returns '{0}'. Return the step without a task, and move the awaited work into a leaf.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_TooManyParameters" xml:space="preserve">
+    <value>The handler has {0} parameters, and Foam supports {1}. Group them in a type and mark the parameter with [AsParameters].</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_UnsupportedMapping" xml:space="preserve">
+    <value>Foam runs steps from MapGet, MapPost, MapPut, MapPatch and MapDelete. Use one of these methods.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Advise_UseLambda" xml:space="preserve">
+    <value>Write the handler as a lambda that returns the step.</value>
+  </data>
+  <data name="RouteHandlerAnalyzer_Analyze_StepNotRun" xml:space="preserve">
+    <value>'{0}' does not run the step that this handler returns. ASP.NET Core writes the step itself as JSON.</value>
+  </data>
+</root>

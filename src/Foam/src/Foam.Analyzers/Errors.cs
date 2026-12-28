@@ -307,6 +307,15 @@ internal static class Errors
         "A method outside a step calls itself instead of the factory of the step it returns.");
 
     /// <summary>
+    /// A route handler returns a step that the selected ASP.NET Core overload does not run.
+    /// </summary>
+    public static readonly DiagnosticDescriptor StepNotRunByEndpoint = Error(
+        "FOAM605",
+        "Step not run by the endpoint",
+        "{0}",
+        "ASP.NET Core writes the returned step as JSON instead of running it.");
+
+    /// <summary>
     /// A Hot Chocolate resolver returns a step whose value is Unit.
     /// </summary>
     public static readonly DiagnosticDescriptor ResolverWithoutValue = Error(
@@ -332,6 +341,15 @@ internal static class Errors
         "Resolver type that Foam cannot use",
         "{0}",
         "Generated code leaves out a value or an error of the step that it cannot name or whose use is reported.");
+
+    /// <summary>
+    /// A Foam endpoint has a parameter that cannot be bound under Native AOT.
+    /// </summary>
+    public static readonly DiagnosticDescriptor EndpointFailsUnderNativeAot = Warning(
+        "FOAM609",
+        "Endpoint parameter not supported under Native AOT",
+        "{0}",
+        "ASP.NET Core cannot bind this parameter under Native AOT.");
 
     /// <summary>
     /// A leaf returns a result whose success or failure cannot be determined.

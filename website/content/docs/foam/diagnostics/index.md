@@ -141,14 +141,16 @@ A step cannot be used as a Mocha message.
 
 # Methods that return a step
 
-A method, resolver or endpoint outside of a step returns a step in a form that Foam cannot run.
+Foam cannot run a step returned by a method, resolver or endpoint, or ASP.NET Core cannot bind a Foam endpoint parameter.
 
-| Code                    | Meaning                            | Severity |
-| ----------------------- | ---------------------------------- | -------- |
-| [FOAM604](./foam604.md) | Method that calls itself           | Error    |
-| [FOAM606](./foam606.md) | Resolver without a value           | Error    |
-| [FOAM607](./foam607.md) | Resolver that hides its step       | Error    |
-| [FOAM608](./foam608.md) | Resolver type that Foam cannot use | Warning  |
+| Code                    | Meaning                                           | Severity |
+| ----------------------- | ------------------------------------------------- | -------- |
+| [FOAM604](./foam604.md) | Method that calls itself                          | Error    |
+| [FOAM605](./foam605.md) | Step not run by the endpoint                      | Error    |
+| [FOAM606](./foam606.md) | Resolver without a value                          | Error    |
+| [FOAM607](./foam607.md) | Resolver that hides its step                      | Error    |
+| [FOAM608](./foam608.md) | Resolver type that Foam cannot use                | Warning  |
+| [FOAM609](./foam609.md) | Endpoint parameter not supported under Native AOT | Warning  |
 
 # Build settings
 

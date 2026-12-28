@@ -100,7 +100,9 @@ internal sealed class CompilationTest
                 ? [new FoamGenerator().AsSourceGenerator(), new GraphQLServerGenerator().AsSourceGenerator()]
                 : [new FoamGenerator().AsSourceGenerator()],
             parseOptions: _parseOptions,
-            optionsProvider: _projectReferences is null ? null : new ProjectReferenceOptions(_projectReferences),
+            optionsProvider: _projectReferences is null
+                ? null
+                : new BuildPropertyOptions("FoamProjectReferences", _projectReferences),
             driverOptions: new GeneratorDriverOptions(
                 _withImplementationOutput
                     ? IncrementalGeneratorOutputKind.None
@@ -281,20 +283,24 @@ internal sealed class CompilationTest
         ];
     }
 
-    // Stands in for the property that the Foam build target passes to the compiler.
-    private sealed class ProjectReferenceOptions(string names) : AnalyzerConfigOptionsProvider
+    public static AnalyzerOptions WithBuildProperty(string property, string? value)
+        => new([], new BuildPropertyOptions(property, value));
+
+    private sealed class BuildPropertyOptions(string property, string? value) : AnalyzerConfigOptionsProvider
     {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values(names);
+        private static readonly AnalyzerConfigOptions s_empty = new Values("", null);
 
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Values(names: null);
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values($"build_property.{property}", value);
 
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Values(names: null);
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => s_empty;
 
-        private sealed class Values(string? names) : AnalyzerConfigOptions
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => s_empty;
+
+        private sealed class Values(string name, string? setting) : AnalyzerConfigOptions
         {
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
-                value = key == "build_property.FoamProjectReferences" ? names : null;
+                value = key == name ? setting : null;
                 return value is not null;
             }
         }
@@ -310,9 +316,12 @@ internal sealed record RunResult(
     public string GetSource(string name)
         => Result.GeneratedSources.Single(g => g.HintName == name + ".g.cs").SourceText.ToString();
 
-    public async Task<Diagnostic[]> AnalyzeAsync()
+    public Task<Diagnostic[]> AnalyzeAsync() => AnalyzeAsync(options: null);
+
+    public async Task<Diagnostic[]> AnalyzeAsync(AnalyzerOptions? options)
     {
-        var diagnostics = await Output.WithAnalyzers(FoamAnalyzerSet.All)
+        var diagnostics = await Output
+            .WithAnalyzers(FoamAnalyzerSet.All, options)
             .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
         return GeneratorDiagnostics.Concat(diagnostics)
             .OrderBy(d => d.Location.SourceSpan.Start)
