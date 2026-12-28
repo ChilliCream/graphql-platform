@@ -432,8 +432,10 @@ public sealed partial class OperationPlanner
         // We remove them here so later stages do not treat them as real selections.
         step = RemoveEmptySelectionSets(step);
 
-        // Discard steps that have no meaningful selections left.
-        if (IsEmptyOperation(step))
+        // Discard steps that have no meaningful selections left. A lookup step whose source
+        // selection set was removed as empty selects nothing either.
+        if (IsEmptyOperation(step)
+            || (step.Lookup is not null && FindSelectionSetNode(step.Definition, step.Source) is null))
         {
             transformed = step;
             return false;
@@ -3205,6 +3207,12 @@ public sealed partial class OperationPlanner
     private static SelectionSetNode GetSelectionSetNodeFromPath(
         OperationDefinitionNode operationDefinition,
         SelectionPath path)
+        => FindSelectionSetNode(operationDefinition, path)
+            ?? throw new InvalidOperationException($"No selection set was found at path '{path}'.");
+
+    private static SelectionSetNode? FindSelectionSetNode(
+        OperationDefinitionNode operationDefinition,
+        SelectionPath path)
     {
         var current = operationDefinition.SelectionSet;
 
@@ -3223,9 +3231,12 @@ public sealed partial class OperationPlanner
                 {
                     var selection = current.Selections
                         .OfType<InlineFragmentNode>()
-                        .FirstOrDefault(s => s.TypeCondition?.Name.Value == segment.Name)
-                        ?? throw new InvalidOperationException(
-                            $"Inline fragment on type '{segment.Name}' not found at path segment {i}.");
+                        .FirstOrDefault(s => s.TypeCondition?.Name.Value == segment.Name);
+
+                    if (selection is null)
+                    {
+                        return null;
+                    }
 
                     current = selection.SelectionSet;
                     break;
@@ -3238,8 +3249,7 @@ public sealed partial class OperationPlanner
 
                     if (selection?.SelectionSet is null)
                     {
-                        throw new InvalidOperationException(
-                            $"Field '{segment.Name}' not found or has no selection set at path segment {i}.");
+                        return null;
                     }
 
                     current = selection.SelectionSet;

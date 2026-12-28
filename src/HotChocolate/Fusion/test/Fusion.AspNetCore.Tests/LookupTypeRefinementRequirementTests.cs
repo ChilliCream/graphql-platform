@@ -11,6 +11,7 @@ namespace HotChocolate.Fusion;
 // The shipping source schema serves boxCost with a requirement on the weight, which only orders
 // owns. When the only field of a fragment on an implementing type is such a field, the lookup
 // of shipping returns the abstract type and still has to be asked for the implementing type.
+// The lookup step of a field whose requirement a third source schema serves is covered too.
 // Each test runs with the root list in its stable and in a rotated order.
 public sealed class LookupTypeRefinementRequirementTests : FusionTestBase
 {
@@ -448,6 +449,125 @@ public sealed class LookupTypeRefinementRequirementTests : FusionTestBase
         await MatchSnapshotAsync(gateway, request, result);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Lookup_Should_ResolveRequirement_When_RequiredValueComesFromThirdSchemaAndEachTypeHasFragment(bool rotate)
+    {
+        // arrange
+        using var orders = CreateOrders(
+            b => b
+                .AddQueryType<SingleBoxOrders.Query>()
+                .AddType<SingleBoxOrders.Crate>()
+                .AddType<SingleBoxOrders.Bag>(),
+            rotate);
+        using var shipping = CreateShipping(
+            b => b
+                .AddQueryType<ThirdSchemaShipping.Query>()
+                .AddType<ThirdSchemaShipping.Box>()
+                .AddType<ThirdSchemaShipping.Crate>()
+                .AddType<ThirdSchemaShipping.Bag>());
+        using var inventory = CreateSourceSchema(
+            "inventory",
+            b => b
+                .AddQueryType<PartInventory.Query>()
+                .AddType<PartInventory.Box>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("orders", orders),
+            ("shipping", shipping),
+            ("inventory", inventory)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            query testQuery {
+              orders {
+                nr
+                box {
+                  sku
+                  ... on Crate {
+                    boxCost
+                  }
+                  ... on Bag {
+                    boxCost
+                  }
+                }
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: Order(rotate));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Lookup_Should_ResolveRequirement_When_RequiredValueComesFromThirdSchemaAndOneTypeHasFragment(bool rotate)
+    {
+        // arrange
+        using var orders = CreateOrders(
+            b => b
+                .AddQueryType<SingleBoxOrders.Query>()
+                .AddType<SingleBoxOrders.Crate>()
+                .AddType<SingleBoxOrders.Bag>(),
+            rotate);
+        using var shipping = CreateShipping(
+            b => b
+                .AddQueryType<ThirdSchemaShipping.Query>()
+                .AddType<ThirdSchemaShipping.Box>()
+                .AddType<ThirdSchemaShipping.Crate>()
+                .AddType<ThirdSchemaShipping.Bag>());
+        using var inventory = CreateSourceSchema(
+            "inventory",
+            b => b
+                .AddQueryType<PartInventory.Query>()
+                .AddType<PartInventory.Box>());
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("orders", orders),
+            ("shipping", shipping),
+            ("inventory", inventory)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            query testQuery {
+              orders {
+                nr
+                box {
+                  sku
+                  ... on Crate {
+                    boxCost
+                  }
+                }
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(gateway, request, result, postFix: Order(rotate));
+    }
+
     private TestServer CreateOrders(Action<IRequestExecutorBuilder> configure, bool rotate)
         => CreateSourceSchema(
             "orders",
@@ -751,5 +871,76 @@ public sealed class LookupTypeRefinementRequirementTests : FusionTestBase
 
             public string? GetBoxCost([Require("weight")] int? weight) => $"{Sku}:{weight}";
         }
+    }
+
+    // One lookup returns the interface, and boxCost needs a value that only the inventory owns.
+    public static class ThirdSchemaShipping
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Box? GetBoxBySku(string sku)
+                => sku.StartsWith('b') ? new Bag(sku) : new Crate(sku);
+        }
+
+        [InterfaceType("Box")]
+        public interface Box
+        {
+            string? BoxCost { get; }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : Box
+        {
+            string? Box.BoxCost => null;
+
+            public string? GetBoxCost([Require("part.size")] int? size) => $"{Sku}:{size}";
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : Box
+        {
+            string? Box.BoxCost => null;
+
+            public string? GetBoxCost([Require("part.size")] int? size) => $"{Sku}:{size}";
+        }
+    }
+
+    // The inventory owns the part of each box, with the size 100 plus the number of a crate and 200 plus the number of a bag.
+    public static class PartInventory
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Crate? GetCrateBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Bag? GetBagBySku(string sku) => new(sku);
+        }
+
+        [InterfaceType("Box")]
+        public interface Box
+        {
+            Part Part { get; }
+        }
+
+        [EntityKey("sku")]
+        public sealed record Crate(string Sku) : Box
+        {
+            [Shareable]
+            public Part Part => new(100 + Number(Sku));
+        }
+
+        [EntityKey("sku")]
+        public sealed record Bag(string Sku) : Box
+        {
+            [Shareable]
+            public Part Part => new(200 + Number(Sku));
+        }
+
+        public sealed record Part([property: Shareable] int Size);
     }
 }
