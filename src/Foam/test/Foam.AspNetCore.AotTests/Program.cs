@@ -17,6 +17,11 @@ internal static class Program
     public static async Task<int> Main()
     {
         Console.WriteLine($"dynamic code: {RuntimeFeature.IsDynamicCodeSupported}");
+        if (!await RejectUnmappedGenericAtStartAsync())
+        {
+            return 1;
+        }
+
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -66,6 +71,15 @@ internal static class Program
         app.MapGet("/generic/{id:int}", (int id) => EchoValue(id));
         app.MapGet("/referenced", () => GetPrice());
         LibraryEndpoints.Map(app);
+        app.MapError((ProductNotFound error) => TypedResults.NotFound(error));
+        app.MapGet("/errors/product/{id:int}", (int id) => FindProduct(id));
+        app.MapGet("/errors/generic", () => RejectValue("label"))
+            .MapError((ProductNotFound error) => TypedResults.BadRequest(error));
+        app.MapGet("/errors/referenced", () => FindSupplierNumber(2))
+            .MapError((SupplierNotFound error) => TypedResults.NotFound(error));
+        app.MapGroup("/errors/composition")
+            .MapError((ProductChanged error) => TypedResults.Conflict(error))
+            .MapGet("/{id:int}", (int id) => FindUnchangedProduct(id));
 
         await app.StartAsync();
         var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
@@ -118,6 +132,14 @@ internal static class Program
         await Check(HttpMethod.Get, "/library/null-forgiving?key=five", Text + "five");
         await Check(HttpMethod.Get, "/library/anonymous?key=six", Text + "six");
         await Check(HttpMethod.Get, "/library/tagged?key=seven", Text + "seven");
+        await Check(HttpMethod.Get, "/errors/product/2", "404 application/json; charset=utf-8 " + """{"id":2}""");
+        await Check(HttpMethod.Get, "/errors/generic", "400 application/json; charset=utf-8 " + """{"id":3}""");
+        await Check(
+            HttpMethod.Get,
+            "/errors/referenced",
+            "404 application/json; charset=utf-8 " + """{"message":"Supplier 2 is not known."}""");
+        await Check(HttpMethod.Get, "/errors/composition/1", "409 application/json; charset=utf-8 " + """{"id":1}""");
+        await Check(HttpMethod.Get, "/errors/composition/2", "404 application/json; charset=utf-8 " + """{"id":2}""");
         await app.StopAsync();
         Console.WriteLine(filterValue);
         return matches && filterValue == "filter saw Product(9)" ? 0 : 1;
@@ -136,6 +158,34 @@ internal static class Program
                 matches = false;
             }
         }
+    }
+
+    private static async Task<bool> RejectUnmappedGenericAtStartAsync()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var app = builder.Build();
+        app.MapGet("/unmapped-generic", () => RejectValue("label"));
+        try
+        {
+            await app.StartAsync();
+        }
+        catch (InvalidOperationException exception)
+            when (exception.Data["foam.code"] is "FOAM931"
+                && exception.Message.Contains(
+                    "'GET /unmapped-generic' has no MapError for 'Foam.AspNetCore.AotTests.ProductNotFound'",
+                    StringComparison.Ordinal)
+                && !app.Lifetime.ApplicationStarted.IsCancellationRequested
+            )
+        {
+            Console.WriteLine("unmapped generic -> FOAM931 before listening");
+            return true;
+        }
+
+        await app.StopAsync();
+        Console.Error.WriteLine("Expected FOAM931 before the generic endpoint started.");
+        return false;
     }
 
     private static StringContent JsonBody(string text) => new(text, null, "application/json");

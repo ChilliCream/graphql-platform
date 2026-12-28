@@ -41,8 +41,20 @@ ASP.NET Core binds the parameters of the handler, here `category` from the query
 
 The value of the step is the response, with status 200. A string is written as text and any other value as JSON. If the value is an `IResult`, it writes the response itself. A step without a value, whose `Execute` method returns `Result<Unit>`, gives status 204 and no body.
 
-Endpoint filters see the value of the step, not the step.
+Endpoint filters see the step's value on success and the mapped `IResult` on failure, not the step itself.
 
-If the step returns a declared error, the endpoint throws an `InvalidOperationException` that names the error.
+Use `MapError` to give a declared error an HTTP response. You can put a mapping on the app, on a route group, or on a route. The nearest mapping wins. No service registration is needed.
+
+```csharp
+app.MapError((ProductNotFound error) => TypedResults.NotFound(error));
+
+var products = app.MapGroup("/products");
+products.MapError((AccessDenied error) => TypedResults.Json(error, statusCode: 403));
+products.MapGet("/{id:int}", (int id) => GetProductById(id));
+products.MapDelete("/{id:int}", (int id) => DeleteProduct(id))
+    .MapError((ProductNotFound error) => TypedResults.Ok());
+```
+
+If no mapping covers a declared error, startup fails with [FOAM931](https://chillicream.com/docs/foam/diagnostics/foam931), which names the endpoint and the error. If you map Foam endpoints only on route groups or only through `UseEndpoints` in a `Map` branch or a host without `WebApplication`, the check runs just after the server starts and stops the app with exit code 1 on failure.
 
 For Native AOT, use inline handler lambdas with parameter types that the Foam generator can name. Register a source-generated JSON context for request bodies and response values. Form-bound classes and structs with `BindAsync` are not supported under Native AOT. Structs that implement `IEndpointParameterMetadataProvider` are also not supported under Native AOT.

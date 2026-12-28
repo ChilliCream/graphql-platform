@@ -16,6 +16,7 @@ public sealed class StepEndpointTests
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
             app.MapGet("/products/{id:int}", (int id) => GetProductById(id))
+                .MapError((ProductNotFound _) => TypedResults.NotFound())
         );
 
         // act
@@ -167,7 +168,9 @@ public sealed class StepEndpointTests
         // arrange
         var listener = new CallListener();
         await using var app = await TestApp.StartAsync(
-            static app => app.MapGet("/products/{id:int}", (int id) => GetProductById(id)),
+            static app =>
+                app.MapGet("/products/{id:int}", (int id) => GetProductById(id))
+                    .MapError((ProductNotFound _) => TypedResults.NotFound()),
             services => services.AddFoam().AddDiagnosticEventListener(listener));
 
         // act
@@ -213,7 +216,10 @@ public sealed class StepEndpointTests
         {
             var group = app.MapGroup("/products");
             group.AddEndpointFilter(RecordAsync);
-            group.MapGet("/{id:int}", (int id) => GetProductById(id)).AddEndpointFilter(RecordAsync);
+            group
+                .MapGet("/{id:int}", (int id) => GetProductById(id))
+                .MapError((ProductNotFound _) => TypedResults.NotFound())
+                .AddEndpointFilter(RecordAsync);
         });
 
         // act
@@ -269,24 +275,6 @@ public sealed class StepEndpointTests
     }
 
     [Fact]
-    public async Task MapGet_Should_ThrowWithTheErrorType_When_TheStepReturnsADeclaredError()
-    {
-        // arrange
-        await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/products/{id:int}", (int id) => GetProductById(id))
-        );
-
-        // act
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => GetAsync(app, "/products/2"));
-
-        // assert
-        Assert.Equal(
-            "The step of this endpoint returned the declared error 'Foam.AspNetCore.Tests.ProductNotFound', "
-                + "which has no response.",
-            exception.Message);
-    }
-
-    [Fact]
     public async Task MapGet_Should_PassTheExceptionOn_When_TheStepThrows()
     {
         // arrange
@@ -305,6 +293,7 @@ public sealed class StepEndpointTests
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
             app.MapGroup("/group").MapGet("/products/{id:int}", (int id) => GetProductById(id))
+                .MapError((ProductNotFound _) => TypedResults.NotFound())
         );
 
         // act

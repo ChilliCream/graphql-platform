@@ -2,6 +2,33 @@ namespace Foam.AspNetCore;
 
 internal static class ThrowHelper
 {
-    public static InvalidOperationException UnmappedError(Type error)
-        => new($"The step of this endpoint returned the declared error '{error}', which has no response.");
+    public static InvalidOperationException UnmappedErrors(UnmappedEndpointErrors[] missing)
+    {
+        const string code = "FOAM931";
+        var what =
+            missing.Length == 1
+                ? "An endpoint has no response for an error of its step."
+                : "Endpoints have no response for errors of their steps.";
+        var found = string.Join(
+            ' ',
+            missing.Select(static endpoint =>
+                $"'{endpoint.Endpoint}' has no MapError for {FormatErrors(endpoint.Errors)}."
+            ));
+        var error = DiagnosticTypeName.Format(missing[0].Errors[0], static _ => false);
+        var fix = $"Call 'MapError(({error} error) => ...)' on the app, the route group or the route.";
+        var exception = new InvalidOperationException(
+            FoamMessage.Format($"[{code}] {what}", found, fix, null, DiagnosticDocs.MessageTail(code)))
+        {
+            HelpLink = DiagnosticDocs.HelpLink(code)
+        };
+        exception.Data["foam.code"] = code;
+        exception.Data["foam.docs"] = DiagnosticDocs.PagePath(code);
+        return exception;
+    }
+
+    private static string FormatErrors(Type[] errors)
+    {
+        var names = errors.Select(static error => $"'{DiagnosticTypeName.Format(error)}'").ToArray();
+        return names.Length == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+    }
 }

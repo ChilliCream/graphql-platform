@@ -9,13 +9,15 @@ public sealed partial class RuntimeDiagnosticCatalogTests
     {
         // arrange
         var foamRoot = FindFoamRoot();
-        var source = File.ReadAllText(Path.Combine(foamRoot, "src", "Foam", "ThrowHelper.cs"));
+        var sources = new[] { "Foam", "Foam.AspNetCore" }.Select(project =>
+            File.ReadAllText(Path.Combine(foamRoot, "src", project, "ThrowHelper.cs"))
+        );
         var catalog = File.ReadAllText(
             Path.Combine(foamRoot, "..", "..", "website", "content", "docs", "foam", "diagnostics", "index.md"));
 
         // act
-        var sourceCodes = SourceCode()
-            .Matches(source)
+        var sourceCodes = sources
+            .SelectMany(static source => SourceCode().Matches(source))
             .Select(static match => match.Groups[1].Value)
             .Distinct()
             .Order(StringComparer.Ordinal)

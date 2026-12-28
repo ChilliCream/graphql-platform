@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -11,6 +12,11 @@ namespace Foam.AspNetCore;
 /// </summary>
 internal static class StepEndpoint<T, TError>
 {
+    private static readonly Type[] s_declaredErrors =
+        typeof(TError) == typeof(Never)
+            ? []
+            : typeof(TError).DeclaringType?.GetCustomAttribute<StepContractAttribute>()?.Errors ?? [];
+
     [UnconditionalSuppressMessage(
         "Trimming",
         "IL2026",
@@ -21,17 +27,26 @@ internal static class StepEndpoint<T, TError>
         string pattern,
         Delegate handler,
         string httpMethod)
-        => RouteHandlerServices.Map(
+    {
+        var route = RouteHandlerServices.Map(
             endpoints,
             pattern,
             handler,
             [httpMethod],
             RequestDelegateFactory.InferMetadata,
             CreateRequestDelegate);
+        if (s_declaredErrors.Length > 0)
+        {
+            UnmappedErrorCheck.Install(endpoints, hasDeclaredErrors: true);
+        }
+
+        return route;
+    }
 
     private static async ValueTask<object?> RunStepAsync(
         EndpointFilterInvocationContext context,
-        EndpointFilterDelegate next)
+        EndpointFilterDelegate next,
+        EndpointErrorMappings mappings)
     {
         var result = await next(context).ConfigureAwait(false);
 
@@ -48,7 +63,7 @@ internal static class StepEndpoint<T, TError>
         var outcome = await executor.ExecuteAsync(step, httpContext.RequestAborted).ConfigureAwait(false);
         if (!outcome.IsOk)
         {
-            throw ThrowHelper.UnmappedError(outcome.Error.Type);
+            return mappings.Map(outcome.Error);
         }
 
         return typeof(T) == typeof(Unit) ? TypedResults.NoContent() : outcome.Value;
@@ -70,8 +85,15 @@ internal static class StepEndpoint<T, TError>
         RequestDelegateFactoryOptions options,
         RequestDelegateMetadataResult? inferredMetadata)
     {
+        var builder = options.EndpointBuilder!;
+        var mappings = new EndpointErrorMappings(builder);
+        if (mappings.FindUnmapped(s_declaredErrors) is { } unmapped)
+        {
+            builder.Metadata.Add(unmapped);
+        }
+
         // The last filter is the innermost one, so the filters of the application see the value of the step.
-        options.EndpointBuilder!.FilterFactories.Add(static (_, next) => context => RunStepAsync(context, next));
+        builder.FilterFactories.Add((_, next) => context => RunStepAsync(context, next, mappings));
         return RequestDelegateFactory.Create(handler, options, inferredMetadata);
     }
 }

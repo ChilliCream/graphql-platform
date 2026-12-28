@@ -3,6 +3,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <ProjectReference Include="../../src/Foam.AspNetCore/Foam.AspNetCore.csproj" />
+    <ProjectReference Include="../Foam.HostingFixtures.Domain/Foam.HostingFixtures.Domain.csproj" />
     <ProjectReference Include="../../src/Foam.Analyzers/Foam.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

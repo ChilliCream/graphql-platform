@@ -7,6 +7,9 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\DiagnosticDocs.cs" Link="DiagnosticDocs.cs" />
+    <Compile Include="..\Shared\FoamMessage.cs" Link="FoamMessage.cs" />
+    <Compile Include="..\Foam\DiagnosticTypeName.cs" Link="DiagnosticTypeName.cs" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../Foam/Foam.csproj" />
     <None Update="README.md" Pack="true" PackagePath="/" />

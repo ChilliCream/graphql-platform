@@ -180,6 +180,7 @@ Foam throws these while your code runs. The message starts with the code in squa
 | [FOAM927](./foam927.md) | Recursion too deep             | Error    |
 | [FOAM928](./foam928.md) | Missing services at startup    | Error    |
 | [FOAM929](./foam929.md) | Unavailable startup check      | Error    |
+| [FOAM931](./foam931.md) | Missing HTTP error response    | Error    |
 
 # Execution plan errors
 
