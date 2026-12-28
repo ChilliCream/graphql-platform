@@ -57,7 +57,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     nameof(lookups));
             }
 
-            var representationShape = RepresentationShapeBuilder.Build(
+            var shapes = RepresentationShapeBuilder.BuildShapes(
                 lookup.Operation,
                 lookup.EntityTypeName,
                 GetPrimaryTarget(operations[i]),
@@ -65,7 +65,11 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                 operations[i].ResultSelectionSet,
                 schema);
 
-            _lookups[i] = lookup with { RepresentationShape = representationShape };
+            _lookups[i] = lookup with
+            {
+                RepresentationShape = shapes.Snapshot,
+                LiveRepresentationShape = shapes.Live
+            };
             _hasContextRequirements |= HasContextRequirements(operations[i]);
         }
     }
@@ -737,7 +741,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     single.Target,
                     single.ForwardedVariables,
                     single.Requirements,
-                    lookup.RepresentationShape,
+                    lookup.Shapes,
                     lookup.EntityTypeName,
                     lookup.RepresentationsVariableName);
 
@@ -746,7 +750,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     [single.Target],
                     single.ForwardedVariables,
                     single.Requirements,
-                    lookup.RepresentationShape,
+                    lookup.Shapes,
                     lookup.EntityTypeName,
                     lookup.RepresentationsVariableName,
                     candidates,
@@ -757,7 +761,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     batch.Targets,
                     batch.ForwardedVariables,
                     batch.Requirements,
-                    lookup.RepresentationShape,
+                    lookup.Shapes,
                     lookup.EntityTypeName,
                     lookup.RepresentationsVariableName,
                     candidates,
@@ -780,7 +784,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     [single.Target],
                     single.ForwardedVariables,
                     single.Requirements,
-                    lookup.RepresentationShape,
+                    lookup.Shapes,
                     lookup.EntityTypeName,
                     lookup.RepresentationsVariableName);
 
@@ -789,7 +793,7 @@ public sealed class ApolloOperationBatchExecutionNode : ExecutionNode
                     batch.Targets,
                     batch.ForwardedVariables,
                     batch.Requirements,
-                    lookup.RepresentationShape,
+                    lookup.Shapes,
                     lookup.EntityTypeName,
                     lookup.RepresentationsVariableName);
 

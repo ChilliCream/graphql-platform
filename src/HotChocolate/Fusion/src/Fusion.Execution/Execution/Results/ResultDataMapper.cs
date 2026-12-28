@@ -177,7 +177,7 @@ internal static class ResultDataMapper
         JsonWriter writer)
     {
         var resolved = ResolvePath(schema, contextRoots, result, node, internalAlias);
-        var valueKind = resolved.ValueKind;
+        var valueKind = resolved.RequirementValueKind;
 
         if (valueKind is JsonValueKind.Undefined)
         {
@@ -313,7 +313,7 @@ internal static class ResultDataMapper
         JsonWriter writer)
     {
         var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias);
-        var valueKind = resolved.ValueKind;
+        var valueKind = resolved.RequirementValueKind;
 
         if (valueKind is JsonValueKind.Undefined)
         {
@@ -349,7 +349,7 @@ internal static class ResultDataMapper
         JsonWriter writer)
     {
         var resolved = ResolvePath(schema, contextRoots, result, node.Path, internalAlias);
-        var valueKind = resolved.ValueKind;
+        var valueKind = resolved.RequirementValueKind;
 
         switch (valueKind)
         {
@@ -482,7 +482,7 @@ internal static class ResultDataMapper
                 return default;
             }
 
-            var fieldResultValueKind = fieldResult.ValueKind;
+            var fieldResultValueKind = fieldResult.RequirementValueKind;
 
             if (fieldResultValueKind is JsonValueKind.Null)
             {

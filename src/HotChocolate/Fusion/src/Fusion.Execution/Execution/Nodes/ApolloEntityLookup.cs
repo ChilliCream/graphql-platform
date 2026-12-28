@@ -32,4 +32,9 @@ internal readonly record struct ApolloEntityLookup(
     Utf8OperationDocument OperationDocument,
     string EntityTypeName,
     string RepresentationsVariableName,
-    ImmutableArray<RepresentationShapeNode> RepresentationShape);
+    ImmutableArray<RepresentationShapeNode> RepresentationShape)
+{
+    public ImmutableArray<RepresentationShapeNode> LiveRepresentationShape { get; init; }
+
+    public RepresentationShapes Shapes => new(LiveRepresentationShape, RepresentationShape);
+}

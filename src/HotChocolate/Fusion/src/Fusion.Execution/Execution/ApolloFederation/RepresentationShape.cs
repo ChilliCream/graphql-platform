@@ -27,12 +27,15 @@ internal sealed class RepresentationShapeNode
         ImmutableArray<RepresentationShapeBranch> branches,
         int requirementIndex,
         ImmutableArray<string> lhsPath,
+        ImmutableArray<(int RequirementIndex, ImmutableArray<string> LhsPath)> listSources,
         bool isList,
         bool skipOnNull,
         ITypeNode? elementInputType,
         string? parentTypeCondition,
         string? typeCondition,
-        bool requiresTypeName)
+        bool requiresTypeName,
+        ImmutableArray<RepresentationEntityCondition> entityConditions,
+        ImmutableArray<RepresentationRead> reads)
     {
         Name = name;
         _nameUtf8 = Encoding.UTF8.GetBytes(name);
@@ -45,12 +48,15 @@ internal sealed class RepresentationShapeNode
         Branches = branches;
         RequirementIndex = requirementIndex;
         LhsPath = lhsPath;
+        ListSources = listSources;
         IsList = isList;
         SkipOnNull = skipOnNull;
         ElementInputType = elementInputType;
         ParentTypeCondition = parentTypeCondition;
         TypeCondition = typeCondition;
         RequiresTypeName = requiresTypeName;
+        EntityConditions = entityConditions;
+        Reads = reads;
     }
 
     /// <summary>
@@ -58,6 +64,8 @@ internal sealed class RepresentationShapeNode
     /// into the representation object.
     /// </summary>
     public string Name { get; }
+
+    public ImmutableArray<RepresentationRead> Reads { get; }
 
     /// <summary>
     /// Gets the UTF-8 encoded <see cref="Name"/>.
@@ -113,6 +121,13 @@ internal sealed class RepresentationShapeNode
     public ImmutableArray<string> LhsPath { get; }
 
     /// <summary>
+    /// Gets the requirements whose values together supply the elements of this list node, each
+    /// with the path of the list inside its value. The array is empty when only the requirement
+    /// at <see cref="RequirementIndex"/> supplies the list.
+    /// </summary>
+    public ImmutableArray<(int RequirementIndex, ImmutableArray<string> LhsPath)> ListSources { get; }
+
+    /// <summary>
     /// Gets whether this node represents a list selection whose
     /// <see cref="Nodes"/> are resolved per list element.
     /// </summary>
@@ -155,6 +170,13 @@ internal sealed class RepresentationShapeNode
     /// source schema cannot reconstruct the abstract value without its type name.
     /// </summary>
     public bool RequiresTypeName { get; }
+
+    /// <summary>
+    /// Gets the conditions of the requirements that share this entity-level node, or a default
+    /// array when no requirement selects a type on the entity. A node with conditions replaces
+    /// <see cref="ParentTypeCondition"/> with them.
+    /// </summary>
+    public ImmutableArray<RepresentationEntityCondition> EntityConditions { get; }
 
     /// <summary>
     /// Determines whether a JSON writer writes <paramref name="name"/> without escaping, which

@@ -540,7 +540,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         SelectionPath selectionSet,
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
-        ImmutableArray<RepresentationShapeNode> requiredShape,
+        RepresentationShapes shapes,
         string entityTypeName,
         string representationsVariableName)
     {
@@ -558,7 +558,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 selectionSet,
                 variableValues,
                 requirements,
-                requiredShape,
+                shapes.Live,
                 entityTypeName,
                 representationsVariableName);
         }
@@ -572,7 +572,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 selectionSet,
                 variableValues,
                 requirements,
-                requiredShape,
+                shapes.Live,
                 entityTypeName,
                 representationsVariableName);
         }
@@ -592,7 +592,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             _requirementKeys!,
             variableValuesFromSnapshot,
             requirements,
-            requiredShape,
+            shapes.Snapshot,
             entityTypeName,
             representationsVariableName);
     }
@@ -601,7 +601,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<SelectionPath> selectionSets,
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
-        ImmutableArray<RepresentationShapeNode> requiredShape,
+        RepresentationShapes shapes,
         string entityTypeName,
         string representationsVariableName)
     {
@@ -619,7 +619,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 selectionSets,
                 variableValues,
                 requirements,
-                requiredShape,
+                shapes.Live,
                 entityTypeName,
                 representationsVariableName);
         }
@@ -636,7 +636,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             _requirementKeys!,
             variableValuesFromSnapshot,
             requirements,
-            requiredShape,
+            shapes.Snapshot,
             entityTypeName,
             representationsVariableName);
     }
@@ -649,7 +649,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<SelectionPath> selectionSets,
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
-        ImmutableArray<RepresentationShapeNode> requiredShape,
+        RepresentationShapes shapes,
         string entityTypeName,
         string representationsVariableName,
         EntityReuseCandidateList? candidates,
@@ -666,7 +666,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 selectionSets,
                 forwardedVariables,
                 requirements,
-                requiredShape,
+                shapes,
                 entityTypeName,
                 representationsVariableName);
         }
@@ -675,7 +675,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             selectionSets,
             GetPathThroughVariables(forwardedVariables),
             requirements,
-            requiredShape,
+            shapes.Live,
             entityTypeName,
             representationsVariableName,
             candidates,
@@ -691,7 +691,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         ReadOnlySpan<SelectionPath> selectionSets,
         ReadOnlySpan<string> forwardedVariables,
         ReadOnlySpan<OperationRequirement> requirements,
-        ImmutableArray<RepresentationShapeNode> requiredShape,
+        RepresentationShapes shapes,
         string entityTypeName,
         string representationsVariableName)
     {
@@ -708,7 +708,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
                 selectionSets,
                 GetPathThroughVariables(forwardedVariables),
                 requirements,
-                requiredShape,
+                shapes.Live,
                 entityTypeName,
                 representationsVariableName);
         }
@@ -724,7 +724,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             _requirementKeys!,
             GetPathThroughVariables(forwardedVariables),
             requirements,
-            requiredShape,
+            shapes.Snapshot,
             entityTypeName,
             representationsVariableName);
     }

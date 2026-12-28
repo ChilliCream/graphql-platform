@@ -37,6 +37,9 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
 
     private static readonly Operation s_operation = PlanOperation(s_schema, "{ noop }").Operation;
 
+    private static readonly FieldNode s_crateLookupField = ParseLookupField(
+        "{ crate(first: $__fusion_1_parts, second: $__fusion_2_parts) { sku } }");
+
     [Fact]
     public void CreateRepresentationVariableValueFromSnapshot_Should_NestRequireUnderStructuralField_When_RequireArgIsOnNestedField()
     {
@@ -213,6 +216,163 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
             """
             {"representations":[{"__typename":"Product","id":1,"similar":[{"id":2},{"id":3}]}]}
             """);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValueFromSnapshot_Should_MergeItems_When_TwoRequirementsReadList()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var source = CreateSnapshotStore(arena);
+        using var target = CreateSnapshotStore(arena);
+        var entry = CreatePartsEntry(source, Parts("w", 1, 3), Parts("h", 2, 4));
+
+        // act
+        var representation = CreatePartsRepresentation(target, entry, "parts[{ w: w }]", "parts[{ h: h }]");
+
+        // assert
+        Normalize(representation.Value).MatchInlineSnapshot(
+            """
+            {"representations":[{"__typename":"Crate","parts":[{"w":1,"h":2},{"w":3,"h":4}]}]}
+            """);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValueFromSnapshot_Should_SkipEntity_When_ListLengthsDiffer()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var source = CreateSnapshotStore(arena);
+        using var target = CreateSnapshotStore(arena);
+        var entry = CreatePartsEntry(source, Parts("w", 1, 3), Parts("h", 2));
+
+        // act
+        var representation = CreatePartsRepresentation(target, entry, "parts[{ w: w }]", "parts[{ h: h }]");
+
+        // assert
+        Assert.True(representation.IsEmpty);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValueFromSnapshot_Should_WriteNull_When_EveryListIsNull()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var source = CreateSnapshotStore(arena);
+        using var target = CreateSnapshotStore(arena);
+        var entry = CreatePartsEntry(source, NullValueNode.Default, NullValueNode.Default);
+
+        // act
+        var representation = CreatePartsRepresentation(target, entry, "parts[{ w: w }]", "parts[{ h: h }]");
+
+        // assert
+        Normalize(representation.Value).MatchInlineSnapshot(
+            """
+            {"representations":[{"__typename":"Crate","parts":null}]}
+            """);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CreateRepresentationVariableValueFromSnapshot_Should_SkipEntity_When_OnlyOneListIsNull(
+        bool firstIsNull)
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var source = CreateSnapshotStore(arena);
+        using var target = CreateSnapshotStore(arena);
+        var entry = CreatePartsEntry(
+            source,
+            firstIsNull ? NullValueNode.Default : Parts("w", 1),
+            firstIsNull ? Parts("h", 2) : NullValueNode.Default);
+
+        // act
+        var representation = CreatePartsRepresentation(target, entry, "parts[{ w: w }]", "parts[{ h: h }]");
+
+        // assert
+        Assert.True(representation.IsEmpty);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValueFromSnapshot_Should_KeepNullItem_When_ItemIsNullInEveryList()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var source = CreateSnapshotStore(arena);
+        using var target = CreateSnapshotStore(arena);
+        var entry = CreatePartsEntry(
+            source,
+            new ListValueNode(NullValueNode.Default, Part("w", 3)),
+            new ListValueNode(NullValueNode.Default, Part("h", 4)));
+
+        // act
+        var representation = CreatePartsRepresentation(target, entry, "parts[{ w: w }]", "parts[{ h: h }]");
+
+        // assert
+        Normalize(representation.Value).MatchInlineSnapshot(
+            """
+            {"representations":[{"__typename":"Crate","parts":[null,{"w":3,"h":4}]}]}
+            """);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValueFromSnapshot_Should_SkipEntity_When_ItemIsNullInOneList()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var source = CreateSnapshotStore(arena);
+        using var target = CreateSnapshotStore(arena);
+        var entry = CreatePartsEntry(
+            source,
+            new ListValueNode(NullValueNode.Default, Part("w", 3)),
+            Parts("h", 2, 4));
+
+        // act
+        var representation = CreatePartsRepresentation(target, entry, "parts[{ w: w }]", "parts[{ h: h }]");
+
+        // assert
+        Assert.True(representation.IsEmpty);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValueFromSnapshot_Should_WriteEveryItem_When_ListsTotalMoreThan64Items()
+    {
+        // arrange
+        using var arena = new MemoryArena();
+        using var source = CreateSnapshotStore(arena);
+        using var target = CreateSnapshotStore(arena);
+        var widths = Enumerable.Range(0, 40).Select(i => i * 2).ToArray();
+        var heights = Enumerable.Range(0, 40).Select(i => (i * 2) + 1).ToArray();
+        var entry = CreatePartsEntry(source, Parts("w", widths), Parts("h", heights));
+        var items = string.Join(",", widths.Select((w, i) => $"{{\"w\":{w},\"h\":{heights[i]}}}"));
+
+        // act
+        var representation = CreatePartsRepresentation(target, entry, "parts[{ w: w }]", "parts[{ h: h }]");
+
+        // assert
+        Assert.Equal(
+            $$"""{"representations":[{"__typename":"Crate","parts":[{{items}}]}]}""",
+            Normalize(representation.Value));
+    }
+
+    [Fact]
+    public void RepresentationShapeBuilder_Should_MergeListItemFields_When_RequirementsShareThePath()
+    {
+        // arrange
+        OperationRequirement[] requirements =
+        [
+            Requirement("__fusion_1_parts", "parts[{ w: w }]"),
+            Requirement("__fusion_2_parts", "parts[{ h: h }]")
+        ];
+
+        // act
+        var shape = RepresentationShapeBuilder.Build(s_crateLookupField, requirements, s_schema, "Crate");
+
+        // assert
+        var parts = Assert.Single(shape);
+        Assert.Equal(["w", "h"], parts.Nodes.Select(n => n.Name));
+        Assert.Equal([0, 1], parts.ListSources.Select(s => s.RequirementIndex));
     }
 
     [Fact]
@@ -1544,6 +1704,248 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
 
         // assert
         Assert.True(live.IsEmpty);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValue_Should_SkipEntity_When_KeyTypeConditionDoesNotMatch()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              foos: [Foo]
+              qux: Qux
+            }
+
+            type Foo {
+              id: ID!
+              weight: Int
+            }
+
+            type Qux {
+              id: ID!
+              weight: Int
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ foos { id weight } }",
+            """{"data":{"foos":[{"id":"1","weight":5}]}}""",
+            resultArena,
+            sourceArena);
+
+        var lookupField = ParseLookupField("{ fooById(id: $__fusion_1_id, weight: $__fusion_2_weight) { id } }");
+
+        // act
+        var value = CreateRepresentation(
+            store,
+            schema,
+            SelectionPath.Root.AppendField("foos"),
+            [],
+            [Requirement("__fusion_1_id", "<Qux>.id"), Requirement("__fusion_2_weight", "weight")],
+            "Foo",
+            lookupField);
+
+        // assert
+        Assert.True(value.IsEmpty);
+    }
+
+    [Fact]
+    public void CreateRepresentationVariableValue_Should_SkipEntity_When_MapTypeConditionDiffersFromPathType()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              foos: [Foo]
+              qux: Qux
+            }
+
+            type Foo {
+              id: ID!
+              weight: Int
+            }
+
+            type Qux {
+              id: ID!
+              weight: Int
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ foos { id weight } }",
+            """{"data":{"foos":[{"id":"1","weight":5}]}}""",
+            resultArena,
+            sourceArena);
+
+        var requirements = new[]
+        {
+            Requirement("__fusion_1_id", "id"),
+            Requirement("__fusion_2_weight", "<Qux>.weight")
+        };
+        ImmutableArray<RepresentationBinding> bindings =
+        [
+            new("__fusion_1_id", [], TypeCondition: null),
+            new("__fusion_2_weight", [], TypeCondition: "Foo")
+        ];
+
+        // act
+        var value = store.CreateRepresentationVariableValue(
+            SelectionPath.Root.AppendField("foos"),
+            [],
+            requirements,
+            RepresentationShapeBuilder.Build(bindings, requirements, schema, "Foo"),
+            "Foo",
+            "representations");
+
+        // assert
+        Assert.True(value.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("Foo", true, "")]
+    [InlineData("Foo", false, """{"representations":[{"__typename":"Foo","id":"1","weight":null}]}""")]
+    [InlineData("Qux", true, """{"representations":[{"__typename":"Foo","id":"1"}]}""")]
+    public void CreateRepresentationVariableValue_Should_HandleNullValue_When_EntityConditionHasPathType(
+        string pathType,
+        bool nonNullWeight,
+        string expected)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              foos: [Foo]
+              qux: Qux
+            }
+
+            type Foo {
+              id: ID!
+              weight: Int
+            }
+
+            type Qux {
+              id: ID!
+              weight: Int
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ foos { id weight } }",
+            """{"data":{"foos":[{"id":"1","weight":null}]}}""",
+            resultArena,
+            sourceArena);
+
+        ITypeNode weightType = nonNullWeight
+            ? new NonNullTypeNode(new NamedTypeNode("Int"))
+            : new NamedTypeNode("Int");
+        var requirements = new[]
+        {
+            Requirement("__fusion_1_id", "id"),
+            Requirement("__fusion_2_weight", "weight", weightType)
+        };
+        ImmutableArray<RepresentationBinding> bindings =
+        [
+            new("__fusion_1_id", [], TypeCondition: null),
+            new("__fusion_2_weight", [], TypeCondition: pathType)
+        ];
+
+        // act
+        var value = store.CreateRepresentationVariableValue(
+            SelectionPath.Root.AppendField("foos"),
+            [],
+            requirements,
+            RepresentationShapeBuilder.Build(bindings, requirements, schema, "Foo"),
+            "Foo",
+            "representations");
+
+        // assert
+        Assert.Equal(expected, value.IsEmpty ? "" : Normalize(value.Value));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CreateRepresentationVariableValue_Should_WriteValue_When_OneApplyingEntityConditionMatches(
+        bool typedRequirementFirst)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query {
+              foos: [Foo]
+              qux: Qux
+            }
+
+            type Foo {
+              id: ID!
+              weight: Int
+            }
+
+            type Qux {
+              id: ID!
+              weight: Int
+            }
+            """);
+
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateLiveStore(
+            schema,
+            "{ foos { id weight } }",
+            """{"data":{"foos":[{"id":"1","weight":5}]}}""",
+            resultArena,
+            sourceArena);
+
+        // weight is required by the type Foo itself and, without a type on the path, read from Qux.
+        OperationRequirement[] valueRequirements =
+        [
+            Requirement("__fusion_2_weight", "weight"),
+            Requirement("__fusion_3_weight", "<Qux>.weight")
+        ];
+        RepresentationBinding[] valueBindings =
+        [
+            new("__fusion_2_weight", [], TypeCondition: "Foo"),
+            new("__fusion_3_weight", [], TypeCondition: null)
+        ];
+
+        if (!typedRequirementFirst)
+        {
+            valueRequirements.AsSpan().Reverse();
+            valueBindings.AsSpan().Reverse();
+        }
+
+        OperationRequirement[] requirements = [Requirement("__fusion_1_id", "id"), .. valueRequirements];
+        ImmutableArray<RepresentationBinding> bindings =
+            [new("__fusion_1_id", [], TypeCondition: null), .. valueBindings];
+
+        // act
+        var value = store.CreateRepresentationVariableValue(
+            SelectionPath.Root.AppendField("foos"),
+            [],
+            requirements,
+            RepresentationShapeBuilder.Build(bindings, requirements, schema, "Foo"),
+            "Foo",
+            "representations");
+
+        // assert
+        Normalize(value.Value).MatchInlineSnapshot(
+            """
+            {"representations":[{"__typename":"Foo","id":"1","weight":5}]}
+            """);
     }
 
     [Fact]
@@ -3879,6 +4281,30 @@ public sealed class FetchResultStoreRepresentationTests : FusionTestBase
         CompactPath path,
         params ObjectFieldNode[] fields)
         => store.CreateVariableValueSets(path, fields);
+
+    private static VariableValues CreatePartsEntry(FetchResultStore store, IValueNode first, IValueNode second)
+        => CreateEntry(store, CompactPath.Root, Field("__fusion_1_parts", first), Field("__fusion_2_parts", second));
+
+    private static RepresentationValue CreatePartsRepresentation(
+        FetchResultStore store,
+        VariableValues entry,
+        string firstMap,
+        string secondMap)
+        => CreateRepresentationFromSnapshot(
+            store,
+            s_schema,
+            [entry],
+            ImportedKeys("__fusion_1_parts", "__fusion_2_parts"),
+            [],
+            [Requirement("__fusion_1_parts", firstMap), Requirement("__fusion_2_parts", secondMap)],
+            "Crate",
+            s_crateLookupField);
+
+    private static ListValueNode Parts(string field, params int[] values)
+        => new(values.Select(v => (IValueNode)Part(field, v)).ToArray());
+
+    private static ObjectValueNode Part(string field, int value)
+        => new(Field(field, new IntValueNode(value)));
 
     private static ObjectFieldNode Field(string name, IValueNode value)
         => new(name, value);

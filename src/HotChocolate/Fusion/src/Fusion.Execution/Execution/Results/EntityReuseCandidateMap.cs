@@ -135,7 +135,7 @@ internal sealed partial class EntityReuseCandidateMap
                         apolloOperation.ForwardedVariables.Length,
                         apolloOperation.Conditions.Length + apolloOperation.ConditionAlternatives.Length,
                         [apolloTargetKey],
-                        apolloOperation.Lookup.RepresentationShape));
+                        apolloOperation.Lookup.LiveRepresentationShape));
                     break;
 
                 case ApolloOperationBatchExecutionNode apolloBatch:
@@ -149,7 +149,7 @@ internal sealed partial class EntityReuseCandidateMap
                             apolloBatch.Operations[i],
                             apolloLookup.Operation,
                             apolloLookup.EntityTypeName,
-                            apolloLookup.RepresentationShape,
+                            apolloLookup.LiveRepresentationShape,
                             node.Id))
                         {
                             return null;
@@ -511,6 +511,7 @@ internal sealed partial class EntityReuseCandidateMap
                 || !node.LhsPath.IsEmpty
                 || node.ParentTypeCondition is not null
                 || node.TypeCondition is not null
+                || !node.EntityConditions.IsDefault
                 || (uint)node.RequirementIndex >= (uint)requirementFields.Length
                 || !node.ResponseName.Equals(requirementFields[node.RequirementIndex], StringComparison.Ordinal))
             {

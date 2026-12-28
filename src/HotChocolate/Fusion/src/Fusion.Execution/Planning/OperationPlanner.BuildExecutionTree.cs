@@ -1518,7 +1518,8 @@ public sealed partial class OperationPlanner
                 node.Conditions.Length + node.ConditionAlternatives.Length,
                 out _,
                 out var requirementFields)
-            && EntityReuseCandidateMap.IsFlatRepresentationShape(node.Lookup.RepresentationShape, requirementFields);
+            && EntityReuseCandidateMap.IsFlatRepresentationShape(
+                node.Lookup.LiveRepresentationShape, requirementFields);
 
     private static bool IsReusableLookup(
         string? lookupTypeName,
