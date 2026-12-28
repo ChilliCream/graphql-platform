@@ -34,7 +34,8 @@ internal sealed class RepresentationShapeNode
         string? parentTypeCondition,
         string? typeCondition,
         bool requiresTypeName,
-        ImmutableArray<RepresentationEntityCondition> entityConditions)
+        ImmutableArray<RepresentationEntityCondition> entityConditions,
+        ImmutableArray<RepresentationRead> reads)
     {
         Name = name;
         _nameUtf8 = Encoding.UTF8.GetBytes(name);
@@ -55,6 +56,7 @@ internal sealed class RepresentationShapeNode
         TypeCondition = typeCondition;
         RequiresTypeName = requiresTypeName;
         EntityConditions = entityConditions;
+        Reads = reads;
     }
 
     /// <summary>
@@ -62,6 +64,8 @@ internal sealed class RepresentationShapeNode
     /// into the representation object.
     /// </summary>
     public string Name { get; }
+
+    public ImmutableArray<RepresentationRead> Reads { get; }
 
     /// <summary>
     /// Gets the UTF-8 encoded <see cref="Name"/>.

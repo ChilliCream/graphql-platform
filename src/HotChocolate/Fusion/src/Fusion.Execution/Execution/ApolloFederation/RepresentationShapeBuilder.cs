@@ -28,6 +28,15 @@ internal static class RepresentationShapeBuilder
         ReadOnlySpan<OperationRequirement> requiredData,
         ResultSelectionSet resultSelectionSet,
         FusionSchemaDefinition schema)
+        => BuildShapes(operation, entityTypeName, target, requiredData, resultSelectionSet, schema).Snapshot;
+
+    public static RepresentationShapes BuildShapes(
+        OperationSourceText operation,
+        string entityTypeName,
+        SelectionPath target,
+        ReadOnlySpan<OperationRequirement> requiredData,
+        ResultSelectionSet resultSelectionSet,
+        FusionSchemaDefinition schema)
     {
         var bindings = CreateBindings(
             operation,
@@ -36,7 +45,9 @@ internal static class RepresentationShapeBuilder
             requiredData,
             resultSelectionSet);
 
-        return Build(bindings, requiredData, schema, entityTypeName);
+        return new RepresentationShapes(
+            Build(bindings, requiredData, schema, entityTypeName, ShapeMode.Live),
+            Build(bindings, requiredData, schema, entityTypeName, ShapeMode.Snapshot));
     }
 
     internal static ImmutableArray<RepresentationBinding> CreateBindings(
@@ -226,12 +237,21 @@ internal static class RepresentationShapeBuilder
         ReadOnlySpan<OperationRequirement> requiredData,
         FusionSchemaDefinition schema,
         string entityTypeName)
+        => Build(bindings, requiredData, schema, entityTypeName, ShapeMode.Default);
+
+    private static ImmutableArray<RepresentationShapeNode> Build(
+        ImmutableArray<RepresentationBinding> bindings,
+        ReadOnlySpan<OperationRequirement> requiredData,
+        FusionSchemaDefinition schema,
+        string entityTypeName,
+        ShapeMode mode)
     {
         var root = new List<MutableRepresentationShapeNode>();
         var matched = requiredData.Length <= 64
             ? stackalloc bool[requiredData.Length]
             : new bool[requiredData.Length];
         matched.Clear();
+        var nextRead = 0;
 
         foreach (var binding in bindings)
         {
@@ -253,10 +273,12 @@ internal static class RepresentationShapeBuilder
 
             matched[index] = true;
             var level = root;
+            var reads = (nextRead, mode is ShapeMode.Live ? CountReadPaths(requiredData[index].Map) : 0);
+            nextRead += reads.Item2;
 
             foreach (var segment in binding.Path)
             {
-                level = GetOrCreateStructuralNode(level, segment);
+                level = GetOrCreateStructuralNode(level, segment, mode, binding.TypeCondition, reads);
             }
 
             AddValueSelection(
@@ -266,7 +288,14 @@ internal static class RepresentationShapeBuilder
                 index,
                 [],
                 requiredData[index].Type,
-                requiredData[index].InternalAlias);
+                requiredData[index].InternalAlias,
+                mode,
+                binding.TypeCondition, reads);
+
+            if (mode is ShapeMode.Live)
+            {
+                continue;
+            }
 
             if (binding.Path.IsEmpty)
             {
@@ -300,7 +329,7 @@ internal static class RepresentationShapeBuilder
             AnnotateAbstractComposites(root, entityType, schema);
         }
 
-        return Freeze(root);
+        return Freeze(root, conditionalParent: false);
     }
 
     // Records on each entity-level node that the selection reaches the type the requirement path
@@ -737,6 +766,15 @@ internal static class RepresentationShapeBuilder
         return false;
     }
 
+    private static int CountReadPaths(IValueSelectionNode? selection)
+        => selection switch
+        {
+            ObjectValueSelectionNode obj => obj.Fields.Sum(static f => CountReadPaths(f.ValueSelection)),
+            PathObjectValueSelectionNode obj => CountReadPaths(obj.ObjectValueSelection),
+            PathListValueSelectionNode list => CountReadPaths(list.ListValueSelection.ElementSelection),
+            _ => 1
+        };
+
     private static void AddValueSelection(
         List<MutableRepresentationShapeNode> level,
         IValueSelectionNode selection,
@@ -744,31 +782,40 @@ internal static class RepresentationShapeBuilder
         int requirementIndex,
         List<string> lhsPath,
         ITypeNode? inputType,
-        string? rootResponseName)
+        string? rootResponseName,
+        ShapeMode mode,
+        string? entityType, (int Start, int Count) reads)
     {
         switch (selection)
         {
             case PathNode path:
-                AddPath(level, path, requirementIndex, lhsPath, inputType, rootResponseName);
+                AddPath(level, path, requirementIndex, lhsPath, inputType, rootResponseName, mode, entityType,
+                    reads);
                 break;
 
             case ObjectValueSelectionNode objectValue:
-                AddObjectFields(level, objectValue, requiredData, requirementIndex, lhsPath, rootResponseName);
+                AddObjectFields(
+                    level, objectValue, requiredData, requirementIndex, lhsPath,
+                    rootResponseName, mode, entityType, reads);
                 break;
 
             case PathObjectValueSelectionNode pathObject:
-                var terminal = EnsureCompositeChain(level, pathObject.Path, rootResponseName);
+                var terminal = EnsureCompositeChain(level, pathObject.Path, rootResponseName, mode, entityType, reads);
                 AddObjectFields(
                     terminal,
                     pathObject.ObjectValueSelection,
                     requiredData,
                     requirementIndex,
                     lhsPath,
-                    rootResponseName: null);
+                    rootResponseName: null,
+                    mode,
+                    entityType, reads);
                 break;
 
             case PathListValueSelectionNode pathList:
-                AddPathList(level, pathList, requiredData, requirementIndex, lhsPath, inputType, rootResponseName);
+                AddPathList(
+                    level, pathList, requiredData, requirementIndex, lhsPath,
+                    inputType, rootResponseName, mode, entityType, reads);
                 break;
 
             default:
@@ -784,7 +831,9 @@ internal static class RepresentationShapeBuilder
         int requirementIndex,
         List<string> lhsPath,
         ITypeNode? inputType,
-        string? rootResponseName)
+        string? rootResponseName,
+        ShapeMode mode,
+        string? entityType, (int Start, int Count) reads)
     {
         var currentLevel = level;
         var parentTypeCondition = path.TypeName?.Value;
@@ -801,7 +850,10 @@ internal static class RepresentationShapeBuilder
                 responseName,
                 parentTypeCondition,
                 segment.TypeName?.Value,
-                skipOnNull: false);
+                skipOnNull: false,
+                mode,
+                entityType,
+                reads);
             parentTypeCondition = null;
             segment = segment.PathSegment;
             responseName = segment.FieldName.Value;
@@ -815,7 +867,10 @@ internal static class RepresentationShapeBuilder
             lhsPath,
             parentTypeCondition,
             segment.TypeName?.Value,
-            inputType);
+            inputType,
+            mode,
+            entityType,
+            reads);
     }
 
     private static void AddPathList(
@@ -825,7 +880,9 @@ internal static class RepresentationShapeBuilder
         int requirementIndex,
         List<string> lhsPath,
         ITypeNode? inputType,
-        string? rootResponseName)
+        string? rootResponseName,
+        ShapeMode mode,
+        string? entityType, (int Start, int Count) reads)
     {
         if (pathList.ListValueSelection.ElementSelection
             is not ObjectValueSelectionNode elementSelection)
@@ -850,7 +907,10 @@ internal static class RepresentationShapeBuilder
                 responseName,
                 parentTypeCondition,
                 segment.TypeName?.Value,
-                skipOnNull: false);
+                skipOnNull: false,
+                mode,
+                entityType,
+                reads);
             parentTypeCondition = null;
             segment = segment.PathSegment;
             responseName = segment.FieldName.Value;
@@ -873,6 +933,20 @@ internal static class RepresentationShapeBuilder
             // position cannot be satisfied by null.
             existing.SkipOnNull |= IsNonNullPosition(inputType);
             existing.ElementInputType = MergeElementInputType(existing.ElementInputType, elementType);
+            if (mode is ShapeMode.Live)
+            {
+                AddReads(existing, reads, entityType, parentTypeCondition,
+                    segment.TypeName?.Value, IsNonNullPosition(inputType));
+                if (!HasListSource(existing, requirementIndex))
+                {
+                    existing.ListSources ??= [(existing.RequirementIndex, existing.LhsPath)];
+                    existing.ListSources.Add((requirementIndex, [.. lhsPath]));
+                }
+
+                AddObjectFields(existing.Children!, elementSelection, requiredData, requirementIndex,
+                    [], rootResponseName: null, mode, entityType, reads);
+                return;
+            }
 
             // Requirements of the same path read the same list, so its elements carry the
             // plain fields of all of them; a list of another path, or with items of which more
@@ -890,7 +964,9 @@ internal static class RepresentationShapeBuilder
                     requiredData,
                     requirementIndex,
                     [],
-                    rootResponseName: null);
+                    rootResponseName: null,
+                    mode,
+                    entityType, reads);
             }
 
             return;
@@ -906,6 +982,12 @@ internal static class RepresentationShapeBuilder
         listNode.SkipOnNull = IsNonNullPosition(inputType);
         listNode.ElementInputType = elementType;
         listNode.HasPlainItems = HasPlainFields(elementSelection);
+        if (mode is ShapeMode.Live)
+        {
+            AddReads(listNode, reads, entityType, parentTypeCondition,
+                segment.TypeName?.Value, IsNonNullPosition(inputType));
+        }
+
         currentLevel.Add(listNode);
 
         // Element fields resolve against a single list element, so the input
@@ -916,7 +998,9 @@ internal static class RepresentationShapeBuilder
             requiredData,
             requirementIndex,
             [],
-            rootResponseName: null);
+            rootResponseName: null,
+            mode,
+            entityType, reads);
     }
 
     private static bool HasPlainFields(ObjectValueSelectionNode elementSelection)
@@ -963,10 +1047,15 @@ internal static class RepresentationShapeBuilder
         ReadOnlySpan<OperationRequirement> requiredData,
         int requirementIndex,
         List<string> lhsPath,
-        string? rootResponseName)
+        string? rootResponseName,
+        ShapeMode mode,
+        string? entityTypeCondition, (int Start, int Count) reads)
     {
+        var nextRead = reads.Start;
         foreach (var field in objectValue.Fields)
         {
+            var fieldReads = (nextRead, reads.Count > 0 ? CountReadPaths(field.ValueSelection) : 0);
+            nextRead += fieldReads.Item2;
             lhsPath.Add(field.Name.Value);
             var fieldRootResponseName =
                 rootResponseName is not null && objectValue.Fields.Length == 1
@@ -983,7 +1072,9 @@ internal static class RepresentationShapeBuilder
                     lhsPath,
                     parentTypeCondition: null,
                     typeCondition: null,
-                    inputType: null);
+                    inputType: null,
+                    mode,
+                    entityTypeCondition, fieldReads);
             }
             else
             {
@@ -994,7 +1085,9 @@ internal static class RepresentationShapeBuilder
                     requirementIndex,
                     lhsPath,
                     inputType: null,
-                    rootResponseName: fieldRootResponseName);
+                    rootResponseName: fieldRootResponseName,
+                    mode,
+                    entityTypeCondition, fieldReads);
             }
 
             lhsPath.RemoveAt(lhsPath.Count - 1);
@@ -1004,7 +1097,9 @@ internal static class RepresentationShapeBuilder
     private static List<MutableRepresentationShapeNode> EnsureCompositeChain(
         List<MutableRepresentationShapeNode> level,
         PathNode path,
-        string? rootResponseName)
+        string? rootResponseName,
+        ShapeMode mode,
+        string? entityTypeCondition, (int Start, int Count) reads)
     {
         var currentLevel = level;
         var parentTypeCondition = path.TypeName?.Value;
@@ -1021,7 +1116,10 @@ internal static class RepresentationShapeBuilder
                 responseName,
                 parentTypeCondition,
                 segment.TypeName?.Value,
-                skipOnNull: true);
+                skipOnNull: true,
+                mode,
+                entityTypeCondition,
+                reads);
 
             if (segment.PathSegment is null)
             {
@@ -1040,7 +1138,10 @@ internal static class RepresentationShapeBuilder
     // type-blind and cannot guard against them.
     private static List<MutableRepresentationShapeNode> GetOrCreateStructuralNode(
         List<MutableRepresentationShapeNode> level,
-        RepresentationPathSegment segment)
+        RepresentationPathSegment segment,
+        ShapeMode mode,
+        string? entityTypeCondition,
+        (int Start, int Count) reads)
     {
         var name = segment.Name;
         var responseName = segment.ResponseName;
@@ -1063,6 +1164,11 @@ internal static class RepresentationShapeBuilder
 
             // Requirements lifted from below a structural field are unresolvable
             // when the field is null, so skip-on-null wins for merged nodes.
+            if (mode is ShapeMode.Live)
+            {
+                AddReads(existing, reads, entityTypeCondition, null, null, true);
+            }
+
             existing.SkipOnNull = true;
             return existing.Children;
         }
@@ -1070,6 +1176,11 @@ internal static class RepresentationShapeBuilder
         var node = CreateNode(name, responseName);
         node.Children = [];
         node.SkipOnNull = true;
+        if (mode is ShapeMode.Live)
+        {
+            AddReads(node, reads, entityTypeCondition, null, null, true);
+        }
+
         level.Add(node);
         return node.Children;
     }
@@ -1080,7 +1191,9 @@ internal static class RepresentationShapeBuilder
         string responseName,
         string? parentTypeCondition,
         string? typeCondition,
-        bool skipOnNull)
+        bool skipOnNull,
+        ShapeMode mode,
+        string? entityType, (int Start, int Count) reads)
     {
         var existing = FindNode(level, name);
 
@@ -1093,7 +1206,8 @@ internal static class RepresentationShapeBuilder
             }
 
             if (!string.Equals(existing.ResponseName, responseName, StringComparison.Ordinal)
-                || !string.Equals(existing.ParentTypeCondition, parentTypeCondition, StringComparison.Ordinal)
+                || (mode is ShapeMode.Default
+                    && !string.Equals(existing.ParentTypeCondition, parentTypeCondition, StringComparison.Ordinal))
                 || existing.TypeCondition is not null)
             {
                 throw new InvalidOperationException(
@@ -1103,6 +1217,12 @@ internal static class RepresentationShapeBuilder
             // When requirements of both null behaviors merge under one node,
             // skip-on-null wins: the skipping requirement is unresolvable on null.
             existing.SkipOnNull |= skipOnNull;
+
+            if (mode is ShapeMode.Live)
+            {
+                AddReads(existing, reads, entityType, parentTypeCondition, typeCondition, skipOnNull);
+                return existing.Children;
+            }
 
             if (typeCondition is null)
             {
@@ -1117,6 +1237,12 @@ internal static class RepresentationShapeBuilder
         node.ParentTypeCondition = parentTypeCondition;
         node.SkipOnNull = skipOnNull;
         level.Add(node);
+
+        if (mode is ShapeMode.Live)
+        {
+            AddReads(node, reads, entityType, parentTypeCondition, typeCondition, skipOnNull);
+            return node.Children;
+        }
 
         if (typeCondition is null)
         {
@@ -1159,7 +1285,9 @@ internal static class RepresentationShapeBuilder
         List<string> lhsPath,
         string? parentTypeCondition,
         string? typeCondition,
-        ITypeNode? inputType)
+        ITypeNode? inputType,
+        ShapeMode mode,
+        string? entityType, (int Start, int Count) reads)
     {
         var skipOnNull = IsNonNullPosition(inputType);
         var elementInputType = GetElementType(inputType);
@@ -1172,6 +1300,11 @@ internal static class RepresentationShapeBuilder
             {
                 throw new InvalidOperationException(
                     $"The requirement maps produce conflicting representation nodes for '{name}'.");
+            }
+
+            if (mode is ShapeMode.Live)
+            {
+                AddReads(existing, reads, entityType, parentTypeCondition, typeCondition, skipOnNull);
             }
 
             // A leaf value is supplied by its first requirement, but a null
@@ -1189,7 +1322,38 @@ internal static class RepresentationShapeBuilder
         node.TypeCondition = typeCondition;
         node.SkipOnNull = skipOnNull;
         node.ElementInputType = elementInputType;
+        if (mode is ShapeMode.Live)
+        {
+            AddReads(node, reads, entityType, parentTypeCondition, typeCondition, skipOnNull);
+        }
+
         level.Add(node);
+    }
+
+    private static void AddReads(
+        MutableRepresentationShapeNode node,
+        (int Start, int Count) reads,
+        string? entityType,
+        string? parentType,
+        string? valueType,
+        bool skipOnNull)
+    {
+        node.Reads ??= [];
+        for (var i = 0; i < reads.Count; i++)
+        {
+            node.Reads.Add(new(reads.Start + i, entityType, parentType, valueType, skipOnNull));
+        }
+        if (valueType is not null && node.Children is not null && !node.IsList)
+        {
+            node.RequiresTypeName = true;
+        }
+    }
+
+    private enum ShapeMode
+    {
+        Default,
+        Live,
+        Snapshot
     }
 
     private static MutableRepresentationShapeNode CreateNode(string name, string responseName)
@@ -1215,7 +1379,7 @@ internal static class RepresentationShapeBuilder
     }
 
     private static ImmutableArray<RepresentationShapeNode> Freeze(
-        List<MutableRepresentationShapeNode> nodes)
+        List<MutableRepresentationShapeNode> nodes, bool conditionalParent)
     {
         if (nodes.Count == 0)
         {
@@ -1226,11 +1390,13 @@ internal static class RepresentationShapeBuilder
 
         foreach (var node in nodes)
         {
+            var conditional = conditionalParent || node.Reads?.Exists(static read =>
+                read is not { EntityType: null, ParentType: null, ValueType: null }) == true;
             builder.Add(
                 new RepresentationShapeNode(
                     node.Name,
                     node.ResponseName,
-                    node.Children is null ? default : Freeze(node.Children),
+                    node.Children is null ? default : Freeze(node.Children, conditional),
                     FreezeBranches(node.Branches),
                     node.RequirementIndex,
                     [.. node.LhsPath],
@@ -1243,7 +1409,8 @@ internal static class RepresentationShapeBuilder
                     node.RequiresTypeName,
                     node.EntityConditions?.Exists(static c => c.PathTypeCondition is not null) == true
                         ? [.. node.EntityConditions]
-                        : default));
+                        : default,
+                    conditional && node.Reads is not null ? [.. node.Reads] : []));
         }
 
         return builder.MoveToImmutable();
@@ -1279,7 +1446,7 @@ internal static class RepresentationShapeBuilder
 
         foreach (var branch in branches)
         {
-            builder.Add(new RepresentationShapeBranch(branch.TypeCondition, Freeze(branch.Children)));
+            builder.Add(new RepresentationShapeBranch(branch.TypeCondition, Freeze(branch.Children, true)));
         }
 
         return builder.MoveToImmutable();
@@ -1311,6 +1478,8 @@ internal static class RepresentationShapeBuilder
 
     private sealed class MutableRepresentationShapeNode
     {
+        public List<RepresentationRead>? Reads { get; set; }
+
         public required string Name { get; init; }
 
         public required string ResponseName { get; init; }

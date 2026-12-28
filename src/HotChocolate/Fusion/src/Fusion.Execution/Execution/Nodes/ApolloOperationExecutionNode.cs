@@ -51,18 +51,18 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
         }
 
         Id = id;
+        var shapes = RepresentationShapeBuilder.BuildShapes(
+            lookup.Operation,
+            lookup.EntityTypeName,
+            target,
+            requirements,
+            resultSelectionSet,
+            schema);
         lookup = lookup with
         {
-            RepresentationShape =
-                RepresentationShapeBuilder.Build(
-                    lookup.Operation,
-                    lookup.EntityTypeName,
-                    target,
-                    requirements,
-                    resultSelectionSet,
-                    schema)
+            RepresentationShape = shapes.Snapshot,
+            LiveRepresentationShape = shapes.Live
         };
-
         _lookup = lookup;
         _schemaName = schemaName;
         _target = target;
@@ -229,7 +229,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
                 [_target],
                 _forwardedVariables,
                 _requirements,
-                _lookup.RepresentationShape,
+                _lookup.Shapes,
                 _lookup.EntityTypeName,
                 _lookup.RepresentationsVariableName,
                 candidates,
@@ -238,7 +238,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
                 _target,
                 _forwardedVariables,
                 _requirements,
-                _lookup.RepresentationShape,
+                _lookup.Shapes,
                 _lookup.EntityTypeName,
                 _lookup.RepresentationsVariableName);
 
@@ -399,7 +399,7 @@ public sealed class ApolloOperationExecutionNode : ExecutionNode
             [_target],
             _forwardedVariables,
             _requirements,
-            _lookup.RepresentationShape,
+            _lookup.Shapes,
             _lookup.EntityTypeName,
             _lookup.RepresentationsVariableName);
     }
