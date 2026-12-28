@@ -1,4 +1,4 @@
-id: f8693610ccc2cff3df2a3b2e0c2ec15bcda2e87c26c54fe5a64ce0bfdf50a070
+id: 429bdb7cb845535ee5c0f8b29c3bc1aff4b504b8d588f631da7cf3384cdfdd2f
 operation:
   - document: |
       {
@@ -114,11 +114,12 @@ nodes:
             customer {
               id
             }
+            id
           }
         }
-      hash: 307bb99506bdce7750e096d1faa67970834baf448cc3313ddb5b709a8b52d02c
-      shortHash: 307bb995
-      xxHash: 15024668562130399254
+      hash: 50ae3ff00d581271a01349deec44b3f587000f38fd8d8e6e158bfd0693e6c917
+      shortHash: 50ae3ff0
+      xxHash: 2887510659038913852
     resultSelectionSet: >-
       { orders }
     batchingGroupId: 5

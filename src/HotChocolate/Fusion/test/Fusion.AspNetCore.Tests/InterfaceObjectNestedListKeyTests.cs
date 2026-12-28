@@ -1172,9 +1172,137 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
         ]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NestedList_Should_KeepEachRating_When_FragmentDoesNotSelectTheKey(bool rotate)
+    {
+        // arrange
+        const string operation =
+            """
+            query($a: Boolean!) {
+              items {
+                id
+                bits @include(if: $a) { rating }
+                ... on Car { bits { name } }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(operation, new() { ["a"] = true }, rotate);
+
+        // assert
+        results.MatchInlineSnapshots(
+        [
+            """
+            A: 1, B: 2, D: 1
+            {
+              "items": [
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "name": "Bit 1",
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "name": "Bit 2",
+                      "rating": "Rating 2"
+                    }
+                  ]
+                },
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "rating": "Rating 1"
+                    },
+                    {
+                      "rating": "Rating 2"
+                    }
+                  ]
+                }
+              ]
+            }
+            """,
+            """
+            A: 1, B: 2, D: 1
+            {
+              "items": [
+                {
+                  "id": "2",
+                  "bits": [
+                    {
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "rating": "Rating 1"
+                    }
+                  ]
+                },
+                {
+                  "id": "1",
+                  "bits": [
+                    {
+                      "name": "Bit 2",
+                      "rating": "Rating 2"
+                    },
+                    {
+                      "name": "Bit 1",
+                      "rating": "Rating 1"
+                    }
+                  ]
+                }
+              ]
+            }
+            """
+        ]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NestedList_Should_ReportKeyError_When_OnlySecondReadFails(bool rotate)
+    {
+        // arrange
+        const string operation =
+            """
+            query($a: Boolean!) {
+              items {
+                id
+                bits @include(if: $a) { id rating }
+                ... on Car { bits { name } }
+              }
+            }
+            """;
+
+        // act
+        var results = await ExecuteInBothListOrdersAsync(
+            operation, new() { ["a"] = true }, rotate, failSecondKey: true);
+
+        // assert
+        Assert.Collection(results, start0 => Check(start0, 0), start1 => Check(start1, 1));
+
+        void Check(string result, int start)
+        {
+            var lines = result.Split('\n', 3);
+            Assert.Equal("null", lines[1]);
+            using var errors = JsonDocument.Parse(lines[2]);
+            var error = Assert.Single(errors.RootElement.EnumerateArray());
+            Assert.Equal("keyfail", error.GetProperty("message").GetString());
+            var bitIndex = rotate ? start : 1 - start;
+            Assert.Equal(
+                $"[\"items\",{start},\"bits\",{bitIndex},\"id\"]",
+                JsonSerializer.Serialize(error.GetProperty("path")));
+        }
+    }
+
     private async Task<List<string>> ExecuteInBothListOrdersAsync(
         string operation,
-        Dictionary<string, object?>? variables = null)
+        Dictionary<string, object?>? variables = null,
+        bool rotate = true,
+        bool failSecondKey = false)
     {
         var results = new List<string>();
 
@@ -1188,7 +1316,7 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
                 b => b
                     .AddQueryType<B.Query>()
                     .AddObjectType<B.Item>(d => d.Directive(InterfaceObject.Instance)),
-                services => services.AddSingleton(new ListOrder(start)));
+                services => services.AddSingleton(new ListOrder(start, rotate, failSecondKey)));
             using var serverD = CreateSourceSchema(
                 "D",
                 b => b.AddQueryType<D.Query>());
@@ -1224,17 +1352,19 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
     }
 
     /// <summary>
-    /// Rotates every list that is returned for the same field by one more item than the list
-    /// returned before, starting at <paramref name="start"/> items.
+    /// Orders each list starting at <paramref name="start"/>. When <paramref name="rotate"/> is true,
+    /// successive reads of the same field rotate by one item.
     /// </summary>
-    public sealed class ListOrder(int start)
+    public sealed class ListOrder(int start, bool rotate, bool failSecondKey)
     {
         private readonly ConcurrentDictionary<string, int> _calls = [];
+
+        public bool FailsKey(string field) => failSecondKey && _calls[field] > 0;
 
         public List<T> Apply<T>(string field, List<T> list)
         {
             var call = _calls.AddOrUpdate(field, 0, (_, count) => count + 1);
-            var offset = (start + call) % list.Count;
+            var offset = (start + (rotate ? call : 0)) % list.Count;
             return [.. list.Skip(offset), .. list.Take(offset)];
         }
     }
@@ -1294,19 +1424,27 @@ public sealed class InterfaceObjectNestedListKeyTests : FusionTestBase
 
             // Bit has no lookup in this schema, so the list is read again for a fragment.
             public List<Bit> GetBits([Service] ListOrder order)
-                => order.Apply($"bits of {Id}", [new Bit("1"), new Bit("2")]);
+            {
+                var field = $"bits of {Id}";
+                var bits = order.Apply(field, [new Bit("1", false), new Bit("2", false)]);
+                return order.FailsKey(field)
+                    ? [.. bits.Select(bit => bit.Value == "2" ? bit with { FailKey = true } : bit)]
+                    : bits;
+            }
 
             public List<Bit> GetPairedBits([Service] ListOrder order)
-                => order.Apply($"paired bits of {Id}", [new Bit("1"), new Bit("1"), new Bit("2")]);
+                => order.Apply($"paired bits of {Id}", [new Bit("1", false), new Bit("1", false), new Bit("2", false)]);
 
             public string? GetBadn([Require("ownerName")] string? name)
                 => Id is "2" or "4" ? throw new GraphQLException("bad") : $"Bad[{name}]";
         }
 
         [EntityKey("id")]
-        public sealed record Bit(string Id)
+        public sealed record Bit([property: GraphQLIgnore] string Value, [property: GraphQLIgnore] bool FailKey)
         {
-            public string Name => $"Bit {Id}";
+            public string Id => FailKey ? throw new GraphQLException("keyfail") : Value;
+
+            public string Name => $"Bit {Value}";
         }
     }
 

@@ -1,4 +1,4 @@
-id: de9d5cccb6c7390401db231c43139f6b978b301a59e0e05feb0e67e542712105
+id: b07814971ee53fca7c4bd2df3755ebe2f346ca53243016306ef81df2ee570d59
 operation:
   - document: |
       {
@@ -89,13 +89,14 @@ nodes:
             ... on Item {
               bits {
                 name
+                id
               }
             }
           }
         }
-      hash: 7bdf831ee9a34c1bd9309c44084bd8cb875f61c8703f9c9c82e6106a98c2d39a
-      shortHash: 7bdf831e
-      xxHash: 17419114448534833911
+      hash: 2a0d93005494bb0a20f4b039bbe324a53b9bcec1e5ed0aa06f6fdb9b270fc85f
+      shortHash: 2a0d9300
+      xxHash: 17626172980800615333
     entityType: Item
     resultSelectionSet: >-
       { bits }

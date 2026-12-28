@@ -2293,6 +2293,7 @@ public sealed partial class OperationPlanner
 
         var ctx = new ExecutionPlanBuildContext(nextNodeId);
 
+        planSteps = SelectKeysOfListsReadTwice(planSteps);
         planSteps = TransformPlanSteps(planSteps, deferredOperation, marker);
 
         var hasVariables = deferredOperation.VariableDefinitions.Count > 0

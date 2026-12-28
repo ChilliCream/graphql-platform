@@ -805,7 +805,7 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
     }
 
     [Fact]
-    public void Plan_Should_ReadListAsItIs_When_FirstReadSelectsFieldThatItsSchemaOnlyProvides()
+    public void Plan_Should_KeepReadsSeparate_When_FirstReadSelectsFieldThatItsSchemaOnlyProvides()
     {
         // arrange
         var schema = ComposeSchema(ItemSchemaA, ProvidedItemSchemaB, ProvidedItemSchemaC);
@@ -832,6 +832,32 @@ public sealed class InterfaceObjectPlanningTests : FusionTestBase
 
         // assert
         MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_KeepTheFirstKeyResponseName_When_TheSecondReadNeedsTheKey()
+    {
+        // arrange
+        var schema = ComposeSchema(ItemSchemaA, ProvidedItemSchemaB, ProvidedItemSchemaC);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              items {
+                id
+                bits { key: id label }
+                ... on Car { bits { name } }
+              }
+            }
+            """);
+
+        // assert
+        var lookup = Assert.Single(plan.AllNodes.OfType<ApolloOperationExecutionNode>());
+        System.Text.Encoding.UTF8.GetString(lookup.Operation.Value.Span).MatchInlineSnapshot(
+            "query($representations: [_Any!]!) { _entities(representations: $representations) "
+            + "{ ... on Item { bits { name key: id } } } }");
     }
 
     private static FusionSchemaDefinition ComposeInterfaceObjectSchema(

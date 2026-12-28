@@ -185,6 +185,7 @@ sourceSchemas:
                     customer {
                       id
                     }
+                    id
                   }
                 }
         response:
@@ -222,23 +223,26 @@ sourceSchemas:
                     {
                       "customer": {
                         "id": 20
-                      }
+                      },
+                      "id": 1
                     },
                     {
                       "customer": {
                         "id": 30
-                      }
+                      },
+                      "id": 2
                     },
                     {
                       "customer": {
                         "id": 20
-                      }
+                      },
+                      "id": 3
                     }
                   ]
                 }
               }
 operationPlan:
-  id: eb11316359f2c0b70e0c2918752eadb447d876f9a6a5e94ad76eb27c5b793ab0
+  id: d7f36901e22f881dc6562521a8c6d88651a7bac04194bedf3d2ac2c06f940547
   operation:
     - document: |
         {
@@ -357,11 +361,12 @@ operationPlan:
               customer {
                 id
               }
+              id
             }
           }
-        hash: 028b8d05df46fdbfbd894322abbe7d80f809accc5c8a94f8c40801c8296a2b68
-        shortHash: 028b8d05
-        xxHash: 997904245805771983
+        hash: 5b7598f9125444b93e414f604ed5135871f6692fac91edd84a9687460a34a5f3
+        shortHash: 5b7598f9
+        xxHash: 6914971972464593491
       resultSelectionSet: >-
         { orders }
       batchingGroupId: 5

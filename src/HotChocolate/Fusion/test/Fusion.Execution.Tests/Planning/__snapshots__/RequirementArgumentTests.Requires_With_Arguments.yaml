@@ -1,4 +1,4 @@
-id: a4a5a44d4f3d150d3f1c587a06769878d7a297dcdbe3840f4e63a1aaf9aee843
+id: cbe17366a68b539e48dc73aea9cf1d2d8d29ab251cb1f55bee50f31262b6e079
 operation:
   - document: |
       {
@@ -98,13 +98,13 @@ nodes:
           feed {
             id
             comments {
-              __typename
+              id
             }
           }
         }
-      hash: bc822996af308352df6ed490ca2e877d15516e65a2543e992a7576c3e0e431c6
-      shortHash: bc822996
-      xxHash: 14821491822100983419
+      hash: 67a6466b0b7cf42acbe619ece6998daf794dba7286a36108aba98e6df1c89c83
+      shortHash: 67a6466b
+      xxHash: 4786069883017513458
     resultSelectionSet: >-
       { feed }
     batchingGroupId: 5
@@ -120,11 +120,12 @@ nodes:
             comments {
               id
             }
+            id
           }
         }
-      hash: b87f0018f8f61b2fa23be88e3914ad3e4dd2b94d7e9bbe709b0d01203efa91be
-      shortHash: b87f0018
-      xxHash: 652635519466808171
+      hash: 67de678a6767213efc9f1bd383db87584785c5f5bd4b5b5e258ecf8d06be7913
+      shortHash: 67de678a
+      xxHash: 10362891844954318604
     resultSelectionSet: >-
       { feed }
     batchingGroupId: 5

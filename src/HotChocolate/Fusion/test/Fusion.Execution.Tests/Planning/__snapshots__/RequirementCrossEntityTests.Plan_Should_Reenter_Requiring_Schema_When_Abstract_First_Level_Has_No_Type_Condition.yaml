@@ -1,4 +1,4 @@
-id: a2413401cc34975c5da35d2ce7b17b793f2ee5ce2f8b393ae6e411a83fdea244
+id: 260775d1e3f15064d4d20202bff4f12b99171cd3459f722e09f489117f30f7cf
 operation:
   - document: |
       {
@@ -118,11 +118,12 @@ nodes:
                 id
               }
             }
+            id
           }
         }
-      hash: 8485f3d7b96bbd0a84f722eabe92a0520117770a230271bdd568018a6c808466
-      shortHash: 8485f3d7
-      xxHash: 15051843334004293780
+      hash: ae262c0cfa1a5c7aef66b02bbcbe0fd590fb25ece4a150c05d015bfd4d8affa5
+      shortHash: ae262c0c
+      xxHash: 16058020659422685882
     resultSelectionSet: >-
-      { orders { customer { __typename ... on Customer { id } } } }
+      { orders { customer { __typename ... on Customer { id } } id } }
     batchingGroupId: 5
