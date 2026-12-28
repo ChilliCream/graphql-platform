@@ -117,7 +117,7 @@ public sealed partial class SourceResultDocumentTokenizerTests
         // arrange
         var shape = CreateUserShape(anyRootField: false);
         var input = Encoding.UTF8.GetBytes(CreateUsersResponse(reviews: 40));
-        var expected = ParseShapeIds(input, ChunkLayout.Adjacent, shape).Split(' ');
+        var expected = ParseShapeIds(input, ChunkLayout.Adjacent, shape);
         var mismatches = new List<string>();
         var identified = 0;
 
@@ -128,22 +128,20 @@ public sealed partial class SourceResultDocumentTokenizerTests
 
             foreach (var layout in Enum.GetValues<ChunkLayout>())
             {
-                var shapeIds = ParseShapeIds(padded, layout, shape).Split(' ');
+                var shapeIds = ParseShapeIds(padded, layout, shape);
 
-                // An object whose property name lies on a chunk boundary is not identified.
-                if (shapeIds.Length != expected.Length
-                    || shapeIds.Where((id, i) => id != expected[i] && id != "-").Any())
+                if (!HasOnlyExpectedShapeIds(shapeIds, expected))
                 {
                     mismatches.Add($"{layout} {padding}");
                 }
 
-                identified += shapeIds.Count(id => id != "-");
+                identified += shapeIds.Split(' ').Count(id => id != "-");
             }
         }
 
         // assert
         Assert.Empty(mismatches);
-        Assert.Equal(41, expected.Count(id => id != "-"));
+        Assert.Equal(41, expected.Split(' ').Count(id => id != "-"));
         Assert.True(identified > 0);
     }
 
@@ -236,39 +234,79 @@ public sealed partial class SourceResultDocumentTokenizerTests
     /// identified as: <c>user</c>, <c>review</c> or <c>-</c> for an object that is not identified.
     /// </summary>
     private static string ParseShapeIds(byte[] input, ChunkLayout layout, SourceResultShape? shape)
+        => ParseAndDescribe(input, layout, shape, DescribeShapeIds);
+
+    /// <summary>
+    /// Parses <paramref name="input"/> and returns the result of <paramref name="describe"/> for
+    /// the document.
+    /// </summary>
+    private static T ParseAndDescribe<T>(
+        byte[] input,
+        ChunkLayout layout,
+        SourceResultShape? shape,
+        Func<SourceResultDocument, T> describe)
     {
         using var arena = new MemoryArena();
         var (segments, usedChunks, lastLength) = CreateSegments(input, layout);
 
         try
         {
-            using var document = SourceResultDocument.ParseFilled(arena, segments, usedChunks, lastLength, shape);
-            var shapeIds = new List<string>();
-            var cursor = SourceResultDocument.Cursor.Zero;
-            var rowCount = document.GetDbRow(cursor).NumberOfRows;
-
-            for (var i = 0; i < rowCount; i++, cursor++)
-            {
-                var row = document.GetDbRow(cursor);
-
-                if (row.TokenType is JsonTokenType.StartObject)
-                {
-                    shapeIds.Add(
-                        document.GetObjectShapeNode(cursor, row) switch
-                        {
-                            UserNode => "user",
-                            ReviewNode => "review",
-                            SourceResultShape.NoNode => "-",
-                            var node => node.ToString()
-                        });
-                }
-            }
-
-            return string.Join(' ', shapeIds);
+            using var document = SourceResultDocument.ParseFilled(
+                arena,
+                segments,
+                usedChunks,
+                lastLength,
+                shape);
+            return describe(document);
         }
         finally
         {
             arena.Seal();
         }
+    }
+
+    private static string DescribeShapeIds(SourceResultDocument document)
+    {
+        var shapeIds = new List<string>();
+        var cursor = SourceResultDocument.Cursor.Zero;
+        var rowCount = document.GetDbRow(cursor).NumberOfRows;
+
+        for (var i = 0; i < rowCount; i++, cursor++)
+        {
+            var row = document.GetDbRow(cursor);
+
+            if (row.TokenType is JsonTokenType.StartObject)
+            {
+                shapeIds.Add(
+                    document.GetObjectShapeNode(cursor, row) switch
+                    {
+                        UserNode => "user",
+                        ReviewNode => "review",
+                        SourceResultShape.NoNode => "-",
+                        var node => node.ToString()
+                    });
+            }
+        }
+
+        return string.Join(' ', shapeIds);
+    }
+
+    /// <summary>
+    /// Determines whether <paramref name="shapeIds"/> has every object of
+    /// <paramref name="expected"/>, identified as the same node or not identified. An object can
+    /// stay unidentified when a chunk boundary splits a property name.
+    /// </summary>
+    private static bool HasOnlyExpectedShapeIds(string shapeIds, string expected)
+    {
+        if (shapeIds == expected)
+        {
+            return true;
+        }
+
+        var ids = shapeIds.Split(' ');
+        var expectedIds = expected.Split(' ');
+
+        return ids.Length == expectedIds.Length
+            && ids.Zip(expectedIds).All(pair => pair.First == pair.Second || pair.First == "-");
     }
 }

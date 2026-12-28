@@ -1,7 +1,5 @@
 using System.Buffers;
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
-using System.Text.Json;
 using HotChocolate.Buffers;
 
 namespace HotChocolate.Fusion.Text.Json;
@@ -368,60 +366,5 @@ public sealed partial class SourceResultDocument
         }
 
         return new ReadOnlySequence<byte>(first, 0, previous, lastLength);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void CloseContainer(
-        scoped ref MetaDb metaDb,
-        ref MetaDb.RowWriter rowWriter,
-        JsonTokenType startTokenType,
-        JsonTokenType endTokenType,
-        Cursor startCursor,
-        int startLocation,
-        int endLocation,
-        int sizeOrLength,
-        bool hasComplexChildren,
-        int shapeNode)
-    {
-        // NextCursor is where the end row will land, so the inclusive
-        // distance from the start cursor is the total row count.
-        var endCursor = rowWriter.NextCursor;
-        var rows = CursorDistance(startCursor, endCursor);
-
-        metaDb.Replace(
-            startCursor,
-            startTokenType,
-            startLocation,
-            sizeOrLength,
-            rows,
-            hasComplexChildren);
-
-        // The end row of an object has the shape node that the object is identified as, flagged by
-        // its sign bit, see DbRow.ShapeNode.
-        if (endTokenType is JsonTokenType.EndObject)
-        {
-            rowWriter.Append(
-                ref metaDb,
-                endTokenType,
-                endLocation,
-                Math.Max(shapeNode, 0),
-                rows,
-                hasComplexChildren: shapeNode >= 0);
-        }
-        else
-        {
-            rowWriter.Append(ref metaDb, endTokenType, endLocation, sizeOrLength, rows, hasComplexChildren: false);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int CursorDistance(Cursor start, Cursor end)
-    {
-        if (start.Chunk == end.Chunk)
-        {
-            return end.Row - start.Row + 1;
-        }
-
-        return end.Index - start.Index + 1;
     }
 }

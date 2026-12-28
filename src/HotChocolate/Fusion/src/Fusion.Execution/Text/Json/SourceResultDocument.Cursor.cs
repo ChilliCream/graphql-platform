@@ -20,7 +20,7 @@ public sealed partial class SourceResultDocument
 
         private const int RowBits = 14;
         private const int ChunkBits = 12;
-        private const int ChunkShift = RowBits;
+        internal const int ChunkShift = RowBits;
 
         private const uint RowMask = (1u << RowBits) - 1u;
         private const uint ChunkMask = (1u << ChunkBits) - 1u;

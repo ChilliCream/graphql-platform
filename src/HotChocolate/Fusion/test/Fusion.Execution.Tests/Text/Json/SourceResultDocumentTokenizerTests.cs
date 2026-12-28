@@ -1110,6 +1110,40 @@ public sealed partial class SourceResultDocumentTokenizerTests
         Assert.Equal(2302, rejected);
     }
 
+    [Fact]
+    public void Parse_Should_KeepEveryItem_When_ContainersSpanSeveralRowChunks()
+    {
+        // arrange
+        // The first row chunk holds 85 rows, so the array and the root object end in a later row
+        // chunk than they start in.
+        var sb = new StringBuilder("""{"items":[""");
+
+        for (var i = 0; i < 100; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append(',');
+            }
+
+            sb.Append($$"""{"id":{{i}},"ok":{{(i % 2 == 0 ? "true" : "false")}},"n":null}""");
+        }
+
+        sb.Append("]}");
+        var bytes = Encoding.UTF8.GetBytes(sb.ToString());
+
+        // act
+        using var arena = new MemoryArena();
+        using var document = SourceResultDocument.Parse(arena, bytes, bytes.Length);
+        var items = document.Root.GetProperty("items");
+
+        // assert
+        Assert.Equal(100, items.GetArrayLength());
+        Assert.Equal(0, items[0].GetProperty("id").GetInt32());
+        Assert.True(items[0].GetProperty("ok").GetBoolean());
+        Assert.Equal(99, items[99].GetProperty("id").GetInt32());
+        Assert.Equal(JsonValueKind.Null, items[99].GetProperty("n").ValueKind);
+    }
+
     /// <summary>
     /// Parses <paramref name="input"/> in each chunk layout and returns the rows that every parse
     /// creates, or <see cref="Rejected"/> when every parse rejects it.

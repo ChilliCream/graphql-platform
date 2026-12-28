@@ -48,6 +48,33 @@ public sealed partial class SourceResultDocument
         }
 
         /// <summary>
+        /// Writes the row with these values to <paramref name="destination"/>.
+        /// <paramref name="sizeOrLength"/> must not be negative.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Write(
+            ref byte destination,
+            JsonTokenType jsonTokenType,
+            int location,
+            int sizeOrLength,
+            int numberOfRows,
+            bool hasComplexChildren)
+        {
+            Debug.Assert(jsonTokenType is > JsonTokenType.None and <= JsonTokenType.Null);
+            Debug.Assert(location >= 0);
+            Debug.Assert(sizeOrLength >= 0);
+            Debug.Assert(numberOfRows is >= 1 and <= 0x0FFFFFFF);
+
+            Unsafe.WriteUnaligned(ref destination, location);
+            Unsafe.WriteUnaligned(
+                ref Unsafe.Add(ref destination, sizeof(int)),
+                hasComplexChildren ? sizeOrLength | int.MinValue : sizeOrLength);
+            Unsafe.WriteUnaligned(
+                ref Unsafe.Add(ref destination, 2 * sizeof(int)),
+                ((int)jsonTokenType << 28) | numberOfRows);
+        }
+
+        /// <summary>
         /// Index into the payload
         /// </summary>
         internal int Location => _location;
