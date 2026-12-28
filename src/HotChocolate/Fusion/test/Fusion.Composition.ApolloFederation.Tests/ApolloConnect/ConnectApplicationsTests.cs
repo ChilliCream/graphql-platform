@@ -257,7 +257,7 @@ public sealed class ConnectApplicationsTests
             (ConnectHttpMethod.Post, "$this { id }"),
             (connector.Http!.Method, connector.Http.Body));
         Assert.Equal(20, connector.Batch!.MaxSize);
-        Assert.False(connector.Entity);
+        Assert.Null(connector.Entity);
     }
 
     [Fact]

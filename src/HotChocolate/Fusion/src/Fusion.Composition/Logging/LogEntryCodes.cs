@@ -19,7 +19,11 @@ public static class LogEntryCodes
         "CONFLICTING_APOLLO_FEDERATION_VERSION";
     public const string ConflictingSourceSchemaName = "CONFLICTING_SOURCE_SCHEMA_NAME";
     public const string ConnectInvalidArgument = "CONNECT_INVALID_ARGUMENT";
+    public const string ConnectInvalidConnector = "CONNECT_INVALID_CONNECTOR";
     public const string ConnectInvalidHttpMethod = "CONNECT_INVALID_HTTP_METHOD";
+    public const string ConnectInvalidId = "CONNECT_INVALID_ID";
+    public const string ConnectInvalidMapping = "CONNECT_INVALID_MAPPING";
+    public const string ConnectRouterContextCollision = "CONNECT_ROUTER_CONTEXT_COLLISION";
     public const string ConnectUnknownArgument = "CONNECT_UNKNOWN_ARGUMENT";
     public const string ConnectVersionNotSupported = "CONNECT_VERSION_NOT_SUPPORTED";
     public const string ConnectorBatchArgumentsInvalid = "CONNECTOR_BATCH_ARGUMENTS_INVALID";
@@ -36,8 +40,10 @@ public static class LogEntryCodes
     public const string ConnectorFieldNotProvided = "CONNECTOR_FIELD_NOT_PROVIDED";
     public const string ConnectorSubscriptionNotSupported = "CONNECTOR_SUBSCRIPTION_NOT_SUPPORTED";
     public const string ConnectorSelectionProvidesFieldWithArguments = "CONNECTOR_SELECTION_PROVIDES_FIELD_WITH_ARGUMENTS";
+    public const string ConnectorSelectionProvidesMutationField = "CONNECTOR_SELECTION_PROVIDES_MUTATION_FIELD";
     public const string ConnectorOverrideFromConnectorSchema = "CONNECTOR_OVERRIDE_FROM_CONNECTOR_SCHEMA";
     public const string ConnectorDirectiveMisplaced = "CONNECTOR_DIRECTIVE_MISPLACED";
+    public const string ConnectorMapOnMutationRoot = "CONNECTOR_MAP_ON_MUTATION_ROOT";
     public const string ContextNameInvalid = "CONTEXT_NAME_INVALID";
     public const string ContextNameReserved = "CONTEXT_NAME_RESERVED";
     public const string ContextOnInterfaceObject = "CONTEXT_ON_INTERFACE_OBJECT";

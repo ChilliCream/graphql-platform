@@ -64,143 +64,142 @@ internal sealed class PublishClientCommand : Command
 
         var source = SourceMetadataParser.Parse(sourceMetadataJson);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Publishing new version '{tag.EscapeMarkup()}' of client '{clientId.EscapeMarkup()}' to stage '{stage.EscapeMarkup()}'",
-            "Failed to publish a new client version."))
+            "Failed to publish a new client version.");
+
+        if (force)
         {
-            if (force)
+            activity.Update(Messages.ForcePushEnabled, ActivityUpdateKind.Warning);
+        }
+
+        var publishRequest = await client.StartClientPublishAsync(
+            clientId,
+            stage,
+            tag,
+            force,
+            waitForApproval,
+            source,
+            ct);
+
+        if (publishRequest.Errors?.Count > 0)
+        {
+            await activity.FailAllAsync();
+
+            foreach (var error in publishRequest.Errors)
             {
-                activity.Update(Messages.ForcePushEnabled, ActivityUpdateKind.Warning);
+                var errorMessage = error switch
+                {
+                    IPublishClientVersion_PublishClient_Errors_UnauthorizedOperation err => err.Message,
+                    IPublishClientVersion_PublishClient_Errors_ClientNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IPublishClientVersion_PublishClient_Errors_StageNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IPublishClientVersion_PublishClient_Errors_ClientVersionNotFoundError err =>
+                        throw new NitroClientNotFoundException(err.Message),
+                    IPublishClientVersion_PublishClient_Errors_InvalidSourceMetadataInputError err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
+
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            var publishRequest = await client.StartClientPublishAsync(
-                clientId,
-                stage,
-                tag,
-                force,
-                waitForApproval,
-                source,
-                ct);
+            return ExitCodes.Error;
+        }
 
-            if (publishRequest.Errors?.Count > 0)
+        if (publishRequest.Id is not { } id)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Update($"Publication request created. {$"(ID: {id})".Dim()}");
+
+        await foreach (var update in client.SubscribeToClientPublishAsync(id, ct))
+        {
+            switch (update)
             {
-                await activity.FailAllAsync();
+                case IProcessingTaskIsQueued v:
+                    activity.Update(Messages.QueuedAtPosition(v.QueuePosition), ActivityUpdateKind.Waiting);
+                    break;
 
-                foreach (var error in publishRequest.Errors)
-                {
-                    var errorMessage = error switch
+                case IClientVersionPublishFailed { Errors: var errors }:
+                    var errorTree = new Tree("");
+
+                    foreach (var error in errors)
                     {
-                        IPublishClientVersion_PublishClient_Errors_UnauthorizedOperation err => err.Message,
-                        IPublishClientVersion_PublishClient_Errors_ClientNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IPublishClientVersion_PublishClient_Errors_StageNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IPublishClientVersion_PublishClient_Errors_ClientVersionNotFoundError err =>
-                            throw new NitroClientNotFoundException(err.Message),
-                        IPublishClientVersion_PublishClient_Errors_InvalidSourceMetadataInputError err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                        switch (error)
+                        {
+                            case IPersistedQueryValidationError e:
+                                errorTree.AddPersistedQueryValidationErrors(e);
+                                break;
+                            case IConcurrentOperationError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                            case IProcessingTimeoutError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                            case IUnexpectedProcessingError e:
+                                errorTree.AddErrorMessage(e.Message);
+                                break;
+                        }
+                    }
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
+                    await activity.FailAllAsync(errorTree, "Client version was rejected.");
 
-                return ExitCodes.Error;
-            }
+                    throw new ExitException("Client version was rejected.");
 
-            if (publishRequest.Id is not { } id)
-            {
-                throw MutationReturnedNoData();
-            }
+                case IClientVersionPublishSuccess:
+                    activity.Success($"Published new client version '{tag.EscapeMarkup()}' to stage '{stage.EscapeMarkup()}'.");
 
-            activity.Update($"Publication request created. {$"(ID: {id})".Dim()}");
+                    return ExitCodes.Success;
 
-            await foreach (var update in client.SubscribeToClientPublishAsync(id, ct))
-            {
-                switch (update)
-                {
-                    case IProcessingTaskIsQueued v:
-                        activity.Update(Messages.QueuedAtPosition(v.QueuePosition), ActivityUpdateKind.Waiting);
-                        break;
+                case IProcessingTaskIsReady:
+                    activity.Update(Messages.RequestReadyForProcessing);
+                    break;
 
-                    case IClientVersionPublishFailed { Errors: var errors }:
-                        var errorTree = new Tree("");
+                case IOperationInProgress:
+                    activity.Update(Messages.RequestBeingProcessed);
+                    break;
 
-                        foreach (var error in errors)
+                case IWaitForApproval waitForApprovalEvent:
+                    if (waitForApprovalEvent.Deployment is IClientDeployment deployment)
+                    {
+                        var approvalErrorTree = new Tree("");
+
+                        foreach (var error in deployment.Errors)
                         {
                             switch (error)
                             {
                                 case IPersistedQueryValidationError e:
-                                    errorTree.AddPersistedQueryValidationErrors(e);
-                                    break;
-                                case IConcurrentOperationError e:
-                                    errorTree.AddErrorMessage(e.Message);
-                                    break;
-                                case IProcessingTimeoutError e:
-                                    errorTree.AddErrorMessage(e.Message);
-                                    break;
-                                case IUnexpectedProcessingError e:
-                                    errorTree.AddErrorMessage(e.Message);
+                                    approvalErrorTree.AddPersistedQueryValidationErrors(e);
                                     break;
                             }
                         }
 
-                        await activity.FailAllAsync(errorTree, "Client version was rejected.");
-
-                        throw new ExitException("Client version was rejected.");
-
-                    case IClientVersionPublishSuccess:
-                        activity.Success($"Published new client version '{tag.EscapeMarkup()}' to stage '{stage.EscapeMarkup()}'.");
-
-                        return ExitCodes.Success;
-
-                    case IProcessingTaskIsReady:
-                        activity.Update(Messages.RequestReadyForProcessing);
-                        break;
-
-                    case IOperationInProgress:
-                        activity.Update(Messages.RequestBeingProcessed);
-                        break;
-
-                    case IWaitForApproval waitForApprovalEvent:
-                        if (waitForApprovalEvent.Deployment is IClientDeployment deployment)
-                        {
-                            var approvalErrorTree = new Tree("");
-
-                            foreach (var error in deployment.Errors)
-                            {
-                                switch (error)
-                                {
-                                    case IPersistedQueryValidationError e:
-                                        approvalErrorTree.AddPersistedQueryValidationErrors(e);
-                                        break;
-                                }
-                            }
-
-                            activity.Update(
-                                Messages.ValidationFailed,
-                                ActivityUpdateKind.Warning,
-                                approvalErrorTree);
-                        }
-
                         activity.Update(
-                            Messages.WaitingForApproval,
-                            ActivityUpdateKind.Waiting);
-                        break;
+                            Messages.ValidationFailed,
+                            ActivityUpdateKind.Warning,
+                            approvalErrorTree);
+                    }
 
-                    case IProcessingTaskApproved:
-                        activity.Update(Messages.RequestApproved);
-                        break;
+                    activity.Update(
+                        Messages.WaitingForApproval,
+                        ActivityUpdateKind.Waiting);
+                    break;
 
-                    default:
-                        activity.Update(
-                            Messages.UnknownServerResponse, ActivityUpdateKind.Warning);
-                        break;
-                }
+                case IProcessingTaskApproved:
+                    activity.Update(Messages.RequestApproved);
+                    break;
+
+                default:
+                    activity.Update(
+                        Messages.UnknownServerResponse, ActivityUpdateKind.Warning);
+                    break;
             }
-
-            await activity.FailAllAsync();
         }
+
+        await activity.FailAllAsync();
 
         return ExitCodes.Error;
     }

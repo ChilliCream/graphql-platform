@@ -66,50 +66,49 @@ internal sealed class DeleteStageCommand : Command
             }
         }
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Deleting stage '{stageName.EscapeMarkup()}' from API '{apiId.EscapeMarkup()}'",
-            "Failed to delete the stage."))
+            "Failed to delete the stage.");
+
+        var data = await client.ForceDeleteStageAsync(apiId, stageName, cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.ForceDeleteStageAsync(apiId, stageName, cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IStageNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IUnauthorizedOperation err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => Messages.UnexpectedMutationError()
-                    };
+                    IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IStageNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IUnauthorizedOperation err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => Messages.UnexpectedMutationError()
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
-                }
-
-                return ExitCodes.Error;
+                console.Error.WriteErrorLine(errorMessage);
             }
 
-            if (data.Api is null)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Deleted stage '{stageName.EscapeMarkup()}'.");
-
-            console.WriteLine();
-
-            var items = data.Api.Stages
-                .Select(x => StageDetailPrompt.From(x).ToObject())
-                .ToArray();
-
-            resultHolder.SetResult(
-                new PaginatedListResult<StageDetailPrompt.StageDetailPromptResult>(items, null));
-
-            return ExitCodes.Success;
+            return ExitCodes.Error;
         }
+
+        if (data.Api is null)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Deleted stage '{stageName.EscapeMarkup()}'.");
+
+        console.WriteLine();
+
+        var items = data.Api.Stages
+            .Select(x => StageDetailPrompt.From(x).ToObject())
+            .ToArray();
+
+        resultHolder.SetResult(
+            new PaginatedListResult<StageDetailPrompt.StageDetailPromptResult>(items, null));
+
+        return ExitCodes.Success;
     }
 }

@@ -154,14 +154,14 @@ export function listCollectionEntries(
 }
 
 /**
- * Canonical URL of an article. The URL slug mirrors the markdown file name, so
- * a dated stem keeps its date, e.g. /blog/2019-06-05-hot-chocolate-9.
+ * Canonical URL of an article. The URL slug is the URL-encoded markdown file
+ * name, so a dated stem keeps its date, e.g. /blog/2019-06-05-hot-chocolate-9.
  */
 export function urlForEntry(
   collection: ContentCollection,
   stem: string,
 ): string {
-  return `${collection.basePath}/${stem}`;
+  return `${collection.basePath}/${encodeURIComponent(stem)}`;
 }
 
 /**

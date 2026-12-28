@@ -1,3 +1,4 @@
+using HotChocolate.Fusion.ApolloConnect.Mapping;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Types;
@@ -7,11 +8,63 @@ namespace HotChocolate.Fusion;
 
 internal static class ThrowHelper
 {
-    public static InvalidOperationException ApolloBaseUrlDisallowedVariable(
-        string sourceName,
-        string? schemaName)
-        => new($"The baseURL of source '{sourceName}' in schema '{schemaName}' "
-            + "can only use $config and $env.");
+    public static ApolloMappingSyntaxException ApolloInvalidArgumentKey(ApolloKeyNode key)
+        => CreateApolloMappingSyntaxException(
+            key.Location,
+            string.Format(ThrowHelper_ApolloInvalidArgumentKey, key.Name));
+
+    public static ApolloMappingSyntaxException ApolloUnresolvedBatchGet(
+        ApolloMappingLocation location)
+        => CreateApolloMappingSyntaxException(location, ThrowHelper_ApolloUnresolvedBatchGet);
+
+    public static ApolloMappingSyntaxException ApolloBaseUrlDisallowedVariable(
+        ApolloMappingReader reader,
+        int position,
+        string sourceName)
+    {
+        var (line, column) = reader.GetLineAndColumn(position);
+        return new ApolloMappingSyntaxException(
+            string.Format(ThrowHelper_ApolloBaseUrlDisallowedVariable, sourceName),
+            position,
+            line,
+            column);
+    }
+
+    public static ApolloMappingSyntaxException ApolloUnknownMethod(ApolloMethodStepNode method)
+        => CreateApolloMappingSyntaxException(
+            method.Location,
+            string.Format(ThrowHelper_ApolloUnknownMethod, method.Name));
+
+    public static ApolloMappingSyntaxException ApolloExpressionNotSupported(
+        ApolloMappingLocation location,
+        string text)
+        => CreateApolloMappingSyntaxException(
+            location,
+            string.Format(ThrowHelper_ApolloExpressionNotSupported, text));
+
+    public static ApolloMappingSyntaxException ApolloObjectMemberNotSupported(
+        ApolloMappingLocation location,
+        string text)
+        => CreateApolloMappingSyntaxException(
+            location,
+            string.Format(ThrowHelper_ApolloObjectMemberNotSupported, text));
+
+    public static ApolloMappingSyntaxException ApolloPathHeadNotSupported(
+        ApolloMappingLocation location,
+        string text)
+        => CreateApolloMappingSyntaxException(
+            location,
+            string.Format(ThrowHelper_ApolloPathHeadNotSupported, text));
+
+    public static ApolloMappingSyntaxException ApolloQuotedOutputKeyNotSupported(
+        ApolloMappingLocation location)
+        => CreateApolloMappingSyntaxException(
+            location,
+            ThrowHelper_ApolloQuotedOutputKeyNotSupported);
+
+    public static ApolloMappingSyntaxException ApolloAsBindingNotSupported(
+        ApolloMappingLocation location)
+        => CreateApolloMappingSyntaxException(location, ThrowHelper_ApolloAsBindingNotSupported);
 
     public static InvalidOperationException ReservedBatchEntryName(string name)
         => new($"'{name}' cannot be used as an entry name in a batch settings file.");
@@ -76,4 +129,9 @@ internal static class ThrowHelper
             nameof(SourceSchemaMergerOptions.CostPlanCacheSize),
             value,
             "The value must be positive.");
+
+    private static ApolloMappingSyntaxException CreateApolloMappingSyntaxException(
+        ApolloMappingLocation location,
+        string message)
+        => new(message, location.Start, location.Line, location.Column);
 }

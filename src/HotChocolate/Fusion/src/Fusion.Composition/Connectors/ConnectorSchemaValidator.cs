@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Fusion.Rewriters;
@@ -59,9 +60,17 @@ internal static class ConnectorSchemaValidator
 
         foreach (var type in schema.Types.OfType<MutableObjectTypeDefinition>())
         {
+            var isMutationRoot = type == schema.MutationType;
+
             foreach (var field in type.Fields)
             {
-                allMapsParsed &= ValidateConnectors(schema, field, sourceNames, provided, Write);
+                allMapsParsed &= ValidateConnectors(
+                    schema,
+                    field,
+                    isMutationRoot,
+                    sourceNames,
+                    provided,
+                    Write);
             }
         }
 
@@ -164,6 +173,7 @@ internal static class ConnectorSchemaValidator
     private static bool ValidateConnectors(
         MutableSchemaDefinition schema,
         MutableOutputFieldDefinition field,
+        bool isMutationRoot,
         HashSet<string> sourceNames,
         HashSet<MutableOutputFieldDefinition> provided,
         Action<LogEntry> write)
@@ -186,6 +196,20 @@ internal static class ConnectorSchemaValidator
                 ValidateHttpMappings(directive, location, coordinate, schema, write);
             }
 
+            if (directive.Name == Map && isMutationRoot)
+            {
+                var isTranslated =
+                    schema.Features.Get<TranslatedConnectDirectives>()?.Contains(directive) == true;
+                write(
+                    LogEntryHelper.ConnectorMapOnMutationRoot(
+                        directive,
+                        field,
+                        isTranslated,
+                        ReturnsTypeOfConnectors(field),
+                        schema));
+            }
+
+            // The selection is still read, so that the fields it provides are not reported again.
             isParsed &= ValidateSelection(schema, field, directive, provided, write);
         }
 
@@ -402,6 +426,12 @@ internal static class ConnectorSchemaValidator
         MutableSchemaDefinition schema,
         Action<LogEntry> write)
     {
+        // The Apollo connect translation generates calls to the reserved functions itself.
+        if (schema.Features.Get<TranslatedConnectDirectives>()?.Contains(directive) == true)
+        {
+            return;
+        }
+
         var pending = new Stack<MappingSyntax.IFieldSelectionMapSyntaxNode>();
         pending.Push(node);
 
@@ -425,6 +455,30 @@ internal static class ConnectorSchemaValidator
                 pending.Push(child);
             }
         }
+    }
+
+    /// <summary>
+    /// Checks whether the element type of the result of a field, without lists and non-null, is
+    /// an object type with at least one field where every field has an '@http' or '@map'
+    /// connector. The arguments of the field do not matter.
+    /// </summary>
+    private static bool ReturnsTypeOfConnectors(MutableOutputFieldDefinition field)
+    {
+        if (field.Type.AsTypeDefinition()
+            is not MutableObjectTypeDefinition { Fields.Count: > 0 } type)
+        {
+            return false;
+        }
+
+        foreach (var typeField in type.Fields)
+        {
+            if (!typeField.Directives.ContainsName(Http) && !typeField.Directives.ContainsName(Map))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool ValidateSelection(
@@ -461,7 +515,16 @@ internal static class ConnectorSchemaValidator
         {
             provided.Add(providedField);
 
-            if (providedField.Arguments.Count > 0)
+            if (providedField.Coordinate.Name == schema.MutationType?.Name)
+            {
+                write(
+                    LogEntryHelper.ConnectorSelectionProvidesMutationField(
+                        directive,
+                        field,
+                        providedField,
+                        schema));
+            }
+            else if (providedField.Arguments.Count > 0)
             {
                 write(LogEntryHelper.ConnectorSelectionProvidesFieldWithArguments(directive, field, providedField, schema));
             }
@@ -576,14 +639,20 @@ internal static class ConnectorSchemaValidator
                 continue;
             }
 
+            var isMutationRoot = type == schema.MutationType;
+
             foreach (var field in type.Fields)
             {
+                // A key does not make a call for a root mutation field.
                 if (!field.Directives.ContainsName(Http)
                     && !field.Directives.ContainsName(Map)
                     && !provided.Contains(field)
-                    && !keyFields.Contains(field))
+                    && (isMutationRoot || !keyFields.Contains(field)))
                 {
-                    write(LogEntryHelper.ConnectorFieldNotProvided(type, field, schema));
+                    write(
+                        isMutationRoot
+                            ? LogEntryHelper.ConnectorMutationFieldNotProvided(type, field, schema)
+                            : LogEntryHelper.ConnectorFieldNotProvided(type, field, schema));
                 }
             }
         }

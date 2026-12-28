@@ -406,6 +406,7 @@ public sealed class MappingPlaceValidatorTests
             place,
             site,
             new SchemaCoordinate("Query", "field"),
-            log.Write);
+            log.Write,
+            translated: false);
     }
 }

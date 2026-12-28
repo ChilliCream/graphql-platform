@@ -20,15 +20,18 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
 {
     private readonly ISocketSessionInterceptor _interceptor;
     private readonly IWebSocketPayloadFormatter _formatter;
+    private readonly ParserOptions _parserOptions;
     private readonly IServerDiagnosticEvents _diagnosticEvents;
 
     public ApolloSubscriptionProtocolHandler(
         ISocketSessionInterceptor interceptor,
         IWebSocketPayloadFormatter formatter,
+        ParserOptions parserOptions,
         IServerDiagnosticEvents diagnosticEvents)
     {
         _interceptor = interceptor;
         _formatter = formatter;
+        _parserOptions = parserOptions;
         _diagnosticEvents = diagnosticEvents;
     }
 
@@ -396,7 +399,7 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
             ConnectionCloseReason.ProtocolError,
             cancellationToken);
 
-    private static bool TryParseSubscribeMessage(
+    private bool TryParseSubscribeMessage(
         JsonElement messageElement,
         [NotNullWhen(true)] out DataStartMessage? message)
     {
@@ -416,7 +419,7 @@ internal sealed class ApolloSubscriptionProtocolHandler : IProtocolHandler
         }
 
         var id = idProp.GetString()!;
-        var request = Parse(JsonMarshal.GetRawUtf8Value(payloadProp));
+        var request = Parse(JsonMarshal.GetRawUtf8Value(payloadProp), _parserOptions);
 
         if (request.Length == 0)
         {

@@ -346,6 +346,54 @@ public sealed class WebSocketProtocolTests(TestServerFactory serverFactory)
     }
 
     [Fact]
+    public Task Start_Should_ReturnError_When_DocumentHasMoreNodesThanAllowed()
+    {
+        var snapshot = new Snapshot();
+
+        return RunTest(
+            async ct =>
+            {
+                // arrange
+                using var testServer = CreateStarWarsServer(
+                    configureServices: s => s
+                        .AddGraphQLServer()
+                        .ModifyParserOptions(o => o.MaxAllowedNodes = 6));
+                var client = CreateWebSocketClient(testServer);
+                using var webSocket = await ConnectToServerAsync(client, ct);
+
+                // act
+                await webSocket.SendMessageAsync(
+                    """
+                    {
+                      "type": "start",
+                      "id": "abc",
+                      "payload": { "query": "{ s: __typename t: __typename }" }
+                    }
+                    """,
+                    ct);
+
+                // assert
+                var message = await WaitForMessage(webSocket, "error", ct);
+                snapshot.Add(message).MatchInline(
+                    """
+                    {
+                      "id": "abc",
+                      "type": "error",
+                      "payload": {
+                        "message": "Document contains more than 6 nodes. Parsing aborted.",
+                        "locations": [
+                          {
+                            "line": 1,
+                            "column": 17
+                          }
+                        ]
+                      }
+                    }
+                    """);
+            });
+    }
+
+    [Fact]
     public Task Send_Subscribe_SyntaxError_No_Id()
         => RunTest(
             async ct =>
