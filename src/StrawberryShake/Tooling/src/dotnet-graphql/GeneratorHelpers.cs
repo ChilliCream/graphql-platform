@@ -9,13 +9,6 @@ namespace StrawberryShake.Tools;
 
 internal static class GeneratorHelpers
 {
-    private static readonly IDocumentHashProvider[] s_hashProviders =
-    [
-        GetHashProvider("md5"),
-        GetHashProvider("sha1"),
-        GetHashProvider("sha256")
-    ];
-
     public static string[] GetConfigFiles(string path, IReadOnlyList<string> buildArtifacts)
     {
         const string pattern = "**/.graphqlrc.json";
@@ -47,7 +40,6 @@ internal static class GeneratorHelpers
             .Select(GetFullPath)
             .Distinct()
             .ExceptBy(buildArtifacts, GetFullPath, pathComparer)
-            .Where(file => !IsPersistedOperation(file))
             .ToArray();
     }
 
@@ -119,21 +111,6 @@ internal static class GeneratorHelpers
             "internal" => AccessModifier.Internal,
             _ => throw new NotSupportedException($"The access modifier '{accessModifier}' is not supported.")
         };
-    }
-
-    // The name of a persisted operation file is the hash of its content.
-    private static bool IsPersistedOperation(string file)
-    {
-        var fileName = GetFileNameWithoutExtension(file);
-
-        if (!fileName.All(char.IsAsciiHexDigit))
-        {
-            return false;
-        }
-
-        var content = File.ReadAllBytes(file);
-
-        return s_hashProviders.Any(p => p.ComputeHash(content).Value == fileName);
     }
 
     private static IDocumentHashProvider GetHashProvider(string hashAlgorithm)

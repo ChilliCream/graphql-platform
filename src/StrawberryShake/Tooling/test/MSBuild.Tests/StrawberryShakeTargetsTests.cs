@@ -239,35 +239,6 @@ public sealed partial class StrawberryShakeTargetsTests : IDisposable
         Assert.Empty(GetPersistedOperationFileNames().Intersect(persistedOperations));
     }
 
-    [Theory]
-    [InlineData("md5", "<GraphQLPersistedOperationOutput>other</GraphQLPersistedOperationOutput>")]
-    [InlineData("md5", "<GraphQLPersistedOperationFormat>relay</GraphQLPersistedOperationFormat>")]
-    [InlineData("md5", "<GraphQLPersistedOperationOutput />")]
-    [InlineData("sha1", "<GraphQLPersistedOperationOutput />")]
-    [InlineData("sha256", "<GraphQLPersistedOperationOutput />")]
-    public async Task GenerateGraphQLCode_Should_IgnorePersistedOperations_When_ExportChanged(
-        string hashAlgorithm,
-        string changedProperty)
-    {
-        // arrange
-        var hashProperty = $"<GraphQLRequestHash>{hashAlgorithm}</GraphQLRequestHash>";
-        WriteProjectFile(
-            "Directory.Build.targets",
-            CreatePersistedOperationsProperties(hashProperty));
-        await RunTargetAsync("GenerateGraphQLCode");
-        ReplaceGeneratedCode("DemoClient");
-        WriteProjectFile(
-            "Directory.Build.targets",
-            CreatePersistedOperationsProperties(hashProperty + changedProperty));
-
-        // act
-        await RunTargetAsync("GenerateGraphQLCode");
-
-        // assert
-        Assert.Equal(2, GetPersistedOperationFileNames().Length);
-        Assert.NotEqual(OutdatedCode, ReadGeneratedCode("DemoClient"));
-    }
-
     [Fact]
     public async Task GenerateGraphQLCode_Should_KeepPersistedOperations_When_OneClientFails()
     {
