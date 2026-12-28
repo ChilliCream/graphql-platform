@@ -23,7 +23,8 @@ public sealed class ConnectorRefusalTests : FusionTestBase
 
     private const string HttpSchema = """
         enum fusion__Schema {
-          CATALOG_ITEMS @fusion__schema_metadata(name: "catalog_items_0", kind: "Http", origin: "catalog")
+          CATALOG_ITEMS @fusion__schema_metadata(
+            name: "catalog_items_0", kind: "Http", origin: "catalog", coordinate: "Query.items#0")
         }
         type Query {
           items: [ID] @fusion__field(schema: CATALOG_ITEMS)
@@ -33,7 +34,8 @@ public sealed class ConnectorRefusalTests : FusionTestBase
 
     private const string MapSchema = """
         enum fusion__Schema {
-          CATALOG_ITEMS @fusion__schema_metadata(name: "catalog_items_0", kind: "Map", origin: "catalog")
+          CATALOG_ITEMS @fusion__schema_metadata(
+            name: "catalog_items_0", kind: "Map", origin: "catalog", coordinate: "Query.items#0")
         }
         type Query {
           items: [ID] @fusion__field(schema: CATALOG_ITEMS)

@@ -12,16 +12,22 @@ internal static class HttpDirectiveParser
     public static HttpConnectorDefinition Parse(
         DirectiveNode directive,
         string location,
-        ImmutableDictionary<string, SourceSchemaInfo> sourceSchemas)
+        ImmutableDictionary<string, SourceSchemaInfo> sourceSchemas,
+        Dictionary<string, DirectiveNode> schemaMetadata)
     {
         var arguments = new ConnectorDirectiveArguments(directive, location);
+        var sourceSchema = sourceSchemas[arguments.GetSchemaKey()];
+        var metadata = arguments.GetSchemaMetadata(schemaMetadata);
         return new HttpConnectorDefinition(
-            sourceSchemas[arguments.GetSchemaKey()],
+            sourceSchema,
+            metadata.GetRequiredString("origin"),
+            metadata.GetRequiredString("coordinate"),
             arguments.GetRequirements(),
             arguments.GetRequiredString("method"),
             arguments.GetRequiredTemplate("route"),
             arguments.GetRequiredMap("selection"))
         {
+            Label = metadata.GetString("label"),
             Source = arguments.GetString("source"),
             Headers = arguments.GetHeaders(),
             Body = arguments.GetMap("body"),
