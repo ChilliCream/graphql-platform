@@ -23,6 +23,7 @@ public sealed partial class CompositeResultDocument : IDisposable
     private PathSegmentLocalPool? _pathPool;
     internal MetaDb _metaDb;
     private NullMarkerState _nullMarkerState;
+    private bool _hasFailedSource;
     private int _layoutVersion;
     private int _shapeVersion;
     private int _disposed;
@@ -99,6 +100,7 @@ public sealed partial class CompositeResultDocument : IDisposable
         if (failed || _metaDb.GetSizeOrLength(cursor) == 0)
         {
             _metaDb.SetSizeOrLength(cursor, failed ? 2 : 1);
+            _hasFailedSource |= failed;
         }
     }
 
@@ -518,7 +520,27 @@ public sealed partial class CompositeResultDocument : IDisposable
             selectionSet,
             (selections.Length * 2) + 1);
 
+        if (_hasFailedSource)
+        {
+            MarkFailedObjectChildren(parent, startObjectCursor);
+        }
+
         return new CompositeResultElement(this, startObjectCursor);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void MarkFailedObjectChildren(Cursor parent, Cursor cursor)
+    {
+        if (_metaDb.Get(parent) is { TokenType: ElementTokenType.None, SizeOrLength: 2 })
+        {
+            foreach (var property in new CompositeResultElement(this, cursor).EnumerateObject())
+            {
+                if (property.Selection is { IsValueTypeNamedType: true })
+                {
+                    property.Value.RecordSourceNull(failed: true);
+                }
+            }
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -615,7 +637,24 @@ public sealed partial class CompositeResultDocument : IDisposable
 
         WriteEndArray();
 
+        if (_hasFailedSource)
+        {
+            MarkFailedArrayItems(parent, cursor, length);
+        }
+
         return new CompositeResultElement(this, cursor);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void MarkFailedArrayItems(Cursor parent, Cursor cursor, int length)
+    {
+        if (_metaDb.Get(parent) is { TokenType: ElementTokenType.None, SizeOrLength: 2 })
+        {
+            for (var i = 1; i <= length; i++)
+            {
+                RecordSourceNull(cursor + i, failed: true);
+            }
+        }
     }
 
     /// <summary>
