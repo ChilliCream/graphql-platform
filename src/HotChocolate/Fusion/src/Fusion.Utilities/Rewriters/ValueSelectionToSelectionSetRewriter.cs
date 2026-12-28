@@ -524,6 +524,12 @@ public sealed class ValueSelectionToSelectionSetRewriter(
                     }
 
                     break;
+
+                case HotChocolate.Fusion.Language.IValueNode:
+                    break;
+
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(argument));
             }
         }
 
