@@ -98,7 +98,15 @@ internal static class FederationSchemaTransformer
         RemoveFederationInfrastructure.Apply(schema, contextVocabulary);
         GenerateLookupFields.Apply(schema);
         RewriteKeyDirectives.Apply(schema);
-        TransformRequiresToRequire.Apply(schema);
+        TransformRequiresToRequire.Apply(schema, log);
+
+        if (log.HasErrors)
+        {
+            return log
+                .Select(entry => new CompositionError(entry.Message))
+                .ToImmutableArray();
+        }
+
         TransformFromContextToRequire.Apply(schema, contextVocabulary);
         RemoveExternalFields.Apply(schema);
         GenerateNodeLookup.Apply(schema);

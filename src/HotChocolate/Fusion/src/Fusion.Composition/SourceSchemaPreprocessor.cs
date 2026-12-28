@@ -71,7 +71,7 @@ internal sealed partial class SourceSchemaPreprocessor(
             RewriteKeyDirectives.Apply(schema);
             MarkKeyFieldsShareable.Apply(schema, schemas);
             SynthesizeImplementDirectives.Apply(schema, schemas);
-            TransformRequiresToRequire.Apply(schema);
+            TransformRequiresToRequire.Apply(schema, _log);
             TransformFromContextToRequire.Apply(schema, contextVocabulary);
             GenerateNodeLookup.Apply(schema);
             StampConnectorKind.Apply(schema);
