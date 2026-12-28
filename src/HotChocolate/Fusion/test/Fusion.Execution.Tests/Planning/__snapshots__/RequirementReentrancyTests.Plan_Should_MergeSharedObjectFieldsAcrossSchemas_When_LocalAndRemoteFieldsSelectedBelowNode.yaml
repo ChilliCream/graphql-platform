@@ -1,0 +1,108 @@
+id: 628cd6e8d490322f64712c9d2cfb25dc6fc99d2d248833b484817111ef1a3fd8
+operation:
+  - document: |
+      {
+        node(id: "x") {
+          __typename @fusion__requirement
+          ... on Account {
+            settings {
+              canRename
+              canManageBilling
+            }
+            id @fusion__requirement
+            tier @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Node
+    idValue: "\"x\""
+    responseName: node
+    branches:
+      Account: 3
+    fallback: 2
+  - id: 2
+    type: Operation
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2 {
+          node(id: "x") {
+            __typename
+          }
+        }
+      hash: c7038ee63c4aaacc3168c5b7fc15383a990a64fa5908038b6467bf5a5e0881ee
+      shortHash: c7038ee6
+      xxHash: 3661026348002002461
+    resultSelectionSet: >-
+      { node }
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: accounts
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3 {
+          node: accountById(id: "x") {
+            __typename
+            settings {
+              canRename
+            }
+            id
+            tier
+          }
+        }
+      hash: bcd08fa800cec5845280c554ab1e2e9ab565c3c9b1f4ef4eb59c1b63cbbb0435
+      shortHash: bcd08fa8
+      xxHash: 8208510831990683239
+    lookupTypeName: Account
+    resultSelectionSet: >-
+      { node { __typename settings { canRename } id tier } }
+    dependencies:
+      - id: 1
+  - id: 4
+    type: Operation
+    schema: billing
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_1_id: ID!, $__fusion_2_tier: String!) {
+          accountById(id: $__fusion_1_id) {
+            settings(tier: $__fusion_2_tier) {
+              canManageBilling
+            }
+          }
+        }
+      hash: ea51ebca6df2d415d4d5018e6d14210d6f49fcbba77315dba0a1a380f2e45f3f
+      shortHash: ea51ebca
+      xxHash: 6158735443484718738
+    lookupTypeName: Account
+    resultSelectionSet: >-
+      { settings { canManageBilling } }
+    source: $.accountById
+    target: $.node<Account>
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.node<Account>
+        selectionMap: >-
+          id
+      - name: __fusion_2_tier
+        type: String!
+        path: $.node<Account>
+        selectionMap: >-
+          tier
+    dependencies:
+      - id: 3
