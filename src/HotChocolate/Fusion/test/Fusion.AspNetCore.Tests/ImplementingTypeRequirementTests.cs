@@ -458,6 +458,97 @@ public sealed class ImplementingTypeRequirementTests : FusionTestBase
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Interface_Should_ComputeFieldWithRequiredValue_When_FieldReadsRequiredValueThroughContext(
+        bool withTub,
+        bool rotate)
+    {
+        // arrange
+        var sequence = new OrderSequence(rotate, withTub ? 4 : 3);
+        var orders = CreateSourceSchema(
+            "orders",
+            b =>
+            {
+                b.AddQueryType<Orders.Query>()
+                    .AddTypeExtension<BoxLookupOrders.Query>()
+                    .AddType<Orders.Crate>()
+                    .AddType<Orders.Bag>();
+
+                if (withTub)
+                {
+                    b.AddTypeExtension<BoxLookupOrders.TubQuery>().AddType<Orders.Tub>();
+                }
+            },
+            configureServices: services => services.AddSingleton(sequence));
+        var shipping = CreateSourceSchema(
+            "shipping",
+            b =>
+            {
+                b.AddQueryType<FeaturedShipping.Query>()
+                    .AddType<FeaturedShipping.Box>()
+                    .AddType<FeaturedShipping.Crate>()
+                    .AddType<FeaturedShipping.Bag>();
+
+                if (withTub)
+                {
+                    b.AddTypeExtension<FeaturedShipping.TubQuery>().AddType<FeaturedShipping.Tub>();
+                }
+            });
+        var inventory = CreateSourceSchema(
+            "inventory",
+            b =>
+            {
+                b.AddQueryType<PartInventory.Query>()
+                    .AddType<PartInventory.Box>()
+                    .AddType<PartInventory.Crate>()
+                    .AddType<PartInventory.Bag>();
+
+                if (withTub)
+                {
+                    b.AddTypeExtension<PartInventory.TubQuery>().AddType<PartInventory.Tub>();
+                }
+            });
+        using var gateway = await CreateGatewayAsync(
+            [("orders", orders), ("shipping", shipping), ("inventory", inventory)]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            {
+              orders {
+                nr
+                box {
+                  sku
+                  boxCost
+                  piece {
+                    id
+                    pieceCost
+                  }
+                }
+              }
+            }
+            """);
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await MatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            postFix: (withTub ? "ThreeTypes_" : "TwoTypes_") + Order(rotate));
+        Assert.Equal(1, sequence.Calls);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Interface_Should_ComputeFieldWithRequiredValue_When_RootFragmentIsDeferred(bool rotate)
@@ -1070,6 +1161,107 @@ public sealed class ImplementingTypeRequirementTests : FusionTestBase
         }
 
         public sealed record Part([property: Shareable] int Size);
+    }
+
+    // Orders also resolves each box type by its sku, for the boxes of the featured list of shipping.
+    public static class BoxLookupOrders
+    {
+        [ExtendObjectType(OperationTypeNames.Query)]
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Orders.Crate? GetCrateBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Orders.Bag? GetBagBySku(string sku) => new(sku);
+        }
+
+        [ExtendObjectType(OperationTypeNames.Query)]
+        public sealed class TubQuery
+        {
+            [Lookup]
+            [Internal]
+            public Orders.Tub? GetTubBySku(string sku) => new(sku);
+        }
+    }
+
+    // Shipping serves the boxes through one lookup per type and returns them as the interface from
+    // featured. boxCost requires the size of the part, and the piece of a box reads it through a context.
+    public static class FeaturedShipping
+    {
+        public sealed class Query
+        {
+            [Lookup]
+            [Internal]
+            public Crate? GetCrateBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Bag? GetBagBySku(string sku) => new(sku);
+
+            [Lookup]
+            [Internal]
+            public Piece? GetPieceById(string id) => new(id);
+
+            public Box[] GetFeatured() => [new Crate("c9")];
+        }
+
+        [ExtendObjectType(OperationTypeNames.Query)]
+        public sealed class TubQuery
+        {
+            [Lookup]
+            [Internal]
+            public Tub? GetTubBySku(string sku) => new(sku);
+        }
+
+        [InterfaceType("Box")]
+        public interface Box
+        {
+            Piece? Piece { get; }
+
+            string? BoxCost { get; }
+        }
+
+        [EntityKey("sku")]
+        [Context("box")]
+        public sealed record Crate(string Sku) : Box
+        {
+            public Piece? Piece => new($"p{Number(Sku)}");
+
+            string? Box.BoxCost => null;
+
+            public string? GetBoxCost([Require("part.size")] int? size) => Cost(Sku, size);
+        }
+
+        [EntityKey("sku")]
+        [Context("box")]
+        public sealed record Bag(string Sku) : Box
+        {
+            public Piece? Piece => new($"p{Number(Sku)}");
+
+            string? Box.BoxCost => null;
+
+            public string? GetBoxCost([Require("part.size")] int? size) => Cost(Sku, size);
+        }
+
+        [EntityKey("sku")]
+        [Context("box")]
+        public sealed record Tub(string Sku) : Box
+        {
+            public Piece? Piece => new($"p{Number(Sku)}");
+
+            string? Box.BoxCost => null;
+
+            public string? GetBoxCost([Require("part.size")] int? size) => Cost(Sku, size);
+        }
+
+        [EntityKey("id")]
+        public sealed record Piece(string Id)
+        {
+            public string? GetPieceCost([Require("$box.part.size")] int size) => Cost(Id, size);
+        }
     }
 
     // An Apollo Federation shipping with the key on the interface and on each type, and the weight
