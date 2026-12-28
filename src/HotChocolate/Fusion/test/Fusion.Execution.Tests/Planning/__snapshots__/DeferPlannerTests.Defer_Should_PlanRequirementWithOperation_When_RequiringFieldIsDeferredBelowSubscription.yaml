@@ -1,0 +1,79 @@
+id: 216ccaba51ed111a69d91d2318a7720c7d2472c8555b37ec45926c5ff071d9f8
+operation:
+  - document: |
+      subscription {
+        itemCreated {
+          id
+          id @fusion__requirement
+          ownerLabel
+          media @fusion__requirement {
+            __typename @fusion__requirement
+            owner @fusion__requirement {
+              name @fusion__requirement
+            }
+          }
+        }
+      }
+    kind: Subscription
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Subscription
+      document: |
+        subscription Op_123456789101112_1 {
+          itemCreated {
+            id
+            media {
+              __typename
+              owner {
+                name
+              }
+            }
+          }
+        }
+      hash: d493430733b642abab3160004f3a8ba63cab55a72a12ea4044eab37457759a9d
+      shortHash: d4934307
+      xxHash: 1225318896224232276
+    resultSelectionSet: >-
+      { itemCreated { id media { __typename owner } } }
+  - id: 2
+    type: Operation
+    schema: r
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+          itemById(id: $__fusion_1_id) {
+            ownerLabel(name: $__fusion_2_name)
+          }
+        }
+      hash: 9259850f0d5da4fc07bfcc9c7b46d06394edd24f2e705c44c1e7fed229ea4ef2
+      shortHash: 9259850f
+      xxHash: 17166614313324369227
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { ownerLabel }
+    source: $.itemById
+    target: $.itemCreated
+    requirements:
+      - name: __fusion_1_id
+        type: String!
+        path: $.itemCreated
+        selectionMap: >-
+          id
+      - name: __fusion_2_name
+        type: String
+        path: $.itemCreated
+        selectionMap: >-
+          media.owner.name
+    dependencies:
+      - id: 1
