@@ -23,6 +23,7 @@ public sealed partial class CompositeResultDocument : IDisposable
     private PathSegmentLocalPool? _pathPool;
     internal MetaDb _metaDb;
     private NullMarkerState _nullMarkerState;
+    private bool _hasFailedSource;
     private int _layoutVersion;
     private int _shapeVersion;
     private int _disposed;
@@ -90,6 +91,18 @@ public sealed partial class CompositeResultDocument : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ElementTokenType GetElementTokenType(Cursor cursor)
         => _metaDb.GetElementTokenType(cursor);
+
+    // An undefined row has no length. Replacing its value clears the source outcome.
+    internal bool HasCleanSourceNull(Cursor cursor) => _metaDb.GetSizeOrLength(cursor) == 1;
+
+    internal void RecordSourceNull(Cursor cursor, bool failed)
+    {
+        if (failed || _metaDb.GetSizeOrLength(cursor) == 0)
+        {
+            _metaDb.SetSizeOrLength(cursor, failed ? 2 : 1);
+            _hasFailedSource |= failed;
+        }
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Operation GetOperation()
@@ -507,7 +520,27 @@ public sealed partial class CompositeResultDocument : IDisposable
             selectionSet,
             (selections.Length * 2) + 1);
 
+        if (_hasFailedSource)
+        {
+            MarkFailedObjectChildren(parent, startObjectCursor);
+        }
+
         return new CompositeResultElement(this, startObjectCursor);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void MarkFailedObjectChildren(Cursor parent, Cursor cursor)
+    {
+        if (_metaDb.Get(parent) is { TokenType: ElementTokenType.None, SizeOrLength: 2 })
+        {
+            foreach (var property in new CompositeResultElement(this, cursor).EnumerateObject())
+            {
+                if (property.Selection is { IsValueTypeNamedType: true })
+                {
+                    property.Value.RecordSourceNull(failed: true);
+                }
+            }
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -589,7 +622,16 @@ public sealed partial class CompositeResultDocument : IDisposable
 
             if (newObject.TryGetProperty(selection.Utf8ResponseName, out var slot))
             {
-                AssignCompositeValue(slot, property.Value);
+                var row = _metaDb.Get(property.Value.Cursor);
+
+                if (row.TokenType is not ElementTokenType.None)
+                {
+                    AssignCompositeValue(slot, property.Value);
+                }
+                else if (row.SizeOrLength != 0)
+                {
+                    RecordSourceNull(slot.Cursor, failed: row.SizeOrLength == 2);
+                }
             }
         }
 
@@ -604,7 +646,24 @@ public sealed partial class CompositeResultDocument : IDisposable
 
         WriteEndArray();
 
+        if (_hasFailedSource)
+        {
+            MarkFailedArrayItems(parent, cursor, length);
+        }
+
         return new CompositeResultElement(this, cursor);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void MarkFailedArrayItems(Cursor parent, Cursor cursor, int length)
+    {
+        if (_metaDb.Get(parent) is { TokenType: ElementTokenType.None, SizeOrLength: 2 })
+        {
+            for (var i = 1; i <= length; i++)
+            {
+                RecordSourceNull(cursor + i, failed: true);
+            }
+        }
     }
 
     /// <summary>
