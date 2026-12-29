@@ -93,6 +93,8 @@ public sealed class PlanBuilderTests
         "ProvideOperationInfo.Source",
         "QueryClauseOperationInfo.Binding",
         "QueryClauseOperationInfo.Operands",
+        // Flow analysis collects the offset as a record-level binding witness, not as a plan node fact.
+        "QueryClauseOperationInfo.SelectedStep",
         "RecoveryOperationInfo.Binding",
         "RecoveryOperationInfo.ErrorParameter",
         "RecoveryOperationInfo.FallbackCode",

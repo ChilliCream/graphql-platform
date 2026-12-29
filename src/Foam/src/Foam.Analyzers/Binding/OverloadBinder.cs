@@ -1,3 +1,4 @@
+using Foam.Analyzers.Analyzers;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
@@ -73,6 +74,14 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
 
     public IMethodSymbol? BindInvocation(InvocationExpressionSyntax call, CancellationToken cancellationToken)
         => GetModel(call)?.GetSymbolInfo(call, cancellationToken).Symbol as IMethodSymbol;
+
+    public bool RunsSelectedStep(SelectClauseSyntax select, CancellationToken cancellationToken)
+        => GetModel(select.Expression) is { } model
+        && CompositionOperations.RunsSelectedStep(
+            model,
+            select,
+            KnownTypeSymbols.GetOrCreate(model.Compilation),
+            cancellationToken);
 
     public bool IsLocal(IMethodSymbol factory)
         => SymbolEqualityComparer.Default.Equals(factory.ContainingAssembly, _compilation!.Assembly);

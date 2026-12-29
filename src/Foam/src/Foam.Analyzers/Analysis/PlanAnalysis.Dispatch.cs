@@ -34,6 +34,11 @@ internal sealed partial class PlanAnalysis
 
     public override FlowResult VisitQueryClause(QueryClauseOperationInfo node, FlowSite site)
     {
+        if (node.SelectedStep is { } selection)
+        {
+            _state.SelectedSteps.Add(selection);
+        }
+
         var clause = Analyze(node.Children[0], site.State, site.Region);
         site.State.Bind(node, clause.Value);
         clause.Node = FlowOperationInfo.Create(node.Kind, node.Binding, new([clause.Node]));

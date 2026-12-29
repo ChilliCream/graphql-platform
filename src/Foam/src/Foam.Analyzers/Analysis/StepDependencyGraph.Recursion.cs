@@ -335,7 +335,8 @@ internal sealed partial class StepDependencyGraph
                     Output = new RecursiveRecordGenerationInfo(output.Shape, contract, output.Plan, members)
                     {
                         Authored = output.Authored,
-                        CountedAnswers = output.CountedAnswers
+                        CountedAnswers = output.CountedAnswers,
+                        SelectedSteps = output.SelectedSteps
                     }
                 };
             }

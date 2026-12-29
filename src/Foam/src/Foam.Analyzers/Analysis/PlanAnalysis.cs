@@ -93,7 +93,8 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var output = new RecordGenerationInfo(shape, linked, tree)
         {
             Authored = body.Authored,
-            CountedAnswers = new(_state.CountedAnswers)
+            CountedAnswers = new(_state.CountedAnswers),
+            SelectedSteps = new(_state.SelectedSteps)
         };
         return new(output, new(_state.Diagnostics));
 

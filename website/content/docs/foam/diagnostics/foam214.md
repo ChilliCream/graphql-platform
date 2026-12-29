@@ -20,6 +20,10 @@ Foam can build a plan from a direct step expression or run the child declared as
 
 # How to fix it
 
+## A query selects a stored step
+
+A `select` can run a step, but Foam must be able to include that step in the plan. If the query selects a property that holds a step Foam cannot resolve, use a direct step factory call instead. For example, write `select ReadTitle(project.Title)` instead of `select project.ReadTitleStep`.
+
 ## A wrapper call receives a stored step
 
 The argument `Cached` names a field, not a direct step expression or a child declared on `PreviewTitle`. The same repair applies if the name refers to a property or appears in a positional wrapper constructor call.

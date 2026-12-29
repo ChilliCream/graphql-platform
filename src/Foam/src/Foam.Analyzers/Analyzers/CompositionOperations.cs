@@ -103,21 +103,20 @@ internal static class CompositionOperations
             return false;
         }
 
-        // C# passes the selection as a lambda to Select or SelectMany, and a step binds to the overload that runs it.
-        var selection = SymbolExtensions.Unwrap(select.Expression);
-        for (var operation = model.GetOperation(selection, cancellationToken)?.Parent;
-            operation is not null;
-            operation = operation.Parent)
+        // The result selector is the last parameter of the final call in the translation. When C# elides an
+        // identity selection, that call can instead be Where or another operation with no result selector.
+        if (select.Parent?.Parent is not QueryExpressionSyntax query
+            || model.GetOperation(query, cancellationToken) is not ITranslatedQueryOperation translated
+            || translated.Operation is not IInvocationOperation call)
         {
-            if (operation is IArgumentOperation { Parameter: { } parameter, Parent: IInvocationOperation call })
-            {
-                return call.TargetMethod.ContainingType.IsDefinition(symbols.StepExtensions)
-                    && parameter.OriginalDefinition.Type is INamedTypeSymbol { DelegateInvokeMethod: { } next }
-                    && next.ReturnType.IsDefinition(symbols.Step);
-            }
+            return false;
         }
 
-        return false;
+        var method = call.TargetMethod;
+        return method.Name is "Select" or "SelectMany"
+            && method.ContainingType.IsDefinition(symbols.StepExtensions)
+            && method.OriginalDefinition.Parameters.Last().Type is INamedTypeSymbol { DelegateInvokeMethod: { } next }
+            && next.ReturnType.IsDefinition(symbols.Step);
     }
 
     public static bool IsComputation(ITypeSymbol? type, KnownTypeSymbols symbols)

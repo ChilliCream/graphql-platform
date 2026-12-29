@@ -8,6 +8,8 @@ internal sealed record QueryClauseOperationInfo(
     EquatableArray<PlanOperationInfo> Operands,
     string? Binding = null) : PlanOperationInfo(Location)
 {
+    public int? SelectedStep { get; init; }
+
     public override PlanOperationKind Kind => OperationKind;
 
     public override EquatableArray<PlanOperationInfo> Children => Operands;

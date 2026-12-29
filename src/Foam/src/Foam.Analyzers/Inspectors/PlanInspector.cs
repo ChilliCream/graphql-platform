@@ -1900,9 +1900,10 @@ internal sealed partial class PlanInspector(
             return Unsupported(query.Body, Errors.UnsupportedQueryClause.Id, Source(clause), clause.Kind().ToString());
         }
 
-        if (SelectsStep(SymbolExtensions.Unwrap(select.Expression)))
+        if (SelectsStep(select))
         {
-            nodes.Add(new QueryClauseOperationInfo(From, At(select), new([Read(select.Expression)])));
+            nodes.Add(
+                ReadQuerySource(select, select.Expression) with { SelectedStep = select.SpanStart - _methodStart });
             return new SequenceOperationInfo(At(query), new(nodes)) { Syntax = new() { Form = PlanForm.Query } };
         }
 
@@ -1922,37 +1923,30 @@ internal sealed partial class PlanInspector(
         };
     }
 
-    // A select that holds a step runs it as the last step of the query. An inline result stays a value.
-    private bool SelectsStep(ExpressionSyntax selection)
+    private bool SelectsStep(SelectClauseSyntax select)
     {
-        var type = Model.GetTypeInfo(selection, CancellationToken).Type;
-        if (type is not null && type.TypeKind != TypeKind.Error)
+        if (CompositionOperations.RunsSelectedStep(Model, select, Symbols, CancellationToken))
         {
-            return CreatesStep(selection) && !type.IsDefinition(Symbols.Result);
+            return true;
         }
 
-        // Same-project factories are emitted after this pass, so a query or a chain is read by the step it starts with.
-        while (true)
-        {
-            switch (selection)
-            {
-                case QueryExpressionSyntax query:
-                    selection = SymbolExtensions.Unwrap(query.FromClause.Expression);
-                    break;
-                case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member }
-                    when CompositionOperationTable.Has(
-                        member.Name.Identifier.ValueText,
-                        CompositionOperationFlags.Fluent):
-                    selection = SymbolExtensions.Unwrap(member.Expression);
-                    break;
-                default:
-                    return CreatesStep(selection);
-            }
-        }
+        // A local factory can change the type of an entire query, including its range variables.
+        // Bind against the same declaration surface used to resolve overloaded factories.
+        var type = Model.GetTypeInfo(select.Expression, CancellationToken).Type;
+        return (
+                type is null or { TypeKind: TypeKind.Error }
+                || !type.IsDefinition(Symbols.Result) && CreatesStep(select.Expression))
+            && overloads.RunsSelectedStep(select, CancellationToken);
     }
 
+    private QueryClauseOperationInfo ReadQuerySource(
+        SyntaxNode clause,
+        ExpressionSyntax expression,
+        string? binding = null)
+        => new(From, At(clause), new([Read(expression)]), binding);
+
     private PlanOperationInfo ReadFromClause(FromClauseSyntax clause)
-        => new QueryClauseOperationInfo(From, At(clause), new([Read(clause.Expression)]), clause.Identifier.ValueText)
+        => ReadQuerySource(clause, clause.Expression, clause.Identifier.ValueText) with
         {
             Syntax = new()
             {

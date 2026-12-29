@@ -12,4 +12,6 @@ internal record RecordGenerationInfo(RecordInfo Shape, StepContract Contract, Pl
     public PlanNodeSourceInfo? Authored { get; init; }
 
     public EquatableArray<CountedAnswerInfo> CountedAnswers { get; init; }
+
+    public EquatableArray<int> SelectedSteps { get; init; }
 }

@@ -21,7 +21,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-    [Errors.UnexpectedOperation, Errors.UnknownErrorType, Errors.UnknownStep];
+    [Errors.UnexpectedOperation, Errors.UnknownErrorType, Errors.UnknownStep, Errors.IndirectStepValue];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -206,6 +206,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         CheckValues(context, syntax, owner, factories);
         var changedConditions = CheckAnswers(context, syntax, symbols, owner, factories);
         CheckConditions(context, syntax, factories, changedConditions);
+        var selectedSteps = factories.PlanTree is { } plan ? SelectedStepSites.Read(owner, plan) : null;
         foreach (var node in syntax.DescendantNodes())
         {
             context.CancellationToken.ThrowIfCancellationRequested();
@@ -218,6 +219,15 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         context.SemanticModel.GetSymbolInfo(select, context.CancellationToken),
                         foam,
                         symbols);
+                    if (selectedSteps is not null)
+                    {
+                        CheckSelection(
+                            context,
+                            select,
+                            selectedSteps.Contains(select.SpanStart - syntax.SpanStart),
+                            factories,
+                            symbols);
+                    }
                     break;
                 case QueryClauseSyntax clause:
                     var queryInfo = context.SemanticModel.GetQueryClauseInfo(clause, context.CancellationToken);
@@ -233,6 +243,46 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     break;
             }
         }
+    }
+
+    private static void CheckSelection(
+        SyntaxNodeAnalysisContext context,
+        SelectClauseSyntax select,
+        bool planned,
+        CompositionFactoryCheck factories,
+        KnownTypeSymbols symbols)
+    {
+        var runsStep = CompositionOperations.RunsSelectedStep(
+            context.SemanticModel,
+            select,
+            symbols,
+            context.CancellationToken);
+        if (planned == runsStep || factories.HasCompilerErrorBefore(select))
+        {
+            return;
+        }
+
+        var expression = select.Expression;
+        if (planned)
+        {
+            ReportMismatch(
+                context,
+                expression.GetLocation(),
+                expression.ToString(),
+                FactoryBindingAnalyzer_CheckSelection_NotExecuted,
+                FactoryBindingAnalyzer_CheckSelection_Guide);
+            return;
+        }
+
+        var step = StepName(context);
+        context.ReportDiagnostic(
+            FoamDiagnosticBuilder
+                .Create(Errors.IndirectStepValue, expression.GetLocation())
+                .Step(step)
+                .What(string.Format(FactoryBindingAnalyzer_CheckSelection_What, step, expression))
+                .Found(FactoryBindingAnalyzer_CheckSelection_NotInPlan)
+                .Guide(CallAnalysis_AnalyzeVariable_Guide)
+                .BuildDiagnostic());
     }
 
     // The plan took the proof from the method that C# selected before the generated code existed. Returns the

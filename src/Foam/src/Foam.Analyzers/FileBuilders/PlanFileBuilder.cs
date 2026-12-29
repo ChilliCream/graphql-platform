@@ -74,6 +74,10 @@ internal sealed class PlanFileBuilder(PlanFileInfo model) : FileBuilderBase
         {
             Writer.Line(CountedAnswerInfo.Write(model.Record.CountedAnswers));
         }
+        if (model.Record.SelectedSteps.Count != 0)
+        {
+            Writer.Line(SelectedStepSites.Write(model.Record.SelectedSteps));
+        }
         WritePlanHolder();
         var planType = $"global::Foam.PlanNode<{model.Owner}, {model.Record.Contract.Value}>";
         Writer.Line(RunMethodWriter.Browsable);

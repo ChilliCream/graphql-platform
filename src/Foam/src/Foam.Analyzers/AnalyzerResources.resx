@@ -522,6 +522,18 @@
   <data name="FactoryBindingAnalyzer_CheckQueryMethod_ExpectedOperation" xml:space="preserve">
     <value>Foam query operation {0}</value>
   </data>
+  <data name="FactoryBindingAnalyzer_CheckSelection_Guide" xml:space="preserve">
+    <value>Run the step in an explicit 'from' clause and select its result.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckSelection_NotExecuted" xml:space="preserve">
+    <value>The plan runs this selection as a step, but C# does not.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckSelection_NotInPlan" xml:space="preserve">
+    <value>C# runs this selection as a step, but the plan read it as a value.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckSelection_What" xml:space="preserve">
+    <value>'{0}' cannot include the selected step '{1}' in its plan.</value>
+  </data>
   <data name="FactoryBindingAnalyzer_CheckValues_Found" xml:space="preserve">
     <value>'{0}' has the type '{1}'. Foam did not see this ref struct before the generated code existed, and a branch cannot take one.</value>
   </data>
