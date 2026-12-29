@@ -45,8 +45,8 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
     public async Task UseTransaction_Should_InsertSavepointInsideReply_When_ARequestCheckCanApply()
     {
         // arrange
-        string?[]? requestPipeline = null;
-        string?[]? eventPipeline = null;
+        string?[] requestPipeline = [];
+        string?[] eventPipeline = [];
         var services = new ServiceCollection();
         services.AddLogging();
         var builder = services.AddMessageBus();
