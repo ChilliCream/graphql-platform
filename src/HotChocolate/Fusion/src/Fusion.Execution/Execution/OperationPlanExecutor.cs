@@ -1142,6 +1142,12 @@ internal static partial class OperationPlanExecutor
         }
     }
 
+    /// <summary>
+    /// Runs before the nodes of a subscription event start, after all nodes of the previous event
+    /// have finished, so that a Nitro build can reset the state that it keeps per event.
+    /// </summary>
+    static partial void OnSubscriptionEventStarting(OperationPlanContext context);
+
     private static async IAsyncEnumerable<OperationResult> CreateResponseStream(
         OperationPlanContext context,
         ExecutionNode subscriptionNode,
@@ -1210,6 +1216,8 @@ internal static partial class OperationPlanExecutor
                             await concurrencyGate.WaitAsync(eventToken).ConfigureAwait(false);
                             gateAcquired = true;
                         }
+
+                        OnSubscriptionEventStarting(context);
 
                         context.Begin(
                             eventArgs.StartTimestamp,
