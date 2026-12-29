@@ -566,34 +566,93 @@ public sealed partial class CompositeResultDocument : IDisposable
             || selection.IsDeferredWide(_deferFlags, _wideDeferFlags);
 
     /// <summary>
-    /// Upgrades an interface-typed element produced by an <c>@interfaceObject</c> stand-in to its
-    /// recovered concrete type. A new object is created with the concrete selection set, the
-    /// interface-declared fields already completed on the old object are carried over by response
-    /// name, and <paramref name="element"/> is re-pointed at the concrete object so the covering
-    /// lookup can complete the identity-dependent fields.
+    /// Replaces the object of <paramref name="element"/> with an object for
+    /// <paramref name="selectionSet"/>, which is the selection set of the recovered concrete type
+    /// for an object that an <c>@interfaceObject</c> stand-in produced. The values of the replaced
+    /// object, including those of excluded fields, are kept by response name.
     /// </summary>
-    internal void UpgradeObject(CompositeResultElement element, SelectionSet concreteSelectionSet)
+    internal void UpgradeObject(CompositeResultElement element, SelectionSet selectionSet)
     {
-        var newObject = CreateObject(element.Cursor, concreteSelectionSet);
+        var startCursor = element.Cursor;
+        var currentSelectionSetId = _metaDb.GetValue(ref startCursor).OperationReferenceId;
+        var currentSelections = _operation.GetSelectionSetById(currentSelectionSetId).Selections;
 
-        foreach (var property in element.EnumerateObject())
+        var newObject = CreateObject(element.Cursor, selectionSet, out var newObjectContext);
+        var source = startCursor + 2;
+
+        foreach (var currentSelection in currentSelections)
         {
-            var selection = property.Selection;
-
             // __typename is synthesized from the concrete selection set; the interface-named
             // placeholder on the opaque object must never overwrite it.
-            if (selection is null || selection.Field.IsIntrospectionField)
+            if (!currentSelection.Field.IsIntrospectionField
+                && newObjectContext.TryGetProperty(
+                    currentSelection.Utf8ResponseName,
+                    out var target,
+                    out var selection))
             {
-                continue;
+                MoveValue(source, target.Cursor);
+
+                // A selection with more syntax nodes can select more fields on its objects.
+                if (!selection.IsLeaf
+                    && selection.SyntaxNodes.Length > currentSelection.SyntaxNodes.Length)
+                {
+                    UpgradeObjects(target, selection);
+                }
             }
 
-            if (newObject.TryGetProperty(selection.Utf8ResponseName, out var slot))
-            {
-                AssignCompositeValue(slot, property.Value);
-            }
+            source += 2;
         }
 
         AssignCompositeValue(element, newObject);
+    }
+
+    /// <summary>
+    /// Upgrades every object in the value of <paramref name="element"/> to the selection set that
+    /// <paramref name="selection"/> has for the type of the object.
+    /// </summary>
+    private void UpgradeObjects(CompositeResultElement element, Selection selection)
+    {
+        var cursor = element.Cursor;
+        var row = _metaDb.GetValue(ref cursor);
+
+        if (row.TokenType is ElementTokenType.StartArray)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                UpgradeObjects(item, selection);
+            }
+        }
+        else if (row.TokenType is ElementTokenType.StartObject)
+        {
+            var type = _operation.GetSelectionSetById(row.OperationReferenceId).Type;
+            UpgradeObject(element, selection.GetSelectionSet(type)!);
+        }
+    }
+
+    /// <summary>
+    /// Moves the value of the slot at <paramref name="source"/> to the undefined slot at
+    /// <paramref name="target"/>. A moved object or list has the target slot as its parent.
+    /// </summary>
+    private void MoveValue(Cursor source, Cursor target)
+    {
+        Debug.Assert(
+            _metaDb.GetElementTokenType(target) is ElementTokenType.None,
+            "Only an undefined slot can receive a moved value.");
+
+        var row = _metaDb.Get(source);
+
+        _metaDb.ReplacePreserveParent(
+            cursor: target,
+            tokenType: row.TokenType,
+            location: row.Location,
+            sizeOrLength: row.SizeOrLength,
+            sourceDocumentId: row.SourceDocumentId,
+            flags: row.Flags);
+
+        if (row.TokenType is ElementTokenType.Reference)
+        {
+            _metaDb.SetParent(new Cursor(row.Location), target);
+        }
     }
 
     internal CompositeResultElement CreateArray(Cursor parent, int length)
