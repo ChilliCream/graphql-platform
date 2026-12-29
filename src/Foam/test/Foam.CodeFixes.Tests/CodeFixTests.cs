@@ -119,8 +119,6 @@ public sealed class CodeFixTests
     [Theory]
     [InlineData("Steps.Load().Map(x => Steps.Load()).Then(x => Steps.Load())",
         "Steps.Load().Then(x => Steps.Load()).Then(x => Steps.Load())")]
-    [InlineData("(from x in Steps.Load() select Steps.Load()).Then(x => Steps.Load())",
-        "(from x in Steps.Load() from stepResult in Steps.Load() select stepResult).Then(x => Steps.Load())")]
     public async Task RegisterCodeFixes_Should_ComposeProjection_When_AFactoryIsUsedAsData(
         string beforePlan, string afterPlan)
     {

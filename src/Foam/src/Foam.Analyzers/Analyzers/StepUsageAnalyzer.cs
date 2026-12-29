@@ -140,6 +140,13 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             context.CancellationToken.ThrowIfCancellationRequested();
             switch (node)
             {
+                case SelectClauseSyntax select
+                    when CompositionOperations.RunsSelectedStep(
+                        context.SemanticModel,
+                        select,
+                        symbols,
+                        context.CancellationToken):
+                    break;
                 case SelectClauseSyntax select:
                     CheckProjection(
                         context,

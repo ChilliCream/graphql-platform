@@ -218,7 +218,7 @@ public sealed partial record NotifyRename(int Id)
 </Fluent>
 </SyntaxTabs>
 
-The second `from` includes the mail step in the operation. Since the step returns no value, `sent` holds a `Unit`. Writing `select SendRenameMail(project)` instead would return the step itself as a value and fail the build with [FOAM205](./diagnostics/foam205.md).
+The second `from` includes the mail step in the operation. Since the step returns no value, `sent` holds a `Unit`. You can also end the query with `select SendRenameMail(project)`. A `select` that holds a step runs it and returns its value.
 
 The `Execute` method of an operation cannot take a service or a cancellation token and cannot be `async` ([FOAM103](./diagnostics/foam103.md)). Work that needs them belongs in a leaf.
 

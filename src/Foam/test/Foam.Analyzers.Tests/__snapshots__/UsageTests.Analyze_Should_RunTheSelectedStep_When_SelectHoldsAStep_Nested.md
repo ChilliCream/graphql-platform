@@ -1,4 +1,4 @@
-# Analyze_Should_ReportUnexecutedStep_When_StepIsUsedAsData
+# Analyze_Should_RunTheSelectedStep_When_SelectHoldsAStep
 
 ## Input · Steps.cs
 
@@ -17,38 +17,8 @@ public readonly partial record struct Load
 public partial record Read
 {
     
-    private IStep<Load> Execute() => from x in Load() select Load();
+    private IStep<int> Execute() => from x in Load() select (from y in Load() select Load());
 }
-```
-
-## Diagnostics
-
-```json
-[
-  {
-    "Id": "FOAM205",
-    "Title": "Step used as data",
-    "Severity": "Error",
-    "WarningLevel": 0,
-    "Location": "Steps.cs: (14,61)-(14,67)",
-    "MessageFormat": "{0}",
-    "Message": "'Load()' creates an unexecuted step in 'Read'. 'select' treats the 'Load' as data. Compose the step instead of returning it as data: 'from x in Load() from stepResult in Load() select stepResult'. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
-    "Category": "Foam",
-    "CustomTags": [
-      "NotConfigurable",
-      "Compiler"
-    ],
-    "AdditionalLocations": [],
-    "Properties": {
-      "foam.candidates": "",
-      "foam.docs": "docs/diagnostics/foam205.md",
-      "foam.fact": "",
-      "foam.fix": "from x in Load() from stepResult in Load() select stepResult",
-      "foam.input": "",
-      "foam.step": "global::Read"
-    }
-  }
-]
 ```
 
 ## Output · Foam.Leaf.Load.g.cs
@@ -164,7 +134,7 @@ partial record Read
 {
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    public async global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::Load>> RunAsync(global::Foam.StepContext context)
+    public async global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::System.Int32>> RunAsync(global::Foam.StepContext context)
     {
         #line hidden
         context.CancellationToken.ThrowIfCancellationRequested();
@@ -175,40 +145,71 @@ partial record Read
         {
             return xResult.Error;
         }
-        var value = Execute_Select_globalLoad();
 
-        return global::Foam.Flow.Ok<global::Load>(value);
+        context.CancellationToken.ThrowIfCancellationRequested();
+        #line 15 "Steps.cs"
+        var yResult = await context.CallAsync<global::System.Int32, global::Load>(Execute_Call_Load2(), typeof(Read), 2).ConfigureAwait(false);
+        #line hidden
+        if (!yResult.IsOk)
+        {
+            return yResult.Error;
+        }
+
+        context.CancellationToken.ThrowIfCancellationRequested();
+        #line 15 "Steps.cs"
+        var loadResult = await context.CallAsync<global::System.Int32, global::Load>(Execute_Call_Load3(), typeof(Read), 3).ConfigureAwait(false);
+        #line hidden
+        if (!loadResult.IsOk)
+        {
+            return loadResult.Error;
+        }
+        var load = loadResult.Value;
+
+        return global::Foam.Flow.Ok<global::System.Int32>(load);
         #line default
     }
     private static class __FoamPlanHolder
     {
-        internal static readonly global::Foam.ParameterNode<global::System.Int32> Variable_x = global::Foam.PlanNode.Parameter<global::System.Int32>("x", new global::Foam.SourceLocation("Steps.cs", 15, 38));
-        internal static readonly global::Foam.Plan<Read, global::Load> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
+        internal static readonly global::Foam.ParameterNode<global::System.Int32> Variable_x = global::Foam.PlanNode.Parameter<global::System.Int32>("x", new global::Foam.SourceLocation("Steps.cs", 15, 37));
+        internal static readonly global::Foam.ParameterNode<global::System.Int32> Variable_y = global::Foam.PlanNode.Parameter<global::System.Int32>("y", new global::Foam.SourceLocation("Steps.cs", 15, 62));
+        internal static readonly global::Foam.Plan<Read, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
-    public static global::Foam.PlanNode<Read, global::Load> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
-    private static global::Foam.PlanNode<Read, global::Load> __FoamBuildNodes()
+    public static global::Foam.PlanNode<Read, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
+    private static global::Foam.PlanNode<Read, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<Read, global::Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 15, 48), call: 1, isSynchronous: true);
-        var node1 = global::Foam.PlanNode.Ok<Read, global::Load>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Select_globalLoad(), new global::Foam.SourceLocation("Steps.cs", 15, 55));
-        var node2 = global::Foam.PlanNode.Map(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_x, node1, new global::Foam.SourceLocation("Steps.cs", 15, 55)), new global::Foam.SourceLocation("Steps.cs", 15, 38));
-        return node2.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.StepContext context) => self.RunAsync(context));
+        var node0 = global::Foam.PlanNode.CallAsync<Read, global::Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 15, 47), call: 1, isSynchronous: true);
+        var node1 = global::Foam.PlanNode.CallAsync<Read, global::Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Load2(), parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 15, 72), call: 2, isSynchronous: true);
+        var node2 = global::Foam.PlanNode.CallAsync<Read, global::Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Load3(), parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 15, 86), call: 3, isSynchronous: true);
+        var node3 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_y, node2, new global::Foam.SourceLocation("Steps.cs", 15, 79)), new global::Foam.SourceLocation("Steps.cs", 15, 79));
+        var node4 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_x, node3, new global::Foam.SourceLocation("Steps.cs", 15, 54)), new global::Foam.SourceLocation("Steps.cs", 15, 54));
+        return node4.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.StepContext context) => self.RunAsync(context));
     }
     private global::Load Execute_Call_Load()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (15,48)-(15,53) 7 "Steps.cs"
+#line (15,47)-(15,52) 7 "Steps.cs"
 return Load();
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Load Execute_Select_globalLoad()
+    private global::Load Execute_Call_Load2()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (15,62)-(15,67) 7 "Steps.cs"
+#line (15,72)-(15,77) 7 "Steps.cs"
+return Load();
+#line default
+#nullable disable warnings
+#pragma warning disable CS0612, CS0618
+}
+    private global::Load Execute_Call_Load3()
+{
+#pragma warning restore CS0612, CS0618
+#nullable enable warnings
+#line (15,86)-(15,91) 7 "Steps.cs"
 return Load();
 #line default
 #nullable disable warnings
@@ -233,22 +234,22 @@ public static partial class Steps
 }
 
 [global::Foam.StepContractAttribute]
-partial record Read : global::Foam.IStep<global::Load, global::Foam.Never>, global::Foam.ITypedStep<global::Load, Read.Result>
+partial record Read : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
 {
     public static global::Foam.StepReplacement Replace(global::System.Func<Read, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
     {
         global::System.ArgumentNullException.ThrowIfNull(replacement);
 
-        return new global::Foam.StepReplacement.For<Read, global::Load>(
+        return new global::Foam.StepReplacement.For<Read, global::System.Int32>(
             [global::System.Diagnostics.StackTraceHidden] async (step, context) => (await replacement(step, context).ConfigureAwait(false)).ToResult());
     }
     [global::System.Runtime.CompilerServices.Union]
-    public readonly struct Result : Result.IUnionMembers, global::Foam.IStepResult<Result, global::Load>
+    public readonly struct Result : Result.IUnionMembers, global::Foam.IStepResult<Result, global::System.Int32>
     {
         private readonly byte _tag;
-        private readonly global::Load _case1;
+        private readonly global::System.Int32 _case1;
 
-        private Result(global::Load value)
+        private Result(global::System.Int32 value)
         {
             _case1 = value;
             _tag = 1;
@@ -261,28 +262,28 @@ partial record Read : global::Foam.IStep<global::Load, global::Foam.Never>, glob
         };
         bool IUnionMembers.HasValue => _tag != 0;
 
-        bool IUnionMembers.TryGetValue(out global::Load value)
+        bool IUnionMembers.TryGetValue(out global::System.Int32 value)
         {
             value = _tag == 1 ? _case1 : default!;
             return _tag == 1;
         }
 
         public bool IsOk => _tag == 1;
-        public global::Load Value => IsOk ? _case1 : throw new global::System.InvalidOperationException("The step failed. Read Error, or check IsOk first.");
+        public global::System.Int32 Value => IsOk ? _case1 : throw new global::System.InvalidOperationException("The step failed. Read Error, or check IsOk first.");
 
-        public bool TryGetValue(out global::Load value)
+        public bool TryGetValue(out global::System.Int32 value)
         {
             value = IsOk ? _case1 : default!;
             return IsOk;
         }
 
-        public global::Foam.Result<global::Load> ToResult() => _tag switch
+        public global::Foam.Result<global::System.Int32> ToResult() => _tag switch
         {
-            1 => global::Foam.Flow.Ok<global::Load>(_case1),
+            1 => global::Foam.Flow.Ok<global::System.Int32>(_case1),
             _ => throw new global::System.InvalidOperationException("The replacement returned no outcome."),
         };
 
-        public static Result From(global::Foam.Result<global::Load> result)
+        public static Result From(global::Foam.Result<global::System.Int32> result)
         {
             if (result.IsOk) return new Result(result.Value);
             throw new global::System.InvalidOperationException($"Unexpected failure '{result.Error.Type}' in Read.");
@@ -292,13 +293,13 @@ partial record Read : global::Foam.IStep<global::Load, global::Foam.Never>, glob
         {
             object Value { get; }
             bool HasValue { get; }
-            bool TryGetValue(out global::Load value);
+            bool TryGetValue(out global::System.Int32 value);
 
-            static Result Create(global::Load value) => new(value);
+            static Result Create(global::System.Int32 value) => new(value);
         }
     }
-    public static global::Foam.Plan<global::Read, global::Load> Plan => __FoamPlanHolder.Plan;
-    global::Foam.IPlan<global::Load> global::Foam.IStep<global::Load>.Plan => Plan;
+    public static global::Foam.Plan<global::Read, global::System.Int32> Plan => __FoamPlanHolder.Plan;
+    global::Foam.IPlan<global::System.Int32> global::Foam.IStep<global::System.Int32>.Plan => Plan;
 }
 
 ```

@@ -322,6 +322,12 @@ internal sealed class GuardedValueCheck(
                     AnonymousFunctionExpressionSyntax lambda => IsPlanPosition(lambda),
                     var body => body == context.Node
                 },
+                SelectClauseSyntax select
+                    when CompositionOperations.RunsSelectedStep(
+                        context.SemanticModel,
+                        select,
+                        symbols,
+                        context.CancellationToken) => IsPlanPosition(select.Parent!),
                 FromClauseSyntax
                 or WhereClauseSyntax
                 or QueryBodySyntax

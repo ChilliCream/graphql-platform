@@ -88,6 +88,38 @@ internal static class CompositionOperations
     public static bool IsFramework(IMethodSymbol method, INamedTypeSymbol marker)
         => SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, marker.ContainingAssembly);
 
+    /// <summary>
+    /// Reports whether a select clause holds a step that the query runs, instead of a value that it returns.
+    /// An inline result counts as a value.
+    /// </summary>
+    public static bool RunsSelectedStep(
+        SemanticModel model,
+        SelectClauseSyntax select,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+    {
+        if (model.GetTypeInfo(select.Expression, cancellationToken).Type.IsDefinition(symbols.Result))
+        {
+            return false;
+        }
+
+        // C# passes the selection as a lambda to Select or SelectMany, and a step binds to the overload that runs it.
+        var selection = SymbolExtensions.Unwrap(select.Expression);
+        for (var operation = model.GetOperation(selection, cancellationToken)?.Parent;
+            operation is not null;
+            operation = operation.Parent)
+        {
+            if (operation is IArgumentOperation { Parameter: { } parameter, Parent: IInvocationOperation call })
+            {
+                return call.TargetMethod.ContainingType.IsDefinition(symbols.StepExtensions)
+                    && parameter.OriginalDefinition.Type is INamedTypeSymbol { DelegateInvokeMethod: { } next }
+                    && next.ReturnType.IsDefinition(symbols.Step);
+            }
+        }
+
+        return false;
+    }
+
     public static bool IsComputation(ITypeSymbol? type, KnownTypeSymbols symbols)
         => type is not null
         && (type.IsDefinition(symbols.Step) || type.AllInterfaces.Any(i => i.IsDefinition(symbols.Step)));

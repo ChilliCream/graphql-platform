@@ -108,6 +108,7 @@ public sealed class CompositionGuardTests
         // act and assert
         Assert.Throws<ArgumentNullException>("source", () => missing.Select(project));
         Assert.Throws<ArgumentNullException>("project", () => step.Select((Func<int, int>)null!));
+        Assert.Throws<ArgumentNullException>("next", () => step.Select((Func<int, IStep<int>>)null!));
     }
 
     [Fact]
@@ -122,7 +123,8 @@ public sealed class CompositionGuardTests
         // act and assert
         Assert.Throws<ArgumentNullException>("source", () => missing.SelectMany(next, combine));
         Assert.Throws<ArgumentNullException>("bind", () => step.SelectMany(null!, combine));
-        Assert.Throws<ArgumentNullException>("project", () => step.SelectMany<int, int, int>(next, null!));
+        Assert.Throws<ArgumentNullException>("project", () => step.SelectMany(next, (Func<int, int, int>)null!));
+        Assert.Throws<ArgumentNullException>("next", () => step.SelectMany(next, (Func<int, int, IStep<int>>)null!));
     }
 
     [Fact]

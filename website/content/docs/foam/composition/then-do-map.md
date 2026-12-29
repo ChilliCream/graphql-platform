@@ -231,20 +231,12 @@ GetProjectById(Id)
 
 ## Run a step with Then
 
-Returning a step from `Map` or `select` does not run it. The operation would return the step itself instead of its value, so the build fails with [FOAM205](../diagnostics/foam205.md). Use [`Then`](#then) or `from` to run the step:
+Returning a step from `Map` does not run it. The operation would return the step itself instead of its value, so the build fails with [FOAM205](../diagnostics/foam205.md). Use [`Then`](#then) to run the step:
 
 <DoDont>
 <Dont title="Returns a step that never runs (FOAM205)">
 
 <SyntaxTabs>
-<Linq>
-
-```csharp
-from project in GetProjectById(Id)
-select CountMembers(project.Id)
-```
-
-</Linq>
 <Fluent>
 
 ```csharp
@@ -259,15 +251,6 @@ GetProjectById(Id)
 <Do title="Runs the step and returns its value">
 
 <SyntaxTabs>
-<Linq>
-
-```csharp
-from project in GetProjectById(Id)
-from members in CountMembers(project.Id)
-select members
-```
-
-</Linq>
 <Fluent>
 
 ```csharp
@@ -280,3 +263,30 @@ GetProjectById(Id)
 
 </Do>
 </DoDont>
+
+In a query, `select` runs a step that it holds and returns the value of that step. The two queries below do the same:
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+select CountMembers(project.Id)
+```
+
+</Linq>
+</SyntaxTabs>
+
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from members in CountMembers(project.Id)
+select members
+```
+
+</Linq>
+</SyntaxTabs>
+
+An inline result such as `select Ok(members)` is still a value and fails with [FOAM205](../diagnostics/foam205.md).

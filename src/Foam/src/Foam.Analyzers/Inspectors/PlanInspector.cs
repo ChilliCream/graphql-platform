@@ -1896,6 +1896,12 @@ internal sealed partial class PlanInspector(
             return Unsupported(query.Body, Errors.UnsupportedQueryClause.Id, Source(clause), clause.Kind().ToString());
         }
 
+        if (SelectsStep(SymbolExtensions.Unwrap(select.Expression)))
+        {
+            nodes.Add(new QueryClauseOperationInfo(From, At(select), new([Read(select.Expression)])));
+            return new SequenceOperationInfo(At(query), new(nodes)) { Syntax = new() { Form = PlanForm.Query } };
+        }
+
         var selectsLastLet =
             select.Expression is IdentifierNameSyntax selected
             && query.Body.Clauses.LastOrDefault() is LetClauseSyntax last
@@ -1910,6 +1916,35 @@ internal sealed partial class PlanInspector(
         {
             Syntax = new() { Form = PlanForm.Query, HasSuppressedSelect = HasSuppressedSelect(query) }
         };
+    }
+
+    // A select that holds a step runs it as the last step of the query. An inline result stays a value.
+    private bool SelectsStep(ExpressionSyntax selection)
+    {
+        var type = Model.GetTypeInfo(selection, CancellationToken).Type;
+        if (type is not null && type.TypeKind != TypeKind.Error)
+        {
+            return CreatesStep(selection) && !type.IsDefinition(Symbols.Result);
+        }
+
+        // Same-project factories are emitted after this pass, so a query or a chain is read by the step it starts with.
+        while (true)
+        {
+            switch (selection)
+            {
+                case QueryExpressionSyntax query:
+                    selection = SymbolExtensions.Unwrap(query.FromClause.Expression);
+                    break;
+                case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member }
+                    when CompositionOperationTable.Has(
+                        member.Name.Identifier.ValueText,
+                        CompositionOperationFlags.Fluent):
+                    selection = SymbolExtensions.Unwrap(member.Expression);
+                    break;
+                default:
+                    return CreatesStep(selection);
+            }
+        }
     }
 
     private PlanOperationInfo ReadFromClause(FromClauseSyntax clause)

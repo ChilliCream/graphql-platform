@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Foam;
 
 /// <summary>
@@ -153,6 +155,20 @@ public static partial class StepExtensions
     }
 
     /// <summary>
+    /// Runs the step that a query selects and returns its result.
+    /// </summary>
+    [OverloadResolutionPriority(1)]
+    public static IStep<TResult> Select<TSource, TResult>(
+        this IStep<TSource> source,
+        Func<TSource, IStep<TResult>> next)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(next);
+
+        return new ThenStep<TSource, IStep<TResult>, TResult>(source, next);
+    }
+
+    /// <summary>
     /// Binds a source value to the next clause and projects both results.
     /// </summary>
     public static IStep<TResult> SelectMany<TSource, TNext, TResult>(
@@ -167,6 +183,24 @@ public static partial class StepExtensions
         return new ThenStep<TSource, IStep<TResult>, TResult>(
             source,
             value => new MapStep<TNext, TResult>(bind(value), next => project(value, next)));
+    }
+
+    /// <summary>
+    /// Binds a source value to the next clause, then runs the step that the query selects and returns its result.
+    /// </summary>
+    [OverloadResolutionPriority(1)]
+    public static IStep<TResult> SelectMany<TSource, TNext, TResult>(
+        this IStep<TSource> source,
+        Func<TSource, IStep<TNext>> bind,
+        Func<TSource, TNext, IStep<TResult>> next)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(bind);
+        ArgumentNullException.ThrowIfNull(next);
+
+        return new ThenStep<TSource, IStep<TResult>, TResult>(
+            source,
+            value => new ThenStep<TNext, IStep<TResult>, TResult>(bind(value), selected => next(value, selected)));
     }
 
     /// <summary>

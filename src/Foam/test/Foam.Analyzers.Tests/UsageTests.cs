@@ -895,7 +895,6 @@ public class UsageTests
 
     [Theory]
     [InlineData("Let", "from x in Load() let ignored = Load() select x")]
-    [InlineData("Select", "from x in Load() select Load()")]
     [InlineData("Map", "Load().Map(x => Load())")]
     [InlineData("Operator", "Load().Then(x => Ok(Load()))")]
     public async Task Analyze_Should_ReportUnexecutedStep_When_StepIsUsedAsData(string caseName, string plan)
@@ -917,6 +916,26 @@ public class UsageTests
         var issue = Assert.Single(issues, issue => issue != rejected);
         Assert.Equal("FOAM205", issue.Id);
         Assert.True(issue.Location.IsInSource);
+        await run.GetSnapshot(caseName, diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("OneFrom", "from x in Load() select Load()")]
+    [InlineData("TwoFroms", "from x in Load() from y in Load() select Load()")]
+    [InlineData("Nested", "from x in Load() select (from y in Load() select Load())")]
+    [InlineData("Chained", "from x in Load() select Load().Map(y => x + y)")]
+    public async Task Analyze_Should_RunTheSelectedStep_When_SelectHoldsAStep(string caseName, string plan)
+    {
+        // arrange
+        var test = Create(plan, "int");
+
+        // act
+        var run = test.Run();
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Empty(run.GeneratorDiagnostics);
+        Assert.Empty(issues);
         await run.GetSnapshot(caseName, diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 

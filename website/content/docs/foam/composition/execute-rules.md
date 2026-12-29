@@ -91,7 +91,7 @@ This table lists code that causes an error or a warning in an operation. Each li
 | Your own method that returns a step (make it a `[Step]`)          | [FOAM212](../diagnostics/foam212.md) |
 | `??` between steps (use `?:`)                                     | [FOAM201](../diagnostics/foam201.md) |
 | `orderby`, `join` or `group` in a query                           | [FOAM219](../diagnostics/foam219.md) |
-| A step as the result of `Map` or `select` (use `Then` or `from`)  | [FOAM205](../diagnostics/foam205.md) |
+| A step as the result of `Map` (use `Then`)                        | [FOAM205](../diagnostics/foam205.md) |
 | `Select` that creates steps (a warning)                           | [FOAM220](../diagnostics/foam220.md) |
 | `list.ForEach(...)` that creates steps (use `ForEach(list, ...)`) | [FOAM221](../diagnostics/foam221.md) |
 

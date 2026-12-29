@@ -1244,6 +1244,9 @@ internal partial class ComputedPlanTypes(
             var clause = node.FlowChildren[i];
             switch (clause.FlowKind)
             {
+                case From when clause.FlowChildren.Count == 1 && clause.RangeVariable is null:
+                    // A select that holds a step gives the query the result of that step.
+                    return SaveResult(node, Visit(clause.FlowChildren[0], scope, writeScope: writeScope).Type).Type;
                 case From when clause.FlowChildren.Count == 1:
                     var input = Visit(clause.FlowChildren[0], scope, writeScope: writeScope).Type;
                     if (this is WithLinkedInputs range

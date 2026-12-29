@@ -144,34 +144,6 @@ public sealed partial record PreviewProject(int Id)
 }
 ```
 
-## A query `select` projects a step
-
-`select` computes a value. It does not run the expression as a step.
-
-```csharp
-using Foam;
-using static Steps;
-
-[Step]
-public sealed partial record PreviewProject(int Id)
-{
-    private IStep<ReadTitle> Execute() => from id in FindProject(Id) select ReadTitle(id);
-}
-```
-
-Use another `from` to run `ReadTitle`, then select its result.
-
-```csharp
-using Foam;
-using static Steps;
-
-[Step]
-public sealed partial record PreviewProject(int Id)
-{
-    private IStep<string> Execute() => from id in FindProject(Id) from title in ReadTitle(id) select title;
-}
-```
-
 ## A query `let` names a step instead of running it
 
 `let` only stores the value of the expression. This query never reads the title.

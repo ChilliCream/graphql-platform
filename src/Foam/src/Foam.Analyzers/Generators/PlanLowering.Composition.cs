@@ -181,7 +181,7 @@ internal sealed partial class PlanLowering
         var select = node.FlowChildren[end];
         if (node.FlowChildren[0] is not { FlowKind: From, RangeVariable: { } variable, FlowChildren.Count: 1 } first
             || first.Form == PlanForm.Typed
-            || select.CopiedOperand is not { } selection
+            || (select.FlowKind != From && select.CopiedOperand is null)
             || ValueType(first.FlowChildren[0]) is not { } input
             || Lower(first.FlowChildren[0], input, scope) is not { } source)
         {
@@ -209,14 +209,22 @@ internal sealed partial class PlanLowering
         {
             var clause = node.FlowChildren[index];
             Slot[] visible = [.. outer, parameter];
+            if (index == end && clause.FlowKind == From)
+            {
+                // A select that holds a step runs it as the last step of the query.
+                var selected = Lower(clause.FlowChildren[0], type, visible);
+                return selected is null
+                    ? null
+                    : AddSequence("Then", current, parameter, selected, (clause.MappedLocation, clause.MappedLocation));
+            }
             if (index == end)
             {
                 var projection = Projection(
                     new("Select", type, type),
                     visible,
-                    selection,
+                    select.CopiedOperand!,
                     clause.MappedLocation,
-                    QueryResult(node, type, selection, terminal: true));
+                    QueryResult(node, type, select.CopiedOperand!, terminal: true));
                 return projection is null
                     ? null
                     : AddSequence("Map", current, parameter, projection, (node.MappedLocation, clause.MappedLocation));
