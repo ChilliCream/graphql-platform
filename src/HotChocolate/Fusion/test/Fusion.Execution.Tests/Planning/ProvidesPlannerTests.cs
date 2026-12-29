@@ -472,6 +472,126 @@ public sealed class ProvidesPlannerTests : FusionTestBase
         MatchSnapshot(plan);
     }
 
+    [Fact]
+    public void PlanOperation_Should_ReadRequirementFromProvidingSchema_When_ExternalFieldIsCoveredByProvides()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            options =>
+            {
+                string[] paths =
+                [
+                    "LABELS:Query.orders<Order> -> ORDERS:Order.item<Item>",
+                    "ORDERS:Query.orders<Order> -> ORDERS:Order.item<Item>"
+                ];
+                options.Satisfiability.IgnoredNonAccessibleFields["Item.cost"] = [.. paths];
+                options.Satisfiability.IgnoredNonAccessibleFields["Box.weight"] =
+                    [.. paths.Select(static p => p + " -> LABELS:Item.box<Box>")];
+            },
+            """
+            # name: orders
+            schema {
+              query: Query
+            }
+
+            type Query {
+              orders: [Order!]!
+            }
+
+            type Order {
+              nr: Int!
+              item: Item @provides(fields: "box { weight }")
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              box: Box @external
+            }
+
+            type Box {
+              weight: Int! @external
+            }
+            """,
+            """
+            # name: labels
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              box: Box @shareable
+            }
+
+            type Box {
+              name: String!
+            }
+            """,
+            """
+            # name: costs
+            schema {
+              query: Query
+            }
+
+            type Query {
+              itemBySku(sku: String!): Item @lookup @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              box: Box @external
+              cost(weight: Int @require(field: "box.weight")): String
+            }
+
+            type Box {
+              weight: Int! @external
+            }
+            """,
+            """
+            # name: inventory
+            schema {
+              query: Query
+            }
+
+            type Query {
+              stock: [Item!]! @internal
+            }
+
+            type Item @key(fields: "sku") {
+              sku: String!
+              box: Box @shareable
+            }
+
+            type Box {
+              weight: Int!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              orders {
+                nr
+                item {
+                  box {
+                    name
+                  }
+                  cost
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
     private static FusionSchemaDefinition CreatePartialProvidesSchema()
     {
         return ComposeSchema(
