@@ -60,17 +60,6 @@ public partial class MessageBusBuilder
         return this;
     }
 
-    internal void UseConsumeAfterIfPresent(ConsumerMiddlewareConfiguration configuration, string after)
-        => _handlerModifiers.Add(pipeline =>
-        {
-            // Built-in Reply is appended after user middleware, which can share its key.
-            var index = pipeline.FindLastIndex(middleware => middleware.Key == after);
-            if (index >= 0)
-            {
-                pipeline.Insert(index + 1, configuration);
-            }
-        });
-
     /// <summary>
     /// Adds a receive middleware to the bus-level inbound pipeline, applied to all transports.
     /// When neither <paramref name="before"/> nor <paramref name="after"/> is specified, the

@@ -4,8 +4,6 @@ namespace Mocha;
 
 internal static class RequestReplyMiddleware
 {
-    internal const string Key = "Reply";
-
     private static async ValueTask InvokeAsync(IConsumeContext context, ConsumerDelegate next)
     {
         try
@@ -13,7 +11,7 @@ internal static class RequestReplyMiddleware
             await next(context).ConfigureAwait(false);
 
             // Copy request metadata (correlation/saga-related headers) onto the reply path.
-            if (context.Features.Get<RequestResponseFeature>() is { Response: var response }
+            if (context.Features.Get<RequestResponseFeature>()?.Response is { } response
                 && context.TryCreateResponseOptions(out var options))
             {
                 var dispatcher = context.Services.GetRequiredService<IMessageBus>();
@@ -22,10 +20,13 @@ internal static class RequestReplyMiddleware
         }
         finally
         {
-            context.Features.Set<RequestResponseFeature>(null);
+            if (context.Features.Get<RequestResponseFeature>() is { } slot)
+            {
+                slot.Response = null;
+            }
         }
     }
 
     internal static ConsumerMiddlewareConfiguration Create()
-        => new(static (_, next) => context => InvokeAsync(context, next), Key);
+        => new(static (_, next) => context => InvokeAsync(context, next), "Reply");
 }

@@ -22,8 +22,7 @@ internal sealed class EntityFrameworkSavepointConsumeMiddleware(Type contextType
         await transaction.CreateSavepointAsync(Savepoint, context.CancellationToken).ConfigureAwait(false);
         await next(context).ConfigureAwait(false);
 
-        var response = context.Features.Get<RequestResponseFeature>();
-        if (response is not null && checks.IsFailure(response.Response))
+        if (context.Features.Get<RequestResponseFeature>()?.Response is { } response && checks.IsFailure(response))
         {
             // A later save could otherwise write the handler's pending changes.
             dbContext.ChangeTracker.Clear();

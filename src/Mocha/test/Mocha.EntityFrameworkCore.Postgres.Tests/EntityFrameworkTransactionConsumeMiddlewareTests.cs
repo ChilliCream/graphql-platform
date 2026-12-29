@@ -41,8 +41,13 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
         Assert.Equal((true, false), transactions);
     }
 
-    [Fact]
-    public async Task UseTransaction_Should_InsertSavepointInsideReply_When_TheRequestHasHandlerMiddleware()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task UseTransaction_Should_InsertSavepointInsideReply_When_TheRequestHasHandlerMiddleware(
+        bool registerTransactionLast,
+        bool insertMiddlewareAfterReply)
     {
         // arrange
         string?[] requestPipeline = [];
@@ -50,14 +55,29 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
         var services = new ServiceCollection();
         services.AddLogging();
         var builder = services.AddMessageBus();
-        builder.AddEntityFramework<FirstDbContext>(ef => ef.UseTransaction().UsePostgresInbox());
+        if (!registerTransactionLast)
+        {
+            builder.AddEntityFramework<FirstDbContext>(ef => ef.UseTransaction().UsePostgresInbox());
+        }
+
         builder.AddFailureCheck<Reply>(static _ => true);
         builder.AddRequestHandler<RequestHandler>(descriptor =>
         {
             descriptor.UseConsumer(new ConsumerMiddlewareConfiguration(static (_, next) => next, "HandlerMiddleware"));
+            if (insertMiddlewareAfterReply)
+            {
+                descriptor.UseConsumer(
+                    new ConsumerMiddlewareConfiguration(static (_, next) => next, "InsideReply"), after: "Reply");
+            }
+
             descriptor.Extend().Configuration.ConsumerPipelineModifiers
                 .Add(pipeline => requestPipeline = pipeline.Select(m => m.Key).ToArray());
         });
+        if (registerTransactionLast)
+        {
+            builder.AddEntityFramework<FirstDbContext>(ef => ef.UseTransaction().UsePostgresInbox());
+        }
+
         builder.AddEventHandler<ContextEventHandler>(descriptor => descriptor.Extend().Configuration
             .ConsumerPipelineModifiers.Add(pipeline => eventPipeline = pipeline.Select(m => m.Key).ToArray()));
         builder.AddInMemory();
@@ -67,12 +87,11 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
         await ((MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>()).StartAsync(TestToken);
 
         // assert
-        Assert.Equal(
-            [
-                "Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox", "HandlerMiddleware",
-                "Reply", "EntityFrameworkSavepoint"
-            ],
-            requestPipeline);
+        string[] expected = ["Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox", "HandlerMiddleware"];
+        expected = insertMiddlewareAfterReply
+            ? [.. expected, "Reply", "InsideReply", "EntityFrameworkSavepoint"]
+            : [.. expected, "Reply", "EntityFrameworkSavepoint"];
+        Assert.Equal(expected, requestPipeline);
         Assert.Equal(["Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox"], eventPipeline);
     }
 

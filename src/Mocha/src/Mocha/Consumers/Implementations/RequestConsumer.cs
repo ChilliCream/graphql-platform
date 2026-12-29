@@ -5,6 +5,9 @@ namespace Mocha;
 /// <summary>
 /// Consumer adapter for <see cref="IEventRequestHandler{TRequest,TResponse}"/> handlers.
 /// </summary>
+/// <remarks>
+/// The consumer stores the handler's response, and the reply middleware sends it to the caller's response address.
+/// </remarks>
 internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
     where THandler : class, IEventRequestHandler<TRequest, TResponse>
     where TRequest : IEventRequest<TResponse>
@@ -20,9 +23,17 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
             );
     }
 
-    // Added after the user's configuration, so handler middleware wraps both the handler and the reply.
     protected override void OnAfterInitialize(IMessagingSetupContext context)
-        => Configuration!.ConsumerMiddlewares.Add(RequestReplyMiddleware.Create());
+    {
+        // Add Reply after the user's configuration so handler middleware still wraps the reply.
+        var middlewares = Configuration!.ConsumerMiddlewares;
+        middlewares.Add(RequestReplyMiddleware.Create());
+
+        if (context.Features.Get<RequestConsumerMiddlewareFeature>() is { } requestMiddleware)
+        {
+            middlewares.AddRange(requestMiddleware.Middlewares);
+        }
+    }
 
     protected override async ValueTask ConsumeAsync(IConsumeContext context)
     {
@@ -34,6 +45,6 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
             throw ThrowHelper.ResponseIsNull();
         }
 
-        context.Features.Set(new RequestResponseFeature(response));
+        context.Features.GetOrSet<RequestResponseFeature>().Response = response;
     }
 }

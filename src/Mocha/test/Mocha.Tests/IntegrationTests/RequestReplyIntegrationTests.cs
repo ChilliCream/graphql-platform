@@ -232,6 +232,75 @@ public sealed class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reply_Should_NotReuseAResponse_When_TheNextInvocationHasNoResponse(bool returnContextToPool)
+    {
+        // arrange
+        var response = new OrderStatusResponse { OrderId = "ORD-FIRST", Status = "Shipped" };
+        var replies = new List<OrderStatusResponse>();
+        await using var provider = await CreateBusAsync(builder =>
+        {
+            builder.Services.AddSingleton<MessageRecorder>();
+            builder.AddRequestHandler<GetOrderStatusHandler>();
+            builder.ConfigureMessageBus(bus => bus.UseDispatch(new DispatchMiddlewareConfiguration((_, next) =>
+                context =>
+                {
+                    if (context.Message is OrderStatusResponse reply)
+                    {
+                        replies.Add(reply);
+                        return ValueTask.CompletedTask;
+                    }
+
+                    return next(context);
+                }, "RecordTypedReply"), before: "Serialization"));
+        });
+        await using var scope = provider.CreateAsyncScope();
+        var runtime = (MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>();
+        var replyAddress = runtime.Transports.Single().ReplyReceiveEndpoint!.Source.Address;
+        var factory = new ConsumerMiddlewareFactoryContext
+        {
+            Services = scope.ServiceProvider,
+            Consumer = runtime.Consumers.Single(consumer => consumer.Identity == typeof(GetOrderStatusHandler))
+        };
+        var replyMiddleware = RequestReplyMiddleware.Create().Middleware(factory, context =>
+        {
+            if (context.CorrelationId == "first")
+            {
+                context.Features.GetOrSet<RequestResponseFeature>().Response = response;
+            }
+
+            return ValueTask.CompletedTask;
+        });
+        var pool = new ReceiveContextPool(maximumRetained: 1);
+        var first = pool.Get();
+        first.Services = scope.ServiceProvider;
+        first.ResponseAddress = replyAddress;
+        first.CorrelationId = "first";
+
+        // act
+        await replyMiddleware(first);
+        var firstSlot = first.Features.Get<RequestResponseFeature>();
+        var second = first;
+        if (returnContextToPool)
+        {
+            pool.Return(first);
+            second = pool.Get();
+        }
+
+        second.Services = scope.ServiceProvider;
+        second.ResponseAddress = replyAddress;
+        second.CorrelationId = "second";
+        var secondSlot = second.Features.GetOrSet<RequestResponseFeature>();
+        await replyMiddleware(second);
+
+        // assert
+        Assert.Same(first, second);
+        Assert.Same(firstSlot, secondSlot);
+        Assert.Same(response, Assert.Single(replies));
+    }
+
+    [Theory]
     [InlineData(ThrowFrom.Handler)]
     [InlineData(ThrowFrom.InnerMiddleware)]
     [InlineData(ThrowFrom.Reply)]
@@ -239,8 +308,7 @@ public sealed class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
     {
         // arrange
         var cancellationToken = TestContext.Current.CancellationToken;
-        var remainingResponse = new TaskCompletionSource<RequestResponseFeature?>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var remainingResponse = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var replies = 0;
         await using var provider = await CreateBusAsync(builder =>
         {
@@ -282,7 +350,7 @@ public sealed class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
                         }
                         finally
                         {
-                            remainingResponse.TrySetResult(context.Features.Get<RequestResponseFeature>());
+                            remainingResponse.TrySetResult(context.Features.Get<RequestResponseFeature>()?.Response);
                         }
                     };
                 }, "ObserveResponseSlot"));

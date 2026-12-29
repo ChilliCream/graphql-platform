@@ -96,9 +96,8 @@ public static class EntityFrameworkCoreBuilderExtensions
         {
             bus.UseConsume(EntityFrameworkTransactionConsumeMiddleware.Create(contextType));
 
-            // Only request consumers have a Reply middleware. UseConsume(after:) throws for the others.
-            ((MessageBusBuilder)bus).UseConsumeAfterIfPresent(
-                EntityFrameworkSavepointConsumeMiddleware.Create(contextType), RequestReplyMiddleware.Key);
+            bus.ConfigureFeature(features => features.GetOrSet<RequestConsumerMiddlewareFeature>().Middlewares.Add(
+                EntityFrameworkSavepointConsumeMiddleware.Create(contextType)));
         });
         return builder;
     }
