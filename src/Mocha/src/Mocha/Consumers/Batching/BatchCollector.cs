@@ -2,6 +2,8 @@ namespace Mocha;
 
 /// <summary>
 /// Buffers incoming messages and emits them as batches based on size or time thresholds.
+/// A buffered message whose receive context is cancelled is left out of the next batch, and its
+/// entry is cancelled.
 /// </summary>
 internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 {
@@ -39,6 +41,11 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 
             if (_buffer.Count >= _maxBatchSize)
             {
+                RemoveCancelledLocked();
+            }
+
+            if (_buffer.Count >= _maxBatchSize)
+            {
                 _delay.Cancel();
                 batch = FlushBufferLocked(BatchCompletionMode.Size);
             }
@@ -59,7 +66,9 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
     /// <summary>
     /// Removes an entry that has not been emitted in a batch yet.
     /// </summary>
-    /// <returns><c>true</c> if the entry was removed; <c>false</c> if it was already emitted.</returns>
+    /// <returns>
+    /// <c>true</c> if the entry was removed; <c>false</c> if it was already emitted or cancelled.
+    /// </returns>
     public bool TryRemove(BufferedEntry<TEvent> entry)
     {
         lock (_sync)
@@ -89,6 +98,8 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 
         lock (_sync)
         {
+            RemoveCancelledLocked();
+
             if (_disposed || _buffer.Count == 0)
             {
                 return;
@@ -98,6 +109,28 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
         }
 
         await _onBatchReady(batch).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Removes the buffered entries whose receive context is cancelled, and cancels them.
+    /// </summary>
+    private void RemoveCancelledLocked()
+    {
+        for (var i = _buffer.Count - 1; i >= 0; i--)
+        {
+            var entry = _buffer[i];
+
+            if (entry.Context.CancellationToken.IsCancellationRequested)
+            {
+                _buffer.RemoveAt(i);
+                entry.Cancel();
+            }
+        }
+
+        if (_buffer.Count == 0)
+        {
+            _delay.Cancel();
+        }
     }
 
     private MessageBatch<TEvent> FlushBufferLocked(BatchCompletionMode mode)
@@ -120,6 +153,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
         {
             _disposed = true;
             _delay.Cancel();
+            RemoveCancelledLocked();
 
             if (_buffer.Count > 0)
             {

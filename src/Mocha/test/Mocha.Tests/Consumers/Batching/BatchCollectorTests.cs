@@ -89,6 +89,58 @@ public sealed class BatchCollectorTests
     }
 
     [Fact]
+    public async Task Add_Should_LeaveOutCancelledEntry_When_BufferReachesMaxBatchSize()
+    {
+        // arrange
+        var dispatched = new BatchRecorder<TestEvent>();
+        await using var collector = CreateCollector(dispatched, opts => opts.MaxBatchSize = 3);
+        using var lostChannel = new CancellationTokenSource();
+        var cancelled = await collector.Add(
+            CreateCancellableContext("cancelled", lostChannel.Token));
+        await lostChannel.CancelAsync();
+
+        // act
+        await AddEntries(collector, 3);
+
+        // assert
+        var wasDispatched = await dispatched.WaitAsync(s_timeout);
+        Assert.True(wasDispatched, "Batch was not dispatched when MaxBatchSize reached");
+        Assert.Equal(["msg-0", "msg-1", "msg-2"], dispatched.Single().Select(e => e.Id));
+        Assert.True(cancelled.Task.IsCanceled);
+    }
+
+    [Fact]
+    public async Task Add_Should_LeaveOutCancelledEntry_When_TimerFires()
+    {
+        // arrange
+        var fakeTime = new FakeTimeProvider();
+        var dispatched = new BatchRecorder<TestEvent>();
+        var timeout = TimeSpan.FromSeconds(2);
+        await using var collector = CreateCollector(
+            dispatched,
+            opts =>
+            {
+                opts.MaxBatchSize = 100;
+                opts.BatchTimeout = timeout;
+            },
+            timeProvider: fakeTime);
+        using var lostChannel = new CancellationTokenSource();
+        var cancelled = await collector.Add(
+            CreateCancellableContext("cancelled", lostChannel.Token));
+        await AddEntries(collector, 1);
+        await lostChannel.CancelAsync();
+
+        // act
+        fakeTime.Advance(timeout.Add(TimeSpan.FromMilliseconds(10)));
+
+        // assert
+        var wasDispatched = await dispatched.WaitAsync(s_timeout);
+        Assert.True(wasDispatched, "Batch was not dispatched when timer fired");
+        Assert.Equal(["msg-0"], dispatched.Single().Select(e => e.Id));
+        Assert.True(cancelled.Task.IsCanceled);
+    }
+
+    [Fact]
     public async Task DisposeAsync_Should_FlushRemaining_When_BufferHasMessages()
     {
         // arrange
@@ -264,6 +316,11 @@ public sealed class BatchCollectorTests
     }
 
     private static StubConsumeContext CreateContext(string id) => new(new TestEvent { Id = id }, id);
+
+    private static StubConsumeContext CreateCancellableContext(
+        string id,
+        CancellationToken cancellationToken)
+        => new(new TestEvent { Id = id }, id) { CancellationToken = cancellationToken };
 
     public sealed class TestEvent
     {
