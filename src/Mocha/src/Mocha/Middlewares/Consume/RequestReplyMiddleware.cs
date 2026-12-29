@@ -12,6 +12,7 @@ internal static class RequestReplyMiddleware
         {
             await next(context).ConfigureAwait(false);
 
+            // Copy request metadata (correlation/saga-related headers) onto the reply path.
             if (context.Features.Get<RequestResponseFeature>() is { Response: var response }
                 && context.TryCreateResponseOptions(out var options))
             {

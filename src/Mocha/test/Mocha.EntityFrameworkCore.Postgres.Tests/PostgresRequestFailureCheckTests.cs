@@ -121,6 +121,33 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
     }
 
     [Fact]
+    public async Task RequestAsync_Should_KeepChangesSavedByHandlerMiddleware_When_TheHandlerRejects()
+    {
+        // arrange
+        await using var app = await StartAsync(new Setup
+        {
+            ConfigureRequestHandler = descriptor => descriptor.UseConsumer(new ConsumerMiddlewareConfiguration(
+                static (_, next) => async context =>
+                {
+                    var db = context.Services.GetRequiredService<OrderContext>();
+                    db.Orders.Add(new Order { Id = 10 });
+                    await db.SaveChangesAsync(context.CancellationToken);
+                    await next(context);
+                },
+                "SaveBeforeHandler"))
+        });
+
+        // act
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Reject));
+        await ReadAsync(app.Recorder.Deliveries);
+        var orders = await app.ReadOrdersAsync();
+
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
+        Assert.Equal([10], orders);
+    }
+
+    [Fact]
     public async Task RequestAsync_Should_Reply_When_TheHandlerRejectsAfterAFailedStatement()
     {
         // arrange
@@ -496,13 +523,12 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         bool useSecondTransaction)
     {
         // arrange
-        var checkCalls = 0;
         await using var app = await StartAsync(new Setup
         {
             UseSecondContext = true,
             SecondContextFirst = secondContextFirst,
             UseSecondTransaction = useSecondTransaction,
-            Check = response => Interlocked.Increment(ref checkCalls) == 1 && !response.Success
+            Check = static response => !response.Success
         });
 
         // act
@@ -512,7 +538,6 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
 
         // assert
         Assert.Equal(new OrderOutcome(false, "rejected"), response);
-        Assert.Equal(1, checkCalls);
         Assert.Empty(await app.ReadOrdersAsync());
         Assert.Equal(useSecondTransaction ? [] : [1], secondOrders);
     }
@@ -658,7 +683,7 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
             builder.AddEntityFramework<SecondaryOrderContext>(ef => ef.UseTransaction());
         }
 
-        builder.AddRequestHandler<StoreOrderHandler>();
+        builder.AddRequestHandler<StoreOrderHandler>(setup.ConfigureRequestHandler);
         builder.AddEventHandler<OrderEventHandler>();
         builder.ConfigureMessageBus(bus => bus.UseConsume(
             RecordDelivery(recorder), before: setup.UseTransaction ? "EntityFrameworkTransaction" : null));
@@ -743,6 +768,7 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         public bool UseSecondContext { get; init; }
         public bool UseSecondTransaction { get; init; } = true;
         public bool SecondContextFirst { get; init; }
+        public Action<IConsumerDescriptor> ConfigureRequestHandler { get; init; } = static _ => { };
         public string? RequestMessageId { get; init; }
         public string? TransportConnection { get; init; }
         public Func<IOrderOutcome, bool>? Check { get; init; }

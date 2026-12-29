@@ -171,6 +171,65 @@ public sealed class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RequestAsync_Should_DispatchReplyBeforeReturningToHandlerMiddleware_When_MiddlewareCallsNext(
+        bool throwAfterNext)
+    {
+        // arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var replyDispatched = false;
+        var observedReply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var faultDispatched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var provider = await CreateBusAsync(builder =>
+        {
+            builder.Services.AddSingleton<MessageRecorder>();
+            builder.AddRequestHandler<GetOrderStatusHandler>(descriptor => descriptor.UseConsumer(
+                new ConsumerMiddlewareConfiguration((_, next) => async context =>
+                {
+                    await next(context);
+                    observedReply.TrySetResult(replyDispatched);
+                    if (throwAfterNext)
+                    {
+                        throw new InvalidOperationException("Handler middleware failed deliberately.");
+                    }
+                }, "ObserveReply")));
+            builder.ConfigureMessageBus(bus => bus.UseDispatch(new DispatchMiddlewareConfiguration((_, next) =>
+                async context =>
+                {
+                    await next(context);
+                    if (context.Message is OrderStatusResponse)
+                    {
+                        replyDispatched = true;
+                    }
+                    else if (context.Message is NotAcknowledgedEvent)
+                    {
+                        faultDispatched.TrySetResult();
+                    }
+                }, "RecordReplyDispatch"), before: "Serialization"));
+        }, static transport => transport.Endpoint("test-replies")
+            .Kind(ReceiveEndpointKind.Reply)
+            .MaxConcurrency(1)
+            .UseReceive(ReplyReceiveMiddleware.Create()));
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        var response = await bus.RequestAsync(
+            new GetOrderStatus { OrderId = "ORD-MIDDLEWARE" }, cancellationToken)
+            .AsTask().WaitAsync(Timeout, cancellationToken);
+        var sawReply = await observedReply.Task.WaitAsync(Timeout, cancellationToken);
+        if (throwAfterNext)
+        {
+            await faultDispatched.Task.WaitAsync(Timeout, cancellationToken);
+        }
+
+        // assert
+        Assert.True(sawReply);
+        Assert.Equal("ORD-MIDDLEWARE", response.OrderId);
+    }
+
+    [Theory]
     [InlineData(ThrowFrom.Handler)]
     [InlineData(ThrowFrom.InnerMiddleware)]
     [InlineData(ThrowFrom.Reply)]
@@ -198,7 +257,7 @@ public sealed class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
                         {
                             await next(context);
                             throw new InvalidOperationException("Inner middleware failed deliberately.");
-                        }, "ThrowAfterHandler"));
+                        }, "ThrowAfterHandler"), after: "Reply");
                     }
                 });
             }

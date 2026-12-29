@@ -42,7 +42,7 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
     }
 
     [Fact]
-    public async Task UseTransaction_Should_InsertSavepointInsideReply_When_ARequestCheckCanApply()
+    public async Task UseTransaction_Should_InsertSavepointInsideReply_When_TheRequestHasHandlerMiddleware()
     {
         // arrange
         string?[] requestPipeline = [];
@@ -52,8 +52,12 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
         var builder = services.AddMessageBus();
         builder.AddEntityFramework<FirstDbContext>(ef => ef.UseTransaction().UsePostgresInbox());
         builder.AddFailureCheck<Reply>(static _ => true);
-        builder.AddRequestHandler<RequestHandler>(descriptor => descriptor.Extend().Configuration
-            .ConsumerPipelineModifiers.Add(pipeline => requestPipeline = pipeline.Select(m => m.Key).ToArray()));
+        builder.AddRequestHandler<RequestHandler>(descriptor =>
+        {
+            descriptor.UseConsumer(new ConsumerMiddlewareConfiguration(static (_, next) => next, "HandlerMiddleware"));
+            descriptor.Extend().Configuration.ConsumerPipelineModifiers
+                .Add(pipeline => requestPipeline = pipeline.Select(m => m.Key).ToArray());
+        });
         builder.AddEventHandler<ContextEventHandler>(descriptor => descriptor.Extend().Configuration
             .ConsumerPipelineModifiers.Add(pipeline => eventPipeline = pipeline.Select(m => m.Key).ToArray()));
         builder.AddInMemory();
@@ -64,7 +68,10 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
 
         // assert
         Assert.Equal(
-            ["Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox", "Reply", "EntityFrameworkSavepoint"],
+            [
+                "Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox", "HandlerMiddleware",
+                "Reply", "EntityFrameworkSavepoint"
+            ],
             requestPipeline);
         Assert.Equal(["Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox"], eventPipeline);
     }

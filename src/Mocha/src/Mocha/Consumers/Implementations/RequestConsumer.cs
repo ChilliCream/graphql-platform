@@ -16,9 +16,11 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
         descriptor
             .Name(typeof(THandler).Name)
             .AddRoute(r =>
-                r.MessageType(typeof(TRequest)).ResponseType(typeof(TResponse)).Kind(InboundRouteKind.Request))
-            .UseConsumer(RequestReplyMiddleware.Create());
+                r.MessageType(typeof(TRequest)).ResponseType(typeof(TResponse)).Kind(InboundRouteKind.Request));
     }
+
+    protected override void OnAfterInitialize(IMessagingSetupContext context)
+        => Configuration!.ConsumerMiddlewares.Add(RequestReplyMiddleware.Create());
 
     protected override async ValueTask ConsumeAsync(IConsumeContext context)
     {
