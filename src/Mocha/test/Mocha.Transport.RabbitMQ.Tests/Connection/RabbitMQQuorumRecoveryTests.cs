@@ -143,21 +143,18 @@ public sealed class RabbitMQQuorumRecoveryTests(RabbitMQFixture fixture)
         await using var connection = await vhost.ConnectionFactory.CreateConnectionAsync(TestContext.Current.CancellationToken);
         await using var publisher = await connection.CreateChannelAsync(cancellationToken: TestContext.Current.CancellationToken);
         await publisher.BasicPublishAsync("", "orders", "order"u8.ToArray(), TestContext.Current.CancellationToken);
+        await vhost.Broker.WaitForMessagesAsync("orders", 1);
 
         // act
         var deliveries = new List<string>();
         for (var i = 0; i < 25; i++)
         {
             await using var channel = await connection.CreateChannelAsync(cancellationToken: TestContext.Current.CancellationToken);
-            BasicGetResult? delivery = null;
-            var available = await Condition.WaitAsync(
-                async () =>
-                {
-                    delivery = await channel.BasicGetAsync("orders", false, TestContext.Current.CancellationToken);
-                    return delivery is not null;
-                },
-                TimeSpan.FromSeconds(2));
-            if (!available)
+            var (delivery, dropped) = await Wait.UntilAsync(
+                () => GetOrFindDroppedAsync(vhost, channel),
+                state => state.Delivery is not null || state.Dropped,
+                "the message to be delivered again or dropped");
+            if (dropped)
             {
                 break;
             }
@@ -200,6 +197,7 @@ public sealed class RabbitMQQuorumRecoveryTests(RabbitMQFixture fixture)
             arguments: new Dictionary<string, object?> { ["x-queue-type"] = "quorum" },
             cancellationToken: TestContext.Current.CancellationToken);
         await channel.BasicPublishAsync("", "orders", "retained"u8.ToArray(), TestContext.Current.CancellationToken);
+        await vhost.Broker.WaitForMessagesAsync("orders", 1);
         var builder = new ServiceCollection()
             .AddSingleton(vhost.ConnectionFactory)
             .AddMessageBus()
@@ -219,5 +217,21 @@ public sealed class RabbitMQQuorumRecoveryTests(RabbitMQFixture fixture)
         // assert
         Assert.Equal("retained", Encoding.UTF8.GetString(delivery!.Body.Span));
         Assert.Equal(0u, await channel.MessageCountAsync("orders", TestContext.Current.CancellationToken));
+    }
+
+    // Gets the message, or reports whether the queue dropped it. The broker takes the message back from a
+    // closed channel with a delay, and lists it as unacknowledged until then.
+    private static async Task<(BasicGetResult? Delivery, bool Dropped)> GetOrFindDroppedAsync(
+        VhostContext vhost,
+        IChannel channel)
+    {
+        var delivery = await channel.BasicGetAsync("orders", false, TestContext.Current.CancellationToken);
+        if (delivery is not null)
+        {
+            return (delivery, false);
+        }
+
+        var queue = await vhost.Broker.GetQueueAsync("orders");
+        return (null, queue is { Messages: 0 });
     }
 }
