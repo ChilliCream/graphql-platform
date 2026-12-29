@@ -16,7 +16,8 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
         descriptor
             .Name(typeof(THandler).Name)
             .AddRoute(r =>
-                r.MessageType(typeof(TRequest)).ResponseType(typeof(TResponse)).Kind(InboundRouteKind.Request));
+                r.MessageType(typeof(TRequest)).ResponseType(typeof(TResponse)).Kind(InboundRouteKind.Request)
+            );
     }
 
     // Added after the user's configuration, so handler middleware wraps both the handler and the reply.

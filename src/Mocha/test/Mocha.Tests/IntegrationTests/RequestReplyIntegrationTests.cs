@@ -140,19 +140,21 @@ public sealed class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
         {
             builder.Services.AddSingleton<MessageRecorder>();
             builder.AddRequestHandler<GetOrderStatusHandler>();
-            builder.ConfigureMessageBus(bus => bus.UseDispatch(new DispatchMiddlewareConfiguration((_, next) => context =>
-            {
-                if (context.Message is GetOrderStatus)
+            builder.ConfigureMessageBus(bus => bus.UseDispatch(new DispatchMiddlewareConfiguration((_, next) =>
+                context =>
                 {
-                    requestIds = (context.CorrelationId, context.ConversationId);
-                }
-                else if (context.Message is OrderStatusResponse)
-                {
-                    metadata.TrySetResult((context.CorrelationId, context.ConversationId, context.Headers.GetValue(header)));
-                }
+                    if (context.Message is GetOrderStatus)
+                    {
+                        requestIds = (context.CorrelationId, context.ConversationId);
+                    }
+                    else if (context.Message is OrderStatusResponse)
+                    {
+                        metadata.TrySetResult(
+                            (context.CorrelationId, context.ConversationId, context.Headers.GetValue(header)));
+                    }
 
-                return next(context);
-            }, "CaptureMetadata"), before: "Serialization"));
+                    return next(context);
+                }, "CaptureMetadata"), before: "Serialization"));
         });
         await using var scope = provider.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
