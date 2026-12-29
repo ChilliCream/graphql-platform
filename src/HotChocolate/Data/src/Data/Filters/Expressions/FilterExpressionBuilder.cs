@@ -137,10 +137,9 @@ public static class FilterExpressionBuilder
         => Expression.NotEqual(expression, s_null);
 
     public static Expression HasValue(Expression expression)
-        => Expression.IsTrue(
-            Expression.Property(
-                expression,
-                expression.Type.GetProperty(nameof(Nullable<int>.HasValue))!));
+        => Expression.Property(
+            expression,
+            expression.Type.GetProperty(nameof(Nullable<int>.HasValue))!);
 
     public static Expression NotNullAndAlso(Expression property, Expression condition)
         => Expression.AndAlso(NotNull(property), condition);
