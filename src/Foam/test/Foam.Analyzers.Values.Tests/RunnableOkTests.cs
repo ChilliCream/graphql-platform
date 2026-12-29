@@ -128,8 +128,11 @@ public sealed class RunnableOkTests
         Assert.Equal(["1", "1"], await ExecuteAsync(run, referenced));
     }
 
-    [Fact]
-    public async Task Analyze_Should_ReportTheAuthoredCall_When_APlanCopyStillCallsOk()
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Analyze_Should_ReportTheAuthoredCall_When_APlanCopyUsesAnUnexecutedStep(bool mapped, bool convert)
     {
         // arrange
         var run = Compile("Forward(Ok(Load(Id)))", referenced: true);
@@ -144,8 +147,22 @@ public sealed class RunnableOkTests
             );
         var call = helper.DescendantNodes().OfType<InvocationExpressionSyntax>().Single();
         var child = call.ArgumentList.Arguments[0].Expression;
-        var copy = SyntaxFactory.ParseExpression($"global::Foam.Flow.Ok({child})").WithTriviaFrom(child);
-        var rewritten = plan.WithRootAndOptions(root.ReplaceNode(child, copy), plan.Options);
+        var copy = SyntaxFactory
+            .ParseExpression(
+                convert
+                    ? "(global::Foam.Result<global::Projects.Project>)new global::Projects.Load(1)"
+                    : $"global::Foam.Flow.Ok({child})")
+            .WithTriviaFrom(child);
+        if (!mapped)
+        {
+            copy = copy.WithLeadingTrivia(
+                copy.GetLeadingTrivia().AddRange(SyntaxFactory.ParseLeadingTrivia("\n#line default\n")));
+        }
+        var copyMark = new SyntaxAnnotation();
+        var rewritten = plan.WithRootAndOptions(
+            root.ReplaceNode(child, copy.WithAdditionalAnnotations(copyMark)),
+            plan.Options);
+        var changed = rewritten.GetRoot(token).GetAnnotatedNodes(copyMark).Single();
         var stale = run with { Output = run.Output.ReplaceSyntaxTree(plan, rewritten) };
 
         // act
@@ -153,6 +170,7 @@ public sealed class RunnableOkTests
 
         // assert
         stale.AssertValid();
+        Assert.Equal(mapped, changed.GetLocation().GetMappedLineSpan().HasMappedPath);
         var issue = Assert.Single(issues, static issue => issue.Id == "FOAM205");
         Assert.Equal("Steps.cs", issue.Location.SourceTree!.FilePath);
         Assert.Equal("Ok(Load(Id))", issue.Location.SourceTree.GetText(token).ToString(issue.Location.SourceSpan));

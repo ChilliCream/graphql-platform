@@ -150,15 +150,36 @@ internal static class CompositionOperations
         => method is { Name: "Ok", Arity: 2 } && method.ContainingType.IsDefinition(symbols.Flow);
 
     public static bool IsGeneratedResultConversion(IMethodSymbol? method, KnownTypeSymbols symbols)
-        => method is { MethodKind: MethodKind.Conversion, Parameters.Length: 1 }
-        && method.ReturnType.IsDefinition(symbols.Result)
-        && IsComputation(method.Parameters[0].Type, symbols)
-        && method
-            .GetAttributes()
-            .Any(static attribute =>
-                attribute.AttributeClass?.ToDisplayString()
-                == "System.Runtime.CompilerServices.CompilerGeneratedAttribute"
-            );
+    {
+        if (method is not { MethodKind: MethodKind.Conversion, Parameters.Length: 1 }
+            || !method.ReturnType.IsDefinition(symbols.Result))
+        {
+            return false;
+        }
+
+        foreach (var attribute in method.GetAttributes())
+        {
+            if (attribute.AttributeClass is
+                {
+                    Name: "CompilerGeneratedAttribute",
+                    Arity: 0,
+                    ContainingType: null,
+                    ContainingNamespace:
+                    {
+                        Name: "CompilerServices",
+                        ContainingNamespace:
+                        {
+                            Name: "Runtime",
+                            ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true }
+                        }
+                    }
+                })
+            {
+                return IsComputation(method.Parameters[0].Type, symbols);
+            }
+        }
+        return false;
+    }
 
     public static bool IsComputation(ITypeSymbol? type, KnownTypeSymbols symbols)
         => type is not null

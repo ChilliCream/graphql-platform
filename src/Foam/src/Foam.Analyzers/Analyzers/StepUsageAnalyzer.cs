@@ -17,6 +17,18 @@ namespace Foam.Analyzers.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
 {
+    private static readonly ImmutableArray<OperationKind> s_resultUseKinds =
+    [
+        OperationKind.Invocation,
+        OperationKind.Conversion,
+        OperationKind.Coalesce,
+        OperationKind.CompoundAssignment,
+        OperationKind.MethodReference,
+        OperationKind.Spread,
+        OperationKind.Loop,
+        OperationKind.DeconstructionAssignment
+    ];
+
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [
@@ -29,6 +41,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         Errors.ErrorSwitchWithoutCatchAll,
         Errors.StepsThatNeverRun,
         Errors.InvalidMaxDegreeOfParallelism,
+        Errors.MissingOk,
         Errors.ReservedStepMember,
         Errors.SelfCallingMethod,
         Errors.ProofWithoutAnswer
@@ -46,16 +59,31 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             start.RegisterSyntaxNodeAction(
                 context => HandlerRules.Analyze(context, symbols),
                 SyntaxKind.InvocationExpression);
-            start.RegisterOperationAction(
-                context => CheckResultOutsideComposition(context, symbols),
-                OperationKind.Invocation,
-                OperationKind.Conversion,
-                OperationKind.Coalesce,
-                OperationKind.CompoundAssignment,
-                OperationKind.MethodReference,
-                OperationKind.Spread,
-                OperationKind.Loop,
-                OperationKind.DeconstructionAssignment);
+            if (!symbols.Result.IsEmpty)
+            {
+                Action<OperationAnalysisContext> checkResultUse = operation =>
+                    CheckResultOutsideComposition(operation, symbols);
+                start.RegisterOperationBlockStartAction(block =>
+                {
+                    // The authored composition check owns plan copies and operations in Execute.
+                    if (block.IsGeneratedCode
+                            && !block.OperationBlocks.IsEmpty
+                            && GeneratedTree.IsFromFoam(
+                                block.OperationBlocks[0].Syntax.SyntaxTree,
+                                "Foam.PlanNodes.",
+                                block.CancellationToken)
+                        || block.OwningSymbol is IMethodSymbol method
+                            && (
+                                CompositionOperations.IsGeneratedResultConversion(method, symbols)
+                                || IsStepExecute(method, symbols)
+                                    && IsComposition(method, block.IsGeneratedCode, symbols)))
+                    {
+                        return;
+                    }
+
+                    block.RegisterOperationAction(checkResultUse, s_resultUseKinds);
+                });
+            }
             if (symbols.StepMarker is { } marker)
             {
                 start.RegisterSyntaxNodeAction(
@@ -142,16 +170,35 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             symbols,
             context.CancellationToken);
         var guardedValues = new GuardedValueCheck(context, factories, marker, symbols);
-        Action<Diagnostic> reportProjection = guardedValues.RecordProjection;
+        var hints = factories.BranchHints;
+        BranchTypeCheck.Report(context, owner, hints);
+        Action<Diagnostic> reportProjection = diagnostic =>
+        {
+            if (!BranchTypeCheck.Covers(hints, diagnostic.Location.SourceSpan))
+            {
+                guardedValues.RecordProjection(diagnostic);
+            }
+        };
+        SyntaxNode? acceptedUse = null;
+        var severalAcceptedUses = false;
         if (context.SemanticModel.GetOperation(syntax, context.CancellationToken) is { } body)
         {
             foreach (var operation in body.Descendants())
             {
-                if (ResultUse(operation, symbols) is { } resultSite
-                    && (
-                        operation is not (IInvocationOperation or IConversionOperation { IsImplicit: true })
-                        || !guardedValues.IsPlanPosition(resultSite)
-                        || factories.HasCopiedResultUse(resultSite, copy => ResultUse(copy, symbols))))
+                if (ResultUse(operation, symbols) is not { } resultSite
+                    || BranchTypeCheck.Covers(hints, resultSite.Span))
+                {
+                    continue;
+                }
+
+                if (operation is (IInvocationOperation or IConversionOperation { IsImplicit: true })
+                    && guardedValues.IsPlanPosition(resultSite)
+                    && !factories.HasCopiedResultUse(resultSite, copy => ResultUse(copy, symbols)))
+                {
+                    acceptedUse ??= resultSite;
+                    severalAcceptedUses |= acceptedUse.Span != resultSite.Span;
+                }
+                else
                 {
                     guardedValues.RecordResultUse(ResultUseDiagnostic(resultSite, owner));
                 }
@@ -212,36 +259,44 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                     break;
             }
         }
-        guardedValues.ReportProjections();
+        // Only an accepted authored use can leave an unmapped copy that has not already been reported.
+        if (!guardedValues.ReportProjections()
+            && acceptedUse is not null
+            && factories.HasUnmappedResultUse(copy => ResultUse(copy, symbols)))
+        {
+            var site = severalAcceptedUses
+                ? (SyntaxNode?)syntax.ExpressionBody?.Expression ?? syntax.Body ?? (SyntaxNode)syntax
+                : acceptedUse;
+            context.ReportDiagnostic(ResultUseDiagnostic(site, owner));
+        }
     }
+
+    private static bool IsStepExecute(IMethodSymbol method, KnownTypeSymbols symbols)
+        => method is { Name: "Execute", MethodKind: MethodKind.Ordinary, ContainingType.IsRecord: true }
+        && symbols.StepMarker is { } marker
+        && method
+            .ContainingType.GetAttributes()
+            .Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker));
+
+    private static bool IsComposition(IMethodSymbol method, bool generated, KnownTypeSymbols symbols)
+        => method.ReturnType.IsDefinition(symbols.Step)
+        && (!generated || method.ContainingType.HasAttribute(symbols.StepContractAttribute));
 
     private static void CheckResultOutsideComposition(OperationAnalysisContext context, KnownTypeSymbols symbols)
     {
-        // Compositions check their authored operands, not each copy of an operand in the plan.
-        if (ResultUse(context.Operation, symbols) is not { } site
-            || context.IsGeneratedCode
-                && site.GetLocation().GetMappedLineSpan().HasMappedPath
-                && GeneratedTree.IsFromFoam(site.SyntaxTree, "Foam.PlanNodes.", context.CancellationToken)
-            || context.ContainingSymbol is IMethodSymbol conversion
-                && CompositionOperations.IsGeneratedResultConversion(conversion, symbols))
+        if (ResultUse(context.Operation, symbols) is not { } site)
         {
             return;
         }
 
         for (var owner = context.ContainingSymbol; owner is IMethodSymbol method; owner = method.ContainingSymbol)
         {
-            if (method is not { Name: "Execute", MethodKind: MethodKind.Ordinary, ContainingType.IsRecord: true }
-                || !method
-                    .ContainingType.GetAttributes()
-                    .Any(attribute =>
-                        SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, symbols.StepMarker)
-                    ))
+            if (!IsStepExecute(method, symbols))
             {
                 continue;
             }
 
-            if (method.ReturnType.IsDefinition(symbols.Step)
-                    && (!context.IsGeneratedCode || method.ContainingType.HasAttribute(symbols.StepContractAttribute))
+            if (IsComposition(method, context.IsGeneratedCode, symbols)
                 || context.Operation is IConversionOperation or ICoalesceOperation
                     && StepExecution.FindLeafContract(method, symbols) is { } contract
                     && context.Operation.SemanticModel is { } model
@@ -262,37 +317,79 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         if (context.Operation
                 is IConversionOperation { OperatorMethod: { } resultOperator, SemanticModel: { } semanticModel }
             && CompositionOperations.IsGeneratedResultConversion(resultOperator, symbols)
-            && IsBranchArm(site)
+            && site is ExpressionSyntax expression
+            && FindBranch(expression) is { } branch
             && resultOperator.ReturnType.AllInterfaces.FirstOrDefault(type => type.IsDefinition(symbols.Step))
                 is { } step)
         {
-            var type = step.ToMinimalDisplayString(semanticModel, site.SpanStart);
-            var operand = site is CastExpressionSyntax cast ? cast.Expression : site;
-            var expression = operand
-                is InvocationExpressionSyntax
-                    or ObjectCreationExpressionSyntax
-                    or IdentifierNameSyntax
-                    or MemberAccessExpressionSyntax
-                    or ParenthesizedExpressionSyntax
-                ? operand.ToString()
-                : $"({operand})";
-            advice = string.Format(StepUsageAnalyzer_CheckResultUse_GuideCast, type, expression);
+            advice = BranchResultAdvice(semanticModel, expression, branch, step, context.CancellationToken);
         }
         context.ReportDiagnostic(ResultUseDiagnostic(site, context.ContainingSymbol.ContainingType, advice));
     }
 
-    private static bool IsBranchArm(SyntaxNode site)
+    private static string BranchResultAdvice(
+        SemanticModel semanticModel,
+        ExpressionSyntax arm,
+        ExpressionSyntax branch,
+        INamedTypeSymbol step,
+        CancellationToken cancellationToken)
+    {
+        var type = step.ToMinimalDisplayString(semanticModel, arm.SpanStart);
+        var operand = arm is CastExpressionSyntax cast ? cast.Expression : arm;
+        var expression = operand
+            is InvocationExpressionSyntax
+                or ObjectCreationExpressionSyntax
+                or IdentifierNameSyntax
+                or MemberAccessExpressionSyntax
+                or ParenthesizedExpressionSyntax
+            ? operand.ToString()
+            : $"({operand})";
+        // Changing a branch in a var initializer can also break later uses of the local.
+        var tree = branch.SyntaxTree;
+        var originalRoot = tree.GetRoot(cancellationToken);
+        var scope =
+            branch
+                .Ancestors()
+                .FirstOrDefault(static node => node is MemberDeclarationSyntax and not GlobalStatementSyntax)
+            ?? originalRoot;
+        var branchMark = new SyntaxAnnotation();
+        var scopeMark = new SyntaxAnnotation();
+        var replacement = SyntaxFactory.ParseExpression($"({type}){expression}").WithTriviaFrom(arm);
+        var changedBranch = branch.ReplaceNode(arm, replacement).WithAdditionalAnnotations(branchMark);
+        var changedScope = scope.ReplaceNode(branch, changedBranch).WithAdditionalAnnotations(scopeMark);
+        var editedTree = tree.WithRootAndOptions(originalRoot.ReplaceNode(scope, changedScope), tree.Options);
+#pragma warning disable RS1030 // The suggested edit is in a different compilation than the analyzer's model.
+        var editedModel = semanticModel.Compilation.ReplaceSyntaxTree(tree, editedTree).GetSemanticModel(editedTree);
+#pragma warning restore RS1030
+        var root = editedTree.GetRoot(cancellationToken);
+        var info = editedModel.GetTypeInfo(root.GetAnnotatedNodes(branchMark).Single(), cancellationToken);
+        var stepType = KnownTypeSymbols.GetOrCreate(editedModel.Compilation).Step;
+        var span = root.GetAnnotatedNodes(scopeMark).Single().Span;
+        return
+            (info.Type.IsDefinition(stepType) || info.ConvertedType.IsDefinition(stepType))
+            && !editedModel
+                .GetDiagnostics(span, cancellationToken)
+                .Any(static d => d.Severity == DiagnosticSeverity.Error)
+            ? string.Format(StepUsageAnalyzer_CheckResultUse_GuideCast, type, expression)
+            : StepUsageAnalyzer_CheckResultUse_GuideExecute;
+    }
+
+    private static ExpressionSyntax? FindBranch(ExpressionSyntax site)
     {
         while (
             site.Parent is ParenthesizedExpressionSyntax
             || site.Parent.IsKind(SyntaxKind.SuppressNullableWarningExpression)
         )
         {
-            site = site.Parent;
+            site = (ExpressionSyntax)site.Parent;
         }
 
-        return site.Parent is ConditionalExpressionSyntax conditional && site != conditional.Condition
-            || site.Parent is SwitchExpressionArmSyntax arm && site == arm.Expression;
+        return site.Parent switch
+        {
+            ConditionalExpressionSyntax conditional when site != conditional.Condition => conditional,
+            SwitchExpressionArmSyntax arm when site == arm.Expression => arm.Parent as SwitchExpressionSyntax,
+            _ => null
+        };
     }
 
     private static SyntaxNode? ResultUse(IOperation operation, KnownTypeSymbols symbols)

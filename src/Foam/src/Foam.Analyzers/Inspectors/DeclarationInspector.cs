@@ -506,16 +506,27 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         ITypeSymbol value,
         KnownTypeSymbols symbols,
         Compilation compilation)
-        => step.GetMembers()
-            .OfType<IMethodSymbol>()
-            .Any(method =>
-                method.MethodKind == MethodKind.Conversion
-                && method.Parameters.Length == 1
-                && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, step)
-                && method.ReturnType is INamedTypeSymbol { TypeArguments.Length: 1 } result
-                && result.IsDefinition(symbols.Result)
-                && compilation.ClassifyConversion(result.TypeArguments[0], value).IsIdentity
-            );
+    {
+        return HasOperator(WellKnownMemberNames.ImplicitConversionName)
+            || HasOperator(WellKnownMemberNames.ExplicitConversionName)
+            || HasOperator(WellKnownMemberNames.CheckedExplicitConversionName);
+
+        bool HasOperator(string name)
+        {
+            foreach (var member in step.GetMembers(name))
+            {
+                if (member is IMethodSymbol { MethodKind: MethodKind.Conversion, Parameters.Length: 1 } method
+                    && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, step)
+                    && method.ReturnType is INamedTypeSymbol { TypeArguments.Length: 1 } result
+                    && result.IsDefinition(symbols.Result)
+                    && compilation.ClassifyConversion(result.TypeArguments[0], value).IsIdentity)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 
     // Under runtime async, an async caller awaits an async RunAsync without a Task, so a RunAsync that awaits Execute
     // is cheaper for that caller than one that hands out Execute's task.

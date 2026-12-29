@@ -22,6 +22,7 @@ internal static class WellKnownTypes
     public const string EnsuresAttribute = "Foam.EnsuresAttribute`1";
     public const string ProvesAttribute = "Foam.ProvesAttribute`1";
     public const string ProvesNameAttribute = "Foam.ProvesAttribute";
+    public const string Runnable = "Foam.IRunnable`2";
     public const string Step = "Foam.IStep`1";
     public const string StepWithError = "Foam.IStep`2";
     public const string TypedStep = "Foam.ITypedStep`2";

@@ -36,7 +36,7 @@ internal sealed partial class PlanAnalysis
     {
         if (node.SelectedStep is { } selection)
         {
-            _state.SelectedSteps.Add(selection);
+            (_state.SelectedSteps ??= []).Add(selection);
         }
 
         var clause = Analyze(node.Children[0], site.State, site.Region);

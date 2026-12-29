@@ -18,12 +18,12 @@ internal sealed class GuardedValueCheck(
     INamedTypeSymbol marker,
     KnownTypeSymbols symbols)
 {
-    private readonly Dictionary<SyntaxNode, bool> _planPositions = [];
     private readonly Dictionary<ExpressionSyntax, SymbolInfo> _bindings = [];
     private readonly Dictionary<INamedTypeSymbol, List<StepRequirement>?> _requirements =
     [
         with(SymbolEqualityComparer.Default)
     ];
+    private PlanPositionCheck? _planPositions;
     private List<Diagnostic>? _projections;
     private List<Diagnostic>? _resultUses;
     private HashSet<TextSpan>? _reported;
@@ -113,13 +113,15 @@ internal sealed class GuardedValueCheck(
 
     public void RecordResultUse(Diagnostic diagnostic) => (_resultUses ??= []).Add(diagnostic);
 
-    public void ReportProjections()
+    public bool ReportProjections()
     {
+        var reportedResultUse = _reported is { Count: > 0 };
         foreach (var diagnostic in _projections ?? [])
         {
             if (_reported?.Contains(diagnostic.Location.SourceSpan) is not true)
             {
                 context.ReportDiagnostic(diagnostic);
+                reportedResultUse |= diagnostic.Id == Errors.UnexecutedStep.Id;
             }
         }
 
@@ -134,8 +136,10 @@ internal sealed class GuardedValueCheck(
                 && (_reported ??= []).Add(span))
             {
                 context.ReportDiagnostic(diagnostic);
+                reportedResultUse = true;
             }
         }
+        return reportedResultUse;
     }
 
     private SymbolInfo ReadBinding(ExpressionSyntax expression)
@@ -270,7 +274,7 @@ internal sealed class GuardedValueCheck(
         && lambda.FirstAncestorOrSelf<ArgumentSyntax>()
             is { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member } call }
         && GetMethod(call) is { ReducedFrom: not null } method
-        && IsFrameworkOperation(method)
+        && PlanPositionCheck.IsFrameworkOperation(method, symbols)
             ? member.Expression
             : null;
 
@@ -313,111 +317,14 @@ internal sealed class GuardedValueCheck(
     private bool IsPassingReceiver(InvocationExpressionSyntax call)
         => GetMethod(call) is { ReducedFrom: not null, ReturnType.SpecialType: not SpecialType.System_Boolean };
 
-    private bool IsFactory(IMethodSymbol method)
-        => CompositionFactoryCheck.IsFactory(method, context.Compilation, symbols);
-
     public bool IsPlanPosition(SyntaxNode node)
-    {
-        if (!_planPositions.TryGetValue(node, out var isPlan))
-        {
-            isPlan = node.Parent switch
-            {
-                ArrowExpressionClauseSyntax arrow => arrow.Parent == context.Node,
-                ReturnStatementSyntax statement => statement
-                    .Ancestors()
-                    .First(static ancestor =>
-                        ancestor
-                            is AnonymousFunctionExpressionSyntax
-                                or LocalFunctionStatementSyntax
-                                or MethodDeclarationSyntax
-                    ) switch
-                {
-                    AnonymousFunctionExpressionSyntax lambda => IsPlanPosition(lambda),
-                    var body => body == context.Node
-                },
-                SelectClauseSyntax select
-                    when CompositionOperations.RunsSelectedStep(
-                        context.SemanticModel,
-                        select,
-                        symbols,
-                        context.CancellationToken) => IsPlanPosition(select.Parent!),
-                FromClauseSyntax
-                or WhereClauseSyntax
-                or QueryBodySyntax
-                or QueryExpressionSyntax
-                or QueryContinuationSyntax
-                or ParenthesizedExpressionSyntax => IsPlanPosition(node.Parent),
-                PostfixUnaryExpressionSyntax suppression
-                    when suppression.IsKind(SyntaxKind.SuppressNullableWarningExpression) => IsPlanPosition(
-                    suppression),
-                CastExpressionSyntax cast
-                    when cast.Expression == node
-                        && (
-                            ReadType(cast.Type).IsDefinition(symbols.Step)
-                            || context.SemanticModel.GetOperation(cast, context.CancellationToken)
-                                is IDelegateCreationOperation { Target: IMethodReferenceOperation }) => IsPlanPosition(
-                    cast),
-                ConditionalExpressionSyntax conditional when conditional.Condition != node => IsPlanPosition(
-                    conditional),
-                SwitchExpressionArmSyntax arm when arm.Expression == node => IsPlanPosition(arm.Parent!),
-                AnonymousFunctionExpressionSyntax lambda when lambda.Body == node => IsPlanPosition(lambda),
-                ArgumentSyntax argument when argument.Parent is ArgumentListSyntax { Parent: ExpressionSyntax call } =>
-                    IsPlanArgument(call, argument) && IsPlanPosition(call),
-                MemberAccessExpressionSyntax member
-                    when member.Expression == node
-                        && member.Parent is InvocationExpressionSyntax call
-                        && call.Expression == member => IsPlanReceiver(call) && IsPlanPosition(call),
-                _ => false
-            };
-            _planPositions.Add(node, isPlan);
-        }
-        return isPlan;
-    }
-
-    private bool IsPlanReceiver(InvocationExpressionSyntax call)
-        => GetMethod(call) is { ReducedFrom: { Parameters.Length: > 0 } definition } method
-        && (
-            IsFrameworkOperation(method)
-            || definition.OriginalDefinition.Parameters[0].Type.IsDefinition(symbols.Step) && IsFactory(method));
-
-    private bool IsPlanArgument(ExpressionSyntax call, ArgumentSyntax argument)
-    {
-        if (GetMethod(call) is not { } method
-            || FindParameter(method, argument) is not { } parameter)
-        {
-            return false;
-        }
-        if (call is BaseObjectCreationExpressionSyntax)
-        {
-            return method.ContainingType.HasAttribute(symbols.StepContractAttribute)
-                && parameter.Type.IsDefinition(symbols.Step);
-        }
-        if (CompositionOperations.IsOkOfStep(method, symbols))
-        {
-            return true;
-        }
-        if (!IsFrameworkOperation(method))
-        {
-            return parameter.Type.IsDefinition(symbols.Step) && IsFactory(method);
-        }
-        if (parameter.Type.IsDefinition(symbols.Step))
-        {
-            return true;
-        }
-        return method.Name switch
-        {
-            "Then" or "Do" or "OrElse" or "Where" => true,
-            "SelectMany" => parameter.Name == "bind",
-            "ForEach" or "ParallelForEach" or "Using" => parameter.Name is "body" or "release",
-            _ => false
-        };
-    }
-
-    private bool IsFrameworkOperation(IMethodSymbol method)
         => (
-            method.ContainingType.IsDefinition(symbols.Flow)
-            || method.ContainingType.IsDefinition(symbols.StepExtensions))
-        && CompositionOperationTable.Find(method.Name) is not null;
+            _planPositions ??= new(
+                context.SemanticModel,
+                context.Node,
+                symbols,
+                context.CancellationToken,
+                GetMethod)).Contains(node);
 
     private bool HasDedicatedError(
         ExpressionSyntax creation,
@@ -474,22 +381,6 @@ internal sealed class GuardedValueCheck(
                     symbols,
                     context.CancellationToken)
             );
-    }
-
-    private static IParameterSymbol? FindParameter(IMethodSymbol method, ArgumentSyntax argument)
-    {
-        // Match named arguments before using the ordinal. The original definition distinguishes 'T' from 'IStep<T>'.
-        var original = (method.ReducedFrom ?? method).OriginalDefinition;
-        if (argument.NameColon is { Name.Identifier.ValueText: var name })
-        {
-            return original.Parameters.FirstOrDefault(parameter => parameter.Name == name);
-        }
-        var index = ((ArgumentListSyntax)argument.Parent!).Arguments.IndexOf(argument);
-        if (method.ReducedFrom is not null)
-        {
-            index++;
-        }
-        return index >= 0 && index < original.Parameters.Length ? original.Parameters[index] : null;
     }
 
     private ExpressionSyntax? FindEnclosingResult(ExpressionSyntax expression)

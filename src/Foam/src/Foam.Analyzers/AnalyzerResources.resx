@@ -12,6 +12,12 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="BranchTypeCheck_Report_Fix" xml:space="preserve">
+    <value>Wrap the step in Ok: '{0}'.</value>
+  </data>
+  <data name="BranchTypeCheck_Report_What" xml:space="preserve">
+    <value>C# finds no common type for '{0}' and '{1}' in '{2}'.</value>
+  </data>
   <data name="CallAnalysis_AnalyzeUnboundCall_Avoid" xml:space="preserve">
     <value>Do not rely on import order.</value>
   </data>
@@ -443,6 +449,12 @@
   </data>
   <data name="Errors_HandwrittenContractNotUsed_What" xml:space="preserve">
     <value>'{0}' is composed in '{1}' without its step contract.</value>
+  </data>
+  <data name="Errors_MissingOk_Description" xml:space="preserve">
+    <value>C# cannot find a common type for the branches of a conditional or switch expression that runs a step.</value>
+  </data>
+  <data name="Errors_MissingOk_Title" xml:space="preserve">
+    <value>Branches without a common type</value>
   </data>
   <data name="Errors_NonPrivateExecute_Fix" xml:space="preserve">
     <value>Declare it 'private'.</value>
@@ -1670,6 +1682,9 @@
   </data>
   <data name="StepUsageAnalyzer_CheckResultUse_GuideCast" xml:space="preserve">
     <value>Cast the step to its interface to keep it as a step: '({0}){1}'.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckResultUse_GuideExecute" xml:space="preserve">
+    <value>Run the step with 'IStepExecutor.ExecuteAsync' and use its result.</value>
   </data>
   <data name="StepUsageAnalyzer_CheckSelect_Found" xml:space="preserve">
     <value>'Select' returns the steps as data.</value>

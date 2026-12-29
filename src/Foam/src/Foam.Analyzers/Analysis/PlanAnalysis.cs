@@ -94,7 +94,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         {
             Authored = body.Authored,
             CountedAnswers = new(_state.CountedAnswers),
-            SelectedSteps = new(_state.SelectedSteps)
+            SelectedSteps = _state.SelectedSteps is { } selections ? new(selections) : default
         };
         return new(output, new(_state.Diagnostics));
 

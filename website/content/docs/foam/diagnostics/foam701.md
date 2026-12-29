@@ -27,7 +27,7 @@ These errors are missing from such a build:
 | [FOAM410](./foam410.md) | A guarded step runs outside a composition without a check.                                    |
 | [FOAM504](./foam504.md) | A resource is never released.                                                                 |
 
-The build also skips FOAM208, FOAM220, FOAM227, FOAM307, FOAM604, FOAM606, FOAM607 and FOAM608, and some cases of FOAM107, FOAM206 and FOAM210. All other build errors of Foam still stop the build.
+The build also skips FOAM208, FOAM220, FOAM227, FOAM230, FOAM307, FOAM604, FOAM606, FOAM607 and FOAM608, and some cases of FOAM107, FOAM206 and FOAM210. C# still reports its own errors, including the branch type errors that [FOAM230](./foam230.md) helps you fix. All other build errors of Foam still stop the build.
 
 Each project that uses Foam reports the warning once, even with several target frameworks. This includes a project that gets Foam only through a project reference.
 

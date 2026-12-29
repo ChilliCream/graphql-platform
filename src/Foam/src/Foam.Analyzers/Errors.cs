@@ -661,6 +661,12 @@ internal static class Errors
         "Unsupported IfNull error",
         "IfNull needs a parameterless expression lambda whose body calls Foam's Error directly.");
 
+    public static readonly DiagnosticDescriptor MissingOk = Error(
+        "FOAM230",
+        AnalyzerResources.Errors_MissingOk_Title,
+        "{0}",
+        AnalyzerResources.Errors_MissingOk_Description);
+
     /// <summary>
     /// The project sets a language version that cannot compile the generated code.
     /// </summary>

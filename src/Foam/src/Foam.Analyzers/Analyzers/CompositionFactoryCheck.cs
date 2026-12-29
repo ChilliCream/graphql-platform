@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Foam.Analyzers.Generators;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
@@ -21,9 +22,11 @@ internal sealed class CompositionFactoryCheck
     private readonly INamedTypeSymbol _owner;
     private ILookup<(string Path, LinePositionSpan Span), QueryExpressionSyntax>? _copiedQueries;
     private HashSet<(string Path, LinePosition Start)>? _copiedResultUses;
+    private bool _hasUnmappedResultUse;
     private SemanticModel? _planModel;
     private int? _firstCompilerError;
     private int _firstChangedValue = int.MaxValue;
+    private ImmutableArray<BranchTypeCheck.Hint> _branchHints;
 
     public CompositionFactoryCheck(
         SemanticModel model,
@@ -89,6 +92,13 @@ internal sealed class CompositionFactoryCheck
     /// </summary>
     public SyntaxTree? PlanTree { get; }
 
+    public ImmutableArray<BranchTypeCheck.Hint> BranchHints
+        => PlanTree is null ? []
+        : _branchHints.IsDefault ? _branchHints = BranchTypeCheck.Find(_model, _syntax, _symbols, _cancellationToken)
+        : _branchHints;
+
+    public bool HasBranchHint(SyntaxNode site) => BranchTypeCheck.Covers(BranchHints, site.Span);
+
     public ITypeSymbol? ExpectedTarget(ExpressionSyntax expression)
         => _targets.TryGetValue(expression.GetLocation().GetMappedLineSpan().Span, out var expected) ? expected : null;
 
@@ -137,35 +147,54 @@ internal sealed class CompositionFactoryCheck
 
     public bool HasCopiedResultUse(SyntaxNode site, Func<IOperation, SyntaxNode?> findResultUse)
     {
-        if (PlanTree is not { } plan)
+        ReadCopiedResultUses(findResultUse);
+        var authored = site.GetLocation().GetMappedLineSpan();
+        return _copiedResultUses?.Contains((PlanLowering.LineDirectiveFile(authored.Path), authored.StartLinePosition))
+            is true;
+    }
+
+    public bool HasUnmappedResultUse(Func<IOperation, SyntaxNode?> findResultUse)
+    {
+        ReadCopiedResultUses(findResultUse);
+        return _hasUnmappedResultUse;
+    }
+
+    private void ReadCopiedResultUses(Func<IOperation, SyntaxNode?> findResultUse)
+    {
+        if (_copiedResultUses is not null || PlanTree is not { } plan)
         {
-            return false;
+            return;
         }
 
-        if (_copiedResultUses is null)
+        _copiedResultUses = [];
+        var model = _planModel ??= _model.Compilation.GetSemanticModel(plan);
+        foreach (var member in plan.GetRoot(_cancellationToken).DescendantNodes())
         {
-            _copiedResultUses = [];
-            var model = _planModel ??= _model.Compilation.GetSemanticModel(plan);
-            foreach (var member in plan.GetRoot(_cancellationToken).DescendantNodes())
+            if (member is not (BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or EqualsValueClauseSyntax)
+                || model.GetOperation(member, _cancellationToken) is not { } body)
             {
-                if (member is not (BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or EqualsValueClauseSyntax)
-                    || model.GetOperation(member, _cancellationToken) is not { } body)
+                continue;
+            }
+
+            foreach (var operation in body.DescendantsAndSelf())
+            {
+                if (findResultUse(operation) is not { } site)
                 {
                     continue;
                 }
 
-                foreach (var operation in body.DescendantsAndSelf())
+                var location = site.GetLocation().GetMappedLineSpan();
+                if (location.HasMappedPath
+                    && plan.GetLineVisibility(site.SpanStart, _cancellationToken) != LineVisibility.Hidden)
                 {
-                    if (findResultUse(operation)?.GetLocation().GetMappedLineSpan() is { HasMappedPath: true } mapped)
-                    {
-                        _copiedResultUses.Add((mapped.Path, mapped.StartLinePosition));
-                    }
+                    _copiedResultUses.Add((location.Path, location.StartLinePosition));
+                }
+                else
+                {
+                    _hasUnmappedResultUse = true;
                 }
             }
         }
-
-        var authored = site.GetLocation().GetMappedLineSpan();
-        return _copiedResultUses.Contains((PlanLowering.LineDirectiveFile(authored.Path), authored.StartLinePosition));
     }
 
     public bool HasCopiedQuery(SelectClauseSyntax select)

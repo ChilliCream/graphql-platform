@@ -213,6 +213,7 @@ public partial class GuideTests
     [InlineData("FOAM210", "public sealed partial record CheckInitiative(")]
     [InlineData("FOAM210", "public sealed partial record CheckProject(")]
     [InlineData("FOAM229", "public sealed partial record Job(string? Name)")]
+    [InlineData("FOAM230", "public sealed partial record ReadProject(int Id)")]
     [InlineData("FOAM505", "public sealed partial record Echo<T>(")]
     [InlineData("FOAM505", "public sealed partial record CheckOwner<T>(")]
     [InlineData("FOAM505", "public sealed partial record GetTypeName<T>")]

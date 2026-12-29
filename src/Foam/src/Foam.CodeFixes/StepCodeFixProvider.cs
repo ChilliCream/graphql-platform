@@ -21,6 +21,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
     private const string NonPrivateExecute = "FOAM209";
     private const string StepsThatNeverRun = "FOAM220";
     private const string CollectionForEach = "FOAM221";
+    private const string MissingOk = "FOAM230";
     private const string WrongConditionAttribute = "FOAM405";
 
     /// <inheritdoc />
@@ -32,6 +33,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
         NonPrivateExecute,
         StepsThatNeverRun,
         CollectionForEach,
+        MissingOk,
         WrongConditionAttribute
     ];
 
@@ -62,6 +64,7 @@ public sealed class StepCodeFixProvider : CodeFixProvider
                         context.CancellationToken)
                     .ConfigureAwait(false),
                 StepsThatNeverRun or CollectionForEach => ComposeForEach(operand, diagnostic),
+                MissingOk => WrapStep(operand, ReadSuggestion(diagnostic)),
                 WrongConditionAttribute => DeclareProves(token),
                 _ => null
             };
@@ -502,6 +505,16 @@ public sealed class StepCodeFixProvider : CodeFixProvider
             invocation,
             invocation.ReplaceNode(identifier, IdentifierName("Then").WithTriviaFrom(identifier)));
     }
+
+    private static Edit? WrapStep(SyntaxNode operand, ExpressionSyntax? suggestion)
+        => operand is ExpressionSyntax arm
+        && suggestion is InvocationExpressionSyntax { ArgumentList.Arguments: { Count: 1 } arguments } call
+        && AreEquivalent(arm, arguments[0].Expression)
+            ? new(
+                FoamCodeFixesResources.StepCodeFixProvider_WrapStep_Title,
+                arm,
+                call.ReplaceNode(arguments[0].Expression, arm.WithoutTrivia()).WithTriviaFrom(arm))
+            : null;
 
     private static bool MatchesSuggestion(Diagnostic diagnostic, SyntaxNode replacement)
         => ReadSuggestion(diagnostic) is { } expression && AreEquivalent(replacement, expression);

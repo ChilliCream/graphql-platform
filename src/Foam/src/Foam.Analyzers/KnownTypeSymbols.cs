@@ -49,6 +49,7 @@ internal sealed class KnownTypeSymbols
     private ResolvedTypes? _provesAttribute;
     private ResolvedTypes? _provesNameAttribute;
     private ResolvedTypes? _ensuringAttributes;
+    private ResolvedTypes? _runnable;
     private ResolvedTypes? _step;
     private ResolvedTypes? _stepReplacement;
     private ResolvedTypes? _result;
@@ -115,6 +116,8 @@ internal sealed class KnownTypeSymbols
     /// </summary>
     public ImmutableArray<INamedTypeSymbol> EnsuringAttributes
         => (_ensuringAttributes ??= new ResolvedTypes(EnsuresAttribute.AddRange(ProvesAttribute))).Symbols;
+
+    public ImmutableArray<INamedTypeSymbol> Runnable => Resolve(ref _runnable, WellKnownTypes.Runnable, Lookup.Foam);
 
     public ImmutableArray<INamedTypeSymbol> Step => Resolve(ref _step, WellKnownTypes.Step, Lookup.Foam);
 

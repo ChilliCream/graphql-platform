@@ -36,4 +36,7 @@
   <data name="StepCodeFixProvider_TryMakeExecutePrivateAsync_Title" xml:space="preserve">
     <value>Make Execute private</value>
   </data>
+  <data name="StepCodeFixProvider_WrapStep_Title" xml:space="preserve">
+    <value>Wrap the step in Ok</value>
+  </data>
 </root>

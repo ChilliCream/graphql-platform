@@ -203,25 +203,26 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             context.CancellationToken);
         var checks = new BindingChecks(marker, factories, errors, symbols);
         var diagnostics = new List<Diagnostic>();
-        CheckPlanConversions(context, syntax, checks);
+        CheckPlanConversions(context, syntax, symbols, factories);
         CheckValues(context, syntax, owner, factories);
         var changedConditions = CheckAnswers(context, syntax, symbols, owner, factories);
         CheckConditions(context, syntax, factories, changedConditions);
-        var selectedSteps = factories.PlanTree is { } plan ? SelectedStepSites.Read(owner, plan) : null;
+        HashSet<int>? selectedSteps = null;
         foreach (var node in syntax.DescendantNodes())
         {
             context.CancellationToken.ThrowIfCancellationRequested();
             switch (node)
             {
-                case SelectClauseSyntax select:
+                case SelectClauseSyntax select when !factories.HasBranchHint(select.Expression):
                     CheckQueryMethod(
                         context,
                         select.SelectKeyword,
                         context.SemanticModel.GetSymbolInfo(select, context.CancellationToken),
                         foam,
                         symbols);
-                    if (selectedSteps is not null)
+                    if (factories.PlanTree is { } plan)
                     {
+                        selectedSteps ??= SelectedStepSites.Read(owner, plan);
                         CheckSelection(
                             context,
                             select,
@@ -230,7 +231,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                             symbols);
                     }
                     break;
-                case QueryClauseSyntax clause:
+                case QueryClauseSyntax clause when !factories.HasBranchHint(clause):
                     var queryInfo = context.SemanticModel.GetQueryClauseInfo(clause, context.CancellationToken);
                     var keyword = clause.GetFirstToken();
                     CheckQueryMethod(context, keyword, queryInfo.OperationInfo, foam, symbols);
@@ -239,7 +240,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         CheckQueryMethod(context, keyword, queryInfo.CastInfo, foam, symbols);
                     }
                     break;
-                case InvocationExpressionSyntax call when !CheckFactory(context, call, factories):
+                case InvocationExpressionSyntax call
+                    when !factories.HasBranchHint(call) && !CheckFactory(context, call, factories):
                     CheckInvocation(context, call, checks, diagnostics);
                     break;
             }
@@ -249,24 +251,18 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
     private static void CheckPlanConversions(
         SyntaxNodeAnalysisContext context,
         MethodDeclarationSyntax syntax,
-        BindingChecks checks)
+        KnownTypeSymbols symbols,
+        CompositionFactoryCheck factories)
     {
-        if (context.SemanticModel.GetOperation(syntax, context.CancellationToken) is not { } body)
+        foreach (
+            var (site, conversion) in ReadAuthoredPlanConversions(
+                context.SemanticModel,
+                syntax,
+                symbols,
+                positions: null,
+                context.CancellationToken))
         {
-            return;
-        }
-
-        var symbols = checks.Symbols;
-        GuardedValueCheck? positions = null;
-        foreach (var operation in body.Descendants())
-        {
-            if (operation is IConversionOperation { OperatorMethod: { } conversion, Syntax: ExpressionSyntax site }
-                && (
-                    CompositionOperations.IsComputation(conversion.ReturnType, symbols)
-                    || conversion.ReturnType.IsDefinition(symbols.Failure))
-                && !CompositionOperations.IsFramework(conversion, checks.Marker)
-                && !CompositionOperations.IsGeneratedResultConversion(conversion, symbols)
-                && (positions ??= new(context, checks.Factories, checks.Marker, symbols)).IsPlanPosition(site))
+            if (!factories.HasBranchHint(site))
             {
                 context.ReportDiagnostic(
                     FoamDiagnosticBuilder
@@ -280,6 +276,34 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         .Found(FactoryBindingAnalyzer_CheckPlanConversions_Found)
                         .Guide(FactoryBindingAnalyzer_CheckPlanConversions_Guide)
                         .BuildDiagnostic());
+            }
+        }
+    }
+
+    internal static IEnumerable<(ExpressionSyntax Site, IMethodSymbol Conversion)> ReadAuthoredPlanConversions(
+        SemanticModel model,
+        MethodDeclarationSyntax syntax,
+        KnownTypeSymbols symbols,
+        PlanPositionCheck? positions,
+        CancellationToken cancellationToken)
+    {
+        if (symbols.StepMarker is not { } marker
+            || model.GetOperation(syntax, cancellationToken) is not { } body)
+        {
+            yield break;
+        }
+
+        foreach (var operation in body.Descendants())
+        {
+            if (operation is IConversionOperation { OperatorMethod: { } conversion, Syntax: ExpressionSyntax site }
+                && !CompositionOperations.IsFramework(conversion, marker)
+                && (
+                    CompositionOperations.IsComputation(conversion.ReturnType, symbols)
+                    || conversion.ReturnType.IsDefinition(symbols.Failure))
+                && !CompositionOperations.IsGeneratedResultConversion(conversion, symbols)
+                && (positions ??= new(model, syntax, symbols, cancellationToken)).Contains(site))
+            {
+                yield return (site, conversion);
             }
         }
     }
@@ -519,7 +543,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 factories.PlanTree,
                 context.CancellationToken))
         {
-            if (factories.HasCompilerErrorBefore(value))
+            if (factories.HasCompilerErrorBefore(value) || factories.HasBranchHint(value))
             {
                 continue;
             }

@@ -856,13 +856,6 @@ internal sealed partial class PlanInspector(
 
     private bool TakesStep(InvocationExpressionSyntax call)
     {
-        var method = Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
-        if (CompositionOperations.IsOkOfStep(method, Symbols))
-        {
-            return true;
-        }
-
-        // A local record can bind to Ok(value) until its generated interface is present.
         var argument = call.ArgumentList.Arguments[0];
         if (FindFactoryArity(call.Expression) == 1
             || argument.NameColon?.Name.Identifier.ValueText == "value")
@@ -870,7 +863,47 @@ internal sealed partial class PlanInspector(
             return false;
         }
 
-        return CompositionOperations.IsOkOfStep(overloads.BindInvocation(call, CancellationToken), Symbols);
+        var method = Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
+        return CompositionOperations.IsOkOfStep(method, Symbols)
+            || !IsFixedOkValue(SymbolExtensions.Unwrap(argument.Expression))
+                && CompositionOperations.IsOkOfStep(overloads.BindInvocation(call, CancellationToken), Symbols);
+    }
+
+    private bool IsFixedOkValue(ExpressionSyntax expression)
+    {
+        if (expression is LiteralExpressionSyntax
+            && expression.Kind() is not (SyntaxKind.NullLiteralExpression or SyntaxKind.DefaultLiteralExpression))
+        {
+            return true;
+        }
+
+        if (expression is not (ObjectCreationExpressionSyntax or CastExpressionSyntax or DefaultExpressionSyntax)
+            || Model.GetTypeInfo(expression, CancellationToken).Type
+                is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct } type
+            || type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+        {
+            return false;
+        }
+
+        var runnable = Symbols.Runnable;
+        foreach (var contract in type.AllInterfaces)
+        {
+            if (contract.IsDefinition(runnable))
+            {
+                return false;
+            }
+        }
+
+        // A typed operand can gain a runnable interface only from a generated step in its base chain.
+        var steps = Symbols.StepAttribute;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.HasAttribute(steps))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private PlanOperationInfo? ReadFlowCall(InvocationExpressionSyntax call, LocationInfo site, string? name)

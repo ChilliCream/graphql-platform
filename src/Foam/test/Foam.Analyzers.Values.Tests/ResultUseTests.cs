@@ -175,17 +175,17 @@ public sealed class ResultUseTests
         Assert.Contains($"'{kind}' treats", issue.GetMessage(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Analyze_Should_NameTheStepInterface_When_CSharpConvertsAConditionalArmOutsideAPlan()
+    [Theory]
+    [InlineData("public static IStep<Project> Pick(int id) => id > 0 ? Load(1) : Ok(new Project(2));")]
+    [InlineData("public static object Pick(int id) => id > 0 ? Load(1) : Ok(new Project(2));")]
+    [InlineData("public static object Pick(int id) { var r = id > 0 ? Load(1) : Ok(new Project(2)); return r; }")]
+    [InlineData("public static object Pick(int id) => id switch { 0 => Load(1), _ => Ok(new Project(2)) };")]
+    public async Task Analyze_Should_NameTheStepInterface_When_TheBranchCanStayAStep(string member)
     {
         // arrange
-        var run = Compile(
-            """
-            public static class Outside
-            {
-                public static IStep<Project> Pick(int id) => id > 0 ? Load(1) : Ok(new Project(2));
-            }
-            """);
+        var source = $"public static class Outside {{ {member} }}";
+        var run = Compile(source);
+        var fixedRun = Compile(source.Replace("Load(1)", "(IStep<Project>)Load(1)", StringComparison.Ordinal));
 
         // act
         var issues = await run.AnalyzeAsync();
@@ -194,6 +194,102 @@ public sealed class ResultUseTests
         var issue = Assert.Single(issues);
         Assert.Equal("FOAM205", issue.Id);
         Assert.Contains("'(IStep<Project>)Load(1)'", issue.GetMessage(), StringComparison.Ordinal);
+        fixedRun.AssertValid();
+        Assert.Empty(await fixedRun.AnalyzeAsync());
+    }
+
+    [Theory]
+    [InlineData("(Load(1) ?? Ok(p)).IsOk", "Load(1)", false)]
+    [InlineData("(Load(1) ?? Ok(p)).IsOk", "Load(1)", true)]
+    [InlineData("Ok(Load(1)).IsOk", "Ok(Load(1))", false)]
+    [InlineData("Ok(Load(1)).IsOk", "Ok(Load(1))", true)]
+    public async Task Analyze_Should_ReportTheAuthoredUseOnce_When_AConditionIsCopiedToThePlan(
+        string condition,
+        string expression,
+        bool referenced)
+    {
+        // arrange
+        const string library = "namespace Projects;\n" + Source;
+        var run = new CompilationTest(
+            $$"""
+            using Foam;
+            using Projects;
+            using static Foam.Flow;
+            using static Projects.Steps;
+
+            namespace App;
+
+            [Step] public sealed partial record Case(int Id)
+            {
+                private IStep<Project> Execute() => Load(Id).Then(p => {{condition}} ? Ok(p) : Load(2));
+            }
+            """,
+            reference: referenced
+                ? new CompilationTest(library, "Projects", withImplementationOutput: true).Run().EmitReference()
+                : null,
+            withImplementationOutput: true);
+        if (!referenced)
+        {
+            run.Add(library, "Projects.cs");
+        }
+        var compiled = run.Run();
+        var token = TestContext.Current.CancellationToken;
+
+        // act
+        var issues = await compiled.AnalyzeAsync();
+        var sites = issues.Select(issue =>
+            (
+                issue.Id,
+                issue.Location.SourceTree!.FilePath,
+                issue.Location.GetMappedLineSpan().Path,
+                issue.Location.SourceTree.GetText(token).ToString(issue.Location.SourceSpan))
+        );
+
+        // assert
+        Assert.Equal([("FOAM205", "Steps.cs", "Steps.cs", expression)], sites);
+    }
+
+    [Theory]
+    [InlineData("Result<Project>")]
+    [InlineData("var")]
+    public async Task Analyze_Should_SuggestRunningTheStep_When_TheValueMustBeAResult(string localType)
+    {
+        // arrange
+        var member = $$"""
+            public static class Outside
+            {
+                public static Result<Project> Pick(bool first)
+                {
+                    {{localType}} value = first ? Load(1) : Ok(new Project(2));
+                    return value;
+                }
+            }
+            """;
+        var run = Compile(member);
+        var cast = Compile(member.Replace("? Load(1)", "? (IStep<Project>)Load(1)", StringComparison.Ordinal));
+        var executed = Compile(
+            member
+                .Replace("Result<Project> Pick", "async Task<Result<Project>> Pick", StringComparison.Ordinal)
+                .Replace(
+                    "? Load(1)",
+                    "? await new StepExecutor().ExecuteAsync<Project>(Load(1))",
+                    StringComparison.Ordinal));
+
+        // act
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        run.AssertValid();
+        Assert.Contains(
+            cast.Output.GetDiagnostics(TestContext.Current.CancellationToken),
+            static d => d.Id == "CS0266");
+        Assert.Equal("FOAM205", issue.Id);
+        Assert.Contains(
+            "Run the step with 'IStepExecutor.ExecuteAsync' and use its result.",
+            issue.GetMessage(),
+            StringComparison.Ordinal);
+        executed.AssertValid();
+        Assert.Empty(await executed.AnalyzeAsync());
     }
 
     [Fact]

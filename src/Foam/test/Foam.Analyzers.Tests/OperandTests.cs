@@ -1142,8 +1142,42 @@ public sealed class OperandTests
         Assert.NotNull(root);
     }
 
+    [Theory]
+    [InlineData("new Project(1)", false)]
+    [InlineData("1", false)]
+    [InlineData("(Project)new Project(1)", false)]
+    [InlineData("new Load(1)", true)]
+    [InlineData("new Derived(1)", true)]
+    public void Inspect_Should_RequestFactoryDeclarations_When_AnOkOperandCanBecomeRunnable(
+        string operand,
+        bool expected)
+    {
+        // arrange
+        var source = $$"""
+            using Foam;
+            using static Foam.Flow;
+
+            public sealed record Project(int Id);
+            [Step] public partial record Load(int Id) { private int Execute() => Id; }
+            public sealed record Derived(int Id) : Load(Id);
+
+            [Step] public partial record Caller
+            {
+                private IStep<int> Execute() => Ok({{operand}}).Map(_ => 1);
+            }
+            """;
+
+        // act
+        InspectRoot(source, out var needsDeclarations);
+
+        // assert
+        Assert.Equal(expected, needsDeclarations);
+    }
+
     // Returns the text of the composition method and its outermost operation.
-    private static (string Method, PlanOperationInfo Root) InspectRoot(string source)
+    private static (string Method, PlanOperationInfo Root) InspectRoot(string source) => InspectRoot(source, out _);
+
+    private static (string Method, PlanOperationInfo Root) InspectRoot(string source, out bool needsDeclarations)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var compilation = new CompilationTest(source).Compilation;
@@ -1161,12 +1195,14 @@ public sealed class OperandTests
             model,
             symbols,
             cancellationToken);
+        var overloads = new OverloadBinder(compilation, declarations: null);
         var inspector = new PlanInspector(
             context,
             new FactoryUsingResolver(compilation, default, cancellationToken),
-            new OverloadBinder(compilation, declarations: null));
+            overloads);
 
         Assert.True(inspector.TryHandle(symbols, method, model, cancellationToken, out var info));
+        needsDeclarations = overloads.NeedsDeclarations;
 
         var body = Assert.IsType<PlanBodyInfo>(info);
         return (method.ToString(), body.Root);

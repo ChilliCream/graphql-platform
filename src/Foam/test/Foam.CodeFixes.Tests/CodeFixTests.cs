@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Reflection;
+using System.Runtime.Loader;
 using Foam.Testing.Compilation;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
@@ -786,6 +787,151 @@ public sealed class CodeFixTests
         }
     }
 
+    [Theory]
+    [InlineData(false, "Ok")]
+    [InlineData(true, "global::Foam.Flow.Ok")]
+    public async Task ApplyFix_Should_PreserveTheArmTrivia_When_APlanBranchNeedsOk(bool shadow, string target)
+    {
+        // arrange
+        const string arm = "Load(/* input */ Id)";
+        var before = BranchComposition($"Flag ? /* before */ {arm} /* after */ : Error(new Taken())", shadow);
+
+        // act
+        var actual = await ApplyAsync(before, "FOAM230");
+
+        // assert
+        Assert.Equal(before.Replace(arm, $"{target}({arm})", StringComparison.Ordinal), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Fact]
+    public async Task FixAll_Should_WrapBothArms_When_TwoCompositionsNeedOk()
+    {
+        // arrange
+        const string body = "Flag ? Load(Id) : Error(new Taken())";
+        var before =
+            BranchComposition(body, shadow: false)
+            + $$"""
+
+                [Step] public sealed partial record Second(bool Flag, int Id)
+                {
+                    private IStep<int> Execute() => {{body}};
+                }
+                """;
+
+        // act
+        var actual = await ApplyAllAsync(before, "FOAM230");
+
+        // assert
+        Assert.Equal(before.Replace("Load(Id)", "Ok(Load(Id))", StringComparison.Ordinal), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FixAll_Should_WrapBothArms_When_OneCompositionNeedsOkTwice(bool referenced)
+    {
+        // arrange
+        const string leaves = """
+            namespace BranchLeaves
+            {
+                [Step] public sealed partial record Load(int Id) { private int Execute() => Id; }
+                [Step] public sealed partial record Create(int Id) { private int Execute() => Id + 10; }
+            }
+            """;
+        const string body =
+            "from p in Load(0) from q in Flag ? Load(1) : Create(2) " + "from r in Flag ? Load(q) : Create(q) select r";
+        const string imports = """
+            using System.Threading.Tasks;
+            using Foam;
+            using static Foam.Flow;
+            using static BranchLeaves.Steps;
+            """;
+        var before = $$"""
+            {{imports}}
+            {{(referenced ? "" : leaves)}}
+            [Step] public sealed partial record Both(bool Flag)
+            {
+                private IStep<int> Execute() => {{body}};
+
+                public static async Task<int> Probe()
+                    => (await StepRuntime.Default.RunAsync(Plan, new Both(false), default)).Value;
+            }
+            """;
+        var token = TestContext.Current.CancellationToken;
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, before);
+        var context = new AssemblyLoadContext(nameof(CodeFixTests), isCollectible: true);
+        try
+        {
+            if (referenced)
+            {
+                using var libraryWorkspace = new AdhocWorkspace();
+                var library = AddDocument(libraryWorkspace, "using Foam;\n" + leaves);
+                var libraryProject = library.Project.WithAssemblyName("BranchLeaves");
+                var libraryCompilation = (await libraryProject.GetCompilationAsync(token))!;
+                using var libraryImage = Emit(libraryCompilation);
+                context.LoadFromStream(libraryImage);
+                document = document
+                    .Project.AddMetadataReference(MetadataReference.CreateFromImage(libraryImage.ToArray()))
+                    .GetDocument(document.Id)!;
+            }
+            var compilation = (await document.Project.GetCompilationAsync(token))!;
+            var analyzers = document.Project.AnalyzerReferences.Single().GetAnalyzers(LanguageNames.CSharp);
+            var issues = await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync(token);
+            var diagnostics = issues.Where(issue => issue.Id == "FOAM230").ToImmutableArray();
+
+            // act
+            var actual = await ApplyAllAsync(document, "FOAM230", diagnostics);
+
+            // assert
+            Assert.Equal(
+                before
+                    .Replace("? Load(1)", "? Ok(Load(1))", StringComparison.Ordinal)
+                    .Replace("? Load(q)", "? Ok(Load(q))", StringComparison.Ordinal),
+                actual);
+            var fixedDocument = document.WithText(SourceText.From(actual));
+            var fixedCompilation = (await fixedDocument.Project.GetCompilationAsync(token))!;
+            Assert.Empty(await fixedCompilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync(token));
+            using var image = Emit(fixedCompilation);
+            var probe = context.LoadFromStream(image).GetType("Both")!.GetMethod("Probe")!;
+            Assert.Equal(22, await (Task<int>)probe.Invoke(null, null)!);
+        }
+        finally
+        {
+            context.Unload();
+        }
+
+        MemoryStream Emit(Compilation compilation)
+        {
+            var image = new MemoryStream();
+            var result = compilation.Emit(image, cancellationToken: token);
+            Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+            image.Position = 0;
+            return image;
+        }
+    }
+
+    private static string BranchComposition(string body, bool shadow)
+        => $$"""
+            using Foam;
+            using static Foam.Flow;
+            using static App.Steps;
+            namespace App;
+
+            public sealed record Taken;
+            [Step] public sealed partial record Load(int Id) { private int Execute() => Id; }
+            {{(
+                shadow
+                    ? "[Step] public sealed partial record Ok(Load Source) { private int Execute() => Source.Id; }"
+                    : "")}}
+            [Step] public sealed partial record First(bool Flag, int Id)
+            {
+                private IStep<int> Execute() => {{body}};
+            }
+            """;
+
     private static void AssertNoCompilerErrors(string source)
     {
         var tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.CSharp15));
@@ -889,6 +1035,14 @@ public sealed class CodeFixTests
         using var workspace = new AdhocWorkspace();
         var document = AddDocument(workspace, source);
         var diagnostics = await GetDiagnosticsAsync(document, id);
+        return await ApplyAllAsync(document, id, diagnostics);
+    }
+
+    private static async Task<string> ApplyAllAsync(
+        Document document,
+        string id,
+        ImmutableArray<Diagnostic> diagnostics)
+    {
         Assert.Equal(2, diagnostics.Length);
         var context = new FixAllContext(document, Provider(id), FixAllScope.Document, id, [id],
             new DocumentDiagnostics(diagnostics), TestContext.Current.CancellationToken);
