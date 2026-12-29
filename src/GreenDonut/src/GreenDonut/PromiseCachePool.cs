@@ -4,6 +4,7 @@ namespace GreenDonut;
 
 /// <summary>
 /// This helper class gives easy access to cache pool factories and the shared cache pool.
+/// Every cache rented from these pools is new. Returning a cache clears it.
 /// </summary>
 public static class PromiseCachePool
 {
@@ -19,7 +20,7 @@ public static class PromiseCachePool
     /// The size of pooled caches.
     /// </param>
     /// <param name="maximumRetained">
-    /// The maximum number of objects to retain in the pool.
+    /// This parameter has no effect.
     /// </param>
     /// <returns>
     /// Returns the newly created instance of <see cref="DefaultObjectPool{TaskCache}"/>.

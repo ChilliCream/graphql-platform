@@ -10,6 +10,6 @@ internal sealed class PromiseCachePooledObjectPolicy(int size) : PooledObjectPol
     {
         obj.Interceptor = null;
         obj.Clear();
-        return true;
+        return false;
     }
 }
