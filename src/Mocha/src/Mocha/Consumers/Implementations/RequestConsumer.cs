@@ -19,6 +19,7 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
                 r.MessageType(typeof(TRequest)).ResponseType(typeof(TResponse)).Kind(InboundRouteKind.Request));
     }
 
+    // Added after the user's configuration, so handler middleware wraps both the handler and the reply.
     protected override void OnAfterInitialize(IMessagingSetupContext context)
         => Configuration!.ConsumerMiddlewares.Add(RequestReplyMiddleware.Create());
 

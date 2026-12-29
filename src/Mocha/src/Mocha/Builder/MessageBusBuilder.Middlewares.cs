@@ -63,7 +63,8 @@ public partial class MessageBusBuilder
     internal void UseConsumeAfterIfPresent(ConsumerMiddlewareConfiguration configuration, string after)
         => _handlerModifiers.Add(pipeline =>
         {
-            var index = pipeline.FindIndex(middleware => middleware.Key == after);
+            // Built-in Reply is appended after user middleware, which can share its key.
+            var index = pipeline.FindLastIndex(middleware => middleware.Key == after);
             if (index >= 0)
             {
                 pipeline.Insert(index + 1, configuration);

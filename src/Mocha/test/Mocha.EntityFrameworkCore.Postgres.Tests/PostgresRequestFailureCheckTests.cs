@@ -38,6 +38,42 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         Assert.False(await HasDeliveryAsync(app.Recorder.Events));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RequestAsync_Should_RollBackAndReply_When_UserMiddlewareSharesTheReplyKey(
+        bool registerOnHandler)
+    {
+        // arrange
+        var middleware = new ConsumerMiddlewareConfiguration(static (_, next) => next, "Reply");
+        var setup = new Setup { UseOutbox = true };
+        if (registerOnHandler)
+        {
+            setup = setup with { ConfigureRequestHandler = descriptor => descriptor.UseConsumer(middleware) };
+        }
+
+        await using var app = await StartAsync(setup, builder =>
+        {
+            if (!registerOnHandler)
+            {
+                builder.ConfigureMessageBus(bus => bus.UseConsume(middleware));
+            }
+        });
+
+        // act
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Reject));
+        await ReadAsync(app.Recorder.Deliveries);
+        var orders = await app.ReadOrdersAsync();
+        var outboxCount = await MessageRows.CountOutboxAsync(app.ConnectionString, TestToken);
+        var eventDelivered = await HasDeliveryAsync(app.Recorder.Events);
+
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
+        Assert.Empty(orders);
+        Assert.Equal(0, outboxCount);
+        Assert.False(eventDelivered);
+    }
+
     [Fact]
     public async Task RequestAsync_Should_DiscardTheScheduledOutboxMessage_When_TheHandlerRejects()
     {
