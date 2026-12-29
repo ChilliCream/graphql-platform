@@ -51,7 +51,7 @@ The [Native AOT smoke test](../../src/Foam/test/Foam.AotTests/README.md) checks 
 
 ### Follow a checked write
 
-In the [generated write snapshot](../../src/Foam/test/Foam.Analyzers.Tests/__snapshots__/PlanTests.Generate_Should_EmitCheckedCommands_When_TheSamePlanUsesQueriesAndMethods.md), `WriteWithMethods` loads an item, checks permission, and saves it. The fluent expression uses `Load(Id).Do(x => Authorize(x)).Then(x => Save(x))`.
+In the [generated write snapshot](../../src/Foam/test/Foam.Analyzers.Plans.Tests/__snapshots__/PlanTests.Generate_Should_EmitCheckedCommands_When_TheSamePlanUsesQueriesAndMethods.md), `WriteWithMethods` loads an item, checks permission, and saves it. The fluent expression uses `Load(Id).Do(x => Authorize(x)).Then(x => Save(x))`.
 
 1. The plan prepares `Load(Id)` from the request and supplies the constructed step to the call that runs it.
 2. On success, `DoNode` passes the loaded item in a typed scope to `Authorize`. If authorization fails, `DoNode` returns that failure. If it succeeds, `DoNode` keeps the original item.

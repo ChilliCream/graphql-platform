@@ -9,6 +9,8 @@
     <EmbeddedResource Include="..\Shared\DiagnosticResources.resx" Link="DiagnosticResources.resx" StronglyTypedNamespace="Foam" />
     <Compile Include="..\Shared\FoamMessage.cs" Link="FoamMessage.cs" />
     <InternalsVisibleTo Include="Foam.Analyzers.Binding.Tests" />
+    <InternalsVisibleTo Include="Foam.Analyzers.Plans.Tests" />
+    <InternalsVisibleTo Include="Foam.Analyzers.Proofs.Tests" />
     <InternalsVisibleTo Include="Foam.Analyzers.Tests" />
     <InternalsVisibleTo Include="Foam.Analyzers.Values.Tests" />
     <InternalsVisibleTo Include="Foam.HotChocolate.Tests" />

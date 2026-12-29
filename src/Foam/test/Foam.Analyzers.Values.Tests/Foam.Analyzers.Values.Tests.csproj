@@ -1,9 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!--
-    The tests of the values in a composition: which type and value an expression or the result of a wrapper has, and
-    which conditions it proves. CI stops the tests of a project after 15 minutes, so they are apart from the other tests
-    of the analyzers.
-  -->
+  <!-- Tests for the types and values of expressions and wrapper results. CI runs this project separately. -->
   <PropertyGroup>
     <RootNamespace>Foam.Analyzers.Tests</RootNamespace>
   </PropertyGroup>

@@ -21,6 +21,8 @@
     <Project Path="test/Foam.Testing.Tests/Foam.Testing.Tests.csproj" />
     <Project Path="test/Foam.Analyzers.Tests/Foam.Analyzers.Tests.csproj" />
     <Project Path="test/Foam.Analyzers.Binding.Tests/Foam.Analyzers.Binding.Tests.csproj" />
+    <Project Path="test/Foam.Analyzers.Plans.Tests/Foam.Analyzers.Plans.Tests.csproj" />
+    <Project Path="test/Foam.Analyzers.Proofs.Tests/Foam.Analyzers.Proofs.Tests.csproj" />
     <Project Path="test/Foam.Analyzers.Values.Tests/Foam.Analyzers.Values.Tests.csproj" />
     <Project Path="test/Foam.CodeFixes.Tests/Foam.CodeFixes.Tests.csproj" />
     <Project Path="test/Foam.ScaleTests/Foam.ScaleTests.csproj" />
