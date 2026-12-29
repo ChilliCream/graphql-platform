@@ -88,6 +88,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(global::Sales.Missing))]
     partial record First : global::Foam.IStep<global::System.Int32, First.Error>, global::Foam.ITypedStep<global::System.Int32, First.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(First step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -256,6 +259,9 @@ namespace App
         false)]
     partial record Second : global::Foam.IStep<global::System.Int32, Second.Error>, global::Foam.ITypedStep<global::System.Int32, Second.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Second step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -737,6 +743,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(global::Sales.Missing))]
     partial record Message : global::Foam.IStep<global::System.Int32, Message.Error>, global::Foam.ITypedStep<global::System.Int32, Message.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Message step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

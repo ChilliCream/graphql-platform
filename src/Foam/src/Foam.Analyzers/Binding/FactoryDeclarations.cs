@@ -56,10 +56,15 @@ internal sealed class FactoryDeclarations(SyntaxTree tree)
             }
             foreach (var step in group.Steps)
             {
-                text.Append(step.PartialDeclaration)
-                    .Append(" : global::Foam.IStep<")
-                    .Append(step.Value)
-                    .AppendLine(">;");
+                text.Append(step.PartialDeclaration).Append(" : global::Foam.IStep<").Append(step.Value).Append('>');
+                if (step.ResultConversion is { } conversion)
+                {
+                    text.Append(" { ").Append(conversion).AppendLine(" }");
+                }
+                else
+                {
+                    text.AppendLine(";");
+                }
             }
             if (group.Name.Length != 0)
             {

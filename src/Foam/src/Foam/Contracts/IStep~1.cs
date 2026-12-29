@@ -14,7 +14,7 @@ public interface IStep;
 /// <typeparamref name="T" />
 /// on success.
 /// </summary>
-public interface IStep<T> : IStep
+public interface IStep<T> : IStep, IRunnable<T, Never>
 {
     /// <summary>
     /// The plan the runtime executes for this step.

@@ -25,6 +25,7 @@ internal sealed class GuardedValueCheck(
         with(SymbolEqualityComparer.Default)
     ];
     private List<Diagnostic>? _projections;
+    private List<Diagnostic>? _resultUses;
     private HashSet<TextSpan>? _reported;
 
     public IMethodSymbol? GetMethod(ExpressionSyntax expression) => ReadBinding(expression).Symbol as IMethodSymbol;
@@ -110,15 +111,27 @@ internal sealed class GuardedValueCheck(
 
     public void RecordProjection(Diagnostic diagnostic) => (_projections ??= []).Add(diagnostic);
 
+    public void RecordResultUse(Diagnostic diagnostic) => (_resultUses ??= []).Add(diagnostic);
+
     public void ReportProjections()
     {
-        if (_projections is not { } projections)
-        {
-            return;
-        }
-        foreach (var diagnostic in projections)
+        foreach (var diagnostic in _projections ?? [])
         {
             if (_reported?.Contains(diagnostic.Location.SourceSpan) is not true)
+            {
+                context.ReportDiagnostic(diagnostic);
+            }
+        }
+
+        foreach (var diagnostic in _resultUses ?? [])
+        {
+            var span = diagnostic.Location.SourceSpan;
+            // A projection already has advice specific to the enclosing operation.
+            if (_projections?.Any(projection =>
+                    projection.Id == Errors.UnexecutedStep.Id && projection.Location.SourceSpan.Contains(span)
+                )
+                    is not true
+                && (_reported ??= []).Add(span))
             {
                 context.ReportDiagnostic(diagnostic);
             }
@@ -303,7 +316,7 @@ internal sealed class GuardedValueCheck(
     private bool IsFactory(IMethodSymbol method)
         => CompositionFactoryCheck.IsFactory(method, context.Compilation, symbols);
 
-    private bool IsPlanPosition(SyntaxNode node)
+    public bool IsPlanPosition(SyntaxNode node)
     {
         if (!_planPositions.TryGetValue(node, out var isPlan))
         {
@@ -378,6 +391,10 @@ internal sealed class GuardedValueCheck(
         {
             return method.ContainingType.HasAttribute(symbols.StepContractAttribute)
                 && parameter.Type.IsDefinition(symbols.Step);
+        }
+        if (CompositionOperations.IsOkOfStep(method, symbols))
+        {
+            return true;
         }
         if (!IsFrameworkOperation(method))
         {
@@ -485,8 +502,10 @@ internal sealed class GuardedValueCheck(
                 when binary.IsKind(SyntaxKind.AsExpression) && binary.Left == expression
                     || binary.IsKind(SyntaxKind.CoalesceExpression) => binary,
             ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call }
-                when GetMethod(call) is { Name: "Choice" } method && method.ContainingType.IsDefinition(symbols.Flow) =>
-                call,
+                when GetMethod(call) is { } method
+                    && (
+                        CompositionOperations.IsOkOfStep(method, symbols)
+                        || method.Name == "Choice" && method.ContainingType.IsDefinition(symbols.Flow)) => call,
             ConditionalExpressionSyntax conditional when conditional.Condition != expression => conditional,
             SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax match } arm when arm.Expression == expression =>
                 match,

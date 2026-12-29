@@ -80,6 +80,9 @@ namespace App
     [global::Foam.StepContractAttribute]
     partial record Job : global::Foam.IStep<global::System.String, global::Foam.Never>, global::Foam.ITypedStep<global::System.String, Job.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.String>(Job step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.String>)step);
         public static global::Foam.StepReplacement Replace(global::System.Func<Job, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
         {
             global::System.ArgumentNullException.ThrowIfNull(replacement);

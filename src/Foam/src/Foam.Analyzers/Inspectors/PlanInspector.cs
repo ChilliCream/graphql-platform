@@ -89,7 +89,9 @@ internal sealed partial class PlanInspector(
         _depth++;
         var result = ReadCore(SymbolExtensions.Unwrap(expression), orElseResult);
         _depth--;
-        return result;
+        return result.TransparentResultSpan is null
+            ? result
+            : result with { TransparentResultSpan = new(expression.SpanStart - _methodStart, expression.Span.Length) };
     }
 
     private PlanOperationInfo ReadCore(ExpressionSyntax expression, bool orElseResult)
@@ -852,11 +854,35 @@ internal sealed partial class PlanInspector(
             });
     }
 
+    private bool TakesStep(InvocationExpressionSyntax call)
+    {
+        var method = Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
+        if (CompositionOperations.IsOkOfStep(method, Symbols))
+        {
+            return true;
+        }
+
+        // A local record can bind to Ok(value) until its generated interface is present.
+        var argument = call.ArgumentList.Arguments[0];
+        if (FindFactoryArity(call.Expression) == 1
+            || argument.NameColon?.Name.Identifier.ValueText == "value")
+        {
+            return false;
+        }
+
+        return CompositionOperations.IsOkOfStep(overloads.BindInvocation(call, CancellationToken), Symbols);
+    }
+
     private PlanOperationInfo? ReadFlowCall(InvocationExpressionSyntax call, LocationInfo site, string? name)
     {
         var args = call.ArgumentList.Arguments;
         switch (name)
         {
+            case "Ok" when args.Count == 1 && TakesStep(call):
+                return Read(args[0].Expression) with
+                {
+                    TransparentResultSpan = new(call.SpanStart - _methodStart, call.Span.Length)
+                };
             case "Ok":
                 var value =
                     args.Count == 1
@@ -1043,6 +1069,14 @@ internal sealed partial class PlanInspector(
                 return Unsupported(asyncProjection);
             case "Map"
                 when SymbolExtensions.Unwrap(arg) is LambdaExpressionSyntax map && MapParameters(map) is { } parameters:
+                var mapped = Read(source);
+                if (mapped is UnknownOperationInfo
+                    && parameters.Count == 1
+                    && map.Body is ExpressionSyntax projected
+                    && ForwardsInput(parameters[0], projected))
+                {
+                    return mapped;
+                }
                 var outputType =
                     FindTypeArgument(member.Name, parameters.Count)
                     ?? (SymbolExtensions.Unwrap(arg) as ParenthesizedLambdaExpressionSyntax)?.ReturnType;
@@ -1050,7 +1084,7 @@ internal sealed partial class PlanInspector(
                     Bind,
                     site,
                     new([
-                        Read(source),
+                        mapped,
                         map.Body is ExpressionSyntax expression
                             ? ReadProjection(Select, expression, target: outputType)
                             : new ProjectionOperationInfo(
@@ -1156,6 +1190,11 @@ internal sealed partial class PlanInspector(
         };
         if (ReadLambda(expression) is { } lambda)
         {
+            if (first is UnknownOperationInfo && ForwardsInput(lambda.Input, lambda.Body))
+            {
+                return first;
+            }
+
             return new ContinuationOperationInfo(
                 kind,
                 site,
@@ -1243,6 +1282,11 @@ internal sealed partial class PlanInspector(
             AuthoredOperands = operands
         };
     }
+
+    // Forwarding an unreadable input adds no independent work to check.
+    private static bool ForwardsInput(ParameterSyntax input, ExpressionSyntax body)
+        => SymbolExtensions.Unwrap(body) is IdentifierNameSyntax name
+        && name.Identifier.ValueText == input.Identifier.ValueText;
 
     private static string? ReadReturnType(ExpressionSyntax lambda)
         => (SymbolExtensions.Unwrap(lambda) as ParenthesizedLambdaExpressionSyntax)?.ReturnType?.ToString();
@@ -1933,9 +1977,7 @@ internal sealed partial class PlanInspector(
         // A local factory can change the type of an entire query, including its range variables.
         // Bind against the same declaration surface used to resolve overloaded factories.
         var type = Model.GetTypeInfo(select.Expression, CancellationToken).Type;
-        return (
-                type is null or { TypeKind: TypeKind.Error }
-                || !type.IsDefinition(Symbols.Result) && CreatesStep(select.Expression))
+        return (type is null or { TypeKind: TypeKind.Error } || CreatesStep(select.Expression))
             && overloads.RunsSelectedStep(select, CancellationToken);
     }
 

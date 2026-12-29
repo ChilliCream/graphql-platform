@@ -9,5 +9,6 @@ internal enum RecordFlags
     MayHaveGeneratedBasePlan = 4,
     CanReplace = 8,
     AsyncResultExecute = 16,
-    HasAssumeMember = 32
+    HasAssumeMember = 32,
+    HasResultConversion = 64
 }

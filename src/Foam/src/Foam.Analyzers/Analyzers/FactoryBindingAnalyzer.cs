@@ -203,6 +203,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             context.CancellationToken);
         var checks = new BindingChecks(marker, factories, errors, symbols);
         var diagnostics = new List<Diagnostic>();
+        CheckPlanConversions(context, syntax, checks);
         CheckValues(context, syntax, owner, factories);
         var changedConditions = CheckAnswers(context, syntax, symbols, owner, factories);
         CheckConditions(context, syntax, factories, changedConditions);
@@ -241,6 +242,44 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 case InvocationExpressionSyntax call when !CheckFactory(context, call, factories):
                     CheckInvocation(context, call, checks, diagnostics);
                     break;
+            }
+        }
+    }
+
+    private static void CheckPlanConversions(
+        SyntaxNodeAnalysisContext context,
+        MethodDeclarationSyntax syntax,
+        BindingChecks checks)
+    {
+        if (context.SemanticModel.GetOperation(syntax, context.CancellationToken) is not { } body)
+        {
+            return;
+        }
+
+        var symbols = checks.Symbols;
+        GuardedValueCheck? positions = null;
+        foreach (var operation in body.Descendants())
+        {
+            if (operation is IConversionOperation { OperatorMethod: { } conversion, Syntax: ExpressionSyntax site }
+                && (
+                    CompositionOperations.IsComputation(conversion.ReturnType, symbols)
+                    || conversion.ReturnType.IsDefinition(symbols.Failure))
+                && !CompositionOperations.IsFramework(conversion, checks.Marker)
+                && !CompositionOperations.IsGeneratedResultConversion(conversion, symbols)
+                && (positions ??= new(context, checks.Factories, checks.Marker, symbols)).IsPlanPosition(site))
+            {
+                context.ReportDiagnostic(
+                    FoamDiagnosticBuilder
+                        .Create(Errors.UnexpectedOperation, site.GetLocation())
+                        .Step(StepName(context))
+                        .What(
+                            string.Format(
+                                FactoryBindingAnalyzer_CheckPlanConversions_What,
+                                site,
+                                conversion.ToDisplayString()))
+                        .Found(FactoryBindingAnalyzer_CheckPlanConversions_Found)
+                        .Guide(FactoryBindingAnalyzer_CheckPlanConversions_Guide)
+                        .BuildDiagnostic());
             }
         }
     }
@@ -606,6 +645,24 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 context.ReportDiagnostic(diagnostic);
             }
             return true;
+        }
+
+        if (actual is IMethodSymbol selected
+            && expression is InvocationExpressionSyntax invocation)
+        {
+            var symbols = KnownTypeSymbols.GetOrCreate(context.Compilation);
+            if (CompositionOperations.IsFactory(selected, symbols)
+                && context.SemanticModel.GetOperation(invocation, context.CancellationToken)
+                    is IInvocationOperation bound
+                && bound.Arguments.Any(argument =>
+                    argument.Parameter?.Type.IsDefinition(symbols.Result) == true
+                    && argument.Value is IConversionOperation conversion
+                    && CompositionOperations.IsGeneratedResultConversion(conversion.OperatorMethod, symbols)
+                ))
+            {
+                // The step cannot run in a value argument. FOAM205 points to the conversion itself.
+                return true;
+            }
         }
 
         var expected = factories.ExpectedTarget(expression);

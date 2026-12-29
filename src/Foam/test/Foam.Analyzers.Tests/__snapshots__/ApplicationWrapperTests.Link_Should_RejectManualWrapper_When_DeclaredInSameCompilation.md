@@ -207,6 +207,9 @@ namespace Application
     [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
     partial record PrepareRead : global::Foam.IStep<global::Foam.Unit, global::Foam.Never>, global::Foam.ITypedStep<global::Foam.Unit, PrepareRead.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Foam.Unit>(PrepareRead step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Foam.Unit>)step);
         [global::System.Diagnostics.StackTraceHidden]
         [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::Foam.Unit>> RunAsync(global::Foam.StepContext context)
@@ -309,6 +312,9 @@ namespace Application
     [global::Foam.StepContractAttribute(typeof(global::Application.ReadBusy), typeof(global::Application.ReadingMissing), CanReplace = true)]
     partial record ReadValue : global::Foam.IStep<global::System.Int32, ReadValue.Error>, global::Foam.ITypedStep<global::System.Int32, ReadValue.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(ReadValue step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -545,6 +551,9 @@ namespace Application
     [global::Foam.StepContractAttribute]
     partial record ReadReport : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, ReadReport.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(ReadReport step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         public static global::Foam.StepReplacement Replace(global::System.Func<ReadReport, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
         {
             global::System.ArgumentNullException.ThrowIfNull(replacement);

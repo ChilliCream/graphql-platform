@@ -166,6 +166,9 @@ namespace Application
         false, IsSynchronous = true)]
     partial record ReadLease : global::Foam.IStep<global::System.Int32, ReadLease.Error>, global::Foam.ITypedStep<global::System.Int32, ReadLease.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(ReadLease step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

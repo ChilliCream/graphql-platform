@@ -12,6 +12,7 @@ await RunAsync_Should_CollectInOrder_When_ForEachRunsAFluentStep();
 await RunAsync_Should_Join_When_WhenAllRunsAFluentStep();
 await RunAsync_Should_CollectInOrder_When_ParallelForEachRunsAFluentStep();
 await RunAsync_Should_CollectEveryError_When_ValidateRunsGeneratedSteps();
+await RunAsync_Should_KeepTheSelectedOutcome_When_AResultBranchRunsAStep();
 await MapErrorMarkerProbe.VerifyAsync();
 await StackFrameProbe.VerifyAsync();
 await ListenerProbe.VerifyAsync();
@@ -157,6 +158,28 @@ static async Task RunAsync_Should_CollectEveryError_When_ValidateRunsGeneratedSt
         Check("Validate value", 6, succeeded.Value);
         Check("Validate errors", "-1, -3", rejected);
         Console.WriteLine($"Validate: {succeeded.Value}; rejected {rejected}");
+    }
+}
+
+static async Task RunAsync_Should_KeepTheSelectedOutcome_When_AResultBranchRunsAStep()
+{
+    // arrange
+    var plan = ResultBranch.Plan;
+    Check("Result branch compiled", true, plan.Root.HasCompiledMethod);
+
+    foreach (var variant in new[] { plan, plan.WithoutCompiledMethods() })
+    {
+        // act
+        var failed = await StepRuntime.Default.ExecuteAsync(variant, new ResultBranch(-1), default);
+        var value = await StepRuntime.Default.ExecuteAsync(variant, new ResultBranch(0), default);
+        var converted = await StepRuntime.Default.ExecuteAsync(variant, new ResultBranch(7), default);
+
+        // assert
+        Check("Wrapped branch error", new Missing(), failed.Error.Value);
+        Check("Wrapped branch error tag", typeof(Missing), failed.Error.Type);
+        Check("Value branch", 17, value.Value);
+        Check("Converted branch", 7, converted.Value);
+        Console.WriteLine($"Result branch: {failed.Error.Type.Name}, {value.Value}, {converted.Value}");
     }
 }
 

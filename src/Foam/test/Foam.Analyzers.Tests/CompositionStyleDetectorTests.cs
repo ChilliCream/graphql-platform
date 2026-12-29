@@ -27,8 +27,11 @@ public sealed class CompositionStyleDetectorTests
     [Theory]
     [InlineData("Choice<int>")]
     [InlineData("Flow.Choice<int>")]
-    public void At_Should_KeepQueryStyle_When_TheQueryIsAChoiceArm(string call)
+    [InlineData("Ok")]
+    [InlineData("Flow.Ok")]
+    public void At_Should_KeepQueryStyle_When_TheQueryIsInAComposedBranch(string call)
     {
+        // arrange
         var token = TestContext.Current.CancellationToken;
         var tree = CSharpSyntaxTree.ParseText(
             $$"""
@@ -40,7 +43,11 @@ public sealed class CompositionStyleDetectorTests
             cancellationToken: token);
         var query = tree.GetRoot(token).DescendantNodes().OfType<QueryExpressionSyntax>().Single();
 
-        Assert.Equal(CompositionStyle.Query, CompositionStyleDetector.At(query.FromClause.Expression.GetLocation()));
+        // act
+        var style = CompositionStyleDetector.At(query.FromClause.Expression.GetLocation());
+
+        // assert
+        Assert.Equal(CompositionStyle.Query, style);
     }
 
     [Theory]

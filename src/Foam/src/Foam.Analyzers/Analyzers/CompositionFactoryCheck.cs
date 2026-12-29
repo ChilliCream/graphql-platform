@@ -20,6 +20,7 @@ internal sealed class CompositionFactoryCheck
     private readonly MethodDeclarationSyntax _syntax;
     private readonly INamedTypeSymbol _owner;
     private ILookup<(string Path, LinePositionSpan Span), QueryExpressionSyntax>? _copiedQueries;
+    private HashSet<(string Path, LinePosition Start)>? _copiedResultUses;
     private SemanticModel? _planModel;
     private int? _firstCompilerError;
     private int _firstChangedValue = int.MaxValue;
@@ -133,6 +134,39 @@ internal sealed class CompositionFactoryCheck
     /// the node needs no report of its own.
     /// </summary>
     public bool HasChangedValueBefore(SyntaxNode node) => _firstChangedValue < node.Span.End;
+
+    public bool HasCopiedResultUse(SyntaxNode site, Func<IOperation, SyntaxNode?> findResultUse)
+    {
+        if (PlanTree is not { } plan)
+        {
+            return false;
+        }
+
+        if (_copiedResultUses is null)
+        {
+            _copiedResultUses = [];
+            var model = _planModel ??= _model.Compilation.GetSemanticModel(plan);
+            foreach (var member in plan.GetRoot(_cancellationToken).DescendantNodes())
+            {
+                if (member is not (BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or EqualsValueClauseSyntax)
+                    || model.GetOperation(member, _cancellationToken) is not { } body)
+                {
+                    continue;
+                }
+
+                foreach (var operation in body.DescendantsAndSelf())
+                {
+                    if (findResultUse(operation)?.GetLocation().GetMappedLineSpan() is { HasMappedPath: true } mapped)
+                    {
+                        _copiedResultUses.Add((mapped.Path, mapped.StartLinePosition));
+                    }
+                }
+            }
+        }
+
+        var authored = site.GetLocation().GetMappedLineSpan();
+        return _copiedResultUses.Contains((PlanLowering.LineDirectiveFile(authored.Path), authored.StartLinePosition));
+    }
 
     public bool HasCopiedQuery(SelectClauseSyntax select)
     {

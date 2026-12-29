@@ -88,6 +88,10 @@ internal sealed class StepFileInfo
         PartialDeclaration = $"partial {shape.Declaration} {Type}";
         Declaration = $"{PartialDeclaration} : {(hasTypedErrors ? typed : step)}{resultInterface}";
         var result = $"global::Foam.Result<{Value}>";
+        ResultConversion =
+            hasValidResultContract && !flags.HasFlag(RecordFlags.HasResultConversion)
+                ? $"public static implicit operator {result}({Type} step) => global::Foam.Flow.Ok(({step})step);"
+                : null;
         _explicitEntry = contract.Name == "RunAsync" ? step : null;
         var method = _explicitEntry is null ? "RunAsync" : $"{step}.RunAsync";
         var prefix =
@@ -181,6 +185,7 @@ internal sealed class StepFileInfo
     public string DisplayName { get; }
     public string Visibility { get; }
     public string PartialDeclaration { get; }
+    public string? ResultConversion { get; }
     public string Declaration { get; }
     public EquatableArray<string> Errors { get; }
     public EquatableArray<string> RuntimeTagBounds { get; }

@@ -164,6 +164,9 @@ public static partial class StepExtensions
     true, HandledChildErrors = new global::System.Type[] { typeof(global::System.Object) }, RecoversChild = true)]
 partial record Bad<T> : global::Foam.IStep<T>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<T>(Bad<T> step) => global::Foam.Flow.Ok((global::Foam.IStep<T>)step);
     internal static global::Foam.StepReplacement Replace(global::System.Func<Bad<T>, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<global::Foam.Result<T>>> replacement)
     {
         global::System.ArgumentNullException.ThrowIfNull(replacement);

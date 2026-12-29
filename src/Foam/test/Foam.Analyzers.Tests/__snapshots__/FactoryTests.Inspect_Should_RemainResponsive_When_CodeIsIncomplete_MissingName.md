@@ -34,6 +34,36 @@ using static Foam.Flow;
 ]
 ```
 
+## Diagnostics
+
+```json
+[
+  {
+    "Id": "FOAM205",
+    "Title": "Step used as data",
+    "Severity": "Error",
+    "WarningLevel": 0,
+    "Location": "Foam.Analyzers/Foam.Analyzers.FoamGenerator/Foam.Leaf..g.cs: (16,88)-(16,156)",
+    "MessageFormat": "{0}",
+    "Message": "'global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step)' creates an unexecuted step in ''. Run the step with 'Then', 'Do', 'from' or 'select', or return it from the composition. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
+    "Category": "Foam",
+    "CustomTags": [
+      "NotConfigurable",
+      "Compiler"
+    ],
+    "AdditionalLocations": [],
+    "Properties": {
+      "foam.candidates": "",
+      "foam.docs": "docs/diagnostics/foam205.md",
+      "foam.fact": "",
+      "foam.fix": "",
+      "foam.input": "",
+      "foam.step": "global::"
+    }
+  }
+]
+```
+
 ## Output · Foam.Leaf..g.cs
 
 ```csharp
@@ -51,6 +81,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record  : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, .Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>( step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Diagnostics.StackTraceHidden]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::System.Int32>> RunAsync(global::Foam.StepContext context)

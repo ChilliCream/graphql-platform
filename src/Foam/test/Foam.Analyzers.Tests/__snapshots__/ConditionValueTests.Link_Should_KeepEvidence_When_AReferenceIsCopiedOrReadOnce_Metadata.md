@@ -326,6 +326,9 @@ namespace Billing
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record ReadOnce : global::Foam.IStep<global::System.Int32, ReadOnce.Error>, global::Foam.ITypedStep<global::System.Int32, ReadOnce.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(ReadOnce step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -491,6 +494,9 @@ namespace Billing
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record ReferenceAlias : global::Foam.IStep<global::System.Int32, ReferenceAlias.Error>, global::Foam.ITypedStep<global::System.Int32, ReferenceAlias.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(ReferenceAlias step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

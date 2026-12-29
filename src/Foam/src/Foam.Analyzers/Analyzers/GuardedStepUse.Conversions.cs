@@ -132,52 +132,10 @@ internal static partial class GuardedStepUse
         if (spread.ElementType is INamedTypeSymbol { TypeKind: TypeKind.Struct or TypeKind.Class } source
             && spread.ElementConversion is { Exists: true, IsIdentity: false, IsUserDefined: false }
             && spread.Parent is ICollectionExpressionOperation collection
-            && IsRunnable(SpreadTarget(context.Compilation, collection), runnable))
+            && IsRunnable(ForEachTypes.CollectionElementType(context.Compilation, collection), runnable))
         {
             CheckElements(context, source, spread.Operand, symbols);
         }
-    }
-
-    private static ITypeSymbol? SpreadTarget(Compilation compilation, ICollectionExpressionOperation collection)
-    {
-        if (collection.Type is IArrayTypeSymbol array)
-        {
-            return array.ElementType;
-        }
-
-        if (collection.ConstructMethod is { IsStatic: true } builder
-            && builder.Parameters.LastOrDefault()?.Type is INamedTypeSymbol { TypeArguments.Length: 1 } span)
-        {
-            // C# requires a ReadOnlySpan<T> as the builder method's last parameter.
-            return span.TypeArguments[0];
-        }
-
-        if (collection.Type is not INamedTypeSymbol { TypeArguments.Length: 1 } type)
-        {
-            return null;
-        }
-
-        var standard = type.Name switch
-        {
-            "List" => "System.Collections.Generic.List`1",
-            "HashSet" => "System.Collections.Generic.HashSet`1",
-            "Span" => "System.Span`1",
-            "ReadOnlySpan" => "System.ReadOnlySpan`1",
-            _ => null
-        };
-        return
-            type.OriginalDefinition.SpecialType
-                is SpecialType.System_Collections_Generic_IEnumerable_T
-                    or SpecialType.System_Collections_Generic_ICollection_T
-                    or SpecialType.System_Collections_Generic_IList_T
-                    or SpecialType.System_Collections_Generic_IReadOnlyCollection_T
-                    or SpecialType.System_Collections_Generic_IReadOnlyList_T
-            || standard is not null
-                && SymbolEqualityComparer.Default.Equals(
-                    type.OriginalDefinition,
-                    compilation.GetTypeByMetadataName(standard))
-            ? type.TypeArguments[0]
-            : null;
     }
 
     private static void CheckLoop(

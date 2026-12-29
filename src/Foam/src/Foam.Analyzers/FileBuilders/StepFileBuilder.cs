@@ -75,6 +75,12 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
             WriteContract(model);
         }
         BeginType(model.Declaration);
+        if (model.ResultConversion is { } conversion)
+        {
+            Writer.Line(RunMethodWriter.Browsable);
+            Writer.Line("[global::System.Runtime.CompilerServices.CompilerGenerated]");
+            Writer.Line(conversion);
+        }
         if (!model.ErrorCases.IsDefaultOrEmpty)
         {
             WriteErrorUnion(model);

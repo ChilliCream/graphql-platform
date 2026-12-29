@@ -183,10 +183,12 @@ internal sealed partial class PlanLowering
     {
         if (node.FlowChildren is not { Count: 1 }
             || ValueType(node.FlowChildren[0]) is not { } childType
-            || ExpressionSpan(node.FlowChildren[0]) is not { } childSite)
+            || ExpressionSpan(node.FlowChildren[0]) is not { } calleeSite)
         {
             return null;
         }
+        var transparentSite = node.FlowChildren[0].TransparentResultSpan;
+        var childSite = transparentSite ?? calleeSite;
         var preceding = call.Arguments.Where(argument => argument.Span.End <= childSite.Start).ToArray();
         return CaptureArguments(0, scope, []);
 
@@ -277,7 +279,7 @@ internal sealed partial class PlanLowering
             // The deferred child is already an IStep with the inner plan's annotation. Use the authored
             // conversion's annotation in the copy so it does not warn about the synthetic interface.
             var enclosingType = call
-                .Arguments.FirstOrDefault(argument => argument.Span != childSite && argument.Span.Contains(childSite))
+                .Arguments.FirstOrDefault(argument => argument.Span != calleeSite && argument.Span.Contains(calleeSite))
                 ?.Typed?.Type;
             var convertedChild =
                 enclosingType is not null
@@ -290,7 +292,7 @@ internal sealed partial class PlanLowering
             {
                 Type = convertedChild ?? (declaredValue is null ? parameter.Type : Step(declaredValue))
             };
-            var parenthesize = node.FlowChildren[0].HasParenthesizedSuppression;
+            var parenthesize = transparentSite is null && node.FlowChildren[0].HasParenthesizedSuppression;
             var childWidth = childSite.Length - (parenthesize ? 2 : 0);
             if (node.FlowChildren[0].FlowKind != Ok
                 && node.Call?.Step.Arity > 0

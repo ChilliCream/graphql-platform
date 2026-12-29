@@ -696,6 +696,9 @@ namespace Billing
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record BothChecked : global::Foam.IStep<global::System.Int32, BothChecked.Error>, global::Foam.ITypedStep<global::System.Int32, BothChecked.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(BothChecked step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -861,6 +864,9 @@ namespace Billing
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record KeptPromise : global::Foam.IStep<global::Foam.Unit, KeptPromise.Error>, global::Foam.ITypedStep<global::Foam.Unit, KeptPromise.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Foam.Unit>(KeptPromise step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Foam.Unit>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -1026,6 +1032,9 @@ namespace Billing
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record OneChecked : global::Foam.IStep<global::System.Int32, OneChecked.Error>, global::Foam.ITypedStep<global::System.Int32, OneChecked.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(OneChecked step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -1191,6 +1200,9 @@ namespace Billing
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record Promise : global::Foam.IStep<global::Foam.Unit, Promise.Error>, global::Foam.ITypedStep<global::Foam.Unit, Promise.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Foam.Unit>(Promise step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Foam.Unit>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

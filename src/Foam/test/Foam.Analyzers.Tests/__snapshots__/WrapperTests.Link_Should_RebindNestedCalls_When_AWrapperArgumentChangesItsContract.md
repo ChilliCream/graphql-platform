@@ -141,6 +141,9 @@ namespace Extensions
         true)]
     partial record Observe<T> : global::Foam.IStep<T>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<T>(Observe<T> step) => global::Foam.Flow.Ok((global::Foam.IStep<T>)step);
         public static global::Foam.StepReplacement Replace(global::System.Func<Observe<T>, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<global::Foam.Result<T>>> replacement)
         {
             global::System.ArgumentNullException.ThrowIfNull(replacement);
@@ -185,6 +188,9 @@ namespace Extensions
         true)]
     partial record struct WithOptions<T, TCategory> : global::Foam.IStep<T>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<T>(WithOptions<T, TCategory> step) => global::Foam.Flow.Ok((global::Foam.IStep<T>)step);
         public static global::Foam.StepReplacement Replace(global::System.Func<WithOptions<T, TCategory>, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<global::Foam.Result<T>>> replacement)
         {
             global::System.ArgumentNullException.ThrowIfNull(replacement);
@@ -217,6 +223,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(global::Extensions.Denied), IsSynchronous = true)]
     partial record Find : global::Foam.IStep<global::System.Int32, Find.Error>, global::Foam.ITypedStep<global::System.Int32, Find.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Find step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -396,6 +405,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(global::Extensions.Missing), IsSynchronous = true)]
     partial record Store : global::Foam.IStep<global::System.Int32, Store.Error>, global::Foam.ITypedStep<global::System.Int32, Store.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Store step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -861,6 +873,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Extensions.Denied))]
 partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Read step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {

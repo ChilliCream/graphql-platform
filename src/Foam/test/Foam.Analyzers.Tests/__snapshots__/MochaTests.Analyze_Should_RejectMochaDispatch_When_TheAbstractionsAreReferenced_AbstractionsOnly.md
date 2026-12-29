@@ -66,6 +66,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Query : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Query.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Query step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Diagnostics.StackTraceHidden]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::System.Int32>> RunAsync(global::Foam.StepContext context)
@@ -212,6 +215,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute]
 partial record Read : global::Foam.IStep<global::System.Boolean, global::Foam.Never>, global::Foam.ITypedStep<global::System.Boolean, Read.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Boolean>(Read step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Boolean>)step);
     public static global::Foam.StepReplacement Replace(global::System.Func<Read, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
     {
         global::System.ArgumentNullException.ThrowIfNull(replacement);

@@ -16,6 +16,9 @@ internal abstract record PlanOperationInfo(LocationInfo Location)
 
     public bool HasParenthesizedSuppression { get; init; }
 
+    // The written operand to replace when a wrapper receives a child through Ok(step).
+    public TextSpan? TransparentResultSpan { get; init; }
+
     public virtual EquatableArray<PlanOperationInfo> Children => default;
 
     public abstract TResult Accept<TArg, TResult>(PlanOperationVisitor<TArg, TResult> visitor, TArg argument);
@@ -87,6 +90,7 @@ internal abstract record PlanOperationInfo(LocationInfo Location)
             Syntax = node.Syntax is { Locals.Count: > 0 } syntax ? syntax with { Locals = default } : node.Syntax;
             ExpressionOperands = node.ExpressionOperands;
             HasParenthesizedSuppression = node.HasParenthesizedSuppression;
+            TransparentResultSpan = node.TransparentResultSpan;
             FlowKind = node.FlowKind;
             FlowName = node.FlowName;
             FlowChildren = value.Children;

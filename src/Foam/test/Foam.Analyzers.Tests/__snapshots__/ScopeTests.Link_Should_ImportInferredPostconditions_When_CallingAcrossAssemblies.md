@@ -170,6 +170,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(global::Sales.Locked))]
     partial record Edit : global::Foam.IStep<global::Foam.Unit, Edit.Error>, global::Foam.ITypedStep<global::Foam.Unit, Edit.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Foam.Unit>(Edit step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Foam.Unit>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

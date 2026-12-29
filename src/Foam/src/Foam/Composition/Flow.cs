@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Foam;
 
 /// <summary>
@@ -9,6 +11,20 @@ public static partial class Flow
     /// Returns a successful value.
     /// </summary>
     public static Result<T> Ok<T>(T value) => new(value);
+
+    /// <summary>
+    /// Runs the step and takes its result, so that the branches of a conditional or switch expression
+    /// have a common type. Only a composition can use it.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The call is not part of a composition, so nothing runs the step.
+    /// </exception>
+    [OverloadResolutionPriority(1)]
+    public static Result<T> Ok<T, TKind>(IRunnable<T, TKind> step)
+    {
+        _ = step;
+        throw ThrowHelper.OkOutsideComposition();
+    }
 
     /// <summary>
     /// Completes a check or an action.

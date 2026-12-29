@@ -69,5 +69,5 @@ internal static class CompositionStyleDetector
         => CompositionOperationTable.Has(name, CompositionOperationFlags.Combinator);
 
     private static bool TakesComposedArgument(string? name)
-        => CompositionOperationTable.Has(name, CompositionOperationFlags.ComposedArgument);
+        => name == "Ok" || CompositionOperationTable.Has(name, CompositionOperationFlags.ComposedArgument);
 }

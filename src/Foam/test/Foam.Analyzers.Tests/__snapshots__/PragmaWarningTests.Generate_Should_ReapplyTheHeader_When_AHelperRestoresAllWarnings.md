@@ -39,6 +39,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Missing), IsSynchronous = true)]
 partial record Load : global::Foam.IStep<global::System.Int32, Load.Error>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Load step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {
@@ -215,6 +218,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Value<T> : global::Foam.IStep<T, global::Foam.Never>, global::Foam.ITypedStep<T, Value<T>.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<T>(Value<T> step) => global::Foam.Flow.Ok((global::Foam.IStep<T>)step);
     [global::System.Diagnostics.StackTraceHidden]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public global::System.Threading.Tasks.ValueTask<global::Foam.Result<T>> RunAsync(global::Foam.StepContext context)
@@ -516,6 +522,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Missing))]
 partial record Pipeline : global::Foam.IStep<global::System.Int32, Pipeline.Error>, global::Foam.ITypedStep<global::System.Int32, Pipeline.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Pipeline step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {

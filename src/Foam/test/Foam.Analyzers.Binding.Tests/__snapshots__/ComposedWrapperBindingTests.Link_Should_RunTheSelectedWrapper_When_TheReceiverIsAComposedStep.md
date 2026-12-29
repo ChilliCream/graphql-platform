@@ -100,6 +100,9 @@ namespace App
         true)]
     partial record Through<T> : global::Foam.IStep<T>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<T>(Through<T> step) => global::Foam.Flow.Ok((global::Foam.IStep<T>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -171,6 +174,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(global::App.Blocked), IsSynchronous = true, CanReplace = true)]
     partial record Gate : global::Foam.IStep<global::Foam.Unit, Gate.Error>, global::Foam.ITypedStep<global::Foam.Unit, Gate.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Foam.Unit>(Gate step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Foam.Unit>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -350,6 +356,9 @@ namespace Store
     [global::Foam.StepContractAttribute(typeof(global::Store.Unnamed), IsSynchronous = true, CanReplace = true)]
     partial record Check : global::Foam.IStep<global::Foam.Unit, Check.Error>, global::Foam.ITypedStep<global::Foam.Unit, Check.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Foam.Unit>(Check step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Foam.Unit>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -529,6 +538,9 @@ namespace Store
     [global::Foam.StepContractAttribute(typeof(global::Store.Unnamed), IsSynchronous = true, CanReplace = true)]
     partial record Name : global::Foam.IStep<global::System.String, Name.Error>, global::Foam.ITypedStep<global::System.String, Name.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.String>(Name step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.String>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -703,6 +715,9 @@ namespace Store
     [global::Foam.StepContractAttribute(typeof(global::Store.Missing), IsSynchronous = true, CanReplace = true)]
     partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Read step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -1109,6 +1124,9 @@ namespace Consumer
     [global::Foam.StepContractAttribute(typeof(global::App.Blocked), typeof(global::Store.Missing), typeof(global::Store.Unnamed))]
     partial record Run : global::Foam.IStep<global::System.String, Run.Error>, global::Foam.ITypedStep<global::System.String, Run.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.String>(Run step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.String>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

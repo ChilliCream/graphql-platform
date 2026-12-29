@@ -132,10 +132,8 @@ public sealed class GuardedReadTests
     }
 
     [Theory]
-    [InlineData("Ok(Stored).Then(s => s)")]
     [InlineData("Hold(Stored).Then(s => s)")]
     [InlineData("Seed(Id).Map(_ => Stored).Then(s => s)")]
-    [InlineData("Ok(Stored).Map(s => s).Then(s => s)")]
     public async Task Generate_Should_ReportTheComposedRead_When_TheAnalyzerAlsoReportsTheSource(string body)
     {
         // arrange
@@ -147,6 +145,23 @@ public sealed class GuardedReadTests
         // assert
         Assert.Equal("FOAM401", Assert.Single(run.Result.Diagnostics).Id);
         Assert.Equal([("FOAM205", "Stored"), ("FOAM401", "s")], errors.Select(issue => (issue.Id, Span(issue))));
+    }
+
+    [Theory]
+    [InlineData("Ok(Stored).Then(s => s)")]
+    [InlineData("Ok(Stored).Map(s => s).Then(s => s)")]
+    public async Task Generate_Should_ReportOnlyTheGuard_When_OkComposesAStoredStep(string body)
+    {
+        // arrange
+        var run = Compile([body], "referenced");
+
+        // act
+        var errors = await Errors(run);
+
+        // assert
+        var issue = Assert.Single(errors);
+        Assert.Equal("FOAM401", issue.Id);
+        Assert.Equal("Stored", Span(issue));
     }
 
     [Theory]

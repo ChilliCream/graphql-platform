@@ -1,0 +1,222 @@
+using Microsoft.CodeAnalysis;
+
+namespace Foam.Analyzers.Tests;
+
+public sealed class ResultUseTests
+{
+    private const string Source = """
+        using System;
+        using System.Collections.Generic;
+        using System.Linq;
+        using System.Threading.Tasks;
+        using Foam;
+        using static Foam.Flow;
+        using static Steps;
+
+        public sealed record Project(int Id);
+        public sealed record Pair(Load Value, int Other);
+
+        [Step] public sealed partial record Load(int Id) { private Project Execute() => new(Id); }
+        [Step] public readonly partial record struct Fast(int Id) { private Project Execute() => new(Id); }
+        [Step] public sealed partial record Touch(int Id) { private void Execute() { } }
+
+        public sealed class Add
+        {
+            public static Load operator +(Result<Project> result, Add other) => Load(1);
+        }
+        """;
+
+    [Theory]
+    [InlineData("static object Run() => Load(1) ?? Ok(new Project(2));")]
+    [InlineData("static object Run(Fast? value) => value ?? Ok(new Project(2));")]
+    [InlineData("static Result<Project>? Run(Fast? value) => value;")]
+    [InlineData("static object Run() { Result<Project>? r = null; r ??= Load(1); return r; }")]
+    [InlineData("static object Run() { Result<Project> r = Ok(new Project(1)); r += new Add(); return r; }")]
+    [InlineData("static object Run() { var r = Load(1); r += new Add(); return r; }")]
+    [InlineData("static object? Run((Load, int)? value) { (Result<Project>, int)? result = value; return result; }")]
+    [InlineData("static object? Run((Load, int)? value) => ((Result<Project>, int)?)value;")]
+    [InlineData("static object? Run(((Load, int), int)? value) => (((Result<Project>, int), int)?)value;")]
+    [InlineData(
+        "static object Run() { (Result<Project>, int)[] values = [.. new[] { (Load(1), 2) }]; return values; }")]
+    [InlineData(
+        """
+            static object Run((Load, int)?[] source)
+            {
+                ReadOnlySpan<(Result<Project>, int)?> values = [.. source];
+                return values.Length;
+            }
+            """)]
+    [InlineData(
+        """
+            static object Run((Load, int)[] values)
+            {
+                foreach ((Result<Project>, int) value in values) { return value; }
+                return 0;
+            }
+            """)]
+    [InlineData(
+        """
+            static object Run((Load, int)[] values)
+            {
+                foreach ((Result<Project> value, int other) in values) { return value; }
+                return 0;
+            }
+            """)]
+    [InlineData(
+        """
+            static object Run(Pair[] values)
+            {
+                foreach ((Result<Project> value, int other) in values) { return value; }
+                return 0;
+            }
+            """)]
+    [InlineData(
+        """
+            static async Task<object> Run(IAsyncEnumerable<(Load, int)> values)
+            {
+                await foreach ((Result<Project>, int) value in values) { return value; }
+                return 0;
+            }
+            """)]
+    [InlineData(
+        """
+            static async Task<object> Run(IAsyncEnumerable<Pair> values)
+            {
+                await foreach ((Result<Project> value, int other) in values) { return value; }
+                return 0;
+            }
+            """)]
+    [InlineData("static object Run() { (Result<Project> value, int other) = new Pair(Load(1), 2); return value; }")]
+    [InlineData(
+        """
+            static object Run()
+            {
+                (int tag, (Result<Project> value, int other)) = (0, new Pair(Load(1), 2));
+                return value;
+            }
+            """)]
+    public async Task Analyze_Should_ReportUnexecutedStep_When_AConversionIsStoredOnAnOuterOperation(string member)
+    {
+        // arrange
+        var run = Compile($"internal static class Outside {{ {member} }}");
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Empty(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static issue => issue.Severity == DiagnosticSeverity.Error));
+        Assert.Equal("FOAM205", Assert.Single(issues).Id);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_ReportBothOperands_When_BothCoalescesConvertAStep()
+    {
+        // arrange
+        var run = Compile(
+            """
+            internal static class Outside
+            {
+                public static object Run(Load? first, Load? second) => first ?? second ?? Ok(new Project(2));
+            }
+            """);
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        Assert.Equal(["FOAM205", "FOAM205"], issues.Select(static issue => issue.Id));
+        Assert.Equal(
+            ["first", "second"],
+            issues.Select(issue =>
+                issue
+                    .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                    .ToString(issue.Location.SourceSpan)
+            ));
+    }
+
+    [Theory]
+    [InlineData("private int Execute() { var r = Load(1) ?? Ok(new Project(1)); return r.Value.Id; }")]
+    [InlineData("private IStep<Project> Execute() => Load(Id).Map(p => (Load(1) ?? Ok(p)).Value);")]
+    [InlineData("private IStep<Project> Execute() => from p in Load(Id) select (Load(1) ?? Ok(p)).Value;")]
+    [InlineData("private IStep<Project> Execute() => Load(Id).Do(p => When((Load(1) ?? Ok(p)).IsOk, Touch(1)));")]
+    [InlineData("private IStep<Project> Execute() => Load((Load(1) ?? Ok(new Project(1))).Value.Id);")]
+    public async Task Analyze_Should_ReportUnexecutedStep_When_CoalesceConvertsAStepInData(string execute)
+    {
+        // arrange
+        var run = Compile($"[Step] public sealed partial record Case(int Id) {{ {execute} }}");
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(issues, static issue => issue.Id == "FOAM205");
+        var text = issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken);
+        Assert.Equal("Load(1)", text.ToString(issue.Location.SourceSpan));
+    }
+
+    [Theory]
+    [InlineData("Load(Id).Map(p => Id > 0 ? Ok(Load(1)) : Ok(p)).Map(r => r.Value)", "Map")]
+    [InlineData("from p in Load(Id) let r = Ok(Load(1)) select p", "let")]
+    [InlineData("Provide(Load(Id), Ok(Load(1)))", "Provide")]
+    public async Task Analyze_Should_ReportOnlyTheProjection_When_ResultUseIsAlsoAProjection(string body, string kind)
+    {
+        // arrange
+        var run = Compile(
+            $"[Step] public sealed partial record Case(int Id) {{ private IStep<Project> Execute() => {body}; }}");
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(issues, static issue => issue.Id == "FOAM205");
+        Assert.Contains($"'{kind}' treats", issue.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_NameTheStepInterface_When_CSharpConvertsAConditionalArmOutsideAPlan()
+    {
+        // arrange
+        var run = Compile(
+            """
+            public static class Outside
+            {
+                public static IStep<Project> Pick(int id) => id > 0 ? Load(1) : Ok(new Project(2));
+            }
+            """);
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(issues);
+        Assert.Equal("FOAM205", issue.Id);
+        Assert.Contains("'(IStep<Project>)Load(1)'", issue.GetMessage(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Analyze_Should_LeaveTheValueAlone_When_TheQueryHasAnExplicitRangeType()
+    {
+        // arrange
+        var run = Compile(
+            """
+            public static class Outside
+            {
+                public static IEnumerable<Result<Project>> Read(object[] items)
+                    => from Result<Project> item in items select item;
+            }
+            """);
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(issues);
+    }
+
+    private static RunResult Compile(string source)
+        => new CompilationTest(Source + "\n" + source, withImplementationOutput: true).Run(allowAuthoredErrors: true);
+}

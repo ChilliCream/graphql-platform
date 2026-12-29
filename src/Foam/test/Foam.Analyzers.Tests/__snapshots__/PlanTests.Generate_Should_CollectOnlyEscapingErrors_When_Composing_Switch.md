@@ -60,6 +60,9 @@ namespace Orders
     [global::Foam.StepContractAttribute(typeof(global::Orders.Missing), IsSynchronous = true, CanReplace = true)]
     partial record struct Load : global::Foam.IStep<global::Orders.Item, Load.Error>, global::Foam.ITypedStep<global::Orders.Item, Load.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Orders.Item>(Load step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Orders.Item>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -234,6 +237,9 @@ namespace Orders
     [global::Foam.StepContractAttribute(IsSynchronous = true)]
     partial record struct Save : global::Foam.IStep<global::Orders.Item, global::Foam.Never>, global::Foam.ITypedStep<global::Orders.Item, Save.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Orders.Item>(Save step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Orders.Item>)step);
         [global::System.Diagnostics.StackTraceHidden]
         [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::Orders.Item>> RunAsync(global::Foam.StepContext context)
@@ -577,6 +583,9 @@ namespace Orders
     [global::Foam.StepContractAttribute(typeof(global::Orders.Denied))]
     partial record Authorize : global::Foam.IStep<global::Foam.Unit, Authorize.Error>, global::Foam.ITypedStep<global::Foam.Unit, Authorize.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Foam.Unit>(Authorize step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Foam.Unit>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -742,6 +751,9 @@ namespace Orders
     [global::Foam.StepContractAttribute(typeof(global::Orders.Missing))]
     partial record Write : global::Foam.IStep<global::Orders.Item, Write.Error>, global::Foam.ITypedStep<global::Orders.Item, Write.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Orders.Item>(Write step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Orders.Item>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

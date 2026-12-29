@@ -246,6 +246,9 @@
   <data name="ThrowHelper_NullScopeResource_What" xml:space="preserve">
     <value>Cannot provide scoped resource '{0}'.</value>
   </data>
+  <data name="ThrowHelper_OkOutsideComposition" xml:space="preserve">
+    <value>Ok(step) runs a step only inside a composition.</value>
+  </data>
   <data name="ThrowHelper_RecursionTooDeep_Fix" xml:space="preserve">
     <value>Check the data for a cycle, or use a step that loops.</value>
   </data>

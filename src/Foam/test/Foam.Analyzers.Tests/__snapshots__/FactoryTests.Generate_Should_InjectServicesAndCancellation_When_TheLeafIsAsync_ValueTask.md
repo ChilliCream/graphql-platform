@@ -43,6 +43,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Missing))]
 partial record Find : global::Foam.IStep<global::System.String, Find.Error>, global::Foam.ITypedStep<global::System.String, Find.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.String>(Find step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.String>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {

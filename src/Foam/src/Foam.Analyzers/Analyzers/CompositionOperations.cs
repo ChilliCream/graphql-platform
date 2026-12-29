@@ -1,6 +1,7 @@
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Inspectors;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -89,8 +90,7 @@ internal static class CompositionOperations
         => SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, marker.ContainingAssembly);
 
     /// <summary>
-    /// Reports whether a select clause holds a step that the query runs, instead of a value that it returns.
-    /// An inline result counts as a value.
+    /// Reports whether a select clause runs a step or an inline result branch instead of projecting a value.
     /// </summary>
     public static bool RunsSelectedStep(
         SemanticModel model,
@@ -98,7 +98,8 @@ internal static class CompositionOperations
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
     {
-        if (model.GetTypeInfo(select.Expression, cancellationToken).Type.IsDefinition(symbols.Result))
+        if (model.GetTypeInfo(select.Expression, cancellationToken).Type.IsDefinition(symbols.Result)
+            && !RunsInlineResult(select.Expression, isArm: false))
         {
             return false;
         }
@@ -117,7 +118,47 @@ internal static class CompositionOperations
             && method.ContainingType.IsDefinition(symbols.StepExtensions)
             && method.OriginalDefinition.Parameters.Last().Type is INamedTypeSymbol { DelegateInvokeMethod: { } next }
             && next.ReturnType.IsDefinition(symbols.Step);
+
+        bool RunsInlineResult(ExpressionSyntax expression, bool isArm)
+        {
+            expression = SymbolExtensions.Unwrap(expression);
+            switch (expression)
+            {
+                case PostfixUnaryExpressionSyntax suppression
+                    when suppression.IsKind(SyntaxKind.SuppressNullableWarningExpression):
+                    return RunsInlineResult(suppression.Operand, isArm);
+                case ConditionalExpressionSyntax conditional:
+                    return RunsInlineResult(conditional.WhenTrue, isArm: true)
+                        || RunsInlineResult(conditional.WhenFalse, isArm: true);
+                case SwitchExpressionSyntax match:
+                    return match.Arms.Any(arm => RunsInlineResult(arm.Expression, isArm: true));
+                case InvocationExpressionSyntax invocation
+                    when model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol target
+                        && target.ContainingType.IsDefinition(symbols.Flow)
+                        && target.Name is "Ok" or "Error":
+                    return isArm || IsOkOfStep(target, symbols);
+                default:
+                    return isArm
+                        && model.GetTypeInfo(expression, cancellationToken).Type is { } type
+                        && !type.IsDefinition(symbols.Result)
+                        && IsComputation(type, symbols);
+            }
+        }
     }
+
+    public static bool IsOkOfStep(IMethodSymbol? method, KnownTypeSymbols symbols)
+        => method is { Name: "Ok", Arity: 2 } && method.ContainingType.IsDefinition(symbols.Flow);
+
+    public static bool IsGeneratedResultConversion(IMethodSymbol? method, KnownTypeSymbols symbols)
+        => method is { MethodKind: MethodKind.Conversion, Parameters.Length: 1 }
+        && method.ReturnType.IsDefinition(symbols.Result)
+        && IsComputation(method.Parameters[0].Type, symbols)
+        && method
+            .GetAttributes()
+            .Any(static attribute =>
+                attribute.AttributeClass?.ToDisplayString()
+                == "System.Runtime.CompilerServices.CompilerGeneratedAttribute"
+            );
 
     public static bool IsComputation(ITypeSymbol? type, KnownTypeSymbols symbols)
         => type is not null

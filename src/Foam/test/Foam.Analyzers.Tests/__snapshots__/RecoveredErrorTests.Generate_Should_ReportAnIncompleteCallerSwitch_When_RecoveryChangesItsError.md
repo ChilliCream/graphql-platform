@@ -152,6 +152,9 @@ namespace Reservation
     [global::Foam.StepContractAttribute(typeof(global::Reservation.Denied), typeof(global::Reservation.Missing), IsSynchronous = true, CanReplace = true)]
     partial record FindSeat : global::Foam.IStep<global::System.Int32, FindSeat.Error>, global::Foam.ITypedStep<global::System.Int32, FindSeat.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(FindSeat step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -526,6 +529,9 @@ namespace Reservation
     [global::Foam.StepContractAttribute(typeof(global::Reservation.Denied), typeof(global::Reservation.RetryLater))]
     partial record ReserveSeat : global::Foam.IStep<global::System.Int32, ReserveSeat.Error>, global::Foam.ITypedStep<global::System.Int32, ReserveSeat.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(ReserveSeat step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

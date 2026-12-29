@@ -7,6 +7,44 @@ namespace Foam.Analyzers.Tests;
 
 public class UsageTests
 {
+    [Fact]
+    public async Task Analyze_Should_ReportTheConversion_When_AnHttpHandlerReturnsAResult()
+    {
+        // arrange
+        var test = new CompilationTest(
+            """
+            using Foam;
+            using Microsoft.AspNetCore.Builder;
+            using static Example.Steps;
+
+            namespace Example;
+
+            [Step]
+            internal sealed partial record Load(int Id)
+            {
+                private int Execute() => Id;
+            }
+
+            internal static class Handler
+            {
+                public static void Map(WebApplication app)
+                    => app.MapGet("/product", Result<int> () => Load(1));
+            }
+            """,
+            withAspNetCore: true,
+            withImplementationOutput: true);
+
+        // act
+        var run = test.Run(allowAuthoredErrors: true);
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        var issue = Assert.Single(issues, static item => item.Id == "FOAM205");
+        var source = issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken);
+        Assert.Equal("Load(1)", source.ToString(issue.Location.SourceSpan));
+    }
+
     [Theory]
     [InlineData("Factory", "Steps.Load().Execute()")]
     [InlineData("Constructor", "new Load().Execute()")]
@@ -896,7 +934,7 @@ public class UsageTests
     [Theory]
     [InlineData("Let", "from x in Load() let ignored = Load() select x")]
     [InlineData("Map", "Load().Map(x => Load())")]
-    [InlineData("Operator", "Load().Then(x => Ok(Load()))")]
+    [InlineData("Operator", "Load().Then(x => Ok<Load>(Load()))")]
     public async Task Analyze_Should_ReportUnexecutedStep_When_StepIsUsedAsData(string caseName, string plan)
     {
         // arrange
@@ -943,11 +981,8 @@ public class UsageTests
     [InlineData("Map", "Ok(id)")]
     [InlineData("select", "Ok(id)")]
     [InlineData("Map", "id == 1 ? Ok(id) : Error(new ProjectMissing(id))")]
-    [InlineData("select", "id == 1 ? Ok(id) : Error(new ProjectMissing(id))")]
     [InlineData("Map", "id switch { 1 => Ok(id), _ => Error(new ProjectMissing(id)) }")]
-    [InlineData("select", "id switch { 1 => Ok(id), _ => Error(new ProjectMissing(id)) }")]
     [InlineData("Map", "id == 1 ? (Ok(id)) : (id == 2 ? Ok(2) : Error(new ProjectMissing(id)))")]
-    [InlineData("select", "id == 1 ? (Ok(id)) : (id == 2 ? Ok(2) : Error(new ProjectMissing(id)))")]
     public async Task Analyze_Should_SuggestContinuing_When_ProjectionReturnsAnInlineResult(string kind, string result)
     {
         // arrange
@@ -982,18 +1017,48 @@ public class UsageTests
     }
 
     [Theory]
+    [InlineData("id == 1 ? Ok(id) : Error(new ProjectMissing(id))")]
+    [InlineData("id switch { 1 => Ok(id), _ => Error(new ProjectMissing(id)) }")]
+    [InlineData("id == 1 ? (Ok(id)) : (id == 2 ? Ok(2) : Error(new ProjectMissing(id)))")]
+    public async Task Analyze_Should_AcceptValueAndFailure_When_SelectBranchesReturnAnInlineResult(string result)
+    {
+        // arrange
+        var test = CreateResultProjection($"from id in FindProject(Id) select {result}", "int");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+    }
+
+    [Fact]
+    public async Task Analyze_Should_RejectDefault_When_SelectRunsAnInlineResultBranch()
+    {
+        // arrange
+        var test = CreateResultProjection(
+            "from id in FindProject(Id) select id switch { 1 => Ok(id), _ => default }",
+            "int");
+
+        // act
+        var run = test.Run();
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(issues);
+        Assert.Equal("FOAM201", issue.Id);
+        var text = run.Input.SyntaxTrees.Single().GetText(TestContext.Current.CancellationToken);
+        Assert.Equal("default", text.ToString(issue.Location.SourceSpan));
+    }
+
+    [Theory]
     [InlineData("Map", "{ return Ok(id); }", "Ok(id)", "Result<int>", "Foam.Result<int>")]
     [InlineData("Map", "Error(new ProjectMissing(id))", "Error(new ProjectMissing(id))", "Failure", "Foam.Failure")]
     [InlineData("select", "Error(new ProjectMissing(id))", "Error(new ProjectMissing(id))", "Failure", "Foam.Failure")]
     [InlineData("Map", "Helpers.Ok(id)", "Helpers.Ok(id)", "Result<int>", "Foam.Result<int>")]
     [InlineData("select", "Helpers.Ok(id)", "Helpers.Ok(id)", "Result<int>", "Foam.Result<int>")]
     [InlineData("Map", "id == 1 ? Ok(id) : default", "id == 1 ? Ok(id) : default", "Result<int>", "Foam.Result<int>")]
-    [InlineData(
-        "select",
-        "id switch { 1 => Ok(id), _ => default }",
-        "id switch { 1 => Ok(id), _ => default }",
-        "Result<int>",
-        "Foam.Result<int>")]
     [InlineData("Map", "(object)Ok(id)", "Ok(id)", "object", "Foam.Result<int>")]
     [InlineData(
         "Map",
@@ -1025,7 +1090,7 @@ public class UsageTests
                 .ToString(issue.Location.SourceSpan));
         Assert.Equal(
             $"'{span}' creates an unexecuted step in 'PreviewProject'. '{kind}' treats the '{reportedType}' as data. "
-                + "Compose the step instead of returning it as data. Do not wrap the step in Ok."
+                + "Compose the step instead of returning it as data."
                 + DiagnosticMessages.Docs("FOAM205"),
             issue.GetMessage());
         Assert.Equal("", issue.Properties["foam.fix"]);

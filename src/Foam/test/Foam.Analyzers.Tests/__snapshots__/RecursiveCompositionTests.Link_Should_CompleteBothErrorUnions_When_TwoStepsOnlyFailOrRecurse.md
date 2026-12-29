@@ -39,6 +39,9 @@ namespace Recursion
     [global::Foam.StepContractAttribute(typeof(global::Recursion.E1), typeof(global::Recursion.E2))]
     partial record A : global::Foam.IStep<global::System.Int32, A.Error>, global::Foam.ITypedStep<global::System.Int32, A.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(A step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -235,6 +238,9 @@ namespace Recursion
     [global::Foam.StepContractAttribute(typeof(global::Recursion.E1), typeof(global::Recursion.E2))]
     partial record B : global::Foam.IStep<global::System.Int32, B.Error>, global::Foam.ITypedStep<global::System.Int32, B.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(B step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -431,6 +437,9 @@ namespace Recursion
     [global::Foam.StepContractAttribute(typeof(global::Recursion.E1), IsSynchronous = true)]
     partial record FailOne : global::Foam.IStep<global::System.Int32, FailOne.Error>, global::Foam.ITypedStep<global::System.Int32, FailOne.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(FailOne step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -610,6 +619,9 @@ namespace Recursion
     [global::Foam.StepContractAttribute(typeof(global::Recursion.E2), IsSynchronous = true)]
     partial record FailTwo : global::Foam.IStep<global::System.Int32, FailTwo.Error>, global::Foam.ITypedStep<global::System.Int32, FailTwo.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(FailTwo step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

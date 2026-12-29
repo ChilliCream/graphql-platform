@@ -76,7 +76,7 @@ public sealed partial record Composition(Scalar Id, object? Fallback)
     "WarningLevel": 0,
     "Location": "Leaf.cs: (5,56)-(5,67)",
     "MessageFormat": "{0}",
-    "Message": "'(Payload)Id' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
+    "Message": "'(Payload)Id' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -99,7 +99,7 @@ public sealed partial record Composition(Scalar Id, object? Fallback)
     "WarningLevel": 0,
     "Location": "Steps.cs: (5,55)-(5,66)",
     "MessageFormat": "{0}",
-    "Message": "'(Payload)Id' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
+    "Message": "'(Payload)Id' creates an unexecuted step in 'Composition'. 'Ok' treats the 'StepPayload' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -135,6 +135,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
 partial record Leaf : global::Foam.IStep<global::System.Object, global::Foam.Never>, global::Foam.ITypedStep<global::System.Object, Leaf.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Object>(Leaf step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Object>)step);
     [global::System.Diagnostics.StackTraceHidden]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::System.Object>> RunAsync(global::Foam.StepContext context)
@@ -281,6 +284,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute]
 partial record Composition : global::Foam.IStep<global::System.Object, global::Foam.Never>, global::Foam.ITypedStep<global::System.Object, Composition.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Object>(Composition step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Object>)step);
     public static global::Foam.StepReplacement Replace(global::System.Func<Composition, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
     {
         global::System.ArgumentNullException.ThrowIfNull(replacement);

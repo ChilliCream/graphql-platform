@@ -34,6 +34,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Take : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Take.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Take step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Diagnostics.StackTraceHidden]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::System.Int32>> RunAsync(global::Foam.StepContext context)
@@ -133,6 +136,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Val<T> : global::Foam.IStep<T, global::Foam.Never>, global::Foam.ITypedStep<T, Val<T>.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<T>(Val<T> step) => global::Foam.Flow.Ok((global::Foam.IStep<T>)step);
     [global::System.Diagnostics.StackTraceHidden]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public global::System.Threading.Tasks.ValueTask<global::Foam.Result<T>> RunAsync(global::Foam.StepContext context)
@@ -360,6 +366,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute]
 partial record Report : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Report.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Report step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     public static global::Foam.StepReplacement Replace(global::System.Func<Report, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
     {
         global::System.ArgumentNullException.ThrowIfNull(replacement);

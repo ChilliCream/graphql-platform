@@ -24,12 +24,24 @@ internal static class BoundLeafOutcomes
         SyntaxNodeAnalysisContext context,
         AttributeData contract,
         KnownTypeSymbols symbols)
+        => Read(
+            context.SemanticModel,
+            (MethodDeclarationSyntax)context.Node,
+            contract,
+            symbols,
+            context.CancellationToken);
+
+    public static ImmutableArray<Outcome> Read(
+        SemanticModel model,
+        MethodDeclarationSyntax syntax,
+        AttributeData contract,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
     {
-        var syntax = (MethodDeclarationSyntax)context.Node;
-        var entries = s_cache.GetValue(context.Compilation, static _ => new());
+        var entries = s_cache.GetValue(model.Compilation, static _ => new());
         return entries
             .GetOrAdd((syntax.SyntaxTree, syntax.Span), static _ => new())
-            .Read(context, syntax, contract, symbols);
+            .Read(model, syntax, contract, symbols, cancellationToken);
     }
 
     internal enum OutcomeKind
@@ -48,22 +60,22 @@ internal static class BoundLeafOutcomes
         private ImmutableArray<Outcome> _outcomes;
 
         public ImmutableArray<Outcome> Read(
-            SyntaxNodeAnalysisContext context,
+            SemanticModel model,
             MethodDeclarationSyntax syntax,
             AttributeData contract,
-            KnownTypeSymbols symbols)
+            KnownTypeSymbols symbols,
+            CancellationToken cancellationToken)
         {
             lock (_sync)
             {
-                context.CancellationToken.ThrowIfCancellationRequested();
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!_outcomes.IsDefault)
                 {
                     return _outcomes;
                 }
 
                 var flow = symbols.FindFlowIn(contract.AttributeClass!.ContainingAssembly);
-                var model = context.SemanticModel;
-                var outcomes = new LeafOutcomes(model, symbols, context.CancellationToken).ReadBound(syntax);
+                var outcomes = new LeafOutcomes(model, symbols, cancellationToken).ReadBound(syntax);
                 var bound = ImmutableArray.CreateBuilder<Outcome>(outcomes.Count);
                 foreach (var outcome in outcomes)
                 {
@@ -72,7 +84,7 @@ internal static class BoundLeafOutcomes
                         && CompositionOperationTable.Has(
                             SymbolExtensions.NameOf(call.Expression),
                             CompositionOperationFlags.LeafOutcome)
-                            ? model.GetSymbolInfo(call, context.CancellationToken).Symbol as IMethodSymbol
+                            ? model.GetSymbolInfo(call, cancellationToken).Symbol as IMethodSymbol
                             : null;
                     var kind =
                         method is null ? OutcomeKind.Unclear

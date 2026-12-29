@@ -118,7 +118,7 @@ public sealed class GuardedValueTests
             ("Ok(new[] { Audited(P) }).Map(_ => P)", "Audited(P)"),
             ("Ok(new[] { Named<Writable>(P) }).Map(_ => P)", "Named<Writable>(P)"),
             ("Ok<object>(Touch(P)).Map(_ => P)", "Touch(P)"),
-            ("Ok(Choice<Project>(Touch(P))).Map(_ => P)", "Touch(P)"),
+            ("Ok<IStep<Project>>(Choice<Project>(Touch(P))).Map(_ => P)", "Touch(P)"),
             ("from p in Ok(P) let work = new IStep<Project>[] { Touch(p) } from r in work[0] select r", "Touch(p)"),
             ("Ok(P).Map(p => new IStep<Project>[] { Touch(p) }).Then(work => work[0])", "Touch(p)"),
             ("ForEach(new IStep<Project>[] { Touch(P) }, s => s).Map(items => items[0])", "Touch(P)"),
@@ -369,7 +369,7 @@ public sealed class GuardedValueTests
         => new(
             [
                 "Load(P).Do(Check).Then(p => Touch(p)).Map(p => p.MissingMember)",
-                "Load(P).Do(Check).Then(p => P.Id > 0 ? Touch(p) : Ok(p))",
+                "Load(P).Do(Check).Then(p => P.Id > 0 ? Touch(p) : Ok(0))",
                 "Load(P).Do(Check).Then(p => Touch(p).)"
             ],
             [false, true]);

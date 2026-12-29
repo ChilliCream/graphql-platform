@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Foam.Analyzers.Helpers;
 
@@ -22,6 +23,48 @@ internal static class ForEachTypes
     public static string? Result(string? body, bool collect)
         => body is null ? null
         : !collect && body == Unit ? Unit : $"{ArrayPrefix}{body}>";
+
+    public static ITypeSymbol? CollectionElementType(Compilation compilation, ICollectionExpressionOperation collection)
+    {
+        if (collection.Type is IArrayTypeSymbol array)
+        {
+            return array.ElementType;
+        }
+
+        if (collection.ConstructMethod is { IsStatic: true } builder
+            && builder.Parameters.LastOrDefault()?.Type is INamedTypeSymbol { TypeArguments.Length: 1 } span)
+        {
+            // C# requires a ReadOnlySpan<T> as the builder method's last parameter.
+            return span.TypeArguments[0];
+        }
+
+        if (collection.Type is not INamedTypeSymbol { TypeArguments.Length: 1 } type)
+        {
+            return null;
+        }
+
+        var standard = type.Name switch
+        {
+            "List" => "System.Collections.Generic.List`1",
+            "HashSet" => "System.Collections.Generic.HashSet`1",
+            "Span" => "System.Span`1",
+            "ReadOnlySpan" => "System.ReadOnlySpan`1",
+            _ => null
+        };
+        return
+            type.OriginalDefinition.SpecialType
+                is SpecialType.System_Collections_Generic_IEnumerable_T
+                    or SpecialType.System_Collections_Generic_ICollection_T
+                    or SpecialType.System_Collections_Generic_IList_T
+                    or SpecialType.System_Collections_Generic_IReadOnlyCollection_T
+                    or SpecialType.System_Collections_Generic_IReadOnlyList_T
+            || standard is not null
+                && SymbolEqualityComparer.Default.Equals(
+                    type.OriginalDefinition,
+                    compilation.GetTypeByMetadataName(standard))
+            ? type.TypeArguments[0]
+            : null;
+    }
 
     public static ITypeSymbol? ElementType(Compilation compilation, ITypeSymbol? source)
     {

@@ -193,6 +193,9 @@ namespace Alpha
     [global::Foam.StepContractAttribute(typeof(global::Alpha.Deleted), IsSynchronous = true)]
     partial record Load : global::Foam.IStep<global::System.Int32, Load.Error>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Load step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -667,6 +670,9 @@ namespace App
     [global::Foam.StepContractAttribute]
     partial record Chained : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Chained.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Chained step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         public static global::Foam.StepReplacement Replace(global::System.Func<Chained, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
         {
             global::System.ArgumentNullException.ThrowIfNull(replacement);
@@ -756,6 +762,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(Remote::Alpha.Missing))]
     partial record Direct : global::Foam.IStep<global::System.Int32, Direct.Error>, global::Foam.ITypedStep<global::System.Int32, Direct.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Direct step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -921,6 +930,9 @@ namespace App
     [global::Foam.StepContractAttribute]
     partial record FactoryAlias : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, FactoryAlias.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(FactoryAlias step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         public static global::Foam.StepReplacement Replace(global::System.Func<FactoryAlias, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
         {
             global::System.ArgumentNullException.ThrowIfNull(replacement);
@@ -1010,6 +1022,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(Remote::Alpha.Missing))]
     partial record MethodGroup : global::Foam.IStep<global::System.Int32, MethodGroup.Error>, global::Foam.ITypedStep<global::System.Int32, MethodGroup.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(MethodGroup step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -1176,6 +1191,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(Remote::Alpha.Missing))]
     partial record NamespaceAlias : global::Foam.IStep<global::System.Int32, NamespaceAlias.Error>, global::Foam.ITypedStep<global::System.Int32, NamespaceAlias.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(NamespaceAlias step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -1342,6 +1360,9 @@ namespace App
     [global::Foam.StepContractAttribute(typeof(Remote::Alpha.Missing))]
     partial record Static : global::Foam.IStep<global::System.Int32, Static.Error>, global::Foam.ITypedStep<global::System.Int32, Static.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Static step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

@@ -674,9 +674,9 @@ public sealed class AssumptionTests
 
     [Theory]
     [InlineData("Ok(1).Map(_ => Rename(P, \"x\").Assume<Writable>()).Map(_ => P)", "FOAM201, FOAM205")]
-    [InlineData("Ok(Rename(P, \"x\").Assume<Writable>()).Map(_ => P)", "FOAM201, FOAM205")]
+    [InlineData("Ok(Rename(P, \"x\").Assume<Writable>()).Map(_ => P)", "FOAM201")]
     [InlineData("from a in Ok(1) let b = Local(P).Assume<Writable>() select P", "FOAM201, FOAM205")]
-    [InlineData("Ok(Local(P).Assume<Writable>()).Then(a => a)", "FOAM205, FOAM214")]
+    [InlineData("Ok(Local(P).Assume<Writable>()).Then(a => a)", "FOAM214")]
     [InlineData("from a in Ok(1) let b = Local(P).Assume<Writable>() from c in b select c", "FOAM205, FOAM214")]
     [InlineData("Local(Local(P).Assume<Writable>().P)", "FOAM206, FOAM401")]
     [InlineData("Ok(Local(P).Assume<Writable>().P)", "FOAM206")]

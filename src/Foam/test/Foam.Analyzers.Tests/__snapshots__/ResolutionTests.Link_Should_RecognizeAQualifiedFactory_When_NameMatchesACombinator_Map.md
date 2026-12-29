@@ -29,6 +29,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Gone), IsSynchronous = true)]
 partial record Map : global::Foam.IStep<global::System.Int32, Map.Error>, global::Foam.ITypedStep<global::System.Int32, Map.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Map step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {
@@ -258,6 +261,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Gone))]
 partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Read step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {

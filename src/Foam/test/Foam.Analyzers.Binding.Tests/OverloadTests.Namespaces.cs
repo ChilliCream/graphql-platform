@@ -189,6 +189,12 @@ public sealed partial class OverloadTests
     [InlineData(
         "from p in GetProjectById(1) from i in GetInitiativeById(2) select CanWrite(Session, i)",
         "Initiatives")]
+    [InlineData(
+        "from p in GetProjectById(1) from i in GetInitiativeById(2) select Ok(CanWrite(Session, p))",
+        "Projects")]
+    [InlineData(
+        "from p in GetProjectById(1) from i in GetInitiativeById(2) select Ok(CanWrite(Session, i))",
+        "Initiatives")]
     public async Task Link_Should_AgreeWithCSharp_When_TheSelectClauseCallsAStep(string body, string chosen)
     {
         // arrange

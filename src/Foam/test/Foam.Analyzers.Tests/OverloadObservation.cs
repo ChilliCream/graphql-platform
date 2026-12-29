@@ -74,7 +74,8 @@ internal sealed partial record OverloadObservation(
         string? entry = null,
         RunResult? library = null,
         string runtime = "Foam.StepRuntime.Default",
-        string plan = "Plan")
+        string plan = "Plan",
+        bool includeSuccessValue = false)
     {
         var run = test.Run(allowAuthoredErrors: true);
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -93,7 +94,7 @@ internal sealed partial record OverloadObservation(
             .ToArray();
         var ran =
             errors.Length == 0 && issues.Length == 0 && entry is not null
-                ? await RunAsync(run, caller, entry, library, runtime, plan)
+                ? await RunAsync(run, caller, entry, library, runtime, plan, includeSuccessValue)
                 : None;
         return new(
             Join(ReadPlan(run, caller)),
@@ -178,9 +179,11 @@ internal sealed partial record OverloadObservation(
         string entry,
         RunResult? library,
         string runtime,
-        string plan)
+        string plan,
+        bool includeSuccessValue)
     {
         // This class is added after generation, so it takes no part in the choice.
+        var success = includeSuccessValue ? """new[] { $"{result.Value}" }""" : "System.Array.Empty<string>()";
         var tree = CSharpSyntaxTree.ParseText(
             $$"""
             public static class OverloadEntry
@@ -193,7 +196,7 @@ internal sealed partial record OverloadObservation(
                     return
                     [
                         .. Model.Ran.Steps,
-                        .. result.IsOk ? System.Array.Empty<string>() : [result.Error.Value.ToString()!]
+                        .. result.IsOk ? {{success}} : [result.Error.Value.ToString()!]
                     ];
                 }
             }

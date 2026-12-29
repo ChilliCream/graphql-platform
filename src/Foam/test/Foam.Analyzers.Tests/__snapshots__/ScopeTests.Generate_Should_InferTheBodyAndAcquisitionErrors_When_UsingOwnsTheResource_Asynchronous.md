@@ -47,6 +47,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Busy), IsSynchronous = true)]
 partial record Open : global::Foam.IStep<global::ILease, Open.Error>, global::Foam.ITypedStep<global::ILease, Open.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::ILease>(Open step) => global::Foam.Flow.Ok((global::Foam.IStep<global::ILease>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {
@@ -226,6 +229,9 @@ public static partial class Steps
     false, IsSynchronous = true)]
 partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Read step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {
@@ -595,6 +601,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Busy), typeof(global::Missing))]
 partial record Lookup : global::Foam.IStep<global::System.Int32, Lookup.Error>, global::Foam.ITypedStep<global::System.Int32, Lookup.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Int32>(Lookup step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {

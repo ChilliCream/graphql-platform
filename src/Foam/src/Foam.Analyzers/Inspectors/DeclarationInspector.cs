@@ -468,6 +468,10 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
                         ? RecordFlags.HasAssumeMember
                         : RecordFlags.None)
                 | (HidesEntry(context) ? RecordFlags.HidesRunAsync : RecordFlags.None)
+                | (
+                    HasResultConversion(type, resultType, symbols, context.SemanticModel.Compilation)
+                        ? RecordFlags.HasResultConversion
+                        : RecordFlags.None)
                 | basePlan
                 | (
                     isClosedLeaf
@@ -496,6 +500,22 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         }
         return new DeclarationInfo(shape, contract, plan);
     }
+
+    private static bool HasResultConversion(
+        INamedTypeSymbol step,
+        ITypeSymbol value,
+        KnownTypeSymbols symbols,
+        Compilation compilation)
+        => step.GetMembers()
+            .OfType<IMethodSymbol>()
+            .Any(method =>
+                method.MethodKind == MethodKind.Conversion
+                && method.Parameters.Length == 1
+                && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, step)
+                && method.ReturnType is INamedTypeSymbol { TypeArguments.Length: 1 } result
+                && result.IsDefinition(symbols.Result)
+                && compilation.ClassifyConversion(result.TypeArguments[0], value).IsIdentity
+            );
 
     // Under runtime async, an async caller awaits an async RunAsync without a Task, so a RunAsync that awaits Execute
     // is cheaper for that caller than one that hands out Execute's task.

@@ -57,6 +57,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Missing), typeof(global::Unavailable))]
 partial record struct Read : global::Foam.IStep<global::System.String, Read.Error>, global::Foam.ITypedStep<global::System.String, Read.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.String>(Read step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.String>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {
@@ -321,6 +324,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(typeof(global::Missing), typeof(global::Unavailable))]
 partial record Lookup : global::Foam.IStep<global::System.String, Lookup.Error>, global::Foam.ITypedStep<global::System.String, Lookup.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.String>(Lookup step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.String>)step);
     [global::System.Runtime.CompilerServices.Union]
     public readonly struct Error : Error.IUnionMembers
     {

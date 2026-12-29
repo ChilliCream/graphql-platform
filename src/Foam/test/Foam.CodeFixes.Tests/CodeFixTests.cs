@@ -376,7 +376,7 @@ public sealed class CodeFixTests
     }
 
     [Theory]
-    [InlineData("FOAM205", "Flow.Ok(Steps.Load()).Then(x => Steps.Load())")]
+    [InlineData("FOAM205", "Flow.Ok<Load>(Steps.Load()).Then(x => Steps.Load())")]
     [InlineData("FOAM205", "Steps.Load().Map(x => x > 0 ? (object)Steps.Load() : x).Then(x => Steps.Load())")]
     [InlineData("FOAM208", "Steps.Load().Do(x => Flow.Ok(\"text\"))")]
     public async Task RegisterCodeFixes_Should_OfferNothing_When_TheCompositionNeedsAnAuthorDecision(string id, string plan)

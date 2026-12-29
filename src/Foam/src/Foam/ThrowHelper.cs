@@ -7,6 +7,9 @@ namespace Foam;
 [StackTraceHidden]
 internal static class ThrowHelper
 {
+    public static InvalidOperationException OkOutsideComposition()
+        => new(FoamResources.ThrowHelper_OkOutsideComposition);
+
     public static InvalidOperationException Uninitialized()
         => InvalidOperation(
             "FOAM901",

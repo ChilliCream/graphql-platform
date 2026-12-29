@@ -47,6 +47,9 @@ namespace Stock
     [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
     partial record struct LoadOrder : global::Foam.IStep<global::Stock.Order, global::Foam.Never>, global::Foam.ITypedStep<global::Stock.Order, LoadOrder.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::Stock.Order>(LoadOrder step) => global::Foam.Flow.Ok((global::Foam.IStep<global::Stock.Order>)step);
         [global::System.Diagnostics.StackTraceHidden]
         [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
         public global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::Stock.Order>> RunAsync(global::Foam.StepContext context)
@@ -150,6 +153,9 @@ namespace Stock
     [global::Foam.StepContractAttribute(typeof(global::Stock.OutOfStock), IsSynchronous = true, CanReplace = true)]
     partial record struct Reserve : global::Foam.IStep<global::System.Int32, Reserve.Error>, global::Foam.ITypedStep<global::System.Int32, Reserve.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Int32>(Reserve step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {
@@ -436,6 +442,9 @@ namespace Stock
     [global::Foam.StepContractAttribute(typeof(global::Stock.OutOfStock))]
     partial record struct ReserveOrder : global::Foam.IStep<global::System.Collections.Immutable.ImmutableArray<global::System.Int32>, ReserveOrder.Error>, global::Foam.ITypedStep<global::System.Collections.Immutable.ImmutableArray<global::System.Int32>, ReserveOrder.Result>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<global::System.Collections.Immutable.ImmutableArray<global::System.Int32>>(ReserveOrder step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Collections.Immutable.ImmutableArray<global::System.Int32>>)step);
         [global::System.Runtime.CompilerServices.Union]
         public readonly struct Error : Error.IUnionMembers
         {

@@ -9,7 +9,7 @@ description: "Step used as data: what this Foam build error means and how to fix
 # What you saw
 
 ```text wrap
-'Steps.ReadTitle(id)' creates an unexecuted step in 'PreviewProject'. 'Map' treats the 'ReadTitle' as data. Compose the step instead of returning it as data: 'Steps.FindProject(Id).Then(id => Steps.ReadTitle(id))'. Do not wrap the step in Ok. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.
+'Steps.ReadTitle(id)' creates an unexecuted step in 'PreviewProject'. 'Map' treats the 'ReadTitle' as data. Compose the step instead of returning it as data: 'Steps.FindProject(Id).Then(id => Steps.ReadTitle(id))'. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.
 ```
 
 # Why it fires
@@ -113,7 +113,7 @@ public sealed partial record PreviewProject(int Id)
 }
 ```
 
-A query's `select` runs a step that it holds, but an inline result such as `select Ok(id)` is still a value. FOAM205 says: “Use 'from' to continue with the result, then select its value.” Move the result expression to a second `from` clause and select the value it binds.
+A query's `select` can run a step, `Ok(step)`, or a conditional or switch branch that produces a step or inline result. A bare `select Ok(id)` is still a value. FOAM205 says: “Use 'from' to continue with the result, then select its value.” Move the result expression to a second `from` clause and select the value it binds.
 
 ## A projection hides a step behind another type
 
@@ -248,7 +248,7 @@ using static Steps;
 [Step]
 public sealed partial record PreviewProject(int Id)
 {
-    private Result<ReadTitle> Execute() => Ok(ReadTitle(Id));
+    private Result<string> Execute() => Ok(ReadTitle(Id));
 }
 ```
 
@@ -357,7 +357,7 @@ public sealed partial record PreviewProject(int Id)
 
 # What not to do
 
-Do not wrap a step in `Ok` or cast it to `object`. Neither change runs the step. Use a composition operation to run it and pass its result onward. `[SuppressMessage]` has no effect on this error.
+Casting a step to `object` does not run it. `Ok(step)` only runs the step where the composition can run it directly. Use a composition operation to run the step and pass its result onward. `[SuppressMessage]` has no effect on this error.
 
 # Related
 

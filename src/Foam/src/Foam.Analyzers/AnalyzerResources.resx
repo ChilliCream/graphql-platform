@@ -519,6 +519,15 @@
   <data name="FactoryBindingAnalyzer_CheckMethodGroup_ExpectedFactory" xml:space="preserve">
     <value>the declared Foam factory for {0}</value>
   </data>
+  <data name="FactoryBindingAnalyzer_CheckPlanConversions_Found" xml:space="preserve">
+    <value>The plan would run the step without calling that operator.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckPlanConversions_Guide" xml:space="preserve">
+    <value>Call the step without the conversion, for example with 'Ok(step)', or compute the value in 'Map'.</value>
+  </data>
+  <data name="FactoryBindingAnalyzer_CheckPlanConversions_What" xml:space="preserve">
+    <value>C# calls '{1}' to convert '{0}'.</value>
+  </data>
   <data name="FactoryBindingAnalyzer_CheckQueryMethod_ExpectedOperation" xml:space="preserve">
     <value>Foam query operation {0}</value>
   </data>
@@ -1611,9 +1620,6 @@
   <data name="StepInputInspector_Inspect_WhatNonValueInput" xml:space="preserve">
     <value>Input '{0}' of '{1}' must be passed by value.</value>
   </data>
-  <data name="StepUsageAnalyzer_AddProjectionFix_Avoid" xml:space="preserve">
-    <value>Do not wrap the step in Ok.</value>
-  </data>
   <data name="StepUsageAnalyzer_AddProjectionFix_Fix" xml:space="preserve">
     <value>Compose the step instead of returning it as data: '{0}'.</value>
   </data>
@@ -1658,6 +1664,12 @@
   </data>
   <data name="StepUsageAnalyzer_CheckProjection_What" xml:space="preserve">
     <value>'{0}' creates an unexecuted step in '{1}'.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckResultUse_Fix" xml:space="preserve">
+    <value>Run the step with 'Then', 'Do', 'from' or 'select', or return it from the composition.</value>
+  </data>
+  <data name="StepUsageAnalyzer_CheckResultUse_GuideCast" xml:space="preserve">
+    <value>Cast the step to its interface to keep it as a step: '({0}){1}'.</value>
   </data>
   <data name="StepUsageAnalyzer_CheckSelect_Found" xml:space="preserve">
     <value>'Select' returns the steps as data.</value>

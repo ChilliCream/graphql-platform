@@ -80,6 +80,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
 partial record Leaf : global::Foam.IStep<global::StepPayload?, global::Foam.Never>, global::Foam.ITypedStep<global::StepPayload?, Leaf.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::StepPayload?>(Leaf step) => global::Foam.Flow.Ok((global::Foam.IStep<global::StepPayload?>)step);
     [global::System.Diagnostics.StackTraceHidden]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::StepPayload?>> RunAsync(global::Foam.StepContext context)
@@ -180,6 +183,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
 partial record WidenedLeaf : global::Foam.IStep<global::System.Object?, global::Foam.Never>, global::Foam.ITypedStep<global::System.Object?, WidenedLeaf.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<global::System.Object?>(WidenedLeaf step) => global::Foam.Flow.Ok((global::Foam.IStep<global::System.Object?>)step);
     [global::System.Diagnostics.StackTraceHidden]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::System.Object?>> RunAsync(global::Foam.StepContext context)
@@ -421,6 +427,9 @@ public static partial class Steps
 [global::Foam.StepContractAttribute]
 partial record Composition : global::Foam.IStep<(global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::System.Object?), global::Foam.Never>, global::Foam.ITypedStep<(global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::System.Object?), Composition.Result>
 {
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    public static implicit operator global::Foam.Result<(global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::System.Object?)>(Composition step) => global::Foam.Flow.Ok((global::Foam.IStep<(global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::System.Object?)>)step);
     public static global::Foam.StepReplacement Replace(global::System.Func<Composition, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<Result>> replacement)
     {
         global::System.ArgumentNullException.ThrowIfNull(replacement);

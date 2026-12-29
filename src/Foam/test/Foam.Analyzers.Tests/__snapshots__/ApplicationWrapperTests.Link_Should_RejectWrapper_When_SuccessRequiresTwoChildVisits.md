@@ -165,6 +165,9 @@ namespace ReadingLibrary
         true)]
     partial record ReadTwice<T> : global::Foam.IStep<T>
     {
+        [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        public static implicit operator global::Foam.Result<T>(ReadTwice<T> step) => global::Foam.Flow.Ok((global::Foam.IStep<T>)step);
         public static global::Foam.StepReplacement Replace(global::System.Func<ReadTwice<T>, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<global::Foam.Result<T>>> replacement)
         {
             global::System.ArgumentNullException.ThrowIfNull(replacement);
