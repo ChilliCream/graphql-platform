@@ -163,6 +163,7 @@ public sealed class ApolloFederationEnumValuesMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The enum type 'OrderPriority' in schema 'B' must define the value 'RUSH'.",
+                    "resolution": "Add the value 'RUSH' to the enum type 'OrderPriority' in schema 'B', or remove it from the other source schemas, so that all of them define the same values.",
                     "code": "ENUM_VALUES_MISMATCH",
                     "severity": "Error",
                     "coordinate": "OrderPriority",
@@ -227,6 +228,7 @@ public sealed class ApolloFederationEnumValuesMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The enum type 'OrderPriority' in schema 'B' must define the value 'RUSH'.",
+                    "resolution": "Add the value 'RUSH' to the enum type 'OrderPriority' in schema 'B', or remove it from the other source schemas, so that all of them define the same values.",
                     "code": "ENUM_VALUES_MISMATCH",
                     "severity": "Error",
                     "coordinate": "OrderPriority",
@@ -395,6 +397,7 @@ public sealed class ApolloFederationEnumValuesMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The enum type 'OrderPriority' in schema 'B' must define the value 'RUSH'.",
+                    "resolution": "Add the value 'RUSH' to the enum type 'OrderPriority' in schema 'B', or remove it from the other source schemas, so that all of them define the same values.",
                     "code": "ENUM_VALUES_MISMATCH",
                     "severity": "Error",
                     "coordinate": "OrderPriority",
@@ -493,6 +496,7 @@ public sealed class ApolloFederationEnumValuesMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The enum type 'OrderPriority' in schema 'B' must define the value 'RUSH'.",
+                    "resolution": "Add the value 'RUSH' to the enum type 'OrderPriority' in schema 'B', or remove it from the other source schemas, so that all of them define the same values.",
                     "code": "ENUM_VALUES_MISMATCH",
                     "severity": "Error",
                     "coordinate": "OrderPriority",

@@ -75,6 +75,7 @@ public sealed class NonNullInputFieldIsInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The non-null input field 'BookFilter.age' in schema 'A' must be accessible in the composed schema.",
+                    "resolution": "Remove @inaccessible from 'BookFilter.age' in schema 'A', or make the input field nullable.",
                     "code": "NON_NULL_INPUT_FIELD_IS_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "BookFilter.age",
@@ -109,6 +110,7 @@ public sealed class NonNullInputFieldIsInaccessibleRuleTests : RuleTestBase
                 """
                 {
                     "message": "The non-null input field 'BookFilter.age' in schema 'A' must be accessible in the composed schema.",
+                    "resolution": "Remove @inaccessible from 'BookFilter.age' in schema 'A', or make the input field nullable.",
                     "code": "NON_NULL_INPUT_FIELD_IS_INACCESSIBLE",
                     "severity": "Error",
                     "coordinate": "BookFilter.age",

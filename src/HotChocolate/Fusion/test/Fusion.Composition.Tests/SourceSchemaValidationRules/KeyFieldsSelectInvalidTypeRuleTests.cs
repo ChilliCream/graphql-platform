@@ -42,6 +42,7 @@ public sealed class KeyFieldsSelectInvalidTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' references field 'Product.featuredItem', which must not be a list, interface, or union type.",
+                    "resolution": "Remove 'Product.featuredItem' from the 'fields' argument of @key on type 'Product' in schema 'A', or select a scalar, enum or object field instead.",
                     "code": "KEY_FIELDS_SELECT_INVALID_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",
@@ -71,6 +72,7 @@ public sealed class KeyFieldsSelectInvalidTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' references field 'Product.tags', which must not be a list, interface, or union type.",
+                    "resolution": "Remove 'Product.tags' from the 'fields' argument of @key on type 'Product' in schema 'A', or select a scalar, enum or object field instead.",
                     "code": "KEY_FIELDS_SELECT_INVALID_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",
@@ -106,6 +108,7 @@ public sealed class KeyFieldsSelectInvalidTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' references field 'Product.relatedItems', which must not be a list, interface, or union type.",
+                    "resolution": "Remove 'Product.relatedItems' from the 'fields' argument of @key on type 'Product' in schema 'A', or select a scalar, enum or object field instead.",
                     "code": "KEY_FIELDS_SELECT_INVALID_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",
@@ -141,6 +144,7 @@ public sealed class KeyFieldsSelectInvalidTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' references field 'ProductInfo.featuredItem', which must not be a list, interface, or union type.",
+                    "resolution": "Remove 'ProductInfo.featuredItem' from the 'fields' argument of @key on type 'Product' in schema 'A', or select a scalar, enum or object field instead.",
                     "code": "KEY_FIELDS_SELECT_INVALID_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",
@@ -172,6 +176,7 @@ public sealed class KeyFieldsSelectInvalidTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' references field 'ProductInfo.tags', which must not be a list, interface, or union type.",
+                    "resolution": "Remove 'ProductInfo.tags' from the 'fields' argument of @key on type 'Product' in schema 'A', or select a scalar, enum or object field instead.",
                     "code": "KEY_FIELDS_SELECT_INVALID_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",
@@ -209,6 +214,7 @@ public sealed class KeyFieldsSelectInvalidTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' references field 'ProductInfo.relatedItems', which must not be a list, interface, or union type.",
+                    "resolution": "Remove 'ProductInfo.relatedItems' from the 'fields' argument of @key on type 'Product' in schema 'A', or select a scalar, enum or object field instead.",
                     "code": "KEY_FIELDS_SELECT_INVALID_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",
@@ -251,6 +257,7 @@ public sealed class KeyFieldsSelectInvalidTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' references field 'Product.featuredItem', which must not be a list, interface, or union type.",
+                    "resolution": "Remove 'Product.featuredItem' from the 'fields' argument of @key on type 'Product' in schema 'A', or select a scalar, enum or object field instead.",
                     "code": "KEY_FIELDS_SELECT_INVALID_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",
@@ -262,6 +269,7 @@ public sealed class KeyFieldsSelectInvalidTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' references field 'Product.tags', which must not be a list, interface, or union type.",
+                    "resolution": "Remove 'Product.tags' from the 'fields' argument of @key on type 'Product' in schema 'A', or select a scalar, enum or object field instead.",
                     "code": "KEY_FIELDS_SELECT_INVALID_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",
@@ -273,6 +281,7 @@ public sealed class KeyFieldsSelectInvalidTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' references field 'Product.relatedItems', which must not be a list, interface, or union type.",
+                    "resolution": "Remove 'Product.relatedItems' from the 'fields' argument of @key on type 'Product' in schema 'A', or select a scalar, enum or object field instead.",
                     "code": "KEY_FIELDS_SELECT_INVALID_TYPE",
                     "severity": "Error",
                     "coordinate": "Product",

@@ -43,6 +43,7 @@ public sealed class IsFieldsHasContextPathRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @is directive on argument 'Query.tenantById(tenant:)' in schema 'A' contains a context path. A context path is only allowed in the 'field' argument of the @require directive.",
+                    "resolution": "Remove the context path from the 'field' argument of @is on 'Query.tenantById(tenant:)' in schema 'A', or read the value with @require instead.",
                     "code": "IS_FIELDS_HAS_CONTEXT_PATH",
                     "severity": "Error",
                     "coordinate": "Query.tenantById(tenant:)",

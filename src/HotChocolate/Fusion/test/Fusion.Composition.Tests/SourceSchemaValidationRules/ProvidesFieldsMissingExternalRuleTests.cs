@@ -51,6 +51,7 @@ public sealed class ProvidesFieldsMissingExternalRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Order.buyer' in schema 'A' references field 'User.address', which must be marked as external.",
+                    "resolution": "Mark 'User.address' as @external in schema 'A', or remove it from the 'fields' argument of @provides on 'Order.buyer'.",
                     "code": "PROVIDES_FIELDS_MISSING_EXTERNAL",
                     "severity": "Error",
                     "coordinate": "Order.buyer",
@@ -88,6 +89,7 @@ public sealed class ProvidesFieldsMissingExternalRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Order.buyer' in schema 'A' references field 'User.info', which must be marked as external.",
+                    "resolution": "Mark 'User.info' as @external in schema 'A', or remove it from the 'fields' argument of @provides on 'Order.buyer'.",
                     "code": "PROVIDES_FIELDS_MISSING_EXTERNAL",
                     "severity": "Error",
                     "coordinate": "Order.buyer",
@@ -99,6 +101,7 @@ public sealed class ProvidesFieldsMissingExternalRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @provides directive on field 'Order.buyer' in schema 'A' references field 'UserInfo.address', which must be marked as external.",
+                    "resolution": "Mark 'UserInfo.address' as @external in schema 'A', or remove it from the 'fields' argument of @provides on 'Order.buyer'.",
                     "code": "PROVIDES_FIELDS_MISSING_EXTERNAL",
                     "severity": "Error",
                     "coordinate": "Order.buyer",

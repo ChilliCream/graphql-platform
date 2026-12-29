@@ -76,6 +76,7 @@ public sealed class EventStreamMessageInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @eventStream directive on field 'Subscription.bookChanged' in schema 'A' specifies an invalid message selection.",
+                    "resolution": "Correct the message selection of @eventStream on 'Subscription.bookChanged' in schema 'A' so that every selected field exists.",
                     "code": "EVENT_STREAM_MESSAGE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Subscription.bookChanged",
@@ -115,6 +116,7 @@ public sealed class EventStreamMessageInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @eventStream directive on field 'Subscription.bookChanged' in schema 'A' specifies an invalid message selection.",
+                    "resolution": "Correct the message selection of @eventStream on 'Subscription.bookChanged' in schema 'A' so that every selected field exists.",
                     "code": "EVENT_STREAM_MESSAGE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Subscription.bookChanged",
@@ -150,6 +152,7 @@ public sealed class EventStreamMessageInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @eventStream directive on field 'Subscription.bookChanged' in schema 'A' specifies an invalid message selection.",
+                    "resolution": "Correct the message selection of @eventStream on 'Subscription.bookChanged' in schema 'A' so that every selected field exists.",
                     "code": "EVENT_STREAM_MESSAGE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Subscription.bookChanged",
@@ -193,6 +196,7 @@ public sealed class EventStreamMessageInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @eventStream directive on field 'Subscription.nodeChanged' in schema 'A' specifies an invalid message selection.",
+                    "resolution": "Correct the message selection of @eventStream on 'Subscription.nodeChanged' in schema 'A' so that every selected field exists.",
                     "code": "EVENT_STREAM_MESSAGE_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Subscription.nodeChanged",

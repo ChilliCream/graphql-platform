@@ -50,6 +50,7 @@ public sealed class ExternalTypeMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The external field 'Product.name' in schema 'B' has a different type (ProductName) than it does in schema 'A' (String).",
+                    "resolution": "Change the type of 'Product.name' in schema 'B' to 'String', the type that it has in schema 'A'.",
                     "code": "EXTERNAL_TYPE_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Product.name",

@@ -111,6 +111,7 @@ public sealed class EmptyMergedUnionTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged union type 'SearchResult' is empty.",
+                    "resolution": "Make at least one member type of the union type 'SearchResult' accessible, or remove the type from the source schemas.",
                     "code": "EMPTY_MERGED_UNION_TYPE",
                     "severity": "Error",
                     "coordinate": "SearchResult",

@@ -82,6 +82,7 @@ public sealed class ReferenceToDeprecatedTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged field 'field2' in type 'Object1' cannot reference the deprecated type 'Object2'. Either deprecate the field or change its return type.",
+                    "resolution": "Deprecate the field 'Object1.field2' as well, or change its return type to a type that is not deprecated.",
                     "code": "REFERENCE_TO_DEPRECATED_TYPE",
                     "severity": "Error",
                     "coordinate": "Object1.field2",

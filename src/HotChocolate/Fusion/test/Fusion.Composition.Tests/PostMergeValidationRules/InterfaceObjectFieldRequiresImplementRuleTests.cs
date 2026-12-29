@@ -114,6 +114,7 @@ public sealed class InterfaceObjectFieldRequiresImplementRuleTests : RuleTestBas
                 """
                 {
                     "message": "The field 'reviews' provided by schema 'A' replaces the default implementation contributed to interface 'Media'. Mark it with @implement to keep this implementation, or remove it to adopt the default.",
+                    "resolution": "Add @implement to 'reviews' in schema 'A' to keep its own implementation, or remove the field to use the default.",
                     "code": "INTERFACE_OBJECT_FIELD_REQUIRES_IMPLEMENT",
                     "severity": "Error",
                     "schema": "A",
@@ -162,6 +163,7 @@ public sealed class InterfaceObjectFieldRequiresImplementRuleTests : RuleTestBas
                 """
                 {
                     "message": "The field 'weight' provided by schema 'C' replaces the default implementation contributed to interface 'Product'. Mark it with @implement to keep this implementation, or remove it to adopt the default.",
+                    "resolution": "Add @implement to 'weight' in schema 'C' to keep its own implementation, or remove the field to use the default.",
                     "code": "INTERFACE_OBJECT_FIELD_REQUIRES_IMPLEMENT",
                     "severity": "Error",
                     "schema": "C",

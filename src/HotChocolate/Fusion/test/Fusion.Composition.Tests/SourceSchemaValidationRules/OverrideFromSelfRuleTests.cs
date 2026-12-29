@@ -47,6 +47,7 @@ public sealed class OverrideFromSelfRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @override directive on field 'Bill.amount' in schema 'A' must not reference the same schema.",
+                    "resolution": "Set the 'from' argument of @override on 'Bill.amount' in schema 'A' to the name of the source schema that the field moves from, or remove @override.",
                     "code": "OVERRIDE_FROM_SELF",
                     "severity": "Error",
                     "coordinate": "Bill.amount",

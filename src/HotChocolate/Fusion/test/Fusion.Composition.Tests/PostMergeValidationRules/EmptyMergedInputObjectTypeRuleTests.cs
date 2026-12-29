@@ -76,6 +76,7 @@ public sealed class EmptyMergedInputObjectTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged input object type 'BookFilter' is empty.",
+                    "resolution": "Make at least one field of the input object type 'BookFilter' accessible, or remove the type from the source schemas.",
                     "code": "EMPTY_MERGED_INPUT_OBJECT_TYPE",
                     "severity": "Error",
                     "coordinate": "BookFilter",
@@ -111,6 +112,7 @@ public sealed class EmptyMergedInputObjectTypeRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged input object type 'BookFilter' is empty.",
+                    "resolution": "Make at least one field of the input object type 'BookFilter' accessible, or remove the type from the source schemas.",
                     "code": "EMPTY_MERGED_INPUT_OBJECT_TYPE",
                     "severity": "Error",
                     "coordinate": "BookFilter",

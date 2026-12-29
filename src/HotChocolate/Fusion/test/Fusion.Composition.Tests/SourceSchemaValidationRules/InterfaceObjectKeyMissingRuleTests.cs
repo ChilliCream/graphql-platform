@@ -48,6 +48,7 @@ public sealed class InterfaceObjectKeyMissingRuleTests : RuleTestBase
                 """
                 {
                     "message": "The @interfaceObject stand-in 'Media' in schema 'A' must declare at least one @key directive.",
+                    "resolution": "Add a @key to 'Media' in schema 'A' that matches a key of the interface 'Media'.",
                     "code": "INTERFACE_OBJECT_KEY_MISSING",
                     "severity": "Error",
                     "coordinate": "Media",

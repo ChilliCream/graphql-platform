@@ -40,6 +40,7 @@ public sealed class KeyDirectiveInFieldsArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' references field 'name', which must not include directive applications.",
+                    "resolution": "Remove the directive applications from the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_DIRECTIVE_IN_FIELDS_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "User",
@@ -76,6 +77,7 @@ public sealed class KeyDirectiveInFieldsArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' references field 'name.firstName', which must not include directive applications.",
+                    "resolution": "Remove the directive applications from the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_DIRECTIVE_IN_FIELDS_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "User",
@@ -106,6 +108,7 @@ public sealed class KeyDirectiveInFieldsArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' references field 'id', which must not include directive applications.",
+                    "resolution": "Remove the directive applications from the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_DIRECTIVE_IN_FIELDS_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "User",
@@ -117,6 +120,7 @@ public sealed class KeyDirectiveInFieldsArgumentRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'User' in schema 'A' references field 'name', which must not include directive applications.",
+                    "resolution": "Remove the directive applications from the 'fields' argument of @key on type 'User' in schema 'A'.",
                     "code": "KEY_DIRECTIVE_IN_FIELDS_ARGUMENT",
                     "severity": "Error",
                     "coordinate": "User",

@@ -41,6 +41,7 @@ public sealed class InvalidShareableUsageRuleTests : RuleTestBase
                 """
                 {
                     "message": "The field 'InventoryItem.sku' in schema 'A' must not be marked as shareable.",
+                    "resolution": "Remove @shareable from 'InventoryItem.sku' in schema 'A'. Only fields of object types can be shareable.",
                     "code": "INVALID_SHAREABLE_USAGE",
                     "severity": "Error",
                     "coordinate": "InventoryItem.sku",

@@ -98,6 +98,7 @@ public sealed class NoQueriesRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged query type has no accessible fields.",
+                    "resolution": "Add at least one accessible field to the Query type of a source schema, or remove @inaccessible from the query fields that clients should see.",
                     "code": "NO_QUERIES",
                     "severity": "Error",
                     "coordinate": "Query",

@@ -69,6 +69,7 @@ public sealed class KeyInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Add the missing fields to type 'Product' in schema 'A', or change the 'fields' argument of @key so that it selects fields that the type defines.",
                     "code": "KEY_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Product",
@@ -100,6 +101,7 @@ public sealed class KeyInvalidFieldsRuleTests : RuleTestBase
                 """
                 {
                     "message": "A @key directive on type 'Product' in schema 'A' specifies an invalid field selection against the composed schema.",
+                    "resolution": "Add the missing fields to type 'Product' in schema 'A', or change the 'fields' argument of @key so that it selects fields that the type defines.",
                     "code": "KEY_INVALID_FIELDS",
                     "severity": "Error",
                     "coordinate": "Product",

@@ -104,6 +104,7 @@ public sealed class InvalidFieldSharingRuleTests : RuleTestBase
                 """
                 {
                     "message": "The field 'User.fullName' in schema 'A' must be shareable.",
+                    "resolution": "Add @shareable to 'User.fullName', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.",
                     "code": "INVALID_FIELD_SHARING",
                     "severity": "Error",
                     "coordinate": "User.fullName",
@@ -115,6 +116,7 @@ public sealed class InvalidFieldSharingRuleTests : RuleTestBase
                 """
                 {
                     "message": "The field 'User.fullName' in schema 'B' must be shareable.",
+                    "resolution": "Add @shareable to 'User.fullName', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.",
                     "code": "INVALID_FIELD_SHARING",
                     "severity": "Error",
                     "coordinate": "User.fullName",

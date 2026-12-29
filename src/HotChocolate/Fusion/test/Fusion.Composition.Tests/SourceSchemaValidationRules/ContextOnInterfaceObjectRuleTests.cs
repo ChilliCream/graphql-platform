@@ -60,6 +60,7 @@ public sealed class ContextOnInterfaceObjectRuleTests : RuleTestBase
                 """
                 {
                   "message": "The type 'Media' in schema 'A' is annotated with @interfaceObject and must not be annotated with @context.",
+                  "resolution": "Remove @context from the type 'Media' in schema 'A', or declare it on the interface 'Media' in the source schema that defines the interface.",
                   "code": "CONTEXT_ON_INTERFACE_OBJECT",
                   "severity": "Error",
                   "coordinate": "Media",

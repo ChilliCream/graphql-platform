@@ -82,6 +82,7 @@ public sealed class EventStreamMessageAbstractTypeRequiresTypeNameRuleTests : Ru
                 """
                 {
                     "message": "The @eventStream directive on field 'Subscription.nodeChanged' in schema 'A' selects an abstract type but its message does not include '__typename' at that level, which is required to resolve the concrete type at runtime.",
+                    "resolution": "Add '__typename' to the message selection of @eventStream on 'Subscription.nodeChanged' in schema 'A', at the level that selects the abstract type.",
                     "code": "EVENT_STREAM_MESSAGE_ABSTRACT_TYPE_REQUIRES_TYPENAME",
                     "severity": "Error",
                     "coordinate": "Subscription.nodeChanged",

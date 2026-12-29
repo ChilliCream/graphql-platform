@@ -123,6 +123,7 @@ public sealed class InterfaceFieldNoImplementationRuleTests : RuleTestBase
                 """
                 {
                     "message": "The merged object type 'GuestUser' must implement the field 'email' on interface 'User'.",
+                    "resolution": "Add the field 'email' to the object type 'GuestUser' in a source schema, or remove 'User' from the interfaces that 'GuestUser' implements.",
                     "code": "INTERFACE_FIELD_NO_IMPLEMENTATION",
                     "severity": "Error",
                     "coordinate": "GuestUser",

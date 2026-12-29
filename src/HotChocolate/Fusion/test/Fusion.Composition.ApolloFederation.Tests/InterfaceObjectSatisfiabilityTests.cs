@@ -524,6 +524,7 @@ public sealed class InterfaceObjectSatisfiabilityTests
                 """
                 {
                   "message": "The @interfaceObject stand-in 'Media' in schema 'B' declares the key 'id', which does not match any key declared on the interface it stands in for.",
+                  "resolution": "Change the key of 'Media' in schema 'B' to a key that the interface 'Media' declares.",
                   "code": "INTERFACE_OBJECT_KEY_MISMATCH",
                   "severity": "Error",
                   "coordinate": "Media",

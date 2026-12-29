@@ -73,6 +73,7 @@ public sealed class ExternalArgumentDefaultMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value '\"de\"' of external argument 'Product.name(language:)' in schema 'B' differs from the default value of '\"en\"' in schema 'A'.",
+                    "resolution": "Use the same default value for 'Product.name(language:)' in schema 'B' and in schema 'A'.",
                     "code": "EXTERNAL_ARGUMENT_DEFAULT_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Product.name(language:)",
@@ -108,6 +109,7 @@ public sealed class ExternalArgumentDefaultMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value '(null)' of external argument 'Product.name(language:)' in schema 'B' differs from the default value of '\"en\"' in schema 'A'.",
+                    "resolution": "Use the same default value for 'Product.name(language:)' in schema 'B' and in schema 'A'.",
                     "code": "EXTERNAL_ARGUMENT_DEFAULT_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Product.name(language:)",
@@ -141,6 +143,7 @@ public sealed class ExternalArgumentDefaultMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value '\"en\"' of external argument 'Product.name(language:)' in schema 'B' differs from the default value of '(null)' in schema 'A'.",
+                    "resolution": "Use the same default value for 'Product.name(language:)' in schema 'B' and in schema 'A'.",
                     "code": "EXTERNAL_ARGUMENT_DEFAULT_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Product.name(language:)",
@@ -174,6 +177,7 @@ public sealed class ExternalArgumentDefaultMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value '\"sa\"' of external argument 'Product.name(localization:)' in schema 'B' differs from the default value of '\"sr\"' in schema 'A'.",
+                    "resolution": "Use the same default value for 'Product.name(localization:)' in schema 'B' and in schema 'A'.",
                     "code": "EXTERNAL_ARGUMENT_DEFAULT_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Product.name(localization:)",
@@ -207,6 +211,7 @@ public sealed class ExternalArgumentDefaultMismatchRuleTests : RuleTestBase
                 """
                 {
                     "message": "The default value '(null)' of external argument 'Product.name(localization:)' in schema 'B' differs from the default value of '\"sr\"' in schema 'A'.",
+                    "resolution": "Use the same default value for 'Product.name(localization:)' in schema 'B' and in schema 'A'.",
                     "code": "EXTERNAL_ARGUMENT_DEFAULT_MISMATCH",
                     "severity": "Error",
                     "coordinate": "Product.name(localization:)",
