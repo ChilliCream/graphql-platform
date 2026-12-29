@@ -170,6 +170,37 @@ public sealed class CompiledChoiceTests
     }
 
     [Theory]
+    [InlineData(false, true, false, "test", "argument")]
+    [InlineData(false, true, true, "test", "argument", "run")]
+    [InlineData(false, false, false, "test", "argument")]
+    [InlineData(false, false, true, "test", "argument", "run")]
+    [InlineData(true, true, false, "argument", "test")]
+    [InlineData(true, true, true, "argument", "test", "run")]
+    [InlineData(true, false, false, "argument", "test")]
+    [InlineData(true, false, true, "argument", "test", "run")]
+    public async Task RunAsync_Should_EvaluateWhenArgumentsInWrittenOrder_When_ExecutingAPlan(
+        bool actionFirst,
+        bool compiled,
+        bool condition,
+        params string[] expected)
+    {
+        // arrange
+        var calls = new List<string>();
+        var step = new OrderedWhen(actionFirst, condition, calls);
+        var plan = OrderedWhen.Plan;
+        Assert.True(plan.Root.HasCompiledMethod);
+        var selected = compiled ? plan : plan.WithoutCompiledMethods();
+        Assert.Equal(compiled, selected.Root.HasCompiledMethod);
+
+        // act
+        var result = await StepRuntime.Default.RunAsync(selected, step, default);
+
+        // assert
+        Assert.True(result.IsOk);
+        Assert.Equal(expected, calls);
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -359,9 +390,36 @@ internal sealed class ChoiceProbe(CancellationTokenSource cancellation)
 }
 
 [Step]
+internal sealed partial record OrderedWhen(bool ActionFirst, bool Condition, List<string> Calls)
+{
+    private IStep<Unit> Execute()
+        => ActionFirst
+            ? When(action: RecordWhenAction(Calls, Argument()), condition: Test())
+            : When(Test(), RecordWhenAction(Calls, Argument()));
+
+    private bool Test()
+    {
+        Calls.Add("test");
+        return Condition;
+    }
+
+    private int Argument()
+    {
+        Calls.Add("argument");
+        return 1;
+    }
+}
+
+[Step]
+internal sealed partial record RecordWhenAction(List<string> Calls, int Value)
+{
+    private void Execute() => Calls.Add("run");
+}
+
+[Step]
 internal sealed partial record CompiledWhen(ChoiceProbe Probe)
 {
-    private IStep<Unit> Execute() => CompiledChoiceAction(Probe).When(Probe.Test());
+    private IStep<Unit> Execute() => When(Probe.Test(), CompiledChoiceAction(Probe));
 }
 
 [Step]

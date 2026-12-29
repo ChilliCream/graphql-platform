@@ -85,18 +85,35 @@ internal sealed partial class PlanLowering
         {
             return null;
         }
-        return Prepare(
-            node.FlowChildren[0],
-            Unit,
-            scope,
-            new(
-                next.Type,
-                (child, inner) =>
-                    Capture(
+        // As with Provide, the scalar argument can be written before or after the step.
+        return node.Form == PlanForm.ResourceFirst
+            ? CaptureCondition(
+                scope,
+                (test, inner, _) =>
+                    Prepare(
+                        node.FlowChildren[0],
+                        Unit,
                         inner,
-                        new("bool", node.MappedLocation),
-                        Function(new("When", Unit, "bool"), inner, condition),
-                        (test, both, _) => next.Apply(final => Make(final, child, test), both))));
+                        new(next.Type, (child, both) => next.Apply(final => Make(final, child, test), both))))
+            : Prepare(
+                node.FlowChildren[0],
+                Unit,
+                scope,
+                new(
+                    next.Type,
+                    (child, inner) =>
+                        CaptureCondition(
+                            inner,
+                            (test, both, _) => next.Apply(final => Make(final, child, test), both))));
+
+        LoweredNode? CaptureCondition(
+            IReadOnlyList<Slot> visible,
+            Func<Slot, IReadOnlyList<Slot>, LoweredNode, LoweredNode?> continuation)
+            => Capture(
+                visible,
+                new("bool", node.MappedLocation),
+                Function(new("When", Unit, "bool"), visible, condition),
+                continuation);
 
         LoweredNode? Make(IReadOnlyList<Slot> visible, PreparedOperand child, Slot test)
         {

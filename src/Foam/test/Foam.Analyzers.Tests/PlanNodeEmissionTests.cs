@@ -546,7 +546,7 @@ public sealed class PlanNodeEmissionTests
     [InlineData("Using(Ok(new Lease(Id)), lease => Ok(lease.Id))", "PlanNode.Using(", 7)]
     [InlineData("Provide(Steps.ReadLease(), new Lease(Id))", "PlanNode.Provide(", 7)]
     [InlineData("Provide(resource: new Lease(Id), child: Steps.ReadLease())", "PlanNode.Provide(", 7)]
-    [InlineData("Steps.Check(Id).When(false).Then(Steps.Read(Id))", "PlanNode.Conditional(", 7)]
+    [InlineData("Flow.When(false, Steps.Check(Id)).Then(Steps.Read(Id))", "PlanNode.Conditional(", 7)]
     [InlineData("from first in Steps.Read(Id) from second in Steps.Read(first + 3) select first", "PlanNode.Map(", 7)]
     [InlineData("Steps.Inner(Id)", "static () => global::App.Inner.__FoamSharedPlan", 7)]
     [InlineData("Provided", "PlanNode.CallAsync<", 7)]

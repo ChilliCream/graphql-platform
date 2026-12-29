@@ -1201,7 +1201,11 @@ public class ComputedProjectionTests
     [InlineData("Flow.Using(Steps.CounterLeaf(3), c => Steps.Number(c.Bump()), c => Flow.Ok().Do(_ => Flow.Ok()))", "c.Bump()", "c")]
     [InlineData("Flow.Using(Steps.CounterLeaf(3), c => Steps.Number(c.Value), c => Steps.Clean(c.Bump()))", "c.Bump()", "c")]
     [InlineData("Steps.Number(3).Then(o => Flow.Provide<int, int>(Steps.Number(o), o++))", "o++", "o")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Clean(0).When(o++ > 0).Then(_ => Steps.Number(o)))", "o++", "o")]
+    [InlineData("Steps.Number(3).Then(o => Flow.When(o++ > 0, Steps.Clean(0)).Then(_ => Steps.Number(o)))", "o++", "o")]
+    [InlineData(
+        "Steps.Number(3).Then(o => Flow.When(action: Steps.Clean(0), condition: o++ > 0).Then(_ => Steps.Number(o)))",
+        "o++",
+        "o")]
     [InlineData("Steps.Number(3).Then(o => Steps.Number(o).Finally(Steps.Clean(o++)))", "o++", "o")]
     public void Analyze_Should_ReportTheAuthoredWrite_When_ACopiedExpressionChangesAPlanValue(
         string body, string write, string slot)

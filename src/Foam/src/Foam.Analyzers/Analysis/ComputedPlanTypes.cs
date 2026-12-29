@@ -776,9 +776,9 @@ internal partial class ComputedPlanTypes(
                 {
                     Check(SymbolExtensions.ArgumentFor(arguments, 1, "resource"));
                 }
-                else if (node.FlowKind == When && arguments.Count == 1)
+                else if (node.FlowKind == When && arguments.Count == 2)
                 {
-                    Check(arguments[0].Expression);
+                    Check(SymbolExtensions.ArgumentFor(arguments, 0, "condition"));
                 }
                 break;
         }

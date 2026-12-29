@@ -179,7 +179,7 @@ public sealed class ReferencedWrapperTests
     [InlineData("Transaction(ForEach(new[] { 1, 2 }, i => Load(i)).Then(items => Load(items[1])))")]
     [InlineData("Load(Id).Then(a => Transaction(ForEach(new[] { a, 2 }, i => Load(i)))).Map(items => items[0])")]
     [InlineData("Transaction(Using(Load(Id), a => Load(a), _ => Ok()))")]
-    [InlineData("Transaction(Using(Load(Id), a => a > 1 ? Load(a) : Load(2), a => Save().When(a > 1)))")]
+    [InlineData("Transaction(Using(Load(Id), a => a > 1 ? Load(a) : Load(2), a => When(a > 1, Save())))")]
     [InlineData("Using(Load(Id), a => Load(a), _ => Ok()).Transaction().UnitOfWork()")]
     [InlineData("Transaction(Provide(Load(Id), new Box(1)))")]
     [InlineData("from a in Load(Id) from b in Transaction(Provide(Load(a), new Box(a))) select a + b")]
@@ -187,7 +187,7 @@ public sealed class ReferencedWrapperTests
     [InlineData("Transaction(UnitOfWork(Load(Id).Finally(Save()).Then(a => Load(a))))")]
     [InlineData("Tagged(tag: \"tag\", next: Load(Id).Finally(Save()))")]
     [InlineData("Tagged(tag: \"tag\", next: from a in Load(Id) where Save() select a + 1)")]
-    [InlineData("Transaction(Load(Id).Do(a => Save().When(a > 1)))")]
+    [InlineData("Transaction(Load(Id).Do(a => When(a > 1, Save())))")]
     public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedWrapperTakesAnotherOperation(string body)
         => AssertSameResultAsync(body);
 

@@ -90,7 +90,8 @@ public sealed class HiddenOperationNameTests
         "ForEach",
         "ParallelForEach",
         "WhenAll",
-        "Validate"
+        "Validate",
+        "When"
     ];
 
     // 'Flow.Ok' and 'Flow.Error' take a value of every type, so C# prefers them when the step needs a conversion.
@@ -126,7 +127,8 @@ public sealed class HiddenOperationNameTests
                 "CALL.Map(value => value.Length)"
             },
             { "WhenAll", Call.Replace("OPERATION", "WhenAll"), "CALL.Map((a, b) => a.Length + b.Length)" },
-            { "Validate", Call.Replace("OPERATION", "Validate"), "CALL.Map((a, b) => a.Length + b.Length)" }
+            { "Validate", Call.Replace("OPERATION", "Validate"), "CALL.Map((a, b) => a.Length + b.Length)" },
+            { "When", "When(E == P, Flow.Ok())", "CALL.Map(_ => 1)" }
         };
 
     [Theory]
@@ -1574,6 +1576,7 @@ public sealed class HiddenOperationNameTests
             "Provide" => "P",
             "Using" => "stream => ParsePassword(P)",
             "ForEach" or "ParallelForEach" => "item => ParseEmail(item)",
+            "When" => "Flow.Ok()",
             _ => "ParsePassword(P)"
         };
 

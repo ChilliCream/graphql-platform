@@ -168,13 +168,15 @@ public class ScopedIncrementalTests
     }
 
     [Theory]
-    [InlineData("Ok((false is var x) && x ? default(Unit) : default(Unit)).When(x)")]
-    [InlineData("Ok((false is var x) && x ? default(Unit) : default(Unit)).When(condition: x)")]
-    [InlineData("Ok(Check(out var x) ? default(Unit) : default(Unit)).When(x)")]
-    public async Task Generate_Should_ReportTheAuthoredShadowing_When_TheEditedReceiverDeclaresTheParameterName(string call)
+    [InlineData("When(x, Ok((false is var x) && x ? default(Unit) : default(Unit)))")]
+    [InlineData("When(condition: x, action: Ok((false is var x) && x ? default(Unit) : default(Unit)))")]
+    [InlineData("When(x, Ok(Check(out var x) ? default(Unit) : default(Unit)))")]
+    public async Task Generate_Should_ReportTheAuthoredShadowing_When_TheEditedActionDeclaresTheParameterName(
+        string call)
     {
         // arrange
-        const string originalCall = "Ok(default(Unit)).When(x)";
+        const string originalCall = "When(x, Ok(default(Unit)))";
+        const string useBeforeDeclarationMessage = "Cannot use local variable 'x' before it is declared";
         const string shadowingMessage = "A local or parameter named 'x' cannot be declared in this scope "
             + "because that name is used in an enclosing local scope to define a local or parameter";
         const string source = """
@@ -192,7 +194,7 @@ public class ScopedIncrementalTests
                 }
 
                 private IStep<Unit> Execute()
-                    => Ok(true).Then(x => Ok(default(Unit)).When(x));
+                    => Ok(true).Then(x => When(x, Ok(default(Unit))));
             }
             """;
         var test = new CompilationTest(source);
@@ -211,7 +213,7 @@ public class ScopedIncrementalTests
             new (string Id, string Message)[][]
             {
                 [],
-                [("CS0136", shadowingMessage)],
+                [("CS0841", useBeforeDeclarationMessage), ("CS0136", shadowingMessage)],
                 []
             },
             diagnostics.Select(run => run.Select(diagnostic => (diagnostic.Id, diagnostic.GetMessage())).ToArray()));

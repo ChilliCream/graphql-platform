@@ -256,14 +256,14 @@ A read-only project could now reach `Rename`, so Foam rejects the operation. Rem
 
 # The check does not always run
 
-The method `.When(...)` runs a step only if its argument is true. In this example, it runs `CanWrite` only if `IsExternal`, a `bool` input of the operation, is true:
+The function `When` runs a step only if its condition is true. In this example, it runs `CanWrite` only if `IsExternal`, a `bool` input of the operation, is true:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
 from project in GetProjectById(Id)
-where CanWrite(project).When(IsExternal)
+where When(IsExternal, CanWrite(project))
 from renamed in Rename(project, Name) // FOAM401
 select renamed
 ```
@@ -273,7 +273,7 @@ select renamed
 
 ```csharp
 GetProjectById(Id)
-    .Do(project => CanWrite(project).When(IsExternal))
+    .Do(project => When(IsExternal, CanWrite(project)))
     .Then(project => Rename(project, Name)) // FOAM401
 ```
 

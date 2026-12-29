@@ -749,12 +749,12 @@ public sealed class OperandTests
     }
 
     [Theory]
-    [InlineData("When(Enabled)", "Enabled", (int)OperandFlags.Identifier, "Enabled", "", "")]
-    [InlineData("When(condition: !Enabled)", "!Enabled", (int)OperandFlags.None, "Enabled", "", "")]
-    [InlineData("When((Enabled!))", "(Enabled!)", (int)OperandFlags.SuppressedNull, "Enabled", "", "")]
-    [InlineData("When(true)", "true", (int)OperandFlags.Literal, "", "", "")]
+    [InlineData("When(Enabled, Flow.Ok())", "Enabled", (int)OperandFlags.Identifier, "Enabled", "", "")]
+    [InlineData("When(action: Flow.Ok(), condition: !Enabled)", "!Enabled", (int)OperandFlags.None, "Enabled", "", "")]
+    [InlineData("When((Enabled!), Flow.Ok())", "(Enabled!)", (int)OperandFlags.SuppressedNull, "Enabled", "", "")]
+    [InlineData("When(true, Flow.Ok())", "true", (int)OperandFlags.Literal, "", "", "")]
     [InlineData(
-        "When(Text.Length is var size && size > 0)",
+        "When(Text.Length is var size && size > 0, Flow.Ok())",
         "Text.Length is var size && size > 0",
         (int)OperandFlags.None,
         "Text,size",
@@ -775,7 +775,7 @@ public sealed class OperandTests
             [Step]
             public partial record Caller(bool Enabled, string Text)
             {
-                private IStep<Unit> Execute() => Flow.Ok().{{call}};
+                private IStep<Unit> Execute() => Flow.{{call}};
             }
             """;
 
@@ -792,8 +792,8 @@ public sealed class OperandTests
     [Theory]
     [InlineData("Flow.Provide(Flow.Ok(1), )")]
     [InlineData("Flow.Provide(Flow.Ok(1), (")]
-    [InlineData("Flow.Ok().When((")]
-    [InlineData("Flow.Ok().When(")]
+    [InlineData("Flow.When((")]
+    [InlineData("Flow.When(")]
     public void Inspect_Should_NotThrow_When_AResourceOrConditionIsIncomplete(string expression)
     {
         // arrange

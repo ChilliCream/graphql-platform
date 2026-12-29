@@ -65,7 +65,7 @@ public static partial class Flow
     /// <summary>
     /// Runs the action when the condition is true. A skipped action succeeds.
     /// </summary>
-    public static IStep<Unit> When(this IStep<Unit> action, bool condition)
+    public static IStep<Unit> When(bool condition, IStep<Unit> action)
     {
         ArgumentNullException.ThrowIfNull(action);
 

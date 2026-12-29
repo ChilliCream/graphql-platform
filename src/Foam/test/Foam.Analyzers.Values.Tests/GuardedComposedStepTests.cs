@@ -72,7 +72,12 @@ public sealed class GuardedComposedStepTests
     [InlineData("Using(Ok(new MemoryStream()), _ => Stored)", "Stored")]
     [InlineData("Stored.Finally(Ok())", "Stored")]
     [InlineData("Ok().Finally(Stored)", "Stored")]
-    [InlineData("Stored.When(Id == 1)", "Stored")]
+    [InlineData("When(Id == 1, Stored)", "Stored")]
+    [InlineData("When(action: Stored, condition: Id == 1)", "Stored")]
+    [InlineData("When(Id == 1, When(Id == 2, Stored))", "Stored")]
+    [InlineData("When(Id == 1, (IStep<Unit>)Stored)", "Stored")]
+    [InlineData("When(Id == 1, Choice<Unit>(Stored))", "Stored")]
+    [InlineData("from value in Ok(Id) select When(value == 1, Stored)", "Stored")]
     [InlineData("from value in Closed select value", "Closed")]
     [InlineData("LocalRead().Then(_ => Stored)", "Stored")]
     [InlineData("Check(Id).Then(_ => Stored)", "Stored")]
@@ -109,6 +114,46 @@ public sealed class GuardedComposedStepTests
     }
 
     [Theory]
+    [InlineData("When(Id == 1, Work(Id))")]
+    [InlineData("When(action: Work(Id), condition: Id == 1)")]
+    [InlineData("When(Id == 1, When(Id > 0, Work(Id)))")]
+    [InlineData("When(Id == 1, (IStep<Unit>)Work(Id))")]
+    [InlineData("When(Id == 1, Choice<Unit>(Work(Id)))")]
+    [InlineData("from value in Ok(Id) where When(value == 1, Work(value)) select default(Unit)")]
+    [InlineData("from value in Ok(Id) select When(value == 1, Work(value))")]
+    [InlineData("Ok(Id).Do(value => When(value == 1, Work(value))).Map(_ => default(Unit))")]
+    public async Task Analyze_Should_RequireProof_When_WhenRunsAGuardedStep(string body)
+    {
+        // arrange
+        var run = Create(body, imported: true).Run();
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(issues, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("FOAM401", issue.Id);
+        Assert.StartsWith("'Work(", issue.GetMessage());
+    }
+
+    [Fact]
+    public void Generate_Should_RejectTheAction_When_ItUsesAVariableDeclaredInTheCondition()
+    {
+        // arrange
+        var test = Create("When(Id is var value && value > 0, Check(value))", imported: true);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        var issue = Assert.Single(
+            run.GeneratorDiagnostics,
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("FOAM201", issue.Id);
+        Assert.Contains("Declare 'value' in the expression that reads it", issue.GetMessage());
+    }
+
+    [Theory]
     [InlineData("from value in Stored select value", false, "FOAM214")]
     [InlineData("from value in Ok() let item = Stored from result in item select result", true, "FOAM205")]
     [InlineData("Forward(Property)", true, "FOAM214")]
@@ -136,6 +181,9 @@ public sealed class GuardedComposedStepTests
     [InlineData("from value in Plain select value")]
     [InlineData("Check(Id).Then(_ => Work(Id))")]
     [InlineData("Check(Id).Then(_ => Forward(Work(Id)))")]
+    [InlineData("Check(Id).Then(_ => When(Id == 1, When(Id > 0, Work(Id))))")]
+    [InlineData("When(Id == 1, from value in Ok(Id) where LocalRead() select default(Unit))")]
+    [InlineData("from value in Ok(Id) where When(value > 0, LocalRead()) select default(Unit)")]
     public async Task Generate_Should_KeepUnguardedValuesAndVisibleCheckedCalls(string body)
     {
         // arrange

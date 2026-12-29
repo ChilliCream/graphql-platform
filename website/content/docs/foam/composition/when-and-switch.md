@@ -7,7 +7,7 @@ description: "Run a Foam step only if a condition is true, or choose the next st
 
 # When
 
-`When` runs a step only if a condition is true.
+`When` runs a step only if a condition is true. The condition comes first, as in an `if`.
 
 In this example, `NotifyOwner` is a step that sends a message to the project's owner. The operation has a `bool` input called `Notify` that controls whether the message is sent:
 
@@ -16,7 +16,7 @@ In this example, `NotifyOwner` is a step that sends a message to the project's o
 
 ```csharp
 from project in GetProjectById(Id)
-where NotifyOwner(project).When(Notify)
+where When(Notify, NotifyOwner(project))
 select project
 ```
 
@@ -25,7 +25,7 @@ select project
 
 ```csharp
 GetProjectById(Id)
-    .Do(project => NotifyOwner(project).When(Notify))
+    .Do(project => When(Notify, NotifyOwner(project)))
 ```
 
 </Fluent>
@@ -35,7 +35,9 @@ If `Notify` is false, the message is not sent and the operation continues. A not
 
 ## Steps you can use
 
-`When` works on any step or operation of type `IStep<Unit>`, where `Unit` is Foam's type for no value. If the step returns a value, use [`?:`](#choose-between-two-steps) to say which value the operation continues with when the step does not run.
+The step inside `When` must be of type `IStep<Unit>`, where `Unit` is Foam's type for no value. If the step returns a value, use [`?:`](#choose-between-two-steps) to say which value the operation continues with when the step does not run.
+
+`When` skips the step, but the inputs that you pass to it can still be computed, even if the condition is false. If an input only exists when the condition is true, use [`?:`](#choose-between-two-steps). It computes only the inputs of the branch that runs, and that branch can also use a variable from a pattern in the condition.
 
 Do not use `When` on a check that a later step [requires](../conditions/losing-a-condition.md). The check might be skipped, so the build fails.
 

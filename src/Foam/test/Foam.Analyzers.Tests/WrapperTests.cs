@@ -218,13 +218,13 @@ public class WrapperTests
         var test = new CompilationTest("""
             using Foam;
             [Step] public partial record Read { private Result<int> Execute() => Flow.Ok(0); }
-            [Step] public partial record When<T>(IStep<T> Next, int Count)
+            [Step] public partial record IfNull<T>(IStep<T> Next, int Count)
             {
                 private IStep<T> Execute() => Next;
             }
             [Step] public partial record Run
             {
-                private IStep<int> Execute() => Steps.Read().When(10);
+                private IStep<int> Execute() => Steps.Read().IfNull(10);
             }
             """);
 
@@ -236,8 +236,8 @@ public class WrapperTests
                 .Where(d => d.Severity >= DiagnosticSeverity.Warning));
         var issues = await result.AnalyzeAsync();
         var rejected = Assert.Single(result.GeneratorDiagnostics, issue => issue.Id == "FOAM201");
-        Assert.Equal("Run", rejected.Properties["foam.composition"]);
-        Assert.Equal("unsupported When", rejected.Properties["foam.planNodeRejection"]);
+        Assert.Equal("Run", rejected.Properties["foam.step"]);
+        Assert.StartsWith("'Run' cannot compose 'Steps.Read().IfNull(10)'.", rejected.GetMessage());
         Assert.Equal("FOAM206", Assert.Single(issues, issue => issue != rejected).Id);
         await result.GetSnapshot(diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }

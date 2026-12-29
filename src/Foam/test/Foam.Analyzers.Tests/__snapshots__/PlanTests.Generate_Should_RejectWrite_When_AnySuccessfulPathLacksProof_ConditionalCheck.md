@@ -37,7 +37,7 @@ public readonly partial record struct Save([Requires<Writable>] Item Item)
 [Step]
 public sealed partial record Write(int Id)
 {
-    private IStep<Item> Execute() => Load(Id).Do(p => Authorize(p).When(Id == 0)).Then(x => Save(x));
+    private IStep<Item> Execute() => Load(Id).Do(p => When(Id == 0, Authorize(p))).Then(x => Save(x));
 }
 ```
 
@@ -50,16 +50,16 @@ public sealed partial record Write(int Id)
     "Title": "Missing input condition",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (34,97)-(34,98)",
+    "Location": "Steps.cs: (34,98)-(34,99)",
     "MessageFormat": "{0}",
-    "Message": "'Save(x)' requires 'Writable' on input 'Item' with value 'x'. The path 'Authorize(p).When(Id == 0) at line 35' reaches the call without that fact. Check the same value before the call using 'Authorize': 'global::Foam.Flow.Ok(x).Do(checkedValue => global::Orders.Steps.Authorize(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
+    "Message": "'Save(x)' requires 'Writable' on input 'Item' with value 'x'. The path 'When(Id == 0, Authorize(p)) at line 35' reaches the call without that fact. Check the same value before the call using 'Authorize': 'global::Foam.Flow.Ok(x).Do(checkedValue => global::Orders.Steps.Authorize(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
       "Compiler"
     ],
     "AdditionalLocations": [
-      "Steps.cs: (34,54)-(34,80)"
+      "Steps.cs: (34,54)-(34,81)"
     ],
     "Properties": {
       "foam.candidates": "Orders.Authorize",
@@ -634,18 +634,18 @@ partial record Write
         var p = pResult.Value;
 
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value2 = Execute_Call_Authorize(p);
+        var value2 = Execute_When_Unit();
 
         context.CancellationToken.ThrowIfCancellationRequested();
-        var value3 = Execute_When_Unit();
+        var value3 = Execute_Call_Authorize(p);
 
         context.CancellationToken.ThrowIfCancellationRequested();
         global::Foam.Unit value4;
-        if (value3)
+        if (value2)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
         #line 35 "Steps.cs"
-            var authorizeResult = await context.CallAsync<global::Foam.Unit, global::Orders.Authorize>(value2, typeof(Write), 1).ConfigureAwait(false);
+            var authorizeResult = await context.CallAsync<global::Foam.Unit, global::Orders.Authorize>(value3, typeof(Write), 1).ConfigureAwait(false);
         #line hidden
             if (!authorizeResult.IsOk)
             {
@@ -678,8 +678,8 @@ partial record Write
     {
         internal static readonly global::Foam.ParameterNode<global::Orders.Load> Variable___prepared = global::Foam.PlanNode.Parameter<global::Orders.Load>("__prepared", new global::Foam.SourceLocation("Steps.cs", 35, 38));
         internal static readonly global::Foam.ParameterNode<global::Orders.Item> Variable_p = global::Foam.PlanNode.Parameter<global::Orders.Item>("p", new global::Foam.SourceLocation("Steps.cs", 35, 38));
-        internal static readonly global::Foam.ParameterNode<global::Orders.Authorize> Variable___prepared2 = global::Foam.PlanNode.Parameter<global::Orders.Authorize>("__prepared2", new global::Foam.SourceLocation("Steps.cs", 35, 55));
-        internal static readonly global::Foam.ParameterNode<bool> Variable___prepared3 = global::Foam.PlanNode.Parameter<bool>("__prepared3", new global::Foam.SourceLocation("Steps.cs", 35, 55));
+        internal static readonly global::Foam.ParameterNode<bool> Variable___prepared2 = global::Foam.PlanNode.Parameter<bool>("__prepared2", new global::Foam.SourceLocation("Steps.cs", 35, 55));
+        internal static readonly global::Foam.ParameterNode<global::Orders.Authorize> Variable___prepared3 = global::Foam.PlanNode.Parameter<global::Orders.Authorize>("__prepared3", new global::Foam.SourceLocation("Steps.cs", 35, 69));
         internal static readonly global::Foam.ParameterNode<global::Orders.Item> Variable_x = global::Foam.PlanNode.Parameter<global::Orders.Item>("x", new global::Foam.SourceLocation("Steps.cs", 35, 38));
         internal static readonly global::Foam.Plan<Write, global::Orders.Item> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
@@ -689,17 +689,17 @@ partial record Write
     {
         var node0 = global::Foam.PlanNode.Ok<Write, global::Orders.Load>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => self.Execute_Call_Load(), new global::Foam.SourceLocation("Steps.cs", 35, 38));
         var node1 = global::Foam.PlanNode.CallAsync<Write, global::Orders.Load, global::Orders.Item>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), parametersRead: [__FoamPlanHolder.Variable___prepared], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::Orders.Missing)], location: new global::Foam.SourceLocation("Steps.cs", 35, 38), call: 1, isSynchronous: true);
-        var node2 = global::Foam.PlanNode.Ok<Write, global::Orders.Authorize>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => self.Execute_Call_Authorize(scope.Get(__FoamPlanHolder.Variable_p)), new global::Foam.SourceLocation("Steps.cs", 35, 55), parametersRead: [__FoamPlanHolder.Variable_p]);
-        var node3 = global::Foam.PlanNode.Ok<Write, bool>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => self.Execute_When_Unit(), new global::Foam.SourceLocation("Steps.cs", 35, 55));
-        var node4 = global::Foam.PlanNode.Call<Write, global::Orders.Authorize, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), static () => global::Orders.Authorize.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: new() { InputConditions = [new("Item", [], ["global::Orders.Writable"])] }, declaredErrors: [typeof(global::Orders.Denied)], location: new global::Foam.SourceLocation("Steps.cs", 35, 55), call: 1);
-        var node5 = global::Foam.PlanNode.Ok<Write, bool>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared3), parametersRead: [__FoamPlanHolder.Variable___prepared3]);
+        var node2 = global::Foam.PlanNode.Ok<Write, bool>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => self.Execute_When_Unit(), new global::Foam.SourceLocation("Steps.cs", 35, 55));
+        var node3 = global::Foam.PlanNode.Ok<Write, global::Orders.Authorize>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => self.Execute_Call_Authorize(scope.Get(__FoamPlanHolder.Variable_p)), new global::Foam.SourceLocation("Steps.cs", 35, 69), parametersRead: [__FoamPlanHolder.Variable_p]);
+        var node4 = global::Foam.PlanNode.Call<Write, global::Orders.Authorize, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared3), static () => global::Orders.Authorize.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared3], contract: new() { InputConditions = [new("Item", [], ["global::Orders.Writable"])] }, declaredErrors: [typeof(global::Orders.Denied)], location: new global::Foam.SourceLocation("Steps.cs", 35, 69), call: 1);
+        var node5 = global::Foam.PlanNode.Ok<Write, bool>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), parametersRead: [__FoamPlanHolder.Variable___prepared2]);
         var node6 = global::Foam.PlanNode.Ok<Write, global::Foam.Unit>(default(global::Foam.Unit));
         var node7 = global::Foam.PlanNode.Conditional(node5, node4, node6, new global::Foam.SourceLocation("Steps.cs", 35, 55));
-        var node8 = global::Foam.PlanNode.Then(node3, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared3, node7, new global::Foam.SourceLocation("Steps.cs", 35, 55)), new global::Foam.SourceLocation("Steps.cs", 35, 55));
+        var node8 = global::Foam.PlanNode.Then(node3, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared3, node7, new global::Foam.SourceLocation("Steps.cs", 35, 69)), new global::Foam.SourceLocation("Steps.cs", 35, 69));
         var node9 = global::Foam.PlanNode.Then(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared2, node8, new global::Foam.SourceLocation("Steps.cs", 35, 55)), new global::Foam.SourceLocation("Steps.cs", 35, 55));
         var node10 = global::Foam.PlanNode.Do(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_p, node9, new global::Foam.SourceLocation("Steps.cs", 35, 55)), new global::Foam.SourceLocation("Steps.cs", 35, 38));
-        var node11 = global::Foam.PlanNode.CallAsync<Write, global::Orders.Save, global::Orders.Item>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => self.Execute_Call_Save(scope.Get(__FoamPlanHolder.Variable_x)), parametersRead: [__FoamPlanHolder.Variable_x], contract: new() { InputConditions = [new("Item", ["global::Orders.Writable"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 35, 93), call: 1, isSynchronous: true);
-        var node12 = global::Foam.PlanNode.Then(node10, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_x, node11, new global::Foam.SourceLocation("Steps.cs", 35, 93)), new global::Foam.SourceLocation("Steps.cs", 35, 38));
+        var node11 = global::Foam.PlanNode.CallAsync<Write, global::Orders.Save, global::Orders.Item>([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.Scope scope) => self.Execute_Call_Save(scope.Get(__FoamPlanHolder.Variable_x)), parametersRead: [__FoamPlanHolder.Variable_x], contract: new() { InputConditions = [new("Item", ["global::Orders.Writable"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 35, 94), call: 1, isSynchronous: true);
+        var node12 = global::Foam.PlanNode.Then(node10, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_x, node11, new global::Foam.SourceLocation("Steps.cs", 35, 94)), new global::Foam.SourceLocation("Steps.cs", 35, 38));
         var node13 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node12, new global::Foam.SourceLocation("Steps.cs", 35, 38)), new global::Foam.SourceLocation("Steps.cs", 35, 38));
         return node13.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Write self, global::Foam.StepContext context) => self.RunAsync(context));
     }
@@ -713,22 +713,22 @@ return Load(Id);
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Orders.Authorize Execute_Call_Authorize(global::Orders.Item p)
-{
-#pragma warning restore CS0612, CS0618
-#nullable enable warnings
-#line (35,55)-(35,66) 7 "Steps.cs"
-return Authorize(p);
-#line default
-#nullable disable warnings
-#pragma warning disable CS0612, CS0618
-}
     private bool Execute_When_Unit()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (35,73)-(35,79) 7 "Steps.cs"
+#line (35,60)-(35,66) 7 "Steps.cs"
 return Id == 0;
+#line default
+#nullable disable warnings
+#pragma warning disable CS0612, CS0618
+}
+    private global::Orders.Authorize Execute_Call_Authorize(global::Orders.Item p)
+{
+#pragma warning restore CS0612, CS0618
+#nullable enable warnings
+#line (35,69)-(35,80) 7 "Steps.cs"
+return Authorize(p);
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
@@ -737,7 +737,7 @@ return Id == 0;
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (35,93)-(35,99) 7 "Steps.cs"
+#line (35,94)-(35,100) 7 "Steps.cs"
 return Save(x);
 #line default
 #nullable disable warnings

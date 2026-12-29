@@ -412,10 +412,11 @@ public sealed class AnswerProofTests
     [InlineData("from i in Load(Id) from a in " + Check + " from _ in ForEach(Items, x => " + Pass
         + ") from r in Read(i) select r")]
     [InlineData("from i in Load(Id) from a in " + Check + " from _ in WhenAll(" + Pass + ", Read(i)) select \"x\"")]
-    [InlineData("from i in Load(Id) where " + Check + ".Then(a => " + Pass
-        + ").When(Strict) from r in Read(i) select r")]
-    [InlineData("from i in Load(Id) from a in " + Check + " where Log(1).When(a) from r in Read(i) select r")]
-    [InlineData("from i in Load(Id) from a in " + Check + " where Log(1).When(a && Strict) from r in Read(i) select r")]
+    [InlineData(
+        "from i in Load(Id) where When(Strict, " + Check + ".Then(a => " + Pass + ")) from r in Read(i) select r")]
+    [InlineData("from i in Load(Id) from a in " + Check + " where When(a, Log(1)) from r in Read(i) select r")]
+    [InlineData(
+        "from i in Load(Id) from a in " + Check + " where When(a && Strict, Log(1)) from r in Read(i) select r")]
     [InlineData("from i in Load(Id) where " + Check + ".Map(_ => default(Unit)) from r in Read(i) select r")]
     public void Link_Should_RequireTheCheck_When_TheTestDoesNotCoverTheRead(string plan)
         => AssertFails(Caller(plan), "FOAM401");

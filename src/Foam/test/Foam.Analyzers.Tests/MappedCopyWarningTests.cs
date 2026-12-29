@@ -209,7 +209,7 @@ public sealed class MappedCopyWarningTests
     [Theory]
     [InlineData("Steps.Value(3).Map(x => { return MaybeNull(x).Length; })")]
     [InlineData("Steps.Value(3).Then(x => Steps.Value(MaybeNull(x).Length))")]
-    [InlineData("Steps.Value(3).Then(x => Flow.Ok().When(MaybeNull(x).Length > 2)).Then(_ => Steps.Value(1))")]
+    [InlineData("Steps.Value(3).Then(x => Flow.When(MaybeNull(x).Length > 2, Flow.Ok())).Then(_ => Steps.Value(1))")]
     [InlineData("from x in Steps.Value(3) let y = MaybeNull(x).Length select MaybeNull(y).Length")]
     [InlineData("Steps.Load(3).OrElse(e => e switch { Missing m => Steps.Value(MaybeNull(m.Id).Length), _ => e })")]
     [InlineData("Steps.Load(3).MapError(e => e switch { Missing m => new Gone(MaybeNull(m.Id).Length), _ => e })")]

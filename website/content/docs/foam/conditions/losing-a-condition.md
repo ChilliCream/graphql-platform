@@ -16,7 +16,7 @@ This table shows when a condition still holds after a check:
 | load the project a second time                        | No                                          |
 | use the project that `Rename` returns                 | No                                          |
 | turn the denial into a success with `OrElse`          | [No](#ignored-denials-and-skipped-checks)   |
-| skip the check with the method `When`                 | [No](#ignored-denials-and-skipped-checks)   |
+| skip the check with the function `When`               | [No](#ignored-denials-and-skipped-checks)   |
 | ignore the `bool` that the check returns              | [No](#answers-that-do-not-count)            |
 | change that `bool` with `Map`                         | [No](#the-answer-is-changed-with-map)       |
 | replace the error of the check with a `bool`          | [No](#the-answer-is-replaced-with-orelse)   |
@@ -93,14 +93,14 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-The method `When` runs a step only if a `bool` is true. In the next example, the operation has an additional `bool` input called `IsExternal`. The `CanWrite` check would not run at all if this flag were false:
+`When` runs a step only if a condition is true. In the next example, the operation has an additional `bool` input called `IsExternal`. The `CanWrite` check would not run at all if this flag were false:
 
 <SyntaxTabs>
 <Linq>
 
 ```csharp
 from project in GetProjectById(Id)
-where CanWrite(project).When(IsExternal)
+where When(IsExternal, CanWrite(project))
 from renamed in Rename(project, Name) // FOAM401
 select renamed
 ```
@@ -110,7 +110,7 @@ select renamed
 
 ```csharp
 GetProjectById(Id)
-    .Do(project => CanWrite(project).When(IsExternal))
+    .Do(project => When(IsExternal, CanWrite(project)))
     .Then(project => Rename(project, Name)) // FOAM401
 ```
 
@@ -119,7 +119,7 @@ GetProjectById(Id)
 
 In both cases, `Rename` could receive a read-only project. That is why Foam rejects both operations at build time with `FOAM401`.
 
-Remove the call to the method `When` so that `CanWrite` always runs, and let any error reach the caller.
+Remove `When` so that `CanWrite` always runs, and let any error reach the caller.
 
 # Answers that do not count
 
@@ -147,7 +147,7 @@ GetProjectById(Id)
 </Fluent>
 </SyntaxTabs>
 
-To fix [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested), [branch on the answer](./branches-and-loops.md#branch-on-the-answer-of-a-check) with `allowed`, `!allowed` or `allowed && ...`. The method `When` doesn't count as that test.
+To fix [FOAM401](../diagnostics/foam401.md#the-answer-of-the-check-is-not-tested), [branch on the answer](./branches-and-loops.md#branch-on-the-answer-of-a-check) with `allowed`, `!allowed` or `allowed && ...`. The function `When` doesn't count as that test.
 
 You can give the answer another name with `let`, change an error with `MapError` or wrap the check in a transaction. In each case, you're still testing the answer the check gave.
 

@@ -900,6 +900,15 @@ internal sealed partial class PlanInspector(
                 return ReadWhenAll(call, site, args);
             case "Validate" when args.Count is >= 2 and <= 8:
                 return ReadValidate(call, site, args);
+            case "When" when args.Count == 2:
+                var condition = SymbolExtensions.ArgumentFor(args, 0, "condition");
+                var action = SymbolExtensions.ArgumentFor(args, 1, "action");
+                return new WhenOperationInfo(site, new([Read(action)]))
+                {
+                    Syntax = ResourceSyntax(
+                        condition.SpanStart < action.SpanStart ? PlanForm.ResourceFirst : PlanForm.ChildFirst),
+                    ConditionOperand = OperandInspector.ReadExpression(condition, _methodStart)
+                };
             case "Choice" when args.Count == 1:
                 return Read(args[0].Expression);
         }
@@ -1066,11 +1075,6 @@ internal sealed partial class PlanInspector(
                         Body = OperandInspector.ReadProjection(map.Body, _methodStart),
                         ReturnType = ReadReturnType(map)
                     }
-                };
-            case "When":
-                return new WhenOperationInfo(site, new([Read(source)]))
-                {
-                    ConditionOperand = OperandInspector.ReadExpression(arg, _methodStart)
                 };
             case "IfNull":
                 return ReadIfNull(call, site, member, arg);

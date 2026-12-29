@@ -37,7 +37,7 @@ internal static class CompositionOperationTable
     private static readonly CompositionOperation s_when = new(
         "When",
         PlanOperationKind.When,
-        Fluent | Combinator | ComposedArgument);
+        FlowFunction | ComposedArgument);
 
     private static readonly CompositionOperation s_ifNull = new(
         "IfNull",

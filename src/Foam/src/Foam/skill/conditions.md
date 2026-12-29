@@ -139,7 +139,7 @@ Test the answer in a conditional: `allowed`, `!allowed`, or `allowed && other`, 
 | A new value: `project with { ... }`, a second lookup, the result of a write | No. Name the new value and check that name. |
 | The name is assigned, or passed by `ref` or `out`, anywhere in `Execute` | No, not even after another check. Compute the new value under a new name. |
 | An `OrElse` arm turns the failed check into `Ok()` | No. Let the error pass, or replace it with `MapError`. |
-| Only one branch runs the check, or the check is under the method `When`: `CanWrite(project).When(condition)` skips the check and succeeds when `condition` is false | No. Check on every branch that leads to the write. |
+| Only one branch runs the check, or the check is inside the function `When`: `When(condition, CanWrite(project))` skips the check and succeeds when `condition` is false | No. Check on every branch that leads to the write. |
 | The check ran in the body of `ForEach` | Only until the end of that iteration |
 | The check ran in a branch of `WhenAll` or a step of `Validate` | Not in the others, also not in a later step of `Validate`. After the group succeeds, yes. |
 

@@ -173,7 +173,7 @@ public sealed class CompositionGuardTests
         IStep<Unit> action = null!;
 
         // act and assert
-        Assert.Throws<ArgumentNullException>("action", () => action.When(false));
+        Assert.Throws<ArgumentNullException>("action", () => Flow.When(false, action));
     }
 
     [Fact]

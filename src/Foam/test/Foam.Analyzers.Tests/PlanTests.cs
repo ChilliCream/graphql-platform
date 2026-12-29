@@ -212,7 +212,7 @@ public class PlanTests
     [InlineData("RecoveredCheck", "from x in Load(Id) where Authorize(x).OrElse(failure => failure switch { Denied => Ok(), _ => failure }) from y in Save(x) select y")]
     [InlineData("ReplacedValue", "Load(Id).Do(x => Authorize(x)).OrElse(failure => failure switch { Denied => Ok(new Item(1)), _ => failure }).Then(y => Save(y))")]
     [InlineData("DifferentInstances", "from a in Load(Id) from b in Load(Id) where Authorize(a) from y in Save(b) select y")]
-    [InlineData("ConditionalCheck", "Load(Id).Do(p => Authorize(p).When(Id == 0)).Then(x => Save(x))")]
+    [InlineData("ConditionalCheck", "Load(Id).Do(p => When(Id == 0, Authorize(p))).Then(x => Save(x))")]
     public async Task Generate_Should_RejectWrite_When_AnySuccessfulPathLacksProof(
         string caseName,
         string expression)

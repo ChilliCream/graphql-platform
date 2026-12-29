@@ -10,7 +10,7 @@ A composition is one expression, and that expression is all Foam sees. Each shap
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------- |
 | A step needs the value or the check of an earlier one                     | `from` clauses, or `Then` and `Do`                               | In order. The first error ends the plan.                 | Each step's errors                           |
 | The next step depends on a value                                          | A conditional or a `switch` inside `Then` or `from`              | The branch that matches                                  | The errors of all branches                   |
-| A step that returns no value runs only sometimes                          | `step.When(condition)`                                           | The step, or nothing                                     | The step's errors                            |
+| A step that returns no value runs only sometimes                          | `When(condition, step)`                                          | The step, or nothing                                     | The step's errors                            |
 | The same step for each item, in order                                     | `ForEach(items, item => ...)`                                    | One item after the other. The first error ends the loop. | The item step's errors                       |
 | The same step for each item, and each waits for I/O                       | `ParallelForEach(items, item => ..., maxDegreeOfParallelism: n)` | Up to `n` at a time. An error cancels the others.        | The item step's errors                       |
 | Two to four different steps that wait for I/O                             | `WhenAll(a, b)`                                                  | At the same time. An error cancels the others.           | Each step's errors                           |
@@ -45,7 +45,7 @@ public sealed partial record RenameIfNeeded(int Id, string Name, bool Notify)
                 ? Ok(project)
                 : CanWrite(project)
                     .Then(_ => Rename(project, Name))
-                    .Do(renamed => NotifyOwner(renamed).When(Notify))));
+                    .Do(renamed => When(Notify, NotifyOwner(renamed)))));
 }
 
 [Step]
@@ -63,7 +63,7 @@ public sealed partial record RenameIfNeededQuery(int Id, string Name)
 - **When the steps have different types, wrap the `?:` or `switch` expression in [`Choice<T>`](../composition/when-and-switch.md#choose-between-two-steps).** Write the result type explicitly in both styles, as in `Choice<Project>(...)`.
 - **When only `null` should fail, use `step.IfNull(() => Error(new X()))`.** Write the lambda inline and call `Error` directly. To choose between different errors, use a `switch` with `Ok(value)` to pass the value on and `Error(new X())` to fail.
 - **A check in one arm proves nothing for the code after the branch.** A write after the branch needs the check on every arm, or after the branch. See [conditions](conditions.md).
-- **`When(false)` skips the step and succeeds.** It exists for steps that return no value, such as a notification. Never use it on a check.
+- **`When(false, step)` skips the step and succeeds, but its inputs can still be computed.** It exists for steps that return no value, such as a notification. Never use it on a check.
 
 ## Use one step name in several namespaces
 
