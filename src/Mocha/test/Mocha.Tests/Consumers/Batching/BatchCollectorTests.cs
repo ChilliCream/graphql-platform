@@ -110,6 +110,36 @@ public sealed class BatchCollectorTests
     }
 
     [Fact]
+    public async Task Add_Should_KeepOriginalDeadline_When_NewEntryIsAlreadyCancelled()
+    {
+        // arrange
+        var fakeTime = new FakeTimeProvider();
+        var dispatched = new BatchRecorder<TestEvent>();
+        await using var collector = CreateCollector(
+            dispatched,
+            opts =>
+            {
+                opts.MaxBatchSize = 2;
+                opts.BatchTimeout = TimeSpan.FromSeconds(10);
+            },
+            timeProvider: fakeTime);
+        await collector.Add(CreateContext("live"));
+        fakeTime.Advance(TimeSpan.FromSeconds(9));
+
+        // act
+        var cancelled = await collector.Add(
+            CreateCancellableContext("cancelled", new CancellationToken(canceled: true)));
+        fakeTime.Advance(TimeSpan.FromSeconds(1));
+
+        // assert
+        Assert.True(cancelled.Task.IsCanceled);
+        Assert.True(await dispatched.WaitAsync(s_timeout), "Batch missed its original deadline");
+        var batch = dispatched.Single();
+        Assert.Equal(BatchCompletionMode.Time, batch.CompletionMode);
+        Assert.Equal(["live"], batch.Select(e => e.Id));
+    }
+
+    [Fact]
     public async Task Add_Should_LeaveOutCancelledEntry_When_TimerFires()
     {
         // arrange

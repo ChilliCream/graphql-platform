@@ -49,7 +49,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
                 _delay.Cancel();
                 batch = FlushBufferLocked(BatchCompletionMode.Size);
             }
-            else if (_buffer.Count == 1)
+            else if (_buffer.Count == 1 && _buffer[0].Task == entry.Task)
             {
                 _delay.Start();
             }
