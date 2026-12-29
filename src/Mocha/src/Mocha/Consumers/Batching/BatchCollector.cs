@@ -41,13 +41,13 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 
             if (_buffer.Count >= _maxBatchSize)
             {
-                RemoveCancelledLocked();
+                RemoveCancelledEntriesUnsafe();
             }
 
             if (_buffer.Count >= _maxBatchSize)
             {
                 _delay.Cancel();
-                batch = FlushBufferLocked(BatchCompletionMode.Size);
+                batch = FlushBufferUnsafe(BatchCompletionMode.Size);
             }
             else if (_buffer.Count == 1 && _buffer[0].Task == entry.Task)
             {
@@ -98,14 +98,14 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
 
         lock (_sync)
         {
-            RemoveCancelledLocked();
+            RemoveCancelledEntriesUnsafe();
 
             if (_disposed || _buffer.Count == 0)
             {
                 return;
             }
 
-            batch = FlushBufferLocked(BatchCompletionMode.Time);
+            batch = FlushBufferUnsafe(BatchCompletionMode.Time);
         }
 
         await _onBatchReady(batch).ConfigureAwait(false);
@@ -114,7 +114,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
     /// <summary>
     /// Removes the buffered entries whose receive context is cancelled, and cancels them.
     /// </summary>
-    private void RemoveCancelledLocked()
+    private void RemoveCancelledEntriesUnsafe()
     {
         for (var i = _buffer.Count - 1; i >= 0; i--)
         {
@@ -133,7 +133,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
         }
     }
 
-    private MessageBatch<TEvent> FlushBufferLocked(BatchCompletionMode mode)
+    private MessageBatch<TEvent> FlushBufferUnsafe(BatchCompletionMode mode)
     {
         var batch = new MessageBatch<TEvent>(_buffer, mode);
         _buffer = [];
@@ -153,7 +153,7 @@ internal sealed class BatchCollector<TEvent> : IAsyncDisposable
         {
             _disposed = true;
             _delay.Cancel();
-            RemoveCancelledLocked();
+            RemoveCancelledEntriesUnsafe();
 
             if (_buffer.Count > 0)
             {
