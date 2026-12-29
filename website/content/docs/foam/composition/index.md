@@ -62,7 +62,7 @@ You can mix LINQ and fluent method calls in the same operation.
 | [Turn a missing value into an error](./when-and-switch.md#return-an-error) | `from project in FindProjectById(Id).IfNull(() => Error(new ProjectNotFound(Id)))` | `FindProjectById(Id).IfNull(() => Error(new ProjectNotFound(Id)))` |
 | Compute a value                                                            | `select project.Name`                                                              | `.Map(x => x.Name)`                                                |
 
-In the last row, both `select` and `Map` compute a value without running a step.
+`select project.Name` computes a value, just like `Map`. A `select` that holds a step, such as `select Rename(project, Name)`, runs it and returns its value.
 
 The examples on the pages of this section leave out the record and its `Execute` method and show only the expression it returns. They use `using static Foam.Flow;` for Foam's own methods and `using static Projects.Steps;` for the steps. Foam generates the `Steps` class in the namespace of your steps, so replace `Projects` with that namespace in your own project.
 

@@ -192,15 +192,14 @@ public sealed partial class OverloadTests
     public async Task Link_Should_AgreeWithCSharp_When_TheSelectClauseCallsAStep(string body, string chosen)
     {
         // arrange
-        var test = CreateWrite(body, result: chosen + ".CanWrite");
+        var test = CreateWrite(body, result: "Unit");
 
         // act
         var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann);
 
         // assert
-        Assert.False(observation.HasSilentDifference, observation.ToString());
-        Assert.Equal(["FOAM205", "-"], [observation.FoamDiagnostics, observation.CSharpErrors]);
-        Assert.EndsWith(chosen + ".CanWrite", observation.CSharp, StringComparison.Ordinal);
+        var check = chosen + ".CanWrite";
+        AssertChosen("Projects.GetProjectById, Initiatives.GetInitiativeById, " + check, check, observation);
     }
 
     [Theory]

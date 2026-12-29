@@ -131,7 +131,7 @@ Use a query when later steps need earlier values, and methods when one value flo
 
 | To | Query | Method |
 |---|---|---|
-| Run the next step with the value so far | `from y in Next(x)` | `.Then(x => Next(x))` |
+| Run the next step with the value so far | `from y in Next(x)`, or `select Next(x)` to run it last and return its value | `.Then(x => Next(x))` |
 | Run a check and keep the value | `where CanWrite(x)` | `.Do(x => CanWrite(x))` |
 | Compute a value | `let name = x.Name`, `select x.Name` | `.Map(x => x.Name)` |
 | Run a step for each item and collect the values | `from all in ForEach(ids, id => GetProjectById(id))` | `ForEach(ids, id => GetProjectById(id))` |

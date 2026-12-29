@@ -68,13 +68,13 @@ public sealed partial record NotifyOwners(ImmutableArray<int> Ids)
 </Fluent>
 </SyntaxTabs>
 
-`NotifyOwner` returns no value, so there is nothing for `ForEach` to collect and the operation returns `IStep<Unit>`. The LINQ version still gives the empty result a name, `sent`, because a query has to select something.
+`NotifyOwner` returns no value, so there is nothing for `ForEach` to collect and the operation returns `IStep<Unit>`. The query can also end with `select NotifyOwner(project)` to run that step without naming its result.
 
 If a step in the loop requires a condition, [check each item inside the loop](../conditions/branches-and-loops.md#check-each-item-in-a-loop).
 
-# Do not use Select or List.ForEach
+# Do not loop over steps with Select or List.ForEach
 
-Steps created inside a `Select` lambda never run, and Foam reports the warning [FOAM220](../diagnostics/foam220.md). Creating steps in the `ForEach` method of a `List<T>` fails the build with [FOAM221](../diagnostics/foam221.md). In both cases, use Foam's `ForEach(Lines, ...)` instead, which comes from `using static Foam.Flow;`.
+A collection's `Select` returns a sequence of steps instead of running them. Foam reports the warning [FOAM220](../diagnostics/foam220.md). Creating steps in the `ForEach` method of a `List<T>` fails the build with [FOAM221](../diagnostics/foam221.md). In both cases, use Foam's `ForEach(Lines, ...)` instead, which comes from `using static Foam.Flow;`.
 
 # Recursion
 

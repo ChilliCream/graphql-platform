@@ -113,7 +113,7 @@ public sealed partial record PreviewProject(int Id)
 }
 ```
 
-If the result is in a query's `select`, the message says: “Use 'from' to continue with the result, then select its value.” Move the expression to a second `from` clause and select the value it binds.
+A query's `select` runs a step that it holds, but an inline result such as `select Ok(id)` is still a value. FOAM205 says: “Use 'from' to continue with the result, then select its value.” Move the result expression to a second `from` clause and select the value it binds.
 
 ## A projection hides a step behind another type
 

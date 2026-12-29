@@ -122,21 +122,18 @@ public sealed class FoamCompilationTests
     {
         // arrange
         const string source = """
-            using Foam;
+            [assembly: System.Reflection.AssemblyKeyFile("missing-foam-compilation-test-key.snk")]
 
-            public class Sample
-            {
-                public IStep<int> Read(IStep<int> step) => from q in step let let = stackalloc let[1] select let;
-            }
+            public class Sample { public MissingType Value { get; } }
             """;
 
         // act
         var exception = Assert.Throws<InvalidOperationException>(() => FoamCompilation.Verify(source));
 
         // assert
-        Assert.Contains("error CS1575: ", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("Source1.cs(3,30): error CS0246: ", exception.Message, StringComparison.Ordinal);
         Assert.Contains(
-            Environment.NewLine + "error CS0214: Pointers and fixed size buffers may only be used in an unsafe context",
+            Environment.NewLine + "error CS7027: Error signing output with public key from file",
             exception.Message,
             StringComparison.Ordinal);
     }

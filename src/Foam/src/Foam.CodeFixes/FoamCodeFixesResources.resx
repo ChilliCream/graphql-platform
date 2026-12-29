@@ -25,7 +25,7 @@
     <value>Compose the projected step with Then</value>
   </data>
   <data name="StepCodeFixProvider_ComposeProjection_TitleQuery" xml:space="preserve">
-    <value>Compose the projected step with a from clause</value>
+    <value>Bind the selected result with a from clause</value>
   </data>
   <data name="StepCodeFixProvider_DeclareProves_Title" xml:space="preserve">
     <value>Declare the check with Proves</value>

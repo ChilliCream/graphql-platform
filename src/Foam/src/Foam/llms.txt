@@ -27,7 +27,7 @@ To run one step per item, use `ForEach` for items that need an order or do not w
 - [Your first step](first-step.md): Load and rename a project in a console app.
 - [Writing steps](writing-steps.md): Choose what a step takes and returns, and call a database or an HTTP service.
 - [Composition](composition/index.md): Combine steps with query syntax or methods.
-- [Then, Do and Map](composition/then-do-map.md): Run steps in order and pass values on.
+- [Then, Do and Map](composition/then-do-map.md): Run steps in order and pass values on. A query can end with `select Next(x)` to run that step and return its value.
 - [When and switch](composition/when-and-switch.md): Run a step only sometimes, or choose the next step.
 - [ForEach and recursion](composition/for-each.md): Run a step for every item, or for nested data.
 - [WhenAll and ParallelForEach](composition/when-all.md): Let steps or items overlap while they wait.
