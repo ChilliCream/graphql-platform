@@ -1,0 +1,224 @@
+id: 83aa735bce8c4851dcd63c667dad019eebb34cf347919109fc7f7567ad9f5d8d
+operation:
+  - document: |
+      query($a: Boolean!) {
+        items {
+          id
+          ... @include(if: $a) {
+            x: banner
+            y: seal
+            id @fusion__requirement
+            banner @fusion__requirement
+            label @fusion__requirement
+            ownerName @fusion__requirement
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 16
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+          }
+        }
+      hash: efd9f65c8271fd13995bb7f4dd46e9ad1866548b471f11f9d71703e6370d0319
+      shortHash: efd9f65c
+      xxHash: 8425488985817744940
+    resultSelectionSet: >-
+      { items }
+  - id: 2
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_banner: String, $__fusion_2_id: String!) {
+          itemById(id: $__fusion_2_id) {
+            y: seal(banner: $__fusion_1_banner)
+          }
+        }
+      hash: eb463ab2497beb99ab21c4dd90d253752bd9ba8a1726d1c2f0072402fec314dc
+      shortHash: eb463ab2
+      xxHash: 7987944503680730686
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { y }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_1_banner
+        type: String
+        path: $.items
+        selectionMap: >-
+          banner
+      - name: __fusion_2_id
+        type: String!
+        path: $.items
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+      - id: 10
+  - id: 7
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_7
+      kind: Query
+      document: |
+        query Op_123456789101112_7($__fusion_9_id: String!) {
+          itemById(id: $__fusion_9_id) {
+            ownerName
+          }
+        }
+      hash: 91399c3050ad68812666b9a12ce94013cd5f3cb558ea7b7fe224f54b0d184998
+      shortHash: 91399c30
+      xxHash: 2914232276986295617
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { ownerName }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_9_id
+        type: String!
+        path: $.items
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: e
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_11_label: String, $__fusion_3_id: String!) {
+          itemById(id: $__fusion_3_id) {
+            x: banner(label: $__fusion_11_label)
+          }
+        }
+      hash: c3d5c6dc3bc2514b8ad7ae810023d5f972bca5345f9aeb017ea9db4662f57343
+      shortHash: c3d5c6dc
+      xxHash: 13365066183130187832
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { x }
+    source: $.itemById
+    target: $.items
+    batchingGroupId: 10
+    requirements:
+      - name: __fusion_11_label
+        type: String
+        path: $.items
+        selectionMap: >-
+          label
+      - name: __fusion_3_id
+        type: String!
+        path: $.items
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+      - id: 6
+  - id: 4
+    type: Operation
+    schema: e
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_4_label: String, $__fusion_5_id: String!) {
+          itemById(id: $__fusion_5_id) {
+            banner(label: $__fusion_4_label)
+          }
+        }
+      hash: cd8d9953c89e96a4e0b589478be470eca5f17669e46d64425ac9779c694cbe2c
+      shortHash: cd8d9953
+      xxHash: 13636632302603676016
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { banner }
+    source: $.itemById
+    target: $.items
+    batchingGroupId: 10
+    requirements:
+      - name: __fusion_4_label
+        type: String
+        path: $.items
+        selectionMap: >-
+          label
+      - name: __fusion_5_id
+        type: String!
+        path: $.items
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+      - id: 6
+  - id: 6
+    type: OperationBatch
+    schema: c
+    operation:
+      name: Op_123456789101112_6
+      kind: Query
+      document: |
+        query Op_123456789101112_6($__fusion_7_name: String, $__fusion_8_id: String!) {
+          itemById(id: $__fusion_8_id) {
+            label(name: $__fusion_7_name)
+          }
+        }
+      hash: 550bb2116b33af785ebcb152ec18b58a112c9e3d224fa4329f94fe728cd65569
+      shortHash: 550bb211
+      xxHash: 16258261120805938005
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { label }
+    source: $.itemById
+    targets:
+      - $.items
+      - $.items
+    batchingGroupId: 11
+    requirements:
+      - name: __fusion_7_name
+        type: String
+        path: $.items
+        selectionMap: >-
+          ownerName
+      - name: __fusion_8_id
+        type: String!
+        path: $.items
+        selectionMap: >-
+          id
+    conditions:
+      - variable: $a
+        passingValue: true
+    dependencies:
+      - id: 1
+      - id: 7

@@ -1,4 +1,4 @@
-id: 911fdf10b1aaa0e844975ca365d36b3866c08461bf3e1ec490b03899cb197730
+id: 43ca5cb44a5b8be1ff123172216f7e3552dd6d7a32e81287e620a27dca75faef
 operation:
   - document: |
       {
@@ -22,45 +22,80 @@ operation:
     id: "123456789101112"
     hash: "123456789101112"
     shortHash: "123456789101112"
-searchSpace: 4
-expandedNodes: 17
+searchSpace: 2
+expandedNodes: 7
 nodes:
-  - id: 1
+  - id: 2
     type: Operation
     schema: a
     operation:
-      name: Op_123456789101112_1
+      name: Op_123456789101112_2
       kind: Query
       document: |
-        query Op_123456789101112_1 {
+        query Op_123456789101112_2 {
           root {
             a {
               id
             }
           }
         }
-      hash: 582be4e91d6f4c337cc689055501d3580838c7a9a90dcda2a70f74f327ea751f
-      shortHash: 582be4e9
-      xxHash: 3115987816502534980
+      hash: 65715fff13dbab520c7dd672fe68ed2de7c3019d4ab65e2ff6589d2b87fef64d
+      shortHash: 65715fff
+      xxHash: 10668267333143345368
     resultSelectionSet: >-
       { root { a } }
   - id: 3
     type: Operation
-    schema: a
+    schema: b
     operation:
       name: Op_123456789101112_3
       kind: Query
       document: |
-        query Op_123456789101112_3($__fusion_2_id: ID!, $__fusion_3_v: String) {
+        query Op_123456789101112_3($__fusion_1_id: ID!) {
+          h1ById(id: $__fusion_1_id) {
+            b {
+              l {
+                m {
+                  id
+                }
+              }
+              id
+            }
+          }
+        }
+      hash: 517b4906250c19ff4fba56ecfbfecc52067880c42016507fd08a8929565fedc2
+      shortHash: 517b4906
+      xxHash: 6294595443826327169
+    lookupTypeName: H1
+    resultSelectionSet: >-
+      { b { l { __typename m } id } }
+    source: $.h1ById
+    target: $.root.a
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.root.a
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 2
+  - id: 4
+    type: Operation
+    schema: a
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_2_id: ID!, $__fusion_3_v: String) {
           h2ById(id: $__fusion_2_id) {
             l {
               f(v: $__fusion_3_v)
             }
           }
         }
-      hash: 401d136377bb0eac5f4f7f2f766156b2aad0ee1b6e410b2bd9d9816e18805c60
-      shortHash: 401d1363
-      xxHash: 12498796497740261391
+      hash: 326e863a71a1880756f8959f1069f727107cd25e314590ce57b542d14b003738
+      shortHash: 326e863a
+      xxHash: 14847007229333643972
     lookupTypeName: H2
     resultSelectionSet: >-
       { l { f } }
@@ -78,23 +113,23 @@ nodes:
         selectionMap: >-
           m.x
     dependencies:
-      - id: 4
-      - id: 6
-  - id: 4
+      - id: 3
+      - id: 5
+  - id: 5
     type: Operation
     schema: d
     operation:
-      name: Op_123456789101112_4
+      name: Op_123456789101112_5
       kind: Query
       document: |
-        query Op_123456789101112_4($__fusion_4_id: ID!) {
+        query Op_123456789101112_5($__fusion_4_id: ID!) {
           mById(id: $__fusion_4_id) {
             x
           }
         }
-      hash: b2d6e8ca6ebd7fc399555c40027d243ef14451592ed1f809415b3f89b9fb5d29
-      shortHash: b2d6e8ca
-      xxHash: 13773586572959678431
+      hash: 84ed78a9f45a10b25fab15d584da588ffeb3563e27ecc405a07000c02cb5a489
+      shortHash: 84ed78a9
+      xxHash: 7105955045990697828
     lookupTypeName: M
     resultSelectionSet: >-
       { x }
@@ -107,75 +142,4 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 6
-  - id: 2
-    type: Operation
-    schema: b
-    operation:
-      name: Op_123456789101112_2
-      kind: Query
-      document: |
-        query Op_123456789101112_2($__fusion_1_id: ID!) {
-          h1ById(id: $__fusion_1_id) {
-            b {
-              l {
-                m {
-                  __typename
-                }
-              }
-              id
-            }
-          }
-        }
-      hash: 9aecf65c416f041a93c47e446ea2299dc77ac5fe9cb2f2f5aabdccf120b8c1ea
-      shortHash: 9aecf65c
-      xxHash: 15767508457989934295
-    lookupTypeName: H1
-    resultSelectionSet: >-
-      { b { l { __typename m } id } }
-    source: $.h1ById
-    target: $.root.a
-    batchingGroupId: 6
-    requirements:
-      - name: __fusion_1_id
-        type: ID!
-        path: $.root.a
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 1
-  - id: 5
-    type: Operation
-    schema: b
-    operation:
-      name: Op_123456789101112_5
-      kind: Query
-      document: |
-        query Op_123456789101112_5($__fusion_5_id: ID!) {
-          h1ById(id: $__fusion_5_id) {
-            b {
-              l {
-                m {
-                  id
-                }
-              }
-            }
-          }
-        }
-      hash: 7538bc97996f46648820e56c1f2a7d63c218a37b5f1b2f8dee01b8f11be35b54
-      shortHash: 7538bc97
-      xxHash: 599250030796056423
-    lookupTypeName: H1
-    resultSelectionSet: >-
-      { b { l { m } } }
-    source: $.h1ById
-    target: $.root.a
-    batchingGroupId: 6
-    requirements:
-      - name: __fusion_5_id
-        type: ID!
-        path: $.root.a
-        selectionMap: >-
-          id
-    dependencies:
-      - id: 1
+      - id: 3

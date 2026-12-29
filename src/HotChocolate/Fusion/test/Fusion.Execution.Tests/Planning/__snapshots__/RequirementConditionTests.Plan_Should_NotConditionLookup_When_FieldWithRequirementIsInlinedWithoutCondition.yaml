@@ -1,0 +1,77 @@
+id: 27e80a0ffb0e603d8c336aa16c5eda1b6ca2035f2bf9ad95e685bee731694ebf
+operation:
+  - document: |
+      query($a: Boolean!) {
+        items {
+          id
+          id @fusion__requirement
+          y: rank
+          title @fusion__requirement
+          x: note @include(if: $a)
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          items {
+            id
+            title
+          }
+        }
+      hash: 65961bb3931bd7bed612f0c8bb50d3f1cac321bb5b668c611c7d47416960689f
+      shortHash: 65961bb3
+      xxHash: 16398521097830630836
+    resultSelectionSet: >-
+      { items }
+  - id: 2
+    type: Operation
+    schema: e
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2(
+          $a: Boolean!
+          $__fusion_1_id: String!
+          $__fusion_2_title: String
+        ) {
+          itemById(id: $__fusion_1_id) {
+            x: note @include(if: $a)
+            y: rank(title: $__fusion_2_title)
+          }
+        }
+      hash: fef521ff72c28c9fb10071710f0ba82adec7f9cba481165bbdbbc395c4874e23
+      shortHash: fef521ff
+      xxHash: 11877475672823833844
+    lookupTypeName: Item
+    resultSelectionSet: >-
+      { x y }
+    source: $.itemById
+    target: $.items
+    requirements:
+      - name: __fusion_1_id
+        type: String!
+        path: $.items
+        selectionMap: >-
+          id
+      - name: __fusion_2_title
+        type: String
+        path: $.items
+        selectionMap: >-
+          title
+    forwardedVariables:
+      - a
+    dependencies:
+      - id: 1
