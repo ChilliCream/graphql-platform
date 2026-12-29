@@ -226,13 +226,26 @@ public sealed class PublishIsolationTests(RabbitMQFixture fixture)
     public async Task SendAsync_Should_NotReachTheQueue_When_CancelledWhileBrokerBlocksTheConnection()
     {
         // arrange
-        // every concurrent send opens a channel of its own, which is idle afterwards
-        const int warmups = 10;
+        // every lease held at the same time has a channel of its own, which is idle once given back
+        const int channels = 4;
         await using var vhost = await fixture.CreateVhostAsync();
         await using var bus = await CreatePaymentsBusAsync(vhost);
-        await Task.WhenAll(Enumerable.Range(0, warmups)
-            .Select(i => SendAsync(bus, new ProcessPayment { OrderId = $"warmup-{i}", Amount = 1 })));
-        var idleChannels = (await vhost.Broker.GetStateAsync()).IdleChannels;
+        await SendAsync(bus, new ProcessPayment { OrderId = "warmup", Amount = 1 });
+        var dispatcher = bus.Transport.Dispatcher;
+        var leases = new List<ChannelLease>();
+        for (var i = 0; i < channels; i++)
+        {
+            var lease = await dispatcher.RentChannelAsync(TestContext.Current.CancellationToken);
+            leases.Add(lease);
+        }
+
+        foreach (var lease in leases)
+        {
+            lease.IsReusable = true;
+            lease.Dispose();
+        }
+
+        var state = await vhost.Broker.GetStateAsync();
         Task first;
         bool[] cancelled;
 
@@ -243,7 +256,7 @@ public sealed class PublishIsolationTests(RabbitMQFixture fixture)
             await vhost.Broker.WaitForAlarmAsync();
             first = SendAsync(bus, new ProcessPayment { OrderId = "A", Amount = 1 });
             await vhost.Broker.WaitForBlockedPublisherAsync();
-            await Wait.UntilAsync(() => bus.Transport.Dispatcher.IsBlocked);
+            await Wait.UntilAsync(() => dispatcher.IsBlocked);
             cancelled = await Task.WhenAll(new[] { "B", "C", "D" }.Select(async orderId =>
             {
                 try
@@ -263,11 +276,9 @@ public sealed class PublishIsolationTests(RabbitMQFixture fixture)
         var delivered = await ReadOrderIdsAsync(vhost, "payments");
 
         // assert
-        Assert.InRange(idleChannels, 4, warmups);
+        Assert.Equal(channels, state.IdleChannels);
         Assert.Equal([true, true, true], cancelled);
-        Assert.Equal(
-            Enumerable.Range(0, warmups).Select(i => $"warmup-{i}").Append("A").Append("E").Order(),
-            delivered.Order());
+        Assert.Equal(["warmup", "A", "E"], delivered);
     }
 
     [Fact]
