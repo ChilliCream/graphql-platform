@@ -11,10 +11,17 @@ namespace HotChocolate.Transport.Http;
 #endif
 
 #if FUSION
-internal sealed class SseReader(HttpResponseMessage message, IMemoryArenaSource arenaSource, TimeSpan readTimeout)
+internal sealed class SseReader(
+    HttpResponseMessage message,
+    IMemoryArenaSource arenaSource,
+    TimeSpan readTimeout,
+    TimeProvider timeProvider)
     : IAsyncEnumerable<SourceResultDocument>
 #else
-internal sealed class SseReader(HttpResponseMessage message, TimeSpan readTimeout)
+internal sealed class SseReader(
+    HttpResponseMessage message,
+    TimeSpan readTimeout,
+    TimeProvider timeProvider)
     : IAsyncEnumerable<OperationResult>
 #endif
 {
@@ -45,7 +52,7 @@ internal sealed class SseReader(HttpResponseMessage message, TimeSpan readTimeou
         var responseStream = await message.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         var stream = readTimeout == Timeout.InfiniteTimeSpan
             ? responseStream
-            : new ReadTimeoutStream(responseStream, readTimeout);
+            : new ReadTimeoutStream(responseStream, readTimeout, timeProvider);
         await using var streamDisposal = stream.ConfigureAwait(false);
 
 #if FUSION

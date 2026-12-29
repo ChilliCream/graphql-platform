@@ -8,6 +8,7 @@ using HotChocolate.Transport.Http;
 using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using OperationRequest = HotChocolate.Transport.OperationRequest;
 using OperationResult = HotChocolate.Transport.OperationResult;
 
@@ -545,19 +546,23 @@ public sealed class CancellationTests : FusionTestBase
     {
         // arrange
         // one event, then only keep-alive bytes for longer than the read timeout, then a second event, then a stall
+        // the gateway measures the read timeout on the fake clock that the source schema stream advances;
+        // the minutes lie above the 10 s guard, so a read timeout on the real clock fails the guard
+        var time = new FakeTimeProvider();
         using var server1 = CreateSourceSchema(
             "A",
             b => b
                 .AddQueryType<TickStream.Query>()
                 .AddSubscriptionType<TickStream.Subscription>(),
-            subscriptionReadTimeout: TimeSpan.FromMilliseconds(500),
+            subscriptionReadTimeout: TimeSpan.FromMinutes(5),
             subscriptionAcceptHeaderValues: [new MediaTypeWithQualityHeaderValue(mediaType) { CharSet = "utf-8" }],
-            mockHttpResponse: _ => Task.FromResult(CreateKeepAliveStreamResponse(mediaType)));
+            mockHttpResponse: _ => Task.FromResult(CreateKeepAliveStreamResponse(mediaType, time)));
 
         using var gateway = await CreateCompositeSchemaAsync(
             [
                 ("A", server1)
             ],
+            configureServices: services => services.AddSingleton<TimeProvider>(time),
             configureGatewayBuilder: builder =>
                 builder.ModifyRequestOptions(o => o.AllowOperationPlanRequests = false));
 
@@ -707,13 +712,13 @@ public sealed class CancellationTests : FusionTestBase
     }
 
     private static HttpResponseMessage CreateStalledStreamResponse(string mediaType)
-        => CreateScriptedStreamResponse(mediaType, [(TimeSpan.Zero, FormatTickEvent(mediaType, 1))]);
+        => CreateScriptedStreamResponse(mediaType, [(TimeSpan.Zero, FormatTickEvent(mediaType, 1))], time: null);
 
-    private static HttpResponseMessage CreateKeepAliveStreamResponse(string mediaType)
+    private static HttpResponseMessage CreateKeepAliveStreamResponse(string mediaType, FakeTimeProvider time)
     {
         // the same keep-alive bytes a HotChocolate source schema emits while a stream is idle
         var keepAlive = mediaType == "text/event-stream" ? ":\n\n" : " \n";
-        var interval = TimeSpan.FromMilliseconds(100);
+        var interval = TimeSpan.FromMinutes(1);
         var script = new List<(TimeSpan Delay, string Text)> { (TimeSpan.Zero, FormatTickEvent(mediaType, 1)) };
 
         for (var i = 0; i < 20; i++)
@@ -723,7 +728,7 @@ public sealed class CancellationTests : FusionTestBase
 
         script.Add((interval, FormatTickEvent(mediaType, 2)));
 
-        return CreateScriptedStreamResponse(mediaType, script);
+        return CreateScriptedStreamResponse(mediaType, script, time);
     }
 
     private static string FormatTickEvent(string mediaType, int tick)
@@ -733,7 +738,8 @@ public sealed class CancellationTests : FusionTestBase
 
     private static HttpResponseMessage CreateScriptedStreamResponse(
         string mediaType,
-        IReadOnlyList<(TimeSpan Delay, string Text)> script)
+        IReadOnlyList<(TimeSpan Delay, string Text)> script,
+        FakeTimeProvider? time)
     {
         var chunks = new (TimeSpan Delay, byte[] Bytes)[script.Count];
 
@@ -742,7 +748,7 @@ public sealed class CancellationTests : FusionTestBase
             chunks[i] = (script[i].Delay, Encoding.UTF8.GetBytes(script[i].Text));
         }
 
-        var content = new StreamContent(new ScriptedStream(chunks));
+        var content = new StreamContent(new ScriptedStream(chunks, time));
         content.Headers.ContentType = new MediaTypeHeaderValue(mediaType) { CharSet = "utf-8" };
 
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
@@ -787,10 +793,14 @@ public sealed class CancellationTests : FusionTestBase
         }
     }
 
-    // A read-only stream that delivers a scripted sequence of chunks, each one after its delay, and
-    // then never completes another read until that read is cancelled or the stream is disposed.
-    private sealed class ScriptedStream((TimeSpan Delay, byte[] Bytes)[] script) : Stream
+    // A read-only stream that delivers a scripted sequence of chunks, each one after its delay on the
+    // fake clock, and then never completes another read until that read is cancelled or the stream is
+    // disposed. Without a clock the chunks arrive at once.
+    private sealed class ScriptedStream((TimeSpan Delay, byte[] Bytes)[] script, FakeTimeProvider? time) : Stream
     {
+        // the source schema goes silent at the end of the script: the clock runs on for a day
+        private static readonly TimeSpan s_silence = TimeSpan.FromDays(1);
+
         private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _index;
         private int _offset;
@@ -817,6 +827,7 @@ public sealed class CancellationTests : FusionTestBase
             if (_index >= script.Length)
             {
                 // stall until the read is cancelled or the stream is disposed
+                time?.Advance(s_silence);
                 await _disposed.Task.WaitAsync(cancellationToken);
                 throw new ObjectDisposedException(nameof(ScriptedStream));
             }
@@ -825,9 +836,11 @@ public sealed class CancellationTests : FusionTestBase
 
             if (!_delayElapsed)
             {
-                if (delay > TimeSpan.Zero)
+                if (time is not null)
                 {
-                    await Task.Delay(delay, cancellationToken);
+                    // the clock runs while the read waits; a read that was cancelled meanwhile gets no data
+                    time.Advance(delay);
+                    cancellationToken.ThrowIfCancellationRequested();
                 }
 
                 _delayElapsed = true;

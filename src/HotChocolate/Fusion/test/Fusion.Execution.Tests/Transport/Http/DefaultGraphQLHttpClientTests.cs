@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using HotChocolate.Buffers;
 using HotChocolate.Fusion.Execution;
+using Microsoft.Extensions.Time.Testing;
 
 namespace HotChocolate.Fusion.Transport.Http;
 
@@ -1625,10 +1626,12 @@ public sealed class DefaultGraphQLHttpClientTests
         string payload)
     {
         // arrange
-        // the keep-alives span three read timeout windows before the result arrives
+        // every chunk arrives 100 ms on the fake clock after it is read for, so the keep-alives span
+        // three read timeout windows before the result arrives
+        var time = new FakeTimeProvider();
         var body = new ScriptedStream(
             Enumerable.Repeat(keepAlive, 15).Append(payload),
-            TimeSpan.FromMilliseconds(100),
+            (time, TimeSpan.FromMilliseconds(100)),
             stallAtEnd: false);
         var handler = new MockHttpMessageHandler(body, contentType);
         using var client = new DefaultGraphQLHttpClient(new HttpClient(handler));
@@ -1643,7 +1646,9 @@ public sealed class DefaultGraphQLHttpClientTests
         await foreach (var document in result.ReadAsResultStreamAsync(
                     new FixedMemoryArenaSource(CommonTestExtensions.CreateArena()),
                     requireStreaming: true,
-                    TimeSpan.FromMilliseconds(500))
+                    TimeSpan.FromMilliseconds(500),
+                    time,
+                    shapes: default)
             .WithCancellation(TestContext.Current.CancellationToken))
         {
             numbers.Add(document.Root.GetProperty("data").GetProperty("number").GetInt32());
@@ -1822,11 +1827,12 @@ public sealed class DefaultGraphQLHttpClientTests
     }
 
     /// <summary>
-    /// Returns each chunk in its own read after the given delay, then ends or stalls until the read is canceled.
+    /// Returns each chunk in its own read, then ends or stalls until the read is canceled. With a pace, every
+    /// chunk arrives after the delay of the pace, which the read waits for on the fake clock of the pace.
     /// </summary>
     private sealed class ScriptedStream(
         IEnumerable<string> chunks,
-        TimeSpan delay = default,
+        (FakeTimeProvider Time, TimeSpan Delay)? pace = null,
         bool stallAtEnd = true)
         : Stream
     {
@@ -1866,9 +1872,11 @@ public sealed class DefaultGraphQLHttpClientTests
 
                 _offset = 0;
 
-                if (delay > TimeSpan.Zero)
+                if (pace is { } paced)
                 {
-                    await Task.Delay(delay, cancellationToken);
+                    // the clock runs while the read waits; a read that was cancelled meanwhile gets no data
+                    paced.Time.Advance(paced.Delay);
+                    cancellationToken.ThrowIfCancellationRequested();
                 }
             }
 

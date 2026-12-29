@@ -7,6 +7,7 @@ using HotChocolate.Types;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using static HotChocolate.AspNetCore.Tests.Utilities.TestServerExtensions;
 
 namespace HotChocolate.Transport.Http.Tests;
@@ -2221,23 +2222,23 @@ public sealed class GraphQLHttpClientTests : ServerTestBase
         string payload)
     {
         // arrange
-        // the keep-alives span three read timeout windows before the result arrives
+        // every chunk arrives 100 ms on the fake clock after it is read for, so the keep-alives span
+        // three read timeout windows before the result arrives
+        var time = new FakeTimeProvider();
         var body = new ScriptedStream(
             Enumerable.Repeat(keepAlive, 15).Append(payload),
-            TimeSpan.FromMilliseconds(100),
+            (time, TimeSpan.FromMilliseconds(100)),
             stallAtEnd: false);
-        var handler = new MockHttpMessageHandler(body, contentType);
-        using var client = new DefaultGraphQLHttpClient(new HttpClient(handler));
-
-        var operationRequest = new OperationRequest("{ number }");
-        var request = new GraphQLHttpRequest(operationRequest, new Uri("http://localhost:5000/graphql"));
-        using var result = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        using var message = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(body) };
+        var readTimeout = TimeSpan.FromMilliseconds(500);
+        IAsyncEnumerable<OperationResult> results = contentType == "text/event-stream"
+            ? new SseReader(message, readTimeout, time)
+            : new JsonLinesReader(message, readTimeout, time);
 
         // act
         var numbers = new List<int>();
 
-        await foreach (var document in result.ReadAsResultStreamAsync(TimeSpan.FromMilliseconds(500))
-            .WithCancellation(TestContext.Current.CancellationToken))
+        await foreach (var document in results.WithCancellation(TestContext.Current.CancellationToken))
         {
             numbers.Add(document.Data.GetProperty("number").GetInt32());
         }
@@ -2422,11 +2423,12 @@ public sealed class GraphQLHttpClientTests : ServerTestBase
     }
 
     /// <summary>
-    /// Returns each chunk in its own read after the given delay, then ends or stalls until the read is canceled.
+    /// Returns each chunk in its own read, then ends or stalls until the read is canceled. With a pace, every
+    /// chunk arrives after the delay of the pace, which the read waits for on the fake clock of the pace.
     /// </summary>
     private sealed class ScriptedStream(
         IEnumerable<string> chunks,
-        TimeSpan delay = default,
+        (FakeTimeProvider Time, TimeSpan Delay)? pace = null,
         bool stallAtEnd = true)
         : Stream
     {
@@ -2466,9 +2468,11 @@ public sealed class GraphQLHttpClientTests : ServerTestBase
 
                 _offset = 0;
 
-                if (delay > TimeSpan.Zero)
+                if (pace is { } paced)
                 {
-                    await Task.Delay(delay, cancellationToken);
+                    // the clock runs while the read waits; a read that was cancelled meanwhile gets no data
+                    paced.Time.Advance(paced.Delay);
+                    cancellationToken.ThrowIfCancellationRequested();
                 }
             }
 

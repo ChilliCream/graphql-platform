@@ -141,6 +141,7 @@ public sealed class JsonLinesReaderShapeTests
             arenaSource,
             requireStreaming: true,
             Timeout.InfiniteTimeSpan,
+            TimeProvider.System,
             shapes);
         var shapeIds = new List<string>();
 

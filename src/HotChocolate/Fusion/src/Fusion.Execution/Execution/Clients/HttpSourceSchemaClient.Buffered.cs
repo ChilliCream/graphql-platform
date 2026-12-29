@@ -105,6 +105,7 @@ public sealed partial class HttpSourceSchemaClient
             context.MemorySource,
             requireStreaming: false,
             Timeout.InfiniteTimeSpan,
+            _timeProvider,
             new SourceResultShapeSelector(resultShape));
 
         await foreach (var document in documents.WithCancellation(cancellationToken).ConfigureAwait(false))
@@ -178,6 +179,7 @@ public sealed partial class HttpSourceSchemaClient
                 context.MemorySource,
                 requireStreaming: false,
                 Timeout.InfiniteTimeSpan,
+                _timeProvider,
                 RentResultShapes(requests, httpRequest.Body, out rentedShapes));
 
             await foreach (var document in documents.WithCancellation(cancellationToken).ConfigureAwait(false))

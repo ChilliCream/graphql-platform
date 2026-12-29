@@ -766,18 +766,24 @@ public sealed class GraphQLHttpResponse : IDisposable
         IMemoryArenaSource arenaSource,
         bool requireStreaming,
         TimeSpan readTimeout)
-        => ReadAsResultStreamAsync(arenaSource, requireStreaming, readTimeout, shapes: default);
+        => ReadAsResultStreamAsync(
+            arenaSource,
+            requireStreaming,
+            readTimeout,
+            TimeProvider.System,
+            shapes: default);
 
     /// <summary>
     /// Reads the GraphQL response like
-    /// <see cref="ReadAsResultStreamAsync(IMemoryArenaSource, bool, TimeSpan)"/> and records for
-    /// each document of a JSON Lines response which of its objects have the shape that
-    /// <paramref name="shapes"/> selects for it.
+    /// <see cref="ReadAsResultStreamAsync(IMemoryArenaSource, bool, TimeSpan)"/>, measures the read
+    /// timeout with <paramref name="timeProvider"/>, and records for each document of a JSON Lines
+    /// response which of its objects have the shape that <paramref name="shapes"/> selects for it.
     /// </summary>
     internal IAsyncEnumerable<SourceResultDocument> ReadAsResultStreamAsync(
         IMemoryArenaSource arenaSource,
         bool requireStreaming,
         TimeSpan readTimeout,
+        TimeProvider timeProvider,
         SourceResultShapeSelector shapes)
     {
         ArgumentNullException.ThrowIfNull(arenaSource);
@@ -799,13 +805,13 @@ public sealed class GraphQLHttpResponse : IDisposable
 
         if (mediaType.Equals(ContentType.EventStream, StringComparison.OrdinalIgnoreCase))
         {
-            return new SseReader(_message, arenaSource, readTimeout);
+            return new SseReader(_message, arenaSource, readTimeout, timeProvider);
         }
 
         if (mediaType.Equals(ContentType.GraphQLJsonLine, StringComparison.OrdinalIgnoreCase)
             || mediaType.Equals(ContentType.JsonLine, StringComparison.OrdinalIgnoreCase))
         {
-            return new JsonLinesReader(_message, arenaSource, readTimeout, shapes);
+            return new JsonLinesReader(_message, arenaSource, readTimeout, timeProvider, shapes);
         }
 
         if (requireStreaming)
@@ -877,13 +883,13 @@ public sealed class GraphQLHttpResponse : IDisposable
 
         if (contentType?.MediaType?.Equals(ContentType.EventStream, StringComparison.Ordinal) ?? false)
         {
-            return new SseReader(_message, readTimeout);
+            return new SseReader(_message, readTimeout, TimeProvider.System);
         }
 
         if ((contentType?.MediaType?.Equals(ContentType.GraphQLJsonLine, StringComparison.Ordinal) ?? false)
             || (contentType?.MediaType?.Equals(ContentType.JsonLine, StringComparison.Ordinal) ?? false))
         {
-            return new JsonLinesReader(_message, readTimeout);
+            return new JsonLinesReader(_message, readTimeout, TimeProvider.System);
         }
 
         // The server supports the newer graphql-response+json media type, and users are free

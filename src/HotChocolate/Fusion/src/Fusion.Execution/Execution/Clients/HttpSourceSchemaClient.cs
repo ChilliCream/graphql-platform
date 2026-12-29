@@ -28,6 +28,7 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
     private readonly bool _useAliasBatchingForOperationBatches;
     private readonly bool _annotateOperationKind;
     private readonly AliasBatchQueryCache? _aliasBatchQueryCache;
+    private readonly TimeProvider _timeProvider;
     private bool _disposed;
 
     /// <summary>
@@ -45,7 +46,12 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
         GraphQLHttpClient client,
         HttpSourceSchemaClientConfiguration configuration,
         bool annotateOperationKind = false)
-        : this(client, configuration, annotateOperationKind, aliasBatchQueryCache: null)
+        : this(
+            client,
+            configuration,
+            annotateOperationKind,
+            aliasBatchQueryCache: null,
+            TimeProvider.System)
     {
     }
 
@@ -53,18 +59,22 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
     /// Initializes a new instance of <see cref="HttpSourceSchemaClient"/> that takes the merged
     /// operation of alias-batched requests from <paramref name="aliasBatchQueryCache"/>.
     /// <see langword="null"/> builds the merged operation for every request.
+    /// <paramref name="timeProvider"/> measures the read timeout of streamed responses.
     /// </summary>
     internal HttpSourceSchemaClient(
         GraphQLHttpClient client,
         HttpSourceSchemaClientConfiguration configuration,
         bool annotateOperationKind,
-        AliasBatchQueryCache? aliasBatchQueryCache)
+        AliasBatchQueryCache? aliasBatchQueryCache,
+        TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(timeProvider);
 
         _client = client;
         _configuration = configuration;
+        _timeProvider = timeProvider;
         _onError = configuration.OnError;
         _annotateOperationKind = annotateOperationKind;
 
@@ -262,7 +272,9 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
             var documents = httpResponse.ReadAsResultStreamAsync(
                 arenaSource,
                 requireStreaming: true,
-                _configuration.SubscriptionReadTimeout);
+                _configuration.SubscriptionReadTimeout,
+                _timeProvider,
+                shapes: default);
 
             await foreach (var document in documents.WithCancellation(cancellationToken).ConfigureAwait(false))
             {
@@ -369,6 +381,7 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
                 arenaSource,
                 requireStreaming: false,
                 Timeout.InfiniteTimeSpan,
+                _timeProvider,
                 RentResultShapes(requests, httpRequest.Body, out rentedShapes));
 
             await foreach (var result in documents
@@ -805,6 +818,7 @@ public sealed partial class HttpSourceSchemaClient : ISourceSchemaClient
             context.MemorySource,
             requireStreaming: false,
             Timeout.InfiniteTimeSpan,
+            _timeProvider,
             new SourceResultShapeSelector(resultShape));
 
         await foreach (var document in documents

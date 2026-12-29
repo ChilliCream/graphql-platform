@@ -206,7 +206,8 @@ public sealed class DefaultSourceSchemaClientScopeTests : FusionTestBase
     private static HttpSourceSchemaClientFactory CreateHttpClientFactory(IServiceProvider services)
         => new(
             services.GetRequiredService<IHttpClientFactory>(),
-            services.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>());
+            services.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>(),
+            TimeProvider.System);
 
     private static DefaultSourceSchemaClientScope CreateScope(IServiceProvider services)
         => CreateScope(CreateHttpClientFactory(services));
