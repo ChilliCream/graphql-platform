@@ -190,7 +190,7 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
             await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
 
             // assert
-            activities.Exported
+            activities.Settled
                 .Select(a => a.OperationName)
                 .OrderBy(n => n, StringComparer.Ordinal)
                 .MatchInlineSnapshot(
@@ -349,7 +349,7 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
 
             // assert
             var batchStep = Assert.Single(
-                activities.Exported,
+                activities.Settled,
                 a => a.GetTagItem(BatchOperationCountTag) is not null);
             Assert.Equal(2, batchStep.GetTagItem(BatchOperationCountTag));
         }
@@ -734,7 +734,7 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
             await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
 
             // assert
-            var requestSpan = activities.Exported
+            var requestSpan = activities.Settled
                 .Single(a => a.OperationName == "GraphQL Operation");
             Assert.Equal("query", requestSpan.DisplayName);
         }
@@ -771,7 +771,7 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
             await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
 
             // assert
-            var requestSpan = activities.Exported
+            var requestSpan = activities.Settled
                 .Single(a => a.OperationName == "GraphQL Operation");
             Assert.Equal("query GetHeroName", requestSpan.DisplayName);
         }
@@ -808,7 +808,7 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
             await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
 
             // assert
-            var requestSpan = activities.Exported
+            var requestSpan = activities.Settled
                 .Single(a => a.OperationName == "GraphQL Operation");
             Assert.Equal("query", requestSpan.DisplayName);
         }

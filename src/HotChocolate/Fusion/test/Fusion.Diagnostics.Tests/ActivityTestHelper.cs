@@ -227,9 +227,6 @@ public static partial class ActivityTestHelper
             return _exported.ToArray();
         }
 
-        [JsonIgnore]
-        public IReadOnlyList<Activity> Exported => _exported;
-
         [JsonProperty("source", Order = 0)]
         public OrderedDictionary<string, object?> Source
             => new()
