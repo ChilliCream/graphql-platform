@@ -1,5 +1,6 @@
-using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Text;
 using HotChocolate.Fusion.Execution.Clients.AliasBatching;
 using HotChocolate.Fusion.Execution.Nodes;
@@ -154,37 +155,18 @@ internal sealed class SourceResultShape
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool StartsWithNameToken(ReadOnlySpan<byte> data, int position, in Field field)
     {
-        var length = field.TokenLength;
-
-        if ((uint)position > (uint)data.Length || data.Length - position < Math.Max(length, sizeof(ulong)))
+        if (data.Length - position < field.MinReadableLength)
         {
-            return StartsWithNameTokenAtEnd(data, position, in field);
+            return StartsWithNameTokenFallback(data, position, in field);
         }
 
-        var first = BinaryPrimitives.ReadUInt64LittleEndian(data[position..]);
-
-        if (((first ^ field.FirstBytes) & field.FirstBytesMask) != 0)
-        {
-            return false;
-        }
-
-        if (length <= sizeof(ulong))
-        {
-            return true;
-        }
-
-        if (length <= 2 * sizeof(ulong))
-        {
-            return BinaryPrimitives.ReadUInt64LittleEndian(data[(position + length - sizeof(ulong))..])
-                == field.LastBytes;
-        }
-
-        return data.Slice(position + sizeof(ulong), length - sizeof(ulong))
-            .SequenceEqual(_nameTokens.AsSpan(field.TokenOffset + sizeof(ulong), length - sizeof(ulong)));
+        return field.IsNameTokenAt(ref Unsafe.Add(ref MemoryMarshal.GetReference(data), position));
     }
 
+    // Compares a name token that is too long for Field.IsNameTokenAt, or that lies too close to
+    // the end of the data for it.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private bool StartsWithNameTokenAtEnd(ReadOnlySpan<byte> data, int position, in Field field)
+    private bool StartsWithNameTokenFallback(ReadOnlySpan<byte> data, int position, in Field field)
         => (uint)position <= (uint)data.Length
             && data[position..].StartsWith(_nameTokens.AsSpan(field.TokenOffset, field.TokenLength));
 
@@ -202,23 +184,21 @@ internal sealed class SourceResultShape
     /// For an object whose properties are aliased fields it is the position of the field that
     /// the last property with an expected field had.
     /// </param>
-    /// <param name="mismatchBits">
-    /// The bit set of the objects that do not have exactly the expected fields in the expected
-    /// order. The object is added unless <paramref name="name"/> is its next expected field.
+    /// <param name="hasMismatch">
+    /// Whether the object does not have exactly the expected fields in the expected order. It is
+    /// set unless <paramref name="name"/> is the next expected field.
     /// </param>
-    /// <param name="unknownNameBits">
-    /// The bit set of the objects that had a property that none of their later expected fields
-    /// names. The later expected fields of such an object are not searched again.
+    /// <param name="hasUnknownName">
+    /// Whether the object had a property that none of its later expected fields names. The later
+    /// expected fields of such an object are not searched again.
     /// </param>
-    /// <param name="depth">The bit of the object in both bit sets.</param>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public int ResolveUnexpectedName(
         int node,
         ReadOnlySpan<byte> name,
         ref int nextField,
-        ref ulong mismatchBits,
-        ref ulong unknownNameBits,
-        int depth)
+        ref bool hasMismatch,
+        ref bool hasUnknownName)
     {
         if (node < 0)
         {
@@ -252,10 +232,9 @@ internal sealed class SourceResultShape
             return _fields[objectNode.FirstField + nextField++].Child;
         }
 
-        var objectBit = 1UL << depth;
-        mismatchBits |= objectBit;
+        hasMismatch = true;
 
-        if (name.Length == 0 || (unknownNameBits & objectBit) != 0)
+        if (name.Length == 0 || hasUnknownName)
         {
             return NoNode;
         }
@@ -271,7 +250,7 @@ internal sealed class SourceResultShape
             }
         }
 
-        unknownNameBits |= objectBit;
+        hasUnknownName = true;
         return NoNode;
     }
 
@@ -368,31 +347,50 @@ internal sealed class SourceResultShape
     /// </summary>
     internal readonly struct Field
     {
+        private const int BlockSize = 16;
+
+        // The name token in blocks of 16 bytes. The first block is zero padded and has a mask of
+        // the bytes that belong to the token, the last block ends with the token and can overlap
+        // the blocks before it.
+        private readonly Vector128<byte> _firstBlock;
+        private readonly Vector128<byte> _firstBlockMask;
+        private readonly Vector128<byte> _secondBlock;
+        private readonly Vector128<byte> _lastBlock;
+
         public Field(ReadOnlySpan<byte> nameToken, int tokenOffset, int child)
         {
-            Span<byte> buffer = stackalloc byte[sizeof(ulong)];
+            Span<byte> buffer = stackalloc byte[BlockSize];
+            var firstLength = Math.Min(nameToken.Length, BlockSize);
 
             buffer.Clear();
-            nameToken[..Math.Min(nameToken.Length, sizeof(ulong))].CopyTo(buffer);
-            FirstBytes = BinaryPrimitives.ReadUInt64LittleEndian(buffer);
-            FirstBytesMask = nameToken.Length >= sizeof(ulong)
-                ? ulong.MaxValue
-                : (1UL << (nameToken.Length * 8)) - 1;
-            LastBytes = nameToken.Length >= sizeof(ulong)
-                ? BinaryPrimitives.ReadUInt64LittleEndian(nameToken[^sizeof(ulong)..])
-                : 0;
+            nameToken[..firstLength].CopyTo(buffer);
+            _firstBlock = Vector128.Create(buffer);
+            _firstBlockMask = Vector128.LessThan(
+                Vector128<byte>.Indices,
+                Vector128.Create((byte)firstLength));
+
+            if (nameToken.Length > BlockSize)
+            {
+                _lastBlock = Vector128.Create(nameToken[^BlockSize..]);
+            }
+
+            if (nameToken.Length > 2 * BlockSize)
+            {
+                _secondBlock = Vector128.Create(nameToken.Slice(BlockSize, BlockSize));
+            }
+
             TokenOffset = tokenOffset;
             TokenLength = nameToken.Length;
+            MinReadableLength = nameToken.Length <= 3 * BlockSize
+                ? Math.Max(nameToken.Length, BlockSize)
+                : int.MaxValue;
             Child = child;
         }
 
         private Field(Field field, int tokenOffset, int child)
         {
-            FirstBytes = field.FirstBytes;
-            FirstBytesMask = field.FirstBytesMask;
-            LastBytes = field.LastBytes;
+            this = field;
             TokenOffset = tokenOffset;
-            TokenLength = field.TokenLength;
             Child = child;
         }
 
@@ -403,19 +401,30 @@ internal sealed class SourceResultShape
         public Field MoveTo(int tokenOffset, int child) => new(this, tokenOffset, child);
 
         /// <summary>
-        /// The first eight bytes of the name token as a little-endian value, zero padded.
+        /// Determines whether the name token is at <paramref name="start"/>, where at least
+        /// <see cref="MinReadableLength"/> bytes must be readable.
         /// </summary>
-        public readonly ulong FirstBytes;
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool IsNameTokenAt(ref byte start)
+        {
+            if ((Vector128.LoadUnsafe(ref start) & _firstBlockMask) != _firstBlock)
+            {
+                return false;
+            }
 
-        /// <summary>
-        /// The bits of <see cref="FirstBytes"/> that belong to the name token.
-        /// </summary>
-        public readonly ulong FirstBytesMask;
+            if (TokenLength <= BlockSize)
+            {
+                return true;
+            }
 
-        /// <summary>
-        /// The last eight bytes of a name token of at least eight bytes as a little-endian value.
-        /// </summary>
-        public readonly ulong LastBytes;
+            if (Vector128.LoadUnsafe(ref start, (nuint)(TokenLength - BlockSize)) != _lastBlock)
+            {
+                return false;
+            }
+
+            return TokenLength <= 2 * BlockSize
+                || Vector128.LoadUnsafe(ref start, BlockSize) == _secondBlock;
+        }
 
         /// <summary>
         /// The position of the name token in the name tokens of the shape.
@@ -426,6 +435,13 @@ internal sealed class SourceResultShape
         /// The length of the name token in bytes.
         /// </summary>
         public readonly int TokenLength;
+
+        /// <summary>
+        /// The number of bytes that must be readable from the start of the name token on for
+        /// <see cref="IsNameTokenAt"/>, or <see cref="int.MaxValue"/> when the name token is
+        /// too long for it.
+        /// </summary>
+        public readonly int MinReadableLength;
 
         /// <summary>
         /// The node of the value of the field, or <see cref="NoNode"/> when the value has no
