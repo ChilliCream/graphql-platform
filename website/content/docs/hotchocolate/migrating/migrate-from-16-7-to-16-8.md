@@ -89,3 +89,11 @@ The `Latitude` and `Longitude` scalars parse and format numbers with the invaria
 ### Latitude and Longitude scalars read back what they write
 
 The `Latitude` and `Longitude` scalars write every value in a form they accept as input, accept latitude `±90` and longitude `±180`, and read a lowercase `s` or `w` as a negative value. Before 16.8.3, values between `-1` and `0` and seconds that rounded up to `60` were written in forms the scalars rejected, the limits were rejected, and a lowercase `s` or `w` read as positive. Update clients that depend on the previous output.
+
+### Reading a cached result does not notify promise cache observers
+
+Reading a cached DataLoader result does not call `PromiseCacheObserver<TValue>.OnNext`, unless an entry that the observer added for that result was removed. `OnNext` is not called for `null` either. Before 16.8.3, it was called for each read and for `null`. Results added to the cache, published values, and results that were cached before the observer subscribed call it as before. Update custom observers that expect a call for each read or for `null`. Lookups declared with `[DataLoader(Lookups = [...])]` need no change.
+
+### Promise cache observers receive a view of the cache
+
+The `cache` argument of `PromiseCacheObserver<TValue>.OnNext` is an `IPromiseCache` that is not a `PromiseCache`. Before 16.8.3, it was the `PromiseCache` instance itself. Replace casts to `PromiseCache` with the members of `IPromiseCache`.
