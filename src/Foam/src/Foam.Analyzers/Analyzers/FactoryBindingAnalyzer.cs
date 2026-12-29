@@ -257,7 +257,9 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             select,
             symbols,
             context.CancellationToken);
-        if (planned == runsStep || factories.HasCompilerErrorBefore(select))
+        if (planned == runsStep
+            || factories.HasCompilerErrorBefore(select)
+            || runsStep && factories.HasCopiedQuery(select))
         {
             return;
         }
@@ -281,7 +283,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 .Step(step)
                 .What(string.Format(FactoryBindingAnalyzer_CheckSelection_What, step, expression))
                 .Found(FactoryBindingAnalyzer_CheckSelection_NotInPlan)
-                .Guide(CallAnalysis_AnalyzeVariable_Guide)
+                .Guide(FactoryBindingAnalyzer_CheckSelection_Guide)
                 .BuildDiagnostic());
     }
 

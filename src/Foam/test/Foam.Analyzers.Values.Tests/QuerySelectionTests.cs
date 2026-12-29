@@ -65,6 +65,28 @@ public sealed class QuerySelectionTests
         {
             private async ValueTask<int> Execute(StepContext context) => (await context.InvokeAsync((IStep<int>)Value)).Value;
         }
+        [Step] public sealed partial record Call(System.Func<int, IStep<int>> Make)
+        {
+            private async ValueTask<int> Execute(StepContext context) => (await context.InvokeAsync(Make(7))).Value;
+        }
+        """;
+
+    private const string LateStep = """
+        using Foam;
+        using Library;
+        using System.Threading.Tasks;
+        namespace App;
+
+        internal sealed partial record Late : IStep<int>
+        {
+            private static readonly Plan<Late, int> s_plan = new(
+                PlanNode.LeafAsync<Late, int>(
+                    static (ref step, _) => new ValueTask<Result<int>>(Flow.Ok(Journal.Add("late" + step.Value, step.Value))),
+                    CallContract.Empty,
+                    []));
+
+            IPlan<int> IStep<int>.Plan => s_plan;
+        }
         """;
 
     private const string Checked = "from x in Start(7) where Check(x)";
@@ -158,64 +180,57 @@ public sealed class QuerySelectionTests
             (localSelect, localFrom, referenceSelect, referenceFrom));
     }
 
-    [Fact]
-    public async Task Analyze_Should_ReportIndirectStep_When_SelectBindsOnlyAfterGeneration()
+    [Theory]
+    [InlineData("RunObject({0})", "Free(x)", "7 | start7 free7")]
+    [InlineData("Call(v => {0})", "Free(x)", "7 | start7 free7")]
+    [InlineData("RunObject({0})", "Work(x)", "FOAM205")]
+    public async Task Run_Should_AgreeWithFrom_When_TheQueryIsAnInputValue(
+        string frame,
+        string expression,
+        string expected)
     {
-        // arrange
-        var test = new CompilationTest(
-            """
-            using Foam;
-            using static App.Steps;
-            namespace App;
+        foreach (var (prefix, useReference) in new[] { (Unchecked, false), (Unchecked, true), (MixedUnchecked, true) })
+        {
+            // arrange
+            var projected = frame.Replace("{0}", $"{prefix} select {expression}", StringComparison.Ordinal);
+            var bound = frame.Replace("{0}", $"{prefix} from r in {expression} select r", StringComparison.Ordinal);
 
-            [Step] public sealed partial record Start(int Value)
-            {
-                private int Execute() => Value;
-            }
+            // act
+            var from = await ObserveAsync(bound, useReference, expected);
+            var select = await ObserveAsync(projected, useReference, expected);
 
-            internal sealed partial record Late(int Value);
-
-            [Step] public sealed partial record Job
-            {
-                private IStep<int> Execute() => (from x in Start(7) select new Late(x)).Map(_ => 1);
-            }
-            """);
-        var run = test.Run();
-        run.AssertValid();
-        var generated = CSharpSyntaxTree.ParseText(
-            """
-            using Foam;
-            using System.Threading.Tasks;
-            namespace App;
-
-            internal sealed partial record Late : IStep<int>
-            {
-                private static readonly Plan<Late, int> s_plan = new(
-                    PlanNode.LeafAsync<Late, int>(
-                        static (ref step, _) => new ValueTask<Result<int>>(Flow.Ok(step.Value)),
-                        CallContract.Empty,
-                        []));
-
-                IPlan<int> IStep<int>.Plan => s_plan;
-            }
-            """,
-            (CSharpParseOptions)run.Input.SyntaxTrees.First().Options,
-            cancellationToken: TestContext.Current.CancellationToken);
-        var finished = run with { Output = run.Output.AddSyntaxTrees(generated) };
-        finished.AssertValid();
-
-        // act
-        var diagnostic = Assert.Single(
-            await finished.AnalyzeAsync(),
-            static issue => issue.Severity == DiagnosticSeverity.Error);
-
-        // assert
-        Assert.Equal(Indirect, diagnostic.Id);
-        var text = diagnostic.Location.SourceTree!.GetText(TestContext.Current.CancellationToken);
-        Assert.Equal("new Late(x)", text.ToString(diagnostic.Location.SourceSpan));
+            // assert
+            Assert.Equal((expected, expected), (from, select));
+        }
     }
 
-    private static async Task<string> ObserveAsync(string body, bool useReference, string expected)
+    [Theory]
+    [InlineData(Ignore, Indirect)]
+    [InlineData("RunObject({0})", "7 | start7 late7")]
+    [InlineData("WhenAll(Start(1), {0}).Map(_ => 1)", Indirect)]
+    [InlineData("Using(Ok(new MemoryStream()), _ => {0}).Map(_ => 1)", Indirect)]
+    [InlineData("ForEach(new[] { 1 }, _ => {0}).Map(_ => 1)", Indirect)]
+    [InlineData("Pass({0}).Map(_ => 1)", "FOAM206, FOAM214")]
+    [InlineData("WhenAll(RunObject({0}), {0}).Map(_ => 1)", Indirect)]
+    public async Task Analyze_Should_DistinguishCopiedQueries_When_SelectBindsOnlyAfterGeneration(
+        string frame,
+        string expected)
+    {
+        // arrange
+        var body = frame.Replace("{0}", Unchecked + " select new Late(x)", StringComparison.Ordinal);
+
+        // act
+        var actual = await ObserveAsync(body, useReference: false, expected, addLateStep: true);
+
+        // assert
+        Assert.Equal(expected, actual);
+    }
+
+    private static async Task<string> ObserveAsync(
+        string body,
+        bool useReference,
+        string expected,
+        bool addLateStep = false)
     {
         const string imports = """
             using System.IO;
@@ -250,16 +265,31 @@ public sealed class QuerySelectionTests
             test.Add(Library, "Library.cs");
         }
 
+        if (addLateStep)
+        {
+            test.Add("namespace App; internal sealed partial record Late(int Value);", "Late.cs");
+        }
+
         var run = test.Run(allowAuthoredErrors: true);
+        if (addLateStep)
+        {
+            run.AssertValid();
+            var generated = CSharpSyntaxTree.ParseText(
+                LateStep,
+                (CSharpParseOptions)run.Input.SyntaxTrees.First().Options,
+                cancellationToken: TestContext.Current.CancellationToken);
+            run = run with { Output = run.Output.AddSyntaxTrees(generated) };
+            run.AssertValid();
+        }
+
         var issues = (await run.AnalyzeAsync())
             .Where(static issue => issue.Severity == DiagnosticSeverity.Error)
             .Select(static issue => issue.Id)
-            .Distinct()
             .Order(StringComparer.Ordinal)
             .ToArray();
         if (issues.Length > 0 || expected.StartsWith("FOAM", StringComparison.Ordinal))
         {
-            return string.Join(", ", issues);
+            return string.Join(", ", addLateStep ? issues : issues.Distinct());
         }
 
         run.AssertValid();

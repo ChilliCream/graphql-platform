@@ -529,7 +529,7 @@
     <value>The plan runs this selection as a step, but C# does not.</value>
   </data>
   <data name="FactoryBindingAnalyzer_CheckSelection_NotInPlan" xml:space="preserve">
-    <value>C# runs this selection as a step, but the plan read it as a value.</value>
+    <value>C# runs this selection as a step, but Foam could not verify that the plan does.</value>
   </data>
   <data name="FactoryBindingAnalyzer_CheckSelection_What" xml:space="preserve">
     <value>'{0}' cannot include the selected step '{1}' in its plan.</value>

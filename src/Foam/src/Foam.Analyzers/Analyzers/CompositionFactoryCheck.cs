@@ -2,12 +2,13 @@ using Foam.Analyzers.Generators;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Analyzers;
 
 /// <summary>
-/// Checks authored calls against the constructions used by the emitted plan.
+/// Checks authored calls and query copies against the code used by the emitted plan.
 /// </summary>
 internal sealed class CompositionFactoryCheck
 {
@@ -17,6 +18,9 @@ internal sealed class CompositionFactoryCheck
     private readonly CancellationToken _cancellationToken;
     private readonly KnownTypeSymbols _symbols;
     private readonly MethodDeclarationSyntax _syntax;
+    private readonly INamedTypeSymbol _owner;
+    private ILookup<(string Path, LinePositionSpan Span), QueryExpressionSyntax>? _copiedQueries;
+    private SemanticModel? _planModel;
     private int? _firstCompilerError;
     private int _firstChangedValue = int.MaxValue;
 
@@ -31,6 +35,7 @@ internal sealed class CompositionFactoryCheck
         _cancellationToken = cancellationToken;
         _symbols = symbols;
         _syntax = syntax;
+        _owner = owner;
         var authoredTree = syntax.SyntaxTree;
         var path = PlanLowering.LineDirectiveFile(syntax.GetLocation().GetMappedLineSpan().Path);
         PlanTree = owner
@@ -128,6 +133,91 @@ internal sealed class CompositionFactoryCheck
     /// the node needs no report of its own.
     /// </summary>
     public bool HasChangedValueBefore(SyntaxNode node) => _firstChangedValue < node.Span.End;
+
+    public bool HasCopiedQuery(SelectClauseSyntax select)
+    {
+        if (PlanTree is not { } plan
+            || select.Parent?.Parent is not QueryExpressionSyntax query)
+        {
+            return false;
+        }
+
+        var authored = query.GetLocation().GetMappedLineSpan();
+        var site = (PlanLowering.LineDirectiveFile(authored.Path), authored.Span);
+        var model = _planModel ??= _model.Compilation.GetSemanticModel(plan);
+        _copiedQueries ??= ReadCopiedQueries(plan, model)
+            .ToLookup(static copy =>
+            {
+                var location = copy.GetLocation().GetMappedLineSpan();
+                return (location.Path, location.Span);
+            });
+        var copies = _copiedQueries[site];
+        if (!copies.Any())
+        {
+            return false;
+        }
+
+        var text = query.ToString();
+        var target = ReadQueryTarget(_model, query);
+        return target is not null
+            && copies.All(copy =>
+                copy.ToString() == text && SymbolEqualityComparer.Default.Equals(ReadQueryTarget(model, copy), target)
+            );
+    }
+
+    // Read only mapped copies that the walked plan calls. Lowering a query emits its clauses, not the whole query.
+    private IEnumerable<QueryExpressionSyntax> ReadCopiedQueries(SyntaxTree plan, SemanticModel model)
+    {
+        var builders = _owner
+            .GetMembers("__FoamBuildNodes")
+            .OfType<IMethodSymbol>()
+            .Concat(_owner.GetTypeMembers("__FoamPlanHolder").SelectMany(static holder => holder.StaticConstructors));
+        var visited = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+        foreach (var builder in builders)
+        {
+            var reference = builder.DeclaringSyntaxReferences.FirstOrDefault();
+            if (reference?.SyntaxTree != plan)
+            {
+                continue;
+            }
+
+            foreach (
+                var call in reference
+                    .GetSyntax(_cancellationToken)
+                    .DescendantNodes()
+                    .OfType<InvocationExpressionSyntax>())
+            {
+                _cancellationToken.ThrowIfCancellationRequested();
+                if (SymbolExtensions.NameOf(call.Expression)?.StartsWith("Execute_", StringComparison.Ordinal) != true
+                    || model.GetSymbolInfo(call, _cancellationToken).Symbol is not IMethodSymbol helper
+                    || !visited.Add(helper)
+                    || helper.DeclaringSyntaxReferences.FirstOrDefault() is not { } declaration
+                    || declaration.SyntaxTree != plan)
+                {
+                    continue;
+                }
+
+                foreach (
+                    var query in declaration
+                        .GetSyntax(_cancellationToken)
+                        .DescendantNodes()
+                        .OfType<QueryExpressionSyntax>())
+                {
+                    if (query.GetLocation().GetMappedLineSpan().HasMappedPath
+                        && plan.GetLineVisibility(query.SpanStart, _cancellationToken) != LineVisibility.Hidden)
+                    {
+                        yield return query;
+                    }
+                }
+            }
+        }
+    }
+
+    private IMethodSymbol? ReadQueryTarget(SemanticModel model, QueryExpressionSyntax query)
+        => model.GetOperation(query, _cancellationToken) is ITranslatedQueryOperation translated
+        && translated.Operation is IInvocationOperation invocation
+            ? invocation.TargetMethod
+            : null;
 
     public static bool IsFactory(IMethodSymbol method, Compilation compilation, KnownTypeSymbols symbols)
     {
