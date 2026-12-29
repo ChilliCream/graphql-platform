@@ -39,20 +39,12 @@ public class XmlCommentBuilder : ICodeBuilder
 
     private void WriteCommentLines(CodeWriter writer, string str)
     {
-        using var reader = new StringReader(str);
-        var line = reader.ReadLine();
-        do
+        foreach (var line in str.ReadLines())
         {
-            if (line is not null)
-            {
-                writer.WriteIndent();
-                writer.Write("/// ");
-                writer.Write(line);
-                writer.WriteLine();
-            }
-
-            line = reader.ReadLine();
+            writer.WriteIndent();
+            writer.Write("/// ");
+            writer.Write(line);
+            writer.WriteLine();
         }
-        while (line is not null);
     }
 }

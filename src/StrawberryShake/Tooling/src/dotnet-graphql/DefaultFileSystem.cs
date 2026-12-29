@@ -76,9 +76,7 @@ public class DefaultFileSystem : IFileSystem
             File.Delete(fileName);
         }
 
-        await using (var stream = File.Create(fileName))
-        {
-            await write(stream).ConfigureAwait(false);
-        }
+        await using var stream = File.Create(fileName);
+        await write(stream).ConfigureAwait(false);
     }
 }
