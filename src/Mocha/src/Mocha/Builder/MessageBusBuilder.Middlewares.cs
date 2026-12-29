@@ -60,6 +60,16 @@ public partial class MessageBusBuilder
         return this;
     }
 
+    internal void UseConsumeAfterIfPresent(ConsumerMiddlewareConfiguration configuration, string after)
+        => _handlerModifiers.Add(pipeline =>
+        {
+            var index = pipeline.FindIndex(middleware => middleware.Key == after);
+            if (index >= 0)
+            {
+                pipeline.Insert(index + 1, configuration);
+            }
+        });
+
     /// <summary>
     /// Adds a receive middleware to the bus-level inbound pipeline, applied to all transports.
     /// When neither <paramref name="before"/> nor <paramref name="after"/> is specified, the

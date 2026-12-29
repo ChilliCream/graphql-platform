@@ -487,6 +487,36 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         Assert.Empty(await app.ReadOrdersAsync());
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task RequestAsync_Should_UndoOnlyTransactionalChanges_When_TheHandlerWritesToTwoContexts(
+        bool secondContextFirst,
+        bool useSecondTransaction)
+    {
+        // arrange
+        var checkCalls = 0;
+        await using var app = await StartAsync(new Setup
+        {
+            UseSecondContext = true,
+            SecondContextFirst = secondContextFirst,
+            UseSecondTransaction = useSecondTransaction,
+            Check = response => Interlocked.Increment(ref checkCalls) == 1 && !response.Success
+        });
+
+        // act
+        var response = await app.RequestAsync(new StoreOrder(1, HandlerBehavior.Reject));
+        await ReadAsync(app.Recorder.Deliveries);
+        var secondOrders = await app.ReadSecondaryOrdersAsync();
+
+        // assert
+        Assert.Equal(new OrderOutcome(false, "rejected"), response);
+        Assert.Equal(1, checkCalls);
+        Assert.Empty(await app.ReadOrdersAsync());
+        Assert.Equal(useSecondTransaction ? [] : [1], secondOrders);
+    }
+
     private static Task<T> ReadAsync<T>(Channel<T> channel)
         => channel.Reader.ReadAsync(TestToken).AsTask().WaitAsync(s_timeout, TestToken);
 
@@ -605,6 +635,12 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         }
 
         var builder = services.AddMessageBus();
+        var addSecondTransaction = setup.UseSecondContext && setup.UseSecondTransaction;
+        if (addSecondTransaction && setup.SecondContextFirst)
+        {
+            builder.AddEntityFramework<SecondaryOrderContext>(ef => ef.UseTransaction());
+        }
+
         builder.AddEntityFramework<OrderContext>(ef =>
         {
             if (setup.UseOutbox)
@@ -617,7 +653,7 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
                 ef.UseTransaction().UsePostgresInbox();
             }
         });
-        if (setup.UseSecondContext)
+        if (addSecondTransaction && !setup.SecondContextFirst)
         {
             builder.AddEntityFramework<SecondaryOrderContext>(ef => ef.UseTransaction());
         }
@@ -705,6 +741,8 @@ public sealed class PostgresRequestFailureCheckTests(PostgresFixture fixture) : 
         public bool Retry { get; init; }
         public bool SaveAroundHandler { get; init; }
         public bool UseSecondContext { get; init; }
+        public bool UseSecondTransaction { get; init; } = true;
+        public bool SecondContextFirst { get; init; }
         public string? RequestMessageId { get; init; }
         public string? TransportConnection { get; init; }
         public Func<IOrderOutcome, bool>? Check { get; init; }

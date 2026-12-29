@@ -91,9 +91,13 @@ public static class EntityFrameworkCoreBuilderExtensions
     /// <returns>The same <paramref name="builder"/> instance for chaining.</returns>
     public static IEntityFrameworkCoreBuilder UseTransaction(this IEntityFrameworkCoreBuilder builder)
     {
-        builder.HostBuilder.ConfigureMessageBus(x =>
-            x.UseConsume(EntityFrameworkTransactionConsumeMiddleware.Create(builder.ContextType))
-        );
+        var contextType = builder.ContextType;
+        builder.HostBuilder.ConfigureMessageBus(bus =>
+        {
+            bus.UseConsume(EntityFrameworkTransactionConsumeMiddleware.Create(contextType));
+            ((MessageBusBuilder)bus).UseConsumeAfterIfPresent(
+                EntityFrameworkSavepointConsumeMiddleware.Create(contextType), RequestReplyMiddleware.Key);
+        });
         return builder;
     }
 }
@@ -137,7 +141,7 @@ internal sealed class EntityFrameworkConsumerExecutionStrategy(Type contextType)
     }
 }
 
-internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextType, bool canCheckResponse)
+internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextType)
 {
     private readonly OutboxSendAfterCommit _sendAfterCommit = new(contextType);
 
@@ -150,7 +154,6 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
             .ConfigureAwait(false);
         await using var transactionDisposal = transaction.ConfigureAwait(false);
 
-        using var scope = EntityFrameworkConsumerSavepoint.Push(context, dbContext, transaction, canCheckResponse);
         await _sendAfterCommit
             .CommitAsync(context, next, dbContext, transaction, CommitAsync)
             .ConfigureAwait(false);
@@ -176,10 +179,9 @@ internal sealed class EntityFrameworkTransactionConsumeMiddleware(Type contextTy
 
     public static ConsumerMiddlewareConfiguration Create(Type contextType)
         => new(
-            (factoryContext, next) =>
+            (_, next) =>
             {
-                var canCheckResponse = factoryContext.Consumer is IFailureCheckConsumer { CanCheckResponse: true };
-                var middleware = new EntityFrameworkTransactionConsumeMiddleware(contextType, canCheckResponse);
+                var middleware = new EntityFrameworkTransactionConsumeMiddleware(contextType);
                 return ctx => middleware.InvokeAsync(ctx, next);
             },
             "EntityFrameworkTransaction");

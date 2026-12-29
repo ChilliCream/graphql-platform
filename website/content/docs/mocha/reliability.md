@@ -145,9 +145,9 @@ The [transactional outbox](#guarantee-delivery-with-the-transactional-outbox) st
 
 Mocha creates a savepoint only if the handler's declared response type could match a registered check. Other request handlers run as if no check were registered, even on providers without savepoints.
 
-The savepoint marks where the handler starts. On rejection, Mocha rolls back to that point, undoing the handler's database changes and outbox messages, and clears the `DbContext` change tracker.
+The inbox records the request before the savepoint middleware takes a savepoint. On rejection, the middleware rolls back the handler's database changes and outbox messages and clears the `DbContext` change tracker.
 
-Mocha keeps the inbox record, sends the typed reply, and acknowledges the request. The requester gets the `OrderResult`, not a `RemoteErrorException`. While the inbox holds that record, it skips duplicate deliveries with the same `MessageId` for that handler. Mocha sends no second reply.
+Mocha keeps the inbox record, sends the typed reply after the rollback, and acknowledges the request. The requester gets the `OrderResult`, not a `RemoteErrorException`. While the inbox holds that record, it skips duplicate deliveries with the same `MessageId` for that handler. Mocha sends no second reply.
 
 You can register several checks. If any returns `true`, Mocha rejects the request. Otherwise it commits the handler's changes. A rejection does not trigger a retry. Exceptions still follow the configured exception policy.
 

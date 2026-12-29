@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Mocha.Events;
 
 namespace Mocha.Tests.IntegrationTests;
 
@@ -124,6 +125,138 @@ public sealed class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
         await Assert.ThrowsAnyAsync<Exception>(async () =>
             await bus.RequestAsync(new GetOrderStatus { OrderId = "ORD-FAIL" }, cts.Token)
         );
+    }
+
+    [Fact]
+    public async Task RequestAsync_Should_KeepTheRequestHeaders_When_ReplyingWithoutEntityFramework()
+    {
+        // arrange
+        const string header = "x-test-reply";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var metadata = new TaskCompletionSource<(string? CorrelationId, string? ConversationId, object? Header)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        (string? CorrelationId, string? ConversationId) requestIds = default;
+        await using var provider = await CreateBusAsync(builder =>
+        {
+            builder.Services.AddSingleton<MessageRecorder>();
+            builder.AddRequestHandler<GetOrderStatusHandler>();
+            builder.ConfigureMessageBus(bus => bus.UseDispatch(new DispatchMiddlewareConfiguration((_, next) => context =>
+            {
+                if (context.Message is GetOrderStatus)
+                {
+                    requestIds = (context.CorrelationId, context.ConversationId);
+                }
+                else if (context.Message is OrderStatusResponse)
+                {
+                    metadata.TrySetResult((context.CorrelationId, context.ConversationId, context.Headers.GetValue(header)));
+                }
+
+                return next(context);
+            }, "CaptureMetadata"), before: "Serialization"));
+        });
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        var response = await bus.RequestAsync(new GetOrderStatus { OrderId = "ORD-METADATA" },
+            new SendOptions { Headers = new() { [header] = "keep" } }, cancellationToken);
+        var reply = await metadata.Task.WaitAsync(Timeout, cancellationToken);
+
+        // assert
+        Assert.Equal("ORD-METADATA", response.OrderId);
+        Assert.NotNull(requestIds.CorrelationId);
+        Assert.Equal(requestIds.CorrelationId, reply.CorrelationId);
+        Assert.Equal(requestIds.ConversationId, reply.ConversationId);
+        Assert.Equal("keep", reply.Header);
+    }
+
+    [Theory]
+    [InlineData(ThrowFrom.Handler)]
+    [InlineData(ThrowFrom.InnerMiddleware)]
+    [InlineData(ThrowFrom.Reply)]
+    public async Task RequestAsync_Should_ClearTheResponseSlot_When_ThePipelineThrows(ThrowFrom throwFrom)
+    {
+        // arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var remainingResponse = new TaskCompletionSource<RequestResponseFeature?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var replies = 0;
+        await using var provider = await CreateBusAsync(builder =>
+        {
+            builder.Services.AddSingleton<MessageRecorder>();
+            if (throwFrom == ThrowFrom.Handler)
+            {
+                builder.AddRequestHandler<ThrowingRequestHandler>();
+            }
+            else
+            {
+                builder.AddRequestHandler<GetOrderStatusHandler>(descriptor =>
+                {
+                    if (throwFrom == ThrowFrom.InnerMiddleware)
+                    {
+                        descriptor.UseConsumer(new ConsumerMiddlewareConfiguration(static (_, next) => async context =>
+                        {
+                            await next(context);
+                            throw new InvalidOperationException("Inner middleware failed deliberately.");
+                        }, "ThrowAfterHandler"));
+                    }
+                });
+            }
+
+            builder.ConfigureMessageBus(bus =>
+            {
+                bus.UseConsume(new ConsumerMiddlewareConfiguration((factory, next) =>
+                {
+                    if (factory.Consumer.Identity != typeof(GetOrderStatusHandler)
+                        && factory.Consumer.Identity != typeof(ThrowingRequestHandler))
+                    {
+                        return next;
+                    }
+
+                    return async context =>
+                    {
+                        try
+                        {
+                            await next(context);
+                        }
+                        finally
+                        {
+                            remainingResponse.TrySetResult(context.Features.Get<RequestResponseFeature>());
+                        }
+                    };
+                }, "ObserveResponseSlot"));
+                bus.UseDispatch(new DispatchMiddlewareConfiguration((_, next) => context =>
+                {
+                    if (context.Message is OrderStatusResponse)
+                    {
+                        Interlocked.Increment(ref replies);
+                        throw new InvalidOperationException("Reply failed deliberately.");
+                    }
+
+                    return next(context);
+                }, "RejectTypedReply"), before: "Serialization");
+            });
+        });
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+
+        // act
+        var error = await Record.ExceptionAsync(() => bus
+            .RequestAsync(new GetOrderStatus { OrderId = "ORD-FAIL" }, cancellationToken)
+            .AsTask().WaitAsync(Timeout, cancellationToken));
+        var remaining = await remainingResponse.Task.WaitAsync(Timeout, cancellationToken);
+
+        // assert
+        Assert.IsType<RemoteErrorException>(error);
+        Assert.Null(remaining);
+        Assert.Equal(throwFrom == ThrowFrom.Reply ? 1 : 0, replies);
+    }
+
+    public enum ThrowFrom
+    {
+        Handler,
+        InnerMiddleware,
+        Reply
     }
 
     [Fact]
