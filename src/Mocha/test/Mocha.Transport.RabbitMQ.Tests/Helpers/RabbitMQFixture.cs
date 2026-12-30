@@ -67,11 +67,12 @@ public sealed class RabbitMQFixture : IAsyncLifetime
     /// </summary>
     public BrokerFaults Faults { get; }
 
-    public async Task<VhostContext> CreateVhostAsync(
-        [CallerMemberName] string testName = "",
-        [CallerFilePath] string filePath = "")
+    /// <summary>
+    /// Creates a vhost for the current test, which no other test or theory row shares.
+    /// </summary>
+    public async Task<VhostContext> CreateVhostAsync([CallerMemberName] string testName = "")
     {
-        var vhostName = GenerateVhostName(testName, filePath);
+        var vhostName = GenerateVhostName(testName);
         await PutAsync($"vhosts/{Uri.EscapeDataString(vhostName)}", new { });
         await PutAsync(
             $"permissions/{Uri.EscapeDataString(vhostName)}/guest",
@@ -284,9 +285,11 @@ public sealed class RabbitMQFixture : IAsyncLifetime
 
     private static string[] SplitRow(string line) => line.TrimEnd('\r').Split('\t');
 
-    private static string GenerateVhostName(string testName, string filePath)
+    private static string GenerateVhostName(string testName)
     {
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(filePath)))[..8];
+        var testId = TestContext.Current.Test?.UniqueID ?? throw new InvalidOperationException(
+            "A vhost can only be created while a test is running.");
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(testId)))[..8];
         return $"{testName}_{hash}";
     }
 }
