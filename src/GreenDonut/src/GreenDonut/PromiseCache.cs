@@ -10,12 +10,13 @@ public sealed partial class PromiseCache : IPromiseCache
 {
     private const int MinimumSize = 10;
     private readonly Lock _sync = new();
-    private readonly ConcurrentDictionary<PromiseCacheKey, Entry> _map =
-        new(concurrencyLevel: 1, capacity: 31);
     private readonly Dictionary<Type, ImmutableArray<Subscription>> _subscriptions = [];
     private readonly List<IPromise> _promises = [];
     private readonly int _size;
     private readonly int _order;
+
+    // Created with the first entry, and dropped when the cache is cleared.
+    private volatile ConcurrentDictionary<PromiseCacheKey, Entry>? _map;
     private List<(object Item, ReplayAction Action)>? _replayBuffer;
     private int _usage;
     private volatile int _generation;
@@ -57,7 +58,7 @@ public sealed partial class PromiseCache : IPromiseCache
         ArgumentNullException.ThrowIfNull(key.Type, nameof(key));
         ArgumentNullException.ThrowIfNull(createPromise);
 
-        if (_map.TryGetValue(key, out var cached) && cached.Generation == generation)
+        if (_map?.TryGetValue(key, out var cached) == true && cached.Generation == generation)
         {
             var entry = (Entry<T>)cached;
             TouchEntry(entry);
@@ -94,7 +95,7 @@ public sealed partial class PromiseCache : IPromiseCache
         ArgumentNullException.ThrowIfNull(key.Type, nameof(key));
         ArgumentNullException.ThrowIfNull(promise.Task, nameof(promise));
 
-        if (generation != _generation || _map.ContainsKey(key))
+        if (generation != _generation || _map?.ContainsKey(key) == true)
         {
             return false;
         }
@@ -115,7 +116,7 @@ public sealed partial class PromiseCache : IPromiseCache
         ArgumentNullException.ThrowIfNull(key.Type, nameof(key));
         ArgumentNullException.ThrowIfNull(createPromise);
 
-        if (generation != _generation || _map.ContainsKey(key))
+        if (generation != _generation || _map?.ContainsKey(key) == true)
         {
             return false;
         }
@@ -171,7 +172,8 @@ public sealed partial class PromiseCache : IPromiseCache
                 return null;
             }
 
-            var winner = _map.GetOrAdd(candidate.Key, candidate);
+            var map = _map ??= new(concurrencyLevel: 1, capacity: 31);
+            var winner = map.GetOrAdd(candidate.Key, candidate);
             if (winner != candidate)
             {
                 return winner;
@@ -188,7 +190,7 @@ public sealed partial class PromiseCache : IPromiseCache
                 {
                     var last = _head!.Previous!;
                     RemoveEntryUnsafe(last);
-                    _map.TryRemove(last.Key, out _);
+                    map.TryRemove(last.Key, out _);
                     _removals++;
                 }
             }
@@ -209,7 +211,9 @@ public sealed partial class PromiseCache : IPromiseCache
     {
         lock (_sync)
         {
-            if (generation != _generation || !_map.TryRemove(key, out var entry))
+            if (generation != _generation
+                || _map is not { } map
+                || !map.TryRemove(key, out var entry))
             {
                 return false;
             }
@@ -238,7 +242,7 @@ public sealed partial class PromiseCache : IPromiseCache
                 return;
             }
 
-            _map.Clear();
+            _map = null;
             _subscriptions.Clear();
             _promises.Clear();
             _intercepted?.Clear();
@@ -285,7 +289,7 @@ public sealed partial class PromiseCache : IPromiseCache
 
         for (var lookup = lookups; lookup is not null; lookup = lookup.Next)
         {
-            if (!_map.ContainsKey(lookup.Key))
+            if (_map?.ContainsKey(lookup.Key) != true)
             {
                 lookup.Delivery.Redeliver();
             }

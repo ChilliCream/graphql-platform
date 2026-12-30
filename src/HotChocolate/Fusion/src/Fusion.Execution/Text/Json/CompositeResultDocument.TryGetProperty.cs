@@ -445,6 +445,11 @@ public sealed partial class CompositeResultDocument
         out CompositeResultElement value)
         => TryGetNamedPropertyValue(startCursor, endCursor, propertyName, out value);
 
+    /// <summary>
+    /// Gets the property of the selection with the ID <paramref name="selectionId"/>. When the
+    /// object has another selection set than the one that declares the selection, the property
+    /// with the response name of the selection is returned.
+    /// </summary>
     internal CompositeResultElement GetPropertyBySelectionId(
         Cursor startCursor,
         int selectionId)
@@ -458,11 +463,28 @@ public sealed partial class CompositeResultDocument
         var selectionSetId = row.OperationReferenceId;
         var propertyIndex = selectionId - selectionSetId - 1;
         var propertyRowIndex = (propertyIndex * 2) + 1;
+
+        if ((uint)propertyRowIndex >= (uint)row.NumberOfRows)
+        {
+            return GetPropertyByResponseName(startCursor, _operation.GetSelectionById(selectionId));
+        }
+
         var propertyCursor = startCursor + propertyRowIndex;
         Debug.Assert(_metaDb.GetElementTokenType(propertyCursor) is ElementTokenType.PropertyName);
         Debug.Assert(_metaDb.Get(propertyCursor).OperationReferenceId == selectionId);
 
         return new CompositeResultElement(this, propertyCursor + 1);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private CompositeResultElement GetPropertyByResponseName(Cursor startCursor, Selection selection)
+    {
+        if (!TryGetNamedPropertyValue(startCursor, selection.Utf8ResponseName, out var value))
+        {
+            throw ThrowHelper.PathSegmentNotFound(selection.ResponseName);
+        }
+
+        return value;
     }
 
     internal Cursor GetStartCursor(Cursor cursor)

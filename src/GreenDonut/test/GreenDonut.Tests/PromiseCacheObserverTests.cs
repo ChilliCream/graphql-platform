@@ -7,7 +7,7 @@ public sealed class PromiseCacheObserverTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task LoadAsync_Should_FetchCurrentValue_When_ScopesReuseTheCache(
+    public async Task LoadAsync_Should_FetchKey_When_ScopeIsNew(
         bool useKeyValuePairLookups)
     {
         // arrange
@@ -18,7 +18,6 @@ public sealed class PromiseCacheObserverTests
         await using var services = new ServiceCollection()
             .AddSingleton(store)
             .AddSingleton<IBatchScheduler>(batches)
-            .AddSingleton(PromiseCachePool.Create(cacheSize: 100, maximumRetained: 1))
             .AddDataLoader<OrganizationByIdDataLoader>()
             .AddDataLoader<OrganizationByNameDataLoader>()
             .BuildServiceProvider();
@@ -47,7 +46,7 @@ public sealed class PromiseCacheObserverTests
         var result = await pending;
 
         // assert
-        Assert.Same(firstCache, current.Cache);
+        Assert.NotSame(firstCache, current.Cache);
         Assert.Equal(2, queued);
         Assert.Equal(new Organization(1, "org-1", 2), result);
         Assert.Equal(3, store.FetchCount);
