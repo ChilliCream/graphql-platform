@@ -1,0 +1,269 @@
+title: Lookup_Should_ResolveRequirement_When_InterfaceFieldDeclaresRequirement
+request:
+  document: |
+    query testQuery {
+      orders {
+        nr
+        box {
+          ... on Crate {
+            boxCost
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 2,
+            "box": {}
+          },
+          {
+            "nr": 3,
+            "box": {
+              "boxCost": "c3:103"
+            }
+          },
+          {
+            "nr": 1,
+            "box": {
+              "boxCost": "c1:101"
+            }
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        sku: String!
+        weight: Int
+      }
+
+      type Order {
+        nr: Int!
+        box: Box!
+      }
+
+      interface Box {
+        sku: String!
+        weight: Int
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query testQuery_39a760ae_1 {
+              orders {
+                nr
+                box {
+                  __typename
+                  ... on Crate {
+                    sku
+                    weight
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 2,
+                      "box": {
+                        "__typename": "Bag"
+                      }
+                    },
+                    {
+                      "nr": 3,
+                      "box": {
+                        "__typename": "Crate",
+                        "sku": "c3",
+                        "weight": 103
+                      }
+                    },
+                    {
+                      "nr": 1,
+                      "box": {
+                        "__typename": "Crate",
+                        "sku": "c1",
+                        "weight": 101
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        boxBySku(sku: String!): Box @lookup @internal
+      }
+
+      type Bag implements Box @key(fields: "sku") {
+        boxCost(weight: Int @require(field: "weight")): String
+        sku: String!
+        label: String
+      }
+
+      type Crate implements Box @key(fields: "sku") {
+        boxCost(weight: Int @require(field: "weight")): String
+        sku: String!
+        label: String
+      }
+
+      interface Box @key(fields: "sku") {
+        boxCost(weight: Int @require(field: "weight")): String
+        label: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query testQuery_39a760ae_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+              boxBySku(sku: $__fusion_1_sku) {
+                __typename
+                ... on Crate {
+                  boxCost(weight: $__fusion_2_weight)
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_sku": "c3",
+                "__fusion_2_weight": 103
+              },
+              {
+                "__fusion_1_sku": "c1",
+                "__fusion_2_weight": 101
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "boxBySku": {
+                    "__typename": "Crate",
+                    "boxCost": "c3:103"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "boxBySku": {
+                    "__typename": "Crate",
+                    "boxCost": "c1:101"
+                  }
+                }
+              }
+operationPlan:
+  id: 67e4e14a2690cd6f05b8517e50a5f70038b713aa4e88e7bf1dae443505e0b3bf
+  operation:
+    - document: |
+        query testQuery {
+          orders {
+            nr
+            box {
+              __typename @fusion__requirement
+              ... on Crate {
+                boxCost
+                sku @fusion__requirement
+                weight @fusion__requirement
+              }
+            }
+          }
+        }
+      name: testQuery
+      kind: Query
+      id: bc9368a9e874940d3e3f0a1010a0e432
+      hash: 39a760aef3a4224ea09009909ca09b59
+      shortHash: 39a760ae
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: testQuery_39a760ae_1
+        kind: Query
+        document: |
+          query testQuery_39a760ae_1 {
+            orders {
+              nr
+              box {
+                __typename
+                ... on Crate {
+                  sku
+                  weight
+                }
+              }
+            }
+          }
+        hash: a15f48863162bb8cf937e289413cda034632e1a7d9091ac035b5b26f27487b6d
+        shortHash: a15f4886
+        xxHash: 16293833678768723515
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: testQuery_39a760ae_2
+        kind: Query
+        document: |
+          query testQuery_39a760ae_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+            boxBySku(sku: $__fusion_1_sku) {
+              __typename
+              ... on Crate {
+                boxCost(weight: $__fusion_2_weight)
+              }
+            }
+          }
+        hash: 48c430e2ac2c0e499285b7d7912c952c82161fefdbd984addd8503fdc2c2496f
+        shortHash: 48c430e2
+        xxHash: 2651718993403260665
+      lookupTypeName: Crate
+      resultSelectionSet: >-
+        { boxCost }
+      source: $.boxBySku<Crate>
+      target: $.orders.box<Crate>
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.box<Crate>
+          selectionMap: >-
+            sku
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.box<Crate>
+          selectionMap: >-
+            weight
+      dependencies:
+        - id: 1
