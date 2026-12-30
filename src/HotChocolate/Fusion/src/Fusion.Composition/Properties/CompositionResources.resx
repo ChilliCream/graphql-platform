@@ -1048,6 +1048,9 @@
   <data name="ThrowHelper_ApolloBaseUrlDisallowedVariable" xml:space="preserve">
     <value>The baseURL of source '{0}' can only use $config and $env.</value>
   </data>
+  <data name="ThrowHelper_ApolloEmptyOutputKeyNotSupported" xml:space="preserve">
+    <value>The Apollo mapping empty output key is not supported yet.</value>
+  </data>
   <data name="ThrowHelper_ApolloExpressionNotSupported" xml:space="preserve">
     <value>The Apollo mapping expression '{0}' is not supported yet.</value>
   </data>
@@ -1059,9 +1062,6 @@
   </data>
   <data name="ThrowHelper_ApolloPathHeadNotSupported" xml:space="preserve">
     <value>The Apollo mapping path head '{0}' is not supported yet.</value>
-  </data>
-  <data name="ThrowHelper_ApolloQuotedOutputKeyNotSupported" xml:space="preserve">
-    <value>The Apollo mapping quoted output key is not supported yet.</value>
   </data>
   <data name="ThrowHelper_ApolloUnknownMethod" xml:space="preserve">
     <value>The method '->{0}' is not defined in the Apollo mapping language.</value>

@@ -605,6 +605,32 @@ public sealed class ConnectSchemaTranslatorTests
             error.Message);
     }
 
+    [Fact]
+    public void Translate_Should_EmitNativeQuotedKey_When_SelectionHasQuotedOutputKey()
+    {
+        // arrange
+        const string schema = """
+            type Query {
+              user: User @connect(
+                http: { GET: "https://example.com/user" },
+                selection: "id 'user-id': $.id")
+            }
+            type User { id: ID }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Equal(
+            [
+                "selection: \"{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop(\\\"id\\\"), "
+                + "'user-id': $(true)->fusion__apollo_root()->fusion__apollo_prop(\\\"id\\\") }\""
+            ],
+            ReadLines(output, "selection: \""));
+        Assert.Equal(["id"], GetFields(output, "User"));
+    }
+
     [Theory]
     [InlineData("{$(2)->as($local)->add($local)}")]
     [InlineData("{$(2)->as($local, $config.value)->add($local)}")]
@@ -628,12 +654,8 @@ public sealed class ConnectSchemaTranslatorTests
     [Theory]
     [InlineData(
         "/user",
-        "id 'user-id': $.id",
-        "The Apollo mapping quoted output key is not supported yet. (line 1, column 4)")]
-    [InlineData(
-        "/user",
         "id ...$.a { '': $.b }",
-        "The Apollo mapping quoted output key is not supported yet. (line 1, column 13)")]
+        "The Apollo mapping empty output key is not supported yet. (line 1, column 13)")]
     [InlineData(
         "/user",
         "id: $.id->as(1)",

@@ -234,6 +234,26 @@ public sealed class ApolloMappingConverterTests
         native.MatchInlineSnapshot(snapshot);
     }
 
+    [Fact]
+    public void Convert_Should_KeepPerKeySpelling_When_QuotedKeySelectionFollowsOrderedObject()
+    {
+        // arrange
+        const string source = "{ ...$.d->echo({ sky: $.x?, land: 1, sky: 2 }) { 'q k': 1 } }";
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
+
+        // assert
+        AssertRoundTrip(native);
+        Assert.Equal(
+            """
+            $(true)->fusion__apollo_root()->fusion__apollo_spread_guard($(true)->fusion__apollo_root()->fusion__apollo_prop("d")->fusion__apollo_echo(x => $({})->fusion__apollo_merge({ sky: $(true)->fusion__apollo_root()->fusion__apollo_prop("x", true)->fusion__optional() }, { land: $(1) }, { sky: $(2) }))->fusion__apollo_project(x1 => $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': $(1) } }]->fusion__apollo_ungroup())).{ 'q k': $(true)->fusion__apollo_spread_key(0, "q k") }
+            """,
+            native);
+    }
+
     [Theory]
     // The spread of a path adds every key of its object, not only the keys the mapping names.
     [InlineData("{ sky: 1, ...$.d }",
@@ -552,16 +572,12 @@ public sealed class ApolloMappingConverterTests
 
     [Theory]
     [InlineData(
-        "id: 1, nested: $({ \"sold-to\": 1 })",
-        "The Apollo mapping quoted output key is not supported yet.",
+        "id: 1, nested: $({ \"\": 1 })",
+        "The Apollo mapping empty output key is not supported yet.",
         1, 20)]
     [InlineData(
-        "{ ...$.d->echo({ sky: $.x?, land: 1, sky: 2 }) { 'q k': 1 } }",
-        "The Apollo mapping quoted output key is not supported yet.",
-        1, 50)]
-    [InlineData(
         "id: 1 '': $.x",
-        "The Apollo mapping quoted output key is not supported yet.",
+        "The Apollo mapping empty output key is not supported yet.",
         1, 7)]
     [InlineData(
         "$.item->as(1)",
@@ -622,6 +638,112 @@ public sealed class ApolloMappingConverterTests
             $"The Apollo mapping {construct} 'unknown' is not supported yet.",
             error.Message);
         Assert.Equal((1, 5), (error.Line, error.Column));
+    }
+
+    [Theory]
+    [InlineData("\"sold-to\": $args.soldTo", """{ 'sold-to': soldTo }""")]
+    [InlineData(
+        "id: 1, nested: $({ \"sold-to\": 1 })",
+        """{ id: $(1), nested: { 'sold-to': $(1) } }""")]
+    [InlineData("'it\\'s': 1, \"a\\\\b\": 2", """{ 'it\'s': $(1), 'a\\b': $(2) }""")]
+    public void Convert_Should_EmitNativeQuotedKey_When_OutputKeyIsNotAName(
+        string source,
+        string snapshot)
+    {
+        // arrange
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args.soldTo"] = FieldSelectionMapParser.Parse("soldTo")
+        };
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+    }
+
+    [Fact]
+    public void Convert_Should_MarkMemberQuoted_When_OutputKeyIsNotAName()
+    {
+        // arrange
+        const string source = "\"sold-to\": 1";
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, null);
+
+        // assert
+        var selection = Assert.IsType<ObjectValueSelectionNode>(
+            FieldSelectionMapParser.Parse(native));
+        var field = Assert.Single(selection.Fields);
+        Assert.Equal("sold-to", field.Name.Value);
+        Assert.True(field.IsNameQuoted);
+    }
+
+    [Theory]
+    [InlineData(
+        "a: $.x, 'q k': 2, a: 3",
+        """$({})->fusion__apollo_merge({ a: $(true)->fusion__apollo_root()->fusion__apollo_prop("x") }, $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': $(2) } }]->fusion__apollo_ungroup(), { a: $(3) })""")]
+    [InlineData(
+        "'q k': $.a, b: 1, 'q k': $.b",
+        """$({})->fusion__apollo_merge($(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': $(true)->fusion__apollo_root()->fusion__apollo_prop("a") } }]->fusion__apollo_ungroup(), { b: $(1) }, $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': $(true)->fusion__apollo_root()->fusion__apollo_prop("b") } }]->fusion__apollo_ungroup())""")]
+    [InlineData(
+        "a: $args.soldTo \"q k\": $args.soldTo a: 1",
+        """$({})->fusion__apollo_merge({ a: $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: soldTo }]->fusion__apollo_ungroup() }, $(true)->fusion__apollo_root()->fusion__apollo_group()[{ value: { 'q k': soldTo } }]->fusion__apollo_ungroup(), { a: $(1) })""")]
+    public void Convert_Should_GroupQuotedEntry_When_OrderedMergeHasQuotedOutputKey(
+        string source,
+        string snapshot)
+    {
+        // arrange
+        var bindings = new Dictionary<string, IValueSelectionNode>
+        {
+            ["$args.soldTo"] = FieldSelectionMapParser.Parse("soldTo")
+        };
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+
+        // act
+        var native = ApolloMappingConverter.Convert(document, bindings, source, null);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+    }
+
+    [Theory]
+    [InlineData("User", """{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("first"), 'sold-to': $(true)->fusion__apollo_root()->fusion__apollo_prop("second"), unrelated: $(true)->fusion__apollo_root()->fusion__apollo_prop("third") }""")]
+    [InlineData("[User!]!", """[{ id: $(true)->fusion__apollo_root()->fusion__apollo_prop("first"), 'sold-to': $(true)->fusion__apollo_root()->fusion__apollo_prop("second"), unrelated: $(true)->fusion__apollo_root()->fusion__apollo_prop("third") }]""")]
+    public void Convert_Should_PreserveProvidedFields_When_SelectionHasQuotedOutputKeys(
+        string returnType,
+        string snapshot)
+    {
+        // arrange
+        const string source = "id: $.first \"sold-to\": $.second unrelated: $.third";
+        var log = new CompositionLog();
+        var type = GetUserType(ParseSchema(returnType, "{ id }", log));
+        var document = ApolloMappingParser.Parse(source, ConnectVersion.V04);
+        var native = ApolloMappingConverter.Convert(
+            document, new Dictionary<string, IValueSelectionNode>(), source, type);
+        var schema = ParseSchema(returnType, native, log);
+        var schemas = ImmutableSortedSet.Create(
+            new SchemaByNameComparer<MutableSchemaDefinition>(), schema);
+        new SourceSchemaPreprocessor(schema, schemas, log).Preprocess();
+
+        // act
+        var result = ConnectorSchemaSplitter.Split(schemas, log);
+
+        // assert
+        AssertRoundTrip(native);
+        native.MatchInlineSnapshot(snapshot);
+        Assert.True(result.IsSuccess);
+        var user = Assert.Single(result.Value).Types["User"];
+        Assert.Equal(
+            ["id", "unrelated"],
+            ((IEnumerable<MutableOutputFieldDefinition>)((MutableObjectTypeDefinition)user).Fields)
+                .Select(field => field.Name));
     }
 
     [Theory]

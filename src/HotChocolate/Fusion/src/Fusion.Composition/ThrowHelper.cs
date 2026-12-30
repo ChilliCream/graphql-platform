@@ -56,11 +56,11 @@ internal static class ThrowHelper
             location,
             string.Format(ThrowHelper_ApolloPathHeadNotSupported, text));
 
-    public static ApolloMappingSyntaxException ApolloQuotedOutputKeyNotSupported(
+    public static ApolloMappingSyntaxException ApolloEmptyOutputKeyNotSupported(
         ApolloMappingLocation location)
         => CreateApolloMappingSyntaxException(
             location,
-            ThrowHelper_ApolloQuotedOutputKeyNotSupported);
+            ThrowHelper_ApolloEmptyOutputKeyNotSupported);
 
     public static ApolloMappingSyntaxException ApolloAsBindingNotSupported(
         ApolloMappingLocation location)

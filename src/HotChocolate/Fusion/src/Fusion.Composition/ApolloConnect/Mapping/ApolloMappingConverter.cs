@@ -141,12 +141,11 @@ internal sealed class ApolloMappingConverter(
 
     private IValueSelectionNode ConvertObject(ApolloSelectionListNode selection, IType? type, Scope scope)
     {
-        // Only the object assembled by this call can be ordered, not objects nested in its values.
-        var quoted = selection.Items.FirstOrDefault(
-            item => GetOutputKey(item) is { } key && !IsGraphQLName(key));
-        if (quoted is not null)
+        // The native language cannot spell an empty key.
+        var empty = selection.Items.FirstOrDefault(item => GetOutputKey(item) is { Length: 0 });
+        if (empty is not null)
         {
-            throw Fusion.ThrowHelper.ApolloQuotedOutputKeyNotSupported(quoted.Location);
+            throw Fusion.ThrowHelper.ApolloEmptyOutputKeyNotSupported(empty.Location);
         }
 
         if (selection.Items is [ApolloPathSelectionNode { Kind: ApolloPathSelectionKind.Anonymous } item])
@@ -225,11 +224,25 @@ internal sealed class ApolloMappingConverter(
             // A fixed value keeps the spread hint separate from a postfix list projection.
             foreach (var (name, value, spreadKeys) in entries)
             {
-                ordered.Add(name is not null
-                    ? new FunctionArgumentObjectNode([new(new NameNode(name), AsArgument(value))])
-                    : new FunctionArgumentListNode(
+                if (name is null)
+                {
+                    ordered.Add(new FunctionArgumentListNode(
                         [value, new LiteralValueSelectionNode(new ListValueNode(
                             [.. spreadKeys!.Select(key => new StringValueNode(key))]))]));
+                }
+                else if (IsGraphQLName(name))
+                {
+                    ordered.Add(new FunctionArgumentObjectNode(
+                        [new(new NameNode(name), AsArgument(value))]));
+                }
+                else
+                {
+                    // The fields of a function argument object are plain names, so an entry with a
+                    // quoted name is a grouped object literal instead.
+                    var field = new ObjectFieldSelectionNode(
+                        null, new NameNode(name), [], value, isNameQuoted: true);
+                    ordered.Add(AsArgument(new ObjectValueSelectionNode([field])));
+                }
             }
 
             return Call(
@@ -246,7 +259,8 @@ internal sealed class ApolloMappingConverter(
                 ? values[0].Value
                 : Call(Seed(), "merge", values.Select(entry => (IFunctionArgumentNode)AsArgument(entry.Value))
                     .ToImmutableArray());
-            fields.Add(new ObjectFieldSelectionNode(new NameNode(name), value));
+            fields.Add(new ObjectFieldSelectionNode(
+                null, new NameNode(name), [], value, isNameQuoted: !IsGraphQLName(name)));
         }
 
         // The guard evaluates its operands once against its receiver and returns that receiver unless a spread is null.
@@ -438,7 +452,7 @@ internal sealed class ApolloMappingConverter(
     {
         foreach (var item in selection.Items)
         {
-            if (GetOutputKey(item) is { } name && IsGraphQLName(name))
+            if (GetOutputKey(item) is { Length: > 0 } name)
             {
                 yield return name;
             }
