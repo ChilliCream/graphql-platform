@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using HotChocolate.Buffers;
 using HotChocolate.Transport.Http;
-using StrawberryShake.Internal;
 using static StrawberryShake.Properties.Resources;
 
 namespace StrawberryShake.Transport.Http;
@@ -73,8 +72,9 @@ internal sealed class ResponseEnumerable : IAsyncEnumerable<Response<JsonDocumen
             }
             else if (transportError is not null)
             {
-                var errorBody = CreateBodyFromException(transportError);
-                var responseContext = new HttpResponseContext(result, errorBody, transportError);
+                // Omit synthesized errors so OperationResultBuilder reports the
+                // transport exception, including the HTTP status.
+                var responseContext = new HttpResponseContext(result, null, transportError);
                 yield return _createResponse(responseContext);
             }
         }
@@ -136,24 +136,6 @@ internal sealed class ResponseEnumerable : IAsyncEnumerable<Response<JsonDocumen
                 response.ReasonPhrase),
             null,
             response.StatusCode);
-
-    internal static JsonDocument CreateBodyFromException(Exception exception)
-    {
-        using var bufferWriter = new ArrayWriter();
-        using var jsonWriter = new Utf8JsonWriter(bufferWriter);
-
-        jsonWriter.WriteStartObject();
-        jsonWriter.WritePropertyName("errors");
-        jsonWriter.WriteStartArray();
-        jsonWriter.WriteStartObject();
-        jsonWriter.WriteString("message", exception.Message);
-        jsonWriter.WriteEndObject();
-        jsonWriter.WriteEndArray();
-        jsonWriter.WriteEndObject();
-        jsonWriter.Flush();
-
-        return JsonDocument.Parse(bufferWriter.GetWrittenMemory().ToArray());
-    }
 
     public static ResponseEnumerable Create(
         HttpClient httpClient,
