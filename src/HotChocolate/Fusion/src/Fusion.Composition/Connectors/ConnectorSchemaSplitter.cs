@@ -13,6 +13,7 @@ using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Fusion.Results;
+using HotChocolate.Fusion.Rewriters;
 using HotChocolate.Fusion.SchemaVisitors;
 using HotChocolate.Fusion.SyntaxWalkers;
 using HotChocolate.Language;
@@ -881,7 +882,7 @@ internal static class ConnectorSchemaSplitter
             }
 
             var reads = new RequirementReads(schema);
-            reads.Collect(selectionMap, parentType, isParent: true);
+            reads.Collect(selectionMap, parentType);
 
             if (reads.IsKey)
             {
@@ -1510,11 +1511,12 @@ internal static class ConnectorSchemaSplitter
         int Index);
 
     /// <summary>
-    /// The fields of the authored schema that a <c>@require</c> map reads.
+    /// The fields of the authored schema that a <c>@require</c> map reads. The map is read as
+    /// the selection set that it requires, so the fields that functions, their arguments and
+    /// lambdas and both sides of a fallback read count, and a lambda parameter does not.
     /// </summary>
     private sealed class RequirementReads(MutableSchemaDefinition schema)
     {
-        private bool _readsContext;
         private bool _readsBeyondParentLeafFields;
 
         /// <summary>
@@ -1528,101 +1530,67 @@ internal static class ConnectorSchemaSplitter
         public List<string> ParentFieldNames { get; } = [];
 
         /// <summary>
-        /// Gets a value indicating whether the map reads only leaf fields of the parent type,
-        /// so that those fields can key the generated lookup.
+        /// Gets a value indicating whether the map reads nothing but leaf fields of the parent
+        /// type, the router context and literals, so that those fields can key the generated
+        /// lookup.
         /// </summary>
-        public bool IsKey => !_readsContext && !_readsBeyondParentLeafFields && ParentFieldNames.Count > 0;
+        public bool IsKey => !_readsBeyondParentLeafFields;
 
-        public void Collect(IValueSelectionNode selection, ITypeDefinition type, bool isParent)
+        public void Collect(IValueSelectionNode selection, ITypeDefinition parentType)
         {
-            switch (selection)
+            if (FieldSelectionMapContextNamesExtractor.Instance.Extract(selection).Length > 0)
             {
-                case PathNode path:
-                    CollectPath(path, type, isParent);
-                    break;
+                _readsBeyondParentLeafFields = true;
+            }
 
-                case PathObjectValueSelectionNode pathObjectSelection:
-                    if (CollectPath(pathObjectSelection.Path, type, isParent) is { } objectType)
-                    {
-                        Collect(pathObjectSelection.ObjectValueSelection, objectType, isParent: false);
-                    }
+            CollectSelectionSet(
+                ValueSelectionToSelectionSetRewriter.Rewrite([selection]),
+                parentType,
+                isParent: true);
+        }
 
-                    break;
+        private void CollectSelectionSet(
+            SelectionSetNode selectionSet,
+            ITypeDefinition type,
+            bool isParent)
+        {
+            foreach (var selection in selectionSet.Selections)
+            {
+                switch (selection)
+                {
+                    case FieldNode field:
+                        CollectField(field, type, isParent);
+                        break;
 
-                case PathListValueSelectionNode pathListSelection:
-                    if (CollectPath(pathListSelection.Path, type, isParent) is { } elementType)
-                    {
-                        Collect(pathListSelection.ListValueSelection, elementType, isParent: false);
-                    }
+                    case InlineFragmentNode { TypeCondition: null } fragment:
+                        CollectSelectionSet(fragment.SelectionSet, type, isParent);
+                        break;
 
-                    break;
-
-                case ObjectValueSelectionNode objectSelection:
-                    foreach (var fieldSelection in objectSelection.Fields)
-                    {
-                        if (fieldSelection.ValueSelection is { } valueSelection)
+                    case InlineFragmentNode { TypeCondition: { } typeCondition } fragment:
+                        if (schema.Types.TryGetType(typeCondition.Name.Value, out var castType))
                         {
-                            Collect(valueSelection, type, isParent);
+                            CollectSelectionSet(fragment.SelectionSet, castType, isParent);
                         }
                         else
                         {
-                            CollectSegment(
-                                new PathSegmentNode(
-                                    null,
-                                    fieldSelection.Name,
-                                    fieldSelection.Arguments,
-                                    null,
-                                    null),
-                                type,
-                                isParent);
+                            _readsBeyondParentLeafFields = true;
                         }
-                    }
 
-                    break;
+                        break;
 
-                case ListValueSelectionNode listSelection:
-                    Collect(listSelection.ElementSelection, type, isParent);
-                    break;
-
-                case ChoiceValueSelectionNode choiceSelection:
-                    foreach (var branch in choiceSelection.Branches)
-                    {
-                        Collect(branch, type, isParent);
-                    }
-
-                    break;
-            }
-        }
-
-        private ITypeDefinition? CollectPath(PathNode path, ITypeDefinition type, bool isParent)
-        {
-            if (path.ContextName is not null)
-            {
-                _readsContext = true;
-                return null;
-            }
-
-            if (path.TypeName is { } typeName)
-            {
-                if (!schema.Types.TryGetType(typeName.Value, out var castType))
-                {
-                    _readsBeyondParentLeafFields = true;
-                    return null;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(selectionSet));
                 }
-
-                type = castType;
             }
-
-            return CollectSegment(path.PathSegment, type, isParent);
         }
 
-        private ITypeDefinition? CollectSegment(PathSegmentNode segment, ITypeDefinition type, bool isParent)
+        private void CollectField(FieldNode fieldNode, ITypeDefinition type, bool isParent)
         {
             if (type is not MutableComplexTypeDefinition complexType
-                || !complexType.Fields.TryGetField(segment.FieldName.Value, out var field))
+                || !complexType.Fields.TryGetField(fieldNode.Name.Value, out var field))
             {
                 _readsBeyondParentLeafFields = true;
-                return null;
+                return;
             }
 
             Fields.Add((complexType, field));
@@ -1634,28 +1602,18 @@ internal static class ConnectorSchemaSplitter
                     ParentFieldNames.Add(field.Name);
                 }
 
-                if (!IsKeyField(field) || segment.Arguments.Length > 0 || segment.PathSegment is not null)
+                if (!IsKeyField(field)
+                    || fieldNode.Arguments.Count > 0
+                    || fieldNode.SelectionSet is not null)
                 {
                     _readsBeyondParentLeafFields = true;
                 }
             }
 
-            var fieldType = field.Type.AsTypeDefinition();
-
-            if (segment.TypeName is { } typeName)
+            if (fieldNode.SelectionSet is { } selectionSet)
             {
-                if (!schema.Types.TryGetType(typeName.Value, out var castType))
-                {
-                    _readsBeyondParentLeafFields = true;
-                    return null;
-                }
-
-                fieldType = castType;
+                CollectSelectionSet(selectionSet, field.Type.AsTypeDefinition(), isParent: false);
             }
-
-            return segment.PathSegment is { } next
-                ? CollectSegment(next, fieldType, isParent: false)
-                : fieldType;
         }
     }
 
