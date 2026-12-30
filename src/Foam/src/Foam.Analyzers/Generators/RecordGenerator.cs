@@ -19,7 +19,7 @@ internal sealed class RecordGenerator(
     private readonly List<IncrementalValueProvider<ImmutableArray<RecordOutput>>> _sources = [];
     private readonly List<IncrementalValuesProvider<PlanNodeEmissionDraftInfo>> _drafts = [];
 
-    private readonly List<IncrementalValueProvider<ImmutableArray<StepIdentityInfo>>> _failedPlans = [];
+    private readonly List<IncrementalValuesProvider<RecordGenerationInfo>> _rejectedDeclarations = [];
     private readonly List<IncrementalValueProvider<EquatableArray<StepIdentityInfo>>> _planErrors = [];
 
     public IncrementalValueProvider<ImmutableArray<StepContract>> GetInvalidContracts(
@@ -126,19 +126,16 @@ internal sealed class RecordGenerator(
         var rejectedDeclarations = records.Where(static record =>
             record.Shape.Kind == ExecutionMethodKind.Composition && (record.Authored is null || record.Plan is null)
         );
-        _failedPlans.Add(rejectedDeclarations.Select(static (record, _) => record.Contract.Identity).Collect());
+        _rejectedDeclarations.Add(rejectedDeclarations);
+        var missingDiagnostics = rejectedDeclarations.Where(static record =>
+            record is not RoundLimitedRecordGenerationInfo && !HasReportedError(record.BindingErrors)
+        );
         context.RegisterSourceOutput(
-            rejectedDeclarations.Combine(context.CompilationProvider),
+            missingDiagnostics.Combine(context.CompilationProvider),
             static (production, pair) =>
             {
-                var (record, compilation) = pair;
-                var step = record.Contract.Identity;
-                if (record is not RoundLimitedRecordGenerationInfo && !HasReportedError(record.BindingErrors))
-                {
-                    var (issue, location) = ReadMissingPlanDiagnostic(record, compilation);
-                    ReportDiagnostic(production, issue, location);
-                }
-                PlanLowering.Publish(production, new(step, null) { RejectedText = PlanLowering.Reject(record) });
+                var (issue, location) = ReadMissingPlanDiagnostic(pair.Left, pair.Right);
+                ReportDiagnostic(production, issue, location);
             });
         _sources.Add(
             records
@@ -152,6 +149,25 @@ internal sealed class RecordGenerator(
         IncrementalValueProvider<ImmutableArray<StepContract>> invalidContracts,
         IncrementalValueProvider<bool> isUnsupportedVersion)
     {
+        var collected = _sources.Aggregate(
+            static (left, right) => left.Combine(right).Select(static (pair, _) => pair.Left.AddRange(pair.Right)));
+        var suffixes = collected
+            // Both plan prefixes use the same identity even when the verdict changes.
+            .Select(static (items, _) => PlanHintNames.Collect(items))
+            .Select(PlanHintNames.AssignSuffixes)
+            .WithTrackingName("Foam.PlanHintSuffixes");
+        foreach (var declarations in _rejectedDeclarations)
+        {
+            RegisterPlanOutput(
+                declarations.Select(
+                    static (record, _) =>
+                        new PlanNodeEmissionInfo(record.Contract.Identity, null)
+                        {
+                            RejectedText = PlanLowering.Reject(record)
+                        }),
+                suffixes);
+        }
+
         var links = _drafts.Select(static drafts =>
             drafts
                 .Where(static draft => draft.Output.Text is not null)
@@ -163,13 +179,17 @@ internal sealed class RecordGenerator(
                                 draft.Links.Select(static link => link.Callee))))
                 .Collect()
         );
-        var failures = _failedPlans.Concat(
-            _drafts.Select(static drafts =>
-                drafts
-                    .Where(static draft => draft.Output.Rejection is not null)
-                    .Select(static (draft, _) => draft.Output.Step)
-                    .Collect()
-            ));
+        var failures = _rejectedDeclarations
+            .Select(static declarations =>
+                declarations.Select(static (record, _) => record.Contract.Identity).Collect()
+            )
+            .Concat(
+                _drafts.Select(static drafts =>
+                    drafts
+                        .Where(static draft => draft.Output.Rejection is not null)
+                        .Select(static (draft, _) => draft.Output.Step)
+                        .Collect()
+                ));
         var rejected = failures.Aggregate(
             static (left, right) => left.Combine(right).Select(static (pair, _) => pair.Left.AddRange(pair.Right)));
         var reported = rejected
@@ -189,7 +209,7 @@ internal sealed class RecordGenerator(
                 .Combine(unavailable)
                 .Select(static (pair, _) => pair.Left.Bind(pair.Right.All, pair.Right.Unreported))
                 .WithTrackingName("Foam.PlanNodeVerdict");
-            context.RegisterSourceOutput(output, PlanLowering.Publish);
+            RegisterPlanOutput(output, suffixes);
             var rejections = CheckRejections(output.Where(static emission => emission.Rejection is not null))
                 .SelectMany(static (checks, _) => checks.IsEmpty ? [] : ImmutableArray.Create(checks))
                 .WithTrackingName("Foam.PlanRejection");
@@ -210,9 +230,7 @@ internal sealed class RecordGenerator(
             static (left, right) =>
                 left.Combine(right)
                     .Select(static (pair, _) => new EquatableArray<StepIdentityInfo>(pair.Left.Concat(pair.Right))));
-        var records = _sources
-            .Aggregate(
-                static (left, right) => left.Combine(right).Select(static (pair, _) => pair.Left.AddRange(pair.Right)))
+        var records = collected
             .Combine(planErrors)
             .Select(static (pair, token) => WithUnprojectableMessages(pair.Left, pair.Right, token));
         MochaModuleGenerator.Register(context, records);
@@ -235,6 +253,19 @@ internal sealed class RecordGenerator(
         context.RegisterSourceOutput(
             reported,
             static (production, item) => ReportDiagnostics(production, item.Diagnostics, item.Locations));
+    }
+
+    private void RegisterPlanOutput(
+        IncrementalValuesProvider<PlanNodeEmissionInfo> emissions,
+        IncrementalValueProvider<ImmutableDictionary<StepIdentityInfo, int>> suffixes)
+    {
+        var files = emissions
+            .Combine(suffixes)
+            .Select(static (pair, _) => (Emission: pair.Left, Hint: PlanHintNames.Read(pair.Left, pair.Right)))
+            .WithTrackingName("Foam.PlanFile");
+        context.RegisterSourceOutput(
+            files,
+            static (production, file) => PlanLowering.Publish(production, file.Emission, file.Hint));
     }
 
     private static EquatableArray<StepIdentityInfo> ReadPlanErrors(

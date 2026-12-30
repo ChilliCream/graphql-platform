@@ -53,6 +53,8 @@ Foam.Leaf: Cached 2
 Foam.Leaf.Sources: Cached 2
 Foam.Link: Cached 1
 Foam.Mocha.Module: Modified 1
+Foam.PlanFile: Cached 1
+Foam.PlanHintSuffixes: Cached 1
 Foam.PlanNodeVerdict: Cached 1
 Foam.Root: Cached 1
 Foam.Root.PlanNodeDraft: Cached 1

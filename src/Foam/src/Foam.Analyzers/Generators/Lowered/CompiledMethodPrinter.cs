@@ -17,6 +17,7 @@ internal sealed partial class CompiledMethodPrinter : LoweredVisitor<string?>
     private readonly string _owner;
     private readonly string _path;
     private readonly ISet<string> _helperNames;
+    private readonly bool _hasUnderscoreMember;
     private readonly UniqueNames _names;
     private readonly ImmutableArray<Statement>.Builder _statements = ImmutableArray.CreateBuilder<Statement>();
     private readonly Dictionary<string, string> _bindings = [with(StringComparer.Ordinal)];
@@ -34,11 +35,13 @@ internal sealed partial class CompiledMethodPrinter : LoweredVisitor<string?>
     /// <param name="owner">The composition, as its own members name it.</param>
     /// <param name="path">The authored file.</param>
     /// <param name="helperNames">The generated members, which the locals must not hide.</param>
-    public CompiledMethodPrinter(string owner, string path, ISet<string> helperNames)
+    /// <param name="hasUnderscoreMember">Whether an authored member is named <c>_</c>.</param>
+    public CompiledMethodPrinter(string owner, string path, ISet<string> helperNames, bool hasUnderscoreMember)
     {
         _owner = owner;
         _path = path;
         _helperNames = helperNames;
+        _hasUnderscoreMember = hasUnderscoreMember;
         _names = new(helperNames);
         _names.Take("context");
         _synchronous = new();
@@ -164,7 +167,7 @@ internal sealed partial class CompiledMethodPrinter : LoweredVisitor<string?>
         if (result is null)
         {
             _statements.Add(new(Indent($"var {local} = (await {operation}).Value;"), local));
-            _statements.Add(new(Indent($"_ = (await {operation}).Value;"), local, IsRead: false));
+            _statements.Add(new(Indent(Discard($"(await {operation}).Value")), local, IsRead: false));
             Hide();
         }
         else
@@ -181,6 +184,10 @@ internal sealed partial class CompiledMethodPrinter : LoweredVisitor<string?>
         _admitted = false;
         return local;
     }
+
+    // A discard in a deconstruction declaration cannot bind to an authored member named '_'.
+    private string Discard(string expression)
+        => _hasUnderscoreMember ? $"var (_, _) = ({expression}, 0);" : $"_ = {expression};";
 
     private void Bind(Slot slot, string value) => _bindings[slot.Field] = value;
 

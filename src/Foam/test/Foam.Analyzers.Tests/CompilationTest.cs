@@ -167,11 +167,13 @@ internal sealed class CompilationTest
             throw new InvalidOperationException("Generator failed.", exception);
         }
         var run = results.Single(static result => result.Generator.GetGeneratorType() == typeof(FoamGenerator));
-        var blocked = run.TrackedSteps.TryGetValue("Foam.PlanNodeVerdict", out var verdicts)
-            ? verdicts.SelectMany(static step => step.Outputs).Select(static output => output.Value)
-                .OfType<PlanNodeEmissionInfo>().Where(static plan => plan.IsBlockedByReportedError)
-                .Select(static plan => $"Foam.RejectedPlan.{plan.Step.DisplayName.Replace("@", "")}.{plan.Step.Arity}.g.cs")
-                .ToHashSet(StringComparer.Ordinal)
+        var rejectedPlans = run.TrackedSteps.TryGetValue("Foam.PlanFile", out var files)
+            ? files
+                .SelectMany(static step => step.Outputs)
+                .Where(static output => output.Reason != IncrementalStepRunReason.Removed)
+                .Select(static output => ((PlanNodeEmissionInfo Emission, string Hint))output.Value)
+                .Where(static file => file.Emission is { Text: null, RejectedText: not null })
+                .ToDictionary(static file => file.Hint, static file => file.Emission, StringComparer.Ordinal)
             : [];
         // Location is null, against its annotation, for some errors that Roslyn finds in broken code.
         var errors = allowAuthoredErrors ? diagnostics.AddRange(output.GetDiagnostics(cancellationToken)
@@ -179,14 +181,13 @@ internal sealed class CompilationTest
         foreach (var rejected in run.GeneratedSources.Where(static source =>
             source.HintName.StartsWith("Foam.RejectedPlan.", StringComparison.Ordinal)))
         {
-            if (blocked.Contains(rejected.HintName))
+            var plan = rejectedPlans[rejected.HintName];
+            if (plan.IsBlockedByReportedError)
             {
                 Assert.Contains(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error && !diagnostic.IsSuppressed);
                 continue;
             }
-            const string prefix = "Foam.RejectedPlan.";
-            var name = rejected.HintName.Substring(prefix.Length, rejected.HintName.Length - prefix.Length - ".g.cs".Length);
-            var composition = name[..name.LastIndexOf('.')];
+            var composition = plan.Step.DisplayName.Replace("@", "", StringComparison.Ordinal);
             Assert.Contains(errors, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error
                 && (diagnostic.Properties.TryGetValue("foam.composition", out var owner)
                     ? string.Equals(owner?.Replace("@", "", StringComparison.Ordinal), composition, StringComparison.Ordinal)

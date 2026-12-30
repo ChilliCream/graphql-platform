@@ -10,7 +10,7 @@ internal sealed partial class PlanLowering
         ImmutableArray<string> Members,
         ImmutableArray<CompiledSiteField> SiteFields) LowerMethod(LoweredNode root)
     {
-        var printer = new CompiledMethodPrinter(Owner, source.Path, _names.Taken);
+        var printer = new CompiledMethodPrinter(Owner, source.Path, _names.Taken, source.MemberNames.Contains("_"));
         var statements = printer.Build(root, record.Contract.Value);
         return statements.IsDefault ? default : (statements, [.. printer.Members], [.. printer.SiteFields]);
     }

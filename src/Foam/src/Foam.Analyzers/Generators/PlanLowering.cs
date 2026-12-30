@@ -83,15 +83,11 @@ internal sealed partial class PlanLowering(
         return builder.Build(CancellationToken.None);
     }
 
-    public static void Publish(SourceProductionContext context, PlanNodeEmissionInfo emission)
+    public static void Publish(SourceProductionContext context, PlanNodeEmissionInfo emission, string hint)
     {
         if ((emission.Text ?? emission.RejectedText) is { } text)
         {
-            var step = emission.Step;
-            var arity = step.Arity.ToString(CultureInfo.InvariantCulture);
-            var name = step.DisplayName.Replace("@", "");
-            var prefix = emission.Text is null ? "RejectedPlan" : "PlanNodes";
-            context.AddSource($"Foam.{prefix}.{name}.{arity}.g.cs", SourceText.From(text, Encoding.UTF8));
+            context.AddSource(hint, SourceText.From(text, Encoding.UTF8));
         }
     }
 

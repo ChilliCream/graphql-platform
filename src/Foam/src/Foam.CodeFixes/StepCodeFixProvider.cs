@@ -158,15 +158,15 @@ public sealed class StepCodeFixProvider : CodeFixProvider
         }
 
         // The authored C# can bind even when the generator cannot lift the new callback.
-        if (requirePlan && model.GetDeclaredSymbol(changedMethod, cancellationToken) is { ContainingType: var step })
+        if (requirePlan
+            && model.GetDeclaredSymbol(changedMethod, cancellationToken) is { ContainingType: var step }
+            && step.DeclaringSyntaxReferences.Any(static declaration =>
+                Path.GetFileName(declaration.SyntaxTree.FilePath) is { } file
+                && file.StartsWith("Foam.RejectedPlan.", StringComparison.Ordinal)
+                && file.EndsWith(".g.cs", StringComparison.Ordinal)
+            ))
         {
-            var ns = step.ContainingNamespace;
-            var name = ns.IsGlobalNamespace ? step.Name : $"{ns}.{step.Name}";
-            var hint = $"Foam.RejectedPlan.{name.Replace("@", "")}.{step.Arity}.g.cs";
-            if (model.Compilation.SyntaxTrees.Any(tree => Path.GetFileName(tree.FilePath) == hint))
-            {
-                return null;
-            }
+            return null;
         }
 
         return changed;

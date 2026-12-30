@@ -13,7 +13,7 @@ internal sealed partial class CompiledMethodPrinter
     private bool _usesReceiver;
 
     private CompiledMethodPrinter(CompiledMethodPrinter parent, SiteCaptures captures)
-        : this(parent._owner, parent._path, parent._helperNames)
+        : this(parent._owner, parent._path, parent._helperNames, parent._hasUnderscoreMember)
     {
         _names.Take("site");
         _names.Take("self");

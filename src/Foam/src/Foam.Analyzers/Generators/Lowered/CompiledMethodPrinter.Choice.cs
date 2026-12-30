@@ -107,7 +107,7 @@ internal sealed partial class CompiledMethodPrinter
         }
         _statements.Insert(join.Start, new(Indent($"{type} {join.Name};")));
         // A join that no later operation reads would trigger CS0219.
-        _statements.Add(new(Indent($"_ = {join.Name};"), join.Name, IsRead: false));
+        _statements.Add(new(Indent(Discard(join.Name)), join.Name, IsRead: false));
         return join.Name;
     }
 

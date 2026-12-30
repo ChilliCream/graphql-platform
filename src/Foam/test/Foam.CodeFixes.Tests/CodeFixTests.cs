@@ -819,6 +819,72 @@ public sealed class CodeFixTests
         }
     }
 
+    [Fact]
+    public async Task RegisterCodeFixes_Should_DeclineTheEdit_When_ItWouldProduceARejectedPlanWithASuffix()
+    {
+        // arrange
+        const string select = "Ok(Lines.Select(line => Reserve(new Local(line).Value)))";
+        const string forEach = "global::Foam.Flow.ForEach(Lines, line => Reserve(new Local(line).Value))";
+        var source =
+            ForEachComposition("int", select + ".Then(_ => Reserve(0))")
+                .Replace("record Change", "record change", StringComparison.Ordinal)
+            + """
+
+                file sealed record Local(int Value);
+                [Step] public sealed partial record Change
+                {
+                    private IStep<int> Execute() => Ok(1);
+                }
+                """;
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+        var edited = document.WithText(SourceText.From(source.Replace(select, forEach, StringComparison.Ordinal)));
+        var compilation = (await edited.Project.GetCompilationAsync(TestContext.Current.CancellationToken))!;
+        Assert.Contains(
+            compilation.SyntaxTrees,
+            tree => Path.GetFileName(tree.FilePath) == "Foam.RejectedPlan.Stock.change.0.1.g.cs");
+        var diagnostic = Assert.Single(await GetDiagnosticsAsync(document, "FOAM220"));
+
+        // act
+        var actions = await GetFixesAsync(document, diagnostic);
+
+        // assert
+        Assert.Empty(actions);
+    }
+
+    [Fact]
+    public async Task ApplyFix_Should_ComposeTheForEach_When_TheRejectedPlanHintHasASuffix()
+    {
+        // arrange
+        const string loop = "lines.ForEach(line => Reserve(line))";
+        const string repair = "global::Foam.Flow.ForEach(lines, line => Reserve(line))";
+        var source =
+            ForEachComposition("ImmutableArray<int>", $"Read().Then(lines => {loop})")
+                .Replace("record Change", "record change", StringComparison.Ordinal)
+            + """
+
+                [Step] public sealed partial record Change
+                {
+                    private IStep<int> Execute() => Ok(1);
+                }
+                """;
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+        var compilation = (await document.Project.GetCompilationAsync(TestContext.Current.CancellationToken))!;
+        Assert.Contains(
+            "Foam.RejectedPlan.Stock.change.0.1.g.cs",
+            compilation.SyntaxTrees.Select(tree => Path.GetFileName(tree.FilePath)));
+        var diagnostic = Assert.Single(await GetDiagnosticsAsync(document, "FOAM221"));
+
+        // act
+        var fix = Assert.Single(await GetFixesAsync(document, diagnostic));
+        var actual = await ApplyAsync(document, fix);
+
+        // assert
+        Assert.Equal(source.Replace(loop, repair, StringComparison.Ordinal), actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
     [Theory]
     [InlineData(false, "Ok")]
     [InlineData(true, "global::Foam.Flow.Ok")]
