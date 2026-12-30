@@ -1,0 +1,99 @@
+id: 0a961c0013c7192579e633a305f9a8f680871b9375aa90684b4b16fa2a33323f
+operation:
+  - document: |
+      {
+        orders {
+          holderPrice
+          price
+          note
+          id @fusion__requirement
+          customer @fusion__requirement {
+            discount @fusion__requirement
+          }
+          holder @fusion__requirement {
+            __typename @fusion__requirement
+            ... on Customer {
+              discount @fusion__requirement
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            id
+            customer {
+              discount
+            }
+            holder {
+              __typename
+              ... on Customer {
+                discount
+              }
+            }
+          }
+        }
+      hash: 0f439b2286d4fec33b99086d59e10ce483ff80dbf2c423f35f133483bb4fd9e6
+      shortHash: 0f439b22
+      xxHash: 4552281099580126103
+    resultSelectionSet: >-
+      { orders { id customer holder { __typename ... on Customer { discount } } } }
+  - id: 2
+    type: ApolloOperation
+    schema: prices
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query($representations: [_Any!]!) {
+          _entities(representations: $representations) {
+            ... on Order {
+              note
+              price
+              holderPrice
+            }
+          }
+        }
+      hash: a37e6e5e7c552fefb2b54b41eb2dadef2fa6c6d213210d405fadd2f7f6f6392a
+      shortHash: a37e6e5e
+      xxHash: 12683542442948605098
+    entityType: Order
+    resultSelectionSet: >-
+      { note price holderPrice }
+    source: $._entities
+    target: $.orders
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.orders
+        selectionMap: >-
+          id
+      - name: __fusion_2_customer
+        type: CustomerInput_1529911882
+        path: $.orders
+        selectionMap: >-
+          {
+            discount: customer.discount
+          }
+      - name: __fusion_3_holder
+        type: HolderInput_4158018822
+        path: $.orders
+        selectionMap: >-
+          {
+            discount: holder<Customer>.discount
+          }
+    dependencies:
+      - id: 1

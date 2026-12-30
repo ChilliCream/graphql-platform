@@ -1,4 +1,4 @@
-id: a2413401cc34975c5da35d2ce7b17b793f2ee5ce2f8b393ae6e411a83fdea244
+id: aee74cabf2812d6a065ff59e38486d475b84c5cb44b4eac4da486294366119e6
 operation:
   - document: |
       {
@@ -20,6 +20,27 @@ operation:
 searchSpace: 1
 expandedNodes: 2
 nodes:
+  - id: 1
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            id
+            customer {
+              __typename
+              id
+            }
+          }
+        }
+      hash: 4733ffbc6007b35a28596f5aa23ff78b8f60e395d0fc479f5b94883985d82e7f
+      shortHash: 4733ffbc
+      xxHash: 15126483765702847329
+    resultSelectionSet: >-
+      { orders { id customer { __typename id } } }
   - id: 2
     type: Operation
     schema: a
@@ -52,8 +73,8 @@ nodes:
         selectionMap: >-
           customer.discount
     dependencies:
+      - id: 1
       - id: 3
-      - id: 5
   - id: 3
     type: Operation
     schema: a
@@ -81,48 +102,4 @@ nodes:
         selectionMap: >-
           id
     dependencies:
-      - id: 5
-  - id: 1
-    type: Operation
-    schema: b
-    operation:
-      name: Op_123456789101112_1
-      kind: Query
-      document: |
-        query Op_123456789101112_1 {
-          orders {
-            id
-            customer {
-              __typename
-            }
-          }
-        }
-      hash: c0eb1b6a4d44154c4d117304d2671ec5ca98a4580bdc70f3669c042a7fe189fd
-      shortHash: c0eb1b6a
-      xxHash: 353369140000315026
-    resultSelectionSet: >-
-      { orders { id customer { __typename } } }
-    batchingGroupId: 5
-  - id: 4
-    type: Operation
-    schema: b
-    operation:
-      name: Op_123456789101112_4
-      kind: Query
-      document: |
-        query Op_123456789101112_4 {
-          orders {
-            customer {
-              __typename
-              ... on Customer {
-                id
-              }
-            }
-          }
-        }
-      hash: 8485f3d7b96bbd0a84f722eabe92a0520117770a230271bdd568018a6c808466
-      shortHash: 8485f3d7
-      xxHash: 15051843334004293780
-    resultSelectionSet: >-
-      { orders { customer { __typename ... on Customer { id } } } }
-    batchingGroupId: 5
+      - id: 1

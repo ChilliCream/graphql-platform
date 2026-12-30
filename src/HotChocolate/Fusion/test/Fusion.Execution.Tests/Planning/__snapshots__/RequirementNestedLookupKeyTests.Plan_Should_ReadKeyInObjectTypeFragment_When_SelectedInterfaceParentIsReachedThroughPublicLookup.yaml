@@ -1,0 +1,100 @@
+id: f56534bdb04e9af290ed92685fdc9eb815755b50fae831879726cf7c85400a55
+operation:
+  - document: |
+      {
+        orders {
+          status
+          customer {
+            __typename @fusion__requirement
+            discount
+            id @fusion__requirement
+          }
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 3
+nodes:
+  - id: 1
+    type: Operation
+    schema: d
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            id
+          }
+        }
+      hash: 04d6ec85293e19fa001d7e27c5189ca7edfe0853fcd99e7d691eed7cbb805d0d
+      shortHash: 04d6ec85
+      xxHash: 12531127302734738957
+    resultSelectionSet: >-
+      { orders }
+  - id: 2
+    type: Operation
+    schema: b
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          orderById(id: $__fusion_1_id) {
+            status
+            customer {
+              __typename
+              ... on Customer {
+                id
+              }
+            }
+          }
+        }
+      hash: 86dc0cd8890bf947c4f1ad552a98fcaccb985d9ddb12dc786bad5e8fbba97c4a
+      shortHash: 86dc0cd8
+      xxHash: 12114520295554926094
+    lookupTypeName: Order
+    resultSelectionSet: >-
+      { status customer { __typename ... on Customer { id } } }
+    source: $.orderById
+    target: $.orders
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.orders
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_id: ID!) {
+          customerById(id: $__fusion_2_id) {
+            discount
+          }
+        }
+      hash: b95a87fff3bb6991be987c488f702087637706a5db5ac931bd48f8e2715128f8
+      shortHash: b95a87ff
+      xxHash: 1562322038536878212
+    lookupTypeName: Customer
+    resultSelectionSet: >-
+      { discount }
+    source: $.customerById
+    target: $.orders.customer<Customer>
+    requirements:
+      - name: __fusion_2_id
+        type: ID!
+        path: $.orders.customer<Customer>
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 2

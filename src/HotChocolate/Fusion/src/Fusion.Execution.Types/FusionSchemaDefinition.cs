@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using HotChocolate.Features;
+using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Types.Collections;
 using HotChocolate.Fusion.Types.Completion;
 using HotChocolate.Fusion.Types.Metadata;
@@ -199,7 +200,7 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(sourceSchemaName);
 
-        foreach (var info in _sourceSchemaLookup.Values)
+        foreach (var (_, info) in _sourceSchemaLookup)
         {
             if (string.Equals(info.Name, sourceSchemaName, StringComparison.Ordinal))
             {
@@ -799,6 +800,12 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Gets whether the field selection map of any <c>@require</c> or <c>@fromContext</c> argument
+    /// has a type condition.
+    /// </summary>
+    internal bool HasTypeConditionsInRequirements { get; private set; }
+
     internal void Seal()
     {
         if (_sealed)
@@ -810,6 +817,36 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         _features = _features.ToReadOnly();
         _unionTypes = [.. Types.AsEnumerable(allowInaccessibleFields: true)
             .OfType<FusionUnionTypeDefinition>()];
+        HasTypeConditionsInRequirements = ComputeHasTypeConditionsInRequirements();
+    }
+
+    private bool ComputeHasTypeConditionsInRequirements()
+    {
+        foreach (var type in Types.AsEnumerable(allowInaccessibleFields: true))
+        {
+            if (type is not FusionComplexTypeDefinition complexType)
+            {
+                continue;
+            }
+
+            foreach (var field in complexType.Fields.AsEnumerable(allowInaccessibleFields: true))
+            {
+                foreach (var source in field.Sources)
+                {
+                    if (source.Requirements is { } requirements
+                        && requirements.Fields.Any(static map => map is not null && HasTypeCondition(map)))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+
+        static bool HasTypeCondition(IFieldSelectionMapSyntaxNode node)
+            => node is PathNode { TypeName: not null } or PathSegmentNode { TypeName: not null }
+                || node.GetNodes().Any(HasTypeCondition);
     }
 
     [MemberNotNull(nameof(_plannerTopologyCache))]
