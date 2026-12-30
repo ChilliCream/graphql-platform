@@ -11,6 +11,8 @@
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <!-- Dependency of Aspire.Hosting. Pinned to secure version. -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
 </Project>

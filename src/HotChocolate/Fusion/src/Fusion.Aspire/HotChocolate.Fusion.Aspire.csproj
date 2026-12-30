@@ -21,6 +21,8 @@
     <PackageReference Include="Aspire.Hosting" />
     <PackageReference Include="Aspire.Hosting.JavaScript" />
     <PackageReference Include="Polly" />
+    <!-- Dependency of Aspire.Hosting. Pinned to secure version. -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>
