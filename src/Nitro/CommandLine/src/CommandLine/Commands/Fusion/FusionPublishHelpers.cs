@@ -405,7 +405,7 @@ internal static class FusionPublishHelpers
                 existingArchiveStream = await client.DownloadLatestFusionArchiveAsync(
                     apiId,
                     stageName,
-                    WellKnownVersions.LatestGatewayFormatVersion.ToString(),
+                    WellKnownVersions.ConnectorGatewayFormatVersion.ToString(),
                     ArchiveFormats.Far,
                     cancellationToken);
             }

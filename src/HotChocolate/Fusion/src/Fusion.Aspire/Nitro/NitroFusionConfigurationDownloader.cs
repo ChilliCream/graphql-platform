@@ -88,7 +88,7 @@ internal sealed class NitroFusionConfigurationDownloader
             connection.ApiUrl,
             apiId,
             stage,
-            WellKnownVersions.LatestGatewayFormatVersion);
+            WellKnownVersions.ConnectorGatewayFormatVersion);
 
         var attempts = _retryPolicy.GetAttempts(hasCachedSeed);
         var result = default(NitroDownloadResult);

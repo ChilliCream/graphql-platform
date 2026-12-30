@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using ChilliCream.Nitro.Client;
@@ -214,7 +215,7 @@ public abstract class FusionCommandTestBase(NitroCommandFixture fixture) : Schem
     }
 
     protected void SetupFusionConfigurationDownload(
-        string version = "2.0.0",
+        string version = "2.1.0",
         string archiveFormat = ArchiveFormats.Far)
     {
         FusionConfigurationClientMock
@@ -233,7 +234,7 @@ public abstract class FusionCommandTestBase(NitroCommandFixture fixture) : Schem
             .Setup(x => x.DownloadLatestFusionArchiveAsync(
                 ApiId,
                 Stage,
-                "2.0.0",
+                "2.1.0",
                 ArchiveFormats.Far,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => CreateFusionArchiveStreamWithCompositionSettings(settingsJson));
@@ -272,7 +273,7 @@ public abstract class FusionCommandTestBase(NitroCommandFixture fixture) : Schem
     }
 
     protected void SetupMissingFusionConfigurationDownload(
-        string version = "2.0.0",
+        string version = "2.1.0",
         string archiveFormat = ArchiveFormats.Far)
     {
         FusionConfigurationClientMock
@@ -306,10 +307,109 @@ public abstract class FusionCommandTestBase(NitroCommandFixture fixture) : Schem
             .Setup(x => x.DownloadLatestFusionArchiveAsync(
                 ApiId,
                 Stage,
-                WellKnownVersions.LatestGatewayFormatVersion.ToString(),
+                WellKnownVersions.ConnectorGatewayFormatVersion.ToString(),
                 ArchiveFormats.Far,
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("Something unexpected happened."));
+    }
+
+    /// <summary>
+    /// Serves <paramref name="archive"/> by the rule of Nitro: the download answers 400 when no
+    /// gateway format of the archive has the requested major version and is at most the requested
+    /// version.
+    /// </summary>
+    protected void SetupFusionConfigurationDownloadByNitroRule(byte[] archive)
+    {
+        FusionConfigurationClientMock
+            .Setup(x => x.DownloadLatestFusionArchiveAsync(
+                ApiId,
+                Stage,
+                It.IsAny<string>(),
+                ArchiveFormats.Far,
+                It.IsAny<CancellationToken>()))
+            .Returns<string, string, string, string, CancellationToken>(
+                async (_, _, version, _, cancellationToken) =>
+                {
+                    var requested = Version.Parse(version);
+                    using var package = FusionArchive.Open(new MemoryStream(archive));
+                    var formats = await package.GetSupportedGatewayFormatsAsync(cancellationToken);
+
+                    if (!formats.Any(f => f.Major == requested.Major && f <= requested))
+                    {
+                        throw new NitroClientHttpRequestException(HttpStatusCode.BadRequest);
+                    }
+
+                    return new MemoryStream(archive);
+                });
+    }
+
+    /// <summary>
+    /// Serves an empty archive that carries the requested gateway format. Nitro answers a request
+    /// for a stage without a configuration with 404 today; this answer pins that composition does
+    /// not keep the gateway formats of the archive it composes onto.
+    /// </summary>
+    protected void SetupEmptyFusionConfigurationDownload()
+    {
+        FusionConfigurationClientMock
+            .Setup(x => x.DownloadLatestFusionArchiveAsync(
+                ApiId,
+                Stage,
+                It.IsAny<string>(),
+                ArchiveFormats.Far,
+                It.IsAny<CancellationToken>()))
+            .Returns<string, string, string, string, CancellationToken>(
+                async (_, _, version, _, cancellationToken) =>
+                {
+                    var stream = new MemoryStream();
+
+                    using (var archive = FusionArchive.Create(stream, leaveOpen: true))
+                    {
+                        await archive.SetArchiveMetadataAsync(
+                            new HotChocolate.Fusion.Packaging.ArchiveMetadata
+                            {
+                                SourceSchemas = [],
+                                SupportedGatewayFormats = [Version.Parse(version)]
+                            },
+                            cancellationToken);
+                        await archive.CommitAsync(cancellationToken);
+                    }
+
+                    stream.Position = 0;
+                    return stream;
+                });
+    }
+
+    /// <summary>
+    /// Creates the parts that composition reads of a Fusion configuration with a connector:
+    /// gateway format 2.1.0 and a source schema with an HTTP connector.
+    /// </summary>
+    protected static async Task<byte[]> CreateConnectorArchiveAsync()
+    {
+        await using var stream = new MemoryStream();
+
+        using (var archive = FusionArchive.Create(stream, leaveOpen: true))
+        {
+            await archive.SetArchiveMetadataAsync(
+                new HotChocolate.Fusion.Packaging.ArchiveMetadata
+                {
+                    SourceSchemas = ["weather"],
+                    SupportedGatewayFormats = [WellKnownVersions.ConnectorGatewayFormatVersion]
+                });
+            using var settings = JsonDocument.Parse("""{ "name": "weather" }""");
+            await archive.SetSourceSchemaConfigurationAsync(
+                "weather",
+                Encoding.UTF8.GetBytes(
+                    """
+                    type Query {
+                      temperature: String
+                        @http(route: "https://weather.example.com/now", selection: "temperature")
+                    }
+                    """),
+                settings);
+            await archive.CommitAsync();
+        }
+
+        return stream.ToArray();
     }
 
     protected CapturedUpload SetupFusionConfigurationValidationMutation(

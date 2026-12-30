@@ -49,7 +49,7 @@ public sealed class NitroFusionConfigurationDownloaderTests : IAsyncLifetime
         // assert
         Render(Assert.Single(_server.Requests)).MatchInlineSnapshot(
             """
-            GET /api/v1/apis/QXBpCmc1YzhkY2Uz/fusion/configurations/latest/download?stage=dev&format=far&fusionVersion=2.0.0
+            GET /api/v1/apis/QXBpCmc1YzhkY2Uz/fusion/configurations/latest/download?stage=dev&format=far&fusionVersion=2.1.0
             CCC-api-key: nitro-api-key
             ccc-agent: HotChocolate.Fusion.Aspire/<version>
             GraphQL-Client-Version: <version>
@@ -80,7 +80,7 @@ public sealed class NitroFusionConfigurationDownloaderTests : IAsyncLifetime
         // assert
         Render(Assert.Single(_server.Requests)).MatchInlineSnapshot(
             """
-            GET /api/v1/apis/QXBpCmc1YzhkY2Uz/fusion/configurations/latest/download?stage=prod&format=far&fusionVersion=2.0.0
+            GET /api/v1/apis/QXBpCmc1YzhkY2Uz/fusion/configurations/latest/download?stage=prod&format=far&fusionVersion=2.1.0
             Authorization: Bearer access-token
             ccc-agent: HotChocolate.Fusion.Aspire/<version>
             GraphQL-Client-Version: <version>
