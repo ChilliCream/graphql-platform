@@ -206,7 +206,7 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
         // Behind a pattern such as object, C# has no struct to deconstruct, so it asks for ITuple to match the positions.
         void AddTupleCase(SyntaxNode pattern, SyntaxNode positions)
         {
-            if (model.GetOperation(positions, cancellationToken)
+            if (OperationBinding.Read(model, positions, cancellationToken)
                 is not IPatternOperation { InputType: { IsValueType: true } or { TypeKind: TypeKind.Error } })
             {
                 AddTypeCase(pattern, FindTupleInterface());
@@ -368,7 +368,7 @@ internal readonly record struct VariableUse(SyntaxNode Node, string Path, bool I
         // A guessed type of the variable does not tell the types of its parts.
         bool IsNeverNull(SyntaxNode part)
             => !(includeGuesses && UnboundValues.DecideType(model, variable, cancellationToken))
-            && model.GetOperation(part, cancellationToken) is IPatternOperation { InputType: var type }
+            && OperationBinding.Read(model, part, cancellationToken) is IPatternOperation { InputType: var type }
             && type.IsValueType
             && type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T;
 

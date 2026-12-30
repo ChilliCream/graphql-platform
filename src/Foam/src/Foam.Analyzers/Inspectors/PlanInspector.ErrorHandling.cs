@@ -248,7 +248,7 @@ internal sealed partial class PlanInspector
             return true;
         }
 
-        return CanAlias(Model.GetOperation(UntargetedArm(expression), CancellationToken));
+        return CanAlias(OperationBinding.Read(Model, UntargetedArm(expression), CancellationToken));
 
         static bool CanAlias(IOperation? operation)
             => operation switch
@@ -269,7 +269,7 @@ internal sealed partial class PlanInspector
 
     private ITypeSymbol? ReadMappedAllocation(ExpressionSyntax expression)
     {
-        var operation = Model.GetOperation(UntargetedArm(expression), CancellationToken);
+        var operation = OperationBinding.Read(Model, UntargetedArm(expression), CancellationToken);
         while (operation is IConversionOperation { OperatorMethod: null, Conversion.IsReference: true } conversion)
         {
             operation = conversion.Operand;
@@ -438,7 +438,7 @@ internal sealed partial class PlanInspector
 
     private bool IsExhaustiveErrorSwitch(SwitchExpressionSyntax match, EquatableArray<ErrorPatternInfo> patterns)
         => patterns.Any(static pattern => pattern.CoversAll && !pattern.HasGuard)
-        || Model.GetOperation(match, CancellationToken) is ISwitchExpressionOperation { IsExhaustive: true };
+        || OperationBinding.Read(Model, match, CancellationToken) is ISwitchExpressionOperation { IsExhaustive: true };
 
     private ErrorPatternInfo ReadErrorPattern(SwitchExpressionArmSyntax arm)
         => HandlerRules.ReadPattern(arm, Model, CancellationToken);

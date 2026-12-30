@@ -171,7 +171,7 @@ internal sealed class CompositionFactoryCheck
         foreach (var member in plan.GetRoot(_cancellationToken).DescendantNodes())
         {
             if (member is not (BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or EqualsValueClauseSyntax)
-                || model.GetOperation(member, _cancellationToken) is not { } body)
+                || OperationBinding.Read(model, member, _cancellationToken) is not { } body)
             {
                 continue;
             }
@@ -221,10 +221,13 @@ internal sealed class CompositionFactoryCheck
         }
 
         var text = query.ToString();
-        var target = ReadQueryTarget(_model, query);
+        var target = CompositionOperations.ReadQueryMethod(_model, query, _cancellationToken);
         return target is not null
             && copies.All(copy =>
-                copy.ToString() == text && SymbolEqualityComparer.Default.Equals(ReadQueryTarget(model, copy), target)
+                copy.ToString() == text
+                && SymbolEqualityComparer.Default.Equals(
+                    CompositionOperations.ReadQueryMethod(model, copy, _cancellationToken),
+                    target)
             );
     }
 
@@ -275,12 +278,6 @@ internal sealed class CompositionFactoryCheck
             }
         }
     }
-
-    private IMethodSymbol? ReadQueryTarget(SemanticModel model, QueryExpressionSyntax query)
-        => model.GetOperation(query, _cancellationToken) is ITranslatedQueryOperation translated
-        && translated.Operation is IInvocationOperation invocation
-            ? invocation.TargetMethod
-            : null;
 
     public static bool IsFactory(IMethodSymbol method, Compilation compilation, KnownTypeSymbols symbols)
     {

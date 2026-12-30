@@ -364,7 +364,9 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         }
 
         var failing =
-            kind == ExecutionMethodKind.Composition ? FailingPattern.Find(model, body, cancellationToken) : null;
+            kind == ExecutionMethodKind.Composition
+                ? FailingPattern.FindCompositionFailure(model, body, cancellationToken)
+                : null;
         var errors = leaf?.Errors ?? default;
         var emitsResult = message is { HasResult: true };
         if (ConflictsWith(context, "Result")

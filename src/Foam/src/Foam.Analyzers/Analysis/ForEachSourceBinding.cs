@@ -62,7 +62,7 @@ internal sealed class ForEachSourceBinding(
         var (linked, value) =
             BindLinked(authored, static value => value, state, static slot => slot.CertainType) ?? (model, authored);
         var call = (InvocationExpressionSyntax)value;
-        if (linked.GetOperation(call, cancellationToken) is not IInvocationOperation bound
+        if (OperationBinding.Read(linked, call, cancellationToken) is not IInvocationOperation bound
             || AnswerProofInspector.IsUncertainCall(linked, call, cancellationToken))
         {
             return null;

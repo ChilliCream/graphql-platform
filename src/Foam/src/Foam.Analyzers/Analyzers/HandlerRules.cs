@@ -245,7 +245,7 @@ internal static class HandlerRules
         if (source is null
             || callback is null
             || SymbolExtensions.Unwrap(callback) is not LambdaExpressionSyntax lambda
-            || model.GetOperation(lambda, cancellationToken)
+            || OperationBinding.Read(model, lambda, cancellationToken)
                 is not IAnonymousFunctionOperation { Symbol.Parameters: { Length: 1 } parameters })
         {
             return null;
@@ -458,7 +458,8 @@ internal static class HandlerRules
         CancellationToken cancellationToken)
     {
         if (!IsOriginalError(match.GoverningExpression, handler.Parameter, model, cancellationToken)
-            || model.GetOperation(match, cancellationToken) is ISwitchExpressionOperation { IsExhaustive: true })
+            || OperationBinding.Read(model, match, cancellationToken)
+                is ISwitchExpressionOperation { IsExhaustive: true })
         {
             return null;
         }

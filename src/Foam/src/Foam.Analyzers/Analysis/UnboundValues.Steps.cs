@@ -80,7 +80,7 @@ internal static partial class UnboundValues
             {
                 NameColonSyntax or NameEqualsSyntax or InvocationExpressionSyntax => false,
                 ElementAccessExpressionSyntax element => element.Expression != value
-                    || model.GetOperation(element, cancellationToken)
+                    || OperationBinding.Read(model, element, cancellationToken)
                         is IPropertyReferenceOperation { Property.ContainingType.IsExtension: true }
                             or IImplicitIndexerReferenceOperation { IndexerSymbol.ContainingType.IsExtension: true },
                 MemberAccessExpressionSyntax member => member.Expression == value
@@ -115,7 +115,7 @@ internal static partial class UnboundValues
         }
 
         // C# has no operation for the syntax of 'var (x, y)', only for the test around it.
-        var pattern = model.GetOperation(match.Pattern.Parent!, cancellationToken) switch
+        var pattern = OperationBinding.Read(model, match.Pattern.Parent!, cancellationToken) switch
         {
             IIsPatternOperation test => test.Pattern,
             ISwitchExpressionArmOperation arm => arm.Pattern,

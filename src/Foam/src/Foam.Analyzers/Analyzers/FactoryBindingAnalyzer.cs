@@ -188,6 +188,11 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol marker,
         INamedTypeSymbol owner)
     {
+        if (!OperationBinding.CanReadMember(context.SemanticModel, syntax, context.CancellationToken))
+        {
+            return;
+        }
+
         var foam = marker.ContainingAssembly;
         var factories = new CompositionFactoryCheck(
             context.SemanticModel,
@@ -288,7 +293,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         CancellationToken cancellationToken)
     {
         if (symbols.StepMarker is not { } marker
-            || model.GetOperation(syntax, cancellationToken) is not { } body)
+            || OperationBinding.Read(model, syntax, cancellationToken) is not { } body)
         {
             yield break;
         }
@@ -398,7 +403,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            var bound = context.SemanticModel.GetOperation(call, context.CancellationToken) as IInvocationOperation;
+            var bound =
+                OperationBinding.Read(context.SemanticModel, call, context.CancellationToken) as IInvocationOperation;
             var proofs = bound is null
                 ? []
                 : AnswerProofInspector.ReadCall(bound, symbols, context.Compilation).ToArray();
@@ -476,7 +482,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     return null;
             }
 
-            var operation = context.SemanticModel.GetOperation(node, context.CancellationToken);
+            var operation = OperationBinding.Read(context.SemanticModel, node, context.CancellationToken);
             var method = operation switch
             {
                 IUnaryOperation unary => unary.OperatorMethod,
@@ -676,7 +682,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         {
             var symbols = KnownTypeSymbols.GetOrCreate(context.Compilation);
             if (CompositionOperations.IsFactory(selected, symbols)
-                && context.SemanticModel.GetOperation(invocation, context.CancellationToken)
+                && OperationBinding.Read(context.SemanticModel, invocation, context.CancellationToken)
                     is IInvocationOperation bound
                 && bound.Arguments.Any(argument =>
                     argument.Parameter?.Type.IsDefinition(symbols.Result) == true

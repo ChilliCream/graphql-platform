@@ -618,6 +618,12 @@
   <data name="FailingPattern_Reject_What" xml:space="preserve">
     <value>'{0}' cannot compose '{1}'.</value>
   </data>
+  <data name="FailingPattern_UntypedFrom_Found" xml:space="preserve">
+    <value>C# finds no type for the source of 'from {0} {1}' yet.</value>
+  </data>
+  <data name="FailingPattern_UntypedFrom_Guide" xml:space="preserve">
+    <value>Write 'from {0} in ...' without the type, or cast the whole source to its type.</value>
+  </data>
   <data name="FoamDiagnosticBuilder_Build_DefaultFix" xml:space="preserve">
     <value>Use '{0}'.</value>
   </data>

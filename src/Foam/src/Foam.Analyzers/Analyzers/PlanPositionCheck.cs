@@ -49,7 +49,7 @@ internal sealed class PlanPositionCheck(
                     when cast.Expression == node
                         && (
                             model.GetTypeInfo(cast.Type, cancellationToken).Type.IsDefinition(symbols.Step)
-                            || model.GetOperation(cast, cancellationToken)
+                            || OperationBinding.Read(model, cast, cancellationToken)
                                 is IDelegateCreationOperation { Target: IMethodReferenceOperation }) => Contains(cast),
                 ConditionalExpressionSyntax conditional when conditional.Condition != node => Contains(conditional),
                 SwitchExpressionArmSyntax arm when arm.Expression == node => Contains(arm.Parent!),

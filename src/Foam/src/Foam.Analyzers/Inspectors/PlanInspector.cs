@@ -2185,8 +2185,10 @@ internal sealed partial class PlanInspector(
 
     private static LocationInfo At(SyntaxNode node) => LocationInfo.AtPlanSite(node.GetLocation());
 
-    public static PlanOperationInfo Reject(PatternSyntax failing)
-        => Unsupported(failing) with { HasFailingPattern = true };
+    public static PlanOperationInfo Reject(SyntaxNode failing)
+        => failing is FromClauseSyntax from
+            ? Unsupported(from.Expression) with { FailingFrom = (Source(from.Type!), from.Identifier.Text) }
+            : Unsupported(failing) with { HasFailingPattern = true };
 
     private static UnknownOperationInfo Unsupported(SyntaxNode node)
         => Unsupported(node, Errors.UnrecognizedPlanConstruct.Id, Source(node), node.Kind().ToString());

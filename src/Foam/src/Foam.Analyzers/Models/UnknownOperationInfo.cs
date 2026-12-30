@@ -11,6 +11,8 @@ internal sealed record UnknownOperationInfo(
 
     public bool HasFailingPattern { get; init; }
 
+    public (string Type, string Name)? FailingFrom { get; init; }
+
     public override PlanOperationKind Kind => PlanOperationKind.Unknown;
 
     public override TResult Accept<TArg, TResult>(PlanOperationVisitor<TArg, TResult> visitor, TArg argument)

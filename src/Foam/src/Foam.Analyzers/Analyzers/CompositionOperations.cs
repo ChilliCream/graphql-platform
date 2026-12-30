@@ -23,7 +23,7 @@ internal static class CompositionOperations
         var invocation =
             !method.IsStatic
             && method.Name is "ExecuteAsync" or "RunAsync" or "SendAsync" or "QueryAsync" or "HandleAsync"
-                ? context.SemanticModel.GetOperation(call, context.CancellationToken) as IInvocationOperation
+                ? OperationBinding.Read(context.SemanticModel, call, context.CancellationToken) as IInvocationOperation
                 : null;
         var receiver = invocation?.Instance?.Type;
         return IsStepExecution(method, receiver, marker, symbols)
@@ -104,16 +104,12 @@ internal static class CompositionOperations
             return false;
         }
 
-        // The result selector is the last parameter of the final call in the translation. When C# elides an
-        // identity selection, that call can instead be Where or another operation with no result selector.
         if (select.Parent?.Parent is not QueryExpressionSyntax query
-            || model.GetOperation(query, cancellationToken) is not ITranslatedQueryOperation translated
-            || translated.Operation is not IInvocationOperation call)
+            || ReadQueryMethod(model, query, cancellationToken) is not { } method)
         {
             return false;
         }
 
-        var method = call.TargetMethod;
         return method.Name is "Select" or "SelectMany"
             && method.ContainingType.IsDefinition(symbols.StepExtensions)
             && method.OriginalDefinition.Parameters.Last().Type is INamedTypeSymbol { DelegateInvokeMethod: { } next }
@@ -144,6 +140,27 @@ internal static class CompositionOperations
                         && IsComputation(type, symbols);
             }
         }
+    }
+
+    public static IMethodSymbol? ReadQueryMethod(
+        SemanticModel model,
+        QueryExpressionSyntax query,
+        CancellationToken cancellationToken)
+    {
+        var body = query.Body;
+        while (body.Continuation is { } continuation)
+        {
+            body = continuation.Body;
+        }
+
+        // A clause can supply the result selector itself, or make an identity select redundant.
+        var method = model.GetSymbolInfo(body.SelectOrGroup, cancellationToken).Symbol as IMethodSymbol;
+        if (method is null && body.Clauses.LastOrDefault() is { } clause)
+        {
+            method = model.GetQueryClauseInfo(clause, cancellationToken).OperationInfo.Symbol as IMethodSymbol;
+        }
+
+        return method?.GetConstructedReducedFrom() ?? method;
     }
 
     public static bool IsOkOfStep(IMethodSymbol? method, KnownTypeSymbols symbols)

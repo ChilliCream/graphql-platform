@@ -23,7 +23,7 @@ internal static class PatternVariableTypes
             PatternSyntax pattern => model.GetTypeInfo(pattern, cancellationToken).ConvertedType,
             // The parts of `var (a, b)` have no pattern of their own, but an operation that knows the type.
             _ when SymbolExtensions.ContainsDynamic(declared) => (
-                model.GetOperation(variable, cancellationToken) as IDeclarationPatternOperation)?.InputType,
+                OperationBinding.Read(model, variable, cancellationToken) as IDeclarationPatternOperation)?.InputType,
             _ => null
         };
         return

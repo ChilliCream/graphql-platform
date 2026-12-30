@@ -162,7 +162,7 @@ internal sealed class GuardedValueCheck(
         IMethodSymbol? method;
         if (site.Parent is CastExpressionSyntax cast && cast.Expression == site)
         {
-            method = context.SemanticModel.GetOperation(cast, context.CancellationToken)
+            method = OperationBinding.Read(context.SemanticModel, cast, context.CancellationToken)
                 is IDelegateCreationOperation { Target: IMethodReferenceOperation reference }
                 ? reference.Method
                 : null;
@@ -175,7 +175,7 @@ internal sealed class GuardedValueCheck(
             {
                 // A method group converted to Delegate or object may only have candidates in SymbolInfo.
                 method = (
-                    context.SemanticModel.GetOperation(expression, context.CancellationToken)
+                    OperationBinding.Read(context.SemanticModel, expression, context.CancellationToken)
                     as IMethodReferenceOperation)?.Method;
             }
         }
@@ -310,7 +310,7 @@ internal sealed class GuardedValueCheck(
                 when statement.Parent?.Parent == context.Node => false,
             ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call } => GetMethod(call) is { } method
                 ? method.ReturnType.SpecialType != SpecialType.System_Boolean
-                : context.SemanticModel.GetOperation(call, context.CancellationToken) is not INameOfOperation,
+                : OperationBinding.Read(context.SemanticModel, call, context.CancellationToken) is not INameOfOperation,
             _ => true
         };
 

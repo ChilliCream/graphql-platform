@@ -154,7 +154,7 @@ internal readonly struct ValueExpressionInspector(
         }
 
         if (operand is CastExpressionSyntax
-            && model.GetOperation(operand, cancellationToken) is IConversionOperation cast)
+            && OperationBinding.Read(model, operand, cancellationToken) is IConversionOperation cast)
         {
             var type = FlowTypeInspector.Read(model.Compilation, cast.Type);
             var preservesCast = true;

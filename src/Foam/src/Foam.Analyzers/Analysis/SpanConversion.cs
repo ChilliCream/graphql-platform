@@ -64,7 +64,7 @@ internal static class SpanConversion
         }
 
         var context = Unwrap(FindContext(place, model, cancellationToken));
-        var value = model.GetOperation(Unwrap(place), cancellationToken);
+        var value = OperationBinding.Read(model, Unwrap(place), cancellationToken);
         var isCopy = false;
         for (var operation = value; operation is not (null or IInvalidOperation); operation = operation.Parent)
         {

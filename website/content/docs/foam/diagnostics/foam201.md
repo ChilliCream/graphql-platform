@@ -715,6 +715,90 @@ The C# compiler throws when it matches a value of a union type with a pattern th
 
 Change the pattern as the message says. Do not move it into a leaf, because the compiler fails there as well.
 
+## The source of a typed `from` has no type yet
+
+A typed `from` needs a source type while Foam builds the plan. Here the array's type depends on the value of `ReadQuantity`, whose factory is still being generated.
+
+```csharp
+using System.Linq;
+using Foam;
+using static Orders.Steps;
+
+namespace Orders;
+
+[Step]
+public sealed partial record ReadQuantity(int Value)
+{
+    private int Execute() => Value;
+}
+
+[Step]
+public sealed partial record SelectQuantity(bool UseReadQuantity)
+{
+    private IStep<int> Execute()
+        => ReadQuantity(7).Map(quantity =>
+            (from int adjustment in new[] { 1 }
+             from int y in UseReadQuantity ? new[] { quantity } : new[] { 3 }
+             select y + adjustment).Single());
+}
+```
+
+```text wrap
+'Orders.SelectQuantity' cannot compose 'UseReadQuantity ? new[] { quantity } : new[] { 3 }'. C# finds no type for the source of 'from int y' yet. Write 'from y in ...' without the type, or cast the whole source to its type. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+```
+
+Leave out the type of `y` and let C# infer it:
+
+```csharp
+using System.Linq;
+using Foam;
+using static Orders.Steps;
+
+namespace Orders;
+
+[Step]
+public sealed partial record ReadQuantity(int Value)
+{
+    private int Execute() => Value;
+}
+
+[Step]
+public sealed partial record SelectQuantity(bool UseReadQuantity)
+{
+    private IStep<int> Execute()
+        => ReadQuantity(7).Map(quantity =>
+            (from int adjustment in new[] { 1 }
+             from y in UseReadQuantity ? new[] { quantity } : new[] { 3 }
+             select y + adjustment).Single());
+}
+```
+
+Or keep `from int y` and cast the entire conditional expression to `int[]`:
+
+```csharp
+using System.Linq;
+using Foam;
+using static Orders.Steps;
+
+namespace Orders;
+
+[Step]
+public sealed partial record ReadQuantity(int Value)
+{
+    private int Execute() => Value;
+}
+
+[Step]
+public sealed partial record SelectQuantity(bool UseReadQuantity)
+{
+    private IStep<int> Execute()
+        => ReadQuantity(7).Map(quantity =>
+            (from int adjustment in new[] { 1 }
+             from int y in (int[])(UseReadQuantity ? new[] { quantity } : new[] { 3 })
+             select y + adjustment).Single());
+}
+```
+
 # What not to do
 
 Do not cast the expression to `IStep<T>` to hide its shape. The cast changes the C# type at the call site; it does not give Foam a plan for the expression.

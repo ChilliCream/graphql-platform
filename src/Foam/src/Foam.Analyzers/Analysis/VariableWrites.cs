@@ -105,7 +105,10 @@ internal sealed class VariableWrites(
             EqualsValueClauseSyntax => CanRun("GetPinnableReference", parameters: 0),
             // A pattern reads the value of a nullable through a copy.
             _ when receiver.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T => false,
-            BracketedArgumentListSyntax { Parent: { } access } => bound.GetOperation(access, cancellationToken) switch
+            BracketedArgumentListSyntax { Parent: { } access } => OperationBinding.Read(
+                bound,
+                access,
+                cancellationToken) switch
             {
                 IImplicitIndexerReferenceOperation { LengthSymbol: IPropertySymbol { GetMethod: { } length } } =>
                     WritingMembers.CanWriteReceiver(length),
@@ -125,7 +128,7 @@ internal sealed class VariableWrites(
         bool CanDeconstruct(SyntaxNode pattern, int count)
             => !receiver.IsTupleType
             && (
-                bound.GetOperation(pattern, cancellationToken)
+                OperationBinding.Read(bound, pattern, cancellationToken)
                     is IRecursivePatternOperation { DeconstructSymbol: { } called }
                     ? called is IMethodSymbol method && WritingMembers.CanWriteReceiver(method)
                     : CanRun("Deconstruct", count));

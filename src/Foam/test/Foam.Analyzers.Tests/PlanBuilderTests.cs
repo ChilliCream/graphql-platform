@@ -106,6 +106,7 @@ public sealed class PlanBuilderTests
         "SequenceOperationInfo.Operands",
         "UnknownOperationInfo.Arguments",
         "UnknownOperationInfo.DescriptorId",
+        "UnknownOperationInfo.FailingFrom",
         "UnknownOperationInfo.HasFailingPattern",
         "UnknownOperationInfo.MissingMapErrorSwitchType",
         "UsingOperationInfo.Binding",

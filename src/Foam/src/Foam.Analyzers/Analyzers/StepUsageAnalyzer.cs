@@ -163,6 +163,11 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol marker,
         INamedTypeSymbol owner)
     {
+        if (!OperationBinding.CanReadMember(context.SemanticModel, syntax, context.CancellationToken))
+        {
+            return;
+        }
+
         var factories = new CompositionFactoryCheck(
             context.SemanticModel,
             syntax,
@@ -181,7 +186,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         };
         SyntaxNode? acceptedUse = null;
         var severalAcceptedUses = false;
-        if (context.SemanticModel.GetOperation(syntax, context.CancellationToken) is { } body)
+        if (OperationBinding.Read(context.SemanticModel, syntax, context.CancellationToken) is { } body)
         {
             foreach (var operation in body.Descendants())
             {
@@ -652,7 +657,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
     private static void CheckMaxDegreeOfParallelism(SyntaxNodeAnalysisContext context, InvocationExpressionSyntax call)
     {
         // An omitted argument has the constant value -1.
-        if (context.SemanticModel.GetOperation(call, context.CancellationToken) is not IInvocationOperation invocation
+        if (OperationBinding.Read(context.SemanticModel, call, context.CancellationToken)
+                is not IInvocationOperation invocation
             || invocation.Arguments.FirstOrDefault(static argument =>
                 argument.Parameter?.Name == "maxDegreeOfParallelism"
             )
@@ -981,7 +987,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             return null;
         }
 
-        var operation = model.GetOperation(expression, cancellationToken);
+        var operation = OperationBinding.Read(model, expression, cancellationToken);
         if (contextualOperator is not null
             && (
                 ReturnsComputation(contextualOperator, symbols)

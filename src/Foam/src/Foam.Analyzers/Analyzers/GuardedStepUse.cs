@@ -457,7 +457,7 @@ internal static partial class GuardedStepUse
         return IsWritten(context, reference, reference.Local, scope)
             ? null
             : (
-                reference.SemanticModel!.GetOperation(initializer, context.CancellationToken)
+                OperationBinding.Read(reference.SemanticModel!, initializer, context.CancellationToken)
                 as IVariableInitializerOperation)?.Value;
     }
 

@@ -16,13 +16,30 @@ internal static class FailingPattern
 {
     public const string Rejection = "failing pattern";
 
-    public static FoamDiagnosticBuilder Reject(Location location, string owner, string expression)
+    public static FoamDiagnosticBuilder Reject(
+        Location location,
+        string owner,
+        string expression,
+        (string Type, string Name)? from = null)
         => FoamDiagnosticBuilder
             .Create(Errors.UnrecognizedPlanConstruct, location)
             .Step(owner)
             .What(string.Format(FailingPattern_Reject_What, owner, expression))
-            .Found(FailingPattern_Reject_Found)
-            .Guide(FailingPattern_Reject_Guide);
+            .Found(
+                from is { } source
+                    ? string.Format(FailingPattern_UntypedFrom_Found, source.Type, source.Name)
+                    : FailingPattern_Reject_Found)
+            .Guide(
+                from is { } range
+                    ? string.Format(FailingPattern_UntypedFrom_Guide, range.Name)
+                    : FailingPattern_Reject_Guide);
+
+    public static SyntaxNode? FindCompositionFailure(
+        SemanticModel model,
+        MethodDeclarationSyntax method,
+        CancellationToken cancellationToken)
+        => (SyntaxNode?)Find(model, method, cancellationToken)
+        ?? OperationBinding.FindUntypedSource(model, method, cancellationToken);
 
     public static PatternSyntax? Find(
         SemanticModel model,

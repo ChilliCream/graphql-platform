@@ -206,6 +206,7 @@ public partial class GuideTests
     [InlineData("FOAM201", "public sealed partial record FindTask(string Key)")]
     [InlineData("FOAM201", "private static IStep<string> GetName(int id)", "FOAM206")]
     [InlineData("FOAM201", "public sealed partial record ReserveAll(List<dynamic> Quantities)")]
+    [InlineData("FOAM201", "public sealed partial record SelectQuantity(bool UseReadQuantity)", null, 2)]
     [InlineData("FOAM204", "public sealed partial record Validate(string Order)")]
     [InlineData("FOAM204", "public sealed partial record FindTaskCount(int Id)")]
     [InlineData("FOAM206", "public static double Total(this Box box)")]
@@ -217,10 +218,11 @@ public partial class GuideTests
     [InlineData("FOAM505", "public sealed partial record Echo<T>(")]
     [InlineData("FOAM505", "public sealed partial record CheckOwner<T>(")]
     [InlineData("FOAM505", "public sealed partial record GetTypeName<T>")]
-    public async Task DiagnosticPage_Should_QuoteTheMessage_When_CompilingAWrongAndACorrectExample(
+    public async Task DiagnosticPage_Should_QuoteTheMessage_When_CompilingTheExamples(
         string id,
         string marker,
-        string? alsoInEditor = null)
+        string? alsoInEditor = null,
+        int repairs = 1)
     {
         // arrange
         var page = ReadDiagnosticPage(id);
@@ -229,24 +231,28 @@ public partial class GuideTests
             .Select(m => m.Groups["code"].Value)
             .Where(code => code.Contains(marker, StringComparison.Ordinal))
             .ToArray();
-        Assert.Equal(2, snippets.Length);
-        var wrong = new CompilationTest(snippets[0], withMocha: true);
-        var correct = new CompilationTest(snippets[1], withMocha: true);
+        Assert.Equal(1 + repairs, snippets.Length);
         // C# marks a type that contains 'dynamic' with this attribute.
         var dynamic = MetadataReference.CreateFromFile(
             typeof(System.Runtime.CompilerServices.DynamicAttribute).Assembly.Location);
-        wrong.AddReference(dynamic);
-        correct.AddReference(dynamic);
+        var tests = snippets.Select(snippet => new CompilationTest(snippet, withMocha: true)).ToArray();
+        foreach (var test in tests)
+        {
+            test.AddReference(dynamic);
+        }
 
         // act
-        var diagnostics = await wrong.Run(allowAuthoredErrors: true).AnalyzeAsync();
-        var repaired = correct.Run();
+        var diagnostics = await tests[0].Run(allowAuthoredErrors: true).AnalyzeAsync();
+        var repaired = tests[1..].Select(static test => test.Run()).ToArray();
 
         // assert
         Assert.Equal(alsoInEditor is null ? [id] : [id, alsoInEditor], diagnostics.Select(static issue => issue.Id));
         Assert.Contains($"\n{diagnostics.First().GetMessage()}\n", page, StringComparison.Ordinal);
-        repaired.AssertValid();
-        Assert.Empty(await repaired.AnalyzeAsync());
+        foreach (var run in repaired)
+        {
+            run.AssertValid();
+            Assert.Empty(await run.AnalyzeAsync());
+        }
     }
 
     [Theory]
