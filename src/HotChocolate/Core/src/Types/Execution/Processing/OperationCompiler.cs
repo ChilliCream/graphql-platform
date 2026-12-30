@@ -107,23 +107,30 @@ public sealed partial class OperationCompiler
 
         var operationDefinition = document.GetOperation(operationName);
 
-        // Normalization records incremental parts in a marker, avoiding another selection scan.
-        var hasIncrementalParts = HasIncrementalPartsMarker(operationDefinition.Directives);
-
-        return CompileOperation(id, hash, document, operationDefinition, hasIncrementalParts);
+        return CompileOperation(id, hash, document, operationDefinition);
     }
 
     private Operation CompileOperation(
         string id,
         string hash,
         DocumentNode document,
-        OperationDefinitionNode operationDefinition,
-        bool hasIncrementalParts)
+        OperationDefinitionNode operationDefinition)
     {
+        var appliesIncrementalDelivery = AppliesIncrementalDelivery(operationDefinition.Operation);
+
+        // Normalization records incremental parts in a marker, avoiding another selection scan.
+        var hasIncrementalParts = appliesIncrementalDelivery
+            && HasIncrementalPartsMarker(operationDefinition.Directives);
+
         var includeConditions = new IncludeConditionCollection(_maxAllowedIncludeConditions);
         var deferConditions = new DeferConditionCollection(_maxAllowedDeferConditions);
         IncludeConditionVisitor.Instance.Visit(operationDefinition, includeConditions);
-        DeferConditionVisitor.Instance.Visit(operationDefinition, deferConditions);
+
+        if (appliesIncrementalDelivery)
+        {
+            DeferConditionVisitor.Instance.Visit(operationDefinition, deferConditions);
+        }
+
         var fields = _fieldsPool.Get();
 
         var compilationContext = new CompilationContext(new object[128]);
@@ -145,6 +152,7 @@ public sealed partial class OperationCompiler
                 fields,
                 includeConditions,
                 deferConditions,
+                appliesIncrementalDelivery,
                 parentDeferUsage: null);
 
             var selectionSet = BuildSelectionSet(
@@ -218,6 +226,7 @@ public sealed partial class OperationCompiler
             var first = nodes[0];
             var hasWideIncludeFlags = operation.HasWideIncludeFlags;
             var hasWideDeferFlags = operation.HasWideDeferFlags;
+            var appliesIncrementalDelivery = AppliesIncrementalDelivery(operation.Kind);
 
             CollectFields(
                 new PathIncludeFlagsBuilder(first.PathConditionFlags.Word0, first.PathConditionFlags.Overflow),
@@ -226,6 +235,7 @@ public sealed partial class OperationCompiler
                 fields,
                 includeConditions,
                 deferConditions,
+                appliesIncrementalDelivery,
                 parentDeferUsage: first.DeferUsage);
 
             if (nodes.Length > 1)
@@ -241,6 +251,7 @@ public sealed partial class OperationCompiler
                         fields,
                         includeConditions,
                         deferConditions,
+                        appliesIncrementalDelivery,
                         parentDeferUsage: node.DeferUsage);
                 }
             }
@@ -275,6 +286,7 @@ public sealed partial class OperationCompiler
         OrderedDictionary<string, List<FieldSelectionNode>> fields,
         IncludeConditionCollection includeConditions,
         DeferConditionCollection deferConditions,
+        bool appliesIncrementalDelivery,
         DeferUsage? parentDeferUsage)
     {
         for (var i = 0; i < selections.Count; i++)
@@ -317,7 +329,8 @@ public sealed partial class OperationCompiler
 
                 var newDeferUsage = parentDeferUsage;
 
-                if (DeferCondition.TryCreate(inlineFragmentNode, out var deferCondition))
+                if (appliesIncrementalDelivery
+                    && DeferCondition.TryCreate(inlineFragmentNode, out var deferCondition))
                 {
                     deferConditions.Add(deferCondition);
                     var deferIndex = deferConditions.IndexOf(deferCondition);
@@ -332,6 +345,7 @@ public sealed partial class OperationCompiler
                     fields,
                     includeConditions,
                     deferConditions,
+                    appliesIncrementalDelivery,
                     newDeferUsage);
             }
         }
@@ -733,6 +747,10 @@ public sealed partial class OperationCompiler
             includeFlags.RemoveRange(write, includeFlags.Count - write);
         }
     }
+
+    // @defer and @stream are not applied in subscription operations, so each event carries every field.
+    private static bool AppliesIncrementalDelivery(OperationType operationType)
+        => operationType is not OperationType.Subscription;
 
     private static bool HasIncrementalPartsMarker(IReadOnlyList<DirectiveNode> directives)
     {

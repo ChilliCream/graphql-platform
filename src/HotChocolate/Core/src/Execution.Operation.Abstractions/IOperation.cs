@@ -49,8 +49,8 @@ public interface IOperation : IFeatureProvider
     /// such as <c>@defer</c> or <c>@stream</c>.
     /// </summary>
     /// <value>
-    /// <c>true</c> if the operation contains <c>@defer</c> or <c>@stream</c> directives;
-    /// otherwise, <c>false</c>.
+    /// <c>true</c> if the operation contains <c>@defer</c> or <c>@stream</c> directives that are
+    /// applied; otherwise, <c>false</c>. They are not applied in subscription operations.
     /// </value>
     bool HasIncrementalParts { get; }
 
