@@ -33,7 +33,8 @@ internal sealed class SelectionSetByTypePartitioner(FusionSchemaDefinition schem
         }
 
         var selectionSetByType = ImmutableArray.CreateBuilder<SelectionSetByType>(context.SelectionsByType.Count);
-        foreach (var (type, selections) in context.SelectionsByType.OrderBy(x => x.Key))
+        foreach (var (type, selections) in context.SelectionsByType
+            .OrderBy(x => x.Key, StringComparer.Ordinal))
         {
             var selectionSetNode = new SelectionSetNode(
             [

@@ -1,4 +1,4 @@
-id: 9861b2e4fbb169202e059b0ba59acc0dd5a83f2cc25a3df9a7f830deb61836f8
+id: 0a4fe932a4926d4b0b286a483dddcf9e973e321a42b58187e5b22a80920b02c0
 operation:
   - document: |
       {
@@ -142,16 +142,16 @@ nodes:
       - $.products
     batchingGroupId: 11
     requirements:
-      - name: __fusion_1_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
       - name: __fusion_10_volume
         type: Int
         path: $.products
         selectionMap: >-
           volume
+      - name: __fusion_1_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
     dependencies:
       - id: 1
       - id: 4

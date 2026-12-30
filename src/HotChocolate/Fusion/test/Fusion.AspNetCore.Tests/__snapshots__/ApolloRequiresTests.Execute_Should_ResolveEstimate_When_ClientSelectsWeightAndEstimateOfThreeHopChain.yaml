@@ -386,13 +386,13 @@ sourceSchemas:
               "representations": [
                 {
                   "__typename": "Product",
-                  "id": "A",
-                  "volume": 6
+                  "volume": 6,
+                  "id": "A"
                 },
                 {
                   "__typename": "Product",
-                  "id": "C",
-                  "volume": 24
+                  "volume": 24,
+                  "id": "C"
                 }
               ]
             }
@@ -521,7 +521,7 @@ sourceSchemas:
                 }
               }
 operationPlan:
-  id: ad7f28c3e325870b423e2f0f008a491ad7c665cad9c578f0d3aaa0aaa4b85a06
+  id: 7c2a88fd34ac3fb542174bfb7ed9a86b87e4cc674a27820fbd50815b72806803
   operation:
     - document: |
         {
@@ -663,16 +663,16 @@ operationPlan:
         - $.products
       batchingGroupId: 10
       requirements:
-        - name: __fusion_1_id
-          type: ID!
-          path: $.products
-          selectionMap: >-
-            id
         - name: __fusion_10_volume
           type: Int
           path: $.products
           selectionMap: >-
             volume
+        - name: __fusion_1_id
+          type: ID!
+          path: $.products
+          selectionMap: >-
+            id
       dependencies:
         - id: 1
         - id: 4

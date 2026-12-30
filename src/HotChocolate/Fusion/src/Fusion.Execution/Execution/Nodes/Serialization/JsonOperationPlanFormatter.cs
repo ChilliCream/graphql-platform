@@ -1395,7 +1395,7 @@ public sealed class JsonOperationPlanFormatter(JsonWriterOptions? options = null
         jsonWriter.WritePropertyName("branches");
         jsonWriter.WriteStartObject();
 
-        foreach (var branch in node.Branches.OrderBy(kvp => kvp.Key))
+        foreach (var branch in node.Branches.OrderBy(kvp => kvp.Key, StringComparer.Ordinal))
         {
             jsonWriter.WritePropertyName(branch.Key);
             jsonWriter.WriteNumberValue(branch.Value.Id);

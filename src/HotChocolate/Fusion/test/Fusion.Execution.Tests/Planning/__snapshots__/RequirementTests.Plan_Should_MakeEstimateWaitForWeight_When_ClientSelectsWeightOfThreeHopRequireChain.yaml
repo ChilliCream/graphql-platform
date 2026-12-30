@@ -1,4 +1,4 @@
-id: 0ac13b3660ae0b922cbe944e70c5d63249e9ccbf6566aedcbb7607f49fc0a57b
+id: dc82c265410607e2de8fef3f71aa7d2b5ea516ed84e4d231d92bcedd759b86e3
 operation:
   - document: |
       {
@@ -78,14 +78,14 @@ nodes:
       name: Op_123456789101112_2
       kind: Query
       document: |
-        query Op_123456789101112_2($__fusion_1_id: ID!, $__fusion_10_volume: Int) {
+        query Op_123456789101112_2($__fusion_10_volume: Int, $__fusion_1_id: ID!) {
           productById(id: $__fusion_1_id) {
             weight(volume: $__fusion_10_volume)
           }
         }
-      hash: 231f70a46be270d1e185fbb876a105992e5be792a2fbaa30ffb83d8c0f395346
-      shortHash: 231f70a4
-      xxHash: 5810875994321518711
+      hash: 1c33d23636c50d57f3e44b1a2d93b4419e6fe824cfab4adfd5e2a2b78247f219
+      shortHash: 1c33d236
+      xxHash: 4102863506261278407
     lookupTypeName: Product
     resultSelectionSet: >-
       { weight }
@@ -95,16 +95,16 @@ nodes:
       - $.products
     batchingGroupId: 9
     requirements:
-      - name: __fusion_1_id
-        type: ID!
-        path: $.products
-        selectionMap: >-
-          id
       - name: __fusion_10_volume
         type: Int
         path: $.products
         selectionMap: >-
           volume
+      - name: __fusion_1_id
+        type: ID!
+        path: $.products
+        selectionMap: >-
+          id
     dependencies:
       - id: 1
       - id: 4
