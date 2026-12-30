@@ -1,0 +1,323 @@
+title: Require_Should_DeliverOwnerLabelWithEveryEvent_When_RequiringFieldIsDeferredBelowSubscription
+request:
+  document: |
+    subscription {
+      itemCreated {
+        id
+        ... @defer {
+          ownerLabel
+        }
+      }
+    }
+responseStream:
+  - body: |
+      {
+        "data": {
+          "itemCreated": {
+            "id": "i1",
+            "ownerLabel": "Owner Ola"
+          }
+        }
+      }
+  - body: |
+      {
+        "data": {
+          "itemCreated": {
+            "id": "i2",
+            "ownerLabel": null
+          }
+        }
+      }
+sourceSchemas:
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        photoById(id: String!): Photo @lookup
+        ownerById(id: String!): Owner @lookup
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String @shareable
+      }
+
+      type Photo @key(fields: "id") {
+        id: String!
+        owner: Owner
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_58da5ff2_3($__fusion_3_id: String!) {
+              photoById(id: $__fusion_3_id) {
+                owner {
+                  name
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_3_id": "m1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "photoById": {
+                    "owner": {
+                      "name": "Ola"
+                    }
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+        subscription: Subscription
+      }
+
+      type Query {
+        items: [Item!]!
+      }
+
+      type Subscription {
+        itemCreated: Item!
+      }
+
+      type Item @key(fields: "id") {
+        media: Media
+        id: String!
+      }
+
+      type Owner @key(fields: "id") {
+        id: String!
+        name: String @shareable
+      }
+
+      type Photo implements Media @key(fields: "id") {
+        id: String!
+        owner: Owner @external
+      }
+
+      type Video implements Media {
+        id: String!
+        owner: Owner
+      }
+
+      interface Media {
+        id: String!
+        owner: Owner
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            subscription Op_58da5ff2_1 {
+              itemCreated {
+                id
+                media {
+                  __typename
+                  ... on Photo {
+                    id
+                  }
+                }
+              }
+            }
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemCreated": {
+                    "id": "i1",
+                    "media": {
+                      "__typename": "Photo",
+                      "id": "m1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemCreated": {
+                    "id": "i2",
+                    "media": {
+                      "__typename": "Video"
+                    }
+                  }
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        ownerLabel(name: String @require(field: "media<Photo>.owner.name")): String
+        id: String!
+        media: Media @external
+      }
+
+      type Owner {
+        name: String @external
+      }
+
+      type Photo implements Media {
+        owner: Owner @external
+      }
+
+      interface Media {
+        owner: Owner
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_58da5ff2_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+              itemById(id: $__fusion_1_id) {
+                ownerLabel(name: $__fusion_2_name)
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "i1",
+              "__fusion_2_name": "Ola"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "itemById": {
+                    "ownerLabel": "Owner Ola"
+                  }
+                }
+              }
+operationPlan:
+  id: 12ff98fa8cf2fde432a66c79189875860c48089ea368475056815abd2c38bc01
+  operation:
+    - document: |
+        subscription {
+          itemCreated {
+            id
+            id @fusion__requirement
+            ownerLabel
+            media @fusion__requirement {
+              __typename @fusion__requirement
+              ... on Photo {
+                owner @fusion__requirement {
+                  name @fusion__requirement
+                }
+                id @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Subscription
+      id: 228479165a4948e643bda069ccd35f75
+      hash: 58da5ff2c3973da98da51fa71ec6df25
+      shortHash: 58da5ff2
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_58da5ff2_1
+        kind: Subscription
+        document: |
+          subscription Op_58da5ff2_1 {
+            itemCreated {
+              id
+              media {
+                __typename
+                ... on Photo {
+                  id
+                }
+              }
+            }
+          }
+        hash: 1dca67da8ad6fc8f4cfa3db74fac4d60686923fb36328db4ac2f8b9ddab01546
+        shortHash: 1dca67da
+        xxHash: 9843368049146900314
+      resultSelectionSet: >-
+        { itemCreated { id media { __typename ... on Photo { __typename id } } } }
+    - id: 2
+      type: Operation
+      schema: r
+      operation:
+        name: Op_58da5ff2_2
+        kind: Query
+        document: |
+          query Op_58da5ff2_2($__fusion_1_id: String!, $__fusion_2_name: String) {
+            itemById(id: $__fusion_1_id) {
+              ownerLabel(name: $__fusion_2_name)
+            }
+          }
+        hash: caeaf3de37722fc443ed87fcfc95c9539d11d7df66a8bcd2f810b45b8c1b97ec
+        shortHash: caeaf3de
+        xxHash: 5532633026448540350
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { ownerLabel }
+      source: $.itemById
+      target: $.itemCreated
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.itemCreated
+          selectionMap: >-
+            id
+        - name: __fusion_2_name
+          type: String
+          path: $.itemCreated
+          selectionMap: >-
+            media<Photo>.owner.name
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_58da5ff2_3
+        kind: Query
+        document: |
+          query Op_58da5ff2_3($__fusion_3_id: String!) {
+            photoById(id: $__fusion_3_id) {
+              owner {
+                name
+              }
+            }
+          }
+        hash: 4933281332bfe399d07f100daedea792797260af1e86ddc94a2cac092e28f5c8
+        shortHash: "49332813"
+        xxHash: 2859655169433625108
+      lookupTypeName: Photo
+      resultSelectionSet: >-
+        { owner }
+      source: $.photoById
+      target: $.itemCreated.media<Photo>
+      requirements:
+        - name: __fusion_3_id
+          type: String!
+          path: $.itemCreated.media<Photo>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
