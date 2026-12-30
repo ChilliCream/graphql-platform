@@ -32,7 +32,8 @@ internal sealed class RepresentationShapeNode
         ITypeNode? elementInputType,
         string? parentTypeCondition,
         string? typeCondition,
-        bool requiresTypeName)
+        bool requiresTypeName,
+        ImmutableArray<RepresentationEntityCondition> entityConditions)
     {
         Name = name;
         _nameUtf8 = Encoding.UTF8.GetBytes(name);
@@ -51,6 +52,7 @@ internal sealed class RepresentationShapeNode
         ParentTypeCondition = parentTypeCondition;
         TypeCondition = typeCondition;
         RequiresTypeName = requiresTypeName;
+        EntityConditions = entityConditions;
     }
 
     /// <summary>
@@ -155,6 +157,13 @@ internal sealed class RepresentationShapeNode
     /// source schema cannot reconstruct the abstract value without its type name.
     /// </summary>
     public bool RequiresTypeName { get; }
+
+    /// <summary>
+    /// Gets the conditions of the requirements that share this entity-level node, or a default
+    /// array when no requirement selects a type on the entity. A node with conditions replaces
+    /// <see cref="ParentTypeCondition"/> with them.
+    /// </summary>
+    public ImmutableArray<RepresentationEntityCondition> EntityConditions { get; }
 
     /// <summary>
     /// Determines whether a JSON writer writes <paramref name="name"/> without escaping, which

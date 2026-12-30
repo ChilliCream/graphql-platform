@@ -596,7 +596,8 @@ internal sealed partial class FetchResultStore
         {
             if (node.ParentTypeCondition is not null
                 || node.TypeCondition is not null
-                || !node.Nodes.IsDefault)
+                || !node.Nodes.IsDefault
+                || !node.EntityConditions.IsDefault)
             {
                 return false;
             }
@@ -1005,7 +1006,21 @@ internal sealed partial class FetchResultStore
         {
             var node = level[i];
 
-            if (node.ParentTypeCondition is not null
+            if (!node.EntityConditions.IsDefault)
+            {
+                var satisfied = SatisfiesEntityConditions(element, node.EntityConditions);
+
+                if (satisfied is null)
+                {
+                    continue;
+                }
+
+                if (satisfied is false)
+                {
+                    return false;
+                }
+            }
+            else if (node.ParentTypeCondition is not null
                 && !SatisfiesTypeCondition(element, node.ParentTypeCondition))
             {
                 return false;
@@ -1297,6 +1312,34 @@ internal sealed partial class FetchResultStore
 
     private static ITypeNode? GetElementType(ITypeNode? type)
         => type?.IsListType() == true ? type.ElementType() : null;
+
+    // Returns null when no condition applies to the element, true when an applying condition
+    // can read the value, and false when none of them can.
+    private bool? SatisfiesEntityConditions(
+        CompositeResultElement element,
+        ImmutableArray<RepresentationEntityCondition> conditions)
+    {
+        bool? satisfied = null;
+
+        foreach (var condition in conditions)
+        {
+            if (condition.PathTypeCondition is not null
+                && !SatisfiesTypeCondition(element, condition.PathTypeCondition))
+            {
+                continue;
+            }
+
+            if (condition.MapTypeCondition is null
+                || SatisfiesTypeCondition(element, condition.MapTypeCondition))
+            {
+                return true;
+            }
+
+            satisfied = false;
+        }
+
+        return satisfied;
+    }
 
     private bool SatisfiesTypeCondition(CompositeResultElement element, string typeName)
     {

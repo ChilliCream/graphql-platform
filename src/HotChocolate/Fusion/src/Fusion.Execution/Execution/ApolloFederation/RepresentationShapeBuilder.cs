@@ -69,6 +69,7 @@ internal static class RepresentationShapeBuilder
                 requirement.Path.Length - target.Length);
             var operationLevel = entitySelectionSet;
             var resultLevel = resultSelectionSet;
+            string? typeCondition = null;
 
             for (var p = target.Length; p < requirement.Path.Length; p++)
             {
@@ -76,6 +77,11 @@ internal static class RepresentationShapeBuilder
 
                 if (segment.Kind is SelectionPathSegmentKind.InlineFragment)
                 {
+                    if (path.Count == 0)
+                    {
+                        typeCondition = segment.Name;
+                    }
+
                     if (TryGetInlineFragment(operationLevel, segment.Name, out var fragmentLevel))
                     {
                         operationLevel = fragmentLevel;
@@ -116,7 +122,7 @@ internal static class RepresentationShapeBuilder
                 }
             }
 
-            bindings.Add(new RepresentationBinding(requirement.Key, path.ToImmutable()));
+            bindings.Add(new RepresentationBinding(requirement.Key, path.ToImmutable(), typeCondition));
         }
 
         return bindings.ToImmutable();
@@ -260,6 +266,15 @@ internal static class RepresentationShapeBuilder
                 [],
                 requiredData[index].Type,
                 requiredData[index].InternalAlias);
+
+            if (binding.Path.IsEmpty)
+            {
+                AddEntityConditions(root, requiredData[index].Map, binding.TypeCondition);
+            }
+            else
+            {
+                AddEntityCondition(root, binding.Path[0].Name, new(binding.TypeCondition, null));
+            }
         }
 
         for (var i = 0; i < requiredData.Length; i++)
@@ -285,6 +300,61 @@ internal static class RepresentationShapeBuilder
         }
 
         return Freeze(root);
+    }
+
+    // Records on each entity-level node that the selection reaches the type the requirement path
+    // selects and the type the selection itself reads the node from.
+    private static void AddEntityConditions(
+        List<MutableRepresentationShapeNode> root,
+        IValueSelectionNode selection,
+        string? pathTypeCondition)
+    {
+        switch (selection)
+        {
+            case PathNode path:
+                AddEntityCondition(
+                    root,
+                    path.PathSegment.FieldName.Value,
+                    new(pathTypeCondition, path.TypeName?.Value));
+                break;
+
+            case PathObjectValueSelectionNode pathObject:
+                AddEntityConditions(root, pathObject.Path, pathTypeCondition);
+                break;
+
+            case PathListValueSelectionNode pathList:
+                AddEntityConditions(root, pathList.Path, pathTypeCondition);
+                break;
+
+            case ObjectValueSelectionNode objectValue:
+                foreach (var field in objectValue.Fields)
+                {
+                    if (field.ValueSelection is null)
+                    {
+                        AddEntityCondition(root, field.Name.Value, new(pathTypeCondition, null));
+                    }
+                    else
+                    {
+                        AddEntityConditions(root, field.ValueSelection, pathTypeCondition);
+                    }
+                }
+
+                break;
+        }
+    }
+
+    private static void AddEntityCondition(
+        List<MutableRepresentationShapeNode> root,
+        string name,
+        RepresentationEntityCondition condition)
+    {
+        var node = FindNode(root, name)!;
+        node.EntityConditions ??= [];
+
+        if (!node.EntityConditions.Contains(condition))
+        {
+            node.EntityConditions.Add(condition);
+        }
     }
 
     private static SelectionSetNode GetEntitySelectionSet(
@@ -604,7 +674,7 @@ internal static class RepresentationShapeBuilder
                 continue;
             }
 
-            bindings.Add(new RepresentationBinding(requiredData[index].Key, [.. path]));
+            bindings.Add(new RepresentationBinding(requiredData[index].Key, [.. path], TypeCondition: null));
         }
     }
 
@@ -1099,7 +1169,10 @@ internal static class RepresentationShapeBuilder
                     node.ElementInputType,
                     node.ParentTypeCondition,
                     node.TypeCondition,
-                    node.RequiresTypeName));
+                    node.RequiresTypeName,
+                    node.EntityConditions?.Exists(static c => c.PathTypeCondition is not null) == true
+                        ? [.. node.EntityConditions]
+                        : default));
         }
 
         return builder.MoveToImmutable();
@@ -1172,6 +1245,8 @@ internal static class RepresentationShapeBuilder
         public string? TypeCondition { get; set; }
 
         public bool RequiresTypeName { get; set; }
+
+        public List<RepresentationEntityCondition>? EntityConditions { get; set; }
     }
 
     private sealed class MutableRepresentationShapeBranch
