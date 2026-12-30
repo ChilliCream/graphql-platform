@@ -344,6 +344,29 @@ public sealed class HttpGetSchemaMiddlewareTests(TestServerFactory serverFactory
     }
 
     [Fact]
+    public async Task Download_GraphQL_Schema_Should_Preserve_DirectiveDefinition_When_SpecVersionIsSeptember2026()
+    {
+        // arrange
+        var server = CreateTaggedStarWarsServer();
+        var client = server.CreateClient();
+        var nativeUrl = TestServerExtensions.CreateUrl("/graphql/schema.graphql");
+        var versionedUrl = TestServerExtensions.CreateUrl(
+            "/graphql/schema.graphql?spec-version=september-2026");
+
+        // act
+        var nativeResult = await client.GetStringAsync(
+            nativeUrl,
+            TestContext.Current.CancellationToken);
+        var versionedResult = await client.GetStringAsync(
+            versionedUrl,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Contains("DIRECTIVE_DEFINITION", versionedResult, StringComparison.Ordinal);
+        Assert.Equal(nativeResult, versionedResult);
+    }
+
+    [Fact]
     public async Task Download_GraphQL_Schema_Should_ReturnVersionedSchema_When_SpecVersionIsSpecified()
     {
         // arrange

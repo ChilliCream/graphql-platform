@@ -29,6 +29,9 @@ internal sealed class GraphQLSpecVersionProfile
         "INPUT_FIELD_DEFINITION"
     ];
 
+    private static readonly HashSet<string> s_september2026TypeSystemDirectiveLocations =
+    [.. s_typeSystemDirectiveLocations, "DIRECTIVE_DEFINITION"];
+
     private static readonly HashSet<string> s_skipAndIncludeLocations =
     ["FIELD", "FRAGMENT_SPREAD", "INLINE_FRAGMENT"];
 
@@ -37,6 +40,9 @@ internal sealed class GraphQLSpecVersionProfile
 
     private static readonly HashSet<string> s_september2025DeprecatedLocations =
     ["FIELD_DEFINITION", "ENUM_VALUE", "ARGUMENT_DEFINITION", "INPUT_FIELD_DEFINITION"];
+
+    private static readonly HashSet<string> s_september2026DeprecatedLocations =
+    [.. s_september2025DeprecatedLocations, "DIRECTIVE_DEFINITION"];
 
     private static readonly HashSet<string> s_specifiedByLocations = ["SCALAR"];
     private static readonly HashSet<string> s_oneOfLocations = ["INPUT_OBJECT"];
@@ -60,6 +66,18 @@ internal sealed class GraphQLSpecVersionProfile
             ["skip"] = s_skipAndIncludeLocations,
             ["include"] = s_skipAndIncludeLocations,
             ["deprecated"] = s_september2025DeprecatedLocations,
+            ["specifiedBy"] = s_specifiedByLocations,
+            ["oneOf"] = s_oneOfLocations
+        });
+
+    private static readonly GraphQLSpecVersionProfile s_september2026 = new(
+        s_september2026TypeSystemDirectiveLocations,
+        s_executableDirectiveLocations,
+        new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
+        {
+            ["skip"] = s_skipAndIncludeLocations,
+            ["include"] = s_skipAndIncludeLocations,
+            ["deprecated"] = s_september2026DeprecatedLocations,
             ["specifiedBy"] = s_specifiedByLocations,
             ["oneOf"] = s_oneOfLocations
         });
@@ -92,6 +110,7 @@ internal sealed class GraphQLSpecVersionProfile
         {
             GraphQLSpecVersion.October2021 => s_october2021,
             GraphQLSpecVersion.September2025 => s_september2025,
+            GraphQLSpecVersion.September2026 => s_september2026,
             _ => throw ThrowHelper.GraphQLSpecVersions_UnknownVersion(version)
         };
 }

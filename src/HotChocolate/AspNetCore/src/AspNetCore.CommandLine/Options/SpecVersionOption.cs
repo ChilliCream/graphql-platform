@@ -1,5 +1,6 @@
 using System.CommandLine;
 using HotChocolate.Serialization;
+using static HotChocolate.AspNetCore.CommandLine.Properties.AspNetCoreCommandLineResources;
 
 namespace HotChocolate.AspNetCore.CommandLine;
 
@@ -10,8 +11,9 @@ internal sealed class SpecVersionOption : Option<string>
 {
     public SpecVersionOption() : base("--spec-version")
     {
-        Description = "Downgrade the exported schema to the SDL grammar of a GraphQL specification "
-            + "edition. Supported values: october-2021, september-2025.";
+        Description = string.Format(
+            SpecVersionOption_Description,
+            string.Join(", ", GraphQLSpecVersions.SupportedValues));
 
         Validators.Add(result =>
         {
@@ -19,9 +21,13 @@ internal sealed class SpecVersionOption : Option<string>
 
             if (value is not null && !GraphQLSpecVersions.TryParse(value, out _))
             {
+                var supportedValues = GraphQLSpecVersions.SupportedValues.Select(v => $"'{v}'");
+
                 result.AddError(
-                    $"Unknown spec version '{value}'. "
-                    + "Supported values: 'october-2021', 'september-2025'.");
+                    string.Format(
+                        SpecVersionOption_UnknownSpecVersion,
+                        value,
+                        string.Join(", ", supportedValues)));
             }
         });
     }
