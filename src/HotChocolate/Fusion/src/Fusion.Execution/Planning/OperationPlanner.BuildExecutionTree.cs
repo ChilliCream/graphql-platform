@@ -816,7 +816,8 @@ public sealed partial class OperationPlanner
 
             foreach (var step in planSteps)
             {
-                if (ctx.DependenciesByStepId.TryGetValue(step.Id, out var stepDependencies)
+                if (!ctx.ProcessedStepIds.Contains(step.Id)
+                    && ctx.DependenciesByStepId.TryGetValue(step.Id, out var stepDependencies)
                     && ctx.ProcessedStepIds.IsSupersetOf(stepDependencies))
                 {
                     readySteps.Add(step);
