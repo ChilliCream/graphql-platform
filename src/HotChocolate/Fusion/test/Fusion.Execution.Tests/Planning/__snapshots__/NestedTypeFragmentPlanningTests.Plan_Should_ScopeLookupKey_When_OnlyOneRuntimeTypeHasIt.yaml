@@ -1,0 +1,175 @@
+id: 9c528e27b7b8da612efb23d812e01872210f422b00ee271071190782c5c5b9cc
+operation:
+  - document: |
+      {
+        orders {
+          nr
+          box {
+            __typename @fusion__requirement
+            sku
+            ... on Heavy {
+              heavyCost
+              sku @fusion__requirement
+              ... on Tin {
+                code @fusion__requirement
+              }
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          orders {
+            nr
+            box {
+              __typename
+              sku
+              ... {
+                ... on Bag {
+                  __typename
+                  sku
+                }
+                ... on Crate {
+                  __typename
+                  sku
+                }
+                ... on Tin {
+                  __typename
+                  sku
+                }
+              }
+            }
+          }
+        }
+      hash: 37927fde204652e9d1fb92a4529472e63a3d515f25a011d41bcc166b40eb7f8c
+      shortHash: 37927fde
+      xxHash: 17199219903311187949
+    resultSelectionSet: >-
+      { orders }
+  - id: 2
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_code: String!) {
+          tinByCode(code: $__fusion_1_code) {
+            heavyCost
+          }
+        }
+      hash: a7a8411016bacaf13d4a382084459be117232880eda98b807dc6d68f265398c5
+      shortHash: a7a84110
+      xxHash: 17372599544090243662
+    lookupTypeName: Tin
+    resultSelectionSet: >-
+      { heavyCost }
+    source: $.tinByCode
+    target: $.orders.box<Heavy><Tin>
+    requirements:
+      - name: __fusion_1_code
+        type: String!
+        path: $.orders.box<Heavy><Tin>
+        selectionMap: >-
+          code
+    dependencies:
+      - id: 3
+  - id: 3
+    type: Operation
+    schema: codes
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_sku: ID!) {
+          tinBySku(sku: $__fusion_2_sku) {
+            code
+          }
+        }
+      hash: 4ee6280177f90e5360bfc850ecf8a3f586cc3eb50436be806b851e6e8b07be6c
+      shortHash: 4ee62801
+      xxHash: 7379417673093630175
+    lookupTypeName: Tin
+    resultSelectionSet: >-
+      { code }
+    source: $.tinBySku
+    target: $.orders.box<Heavy><Tin>
+    requirements:
+      - name: __fusion_2_sku
+        type: ID!
+        path: $.orders.box<Heavy><Tin>
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1
+  - id: 4
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_4
+      kind: Query
+      document: |
+        query Op_123456789101112_4($__fusion_3_sku: ID!) {
+          crateBySku(sku: $__fusion_3_sku) {
+            heavyCost
+          }
+        }
+      hash: 72077433324a2812ed44f91c4b57b1f7fe402e6fc71951cf9019d3c22f685602
+      shortHash: "72077433"
+      xxHash: 12389128181145263088
+    lookupTypeName: Crate
+    resultSelectionSet: >-
+      { heavyCost }
+    source: $.crateBySku
+    target: $.orders.box<Heavy><Crate>
+    batchingGroupId: 6
+    requirements:
+      - name: __fusion_3_sku
+        type: ID!
+        path: $.orders.box<Heavy><Crate>
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1
+  - id: 5
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_5
+      kind: Query
+      document: |
+        query Op_123456789101112_5($__fusion_4_sku: ID!) {
+          bagBySku(sku: $__fusion_4_sku) {
+            heavyCost
+          }
+        }
+      hash: 4835f95efe333e3f88c32ecd1a0b42d68fb3caff3b220c306d7744e40bbdd7b9
+      shortHash: 4835f95e
+      xxHash: 5313459314911811076
+    lookupTypeName: Bag
+    resultSelectionSet: >-
+      { heavyCost }
+    source: $.bagBySku
+    target: $.orders.box<Heavy><Bag>
+    batchingGroupId: 6
+    requirements:
+      - name: __fusion_4_sku
+        type: ID!
+        path: $.orders.box<Heavy><Bag>
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1

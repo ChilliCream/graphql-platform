@@ -204,15 +204,13 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
 
         if (unresolvableSelections is not null)
         {
-            // When we have unresolvable selections on an abstract type, check if inner
-            // recursive calls already pushed type-specific entries (from inline fragments)
-            // to the unresolvable stack. If so, merge them into this entry to avoid
-            // creating duplicate lookups for the same downstream schema.
-            if (isAbstractType && !context.Unresolvable.IsEmpty)
+            // When we have unresolvable selections, check if inner recursive calls already
+            // pushed type-specific entries (from inline fragments) to the unresolvable stack.
+            // If so, merge them into this entry to avoid creating duplicate lookups for the
+            // same downstream schema.
+            if (!context.Unresolvable.IsEmpty)
             {
-                var currentPath = context.BuildPath();
-                var currentConditions = context.SnapshotConditions();
-                MergeChildUnresolvableEntries(context, currentPath, currentConditions, unresolvableSelections);
+                MergeChildUnresolvableEntries(context, type, unresolvableSelections);
             }
 
             var unresolvableSelectionSet = new SelectionSetNode(unresolvableSelections);
@@ -379,16 +377,22 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
     }
 
     /// <summary>
-    /// Merges child unresolvable entries from inline fragments back into the parent's
-    /// unresolvable selections. This prevents duplicate lookups when both interface-level
-    /// fields and type-refinement fields target the same downstream schema.
+    /// Merges unresolved child fragment selections into the parent lookup.
+    /// For object types, only fragments ending on the same type without extra conditions are merged.
     /// </summary>
     private static void MergeChildUnresolvableEntries(
         Context context,
-        SelectionPath currentPath,
-        ExecutionNodeCondition[] currentConditions,
+        ITypeDefinition type,
         List<ISelectionNode> unresolvableSelections)
     {
+        var isAbstractType = type.IsAbstractType();
+        if (!isAbstractType && !HasMatchingFragment())
+        {
+            return;
+        }
+
+        var currentPath = context.BuildPath();
+        var currentConditions = context.SnapshotConditions();
         List<ConditionedSelectionSet>? kept = null;
         var anyMerged = false;
 
@@ -396,28 +400,35 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
         {
             var entryPath = entry.SelectionSet.Path;
 
-            // A child entry has exactly one more segment than the current path,
-            // and that extra segment is an InlineFragment. The child's conditions must
-            // start with the parent's conditions (prefix check), because the Unresolvable
-            // stack is shared across sibling fragments and may contain entries from
-            // unconditional siblings that must not inherit the parent's conditions.
-            if (entryPath.Length == currentPath.Length + 1
-                && entryPath[entryPath.Length - 1].Kind == SelectionPathSegmentKind.InlineFragment
-                && currentPath.IsParentOfOrSame(entryPath)
-                && IsConditionPrefix(currentConditions, entry.Conditions))
+            // The child's conditions must start with the parent's conditions (prefix check),
+            // because the Unresolvable stack is shared across sibling fragments and may contain
+            // entries from unconditional siblings that must not inherit the parent's conditions.
+            if (IsChildFragmentEntry(type, currentPath, entryPath)
+                && IsConditionPrefix(currentConditions, entry.Conditions)
+                && (isAbstractType || entry.Conditions.Length == currentConditions.Length))
             {
-                var typeName = entryPath[entryPath.Length - 1].Name;
-                var selectionSet = WrapInExtraConditions(
-                    context,
-                    entry.SelectionSet.Node,
-                    entry.Conditions,
-                    currentConditions.Length);
+                if (isAbstractType)
+                {
+                    var typeName = entryPath[entryPath.Length - 1].Name;
+                    var selectionSet = WrapInExtraConditions(
+                        context,
+                        entry.SelectionSet.Node,
+                        entry.Conditions,
+                        currentConditions.Length);
 
-                unresolvableSelections.Add(new InlineFragmentNode(
-                    null,
-                    new NamedTypeNode(typeName),
-                    [],
-                    selectionSet));
+                    unresolvableSelections.Add(new InlineFragmentNode(
+                        null,
+                        new NamedTypeNode(typeName),
+                        [],
+                        selectionSet));
+                }
+                else
+                {
+                    // Below an object type the fragment is on that same type,
+                    // so its selections join the parent's selections.
+                    unresolvableSelections.AddRange(entry.SelectionSet.Node.Selections);
+                }
+
                 anyMerged = true;
             }
             else
@@ -442,7 +453,59 @@ internal sealed class SelectionSetPartitioner(FusionSchemaDefinition schema)
 
             context.Unresolvable = stack;
         }
+
+        bool HasMatchingFragment()
+        {
+            foreach (var entry in context.Unresolvable)
+            {
+                if (EndsInFragment(entry.SelectionSet.Path, type.Name))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
+
+    /// <summary>
+    /// Checks whether the entry path extends the current path by one fragment for an abstract type,
+    /// or by a chain of fragments ending on the same type for an object type.
+    /// </summary>
+    private static bool IsChildFragmentEntry(
+        ITypeDefinition type,
+        SelectionPath currentPath,
+        SelectionPath entryPath)
+    {
+        if (type.IsAbstractType())
+        {
+            return entryPath.Length == currentPath.Length + 1
+                && entryPath[entryPath.Length - 1].Kind == SelectionPathSegmentKind.InlineFragment
+                && currentPath.IsParentOfOrSame(entryPath);
+        }
+
+        if (!EndsInFragment(entryPath, type.Name)
+            || entryPath.Length <= currentPath.Length
+            || !currentPath.IsParentOfOrSame(entryPath))
+        {
+            return false;
+        }
+
+        for (var i = currentPath.Length; i < entryPath.Length - 1; i++)
+        {
+            if (entryPath[i].Kind != SelectionPathSegmentKind.InlineFragment)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool EndsInFragment(SelectionPath path, string typeName)
+        => path.Length > 0
+            && path[path.Length - 1] is { Kind: SelectionPathSegmentKind.InlineFragment, Name: var name }
+            && name.Equals(typeName, StringComparison.Ordinal);
 
     /// <summary>
     /// Checks whether <paramref name="prefix"/> is a prefix of <paramref name="conditions"/>.

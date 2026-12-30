@@ -1,0 +1,123 @@
+id: fe8ce896e1d3c486c34e85f2e8975d1699b2ac76e1aabcebbefc0316115dda78
+operation:
+  - document: |
+      query($include: Boolean!) {
+        orders {
+          nr
+          box {
+            __typename @fusion__requirement
+            sku
+            ... on Heavy @include(if: $include) {
+              heavyCost
+              sku @fusion__requirement
+              ... on Crate {
+                label
+              }
+            }
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: orders
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1($include: Boolean!) {
+          orders {
+            nr
+            box {
+              __typename
+              sku
+              ... @include(if: $include) {
+                ... on Bag {
+                  __typename
+                  sku
+                }
+                ... on Crate {
+                  sku
+                }
+              }
+            }
+          }
+        }
+      hash: 42e89abb75fead51a98deed28a11882600d6f93a040e90d0da65c4ba8bd262bc
+      shortHash: 42e89abb
+      xxHash: 12147404869964606308
+    resultSelectionSet: >-
+      { orders { nr box { __typename sku ... { ... on Bag { __typename sku } ... on Crate { sku } } } } }
+    forwardedVariables:
+      - include
+  - id: 2
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_sku: ID!) {
+          crateBySku(sku: $__fusion_1_sku) {
+            heavyCost
+            label
+          }
+        }
+      hash: 3f3430995e410533879a58d5a8af66a1157d0a23021e64b9561ff91145c1a46e
+      shortHash: 3f343099
+      xxHash: 14156360210345784940
+    lookupTypeName: Crate
+    resultSelectionSet: >-
+      { heavyCost label }
+    source: $.crateBySku
+    target: $.orders.box<Heavy><Crate>
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_1_sku
+        type: ID!
+        path: $.orders.box<Heavy><Crate>
+        selectionMap: >-
+          sku
+    conditions:
+      - variable: $include
+        passingValue: true
+    dependencies:
+      - id: 1
+  - id: 3
+    type: Operation
+    schema: shipping
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_2_sku: ID!) {
+          bagBySku(sku: $__fusion_2_sku) {
+            heavyCost
+          }
+        }
+      hash: 033f68bf1826e6f4991f42b9a95d46e913a54c56554f34c20fb0e19665d1d689
+      shortHash: 033f68bf
+      xxHash: 10143259794801507270
+    lookupTypeName: Bag
+    resultSelectionSet: >-
+      { heavyCost }
+    source: $.bagBySku
+    target: $.orders.box<Heavy><Bag>
+    batchingGroupId: 4
+    requirements:
+      - name: __fusion_2_sku
+        type: ID!
+        path: $.orders.box<Heavy><Bag>
+        selectionMap: >-
+          sku
+    conditions:
+      - variable: $include
+        passingValue: true
+    dependencies:
+      - id: 1
