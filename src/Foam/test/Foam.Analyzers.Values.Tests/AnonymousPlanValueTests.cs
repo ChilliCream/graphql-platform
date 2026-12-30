@@ -59,7 +59,7 @@ public sealed class AnonymousPlanValueTests
 
     [Theory]
     [MemberData(nameof(LiftCases))]
-    public async Task Generate_Should_CheckTheProjectionType_When_ChoiceContainsThePlan(
+    public async Task Generate_Should_CheckTheProjectionType_When_ABranchContainsThePlan(
         string shape,
         string syntax,
         bool imported,
@@ -68,8 +68,8 @@ public sealed class AnonymousPlanValueTests
         // arrange
         var value = Value(shape, "p", anonymous);
         var projection = Projection(syntax, value);
-        var choice = $"Choice<int>(Id == 0 ? {projection}.Map(x => Measure(x)) : Ok(0))";
-        var body = syntax == "map" ? choice : $"from result in {choice} select result";
+        var branch = $"Id == 0 ? {projection}.Map(x => Measure(x)) : Ok(0)";
+        var body = syntax == "map" ? branch : $"from result in {branch} select result";
         var test = Compile(body, imported, "int");
 
         // act

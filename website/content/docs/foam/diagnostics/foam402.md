@@ -209,7 +209,7 @@ namespace Orders;
 [Step]
 public sealed partial record ValidateAvailableQuantity([Ensures<Positive>] int Quantity, bool InventoryAvailable)
 {
-    private IStep<Unit> Execute() => InventoryAvailable ? (IStep<Unit>)CheckQuantity(Quantity) : Ok();
+    private IStep<Unit> Execute() => InventoryAvailable ? CheckQuantity(Quantity) : Ok();
 }
 ```
 
@@ -234,7 +234,7 @@ public sealed partial record RejectUnavailableInventory
 public sealed partial record ValidateAvailableQuantity([Ensures<Positive>] int Quantity, bool InventoryAvailable)
 {
     private IStep<Unit> Execute()
-        => (InventoryAvailable ? (IStep<Unit>)Ok() : RejectUnavailableInventory()).Then(_ => CheckQuantity(Quantity));
+        => (InventoryAvailable ? Ok() : RejectUnavailableInventory()).Then(_ => CheckQuantity(Quantity));
 }
 ```
 

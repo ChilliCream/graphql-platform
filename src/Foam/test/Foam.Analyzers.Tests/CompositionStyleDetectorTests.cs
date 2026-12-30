@@ -25,8 +25,6 @@ public sealed class CompositionStyleDetectorTests
     }
 
     [Theory]
-    [InlineData("Choice<int>")]
-    [InlineData("Flow.Choice<int>")]
     [InlineData("Ok")]
     [InlineData("Flow.Ok")]
     public void At_Should_KeepQueryStyle_When_TheQueryIsInAComposedBranch(string call)

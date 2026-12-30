@@ -9,7 +9,7 @@ A composition is one expression, and that expression is all Foam sees. Each shap
 | The use case                                                              | Shape                                                            | Steps run                                                | Errors of the result                         |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------- |
 | A step needs the value or the check of an earlier one                     | `from` clauses, or `Then` and `Do`                               | In order. The first error ends the plan.                 | Each step's errors                           |
-| The next step depends on a value                                          | A conditional or a `switch` inside `Then` or `from`              | The branch that matches                                  | The errors of all branches                   |
+| The next step depends on a value                                          | A conditional or a `switch` inside `Then`, `from` or `select`    | The branch that matches                                  | The errors of all branches                   |
 | A step that returns no value runs only sometimes                          | `When(condition, step)`                                          | The step, or nothing                                     | The step's errors                            |
 | The same step for each item, in order                                     | `ForEach(items, item => ...)`                                    | One item after the other. The first error ends the loop. | The item step's errors                       |
 | The same step for each item, and each waits for I/O                       | `ParallelForEach(items, item => ..., maxDegreeOfParallelism: n)` | Up to `n` at a time. An error cancels the others.        | The item step's errors                       |
@@ -19,7 +19,7 @@ A composition is one expression, and that expression is all Foam sees. Each shap
 
 ## Branch on a value
 
-A branch is a C# conditional or `switch` whose arms are steps. Put it in the lambda of `Then`, or in a `from` clause.
+A C# conditional or `switch` chooses which step runs. Put it in the lambda of `Then` or in a `from` or `select` clause.
 
 ```csharp
 // Branches.cs
@@ -41,11 +41,11 @@ public sealed partial record RenameIfNeeded(int Id, string Name, bool Notify)
 {
     private IStep<Project> Execute()
         => GetProjectById(Id)
-            .Then(project => Choice<Project>(project.Name == Name
+            .Then(project => project.Name == Name
                 ? Ok(project)
                 : CanWrite(project)
                     .Then(_ => Rename(project, Name))
-                    .Do(renamed => When(Notify, NotifyOwner(renamed)))));
+                    .Do(renamed => When(Notify, NotifyOwner(renamed))));
 }
 
 [Step]
@@ -53,14 +53,13 @@ public sealed partial record RenameIfNeededQuery(int Id, string Name)
 {
     private IStep<Project> Execute()
         => from project in GetProjectById(Id)
-           from result in Choice<Project>(project.Name == Name
+           select project.Name == Name
                ? Ok(project)
-               : CanWrite(project).Then(_ => Rename(project, Name)))
-           select result;
+               : CanWrite(project).Then(_ => Rename(project, Name));
 }
 ```
 
-- **When the steps have different types, wrap the `?:` or `switch` expression in [`Choice<T>`](../composition/when-and-switch.md#choose-between-two-steps).** Write the result type explicitly in both styles, as in `Choice<Project>(...)`.
+- **Write the branches of `?:` and `switch` as plain steps.** A step can stand next to `Ok(value)`. If the arms have different types and none is an `Ok(value)`, wrap one step in `Ok(...)`, as [FOAM230](../diagnostics/foam230.md) says: `null => Ok(CreateProject(Id, Name)), _ => Error(new X())`.
 - **When only `null` should fail, use `step.IfNull(() => Error(new X()))`.** Write the lambda inline and call `Error` directly. To choose between different errors, use a `switch` with `Ok(value)` to pass the value on and `Error(new X())` to fail.
 - **A check in one arm proves nothing for the code after the branch.** A write after the branch needs the check on every arm, or after the branch. See [conditions](conditions.md).
 - **`When(false, step)` skips the step and succeeds, but its inputs can still be computed.** It exists for steps that return no value, such as a notification. Never use it on a check.

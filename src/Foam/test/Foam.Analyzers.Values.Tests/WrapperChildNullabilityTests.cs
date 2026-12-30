@@ -39,20 +39,20 @@ public sealed class WrapperChildNullabilityTests
     [Theory]
     [InlineData("Pass((IStep<Project?>)(Ok(project)))", false)]
     [InlineData("Pass((IStep<Project?>)(Ok(project)))", true)]
-    [InlineData("Pass(Choice<Project?>(Ok(project)))", false)]
-    [InlineData("Pass(Choice<Project?>(Ok(project)))", true)]
-    [InlineData("Pass(Choice<Project>(Id < 3 ? Find(Id) : Ok(project)))", false, "CS8619")]
-    [InlineData("Pass(Choice<Project>(Id < 3 ? Find(Id) : Ok(project)))", true, "CS8619")]
-    [InlineData("Pass(Choice<Project?>(Open(Id)))", false, "CS8620")]
-    [InlineData("Pass(Choice<Project?>(Open(Id)))", true, "CS8620")]
+    [InlineData("Pass<Project?>(Ok(project))", false)]
+    [InlineData("Pass<Project?>(Ok(project))", true)]
+    [InlineData("Pass((IStep<Project>)(Id < 3 ? Find(Id) : Ok(project)))", false, "CS8619")]
+    [InlineData("Pass((IStep<Project>)(Id < 3 ? Find(Id) : Ok(project)))", true, "CS8619")]
     [InlineData("Pass((IStep<Project?>)(Open(Id)))", false, "CS8619")]
     [InlineData("Pass((IStep<Project?>)(Open(Id)))", true, "CS8619")]
-    // The copy repeats the real warning on the nested conversion.
-    [InlineData("Pass(Choice<Project>((IStep<Project?>)Ok(project)))", false, "CS8620", true)]
-    [InlineData("Pass(Choice<Project>((IStep<Project?>)Ok(project)))", true, "CS8620", true)]
-    [InlineData("Pass(Choice<List<Project?>>(Ok(new List<Project> { project }))).Map(list => list[0])", false)]
-    [InlineData("Pass(Choice<List<Project?>>(Ok(new List<Project> { project }))).Map(list => list[0])", true)]
-    [InlineData("PassFirst(Choice<Project?>(Ok(project)), Ok(Id))", true)]
+    // The copy repeats the real warnings at the explicit wrapper boundary.
+    [InlineData("Pass<Project?>((IStep<Project>)Open(Id))", false, "CS8620", true)]
+    [InlineData("Pass<Project?>((IStep<Project>)Open(Id))", true, "CS8620", true)]
+    [InlineData("Pass<Project>((IStep<Project?>)Ok(project))", false, "CS8620", true)]
+    [InlineData("Pass<Project>((IStep<Project?>)Ok(project))", true, "CS8620", true)]
+    [InlineData("Pass<List<Project?>>(Ok(new List<Project> { project })).Map(list => list[0])", false)]
+    [InlineData("Pass<List<Project?>>(Ok(new List<Project> { project })).Map(list => list[0])", true)]
+    [InlineData("PassFirst<Project?>(Ok(project), Ok(Id))", true)]
     public void Generate_Should_NotIntroduceWarnings_When_AWrapperChildChangesNullability(
         string wrapper,
         bool imported,

@@ -73,17 +73,18 @@ public sealed class CompositionOperationTableTests
         => Assert.Equal(expected, CompositionOperationTable.Has(name, Enum.Parse<CompositionOperationFlags>(flags)));
 
     [Fact]
-    public void Find_Should_ReturnTheChoiceOperation_When_TheNameIsChoice()
+    public void Table_Should_ExcludeChoice_When_ItIsOnlyAPlanKind()
     {
+        // arrange
+        const string name = nameof(PlanOperationKind.Choice);
+
         // act
-        var operation = CompositionOperationTable.Find("Choice");
+        var method = typeof(Flow).GetMethod(name, BindingFlags.Public | BindingFlags.Static);
+        var operation = CompositionOperationTable.Find(name);
 
         // assert
-        Assert.NotNull(operation);
-        Assert.Equal(PlanOperationKind.Choice, operation.Value.Kind);
-        Assert.Equal(
-            CompositionOperationFlags.FlowFunction | CompositionOperationFlags.ComposedArgument,
-            operation.Value.Flags);
+        Assert.Null(method);
+        Assert.Null(operation);
     }
 
     [Fact]

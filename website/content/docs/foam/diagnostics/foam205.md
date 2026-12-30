@@ -81,6 +81,10 @@ public sealed partial record PreviewProject(int Id)
 }
 ```
 
+## A `Map` wraps a step in `Ok`
+
+`FindProject(Id).Map(id => Ok(ReadTitle(id)))` fails because `Map` treats the result as data. Write `FindProject(Id).Then(id => ReadTitle(id))` to run `ReadTitle` and return the title.
+
 ## A `Map` or `select` returns a `Result<T>`
 
 `Map` treats the `Result<int>` as a value. It does not pass on the error or unwrap the success value.
@@ -113,7 +117,7 @@ public sealed partial record PreviewProject(int Id)
 }
 ```
 
-A query's `select` can run a step, `Ok(step)`, or a conditional or switch branch that produces a step or inline result. A bare `select Ok(id)` is still a value. FOAM205 says: “Use 'from' to continue with the result, then select its value.” Move the result expression to a second `from` clause and select the value it binds.
+A query's `select` can run a step, `Ok(step)`, or a branch that returns a step or an inline result. A bare `select Ok(id)` has no step to run. Write `select id`.
 
 ## A projection hides a step behind another type
 
@@ -174,7 +178,7 @@ public sealed partial record PreviewProject(int Id)
 
 ## A value contains a guarded step
 
-Foam cannot check a step's `[Requires]` condition when you create it or pass it on as data. For example, passing a stored `Rename` to `Ok` or to a leaf passes on the step, not its result. The same rule applies to a delegate that returns `Rename` and to a call or method group for a helper that declares `Rename` as its return type. Reading an input such as `stored.Project`, testing the step, or formatting it does not pass it on.
+Foam cannot check a step's `[Requires]` condition when you create it or pass it on as data. For example, passing a stored `Rename` to a leaf passes on the step, not its result. The same rule applies to a delegate that returns `Rename` and to a call or method group for a helper that declares `Rename` as its return type. Reading an input such as `stored.Project`, testing the step, or formatting it does not pass it on.
 
 Foam does not look inside a container that already holds a step, a helper that returns it as `object` or `IStep<T>`, or a cast from `object` back to the step type.
 
@@ -238,7 +242,7 @@ A local initializer such as `var work = ReadTitle(Id);` also creates work withou
 
 ## An `Ok` outcome wraps a step
 
-`Ok(ReadTitle(Id))` succeeds with the `ReadTitle` record. This can happen in a leaf, at the top of a composition, or inside a continuation.
+`Ok(ReadTitle(Id))` needs a composition to run `ReadTitle`. In a leaf, the build reports FOAM205 because nothing runs the step.
 
 ```csharp
 using Foam;
@@ -252,7 +256,7 @@ public sealed partial record PreviewProject(int Id)
 }
 ```
 
-Return the step call as a composition. In a continuation, return the call directly from the lambda instead of wrapping it in `Ok`.
+Make `PreviewProject` a composition and return `ReadTitle(Id)` directly.
 
 ```csharp
 using Foam;

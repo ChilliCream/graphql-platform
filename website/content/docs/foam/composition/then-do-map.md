@@ -289,4 +289,4 @@ select members
 </Linq>
 </SyntaxTabs>
 
-A `select` can run `Ok(step)` or a conditional or switch with a step or an inline result in an arm. A bare `select Ok(members)` is still a value and fails with [FOAM205](../diagnostics/foam205.md).
+`select` also runs `Ok(step)` or a branch that returns a step or an inline result. A bare `select Ok(members)` fails with [FOAM205](../diagnostics/foam205.md). Write `select members`.

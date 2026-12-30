@@ -280,7 +280,7 @@ GetProjectById(Id)
 </Do>
 </DoDont>
 
-Return a `bool` when callers handle a denial differently. One might report `AccessDenied`. In this [example with `Choice<Project>`](./composition/when-and-switch.md#choose-between-two-steps), the caller returns the project unchanged instead:
+Return a `bool` when callers handle a denial differently. One might report `AccessDenied`. In this [example](./composition/when-and-switch.md#choose-between-two-steps), the caller returns the project unchanged instead:
 
 <SyntaxTabs>
 <Linq>
@@ -288,10 +288,9 @@ Return a `bool` when callers handle a denial differently. One might report `Acce
 ```csharp
 from project in GetProjectById(Id)
 from allowed in HasWriteAccess(project)
-from result in Choice<Project>(allowed
+select allowed
     ? Rename(project, Name)
-    : Ok(project))
-select result
+    : Ok(project)
 ```
 
 </Linq>
@@ -300,9 +299,9 @@ select result
 ```csharp
 GetProjectById(Id)
     .Then(project => HasWriteAccess(project)
-        .Then(allowed => Choice<Project>(allowed
+        .Then(allowed => allowed
             ? Rename(project, Name)
-            : Ok(project))))
+            : Ok(project)))
 ```
 
 </Fluent>

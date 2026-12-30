@@ -125,25 +125,24 @@ If two steps also take the same inputs, name the namespace in the call, as in `P
 
 Each name links to its explanation and examples.
 
-| Function                                                  | What it does                                                 |
-| --------------------------------------------------------- | ------------------------------------------------------------ |
-| [`Then`](./then-do-map.md#then)                           | Runs the next step and continues with its value              |
-| [`Do`](./then-do-map.md#do)                               | Runs a step and keeps the value from before it               |
-| [`Map`](./then-do-map.md#map)                             | Computes a value without running a step                      |
-| [`When`](./when-and-switch.md#when)                       | Runs a step only if a condition is true                      |
-| [`Choice`](./when-and-switch.md#choose-between-two-steps) | Gives the branches of `?:` or `switch` a common type         |
-| [`ForEach`](./for-each.md)                                | Runs a step for every item, one after the other              |
-| [`ParallelForEach`](./when-all.md#parallelforeach)        | Runs a step for every item and lets the items overlap        |
-| [`WhenAll`](./when-all.md)                                | Lets two to four steps overlap                               |
-| [`OrElse`](../errors/handling-errors.md#orelse)           | Runs another step after an expected error                    |
-| [`MapError`](../errors/handling-errors.md#maperror)       | Replaces an expected error with another one                  |
-| [`Validate`](../errors/handling-errors.md#validate)       | Runs all its steps and collects their errors                 |
-| [`Retry`](../errors/retry.md)                             | Runs a step again after an expected error                    |
-| [`Timeout`](../errors/timeout.md)                         | Requests cancellation of a step that takes too long          |
-| [`Using`](../resources/index.md#using)                    | Opens a resource, runs steps with it and releases it         |
-| [`Provide`](../resources/transactions.md#provide)         | Makes a resource available to a step and the steps inside it |
-| [`Finally`](../resources/index.md#finally)                | Runs a cleanup step at the end, even after an error          |
+| Function                                            | What it does                                                 |
+| --------------------------------------------------- | ------------------------------------------------------------ |
+| [`Then`](./then-do-map.md#then)                     | Runs the next step and continues with its value              |
+| [`Do`](./then-do-map.md#do)                         | Runs a step and keeps the value from before it               |
+| [`Map`](./then-do-map.md#map)                       | Computes a value without running a step                      |
+| [`When`](./when-and-switch.md#when)                 | Runs a step only if a condition is true                      |
+| [`ForEach`](./for-each.md)                          | Runs a step for every item, one after the other              |
+| [`ParallelForEach`](./when-all.md#parallelforeach)  | Runs a step for every item and lets the items overlap        |
+| [`WhenAll`](./when-all.md)                          | Lets two to four steps overlap                               |
+| [`OrElse`](../errors/handling-errors.md#orelse)     | Runs another step after an expected error                    |
+| [`MapError`](../errors/handling-errors.md#maperror) | Replaces an expected error with another one                  |
+| [`Validate`](../errors/handling-errors.md#validate) | Runs all its steps and collects their errors                 |
+| [`Retry`](../errors/retry.md)                       | Runs a step again after an expected error                    |
+| [`Timeout`](../errors/timeout.md)                   | Requests cancellation of a step that takes too long          |
+| [`Using`](../resources/index.md#using)              | Opens a resource, runs steps with it and releases it         |
+| [`Provide`](../resources/transactions.md#provide)   | Makes a resource available to a step and the steps inside it |
+| [`Finally`](../resources/index.md#finally)          | Runs a cleanup step at the end, even after an error          |
 
 `Then`, `Do` and `Map` have their own [LINQ keywords](#linq-and-method-calls). You call the other functions in the same way in both styles, so in a LINQ query they appear inside a `from` or `where` line.
 
-A C# `?:` or `switch` expression chooses which step runs next. If the steps have different types, wrap the expression in [`Choice<T>`](./when-and-switch.md#choose-between-two-steps).
+A C# `?:` or `switch` expression chooses which step runs next. See [Choose between two steps](./when-and-switch.md#choose-between-two-steps).

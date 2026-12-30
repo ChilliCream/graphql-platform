@@ -68,17 +68,6 @@ public static partial class Flow
     }
 
     /// <summary>
-    /// Gives the branches of a conditional or switch expression the common type that C# needs.
-    /// Returns the selected step itself.
-    /// </summary>
-    public static IStep<T> Choice<T>(IStep<T> choice)
-    {
-        ArgumentNullException.ThrowIfNull(choice);
-
-        return choice;
-    }
-
-    /// <summary>
     /// Runs the action when the condition is true. A skipped action succeeds.
     /// </summary>
     public static IStep<Unit> When(bool condition, IStep<Unit> action)

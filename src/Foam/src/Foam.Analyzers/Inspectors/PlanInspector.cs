@@ -968,8 +968,6 @@ internal sealed partial class PlanInspector(
                         condition.SpanStart < action.SpanStart ? PlanForm.ResourceFirst : PlanForm.ChildFirst),
                     ConditionOperand = OperandInspector.ReadExpression(condition, _methodStart)
                 };
-            case "Choice" when args.Count == 1:
-                return Read(args[0].Expression);
         }
         return null;
     }

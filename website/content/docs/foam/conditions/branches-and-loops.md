@@ -17,10 +17,9 @@ In this example, the operation renames the project only if its name is different
 ```csharp
 from project in GetProjectById(Id)
 where CanWrite(project)
-from result in Choice<Project>(project.Name == Name
+select project.Name == Name
     ? Ok(project)
-    : Rename(project, Name))
-select result
+    : Rename(project, Name)
 ```
 
 </Linq>
@@ -29,15 +28,13 @@ select result
 ```csharp
 GetProjectById(Id)
     .Do(project => CanWrite(project))
-    .Then(project => Choice<Project>(project.Name == Name
+    .Then(project => project.Name == Name
         ? Ok(project)
-        : Rename(project, Name)))
+        : Rename(project, Name))
 ```
 
 </Fluent>
 </SyntaxTabs>
-
-See [Choose between two steps](../composition/when-and-switch.md#choose-between-two-steps) for why the example uses `Choice<Project>`.
 
 A check before the choice covers every later use of the same project, both inside the branches and after the choice. It does not cover a different project that a branch loads or returns.
 
@@ -48,10 +45,9 @@ Since only `Rename` requires the condition in this operation, you can move the c
 
 ```csharp
 from project in GetProjectById(Id)
-from result in Choice<Project>(project.Name == Name
+select project.Name == Name
     ? Ok(project)
-    : CanWrite(project).Then(_ => Rename(project, Name)))
-select result
+    : CanWrite(project).Then(_ => Rename(project, Name))
 ```
 
 </Linq>
@@ -59,9 +55,9 @@ select result
 
 ```csharp
 GetProjectById(Id)
-    .Then(project => Choice<Project>(project.Name == Name
+    .Then(project => project.Name == Name
         ? Ok(project)
-        : CanWrite(project).Then(_ => Rename(project, Name))))
+        : CanWrite(project).Then(_ => Rename(project, Name)))
 ```
 
 </Fluent>
@@ -81,10 +77,9 @@ If a step after the choice requires a condition, every branch that leads to that
 ```csharp
 from project in GetProjectById(Id)
 from allowed in HasWriteAccess(project)
-from result in Choice<Project>(allowed
+select allowed
     ? Rename(project, Name)
-    : Ok(project))
-select result
+    : Ok(project)
 ```
 
 </Linq>
@@ -93,9 +88,9 @@ select result
 ```csharp
 GetProjectById(Id)
     .Then(project => HasWriteAccess(project)
-        .Then(allowed => Choice<Project>(allowed
+        .Then(allowed => allowed
             ? Rename(project, Name)
-            : Ok(project))))
+            : Ok(project)))
 ```
 
 </Fluent>
@@ -139,10 +134,9 @@ GetProjectById(Id)
 ```csharp
 from project in GetProjectById(Id)
 from allowed in HasWriteAccess(project)
-from result in Choice<Project>(allowed && project.Name != Name
+select allowed && project.Name != Name
     ? Rename(project, Name)
-    : Ok(project))
-select result
+    : Ok(project)
 ```
 
 </Linq>
@@ -151,9 +145,9 @@ select result
 ```csharp
 GetProjectById(Id)
     .Then(project => HasWriteAccess(project)
-        .Then(allowed => Choice<Project>(allowed && project.Name != Name
+        .Then(allowed => allowed && project.Name != Name
             ? Rename(project, Name)
-            : Ok(project))))
+            : Ok(project)))
 ```
 
 </Fluent>
@@ -169,10 +163,9 @@ With `||`, one test is enough to reach the first branch. Here `IsExternal` is a 
 ```csharp
 from project in GetProjectById(Id)
 from allowed in HasWriteAccess(project)
-from result in Choice<Project>(allowed || IsExternal
+select allowed || IsExternal
     ? Rename(project, Name) // FOAM401
-    : Ok(project))
-select result
+    : Ok(project)
 ```
 
 </Linq>
@@ -181,9 +174,9 @@ select result
 ```csharp
 GetProjectById(Id)
     .Then(project => HasWriteAccess(project)
-        .Then(allowed => Choice<Project>(allowed || IsExternal
+        .Then(allowed => allowed || IsExternal
             ? Rename(project, Name) // FOAM401
-            : Ok(project))))
+            : Ok(project)))
 ```
 
 </Fluent>
@@ -198,13 +191,12 @@ In the version with `&&`, `HasWriteAccess` runs for every project. If you want t
 
 ```csharp
 from project in GetProjectById(Id)
-from result in Choice<Project>(project.Name == Name
+select project.Name == Name
     ? Ok(project)
     : HasWriteAccess(project)
-        .Then(allowed => Choice<Project>(allowed
+        .Then(allowed => allowed
             ? Rename(project, Name)
-            : Ok(project))))
-select result
+            : Ok(project))
 ```
 
 </Linq>
@@ -212,12 +204,12 @@ select result
 
 ```csharp
 GetProjectById(Id)
-    .Then(project => Choice<Project>(project.Name == Name
+    .Then(project => project.Name == Name
         ? Ok(project)
         : HasWriteAccess(project)
-            .Then(allowed => Choice<Project>(allowed
+            .Then(allowed => allowed
                 ? Rename(project, Name)
-                : Ok(project)))))
+                : Ok(project)))
 ```
 
 </Fluent>
@@ -238,10 +230,9 @@ public static class ProjectRules
 
 ```csharp
 from project in GetProjectById(Id)
-from result in Choice<Project>(project.Name != Name && project.IsWritable()
+select project.Name != Name && project.IsWritable()
     ? Rename(project, Name)
-    : Ok(project))
-select result
+    : Ok(project)
 ```
 
 </Linq>
@@ -249,9 +240,9 @@ select result
 
 ```csharp
 GetProjectById(Id)
-    .Then(project => Choice<Project>(project.Name != Name && project.IsWritable()
+    .Then(project => project.Name != Name && project.IsWritable()
         ? Rename(project, Name)
-        : Ok(project)))
+        : Ok(project))
 ```
 
 </Fluent>

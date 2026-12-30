@@ -3,7 +3,7 @@ title: "When and Switch"
 description: "Run a Foam step only if a condition is true, or choose the next step with a C# conditional or switch expression."
 ---
 
-`Choice<T>` gives the steps in a C# conditional expression (`?:`) or a `switch` expression a common type. The expression chooses which step runs. To run a step or skip it, use `When`.
+A C# conditional expression (`?:`) or a `switch` expression chooses which step runs. To run a step or skip it, use `When`.
 
 # When
 
@@ -53,10 +53,9 @@ This example skips the save when the project already has the requested name:
 ```csharp
 from project in GetProjectById(Id)
 where CanWrite(project)
-from result in Choice<Project>(project.Name == Name
+select project.Name == Name
     ? Ok(project)
-    : Rename(project, Name))
-select result
+    : Rename(project, Name)
 ```
 
 </Linq>
@@ -65,21 +64,15 @@ select result
 ```csharp
 GetProjectById(Id)
     .Do(project => CanWrite(project))
-    .Then(project => Choice<Project>(project.Name == Name
+    .Then(project => project.Name == Name
         ? Ok(project)
-        : Rename(project, Name)))
+        : Rename(project, Name))
 ```
 
 </Fluent>
 </SyntaxTabs>
 
-`Ok(project)` is a step that does no work and returns `project` as its value.
-
-`Choice<Project>` tells C# that both branches are steps that return a `Project`. The steps themselves have different types: `Ok(project)` returns a `Result<Project>`, while `Rename(project, Name)` returns a `Rename`. Write `<Project>` explicitly. Without it, C# cannot infer the type from these two steps and reports `CS0411`.
-
-`Choice` only names the common type. The conditional expression still chooses the step, and Foam can still see every step in both branches.
-
-You can give C# the same information with a cast around the expression, `(IStep<Project>)(...)`, or an explicit return type on the lambda, `IStep<Project> (project) => ...`.
+`Ok(project)` is a step that does no work and returns `project` as its value. `Rename(project, Name)` returns a `Project` too, so C# accepts both branches.
 
 # Choose between several steps
 
@@ -93,13 +86,12 @@ In this example, the operation has an input named `Change`, an enum with three p
 ```csharp
 from project in GetProjectById(Id)
 where CanWrite(project)
-from result in Choice<Project>(Change switch
+select Change switch
 {
     Change.Rename => Rename(project, Name),
     Change.Archive => Archive(project),
     _ => Ok(project)
-})
-select result
+}
 ```
 
 </Linq>
@@ -108,12 +100,12 @@ select result
 ```csharp
 GetProjectById(Id)
     .Do(project => CanWrite(project))
-    .Then(project => Choice<Project>(Change switch
+    .Then(project => Change switch
     {
         Change.Rename => Rename(project, Name),
         Change.Archive => Archive(project),
         _ => Ok(project)
-    }))
+    })
 ```
 
 </Fluent>
@@ -121,11 +113,42 @@ GetProjectById(Id)
 
 # Return an error from a branch
 
-You can pair `Error(...)` with `Ok(project)` without `Choice`. You cannot pair `Error(...)` with a step such as `Rename(project, Name)` because C# cannot convert `Error(...)` to `IStep<Project>`.
+Return `Error(...)` from a branch to stop the operation with an expected error. Here `HasWriteAccess` checks whether the project is writable. If it answers `false`, the operation returns `ProjectLocked` instead of running `Rename`:
 
-With `Choice<Project>`, the compiler points to the whole conditional expression rather than the branch that returns the error: `CS1503: cannot convert from 'target-typed conditional expression' to 'Foam.IStep<Project>'`.
+```csharp
+public sealed record ProjectLocked(int Id);
+```
 
-Write a small [step](../writing-steps.md) that returns the error and call it in that branch instead.
+<SyntaxTabs>
+<Linq>
+
+```csharp
+from project in GetProjectById(Id)
+from allowed in HasWriteAccess(project)
+select allowed
+    ? Ok(Rename(project, Name))
+    : Error(new ProjectLocked(project.Id))
+```
+
+</Linq>
+<Fluent>
+
+```csharp
+GetProjectById(Id)
+    .Then(project => HasWriteAccess(project)
+        .Then(allowed => allowed
+            ? Ok(Rename(project, Name))
+            : Error(new ProjectLocked(project.Id))))
+```
+
+</Fluent>
+</SyntaxTabs>
+
+C# needs one type for all branches. In [Choose between two steps](#choose-between-two-steps), `Ok(project)` provides it: `Result<Project>`. A generated step that returns a `Project` converts to that type.
+
+If the branches have different types and none returns a value with `Ok(...)`, wrap one step: `Ok(Rename(project, Name))` runs the step and takes its result. You do not have to remember this, because the build reports [FOAM230](../diagnostics/foam230.md) and offers the fix.
+
+Use `Ok(step)` only in a branch or as the result of an operation. In `Map` or `let`, nothing would run the step, so the build fails with [FOAM205](../diagnostics/foam205.md).
 
 # Handle a missing value
 
@@ -171,8 +194,6 @@ After `IfNull`, `project` is no longer nullable. Foam lists `ProjectNotFound` as
 Use `IfNull` when `null` is the only problem. If the operation also needs to distinguish a read-only project from a writable one, use a `switch` expression:
 
 ```csharp
-public sealed record ProjectLocked(int Id);
-
 [Step]
 public sealed partial record OpenProject(int Id)
 {
@@ -223,10 +244,9 @@ Run `CreateProject` only when the lookup returns `null`. Otherwise, keep the exi
 
 ```csharp
 from found in FindProjectById(Id)
-from project in Choice<Project>(found is null
+select found is null
     ? CreateProject(Id, Name)
-    : Ok(found))
-select project
+    : Ok(found)
 ```
 
 </Linq>
@@ -234,9 +254,9 @@ select project
 
 ```csharp
 FindProjectById(Id)
-    .Then(project => Choice<Project>(project is null
+    .Then(project => project is null
         ? CreateProject(Id, Name)
-        : Ok(project)))
+        : Ok(project))
 ```
 
 </Fluent>

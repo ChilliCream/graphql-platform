@@ -4,26 +4,25 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Tests;
 
-public sealed partial class ChoiceTests
+public sealed partial class BranchTests
 {
-    private const string OutcomeChoice = "Flag ? Ok(new Project(Id, Name))SUPPRESS : Error(new Rejected(Id))SUPPRESS";
+    private const string OutcomeConditional =
+        "Flag ? Ok(new Project(Id, Name))SUPPRESS : Error(new Rejected(Id))SUPPRESS";
     private const string OutcomeSwitch =
         "Flag switch { true => Ok(new Project(Id, Name))SUPPRESS, _ => Error(new Rejected(Id))SUPPRESS }";
 
     public static MatrixTheoryData<string, bool> SuppressedOutcomePlans
         => new(
             [
-                OutcomeChoice,
+                OutcomeConditional,
                 OutcomeSwitch,
-                "Choice<Project>(" + OutcomeChoice + ")",
-                "Choice<Project>(" + OutcomeSwitch + ")",
                 "Load(Id).Then(p => Ok(p)SUPPRESS)",
-                "Load(Id).Then<Project, Project>(p => " + OutcomeChoice + ")",
+                "Load(Id).Then<Project, Project>(p => " + OutcomeConditional + ")",
                 "Load(Id).Do(CanWrite).Then(p => Rename(p, Name).OrElse(e => Error(e)SUPPRESS))",
                 "Load(Id).OrElse(e => Error(e)SUPPRESS)",
                 "Load(Id).OrElse(e => (Error(e))SUPPRESS)",
                 "Load(Id).OrElse(e => eSUPPRESS)",
-                "Load(Id).OrElse(_ => " + OutcomeChoice + ")",
+                "Load(Id).OrElse(_ => " + OutcomeConditional + ")",
                 "Load(Id).OrElse(e => Flag ? Ok(new Project(Id, Name))SUPPRESS : Error(e)SUPPRESS)",
                 "Load(Id).OrElse(e => e switch { Missing when Flag => Ok(new Project(Id, Name))SUPPRESS, _ => Error(e)SUPPRESS })",
                 "Load(Id).OrElse(e => e switch { Missing when Flag => Ok(new Project(Id, Name))SUPPRESS, _ => eSUPPRESS })",

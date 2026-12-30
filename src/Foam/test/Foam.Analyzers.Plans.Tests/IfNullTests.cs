@@ -169,7 +169,7 @@ public sealed class IfNullTests
             },
             { "conditional arm", "Id > 4 ? Ok(\"other\") : " + Find + Name, 2, "missing 2" },
             { "parenthesized conditional", "(Id > 4 ? Find(1) : Find(Id))" + Lift + Name, 2, "missing 2" },
-            { "Choice arm", "Choice<Project>(Id > 4 ? Create(Id) : " + Find + ")" + Name, 2, "missing 2" },
+            { "lift in one arm", "(Id > 4 ? Create(Id) : " + Find + ")" + Name, 2, "missing 2" },
             { "WhenAll child", "WhenAll(" + Find + ", Number(1)).Map((p, n) => p.Name + n)", 1, "p11" },
             { "wrapper child", "Keep(" + Find + ")" + Name, 2, "missing 2" },
             { "wrapper source", "Keep(Find(Id))" + Lift + Name, 2, "missing 2" },
@@ -361,7 +361,7 @@ public sealed class IfNullTests
     [InlineData(Find + ".Then(p => Write(p))", "FOAM401")]
     [InlineData("Create(Id).Then(p => " + GuardedFind + ")" + Name, "FOAM401")]
     [InlineData("Create(Id).Then(p => Keep(" + GuardedFind + "))" + Name, "FOAM401")]
-    [InlineData("Create(Id).Then(p => Choice<Project>(Id > 3 ? Create(Id) : " + GuardedFind + "))" + Name, "FOAM401")]
+    [InlineData("Create(Id).Then(p => Id > 3 ? Create(Id) : " + GuardedFind + ")" + Name, "FOAM401")]
     [InlineData("from p in Create(Id) let hidden = " + GuardedFind + " select p.Name", "FOAM205")]
     [InlineData("Create(Id).Map(p => " + GuardedFind + ").Map(_ => \"hidden\")", "FOAM205")]
     [InlineData(

@@ -61,7 +61,6 @@ public sealed class RunnableOkTests
                 ("Forward((IStep<Project>)Ok(Load(1)))", "1"),
                 ("Forward((Ok(Load(1)))!)", "1"),
                 ("Forward(from x in Ok(Load(1)) select x)", "1"),
-                ("Forward(Choice<Project>(Ok(Load(1))))", "1"),
                 ("Forward(Ok(new Project(4)))", "4"),
                 ("from p in Load(Id) from q in Forward(Ok(Load(p.Id))) select q", "1"),
                 ("WhenAll(Forward(Ok(Load(1))), Load(2)).Map((a, b) => a)", "1"),
