@@ -215,11 +215,14 @@ type User @key(fields: "id") {
 }
 ```
 
-Composition emits one diagnostic per non-shareable definition, so both source schemas are reported:
+Composition emits one diagnostic per non-shareable definition, so both source schemas are reported. Each diagnostic states the problem and, on the `Fix:` line, how to resolve it:
 
-> The field 'User.name' in schema 'Accounts' must be shareable.
->
-> The field 'User.name' in schema 'Reviews' must be shareable.
+```text
+❌ [ERR] The field 'User.name' in schema 'Accounts' must be shareable. (INVALID_FIELD_SHARING)
+   Fix: Add @shareable to 'User.name', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.
+❌ [ERR] The field 'User.name' in schema 'Reviews' must be shareable. (INVALID_FIELD_SHARING)
+   Fix: Add @shareable to 'User.name', or to its type, in every source schema that defines the field. If only one source schema should resolve the field, remove it from the other source schemas.
+```
 
 Add `@shareable` to `User.name` in both source schemas that define it. See [Field Ownership](./field-ownership-and-sharing.md) for when sharing is appropriate.
 
@@ -232,6 +235,8 @@ If you do not want to mark shared fields manually, you can set the per-source-sc
 This is the complete list of diagnostic codes the composition pipeline emits, grouped by severity. Codes are stable identifiers and are safe to match on in CI scripts.
 
 The placeholders `{0}`, `{1}`, etc. in the message column are replaced with the relevant type, field, or schema name when the diagnostic is emitted.
+
+Most diagnostics also carry a fix proposal that names the affected type, field, and source schema. The Nitro CLI prints it on a `Fix:` line below the message, and programmatic composition exposes it as `LogEntry.Resolution`, which is `null` when a diagnostic has no proposal. The "How to resolve" column below gives the background for each code.
 
 ## Errors
 

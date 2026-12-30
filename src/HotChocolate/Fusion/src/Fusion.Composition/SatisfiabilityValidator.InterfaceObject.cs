@@ -91,7 +91,11 @@ internal sealed partial class SatisfiabilityValidator
                 string.Format(
                     SatisfiabilityValidator_InterfaceObjectNoLookup,
                     standInSchemaName,
-                    interfaceType.Name));
+                    interfaceType.Name),
+                string.Format(
+                    SatisfiabilityValidator_InterfaceObjectNoLookup_Resolution,
+                    interfaceType.Name,
+                    standInSchemaName));
         }
     }
 
@@ -174,7 +178,11 @@ internal sealed partial class SatisfiabilityValidator
                 interfaceType.Name,
                 standInSchemaName,
                 string.Join(", ", uncoveredTypes.Select(t => $"'{t}'")),
-                string.Join(", ", introducingSchemas.Select(s => $"'{s}'"))));
+                string.Join(", ", introducingSchemas.Select(s => $"'{s}'"))),
+            string.Format(
+                SatisfiabilityValidator_InterfaceObjectNoCoveringLookup_Resolution,
+                interfaceType.Name,
+                string.Join(", ", uncoveredTypes.Select(t => $"'{t}'"))));
     }
 
     private OpaquePosition? FindClientAccessibleOpaquePosition(
@@ -335,7 +343,7 @@ internal sealed partial class SatisfiabilityValidator
         }
     }
 
-    private void ReportError(string message)
+    private void ReportError(string message, string resolution)
     {
         var error = new SatisfiabilityError(message);
 
@@ -345,6 +353,7 @@ internal sealed partial class SatisfiabilityValidator
                 .SetCode(LogEntryCodes.UnsatisfiableQueryPath)
                 .SetSeverity(LogSeverity.Error)
                 .SetExtension("error", error)
+                .SetResolution(resolution)
                 .Build());
     }
 

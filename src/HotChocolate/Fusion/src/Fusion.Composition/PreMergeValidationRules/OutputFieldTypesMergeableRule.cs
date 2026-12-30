@@ -48,6 +48,7 @@ internal sealed class OutputFieldTypesMergeableRule : IEventHandler<OutputFieldG
             OutputFieldTypesNotMergeable(
                 fieldGroup[0].Field,
                 fieldGroup[0].Schema,
+                fieldGroup[offendingIndex].Field,
                 fieldGroup[offendingIndex].Schema));
     }
 }

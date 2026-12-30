@@ -127,6 +127,53 @@ public sealed class AspireCompositionHelperTests
         }
     }
 
+    [Fact]
+    public async Task TryComposeAsync_Should_LogResolution_When_CompositionFails()
+    {
+        // arrange
+        var archivePath = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(),
+            System.IO.Path.GetRandomFileName());
+        using var settings = JsonDocument.Parse("""{ "name": "Products" }""");
+        var products = CreateSourceSchema(
+            "Products",
+            allocatedHttpEndpointUrl: null,
+            settings,
+            "type Query { product: String @provides(fields: \"name\") }");
+        var logger = new FakeLogger<SchemaComposition>();
+
+        try
+        {
+            // act
+            var success = await AspireCompositionHelper.TryComposeAsync(
+                archivePath,
+                seedArchivePath: null,
+                [products],
+                new GraphQLCompositionSettings(),
+                environment: null,
+                logger,
+                TestContext.Current.CancellationToken);
+
+            // assert
+            Assert.False(success);
+            var error = Assert.Single(
+                logger.Collector.GetSnapshot(),
+                entry => entry.Level is LogLevel.Error);
+            error.Message.ReplaceLineEndings("\n").MatchInlineSnapshot(
+                """
+                The field 'Query.product' in schema 'Products' includes a @provides directive, but does not return a composite type. Fix: Remove @provides from 'Query.product' in schema 'Products', or change the field to return an object, interface or union type.
+                Composition failed:
+                """);
+        }
+        finally
+        {
+            if (File.Exists(archivePath))
+            {
+                File.Delete(archivePath);
+            }
+        }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(ShareableFieldRuntimeTypeRouting.SourceLocal)]
