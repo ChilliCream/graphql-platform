@@ -1,0 +1,267 @@
+title: Execute_Should_ReportErrorAtParentObject_When_NonNullRequiredFieldIsNullWithError
+request:
+  onError: "Null"
+  document: |
+    {
+      orders {
+        nr
+        item {
+          sku
+          strictWeight(unit: "kg")
+          strictCost
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 1,
+            "item": {
+              "sku": "s1",
+              "strictWeight": 1002,
+              "strictCost": "s1:2"
+            }
+          },
+          {
+            "nr": 2,
+            "item": {
+              "sku": "s2",
+              "strictWeight": 1002,
+              "strictCost": null
+            }
+          },
+          {
+            "nr": 3,
+            "item": {
+              "sku": "s3",
+              "strictWeight": 1002,
+              "strictCost": "s3:2"
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "strictWeight of s2 failed",
+          "path": [
+            "orders",
+            1,
+            "item"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Item @key(fields: "sku") {
+        sku: String!
+        strictWeight(unit: String): Int!
+      }
+
+      type Order {
+        nr: Int!
+        item: Item
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_8303c7b7_1 {
+              orders {
+                nr
+                item {
+                  sku
+                  strictWeight(unit: "kg")
+                  fusion__requirement_strictWeight_0: strictWeight
+                }
+              }
+            }
+        response:
+          contentType: application/json; charset=utf-8
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "strictWeight of s2 failed",
+                    "path": [
+                      "orders",
+                      1,
+                      "item",
+                      "fusion__requirement_strictWeight_0"
+                    ]
+                  }
+                ],
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 1,
+                      "item": {
+                        "sku": "s1",
+                        "strictWeight": 1002,
+                        "fusion__requirement_strictWeight_0": 2
+                      }
+                    },
+                    {
+                      "nr": 2,
+                      "item": {
+                        "sku": "s2",
+                        "strictWeight": 1002,
+                        "fusion__requirement_strictWeight_0": null
+                      }
+                    },
+                    {
+                      "nr": 3,
+                      "item": {
+                        "sku": "s3",
+                        "strictWeight": 1002,
+                        "fusion__requirement_strictWeight_0": 2
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        strictCost(weight: Int @require(field: "strictWeight")): String
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_8303c7b7_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+              itemBySku(sku: $__fusion_1_sku) {
+                strictCost(weight: $__fusion_2_weight)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_sku": "s1",
+                "__fusion_2_weight": 2
+              },
+              {
+                "__fusion_1_sku": "s3",
+                "__fusion_2_weight": 2
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "strictCost": "s1:2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "strictCost": "s3:2"
+                  }
+                }
+              }
+operationPlan:
+  id: 404246807dce6d0e462a2ea6d6f3e7946d29e3ddb1a2f16f5335899bf7c7bb25
+  operation:
+    - document: |
+        {
+          orders {
+            nr
+            item {
+              sku
+              sku @fusion__requirement
+              strictWeight(unit: "kg")
+              strictCost
+              fusion__requirement_strictWeight_0: strictWeight @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: bf1374fc09515268c508f62f1122bd26
+      hash: 8303c7b72eb4266f8d1922f5874da3b8
+      shortHash: 8303c7b7
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_8303c7b7_1
+        kind: Query
+        document: |
+          query Op_8303c7b7_1 {
+            orders {
+              nr
+              item {
+                sku
+                strictWeight(unit: "kg")
+                fusion__requirement_strictWeight_0: strictWeight
+              }
+            }
+          }
+        hash: 5a8aa4679f0555325ef5551efa99d0343f0631685cba380ca352af2ad1bc27f4
+        shortHash: 5a8aa467
+        xxHash: 17141363181978610297
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_8303c7b7_2
+        kind: Query
+        document: |
+          query Op_8303c7b7_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+            itemBySku(sku: $__fusion_1_sku) {
+              strictCost(weight: $__fusion_2_weight)
+            }
+          }
+        hash: 3bb1ec860c7b2fda58e6809ab3de346878e5d98a9af3c8c2c12bf3f9f5ef80c2
+        shortHash: 3bb1ec86
+        xxHash: 11122243428738670341
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { strictCost }
+      source: $.itemBySku
+      target: $.orders.item
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.item
+          selectionMap: >-
+            sku
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.item
+          internalAlias: fusion__requirement_strictWeight_0
+          selectionMap: >-
+            strictWeight
+      dependencies:
+        - id: 1

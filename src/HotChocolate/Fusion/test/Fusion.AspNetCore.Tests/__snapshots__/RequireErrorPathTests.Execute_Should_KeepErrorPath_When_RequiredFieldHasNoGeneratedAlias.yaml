@@ -1,0 +1,266 @@
+title: Execute_Should_KeepErrorPath_When_RequiredFieldHasNoGeneratedAlias
+request:
+  document: |
+    {
+      orders {
+        nr
+        item {
+          sku
+          cost
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "nr": 1,
+            "item": {
+              "sku": "s1",
+              "cost": "s1:2"
+            }
+          },
+          {
+            "nr": 2,
+            "item": {
+              "sku": "s2",
+              "cost": null
+            }
+          },
+          {
+            "nr": 3,
+            "item": {
+              "sku": "s3",
+              "cost": "s3:2"
+            }
+          }
+        ]
+      },
+      "errors": [
+        {
+          "message": "weight of s2 failed",
+          "path": [
+            "orders",
+            1,
+            "item",
+            "weight"
+          ]
+        }
+      ]
+    }
+sourceSchemas:
+  - name: orders
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Item @key(fields: "sku") {
+        weight(unit: String): Int
+        part(unit: String): Part
+        scores(unit: String): [Int]
+        sku: String!
+      }
+
+      type Order {
+        nr: Int!
+        item: Item
+        items: [Item!]!
+      }
+
+      type Part {
+        size: Int
+        sku: String!
+        unit: String
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_857f5e24_1 {
+              orders {
+                nr
+                item {
+                  sku
+                  weight
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "errors": [
+                  {
+                    "message": "weight of s2 failed",
+                    "path": [
+                      "orders",
+                      1,
+                      "item",
+                      "weight"
+                    ]
+                  }
+                ],
+                "data": {
+                  "orders": [
+                    {
+                      "nr": 1,
+                      "item": {
+                        "sku": "s1",
+                        "weight": 2
+                      }
+                    },
+                    {
+                      "nr": 2,
+                      "item": {
+                        "sku": "s2",
+                        "weight": null
+                      }
+                    },
+                    {
+                      "nr": 3,
+                      "item": {
+                        "sku": "s3",
+                        "weight": 2
+                      }
+                    }
+                  ]
+                }
+              }
+  - name: shipping
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemBySku(sku: String!): Item @lookup @internal
+      }
+
+      type Item @key(fields: "sku") {
+        cost(weight: Int @require(field: "weight")): String
+        partCost(size: Int @require(field: "part.size")): String
+        scoreCost(scores: [Int] @require(field: "scores")): String
+        sku: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_857f5e24_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+              itemBySku(sku: $__fusion_1_sku) {
+                cost(weight: $__fusion_2_weight)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_sku": "s1",
+                "__fusion_2_weight": 2
+              },
+              {
+                "__fusion_1_sku": "s3",
+                "__fusion_2_weight": 2
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "cost": "s1:2"
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "itemBySku": {
+                    "cost": "s3:2"
+                  }
+                }
+              }
+operationPlan:
+  id: 4fdceb7f72997db21b8f83842069d9649a9bc88d78570b95c5451a3f556027da
+  operation:
+    - document: |
+        {
+          orders {
+            nr
+            item {
+              sku
+              sku @fusion__requirement
+              cost
+              weight @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: 3ee6b9672f0346eb1c43b9a3ac75eb90
+      hash: 857f5e2488b8559176281fe16e041d4c
+      shortHash: 857f5e24
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: orders
+      operation:
+        name: Op_857f5e24_1
+        kind: Query
+        document: |
+          query Op_857f5e24_1 {
+            orders {
+              nr
+              item {
+                sku
+                weight
+              }
+            }
+          }
+        hash: 5225cda5795c621941ede6bbe2ffb0eaf58459228ad1c8af4499d3b6f079aaff
+        shortHash: 5225cda5
+        xxHash: 3615270184805463796
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: shipping
+      operation:
+        name: Op_857f5e24_2
+        kind: Query
+        document: |
+          query Op_857f5e24_2($__fusion_1_sku: String!, $__fusion_2_weight: Int) {
+            itemBySku(sku: $__fusion_1_sku) {
+              cost(weight: $__fusion_2_weight)
+            }
+          }
+        hash: 6d3d219f1d23a5b5c6c929ef8667c29424c9add58d983dfec3be9b4a1211cd41
+        shortHash: 6d3d219f
+        xxHash: 3582207811485061239
+      lookupTypeName: Item
+      resultSelectionSet: >-
+        { cost }
+      source: $.itemBySku
+      target: $.orders.item
+      requirements:
+        - name: __fusion_1_sku
+          type: String!
+          path: $.orders.item
+          selectionMap: >-
+            sku
+        - name: __fusion_2_weight
+          type: Int
+          path: $.orders.item
+          selectionMap: >-
+            weight
+      dependencies:
+        - id: 1
