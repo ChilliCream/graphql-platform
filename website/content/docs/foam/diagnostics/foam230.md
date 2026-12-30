@@ -67,3 +67,5 @@ public sealed partial record ReadProject(int Id)
 ```
 
 If one arm already gives C# the common type, leave the step as it is. For example, `Id > 0 ? GetProjectById(Id) : Ok(new Project(0))` needs no extra `Ok(...)`.
+
+When several branches in one chain, query or call need `Ok(...)`, C# can report only its own error, such as CS0411, without FOAM230. A nullable warning in a branch can hide FOAM230 too. In each of these branches, wrap one step in `Ok(...)`.
