@@ -1,0 +1,319 @@
+title: Defer_NestedDefer_Should_FetchFromParentSchemaLookup_When_AnotherSchemaHasLookupForType
+request:
+  document: |
+    {
+      productBySlug(slug: "table") {
+        id
+        ... @defer(label: "A") {
+          name
+          ... @defer(label: "B") {
+            slug
+          }
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 3,
+    "initial": {
+      "data": {
+        "productBySlug": {
+          "id": 123
+        }
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "productBySlug"
+        ],
+        "label": "A"
+      },
+      {
+        "id": "1",
+        "path": [
+          "productBySlug"
+        ],
+        "label": "B"
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "productBySlug"
+        ],
+        "data": {
+          "name": "Product: UHJvZHVjdDoyMTMwNzYzOTMz"
+        }
+      },
+      {
+        "id": "1",
+        "path": [
+          "productBySlug"
+        ],
+        "data": {
+          "slug": "Product: UHJvZHVjdDoyMTMwNzYzOTMz"
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      },
+      {
+        "id": "1"
+      }
+    ],
+    "final": {
+      "data": {
+        "productBySlug": {
+          "id": 123,
+          "name": "Product: UHJvZHVjdDoyMTMwNzYzOTMz",
+          "slug": "Product: UHJvZHVjdDoyMTMwNzYzOTMz"
+        }
+      }
+    }
+  }
+sourceSchemas:
+  - name: catalog
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        productById(id: Int!): Product @lookup @shareable
+        productBySlug(slug: String!): Product
+      }
+
+      type Product {
+        id: Int!
+        slug: String!
+        name: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_ca2990e1_1 {
+              productBySlug(slug: "table") {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "productBySlug": {
+                    "id": 123
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_1($__fusion_1_id: Int!) {
+              productById(id: $__fusion_1_id) {
+                name
+                id
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": 123
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "name": "Product: UHJvZHVjdDoyMTMwNzYzOTMz",
+                    "id": 123
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_1($__fusion_1_id: Int!) {
+              productById(id: $__fusion_1_id) {
+                slug
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": 123
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "productById": {
+                    "slug": "Product: UHJvZHVjdDoyMTMwNzYzOTMz"
+                  }
+                }
+              }
+  - name: reviews
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        productById(id: Int!): Product @lookup @shareable
+      }
+
+      type Product {
+        id: Int!
+        rating: Float!
+      }
+operationPlan:
+  id: e2cad607c30bb6b210c464c0e1ed4167532978ffc507500ff81032b16c4ab3dd
+  operation:
+    - document: |
+        {
+          productBySlug(slug: "table") {
+            id
+            id @fusion__requirement
+          }
+        }
+      kind: Query
+      id: ba04c414b34a0480d591703b505b346e
+      hash: ca2990e18b23cd6fb661a0cde8f10fd2
+      shortHash: ca2990e1
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: catalog
+      operation:
+        name: Op_ca2990e1_1
+        kind: Query
+        document: |
+          query Op_ca2990e1_1 {
+            productBySlug(slug: "table") {
+              id
+            }
+          }
+        hash: 9625814c959b2122fa762fc0e98f706afc9e47113aac8597c863263ac49fbb4c
+        shortHash: 9625814c
+        xxHash: 8372463918437496444
+      resultSelectionSet: >-
+        { productBySlug }
+  deliveryGroups:
+    - id: 0
+      path: $.productBySlug
+      label: A
+    - id: 1
+      path: $.productBySlug
+      label: B
+      parentId: 0
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 1
+      requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.productBySlug
+          selectionMap: >-
+            id
+      operation:
+        - document: |
+            {
+              productBySlug(slug: "table") {
+                name
+                id @fusion__requirement
+              }
+            }
+          kind: Query
+          id: ba04c414b34a0480d591703b505b346e#defer_0
+          hash: ca2990e18b23cd6fb661a0cde8f10fd2#defer_0
+          shortHash: ca2990e1
+      nodes:
+        - id: 1
+          type: Operation
+          schema: catalog
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1($__fusion_1_id: Int!) {
+                productById(id: $__fusion_1_id) {
+                  name
+                  id
+                }
+              }
+            hash: c06090a646c7d6d79199ca55ab52cdfdc8246fee2d3de4a7775a9e0329733ca8
+            shortHash: c06090a6
+            xxHash: 1364374404053602834
+          lookupTypeName: Product
+          resultSelectionSet: >-
+            { name id }
+          source: $.productById
+          target: $.productBySlug
+          requirements:
+            - name: __fusion_1_id
+              type: Int!
+              path: $.productBySlug
+              selectionMap: >-
+                id
+          dependencies:
+            - parentNodeId: 1
+    - deliveryGroupIds:
+        - 1
+      parentNodeId: 1
+      requirements:
+        - name: __fusion_1_id
+          type: Int!
+          path: $.productBySlug
+          selectionMap: >-
+            id
+      operation:
+        - document: |
+            {
+              productBySlug(slug: "table") {
+                slug
+                id @fusion__requirement
+              }
+            }
+          kind: Query
+          id: ba04c414b34a0480d591703b505b346e#defer_1
+          hash: ca2990e18b23cd6fb661a0cde8f10fd2#defer_1
+          shortHash: ca2990e1
+      nodes:
+        - id: 1
+          type: Operation
+          schema: catalog
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1($__fusion_1_id: Int!) {
+                productById(id: $__fusion_1_id) {
+                  slug
+                }
+              }
+            hash: 7fcbe80f8a5b56bd9b8ce103ef3ff026c68a3024d3c06a2a4b8d6be073af5d01
+            shortHash: 7fcbe80f
+            xxHash: 7254386936474199736
+          lookupTypeName: Product
+          resultSelectionSet: >-
+            { slug }
+          source: $.productById
+          target: $.productBySlug
+          requirements:
+            - name: __fusion_1_id
+              type: Int!
+              path: $.productBySlug
+              selectionMap: >-
+                id
+          dependencies:
+            - parentNodeId: 1

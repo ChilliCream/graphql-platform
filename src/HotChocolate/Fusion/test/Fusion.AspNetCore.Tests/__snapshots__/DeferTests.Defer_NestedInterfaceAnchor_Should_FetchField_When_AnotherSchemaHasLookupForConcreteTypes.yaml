@@ -1,0 +1,264 @@
+title: Defer_NestedInterfaceAnchor_Should_FetchField_When_AnotherSchemaHasLookupForConcreteTypes
+request:
+  document: |
+    {
+      item(id: "i2") {
+        id
+        media {
+          id
+          ... @defer {
+            title
+          }
+        }
+      }
+    }
+stableResponseStream: |
+  {
+    "kind": "stable-stream",
+    "payloadCount": 2,
+    "initial": {
+      "data": {
+        "item": {
+          "id": "i2",
+          "media": {
+            "id": "m2"
+          }
+        }
+      }
+    },
+    "pending": [
+      {
+        "id": "0",
+        "path": [
+          "item",
+          "media"
+        ]
+      }
+    ],
+    "incremental": [
+      {
+        "id": "0",
+        "path": [
+          "item",
+          "media"
+        ],
+        "data": {
+          "title": "Video m2"
+        }
+      }
+    ],
+    "completed": [
+      {
+        "id": "0"
+      }
+    ],
+    "final": {
+      "data": {
+        "item": {
+          "id": "i2",
+          "media": {
+            "id": "m2",
+            "title": "Video m2"
+          }
+        }
+      }
+    }
+  }
+sourceSchemas:
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        items: [Item!]!
+        item(id: String!): Item
+        media(id: String!): Media
+        itemById(id: String!): Item @lookup @internal
+        photoById(id: String!): Photo @lookup @internal
+        videoById(id: String!): Video @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: String!
+        media: Media
+        asset: Asset
+      }
+
+      type Photo implements Media @key(fields: "id") {
+        id: String!
+        title: String!
+      }
+
+      type Video implements Media @key(fields: "id") {
+        id: String!
+        title: String!
+      }
+
+      interface Media {
+        id: String!
+        title: String!
+      }
+
+      union Asset = Photo | Video
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_201473d5_1 {
+              item(id: "i2") {
+                id
+                media {
+                  __typename
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "item": {
+                    "id": "i2",
+                    "media": {
+                      "__typename": "Video",
+                      "id": "m2"
+                    }
+                  }
+                }
+              }
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_defer_1 {
+              item(id: "i2") {
+                media {
+                  __typename
+                  title
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "item": {
+                    "media": {
+                      "__typename": "Video",
+                      "title": "Video m2"
+                    }
+                  }
+                }
+              }
+  - name: r
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        itemById(id: String!): Item @lookup @internal
+        photoById(id: String!): Photo @lookup @internal
+        videoById(id: String!): Video @lookup @internal
+      }
+
+      type Item @key(fields: "id") {
+        id: String!
+        stock: Int!
+      }
+
+      type Photo @key(fields: "id") {
+        id: String!
+        rating: Int!
+      }
+
+      type Video @key(fields: "id") {
+        id: String!
+        rating: Int!
+      }
+operationPlan:
+  id: a63fa8081263ef2a9aec16980e45d9a1ac0e917ccd5f6e9cd22a95b3a2ba4aa5
+  operation:
+    - document: |
+        {
+          item(id: "i2") {
+            id
+            media {
+              __typename @fusion__requirement
+              id
+            }
+          }
+        }
+      kind: Query
+      id: 3a0680b114593abbc92c5bc4f201071e
+      hash: 201473d5b920e8692153f32dada16cd1
+      shortHash: 201473d5
+  searchSpace: 1
+  expandedNodes: 1
+  nodes:
+    - id: 1
+      type: Operation
+      schema: c
+      operation:
+        name: Op_201473d5_1
+        kind: Query
+        document: |
+          query Op_201473d5_1 {
+            item(id: "i2") {
+              id
+              media {
+                __typename
+                id
+              }
+            }
+          }
+        hash: 3711ff7fbd061a387c1772395903826f380548bb30298ed24383573723d5e7f3
+        shortHash: 3711ff7f
+        xxHash: 7173178546788994208
+      resultSelectionSet: >-
+        { item }
+  deliveryGroups:
+    - id: 0
+      path: $.item.media
+  incrementalPlans:
+    - deliveryGroupIds:
+        - 0
+      parentNodeId: 1
+      operation:
+        - document: |
+            {
+              item(id: "i2") {
+                media {
+                  __typename @fusion__requirement
+                  title
+                }
+              }
+            }
+          kind: Query
+          id: 3a0680b114593abbc92c5bc4f201071e#defer_0
+          hash: 201473d5b920e8692153f32dada16cd1#defer_0
+          shortHash: 201473d5
+      nodes:
+        - id: 1
+          type: Operation
+          schema: c
+          operation:
+            name: Op_defer_1
+            kind: Query
+            document: |
+              query Op_defer_1 {
+                item(id: "i2") {
+                  media {
+                    __typename
+                    title
+                  }
+                }
+              }
+            hash: bc95a848983b3b7dc64618ba6b03ed0aeded201cc2710324a97b7b9b7630f73f
+            shortHash: bc95a848
+            xxHash: 1593000406651870217
+          resultSelectionSet: >-
+            { item }

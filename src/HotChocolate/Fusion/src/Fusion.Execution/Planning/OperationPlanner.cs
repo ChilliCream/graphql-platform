@@ -74,7 +74,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 18, 0);
+    public static Version Version { get; } = new(2, 23, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -748,7 +748,7 @@ public sealed partial class OperationPlanner
             return null;
         }
 
-        var candidates = new PlanQueue(_schema);
+        var candidates = new PlanQueue(_schema) { AllowDeferAnchorReentry = possiblePlans.AllowDeferAnchorReentry };
 
         while (true)
         {

@@ -1,0 +1,89 @@
+id: 334ab6bf6bfbf78b3ba3e93f38d4755dfc81cc839fcc82ab744ecc77c267279b
+operation:
+  - document: |
+      {
+        productBySlug(slug: "table") {
+          id
+          slug @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: catalog
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          productBySlug(slug: "table") {
+            id
+            slug
+          }
+        }
+      hash: 062667777aef0e9d9f552ab17aba844de766408ffd4bd44e86fbe074a7af4cec
+      shortHash: "06266777"
+      xxHash: 4819361540252236146
+    resultSelectionSet: >-
+      { productBySlug }
+deliveryGroups:
+  - id: 0
+    path: $.productBySlug
+    label: A
+incrementalPlans:
+  - deliveryGroupIds:
+      - 0
+    parentNodeId: 1
+    requirements:
+      - name: __fusion_1_slug
+        type: String!
+        path: $.productBySlug
+        selectionMap: >-
+          slug
+    operation:
+      - document: |
+          {
+            productBySlug(slug: "table") {
+              name
+              slug @fusion__requirement
+            }
+          }
+        kind: Query
+        id: 123456789101112#defer_0
+        hash: 123456789101112#defer_0
+        shortHash: "123456789101112"
+    nodes:
+      - id: 1
+        type: Operation
+        schema: catalog
+        operation:
+          name: Op_defer_1
+          kind: Query
+          document: |
+            query Op_defer_1($__fusion_1_slug: String!) {
+              productBySlug(slug: $__fusion_1_slug) {
+                name
+              }
+            }
+          hash: f64f4e8c2acc242182724243e08c3308fe735f32e1044fe0675ee5f031b8cef1
+          shortHash: f64f4e8c
+          xxHash: 5706895332892209296
+        lookupTypeName: Product
+        resultSelectionSet: >-
+          { name }
+        source: $.productBySlug
+        target: $.productBySlug
+        requirements:
+          - name: __fusion_1_slug
+            type: String!
+            path: $.productBySlug
+            selectionMap: >-
+              slug
+        dependencies:
+          - parentNodeId: 1

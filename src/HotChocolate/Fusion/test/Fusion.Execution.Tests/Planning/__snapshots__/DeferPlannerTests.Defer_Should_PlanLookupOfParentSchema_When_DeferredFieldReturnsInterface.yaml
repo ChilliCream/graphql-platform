@@ -1,0 +1,95 @@
+id: b11217f700936f4140365dfa0bf51ccadcc036d692ba7044b1913a85beb3f6fc
+operation:
+  - document: |
+      {
+        item(id: "i2") {
+          id
+          id @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: c
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          item(id: "i2") {
+            id
+          }
+        }
+      hash: 271f91e9f48de3c78c13932bd77a4b04b9ce7e83f2d721980772337f589717b6
+      shortHash: 271f91e9
+      xxHash: 2210226863295567873
+    resultSelectionSet: >-
+      { item }
+deliveryGroups:
+  - id: 0
+    path: $.item
+incrementalPlans:
+  - deliveryGroupIds:
+      - 0
+    parentNodeId: 1
+    requirements:
+      - name: __fusion_1_id
+        type: String!
+        path: $.item
+        selectionMap: >-
+          id
+    operation:
+      - document: |
+          {
+            item(id: "i2") {
+              media {
+                __typename @fusion__requirement
+                id
+                title
+              }
+              id @fusion__requirement
+            }
+          }
+        kind: Query
+        id: 123456789101112#defer_0
+        hash: 123456789101112#defer_0
+        shortHash: "123456789101112"
+    nodes:
+      - id: 1
+        type: Operation
+        schema: c
+        operation:
+          name: Op_defer_1
+          kind: Query
+          document: |
+            query Op_defer_1($__fusion_1_id: String!) {
+              itemById(id: $__fusion_1_id) {
+                media {
+                  __typename
+                  id
+                  title
+                }
+              }
+            }
+          hash: 8a84fc0ac1a034525547e92e4e9d8da1c682e6e7500491f4fa7c4abd3e986db9
+          shortHash: 8a84fc0a
+          xxHash: 2582137276975357055
+        lookupTypeName: Item
+        resultSelectionSet: >-
+          { media }
+        source: $.itemById
+        target: $.item
+        requirements:
+          - name: __fusion_1_id
+            type: String!
+            path: $.item
+            selectionMap: >-
+              id
+        dependencies:
+          - parentNodeId: 1

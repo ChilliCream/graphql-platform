@@ -354,7 +354,18 @@ public sealed partial class OperationPlanner
             possiblePlans.Enqueue(node);
         }
 
-        var plan = Plan(operationId + "#defer_" + incrementalPlanId, possiblePlans, budget, cancellationToken);
+        var planId = operationId + "#defer_" + incrementalPlanId;
+        var plan = Plan(planId, possiblePlans, budget, cancellationToken);
+
+        if (!plan.HasValue && node.DeferAnchorPath is not null)
+        {
+            // A second search lets the path walk read a selection at the anchor from the schema that
+            // the self-reentry rule excludes. It runs only when the first search finds no plan, so a
+            // plan found without it is kept.
+            possiblePlans = new PlanQueue(_schema) { AllowDeferAnchorReentry = true };
+            possiblePlans.EnqueueBranches(node);
+            plan = Plan(planId, possiblePlans, budget, cancellationToken);
+        }
 
         if (!plan.HasValue)
         {

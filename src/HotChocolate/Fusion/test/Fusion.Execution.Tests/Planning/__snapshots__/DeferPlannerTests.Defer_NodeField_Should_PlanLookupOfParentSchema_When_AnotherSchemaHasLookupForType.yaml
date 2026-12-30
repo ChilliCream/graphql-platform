@@ -1,0 +1,113 @@
+id: aacfd99eccaad422b10985f91c686828f3cf2914a0f72908f9e4325c520da9a7
+operation:
+  - document: |
+      {
+        node(id: "UHJvZHVjdDox") {
+          __typename @fusion__requirement
+          id
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Node
+    idValue: "\"UHJvZHVjdDox\""
+    responseName: node
+    branches: {}
+    fallback: 2
+  - id: 2
+    type: Operation
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2 {
+          node(id: "UHJvZHVjdDox") {
+            __typename
+            id
+          }
+        }
+      hash: ca4a8afd3ec4ae5006250f71292a6ef62a5d30eeb346cf4a0d17f764bbd369a5
+      shortHash: ca4a8afd
+      xxHash: 9689980894152025024
+    resultSelectionSet: >-
+      { node }
+    dependencies:
+      - id: 1
+deliveryGroups:
+  - id: 0
+    path: $.node
+    label: A
+incrementalPlans:
+  - deliveryGroupIds:
+      - 0
+    parentNodeId: 2
+    operation:
+      - document: |
+          {
+            node(id: "UHJvZHVjdDox") {
+              __typename @fusion__requirement
+              ... on Product {
+                name
+              }
+            }
+          }
+        kind: Query
+        id: 123456789101112#defer_0
+        hash: 123456789101112#defer_0
+        shortHash: "123456789101112"
+    nodes:
+      - id: 1
+        type: Node
+        idValue: "\"UHJvZHVjdDox\""
+        responseName: node
+        branches:
+          Product: 3
+        fallback: 2
+      - id: 2
+        type: Operation
+        operation:
+          name: Op_defer_2
+          kind: Query
+          document: |
+            query Op_defer_2 {
+              node(id: "UHJvZHVjdDox") {
+                __typename
+              }
+            }
+          hash: 8c2c48c6919b8a9d25b4176257dc2fe3cb535339f8fb9b202459cac8e44d3ffe
+          shortHash: 8c2c48c6
+          xxHash: 1708065148443145137
+        resultSelectionSet: >-
+          { node }
+        dependencies:
+          - id: 1
+      - id: 3
+        type: Operation
+        schema: catalog
+        operation:
+          name: Op_defer_3
+          kind: Query
+          document: |
+            query Op_defer_3 {
+              node(id: "UHJvZHVjdDox") {
+                __typename
+                ... on Product {
+                  __typename
+                  name
+                }
+              }
+            }
+          hash: b1c4fd9a8af40d7595b8c9287a66f12f2bf0b157236c74f9f8fca98097ae36ec
+          shortHash: b1c4fd9a
+          xxHash: 15462992191807015686
+        lookupTypeName: Product
+        resultSelectionSet: >-
+          { node { __typename ... on Product { __typename name } } }
+        dependencies:
+          - id: 1

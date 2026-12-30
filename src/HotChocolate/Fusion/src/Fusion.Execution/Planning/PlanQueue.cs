@@ -29,6 +29,13 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
     public int Count => _queue.Count;
 
     /// <summary>
+    /// Whether the path walk may read a selection at the anchor of the planned deferred fragment
+    /// from the schema that the self-reentry rule excludes for it. A queue with this option plans no
+    /// field with a requirement.
+    /// </summary>
+    public bool AllowDeferAnchorReentry { get; init; }
+
+    /// <summary>
     /// Removes and returns the cheapest plan node.
     /// </summary>
     public bool TryDequeue(out PlanNode node, out double priority)
@@ -98,6 +105,10 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
 
             case OperationWorkItem { Kind: OperationWorkItemKind.Lookup } wi:
                 EnqueueLookupPlanNodes(planNodeTemplate, wi, excludedSchema: null);
+                break;
+
+            // The second search of a deferred fragment plans no field with a requirement.
+            case FieldRequirementWorkItem when AllowDeferAnchorReentry:
                 break;
 
             case FieldRequirementWorkItem wi:
@@ -208,11 +219,24 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         // for every candidate.
         foreach (var (toSchema, resolutionCost) in candidateSchemas)
         {
-            if (toSchema == excludedSchema
-                || (!workItem.AllowSourceSchemaReentry
-                    && toSchema == workItem.FromSchema
-                    && !onlyCandidateIsExcludedSelf))
+            if (toSchema == excludedSchema)
             {
+                continue;
+            }
+
+            if (!workItem.AllowSourceSchemaReentry
+                && toSchema == workItem.FromSchema
+                && !onlyCandidateIsExcludedSelf)
+            {
+                // The parent result already holds the deferred fragment's anchor, so the path
+                // walk may read a selection at the anchor from the excluded schema, while its
+                // lookups stay excluded.
+                if (AllowDeferAnchorReentry
+                    && workItem.SelectionSet.Path.Equals(planNodeTemplate.DeferAnchorPath))
+                {
+                    EnqueueParentPathLookupPlanNodes(planNodeTemplate, workItem, backlog, toSchema, resolutionCost);
+                }
+
                 continue;
             }
 
