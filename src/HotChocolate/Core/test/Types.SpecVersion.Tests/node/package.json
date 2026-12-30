@@ -2,7 +2,8 @@
   "private": true,
   "dependencies": {
     "graphql-october-2021": "npm:graphql@16.8.2",
-    "graphql-september-2025": "npm:graphql@16.13.2"
+    "graphql-september-2025": "npm:graphql@16.13.2",
+    "graphql-september-2026": "npm:graphql@17.1.0"
   },
   "devEngines": {
     "packageManager": {

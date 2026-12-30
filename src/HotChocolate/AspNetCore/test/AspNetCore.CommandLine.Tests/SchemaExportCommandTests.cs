@@ -221,7 +221,8 @@ public sealed class SchemaExportCommandTests : IDisposable
         Assert.Equal(1, exitCode);
         var error = Assert.Single(errors);
         Assert.Equal(
-            "Unknown spec version 'foo'. Supported values: 'october-2021', 'september-2025'.",
+            "Unknown spec version 'foo'. "
+            + "Supported values: 'october-2021', 'september-2025', 'september-2026'.",
             error.Message);
         Assert.False(File.Exists(tempFile + ".graphqls"));
     }

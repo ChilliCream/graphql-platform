@@ -19,7 +19,7 @@ internal static class SpecVersionSchemaRewriter
 
         foreach (var definition in schema.Definitions)
         {
-            if (ShouldRemoveDefinition(definition, removedDirectives))
+            if (ShouldRemoveDefinition(definition, context))
             {
                 rewritten = true;
                 continue;
@@ -68,15 +68,14 @@ internal static class SpecVersionSchemaRewriter
         }
     }
 
-    private static bool ShouldRemoveDefinition(
-        IDefinitionNode definition,
-        HashSet<string> removedDirectives)
+    private static bool ShouldRemoveDefinition(IDefinitionNode definition, RewriteContext context)
         => definition switch
         {
-            DirectiveExtensionNode => true,
+            DirectiveExtensionNode
+                => !context.Profile.IsDirectiveLocationAllowed("DIRECTIVE_DEFINITION"),
             DirectiveDefinitionNode directiveDefinition
                 => DirectiveNames.IsSpecDirective(directiveDefinition.Name.Value)
-                    || removedDirectives.Contains(directiveDefinition.Name.Value),
+                    || context.RemovedDirectives.Contains(directiveDefinition.Name.Value),
             ScalarTypeDefinitionNode scalar => SpecScalarNames.IsSpecScalar(scalar.Name.Value),
             _ => false
         };
@@ -268,7 +267,11 @@ internal static class SpecVersionSchemaRewriter
             "ARGUMENT_DEFINITION",
             context,
             out var arguments);
-        var directivesChanged = node.Directives.Count > 0;
+        var directivesChanged = RewriteDirectives(
+            node.Directives,
+            "DIRECTIVE_DEFINITION",
+            context,
+            out var directives);
 
         if (!locationsChanged && !argumentsChanged && !directivesChanged)
         {
@@ -281,7 +284,7 @@ internal static class SpecVersionSchemaRewriter
             node.Description,
             node.IsRepeatable,
             arguments,
-            [],
+            directives,
             locations);
     }
 
@@ -465,7 +468,8 @@ internal static class SpecVersionSchemaRewriter
 
     private static bool ShouldRemoveDirective(string name, string location, RewriteContext context)
     {
-        if (context.RemovedDirectives.Contains(name))
+        if (!context.Profile.IsDirectiveLocationAllowed(location)
+            || context.RemovedDirectives.Contains(name))
         {
             return true;
         }

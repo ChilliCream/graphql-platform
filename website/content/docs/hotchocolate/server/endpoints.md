@@ -320,7 +320,7 @@ app.UseEndpoints(endpoints =>
 
 With the above configuration, you can download your `schema.graphql` file from the `/graphql/schema` endpoint.
 
-Append `?spec-version=<value>` to `/graphql/schema.graphql`, `/graphql/schema` (including `/graphql/schema/`), or `/graphql/semantic-non-null-schema.graphql` to download SDL compatible with a GraphQL specification edition. Supported values are `october-2021` (also `2021-10`) and `september-2025` (also `2025-09`); values are case-insensitive.
+Append `?spec-version=<value>` to `/graphql/schema.graphql`, `/graphql/schema` (including `/graphql/schema/`), or `/graphql/semantic-non-null-schema.graphql` to download SDL compatible with a GraphQL specification edition. Supported values are `october-2021` (also `2021-10`), `september-2025` (also `2025-09`), and `september-2026` (also `2026-09`); values are case-insensitive.
 
 For example:
 
@@ -328,7 +328,7 @@ For example:
 /graphql/schema.graphql?spec-version=october-2021
 ```
 
-An unknown, empty, or whitespace-only value returns `400 Bad Request` with a GraphQL error such as `The spec version 'invalid' is not supported. Supported values: 'october-2021', 'september-2025'.` The `?types=` query parameter ignores `spec-version`. Schema responses are cached separately for each specification edition and have their own ETag values.
+An unknown, empty, or whitespace-only value returns `400 Bad Request` with a GraphQL error such as `The spec version 'invalid' is not supported. Supported values: 'october-2021', 'september-2025', 'september-2026'.` The `?types=` query parameter ignores `spec-version`. Schema responses are cached separately for each specification edition and have their own ETag values.
 
 # MapGraphQLPersistedOperations
 
