@@ -795,6 +795,15 @@
   <data name="LeafOutcomeAnalyzer_AnalyzeMethod_What" xml:space="preserve">
     <value>'{0}' returns an unclear outcome.</value>
   </data>
+  <data name="LeafOutcomeAnalyzer_DroppedResult_Discard" xml:space="preserve">
+    <value>Return 'Ok()' on success and 'Error(error)' with the concrete error on failure. If a call returns a result, check it before returning either outcome. To ignore the result intentionally, write '_ = {0}'.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_DroppedResult_Execute" xml:space="preserve">
+    <value>'{0}' drops '{1}' because 'Execute' does not return a result. Write '{2}' as the return type of 'Execute'.</value>
+  </data>
+  <data name="LeafOutcomeAnalyzer_DroppedResult_Explicit" xml:space="preserve">
+    <value>Return '{0}' on each success path and 'Error(error)' with the concrete error on each failure path. If a call returns a result, check it before returning either outcome.</value>
+  </data>
   <data name="MessageContractValidator_IncompatibleResponse_Avoid" xml:space="preserve">
     <value>Do not discard declared failures to keep a response-free command.</value>
   </data>

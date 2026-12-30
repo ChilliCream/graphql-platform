@@ -36,11 +36,15 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
     public List<ExpressionSyntax> ReadProvisional(LambdaExpressionSyntax syntax)
         => Read(syntax.ExpressionBody, syntax.Block, BindingPhase.Provisional);
 
-    public List<ExpressionSyntax> ReadBound(MethodDeclarationSyntax syntax)
-        => Read(syntax.ExpressionBody?.Expression, syntax.Body, BindingPhase.Final);
-
-    public List<ExpressionSyntax> ReadBound(LambdaExpressionSyntax syntax)
-        => Read(syntax.ExpressionBody, syntax.Block, BindingPhase.Final);
+    public List<ExpressionSyntax> ReadBound(SyntaxNode syntax, bool droppingResult = false, bool noValue = false)
+        => syntax is LambdaExpressionSyntax lambda
+            ? Read(lambda.ExpressionBody, lambda.Block, BindingPhase.Final, droppingResult, noValue)
+            : Read(
+                ((MethodDeclarationSyntax)syntax).ExpressionBody?.Expression,
+                ((MethodDeclarationSyntax)syntax).Body,
+                BindingPhase.Final,
+                droppingResult,
+                noValue);
 
     // A generated instance method can replace an extension that binds successfully in the first pass.
     public bool MayChangeBinding(ExpressionSyntax outcome)
@@ -80,7 +84,12 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
             );
     }
 
-    private List<ExpressionSyntax> Read(ExpressionSyntax? expression, BlockSyntax? body, BindingPhase phase)
+    private List<ExpressionSyntax> Read(
+        ExpressionSyntax? expression,
+        BlockSyntax? body,
+        BindingPhase phase,
+        bool droppingResult = false,
+        bool noValue = false)
     {
         var outcomes = new List<ExpressionSyntax>();
         if (expression is not null)
@@ -110,6 +119,15 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
             {
                 case ThrowExpressionSyntax:
                     return;
+                case AssignmentExpressionSyntax when noValue:
+                    return;
+                case BaseObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: 1 } creation
+                    when noValue
+                        && SymbolEqualityComparer.Default.Equals(
+                            model.GetTypeInfo(creation, cancellationToken).Type,
+                            symbols.ValueTask):
+                    Collect(creation.ArgumentList.Arguments[0].Expression);
+                    return;
                 case ConditionalExpressionSyntax choice:
                     Collect(choice.WhenTrue);
                     Collect(choice.WhenFalse);
@@ -120,10 +138,22 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
                         Collect(arm.Expression);
                     }
                     return;
-                case InvocationExpressionSyntax call
-                    when call.ArgumentList.Arguments.Count == 1
-                        && SymbolExtensions.NameOf(call.Expression) == "FromResult"
-                        && IsTaskResultFactory(call, phase):
+                case BinaryExpressionSyntax choice when droppingResult && choice.IsKind(SyntaxKind.CoalesceExpression):
+                    // A nullable result on the left can give the whole expression a result type.
+                    outcomes.Add(choice);
+                    Collect(choice.Left);
+                    Collect(choice.Right);
+                    return;
+                case CastExpressionSyntax cast when droppingResult && IsWideningCast(cast):
+                    Collect(cast.Expression);
+                    return;
+                case AwaitExpressionSyntax awaited
+                    when droppingResult
+                        && SymbolExtensions.Unwrap(awaited.Expression) is InvocationExpressionSyntax factory
+                        && IsTaskResultFactory(factory, phase):
+                    Collect(factory.ArgumentList.Arguments[0].Expression);
+                    return;
+                case InvocationExpressionSyntax call when IsTaskResultFactory(call, phase):
                     Collect(call.ArgumentList.Arguments[0].Expression);
                     return;
                 default:
@@ -133,8 +163,18 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
         }
     }
 
+    public bool IsWideningCast(CastExpressionSyntax cast)
+        => model.GetTypeInfo(cast.Type, cancellationToken).Type is { } target
+        && model.ClassifyConversion(cast.Expression, target) is { IsImplicit: true } conversion
+        && (conversion.IsBoxing || conversion.IsReference);
+
     private bool IsTaskResultFactory(InvocationExpressionSyntax call, BindingPhase phase)
     {
+        if (call.ArgumentList.Arguments.Count != 1
+            || SymbolExtensions.NameOf(call.Expression) != "FromResult")
+        {
+            return false;
+        }
         if (IsFrameworkFactory(model.GetSymbolInfo(call, cancellationToken).Symbol))
         {
             return true;

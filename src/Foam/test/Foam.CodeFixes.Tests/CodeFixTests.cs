@@ -90,6 +90,38 @@ public sealed class CodeFixTests
         """;
 
     [Theory]
+    [InlineData("private Result<Unit> Execute() => default;")]
+    [InlineData("private void Execute() => Write();")]
+    [InlineData("private IStep<Unit> Execute() => Save(); private IStep<Unit> Save() => Step(void () => Write());")]
+    public async Task RegisterCodeFixes_Should_OfferNoEdit_When_AnOutcomeNeedsFOAM301(string execute)
+    {
+        // arrange
+        const string id = "FOAM301";
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(
+            workspace,
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+
+            [Step] public sealed partial record SaveRecord
+            {
+                {{execute}}
+                private static Result<Unit> Write() => Ok();
+            }
+            """);
+        var diagnostic = Assert.Single(await GetDiagnosticsAsync(document, id));
+
+        // act
+        var fixes = await GetFixesAsync(document, diagnostic);
+
+        // assert
+        Assert.DoesNotContain(id, new StepCodeFixProvider().FixableDiagnosticIds);
+        Assert.DoesNotContain(id, new StaticImportCodeFixProvider().FixableDiagnosticIds);
+        Assert.Empty(fixes);
+    }
+
+    [Theory]
     [InlineData("sealed record", "sealed partial record")]
     [InlineData("readonly record struct", "readonly partial record struct")]
     [InlineData("record", "partial record")]
