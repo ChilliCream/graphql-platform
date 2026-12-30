@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using NATS.Client.JetStream.Models;
+using static HotChocolate.Fusion.Subscriptions.NATS.Properties.NatsResources;
 
 namespace HotChocolate.Fusion.Subscriptions.NATS;
 
@@ -15,7 +16,17 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
     private readonly List<SubscriptionSession> _sessions = [];
     private bool _disposed;
 
-    public IAsyncEnumerable<EventMessage> SubscribeAsync(
+    private TimeSpan? RequestTimeout
+        => _connection.Opts.RequestTimeout > TimeSpan.Zero
+            ? _connection.Opts.RequestTimeout
+            : null;
+
+    private TimeSpan? StartTimeout
+        => _connection.Opts.ConnectTimeout > TimeSpan.Zero && RequestTimeout is { } requestTimeout
+            ? _connection.Opts.ConnectTimeout + requestTimeout
+            : null;
+
+    public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,
         string? cursor,
@@ -31,21 +42,16 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
             ArgumentException.ThrowIfNullOrEmpty(topics[i]);
         }
 
-        if (options.JetStream is null)
+        if (options.JetStream is null && !string.IsNullOrEmpty(cursor))
         {
-            if (!string.IsNullOrEmpty(cursor))
-            {
-                throw new InvalidEventMessageCursorException();
-            }
-
-            return SubscribeCoreAsync(topics, cancellationToken);
+            throw new InvalidEventMessageCursorException();
         }
 
-        var startSequence = string.IsNullOrEmpty(cursor)
+        var startSequence = options.JetStream is null || string.IsNullOrEmpty(cursor)
             ? default(ulong?)
             : ParseJetStreamSequence(cursor);
 
-        return SubscribeJetStreamAsync(topics, options.JetStream, startSequence, cancellationToken);
+        return StartAsync(topics, startSequence, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
@@ -77,172 +83,44 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
         await _connection.DisposeAsync().ConfigureAwait(false);
     }
 
-    private IAsyncEnumerable<EventMessage> SubscribeCoreAsync(
+    private async ValueTask<IEventStreamSubscription> StartAsync(
         string[] topics,
-        CancellationToken cancellationToken)
-        => topics.Length == 1
-            ? SubscribeCoreSingleTopicAsync(topics[0], cancellationToken)
-            : SubscribeCoreMultipleTopicsAsync(topics, cancellationToken);
-
-    private async IAsyncEnumerable<EventMessage> SubscribeCoreSingleTopicAsync(
-        string topic,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var session = CreateSession(cancellationToken);
-        INatsSub<byte[]>? subscription = null;
-
-        try
-        {
-            subscription = await _connection
-                .SubscribeCoreAsync<byte[]>(
-                    topic,
-                    queueGroup: null,
-                    serializer: null,
-                    opts: null,
-                    cancellationToken: session.Token)
-                .ConfigureAwait(false);
-
-            await _connection.PingAsync(session.Token).ConfigureAwait(false);
-
-            await foreach (var message in subscription.Msgs
-                .ReadAllAsync(session.Token)
-                .ConfigureAwait(false))
-            {
-                message.EnsureSuccess();
-                yield return CreateMessage(message.Data ?? []);
-            }
-        }
-        finally
-        {
-            session.Cancel();
-
-            if (subscription is not null)
-            {
-                try
-                {
-                    await subscription.UnsubscribeAsync().ConfigureAwait(false);
-                }
-                catch (Exception) when (session.Token.IsCancellationRequested)
-                {
-                }
-            }
-
-            RemoveSession(session);
-            session.Dispose();
-        }
-    }
-
-    private async IAsyncEnumerable<EventMessage> SubscribeCoreMultipleTopicsAsync(
-        string[] topics,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        var channel = options.CreateMessageChannel();
-        var session = CreateSession(cancellationToken);
-        var subscriptions = new INatsSub<byte[]>[topics.Length];
-        var pumpTasks = new Task[topics.Length];
-
-        try
-        {
-            for (var i = 0; i < topics.Length; i++)
-            {
-                subscriptions[i] = await _connection
-                    .SubscribeCoreAsync<byte[]>(
-                        topics[i],
-                        queueGroup: null,
-                        serializer: null,
-                        opts: null,
-                        cancellationToken: session.Token)
-                    .ConfigureAwait(false);
-                pumpTasks[i] = PumpCoreMessagesAsync(subscriptions[i], channel.Writer, session.Token);
-            }
-
-            await _connection.PingAsync(session.Token).ConfigureAwait(false);
-
-            await foreach (var message in channel.Reader
-                .ReadAllAsync(session.Token)
-                .ConfigureAwait(false))
-            {
-                yield return message;
-            }
-        }
-        finally
-        {
-            session.Cancel();
-
-            for (var i = 0; i < subscriptions.Length; i++)
-            {
-                if (subscriptions[i] is { } subscription)
-                {
-                    try
-                    {
-                        await subscription.UnsubscribeAsync().ConfigureAwait(false);
-                    }
-                    catch (Exception) when (session.Token.IsCancellationRequested)
-                    {
-                    }
-                }
-            }
-
-            await WaitForPumpsAsync(pumpTasks).ConfigureAwait(false);
-
-            RemoveSession(session);
-            channel.Writer.TryComplete();
-            DisposeQueuedMessages(channel);
-            session.Dispose();
-        }
-    }
-
-    private async IAsyncEnumerable<EventMessage> SubscribeJetStreamAsync(
-        string[] topics,
-        NatsJetStreamOptions jetStreamOptions,
         ulong? startSequence,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        CancellationToken startToken)
     {
-        var session = CreateSession(cancellationToken);
-        var js = new NatsJSContext(_connection);
-        var consumer = await js
-            .CreateOrUpdateConsumerAsync(
-                jetStreamOptions.Stream,
-                CreateConsumerConfig(topics, startSequence),
-                session.Token)
-            .ConfigureAwait(false);
+        var session = CreateSession();
+        NatsSubscription subscription = options.JetStream is { } jetStreamOptions
+            ? new JetStreamSubscription(this, session, jetStreamOptions, topics, startSequence)
+            : new CoreSubscription(
+                this,
+                session,
+                topics,
+                options.CreateMessageChannel);
 
         try
         {
-            await foreach (var message in consumer
-                .ConsumeAsync<byte[]>(
-                    serializer: null,
-                    opts: null,
-                    cancellationToken: session.Token)
-                .ConfigureAwait(false))
-            {
-                message.EnsureSuccess();
+            await subscription.StartAsync(startToken).ConfigureAwait(false);
 
-                var eventMessage = CreateMessage(
-                    message.Data ?? [],
-                    message.Metadata?.Sequence.Stream ?? 0);
-
-                try
-                {
-                    yield return eventMessage;
-                }
-                finally
-                {
-                    await message.AckAsync(cancellationToken: session.Token).ConfigureAwait(false);
-                }
-            }
+            return subscription;
         }
-        finally
+        catch
         {
-            session.Cancel();
-            RemoveSession(session);
-            session.Dispose();
+            try
+            {
+                await subscription.DisposeAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                // The start failure is the error to report, not a failure of its teardown.
+            }
+
+            throw;
         }
     }
 
-    private SubscriptionSession CreateSession(CancellationToken cancellationToken)
+    private SubscriptionSession CreateSession()
     {
-        var session = new SubscriptionSession(cancellationToken);
+        var session = new SubscriptionSession();
 
         lock (_sessions)
         {
@@ -407,18 +285,25 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
         }
     }
 
-    private static async Task WaitForPumpsAsync(Task[] pumpTasks)
+    private static void ObserveFaults(Task task)
+        => _ = task.ContinueWith(
+            static completed => _ = completed.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+
+    private static async Task WaitForPumpsAsync(Task?[] pumpTasks)
     {
         for (var i = 0; i < pumpTasks.Length; i++)
         {
-            if (pumpTasks[i] is null)
+            if (pumpTasks[i] is not { } pumpTask)
             {
                 continue;
             }
 
             try
             {
-                await pumpTasks[i].ConfigureAwait(false);
+                await pumpTask.ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -485,10 +370,238 @@ internal sealed class NatsEventStreamBroker(NatsEventStreamOptions options)
         }
     }
 
-    private sealed class SubscriptionSession(CancellationToken cancellationToken) : IDisposable
+    private abstract class NatsSubscription(
+        NatsEventStreamBroker broker,
+        SubscriptionSession session) : IEventStreamSubscription
     {
-        private readonly CancellationTokenSource _cts =
-            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        private int _disposed;
+
+        protected CancellationToken Token => session.Token;
+
+        protected NatsConnection Connection => broker._connection;
+
+        protected TimeSpan? RequestTimeout => broker.RequestTimeout;
+
+        public async Task StartAsync(CancellationToken startToken)
+        {
+            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(
+                startToken,
+                session.Token);
+
+            if (broker.StartTimeout is { } startTimeout)
+            {
+                startCts.CancelAfter(startTimeout);
+            }
+
+            try
+            {
+                await EstablishAsync(startCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+                when (startCts.IsCancellationRequested
+                    && !startToken.IsCancellationRequested
+                    && !session.Token.IsCancellationRequested)
+            {
+                throw new TimeoutException(NatsEventStreamBroker_SubscriptionStartTimedOut);
+            }
+        }
+
+        public abstract IAsyncEnumerable<EventMessage> ReadEventsAsync(
+            CancellationToken cancellationToken);
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            {
+                return;
+            }
+
+            try
+            {
+                session.Cancel();
+                await ReleaseAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                broker.RemoveSession(session);
+                session.Dispose();
+            }
+        }
+
+        protected abstract Task EstablishAsync(CancellationToken cancellationToken);
+
+        protected abstract ValueTask ReleaseAsync();
+
+        protected void ThrowIfDisposed()
+            => ObjectDisposedException.ThrowIf(_disposed == 1, this);
+    }
+
+    private sealed class CoreSubscription(
+        NatsEventStreamBroker broker,
+        SubscriptionSession session,
+        string[] topics,
+        Func<Channel<EventMessage>> createMessageChannel) : NatsSubscription(broker, session)
+    {
+        private readonly INatsSub<byte[]>?[] _subscriptions = new INatsSub<byte[]>?[topics.Length];
+        private readonly Task?[] _pumpTasks = new Task?[topics.Length];
+        private Channel<EventMessage>? _channel;
+
+        public override async IAsyncEnumerable<EventMessage> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            ThrowIfDisposed();
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                Token);
+
+            if (_channel is null)
+            {
+                await foreach (var message in _subscriptions[0]!.Msgs
+                    .ReadAllAsync(linked.Token)
+                    .ConfigureAwait(false))
+                {
+                    message.EnsureSuccess();
+                    yield return CreateMessage(message.Data ?? []);
+                }
+            }
+            else
+            {
+                await foreach (var message in _channel.Reader
+                    .ReadAllAsync(linked.Token)
+                    .ConfigureAwait(false))
+                {
+                    yield return message;
+                }
+            }
+        }
+
+        protected override async Task EstablishAsync(CancellationToken cancellationToken)
+        {
+            if (topics.Length > 1)
+            {
+                _channel = createMessageChannel();
+            }
+
+            for (var i = 0; i < topics.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var subscription = await Connection
+                    .SubscribeCoreAsync<byte[]>(
+                        topics[i],
+                        queueGroup: null,
+                        serializer: null,
+                        opts: null,
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                _subscriptions[i] = subscription;
+
+                if (_channel is not null)
+                {
+                    _pumpTasks[i] = PumpCoreMessagesAsync(subscription, _channel.Writer, Token);
+                }
+            }
+
+            // PingAsync does not observe its token while it waits for the reply.
+            var ping = Connection.PingAsync(cancellationToken).AsTask();
+            ObserveFaults(ping);
+
+            await ping.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        protected override async ValueTask ReleaseAsync()
+        {
+            for (var i = 0; i < _subscriptions.Length; i++)
+            {
+                if (_subscriptions[i] is { } subscription)
+                {
+                    try
+                    {
+                        var unsubscribe = subscription.UnsubscribeAsync().AsTask();
+                        ObserveFaults(unsubscribe);
+
+                        await (RequestTimeout is { } requestTimeout
+                            ? unsubscribe.WaitAsync(requestTimeout)
+                            : unsubscribe)
+                            .ConfigureAwait(false);
+                    }
+                    catch (Exception) when (Token.IsCancellationRequested)
+                    {
+                    }
+                }
+            }
+
+            await WaitForPumpsAsync(_pumpTasks).ConfigureAwait(false);
+
+            if (_channel is not null)
+            {
+                _channel.Writer.TryComplete();
+                DisposeQueuedMessages(_channel);
+            }
+        }
+    }
+
+    private sealed class JetStreamSubscription(
+        NatsEventStreamBroker broker,
+        SubscriptionSession session,
+        NatsJetStreamOptions jetStreamOptions,
+        string[] topics,
+        ulong? startSequence) : NatsSubscription(broker, session)
+    {
+        private INatsJSConsumer? _consumer;
+
+        public override async IAsyncEnumerable<EventMessage> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            ThrowIfDisposed();
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                Token);
+
+            await foreach (var message in _consumer!
+                .ConsumeAsync<byte[]>(
+                    serializer: null,
+                    opts: null,
+                    cancellationToken: linked.Token)
+                .ConfigureAwait(false))
+            {
+                message.EnsureSuccess();
+
+                var eventMessage = CreateMessage(
+                    message.Data ?? [],
+                    message.Metadata?.Sequence.Stream ?? 0);
+
+                try
+                {
+                    yield return eventMessage;
+                }
+                finally
+                {
+                    await message.AckAsync(cancellationToken: Token).ConfigureAwait(false);
+                }
+            }
+        }
+
+        protected override async Task EstablishAsync(CancellationToken cancellationToken)
+        {
+            var js = new NatsJSContext(Connection);
+
+            _consumer = await js
+                .CreateOrUpdateConsumerAsync(
+                    jetStreamOptions.Stream,
+                    CreateConsumerConfig(topics, startSequence),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        protected override ValueTask ReleaseAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class SubscriptionSession : IDisposable
+    {
+        private readonly CancellationTokenSource _cts = new();
 
         public CancellationToken Token => _cts.Token;
 

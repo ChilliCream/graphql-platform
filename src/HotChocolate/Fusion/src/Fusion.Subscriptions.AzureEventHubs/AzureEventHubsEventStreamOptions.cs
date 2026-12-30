@@ -61,8 +61,8 @@ public sealed class AzureEventHubsEventStreamOptions
     public bool StartFromEarliest { get; set; }
 
     /// <summary>
-    /// Gets or sets the maximum time a single partition metadata lookup may take while a
-    /// cursor-tracking subscription establishes its initial position.
+    /// Gets or sets the maximum time a single partition lookup, listing the partitions of a hub or
+    /// reading the metadata of a partition, may take while a subscription starts.
     /// </summary>
     public TimeSpan SeedingQueryTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
@@ -120,8 +120,6 @@ public sealed class AzureEventHubsEventStreamOptions
     }
 
     internal Action? OnReceiverReady { get; set; }
-
-    internal Action<IReadOnlyList<HubPartition>>? OnPartitionsSeeded { get; set; }
 
     public static Channel<EventMessage> CreateDefaultMessageChannel()
         => CreateBoundedMessageChannel(capacity: 5, BoundedChannelFullMode.Wait);

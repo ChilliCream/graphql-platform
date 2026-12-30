@@ -7,6 +7,7 @@ using HotChocolate.Fusion.Planning;
 using HotChocolate.Fusion.Policies;
 using HotChocolate.Fusion.Properties;
 using HotChocolate.Fusion.Subscriptions;
+using HotChocolate.Fusion.Transport.Http;
 using HotChocolate.Language;
 using HotChocolate.Types;
 
@@ -166,6 +167,17 @@ internal static class ThrowHelper
             FusionExecutionResources.HttpSourceSchemaClient_InvalidVariableIndex,
             variableIndex,
             nodeId));
+
+    public static GraphQLHttpStreamException SubscriptionRequiresStreamingResponse()
+        => new(
+            FusionExecutionResources.HttpSourceSchemaClient_SubscriptionRequiresStreamingResponse);
+
+    public static InvalidOperationException SubscriptionRequiresResponseStream()
+        => new(
+            FusionExecutionResources.InMemorySourceSchemaClient_SubscriptionRequiresResponseStream);
+
+    public static InvalidOperationException UnexpectedContentType()
+        => new(FusionExecutionResources.HttpSourceSchemaClient_UnexpectedContentType);
 
     public static InvalidOperationException MissingBatchRequestIndex()
         => new("Expected requestIndex in batch response but it was missing.");

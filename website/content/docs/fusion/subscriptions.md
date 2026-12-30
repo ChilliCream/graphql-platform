@@ -283,6 +283,8 @@ lookup, default 2 s) and `SeedingDeadline` (overall budget for all partitions, d
 5 s). If any partition position is still missing when the deadline expires, the
 subscription fails rather than starting with an incomplete cursor.
 
+`SeedingDeadline` also bounds the check of the subscribed topics that starts every subscription. A topic that does not exist yet counts as started, and the subscription waits for it. An unreachable cluster, an authorization error, or an expired deadline fails the start, see [When a subscription cannot start](#when-a-subscription-cannot-start).
+
 The default message channel waits when full, which keeps cursor-based resume lossless.
 Use `KafkaEventStreamOptions.CreateBoundedMessageChannel` with a drop mode for
 at-most-once delivery, where a resume skips any messages dropped under backpressure.
@@ -336,6 +338,8 @@ accepting the first event. Tune `SeedingQueryTimeout` (maximum time per partitio
 metadata lookup, default 2 s) and `SeedingDeadline` (overall budget for all partitions,
 default 5 s). If any partition position is still missing when the deadline expires, the
 subscription fails rather than starting with an incomplete cursor.
+
+`SeedingQueryTimeout` also bounds the partition lookup that starts a subscription without a cursor. An unreachable or missing hub, or a lookup that exceeds the timeout, fails the start, see [When a subscription cannot start](#when-a-subscription-cannot-start).
 
 `PartitionDiscoveryInterval` (default 30 s) controls how often a running cursor-tracked
 subscription checks for partitions added after it started. Raise or lower this based
@@ -406,6 +410,8 @@ The queue name is derived from the logical topic using `QueueNamePrefix`. Tune
 `AmazonSqsEventStreamOptions`. The broker uses standard queues and consumes at-least-once,
 so design resolvers to tolerate the occasional duplicate event. SQS does not retain an
 ordered history, so SQS-backed streams are not [resumable](#client-resumable-subscriptions).
+
+`TeardownTimeout` (default 10 s) bounds how long the broker waits to delete a subscription's queue and SNS subscriptions when the subscription ends or fails to start. `Timeout.InfiniteTimeSpan` waits without a bound, and every other value must be greater than zero.
 
 ### Redis
 
@@ -697,18 +703,15 @@ builder
     });
 ```
 
-If a client passes a cursor the broker cannot honor, the field resolves to `null` with
-an error, and no broker subscription is opened:
+If a client passes a cursor the broker cannot honor, the subscription fails to start with a [request error](#when-a-subscription-cannot-start), and no broker subscription is opened:
 
 ```json
 {
   "errors": [
     {
-      "message": "The cursor is invalid.",
-      "path": ["onProductPriceChanged"]
+      "message": "The cursor is invalid."
     }
-  ],
-  "data": { "onProductPriceChanged": null }
+  ]
 }
 ```
 
@@ -772,9 +775,9 @@ providers), see
 
 ## Configuring the subgraph transport
 
-By default the gateway advertises both JSON Lines and SSE when it subscribes to a
-subgraph (sending `Accept: application/jsonl, text/event-stream`), and the subgraph's
-response content type decides which is used. You can control this per subgraph in its
+By default the gateway advertises JSON Lines and SSE when it subscribes to a
+subgraph (sending `Accept: application/jsonl, text/event-stream, application/graphql-response+json`),
+and the subgraph's response content type decides which is used. You can control this per subgraph in its
 settings under the HTTP transport's subscription capability:
 
 ```json
@@ -797,6 +800,8 @@ settings under the HTTP transport's subscription capability:
 Set `supported` to `false` to tell the gateway a subgraph does not serve
 subscriptions, or restrict `formats` to pin a single transport.
 
+The `Accept` header always ends with `application/graphql-response+json`, unless `formats` already lists it. A subgraph that rejects the subscription can then answer with a GraphQL response, and the gateway returns the subgraph's errors to the client, see [When a subscription cannot start](#when-a-subscription-cannot-start).
+
 > [!NOTE]
 > Subgraph subscriptions are only supported through the default HTTP
 > connector. Subgraphs integrated through the Apollo Federation connector cannot serve
@@ -814,6 +819,34 @@ gateway sources events:
 - **SSE subgraph subscriptions** source events from a single subgraph that implements
   the subscription itself. Prefer it when one subgraph already owns the event source
   and you do not need a broker.
+
+# When a subscription cannot start
+
+The gateway answers a subscription once the subgraph or the broker has accepted it, without waiting for the first event. When the subscription cannot be established, the client receives a request error: a result with `errors`, without `data`, and without a stream. The causes include a subgraph that rejects the subscription, an unreachable subgraph or broker, a cursor the broker cannot honor, a refused NATS topic argument value, and a missing broker resource such as an Event Hubs hub, a JetStream stream, or an SNS topic.
+
+```json
+{
+  "errors": [
+    {
+      "message": "Subscribe rejected"
+    }
+  ]
+}
+```
+
+The transport delivers the result as follows:
+
+| Transport     | Delivery                                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------------------------- |
+| SSE           | One `next` event that holds the result, followed by `complete`.                                                |
+| WebSockets    | An `error` message whose `payload` holds the errors.                                                           |
+| JSON response | A response with status 400 and the media type `application/graphql-response+json`, when the client accepts it. |
+
+The errors of a failed start have no `path` and no `locations`. A subgraph's errors keep their message and extensions, and the gateway adds no error of its own. A failure that carries no GraphQL errors, such as an unreachable subgraph, is reported with the message `Unexpected Execution Error` unless an error filter changes it.
+
+A subgraph can also send its rejection as an event of its stream instead of as a GraphQL response. The gateway then forwards the errors of that event as the last result of the client's stream, without `data` and without an error of its own, and ends the stream. Over WebSockets that result is an `error` message.
+
+A failure of the subgraph's or the broker's stream after the start ends the stream with a final result that carries the error.
 
 # Directive reference
 

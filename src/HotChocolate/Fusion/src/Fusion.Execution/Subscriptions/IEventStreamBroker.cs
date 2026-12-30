@@ -6,7 +6,8 @@ namespace HotChocolate.Fusion.Subscriptions;
 public interface IEventStreamBroker : IAsyncDisposable
 {
     /// <summary>
-    /// Subscribes to the specified topics for a subscription field.
+    /// Starts a subscription to the specified topics for a subscription field and completes once
+    /// it is established, or throws when it cannot be established.
     /// </summary>
     /// <param name="context">
     /// The subscription field context.
@@ -19,14 +20,14 @@ public interface IEventStreamBroker : IAsyncDisposable
     /// from the stream's default position.
     /// </param>
     /// <param name="cancellationToken">
-    /// The cancellation token.
+    /// A token that cancels the start. It has no effect once the subscription is started.
     /// </param>
+    /// <returns>The established subscription.</returns>
     /// <remarks>
     /// The broker owns fan-in across the topic list and exposes it as one stream.
     /// Brokers may ignore or reject the resume cursor when resumption is not supported.
-    /// The caller owns each yielded <see cref="EventMessage"/> and must dispose it after consuming it.
     /// </remarks>
-    IAsyncEnumerable<EventMessage> SubscribeAsync(
+    ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,
         string? cursor,

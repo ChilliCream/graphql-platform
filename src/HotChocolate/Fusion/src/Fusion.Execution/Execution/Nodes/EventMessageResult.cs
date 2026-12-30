@@ -15,6 +15,12 @@ internal sealed record EventMessageResult(
     ImmutableArray<ExecutionNode> DependentsToExecute = default)
     : IDisposable
 {
+    /// <summary>
+    /// Gets the errors of a request that the source schema rejected inside its stream, or an
+    /// empty array when the event carries a result. The event then ends the stream.
+    /// </summary>
+    public ImmutableArray<IError> RequestErrors { get; init; } = [];
+
     public TimeSpan Duration => Stopwatch.GetElapsedTime(StartTimestamp, EndTimestamp);
 
     public void Dispose() => Scope.Dispose();

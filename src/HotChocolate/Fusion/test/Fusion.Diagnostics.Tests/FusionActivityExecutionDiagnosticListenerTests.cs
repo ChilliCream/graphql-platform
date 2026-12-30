@@ -1067,7 +1067,7 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
         }
     }
 
-    [Fact(Skip = "Errors are not correctly triggered")]
+    [Fact]
     public async Task SubscriptionRequestFails_When_SourceSchema_Is_Offline()
     {
         using (CaptureActivities(out var activities))
@@ -1091,28 +1091,44 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
                 cancellationToken: TestContext.Current.CancellationToken);
 
             // act
-            IExecutionResult? result = null;
-
-            try
-            {
-                result = await executor.ExecuteAsync(
-                    "subscription OnMessageSubscription { onMessage }",
-                    TestContext.Current.CancellationToken);
-            }
-            catch
-            {
-                // expected for failed subscription handshake.
-            }
-            finally
-            {
-                if (result is not null)
-                {
-                    await result.DisposeAsync();
-                }
-            }
+            await using var result = await executor.ExecuteAsync(
+                "subscription OnMessageSubscription { onMessage }",
+                TestContext.Current.CancellationToken);
 
             // assert
             activities.MatchSnapshot();
+        }
+    }
+
+    [Fact]
+    public async Task SubscriptionRequestFails_When_SourceSchema_Rejects_Subscription()
+    {
+        using (CaptureActivities(out var activities))
+        {
+            // arrange
+            using var server1 = CreateSourceSchema(
+                "a",
+                b => b
+                    .AddQueryType<Query>()
+                    .AddSubscriptionType<Subscription>());
+
+            using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("a", server1)
+            ],
+            configureGatewayBuilder: b => b.AddInstrumentation(o =>
+                o.Scopes = FusionActivityScopes.All));
+
+            var executor = await gateway.Services.GetRequestExecutorAsync(
+                cancellationToken: TestContext.Current.CancellationToken);
+
+            // act
+            await using var result = await executor.ExecuteAsync(
+                "subscription OnRejectedMessageSubscription { onRejectedMessage }",
+                TestContext.Current.CancellationToken);
+
+            // assert
+            activities.MatchSnapshot(Postfix([NET11_0]));
         }
     }
 
@@ -1288,6 +1304,16 @@ public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestB
                     .SetCode("CUSTOM_ERROR_CODE")
                     .SetPath(context.Path)
                     .Build());
+
+        public IAsyncEnumerable<string> OnRejectedMessageStream()
+            => throw new GraphQLException(
+                ErrorBuilder.New()
+                    .SetMessage("Subscription rejected.")
+                    .SetCode("CUSTOM_ERROR_CODE")
+                    .Build());
+
+        [Subscribe(With = nameof(OnRejectedMessageStream))]
+        public string OnRejectedMessage([EventMessage] string message) => message;
     }
 
     private sealed class NoopOperationDocumentStorage : IOperationDocumentStorage

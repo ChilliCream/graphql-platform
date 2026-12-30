@@ -80,10 +80,11 @@ public sealed class KafkaEventStreamOptions
     public TimeSpan SeedingQueryTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Gets or sets the overall budget for establishing initial positions for every assigned
-    /// partition when a cursor-tracking subscription starts. Lookups are retried until the budget is
-    /// spent. If any partition still has no position the subscription fails rather than start from an
-    /// incomplete cursor. Keep this well below the consumer maximum poll interval.
+    /// Gets or sets how long a subscription's start may wait for the cluster to describe its
+    /// topics, and the overall budget for establishing initial positions for every assigned
+    /// partition when a cursor-tracking subscription starts. Lookups are retried until the budget
+    /// is spent. If any partition still has no position the subscription fails rather than start
+    /// from an incomplete cursor. Keep this well below the consumer maximum poll interval.
     /// </summary>
     public TimeSpan SeedingDeadline { get; set; } = TimeSpan.FromSeconds(5);
 

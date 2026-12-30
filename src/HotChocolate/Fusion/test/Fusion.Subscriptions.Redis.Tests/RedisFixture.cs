@@ -87,6 +87,17 @@ public sealed class RedisFixture : IAsyncLifetime
             .ConfigureAwait(false);
     }
 
+    public async Task<int> GetSubscriberCountAsync(string channel)
+    {
+        var multiplexer = await GetPublisherAsync().ConfigureAwait(false);
+        var reply = await multiplexer
+            .GetDatabase()
+            .ExecuteAsync("PUBSUB", "NUMSUB", channel)
+            .ConfigureAwait(false);
+
+        return (int)((RedisResult[])reply!)[1];
+    }
+
     /// <summary>
     /// Skips the calling test when REDIS_CONNECTION_STRING points at an instance that could not
     /// be reached.
