@@ -1,0 +1,100 @@
+id: db82a2df595ffde03f0b729c2d68238d2064c02aec1158dc440d9b4e588f863c
+operation:
+  - document: |
+      {
+        products {
+          slug
+          name
+          id @fusion__requirement
+          rating @fusion__requirement
+          sku @fusion__requirement
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 2
+expandedNodes: 5
+nodes:
+  - id: 1
+    type: Operation
+    schema: catalog
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          products {
+            slug
+            id
+            sku
+          }
+        }
+      hash: 0409e3c2e375353b2f8f24c07ddb4c62dfe46bc431851842ffb8b769f57e3f81
+      shortHash: 0409e3c2
+      xxHash: 13832685528139432989
+    resultSelectionSet: >-
+      { products }
+  - id: 2
+    type: Operation
+    schema: catalog
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_r: Float, $__fusion_2_id: Int!) {
+          productById(id: $__fusion_2_id) {
+            name(r: $__fusion_1_r)
+          }
+        }
+      hash: 262cf60609a0d5120f5ea3c518f58053f501f2cece2bc2ca47d28995785beabb
+      shortHash: 262cf606
+      xxHash: 4565341055411739173
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { name }
+    source: $.productById
+    target: $.products
+    requirements:
+      - name: __fusion_1_r
+        type: Float
+        path: $.products
+        selectionMap: >-
+          rating
+      - name: __fusion_2_id
+        type: Int!
+        path: $.products
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1
+      - id: 3
+  - id: 3
+    type: Operation
+    schema: reviews
+    operation:
+      name: Op_123456789101112_3
+      kind: Query
+      document: |
+        query Op_123456789101112_3($__fusion_3_sku: String!) {
+          productBySku(sku: $__fusion_3_sku) {
+            rating
+          }
+        }
+      hash: 33ce035378d89da0688a145ae449830f6ca813b93301e7aa694d060340c70798
+      shortHash: 33ce0353
+      xxHash: 2648784390157479788
+    lookupTypeName: Product
+    resultSelectionSet: >-
+      { rating }
+    source: $.productBySku
+    target: $.products
+    requirements:
+      - name: __fusion_3_sku
+        type: String!
+        path: $.products
+        selectionMap: >-
+          sku
+    dependencies:
+      - id: 1

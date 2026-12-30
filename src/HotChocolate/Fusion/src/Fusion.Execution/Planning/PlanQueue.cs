@@ -1094,7 +1094,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         foreach (var (step, _, _) in candidates)
         {
             if (!OperationPlanner.IsEligibleLookupKeyProvider(
-                    step, path, lookup, allowReentry, consumerStep, plan.Steps, processedSchemas))
+                    step, field.DeclaringType, path, lookup, allowReentry, consumerStep, plan.Steps, processedSchemas))
             {
                 continue;
             }
