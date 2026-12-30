@@ -1302,7 +1302,8 @@ internal static partial class OperationPlanExecutor
                                 Exception: null,
                                 DependentsToExecute: eventArgs.DependentsToExecute,
                                 SkippedDefinitions: [],
-                                VariableValueSets: eventArgs.VariableValueSets));
+                                VariableValueSets: eventArgs.VariableValueSets,
+                                HadNothingToFetch: false));
 
                         while (!eventToken.IsCancellationRequested && executionState.IsProcessing())
                         {

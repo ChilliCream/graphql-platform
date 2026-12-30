@@ -34,6 +34,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     private Uri?[] _transportUris = [];
     private string?[] _transportContentTypes = [];
     private List<IOperationPlanNode>?[] _skippedDefinitions = [];
+    private bool[] _nothingToFetch = [];
     private Dictionary<int, Exception>?[] _batchRequestErrors = [];
     private readonly IFusionExecutionDiagnosticEvents _diagnosticEvents;
     private readonly FetchResultStore _resultStore;
@@ -262,6 +263,29 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
         }
 
         return ImmutableCollectionsMarshal.AsImmutableArray(array);
+    }
+
+    /// <summary>
+    /// Records that the node completes without a request because none of its targets has an entity to fetch.
+    /// The node must report <see cref="ExecutionStatus.Skipped"/> right after.
+    /// </summary>
+    internal void TrackNothingToFetch(ExecutionNode node)
+        => _nothingToFetch[node.Id] = true;
+
+    /// <summary>
+    /// Returns whether the node had nothing to fetch, and clears the record.
+    /// </summary>
+    internal bool TakeNothingToFetch(ExecutionNode node)
+    {
+        ref var nothingToFetch = ref _nothingToFetch[node.Id];
+
+        if (!nothingToFetch)
+        {
+            return false;
+        }
+
+        nothingToFetch = false;
+        return true;
     }
 
     // Records a transport failure that a batch fallback isolated to a single
