@@ -27,6 +27,7 @@ internal record BoundPlan(DeclarationInfo Owner, EquatableArray<StepBinding> Cal
                 ambiguous,
                 contract is not null && ReferenceEquals(contract, call.Imported))
             {
+                IsPrivateStep = call.PrivateStep is not null,
                 Location = call.Location,
                 Candidates = ambiguous ? index.GetAmbiguousFactories(call, owner) : default
             };
@@ -57,7 +58,7 @@ internal record BoundPlan(DeclarationInfo Owner, EquatableArray<StepBinding> Cal
         for (var i = 0; i < Calls.Count; i++)
         {
             var binding = Calls[i];
-            if (!binding.Imported
+            if (binding.IsLocalDeclaration
                 && binding.Contract is { } contract
                 && completed.TryGetValue(contract.Identity, out var effective))
             {

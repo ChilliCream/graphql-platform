@@ -506,6 +506,16 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     : null;
             return RejectedTarget(node, rejection);
         }
+        if (call.IsPrivateStep)
+        {
+            var type = PrivateStepInfo.GeneratedName(call.Step.Name);
+            return new(node.Address, type)
+            {
+                ContractStepType = type,
+                HasLocalServices = call.Dependencies.Services.Count != 0
+            };
+        }
+
         var identity = call.Step;
         var isFactory = expression is not ObjectCreationExpressionSyntax;
         var childType =

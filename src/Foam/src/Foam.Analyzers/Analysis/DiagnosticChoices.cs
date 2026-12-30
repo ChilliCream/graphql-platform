@@ -149,14 +149,24 @@ internal static class DiagnosticChoices
         foreach (var input in step.Inputs)
         {
             if (input.Requires.Count == 0
-                && StepContractIndex.Establishes(input, condition)
-                && step.Inputs.All(other => other == input || other.Default is not null && other.Requires.Count == 0))
+                && (!step.IsPrivateStep || input.OpenRequires.Count == 0)
+                && StepContractIndex.Establishes(input, condition, step.IsPrivateStep)
+                && step.Inputs.All(other =>
+                    other == input
+                    || other.Default is not null
+                        && other.Requires.Count == 0
+                        && (!step.IsPrivateStep || other.OpenRequires.Count == 0)
+                ))
             {
                 var prefix =
                     step.Inputs[0] == input
                         ? ""
-                        : char.ToLowerInvariant(input.Name[0]) + input.Name.Substring(1) + ": ";
-                var factory = Factory(step.Identity) + "(" + prefix;
+                        : (
+                            step.IsPrivateStep
+                                ? CSharpIdentifier.Escape(input.Name)
+                                : char.ToLowerInvariant(input.Name[0]) + input.Name.Substring(1)) + ": ";
+                var factory =
+                    (step.IsPrivateStep ? CSharpIdentifier.Escape(step.Name) : Factory(step.Identity)) + "(" + prefix;
                 if (target.Continuation is not { } call)
                 {
                     yield return factory + target.Value + ")";

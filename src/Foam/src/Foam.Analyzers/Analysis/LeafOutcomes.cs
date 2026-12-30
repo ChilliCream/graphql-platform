@@ -1,6 +1,7 @@
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Analysis;
@@ -30,18 +31,63 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
     }
 
     public List<ExpressionSyntax> ReadProvisional(MethodDeclarationSyntax syntax)
-        => Read(syntax, BindingPhase.Provisional);
+        => Read(syntax.ExpressionBody?.Expression, syntax.Body, BindingPhase.Provisional);
 
-    public List<ExpressionSyntax> ReadBound(MethodDeclarationSyntax syntax) => Read(syntax, BindingPhase.Final);
+    public List<ExpressionSyntax> ReadProvisional(LambdaExpressionSyntax syntax)
+        => Read(syntax.ExpressionBody, syntax.Block, BindingPhase.Provisional);
 
-    private List<ExpressionSyntax> Read(MethodDeclarationSyntax syntax, BindingPhase phase)
+    public List<ExpressionSyntax> ReadBound(MethodDeclarationSyntax syntax)
+        => Read(syntax.ExpressionBody?.Expression, syntax.Body, BindingPhase.Final);
+
+    public List<ExpressionSyntax> ReadBound(LambdaExpressionSyntax syntax)
+        => Read(syntax.ExpressionBody, syntax.Block, BindingPhase.Final);
+
+    // A generated instance method can replace an extension that binds successfully in the first pass.
+    public bool MayChangeBinding(ExpressionSyntax outcome)
+        => model.GetTypeInfo(outcome, cancellationToken).Type is { TypeKind: TypeKind.Error }
+        || outcome
+            .DescendantNodesAndSelf(static node => node is not AnonymousFunctionExpressionSyntax)
+            .OfType<InvocationExpressionSyntax>()
+            .Any(call =>
+                model.GetSymbolInfo(call, cancellationToken).Symbol switch
+                {
+                    null => true,
+                    IMethodSymbol { ReducedFrom: not null, ReceiverType: { } receiver } => HasPartialReceiver(
+                        call,
+                        receiver),
+                    _ => false
+                }
+            );
+
+    private bool HasPartialReceiver(InvocationExpressionSyntax call, ITypeSymbol receiver)
+    {
+        var type = call.Expression is MemberAccessExpressionSyntax access
+            ? model.GetTypeInfo(access.Expression, cancellationToken).Type ?? receiver
+            : receiver;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (HasPartialDeclaration(current))
+            {
+                return true;
+            }
+        }
+        return type.AllInterfaces.Any(HasPartialDeclaration);
+
+        bool HasPartialDeclaration(ITypeSymbol candidate)
+            => candidate.DeclaringSyntaxReferences.Any(reference =>
+                reference.GetSyntax(cancellationToken) is TypeDeclarationSyntax declaration
+                && declaration.Modifiers.Any(SyntaxKind.PartialKeyword)
+            );
+    }
+
+    private List<ExpressionSyntax> Read(ExpressionSyntax? expression, BlockSyntax? body, BindingPhase phase)
     {
         var outcomes = new List<ExpressionSyntax>();
-        if (syntax.ExpressionBody is { } expression)
+        if (expression is not null)
         {
-            Collect(expression.Expression);
+            Collect(expression);
         }
-        else if (syntax.Body is { } body)
+        else if (body is not null)
         {
             foreach (
                 var node in body.DescendantNodes(static n =>

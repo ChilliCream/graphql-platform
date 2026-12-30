@@ -12,6 +12,8 @@ internal sealed record CallOperationInfo(
 
     public StepContract? Imported { get; init; }
 
+    public StepContract? PrivateStep { get; init; }
+
     public StepIdentityInfo? Constructor { get; init; }
 
     public string? FactoryName { get; init; }

@@ -181,11 +181,14 @@ internal sealed class StepListGenerator : ISyntaxGenerator<StepListInfo?>
             : null;
     }
 
-    // A closed generic step and a step of a referenced assembly are not among the leaves of this list, so the plan of
-    // the caller is walked: it reaches the calls of local generic steps and the plans of referenced compositions.
+    // Closed generic steps, referenced steps and private steps are checked through the caller's plan.
     private static bool CallsUnlistedStep(PlanOperationInfo node)
     {
-        if (node.Call is { } call && (call.Step.Arity > 0 || call.IsReferenced))
+        if (node.Call is { } call
+            && (
+                call.Step.Arity > 0
+                || call.IsReferenced
+                || call.IsPrivateStep && call.Dependencies.Services.Count != 0))
         {
             return true;
         }

@@ -64,7 +64,7 @@ internal sealed class RecursiveAnalysisContext(
 
             walk.Push((step, next + 1));
             var call = plan.Calls[next];
-            if (!call.Imported
+            if (call.IsLocalDeclaration
                 && call.Contract is { } declared
                 && completed.TryGetValue(declared.Identity, out var callee)
                 && CanSplit(callee)

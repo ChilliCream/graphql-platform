@@ -1,4 +1,6 @@
 using Foam.Analyzers.Generators;
+using Foam.Analyzers.Helpers;
+using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.FileBuilders;
 
@@ -109,20 +111,71 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
             {
                 WriteLeafExecute(model);
             }
-            if (model.LeafDependencies!.Services.Count != 0)
-            {
-                Writer.Line(RunMethodWriter.Browsable);
-                Writer.Open("internal static class __FoamServiceContract");
-                Writer.StartLine();
-                Writer.Write(
-                    "internal static readonly global::System.Collections.Immutable.ImmutableArray<global::System.Type> Types = [");
-                Writer.WriteSeparated(model.LeafDependencies.Services.Select(static service => $"typeof({service})"));
-                Writer.Write("];");
-                Writer.EndLine();
-                Writer.Close();
-            }
+            WriteServiceContract(model.LeafDependencies!.Services);
+        }
+        foreach (var step in model.PrivateSteps)
+        {
+            WritePrivateStep(step);
         }
         EndType();
+    }
+
+    private void WritePrivateStep(PrivateStepInfo model)
+    {
+        var contract = model.Contract;
+        var name = PrivateStepInfo.GeneratedName(contract.Name);
+        var type = $"global::Foam.IStep<{contract.Value}>";
+        var types = $"{name}, {contract.Value}";
+        var holder = $"global::Foam.StepBody<{contract.Value}>";
+        var result = $"global::System.Threading.Tasks.ValueTask<global::Foam.Result<{contract.Value}>>";
+        BeginType($"private readonly struct {name}({type} body) : {type}");
+        Writer.Line($"private readonly {holder} _body = ({holder})body;");
+        Writer.Line($"internal static global::Foam.Plan<{types}> Plan {{ get; }} = new(");
+        Writer.IncreaseIndent();
+        Writer.Line($"global::Foam.PlanNode.LeafAsync<{types}>(");
+        Writer.IncreaseIndent();
+        Writer.Line(
+            $"{Hidden} static (ref {name} owner, global::Foam.StepContext context) => owner.RunAsync(context),");
+        Writer.StartLine();
+        Writer.Write("contract: ");
+        new CallContractWriter(Writer).Write(
+            PlanDependencyInfo.From(contract),
+            contract.Services.Count == 0 ? null : "__FoamServiceContract.Types",
+            stepType: null);
+        Writer.Write(", declaredErrors: [");
+        WriteTypes(contract.Errors);
+        var location = model.Location is { } source ? CallContractWriter.PrintLocation(source) : "null";
+        Writer.Write($"], location: {location})) {{ IsRunByStepEntry = true }};");
+        Writer.EndLine();
+        Writer.DecreaseIndent();
+        Writer.DecreaseIndent();
+        Writer.Line($"global::Foam.IPlan<{contract.Value}> {type}.Plan => Plan;");
+        Writer.Line(Hidden);
+        Writer.Open($"public {result} RunAsync(global::Foam.StepContext context)");
+        Writer.Line("context.CancellationToken.ThrowIfCancellationRequested();");
+        var arguments = StepFileInfo.FormatLeafArguments(model.ExecutionParameters, name, model.Location);
+        Writer.Line($"return _body.InvokeAsync({arguments});");
+        Writer.Close();
+        WriteServiceContract(contract.Services);
+        EndType();
+    }
+
+    private void WriteServiceContract(EquatableArray<string> services)
+    {
+        if (services.Count == 0)
+        {
+            return;
+        }
+
+        Writer.Line(RunMethodWriter.Browsable);
+        Writer.Open("internal static class __FoamServiceContract");
+        Writer.StartLine();
+        Writer.Write(
+            "internal static readonly global::System.Collections.Immutable.ImmutableArray<global::System.Type> Types = [");
+        Writer.WriteSeparated(services.Select(static service => $"typeof({service})"));
+        Writer.Write("];");
+        Writer.EndLine();
+        Writer.Close();
     }
 
     private void WriteFactory(StepFileInfo model, IEnumerable<string> parameters)

@@ -24,6 +24,13 @@ internal readonly record struct DiagnosticProperties
                 .OrderBy(static entry => entry.Key, StringComparer.Ordinal)
                 .Select(static entry => (entry.Key, entry.Value)));
 
+    public DiagnosticProperties WithComposition(string owner)
+        => new(
+            _entries
+                .Where(static entry => entry.Key != "foam.composition")
+                .Select(static entry => new KeyValuePair<string, string?>(entry.Key, entry.Value))
+                .Append(new("foam.composition", owner)));
+
     public bool Rejects(string reason) => _entries.Contains(("foam.planNodeRejection", reason));
 
     public ImmutableDictionary<string, string?> ToRoslyn(string id)

@@ -279,6 +279,9 @@
   <data name="ThrowHelper_StartupStepsUnavailable_Found" xml:space="preserve">
     <value>No assembly that calls 'ValidateOnStart' supplied its steps.</value>
   </data>
+  <data name="ThrowHelper_StepOutsideComposition" xml:space="preserve">
+    <value>A method with 'Step(...)' runs only as a step of the composition that declares it. Call it in 'Execute' of that composition.</value>
+  </data>
   <data name="ThrowHelper_Subject_Location" xml:space="preserve">
     <value>[{0}] At '{2}': {1}</value>
   </data>

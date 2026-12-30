@@ -16,6 +16,8 @@ internal record StepContract(
 
     public bool IsInvalid { get; init; }
 
+    public bool IsPrivateStep { get; init; }
+
     // An invalid plan can still have an authored declaration and a publishable error contract.
     internal bool HasRejectedPlan { get; init; }
 
@@ -216,10 +218,12 @@ internal record StepContract(
                 var input = Inputs[i];
                 // A factory lowercases the initial letter. Everything after it
                 // remains significant, including distinctions such as Id vs ID.
-                if (name.Length == input.Name.Length
-                    && name.Length > 0
-                    && char.ToLowerInvariant(name[0]) == char.ToLowerInvariant(input.Name[0])
-                    && string.CompareOrdinal(name, 1, input.Name, 1, name.Length - 1) == 0)
+                if (name == input.Name
+                    || !IsPrivateStep
+                        && name.Length == input.Name.Length
+                        && name.Length > 0
+                        && char.ToLowerInvariant(name[0]) == char.ToLowerInvariant(input.Name[0])
+                        && string.CompareOrdinal(name, 1, input.Name, 1, name.Length - 1) == 0)
                 {
                     if (match is not null)
                     {

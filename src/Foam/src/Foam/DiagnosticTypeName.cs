@@ -93,6 +93,12 @@ internal static class DiagnosticTypeName
 
     private static ReadOnlySpan<char> ReadAuthoredName(ReadOnlySpan<char> name)
     {
+        const string privateStepPrefix = "__FoamStep_";
+        if (name.StartsWith(privateStepPrefix, StringComparison.Ordinal))
+        {
+            return name[privateStepPrefix.Length..];
+        }
+
         // Roslyn prefixes file-local metadata names with <file>F and a SHA-256 hash.
         if (!name.IsEmpty
             && name[0] == '<'

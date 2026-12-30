@@ -18,6 +18,8 @@ When a leaf declares a `Result<T>` return (including inside `Task` or `ValueTask
 
 # How to fix it
 
+If a private step loses a failure because its lambda does not return a `Result<T>`, write the return type on the lambda, including `Task` or `ValueTask` when needed. Remove any type arguments written on `Step` so C# can pick the overload from the lambda's signature.
+
 ## Return a default result
 
 A default `Result<T>` is not initialized. It is neither success nor failure.

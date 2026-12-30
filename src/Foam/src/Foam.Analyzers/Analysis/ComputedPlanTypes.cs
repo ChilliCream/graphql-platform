@@ -2554,7 +2554,7 @@ internal partial class ComputedPlanTypes(
 
     // A probe binds the authored patterns with the types of the plan, which Roslyn does not know before.
     private bool HasFailingPattern(BlockSyntax probe)
-        => FailingPattern.Find(model, method, probe, cancellationToken) is not null;
+        => FailingPattern.Find(model, method, cancellationToken, probe) is not null;
 
     private bool HasNullableAnnotations(int position)
         => (model.GetNullableContext(position) & NullableContext.AnnotationsEnabled) != 0;

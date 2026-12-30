@@ -40,11 +40,17 @@ internal static class ConstructedCallTypeInspector
                 Result = result,
                 TypeArguments = hasOpenConditions
                     ? new(
-                        type.TypeParameters.Select((parameter, i) =>
-                            (
-                                parameter.Name,
-                                OpenConditions.FindFact(type.TypeArguments[i], compilation),
-                                OpenConditions.IsErrorType(type.TypeArguments[i]))))
+                        type.TypeParameters.Select(
+                            (parameter, i) =>
+                                (
+                                    parameter.Name,
+                                    OpenConditions.FindFact(type.TypeArguments[i], compilation),
+                                    OpenConditions.IsErrorType(type.TypeArguments[i]),
+                                    type.TypeArguments[i]
+                                        is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Type } local
+                                    && !SymbolEqualityComparer.Default.Equals(local, parameter)
+                                        ? local.Name
+                                        : null)))
                     : default
             };
     }

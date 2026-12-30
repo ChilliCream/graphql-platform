@@ -351,11 +351,11 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             runtime: true)!;
         var leaf =
             execution.Return == ExecutionReturn.Result
-                ? LeafInspector.Read(symbols, body, model, cancellationToken, context)
+                ? LeafInspector.ReadMethod(symbols, body, model, cancellationToken, context)
                 : null;
         if (leaf?.OpenErrorType is { } openError)
         {
-            diagnostics.Add(OpenGenericLeafResult(context, execution, openError, isError: true));
+            diagnostics.Add(OpenGenericLeafResult(context, execution.Symbol, openError, isError: true));
             return null;
         }
         if (context.HasUnnameableType)
@@ -365,7 +365,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
 
         var failing =
             kind == ExecutionMethodKind.Composition
-                ? FailingPattern.FindCompositionFailure(model, body, cancellationToken)
+                ? FailingPattern.Find(model, body, cancellationToken, inspectQuerySources: true)?.Node
                 : null;
         var errors = leaf?.Errors ?? default;
         var emitsResult = message is { HasResult: true };
@@ -379,7 +379,11 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             return null;
         }
         var conditions = new ConditionAttributeInspector(context, kind == ExecutionMethodKind.Composition, resultType);
-        inputs = conditions.InspectInputs(inputs);
+        if (StepConstructorInspector.FindSourceConstructor(type, cancellationToken) is { } constructor)
+        {
+            inputs = conditions.InspectInputs(constructor.Parameters, inputs);
+        }
+
         var contract = new StepContract(type.NamespaceName(), type.Name, type.Arity, value, inputs)
         {
             Errors = errors,
@@ -405,15 +409,28 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             return null;
         }
 
+        var rejection = failing is null ? null : PlanInspector.ReadFailure(failing, contract.DisplayName);
+        var privateSteps =
+            kind == ExecutionMethodKind.Composition && rejection is null
+                ? ReadPrivateSteps(context, body, out rejection)
+                : null;
+        if (context.HasUnnameableType)
+        {
+            return null;
+        }
+
         var plan =
-            failing is not null ? new PlanBodyInfo(site, default, PlanInspector.Reject(failing), CallCount: 0)
+            rejection is not null
+                ? new PlanBodyInfo(site, default, PlanInspector.Reject(rejection, contract.DisplayName), CallCount: 0)
             : kind == ExecutionMethodKind.Composition
-                ? context.Inspect<PlanBodyInfo>(new PlanInspector(context, usingResolver, overloads), body) : null;
+                ? context.Inspect<PlanBodyInfo>(
+                    new PlanInspector(context, usingResolver, overloads, privateSteps),
+                    body) : null;
         if (plan is not null)
         {
             plan = plan with
             {
-                Authored = failing is null
+                Authored = rejection is null
                     ? PragmaWarningScope.Read(
                         PlanNodeSourceInfo.Read(body, type, model, cancellationToken),
                         body,
@@ -457,6 +474,7 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
             ExternAliases = context.ExternAliases,
             TypeParameterConstraints = constraints,
             ExecutionParameters = executionParameters,
+            PrivateSteps = privateSteps is null ? default : new(privateSteps.Values),
             Message = message,
             PlanLocation =
                 kind == ExecutionMethodKind.Composition ? null : LocationInfo.ReadMapped(body.Identifier.GetLocation()),
@@ -590,17 +608,34 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         InspectionContext context,
         ExecutionMethod execution,
         ParameterSource source)
+        => ReadDependencies(
+            context,
+            execution.Symbol.Parameters.Select(static parameter => parameter.Type),
+            execution.Parameters,
+            execution.Syntax,
+            source);
+
+    private static EquatableArray<string> ReadDependencies(
+        InspectionContext context,
+        IEnumerable<ITypeSymbol> types,
+        EquatableArray<ExecutionParameterInfo> executionParameters,
+        SyntaxNode syntax,
+        ParameterSource source,
+        bool insideDeclaringType = false)
     {
-        var (method, _, _, _, executionParameters) = execution;
         if (executionParameters.Count == 0)
         {
             return default;
         }
         return new(
-            method
-                .Parameters.Where((_, i) => executionParameters[i].Kind == source)
-                .Select(parameter =>
-                    context.WriteType(GetDependencyType(parameter.Type, source), execution.Syntax, runtime: true)!
+            types
+                .Where((_, i) => executionParameters[i].Kind == source)
+                .Select(type =>
+                    context.WriteType(
+                        GetDependencyType(type, source),
+                        syntax,
+                        runtime: true,
+                        insideDeclaringType: insideDeclaringType)!
                 )
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(static name => name, StringComparer.Ordinal));

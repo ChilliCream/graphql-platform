@@ -48,6 +48,11 @@ internal sealed partial class PlanLowering
             _links[link] = site;
         }
         var name = Substitute(step);
+        if (node.Call?.IsPrivateStep == true)
+        {
+            return new("CallAsync", name) { ServiceOwner = serviceOwner, ContractStepType = name };
+        }
+
         var factory =
             target.SharedPlan is null ? "CallAsync"
             : target.LocalLink is { } local
@@ -118,7 +123,9 @@ internal sealed partial class PlanLowering
                 new("Call", node.Call?.Step.Name ?? type, target.ReturnType),
                 expression,
                 operands,
-                new($"((global::System.Func<{argument.Type}, {target.ReturnType}>)", $")({argument.Name})"));
+                node.Call?.IsPrivateStep == true
+                    ? new($"new {target.StepType}(", $"({argument.Name}))")
+                    : new($"((global::System.Func<{argument.Type}, {target.ReturnType}>)", $")({argument.Name})"));
             return EmitCall(node, type, target, ComputeHelper(helper, operands));
         }
 
@@ -127,18 +134,25 @@ internal sealed partial class PlanLowering
             new("Call", node.Call?.Step.Name ?? node.FlowName ?? type, target.ReturnType),
             expression,
             reads,
-            CallBoundary(node));
+            CallBoundary(node, target));
         return EmitCall(node, type, target, ComputeHelper(factory, reads));
     }
 
-    // Foam names an inferred type argument from the input compilation, which can lose a nullable
-    // annotation that C# infers for the copied call. Execute's authored call reports real mismatches.
-    private ExpressionAffixes CallBoundary(PlanOperationInfo node)
-        => source.WarningsEnabled
-        && node.Call?.Step.Arity > 0
-        && node.ExpressionOperands is { IsInvocation: true, TypeArgumentCount: 0 }
-            ? new("((", "))!")
-            : default;
+    private ExpressionAffixes CallBoundary(PlanOperationInfo node, CallTarget target)
+    {
+        if (node.Call?.IsPrivateStep == true)
+        {
+            return new($"new {target.StepType}(", ")");
+        }
+
+        // Foam names an inferred type argument from the input compilation, which can lose a nullable
+        // annotation that C# infers for the copied call. Execute's authored call reports real mismatches.
+        return source.WarningsEnabled
+            && node.Call?.Step.Arity > 0
+            && node.ExpressionOperands is { IsInvocation: true, TypeArgumentCount: 0 }
+                ? new("((", "))!")
+                : default;
+    }
 
     private LoweredNode EmitCall(
         PlanOperationInfo node,

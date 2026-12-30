@@ -9,9 +9,7 @@ internal sealed record UnknownOperationInfo(
 {
     public bool MissingMapErrorSwitchType { get; init; }
 
-    public bool HasFailingPattern { get; init; }
-
-    public (string Type, string Name)? FailingFrom { get; init; }
+    public DiagnosticInfo? RejectionDiagnostic { get; init; }
 
     public override PlanOperationKind Kind => PlanOperationKind.Unknown;
 

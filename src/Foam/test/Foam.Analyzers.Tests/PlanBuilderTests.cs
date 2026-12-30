@@ -46,6 +46,7 @@ public sealed class PlanBuilderTests
         "CallOperationInfo.IsRejectedByHidingStep",
         "CallOperationInfo.Name",
         "CallOperationInfo.Overload",
+        "CallOperationInfo.PrivateStep",
         "CallOperationInfo.Source",
         "ChoiceOperationInfo.Binding",
         // Only flow analysis binds these. Lowering declares the variables of a condition from the pattern branches.
@@ -106,9 +107,8 @@ public sealed class PlanBuilderTests
         "SequenceOperationInfo.Operands",
         "UnknownOperationInfo.Arguments",
         "UnknownOperationInfo.DescriptorId",
-        "UnknownOperationInfo.FailingFrom",
-        "UnknownOperationInfo.HasFailingPattern",
         "UnknownOperationInfo.MissingMapErrorSwitchType",
+        "UnknownOperationInfo.RejectionDiagnostic",
         "UsingOperationInfo.Binding",
         "UsingOperationInfo.Operands",
         "UsingOperationInfo.ReleaseBinding",

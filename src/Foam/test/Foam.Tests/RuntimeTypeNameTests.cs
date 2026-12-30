@@ -23,6 +23,30 @@ public sealed class RuntimeTypeNameTests
         AssertName(nestedPlain, "Foam.Tests.RuntimeTypeNameTests.Outer<int>.Plain");
     }
 
+    [Fact]
+    public async Task RunAsync_Should_ReportThePrivateMethodName_When_AServiceLookupMisses()
+    {
+        // arrange
+        var step = Shop.Order.Create();
+        var listener = new StepListeners.Recording(info => info.Type == step.GetType());
+        var executor = new StepExecutor(new StepRuntime(listener));
+
+        // act
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await executor.ExecuteAsync(step, TestContext.Current.CancellationToken)
+        );
+
+        // assert
+        Assert.Equal("Create", Assert.Single(listener.Selected).Name);
+        Assert.Equal("Shop.Order.Create", error.Data["foam.step"]);
+        Assert.Equal(
+            "[FOAM904] Step 'Shop.Order.Create': Cannot resolve service 'int'. "
+                + "The current context has no service of that type. Register 'int' and pass its service provider to "
+                + "'StepExecutor'. See https://chillicream.com/docs/foam/diagnostics/foam904 or "
+                + "docs/diagnostics/foam904.md in the Foam package.",
+            error.Message);
+    }
+
     private static void AssertName(InvalidOperationException error, string name)
     {
         Assert.Equal("FOAM904", error.Data["foam.code"]);

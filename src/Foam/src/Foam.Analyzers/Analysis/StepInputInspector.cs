@@ -111,19 +111,7 @@ internal static class StepInputInspector
                 return null;
             }
 
-            var attributes = symbol.GetAttributes();
-            var input = CreateInput(
-                symbol,
-                model.Compilation,
-                symbols,
-                name,
-                context.ReadConditions(attributes, symbols.RequiresAttribute, parameter),
-                context.ReadConditions(attributes, symbols.EnsuringAttributes, parameter),
-                AnswerProofInspector.Read(
-                    symbol,
-                    symbols,
-                    model.Compilation,
-                    attribute => context.WriteCondition(attribute, parameter)));
+            var input = CreateInput(context, symbol, parameter, name);
             if (context.HasUnnameableType)
             {
                 return null;
@@ -147,6 +135,29 @@ internal static class StepInputInspector
                 + record.Identifier.Text
                 + record.TypeParameterList
                 + record.ParameterList);
+
+    internal static StepInputInfo CreateInput(
+        InspectionContext context,
+        IParameterSymbol symbol,
+        ParameterSyntax parameter,
+        string typeName)
+    {
+        var attributes = symbol.GetAttributes();
+        var symbols = context.Symbols;
+        var compilation = context.SemanticModel.Compilation;
+        return CreateInput(
+            symbol,
+            compilation,
+            symbols,
+            typeName,
+            context.ReadConditions(attributes, symbols.RequiresAttribute, parameter),
+            context.ReadConditions(attributes, symbols.EnsuringAttributes, parameter),
+            AnswerProofInspector.Read(
+                symbol,
+                symbols,
+                compilation,
+                attribute => context.WriteCondition(attribute, parameter)));
+    }
 
     internal static StepInputInfo CreateInput(
         IParameterSymbol symbol,

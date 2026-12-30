@@ -75,6 +75,7 @@ Foam cannot read or run the way you put steps together in `Execute`.
 | [FOAM227](./foam227.md) | Invalid maxDegreeOfParallelism            | Error    |
 | [FOAM229](./foam229.md) | Unsupported IfNull error                  | Error    |
 | [FOAM230](./foam230.md) | Branches without a common type            | Error    |
+| [FOAM231](./foam231.md) | Step(...) in the wrong place              | Error    |
 
 # Outcomes and errors
 

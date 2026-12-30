@@ -13,9 +13,9 @@ The examples use a small app that manages projects. Each project has an ID, a na
 
 When renaming a project, make the lookup, the permission check and the write three separate steps so that other code can use each one. Archiving a project needs the same lookup and check as renaming it, while displaying a project needs only the lookup.
 
-The steps on this page are small C# records marked with `[Step]`, each with an `Execute` method. There are two kinds of steps here: a leaf does the work itself, while an operation (also called a composition) combines other steps.
+A leaf does the work itself, while an operation (also called a composition) combines steps. Use a [private method](./writing-steps.md#write-a-step-as-a-private-method) for a leaf that only one operation needs. Use a `[Step]` record to share it or replace it in a test.
 
-Foam generates a factory method for each of these records. With `using static Projects.Steps;`, you can call these methods by name. Calling a factory method only creates the step. An executor runs it.
+Foam generates a factory method for each `[Step]` record. With `using static Projects.Steps;`, you can call these methods by name. Calling a factory method only creates the step. An executor runs it.
 
 To keep the examples short, most of them show only the expression that an operation returns from `Execute`.
 

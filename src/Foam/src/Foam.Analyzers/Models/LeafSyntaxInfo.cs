@@ -12,4 +12,6 @@ internal sealed record LeafSyntaxInfo(
     /// Gets the first error type that mentions a type parameter of the step.
     /// </summary>
     public string? OpenErrorType { get; init; }
+
+    public LocationInfo? UnresolvedErrorLocation { get; init; }
 }

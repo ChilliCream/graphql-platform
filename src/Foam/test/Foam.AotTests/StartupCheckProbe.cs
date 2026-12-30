@@ -11,6 +11,19 @@ internal sealed record Note;
 
 internal sealed record Store<TItem>(int Count);
 
+internal sealed record KeyStore(int Count);
+
+internal sealed record KeyScope(int Count);
+
+[Step]
+internal sealed partial record CountKeys(bool WithScope)
+{
+    private IStep<int> Execute() => WithScope ? Flow.Provide(Read(), new KeyScope(2)) : Read();
+
+    private static IStep<int> Read()
+        => Flow.Step((KeyStore store, [Scoped] KeyScope? scope) => store.Count + (scope?.Count ?? 0));
+}
+
 [Step]
 internal sealed partial record CountProjects
 {
@@ -52,7 +65,9 @@ internal static class StartupCheckProbe
         {
             CheckNamed(error, "ProjectCatalog", "CountProjects");
             CheckNamed(error, "Store<Foam.AotTests.Note>", "CountStored<Foam.AotTests.Note>");
-            Console.WriteLine("Startup check without services: FOAM928 names ProjectCatalog and Store<Note>");
+            CheckNamed(error, "KeyStore", "CountKeys.Read");
+            Console.WriteLine(
+                "Startup check without services: FOAM928 names ProjectCatalog, Store<Note>, and KeyStore");
             return;
         }
 
@@ -66,6 +81,7 @@ internal static class StartupCheckProbe
             services.AddFoam().ValidateOnStart();
             services.AddSingleton(new ProjectCatalog(3));
             services.AddSingleton(new Store<Note>(2));
+            services.AddSingleton(new KeyStore(7));
         });
         await host.StartAsync();
         await using var scope = host.Services.CreateAsyncScope();
@@ -78,7 +94,16 @@ internal static class StartupCheckProbe
             throw ThrowHelper.Unexpected("Step after the startup check", 5, result.Value);
         }
 
-        Console.WriteLine($"Startup check with services: the host started and CountDashboard returned {result.Value}");
+        var keys = await executor.ExecuteAsync(CountKeys(withScope: false));
+        var scopedKeys = await executor.ExecuteAsync(CountKeys(withScope: true));
+        if ((keys.Value, scopedKeys.Value) != (7, 9))
+        {
+            throw ThrowHelper.Unexpected("Private step with an optional scope", (7, 9), (keys.Value, scopedKeys.Value));
+        }
+
+        Console.WriteLine(
+            $"Startup check with services: CountDashboard returned {result.Value} and CountKeys returned "
+                + $"{keys.Value} without the scope and {scopedKeys.Value} with it");
         await host.StopAsync();
     }
 

@@ -44,7 +44,13 @@ internal static class CompositionOperations
                     && CompositionOperationTable.Has(method.Name, CompositionOperationFlags.Fluent)
             : !IsFramework(method, marker)
                 && (IsComputation(method.ReturnType, symbols) || method.ReturnType.IsDefinition(symbols.Result))
+                && !IsPrivateStep(context, method, symbols)
                 && !(IsRejectedComposition(context) && IsAssumption(method, symbols, context.CancellationToken));
+
+    public static bool IsPrivateStep(SyntaxNodeAnalysisContext context, IMethodSymbol method, KnownTypeSymbols symbols)
+        => context.ContainingSymbol?.ContainingType is { } owner
+        && PrivateStepSyntax.ReadLambda(method, owner, context.SemanticModel, symbols, context.CancellationToken)
+            is not null;
 
     // The generator already reports an error on a composition without a plan. A plan can still read a value of a step
     // that is never run, where this is the only error.

@@ -3,7 +3,9 @@ title: "Writing Steps"
 description: "What a Foam step can take and return, and how to call a database or an HTTP service from it."
 ---
 
-To write a step, declare a `partial` record, mark it with `[Step]` and give it a private `Execute` method. A step that does work itself, such as querying a database or calling an HTTP service, is called a **leaf**. In its `Execute` method, you can write ordinary C# statements and use `await`. The other kind of step is an operation, which describes a plan.
+A Foam step either does work itself (a **leaf**) or describes a plan (an **operation**). This page shows how to write a step as a record and how to keep a leaf [private to one operation](#write-a-step-as-a-private-method).
+
+For a step that other operations can call, declare a `partial` record, mark it with `[Step]` and give it a private `Execute` method. In a leaf, `Execute` can use ordinary C# statements and `await` to query a database or call an HTTP service.
 
 The values the caller chooses, such as an ID, are parameters of the record. The services the step needs from your application, such as a store or an HTTP client, are parameters of `Execute`. Foam supplies these services when the step runs, so the caller only needs to know which inputs to pass.
 
@@ -223,3 +225,62 @@ The second `from` includes the mail step in the operation. Since the step return
 The `Execute` method of an operation cannot take a service or a cancellation token and cannot be `async` ([FOAM103](./diagnostics/foam103.md)). Work that needs them belongs in a leaf.
 
 Do not run a step from inside another step. In an operation, calling the executor fails the build ([FOAM207](./diagnostics/foam207.md)). In a leaf, taking `IStepExecutor` as a service and running a step with it compiles, but it hides that step and its errors from Foam. [Combine the steps](./composition/index.md) in an operation instead.
+
+# Write a step as a private method
+
+A private method of an operation can be a step of its own. This example keeps the write inside `RenameProject` while reusing the lookup and the permission check.
+
+`GetProjectById` loads the project. `CanWrite` checks that it's writable. Only then does `Rename` save the new name. If the name is blank, it returns `NameRequired` without saving:
+
+```csharp
+public sealed record NameRequired;
+
+[Step]
+public sealed partial record RenameProject(int Id, string Name)
+{
+    private IStep<Project> Execute()
+        => from project in GetProjectById(Id)
+           where CanWrite(project)
+           select Rename(project);
+
+    private IStep<Project> Rename([Requires<Writable>] Project project)
+        => Step((ProjectStore store) =>
+        {
+            if (string.IsNullOrWhiteSpace(Name))
+            {
+                return Error(new NameRequired());
+            }
+
+            var renamed = project with { Name = Name };
+            store.Save(renamed);
+            return Ok(renamed);
+        });
+}
+```
+
+The method takes the step's inputs. Here `[Requires<Writable>]` tells Foam to check that the operation established `Writable` for the project it passes to `Rename`. Write `Step(...)` as the whole body of the method.
+
+The lambda takes the services, just like a leaf's `Execute` method. Here it takes `ProjectStore` and reads `Name` directly from the operation. It can also take a `[Scoped]` resource, a `CancellationToken` or a `StepContext`.
+
+Foam checks the private step's conditions and scope and includes its services and errors in the plan. `IStep<Project>` tells you what `Rename` returns on success. The caller sees `NameRequired` alongside the errors from the lookup and the check in `RenameProject.Error`:
+
+```csharp
+private static string Describe(Projects.RenameProject.Error error)
+    => error switch
+    {
+        ProjectNotFound => "Project not found",
+        AccessDenied => "Project is read-only",
+        NameRequired => "Enter a project name"
+    };
+```
+
+Use a private method for work that only this operation does. Declare a `[Step]` record if another operation needs the step or if a test replaces it. Call the private step directly in `Execute`. You can't pass it on as a value, in a list or through a delegate ([FOAM231](./diagnostics/foam231.md)).
+
+## Write the lambda
+
+Use a record class for the operation if the lambda reads its inputs. In a record struct, C# reports CS1673. If an input is named `Step`, write `Flow.Step(...)`.
+
+- For `IStep<Unit>`, use braces to discard a return value: `Step((ProjectStore store) => { store.Add(project); })`. Without braces, C# uses the value returned by `Add` and reports CS0266.
+- In an `async` lambda with several `return` statements, pair `return Error(...);` with `return Ok(project);`. C# doesn't infer the result type from a plain `return project;` and an error.
+- If the lambda returns only an error or the literal `null`, write its return type explicitly: `Step(Result<int> () => Error(new NameRequired()))` or `Step(string? () => null)`.
+- If the method returns `IStep<IReadOnlyList<Project>>` but the lambda returns `List<Project>`, C# reports CS0266. Name the interface on the lambda: `Step(IReadOnlyList<Project> (ProjectStore store) => store.All())`. For `Task<List<Project>>`, use `Step(async Task<IReadOnlyList<Project>> (ProjectStore store) => await store.AllAsync())`.

@@ -37,11 +37,35 @@ internal static class BoundLeafOutcomes
         AttributeData contract,
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
+        => Read(
+            model,
+            syntax,
+            symbols.FindFlowIn(contract.AttributeClass!.ContainingAssembly),
+            symbols,
+            cancellationToken);
+
+    public static ImmutableArray<Outcome> Read(
+        SyntaxNodeAnalysisContext context,
+        LambdaExpressionSyntax lambda,
+        KnownTypeSymbols symbols)
+        => Read(
+            context.SemanticModel,
+            lambda,
+            symbols.FindFlowIn(symbols.StepMarker!.ContainingAssembly),
+            symbols,
+            context.CancellationToken);
+
+    private static ImmutableArray<Outcome> Read(
+        SemanticModel model,
+        SyntaxNode syntax,
+        INamedTypeSymbol? flow,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
     {
         var entries = s_cache.GetValue(model.Compilation, static _ => new());
         return entries
             .GetOrAdd((syntax.SyntaxTree, syntax.Span), static _ => new())
-            .Read(model, syntax, contract, symbols, cancellationToken);
+            .Read(model, syntax, flow, symbols, cancellationToken);
     }
 
     internal enum OutcomeKind
@@ -61,8 +85,8 @@ internal static class BoundLeafOutcomes
 
         public ImmutableArray<Outcome> Read(
             SemanticModel model,
-            MethodDeclarationSyntax syntax,
-            AttributeData contract,
+            SyntaxNode syntax,
+            INamedTypeSymbol? flow,
             KnownTypeSymbols symbols,
             CancellationToken cancellationToken)
         {
@@ -74,8 +98,11 @@ internal static class BoundLeafOutcomes
                     return _outcomes;
                 }
 
-                var flow = symbols.FindFlowIn(contract.AttributeClass!.ContainingAssembly);
-                var outcomes = new LeafOutcomes(model, symbols, cancellationToken).ReadBound(syntax);
+                var reader = new LeafOutcomes(model, symbols, cancellationToken);
+                var outcomes =
+                    syntax is LambdaExpressionSyntax lambda ? reader.ReadBound(lambda)
+                    : FailingPattern.Find(model, (MethodDeclarationSyntax)syntax, cancellationToken) is null
+                        ? reader.ReadBound((MethodDeclarationSyntax)syntax) : [];
                 var bound = ImmutableArray.CreateBuilder<Outcome>(outcomes.Count);
                 foreach (var outcome in outcomes)
                 {

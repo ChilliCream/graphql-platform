@@ -48,12 +48,14 @@ internal sealed partial class DeclarationInspector
             return null;
         }
 
-        var kind = ExecutionMethod.TaskKind(method.ReturnType);
-        var result =
-            kind != ExecutionMethodKind.Sync && method.ReturnType is INamedTypeSymbol { Arity: 1 } task
-                ? task.TypeArguments[0]
-                : method.ReturnType;
-        var shape = ClassifyReturn(method, symbols, kind, result);
+        var shape = ClassifyReturn(
+            method.ReturnType,
+            method.RefKind,
+            method.IsAsync,
+            method.Parameters.IsEmpty,
+            symbols,
+            out var kind,
+            out var result);
         if (shape is null)
         {
             ReportInvalidReturn(context, method, body, result, kind);
@@ -73,7 +75,8 @@ internal sealed partial class DeclarationInspector
         {
             return null;
         }
-        if (shape is ExecutionReturn.Value or ExecutionReturn.Result && ContainsDynamic(value))
+        if (shape is ExecutionReturn.Value or ExecutionReturn.Result
+            && SymbolExtensions.ContainsDynamic(value))
         {
             context.Diagnostics.Add(
                 InvalidExecuteResult(context, method, body)
@@ -93,7 +96,7 @@ internal sealed partial class DeclarationInspector
                 {
                     return null;
                 }
-                classified.Add(ClassifyExecutionParameter(parameter, symbols, name));
+                classified.Add(ClassifyExecutionParameter(parameter, parameter.NullableAnnotation, symbols, name));
             }
             parameters = new(classified);
         }
@@ -101,25 +104,32 @@ internal sealed partial class DeclarationInspector
     }
 
     private static ExecutionReturn? ClassifyReturn(
-        IMethodSymbol method,
+        ITypeSymbol returnType,
+        RefKind refKind,
+        bool isAsync,
+        bool canCompose,
         KnownTypeSymbols symbols,
-        ExecutionMethodKind kind,
-        ITypeSymbol result)
+        out ExecutionMethodKind kind,
+        out ITypeSymbol result)
     {
-        if (method.RefKind != RefKind.None
-            || method.IsAsync && method.ReturnsVoid
-            || result.IsRefLikeType
-            || result is ITypeParameterSymbol { AllowsRefLikeType: true }
-            || result.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Error)
+        kind = ExecutionMethod.TaskKind(returnType);
+        result =
+            kind != ExecutionMethodKind.Sync && returnType is INamedTypeSymbol { Arity: 1 } task
+                ? task.TypeArguments[0]
+                : returnType;
+        var returnsVoid = returnType.SpecialType == SpecialType.System_Void;
+        if (refKind != RefKind.None
+            || isAsync && returnsVoid
+            || IsUnsupportedReturnType(result))
         {
             return null;
         }
         if (result.IsDefinition(symbols.Step))
         {
-            return kind == ExecutionMethodKind.Sync && method.Parameters.IsEmpty ? ExecutionReturn.Composition : null;
+            return kind == ExecutionMethodKind.Sync && canCompose ? ExecutionReturn.Composition : null;
         }
-        if (method.ReturnsVoid
-            || kind != ExecutionMethodKind.Sync && method.ReturnType is INamedTypeSymbol { Arity: 0 })
+        if (returnsVoid
+            || kind != ExecutionMethodKind.Sync && returnType is INamedTypeSymbol { Arity: 0 })
         {
             return ExecutionReturn.Nothing;
         }
@@ -134,15 +144,10 @@ internal sealed partial class DeclarationInspector
         return IsConcreteStepReturn(result, symbols) ? null : ExecutionReturn.Value;
     }
 
-    private static bool ContainsDynamic(ITypeSymbol type)
-        => type switch
-        {
-            IDynamicTypeSymbol => true,
-            IArrayTypeSymbol array => ContainsDynamic(array.ElementType),
-            INamedTypeSymbol named => named.TypeArguments.Any(ContainsDynamic)
-                || named.ContainingType is { } containing && ContainsDynamic(containing),
-            _ => false
-        };
+    private static bool IsUnsupportedReturnType(ITypeSymbol type)
+        => type.IsRefLikeType
+        || type is ITypeParameterSymbol { AllowsRefLikeType: true }
+        || type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Error;
 
     private static bool IsConcreteStepReturn(ITypeSymbol result, KnownTypeSymbols symbols)
         => result is INamedTypeSymbol named
@@ -205,17 +210,16 @@ internal sealed partial class DeclarationInspector
         + $"({string.Join(", ", method.Parameters.Select(static p => p.ToDisplayString()))})";
 
     private static ExecutionParameterInfo ClassifyExecutionParameter(
-        IParameterSymbol parameter,
+        IParameterSymbol? parameter,
+        NullableAnnotation annotation,
         KnownTypeSymbols symbols,
         string name)
     {
-        if (parameter.HasAttribute(symbols.ScopedAttribute))
+        if (parameter?.HasAttribute(symbols.ScopedAttribute) == true)
         {
             return new(
                 name,
-                parameter.NullableAnnotation == NullableAnnotation.Annotated
-                    ? ParameterSource.OptionalScope
-                    : ParameterSource.Scoped);
+                annotation == NullableAnnotation.Annotated ? ParameterSource.OptionalScope : ParameterSource.Scoped);
         }
         return new(
             name,
@@ -284,7 +288,7 @@ internal sealed partial class DeclarationInspector
             && SymbolExtensions.HasOpenType(execution.ValueType))
         {
             var value = execution.ValueType.ToDisplayString(SymbolExtensions.s_nestedTypeFormat);
-            context.Diagnostics.Add(OpenGenericLeafResult(context, execution, value, isError: false));
+            context.Diagnostics.Add(OpenGenericLeafResult(context, execution.Symbol, value, isError: false));
             return false;
         }
         return true;
@@ -292,24 +296,33 @@ internal sealed partial class DeclarationInspector
 
     private static DiagnosticInfo OpenGenericLeafResult(
         InspectionContext context,
-        ExecutionMethod execution,
+        IMethodSymbol method,
         string type,
-        bool isError)
+        bool isError,
+        LocationInfo? location = null,
+        string? name = null)
         => InvalidGenericLeaf(
             context,
             string.Format(
                 isError
                     ? DeclarationInspector_OpenGenericLeafResult_FoundError
                     : DeclarationInspector_OpenGenericLeafResult_FoundValue,
-                Signature(execution.Symbol),
+                Signature(method),
                 type),
-            DeclarationInspector_OpenGenericLeafResult_Guide);
+            DeclarationInspector_OpenGenericLeafResult_Guide,
+            location,
+            name);
 
-    private static DiagnosticInfo InvalidGenericLeaf(InspectionContext context, string found, string guide)
+    private static DiagnosticInfo InvalidGenericLeaf(
+        InspectionContext context,
+        string found,
+        string guide,
+        LocationInfo? location = null,
+        string? name = null)
         => FoamDiagnosticBuilder
-            .Create(Errors.InvalidWrapperSignature, context.Site.ToLocation())
-            .Step(context.Type.GetStepIdentity().DisplayName)
-            .What(string.Format(DeclarationInspector_InvalidGenericLeaf_What, context.Type.Name))
+            .Create(Errors.InvalidWrapperSignature, (location ?? context.Site).ToLocation())
+            .Step(name ?? context.Type.GetStepIdentity().DisplayName)
+            .What(string.Format(DeclarationInspector_InvalidGenericLeaf_What, name ?? context.Type.Name))
             .Found(found)
             .Guide(guide)
             .Build();

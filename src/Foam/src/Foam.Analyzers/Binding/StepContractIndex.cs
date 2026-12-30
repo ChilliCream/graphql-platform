@@ -76,6 +76,12 @@ internal sealed class StepContractIndex
 
     public StepContract? Resolve(CallOperationInfo call, DeclarationInfo owner, out bool ambiguous)
     {
+        if (call.PrivateStep is { } privateStep)
+        {
+            ambiguous = false;
+            return privateStep;
+        }
+
         ambiguous = call.HasAmbiguousFactory;
         if (ambiguous)
         {
@@ -225,6 +231,18 @@ internal sealed class StepContractIndex
             : [];
         var contracts = new Dictionary<StepIdentityInfo, StepContract>();
         var hasEstablisher = false;
+        if (repair is ContractRepair.Condition { PrivateProofSteps.Count: > 0 } local)
+        {
+            hasEstablisher = true;
+            foreach (var step in local.PrivateProofSteps)
+            {
+                if (!contracts.ContainsKey(step.Identity)
+                    && step.Inputs.Any(input => Establishes(input, local, isPrivate: true)))
+                {
+                    contracts.Add(step.Identity, step);
+                }
+            }
+        }
         var imported = ImportedStepContracts.For(compilation).GetRepairContracts(cancellationToken);
         foreach (var step in _contracts.Concat(imported.Global))
         {
@@ -255,6 +273,7 @@ internal sealed class StepContractIndex
             return
                 !hasEstablisher
                 && repair is ContractRepair.Condition condition
+                && OpenConditions.TypeParameterName(condition.Fact) is null
                 && !HasEstablisher(declared, condition, cancellationToken)
                 && !HasEstablisher(imported.AliasOnly, condition, cancellationToken)
                 ? MissingConditionEstablisher(diagnostic, condition, compilation, reported, cancellationToken)
@@ -271,8 +290,12 @@ internal sealed class StepContractIndex
             ordered.Select(identity => contracts[identity]).ToArray());
     }
 
-    public static bool Establishes(StepInputInfo input, ContractRepair.Condition condition)
-        => Establishes(input, condition.Fact, condition.Check.Type);
+    public static bool Establishes(StepInputInfo input, ContractRepair.Condition condition, bool isPrivate = false)
+        => Establishes(input, condition.Fact, condition.Check.Type)
+        || isPrivate
+            && input.StaticType is { } target
+            && condition.Check.Type.CanPassTo(target)
+            && input.OpenEnsures.Any(name => OpenConditions.TypeParameterFact(name) == condition.Fact);
 
     private static bool Establishes(StepInputInfo input, string fact, FlowTypeInfo type)
         => input.Ensures.Contains(fact) && input.StaticType is { } target && type.CanPassTo(target);
@@ -293,25 +316,36 @@ internal sealed class StepContractIndex
         return false;
     }
 
-    private static bool MayEstablish(StepContract step, ContractRepair.Condition condition)
-        => (step.Ensures.Contains(condition.Fact) || step.OpenEnsures.Count != 0)
-            && (
-                step.ResultType is not { } result
-                || result.CanPassTo(condition.Input.Type)
-                || MayCloseOver(condition.Input.Type, result)
-                || result.ReferenceTargets.Any(source => MayCloseOver(condition.Input.Type, source)))
-        || step.Inputs.Any(input => MayEstablish(input, condition));
+    internal static bool MayEstablish(StepContract step, ContractRepair.Condition condition, bool isPrivate = false)
+    {
+        return (step.Ensures.Contains(condition.Fact) || MatchesOpenFact(step.OpenEnsures))
+                && (
+                    step.ResultType is not { } result
+                    || result.CanPassTo(condition.Input.Type)
+                    || MayCloseOver(condition.Input.Type, result)
+                    || result.ReferenceTargets.Any(source => MayCloseOver(condition.Input.Type, source)))
+            || step.Inputs.Any(MayEstablishOnInput);
 
-    private static bool MayEstablish(StepInputInfo input, ContractRepair.Condition condition)
-        => (
-            input.Ensures.Contains(condition.Fact)
-            || input.OpenEnsures.Count != 0
-            || input.AnswerProofs.Any(proof => proof.IsOpen || proof.Fact == condition.Fact))
-        && input.StaticType is { } target
-        && (
-            condition.Input.Type.CanPassTo(target)
-            || MayCloseOver(target, condition.Check.Type)
-            || condition.Check.Type.ReferenceTargets.Any(source => MayCloseOver(target, source)));
+        bool MatchesOpenFact(EquatableArray<string> names)
+            => isPrivate
+                ? names.Any(name => OpenConditions.TypeParameterFact(name) == condition.Fact)
+                : names.Count != 0;
+
+        bool MayEstablishOnInput(StepInputInfo input)
+            => (
+                input.Ensures.Contains(condition.Fact)
+                || MatchesOpenFact(input.OpenEnsures)
+                || input.AnswerProofs.Any(proof =>
+                    proof.IsOpen
+                        ? !isPrivate || OpenConditions.TypeParameterFact(proof.Fact) == condition.Fact
+                        : proof.Fact == condition.Fact
+                ))
+            && input.StaticType is { } target
+            && (
+                condition.Input.Type.CanPassTo(target)
+                || MayCloseOver(target, condition.Check.Type)
+                || condition.Check.Type.ReferenceTargets.Any(source => MayCloseOver(target, source)));
+    }
 
     // An open candidate is not proof that a check can be called, but it can prevent proving its absence.
     private static bool MayCloseOver(FlowTypeInfo open, FlowTypeInfo supplied)

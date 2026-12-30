@@ -63,7 +63,7 @@ internal sealed partial class StepDependencyGraph
             var plan = plans[i];
             foreach (var binding in plan.Calls)
             {
-                if (!binding.Imported
+                if (binding.IsLocalDeclaration
                     && binding.Contract is { } target
                     && positions.TryGetValue(target.Identity, out var dependency))
                 {
@@ -134,7 +134,7 @@ internal sealed partial class StepDependencyGraph
             {
                 var binding = plan.Calls[i];
                 var contract =
-                    !binding.Imported
+                    binding.IsLocalDeclaration
                     && binding.Contract is { } declared
                     && completed.TryGetValue(declared.Identity, out var effective)
                         ? effective

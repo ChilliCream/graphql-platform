@@ -72,6 +72,41 @@ public sealed class StepListTests
     }
 
     [Fact]
+    public void Emit_Should_ListOnlyReachablePrivateServices_When_CompositionsDeclarePrivateSteps()
+    {
+        // arrange
+        var test = Create(
+            """
+            using Foam;
+            using static Foam.Flow;
+            namespace Shop;
+            public sealed class Store;
+            [Step] public sealed partial record AddKey
+            {
+                private IStep<int> Execute() => Create();
+                private IStep<int> Create() => Step((Store store) => 1);
+            }
+            [Step] public sealed partial record ReadKey
+            {
+                private IStep<int> Execute() => Read();
+                private IStep<int> Read() => Step(() => 1);
+                private IStep<int> Unused() => Step((Store store) => 2);
+            }
+            """);
+        test.Add(ValidatingHost, "Host.cs");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        var listing = run.GetSource(ListName);
+        Assert.Contains("global::Shop.AddKey.Plan.Root", listing);
+        Assert.DoesNotContain("global::Shop.ReadKey", listing);
+        Assert.DoesNotContain("__FoamStep", listing);
+    }
+
+    [Fact]
     public void Emit_Should_SupplyAnEmptyList_When_AnAssemblyHasNoSteps()
     {
         // arrange

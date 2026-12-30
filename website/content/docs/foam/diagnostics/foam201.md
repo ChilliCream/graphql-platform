@@ -420,6 +420,8 @@ The same rule applies to a span from an `out` argument. A span that only the con
 
 ## A call does not resolve to a plan operation
 
+If a private method does its own work, declare it as a [private step](../writing-steps.md#write-a-step-as-a-private-method) with `=> Step(...)`. If it combines steps, put those calls in `Execute` instead ([FOAM212](./foam212.md)).
+
 If the message points to a qualified call or a method group, check that it refers to the intended Foam factory. An alias or a competing extension can keep Foam from resolving the call. Qualify the intended factory through its namespace's `Steps` class. If an extension call also reports [FOAM206](./foam206.md), check which method C# selected before choosing a replacement. When Foam recognizes an imported factory but cannot infer type arguments it can use in the plan, it reports FOAM206 at the call, including a nested call.
 
 ## A member of the composition hides a Foam operation

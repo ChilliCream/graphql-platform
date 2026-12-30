@@ -78,13 +78,23 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
         return FlowResult.Leaf(Unknown);
     }
 
+    public bool KeepLocalFacts => Plan.Owner.Shape.PrivateSteps.Count != 0;
+
     public static EquatableArray<string> Sorted(IEnumerable<string> types)
         => new(types.OrderBy(static t => t, StringComparer.Ordinal));
 
-    public static string Short(string type) => type.Substring(type.LastIndexOf('.') + 1);
+    public static string Short(string type)
+        => OpenConditions.TypeParameterName(type) is { } name
+            ? CSharpIdentifier.Escape(name)
+            : type.Substring(type.LastIndexOf('.') + 1);
 
     public static string DisplayType(string type)
     {
+        if (OpenConditions.TypeParameterName(type) is { } name)
+        {
+            return CSharpIdentifier.Escape(name);
+        }
+
         var arguments = type.IndexOf('<');
         var nameEnd = arguments < 0 ? type.Length - 1 : arguments;
         return type.Substring(type.LastIndexOf('.', nameEnd) + 1).Replace("global::", "");

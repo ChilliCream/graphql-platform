@@ -5,12 +5,12 @@ description: Use when writing, naming, splitting, composing, running, testing or
 
 # Foam
 
-Foam cuts a use case into **steps**. A step is a record marked `[Step]` that describes one operation. The build generates the rest of the record and checks how the steps fit together: which errors a caller has to handle, and which check has to run before a write. There are two kinds:
+Foam cuts a use case into **steps**. Declare a step as a `[Step]` record or a [private method of an operation](../writing-steps.md#write-a-step-as-a-private-method). The build checks which errors a caller has to handle and which check has to run before a write. There are two kinds:
 
-- A **leaf** does the work. Its `Execute` method is ordinary C# and returns a value or an error.
+- A **leaf** does the work. Write ordinary C# in the record's `Execute` method or the private step's lambda.
 - A **composition** describes a **plan** in one expression of type `IStep<T>`. Foam checks the plan at build time and follows it when the step runs.
 
-For every step, Foam generates a **factory** method with the record's name, on a class called `Steps` in the record's namespace. `GetProjectById(1)` creates the step and runs nothing. The step runs when a composition calls it or when you pass it to an executor.
+For each `[Step]` record, Foam generates a **factory** method with the record's name, on a class called `Steps` in the record's namespace. `GetProjectById(1)` creates the step and runs nothing. The step runs when a composition calls it or when you pass it to an executor.
 
 This page is enough to write, compose and run a use case. For everything else, the [last section](#open-the-page-for-your-task) names the page to open. The code blocks on this page form one project, and most other pages add files to it. It targets `net11.0` with implicit usings and references the packages `Foam` and `Microsoft.Extensions.DependencyInjection`. `Foam.Flow` holds `Ok`, `Error` and the operations that are called by name, such as `ForEach`. Add one `global using static <Namespace>.Steps;` for each namespace that declares steps.
 
@@ -55,7 +55,7 @@ public readonly partial record struct GetProjectById(int Id)
 }
 ```
 
-A step is a top-level positional record with exactly one `Execute` method, and that method is private, because only Foam calls it. Keep the generated constructor and properties, and put input handling in `Execute`. Declare a leaf as `readonly partial record struct` or `sealed partial record`. Declare a composition as `sealed partial record`, because a lambda in a struct cannot read the struct's inputs.
+Use a [private step](composition.md) for work that belongs to one composition. Use a `[Step]` record if another composition calls it or a test replaces it. Make the record top-level and positional, with one private `Execute` method. Keep the generated constructor and properties. Use `readonly partial record struct` for a small leaf or `sealed partial record` for a composition or a leaf whose lambda reads the record's inputs.
 
 A value that the caller chooses is a positional parameter of the record. A service or the `CancellationToken` is a parameter of `Execute` on the leaf that uses it, see [running](running.md). A resource that a surrounding step opened, such as a transaction, is a `[Scoped]` parameter of `Execute`, see [resources](resources.md).
 
@@ -65,7 +65,7 @@ A value that the caller chooses is a positional parameter of the record. A servi
 | Cannot fail | `T`, or `void` |
 | Waits for I/O | A `Task` or `ValueTask` of the same type, such as `Task<Result<T>>`, or a plain `Task` |
 
-Use `Error` for a failure that a caller can act on, and write `Error(new X(...))` in the `return` itself: Foam reads the return paths to learn which errors the step has. Throw an exception for a fault that no caller handles. Write every step with `[Step]`: a class that implements `IStep<T>` by hand, and the plan model behind `Plan`, are experimental, see [runtime plans](../runtime-plans.md).
+Use `Error` for a failure that a caller can act on, and write `Error(new X(...))` in the `return` itself: Foam reads the return paths to learn which errors the step has. Throw an exception for a fault that no caller handles. Hand-written implementations of `IStep<T>` and the plan model behind `Plan` are experimental. See [runtime plans](../runtime-plans.md).
 
 ## Name things
 

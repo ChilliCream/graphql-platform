@@ -42,7 +42,7 @@ internal sealed partial class StepDependencyGraph
             cancellationToken.ThrowIfCancellationRequested();
             foreach (var call in plans[i].Calls)
             {
-                if (!call.Imported
+                if (call.IsLocalDeclaration
                     && call.Contract is { } target
                     && positions.TryGetValue(target.Identity, out var to)
                     && pending[to] != 0)
@@ -510,13 +510,13 @@ internal sealed partial class StepDependencyGraph
                     continue;
                 }
 
-                if (!binding.Imported && members.Contains(target.Identity))
+                if (binding.IsLocalDeclaration && members.Contains(target.Identity))
                 {
                     continue;
                 }
 
                 var contract =
-                    !binding.Imported && completed.TryGetValue(target.Identity, out var linked) ? linked : target;
+                    binding.IsLocalDeclaration && completed.TryGetValue(target.Identity, out var linked) ? linked : target;
                 if (monotone)
                 {
                     monotone = IsClosed(contract) && contract.ErrorTypes.All(AddErrorType);

@@ -1,3 +1,4 @@
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Helpers;
 
 namespace Foam.Analyzers.Models;
@@ -25,10 +26,13 @@ internal sealed record PlanDependencyInfo(
         {
             ProvidesResources = contract.Supplies,
             RequiresScope = contract.Requires,
-            EnsuresResult = contract.Ensures,
+            EnsuresResult = OpenConditions.ConcreteFacts(contract.Ensures),
             InputConditions = new(
                 contract
-                    .Inputs.Where(static input => input.Requires.Count != 0 || input.Ensures.Count != 0)
-                    .Select(static input => new PlanInputConditionInfo(input.Name, input.Requires, input.Ensures)))
+                    .Inputs.Select(static input => new PlanInputConditionInfo(
+                        input.Name,
+                        OpenConditions.ConcreteFacts(input.Requires),
+                        OpenConditions.ConcreteFacts(input.Ensures)))
+                    .Where(static input => input.Requires.Count != 0 || input.Ensures.Count != 0))
         };
 }

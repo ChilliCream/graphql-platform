@@ -1,8 +1,8 @@
 # Branches, loops, groups and recursion
 
-Read [SKILL.md](SKILL.md) first. This page adds files to its `Projects` project. For depth, see the [composition guide](../composition/index.md).
+A [composition](../composition/index.md) returns one expression from `Execute`. Keep calls to other steps there, not in a helper that builds part of the plan ([FOAM212](../diagnostics/foam212.md)). The examples use the `Projects` model from [SKILL.md](SKILL.md).
 
-A composition is one expression, and that expression is all Foam sees. Each shape below keeps every step call in it, so the build still knows the errors and the checks of each path. A statement, a loop of your own or a helper that returns a step hides calls: the build rejects it, see [diagnostics](diagnostics.md).
+A [private step](../writing-steps.md#write-a-step-as-a-private-method) does its own work. The method takes inputs and the lambda takes services. With the `Outbox` below: `private IStep<Unit> Send(Project project) => Step((Outbox outbox) => outbox.Messages.Add(project.Name));`
 
 ## Pick the shape
 

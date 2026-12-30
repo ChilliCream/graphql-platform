@@ -38,7 +38,7 @@ internal sealed partial class PlanLowering
                 new("Call", node.Call?.Step.Name ?? node.FlowName ?? type, target.ReturnType),
                 scope,
                 operands.Expression,
-                CallBoundary(node));
+                CallBoundary(node, target));
             return Capture(
                 scope,
                 CaptureAt(target, node.MappedLocation),

@@ -25,7 +25,7 @@ To run one step per item, use `ForEach` for items that need an order or do not w
 - [Quick start](../README.md): Install Foam and run your first steps.
 - [Introduction](index.md): See what a step, an operation and an expected error are.
 - [Your first step](first-step.md): Load and rename a project in a console app.
-- [Writing steps](writing-steps.md): Choose what a step takes and returns, and call a database or an HTTP service.
+- [Writing steps](writing-steps.md): Choose inputs and return types, call a database or an HTTP service, and write a step as a private method.
 - [Composition](composition/index.md): Combine steps with query syntax or methods.
 - [Then, Do and Map](composition/then-do-map.md): Run steps in order and pass values on. A query can end with `select Next(x)` to run that step and return its value.
 - [When and switch](composition/when-and-switch.md): Run a step only sometimes, or choose the next step.

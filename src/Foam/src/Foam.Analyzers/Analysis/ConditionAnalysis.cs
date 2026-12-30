@@ -1,3 +1,4 @@
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using static Foam.Analyzers.Analysis.PlanAnalysisState;
@@ -266,21 +267,22 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                     var (continuation, local) = analysis.CheckContinuation(operation, argument);
                     issue = issue with
                     {
-                        Repair = new ContractRepair.Condition(
-                            analysis.Plan.Owner.Contract.Namespace,
-                            required,
-                            new(what, found),
-                            new(
-                                name is null or "$input" ? null : value,
-                                actualType,
-                                analysis.ReadStyle(operation.Location),
-                                continuation,
-                                local)
-                            {
-                                ConvertValue =
-                                    variable?.StaticType is { } sourceType && !sourceType.CanPassTo(actualType)
-                            },
-                            RequiredInput(operation, contract, input.Name, target ?? actualType, call))
+                        Repair = WithPrivateProofSteps(
+                            new ContractRepair.Condition(
+                                analysis.Plan.Owner.Contract.Namespace,
+                                required,
+                                new(what, found),
+                                new(
+                                    name is null or "$input" ? null : value,
+                                    actualType,
+                                    analysis.ReadStyle(operation.Location),
+                                    continuation,
+                                    local)
+                                {
+                                    ConvertValue =
+                                        variable?.StaticType is { } sourceType && !sourceType.CanPassTo(actualType)
+                                },
+                                RequiredInput(operation, contract, input.Name, target ?? actualType, call)))
                     };
                 }
                 (diagnostics ??= []).Add(issue);
@@ -353,22 +355,39 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             ? issue
             : issue with
             {
-                Repair = new ContractRepair.Condition(
-                    analysis.Plan.Owner.Contract.Namespace,
-                    fact,
-                    new(
-                        string.Format(
-                            ConditionAnalysis_MissingInputCondition_What,
-                            call,
-                            DisplayType(fact),
-                            input.Name,
-                            value),
-                        found),
-                    new(Value: null, target, default, Continuation: null, Local: ""),
-                    RequiredInput(operation, contract, input.Name, target, call))
-                {
-                    IsOmitted = true
-                }
+                Repair = WithPrivateProofSteps(
+                    new ContractRepair.Condition(
+                        analysis.Plan.Owner.Contract.Namespace,
+                        fact,
+                        new(
+                            string.Format(
+                                ConditionAnalysis_MissingInputCondition_What,
+                                call,
+                                DisplayType(fact),
+                                input.Name,
+                                value),
+                            found),
+                        new(Value: null, target, default, Continuation: null, Local: ""),
+                        RequiredInput(operation, contract, input.Name, target, call))
+                    {
+                        IsOmitted = true
+                    })
+            };
+    }
+
+    private ContractRepair.Condition WithPrivateProofSteps(ContractRepair.Condition condition)
+    {
+        var steps = analysis.Plan.Owner.Shape.PrivateSteps;
+        return steps.Count == 0
+            ? condition
+            : condition with
+            {
+                PrivateProofSteps = new(
+                    steps
+                        .Select(static step => step.Contract)
+                        .Where(step =>
+                            !step.IsInvalid && StepContractIndex.MayEstablish(step, condition, isPrivate: true)
+                        ))
             };
     }
 
@@ -378,7 +397,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
         string input,
         FlowTypeInfo type,
         string call)
-        => new(analysis.Plan.GetBinding(operation).Imported ? null : contract.Identity, input, type, call);
+        => new(analysis.Plan.GetBinding(operation).IsLocalDeclaration ? contract.Identity : null, input, type, call);
 
     public PostconditionResult CheckPostconditions(
         StepContract contract,
@@ -394,14 +413,14 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
             var input = contract.Inputs[i];
             var facts = state.Facts(inputs[i]);
             Verify(contract, site, new(input.Ensures, facts, input.Name, inputs[i]), ref diagnostics);
-            effectiveInputs[i] = input with { Ensures = facts };
+            effectiveInputs[i] = input with { Ensures = OpenConditions.ConcreteFacts(facts) };
         }
         var returns = state.Facts(result.Value);
         if (!result.Value.HasUnknownFacts)
         {
             Verify(contract, site, new(contract.Ensures, returns, Input: null, result.Value), ref diagnostics);
         }
-        return new(effectiveInputs, returns, diagnostics);
+        return new(effectiveInputs, OpenConditions.ConcreteFacts(returns), diagnostics);
     }
 
     private void Verify(

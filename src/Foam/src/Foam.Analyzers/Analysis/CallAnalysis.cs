@@ -60,7 +60,12 @@ internal sealed class CallAnalysis(
             }
         }
 
-        contract = OpenConditions.Close(operation, binding, state, out var unknownConditions)!;
+        contract = OpenConditions.Close(
+            operation,
+            binding,
+            state,
+            out var unknownConditions,
+            keepLocalFacts: analysis.KeepLocalFacts)!;
         // FOAM206 rejects a method group of a generic step in the same project without a type argument.
         if (operation is { IsFactoryMethodGroup: true, FactoryArity: null }
             && !binding.Imported)
@@ -90,7 +95,7 @@ internal sealed class CallAnalysis(
                 result.UnknownErrorCall = operation.Source ?? analysis.AuthoredText(operation.Location) ?? call;
             }
         }
-        if (!binding.Imported && analysis is RecursivePlanAnalysisState recursion)
+        if (binding.IsLocalDeclaration && analysis is RecursivePlanAnalysisState recursion)
         {
             result.CanSucceed = recursion.Context.CanSucceed(contract.Identity);
         }
@@ -127,7 +132,13 @@ internal sealed class CallAnalysis(
             if (needsChildType)
             {
                 // The facts are still those at entry.
-                contract = OpenConditions.Close(operation, binding, entry, out unknownConditions, childType)!;
+                contract = OpenConditions.Close(
+                    operation,
+                    binding,
+                    entry,
+                    out unknownConditions,
+                    childType,
+                    keepLocalFacts: analysis.KeepLocalFacts)!;
                 arguments = conditions.CheckArguments(operation, contract, entry, childType);
                 analysis.Diagnostics.InsertRange(
                     diagnosticStart,

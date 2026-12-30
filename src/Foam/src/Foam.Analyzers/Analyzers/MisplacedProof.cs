@@ -39,7 +39,7 @@ internal static class MisplacedProof
             target = accessor.Parameters.Last();
         }
         var declaring = target is IParameterSymbol ? target.ContainingSymbol : target;
-        if (declaring is null || IsPartOfStep(declaring, symbols))
+        if (declaring is null || IsPartOfStep(declaring, context, symbols))
         {
             return;
         }
@@ -126,10 +126,22 @@ internal static class MisplacedProof
         };
 
     // A factory repeats the attributes of its step.
-    private static bool IsPartOfStep(ISymbol declaring, KnownTypeSymbols symbols)
+    private static bool IsPartOfStep(ISymbol declaring, SyntaxNodeAnalysisContext context, KnownTypeSymbols symbols)
         => declaring is IMethodSymbol { ContainingType: { } type } method
         && (
             method.HasAttribute(symbols.StepFactoryAttribute)
-            || (method.MethodKind == MethodKind.Constructor || method.Name == "Execute")
-                && (type.HasAttribute(symbols.StepAttribute) || type.HasAttribute(symbols.StepContractAttribute)));
+            || (type.HasAttribute(symbols.StepAttribute) || type.HasAttribute(symbols.StepContractAttribute))
+                && (
+                    method.MethodKind == MethodKind.Constructor
+                    || method.Name == "Execute"
+                    || type.GetMembers("Execute")
+                        .OfType<IMethodSymbol>()
+                        .Any(execute => execute.ReturnType.IsDefinition(symbols.Step))
+                        && PrivateStepSyntax.ReadLambda(
+                            method,
+                            type,
+                            context.SemanticModel,
+                            symbols,
+                            context.CancellationToken)
+                            is not null));
 }

@@ -20,6 +20,7 @@ internal sealed class StepFileInfo
     {
         var shape = record.Shape;
         var contract = record.Contract;
+        PrivateSteps = shape.PrivateSteps;
         var flags = shape.Flags;
         Value = contract.Value;
         Type = CSharpIdentifier.Escape(contract.Name) + shape.TypeParameters;
@@ -111,23 +112,7 @@ internal sealed class StepFileInfo
         if (shape.Kind != ExecutionMethodKind.Composition)
         {
             HasLeaf = true;
-            var location = shape.PlanLocation is { } source
-                ? SymbolDisplay.FormatLiteral(
-                    FormattableString.Invariant($"{source.Path}({source.Line},{source.Column})"),
-                    quote: true)
-                : "null";
-            var arguments = string.Join(
-                ", ",
-                shape.ExecutionParameters.Select(parameter =>
-                    parameter.Kind switch
-                    {
-                        ParameterSource.Context => "context",
-                        ParameterSource.Cancellation => "context.CancellationToken",
-                        ParameterSource.Scoped => $"context.GetScoped<{parameter.Type}, {QualifiedType}>({location})",
-                        ParameterSource.OptionalScope => $"context.FindScoped<{parameter.Type}>()",
-                        _ => $"context.Get<{parameter.Type}, {QualifiedType}>({location})"
-                    }
-                ));
+            var arguments = FormatLeafArguments(shape.ExecutionParameters, QualifiedType, shape.PlanLocation);
             LeafCall = $"Execute({arguments})";
             LeafOperation = WriteLeafOperation(shape.Kind, contract.Return, "owner." + LeafCall);
             if (!IsSynchronousLeaf && contract.Return is ExecutionReturn.Value or ExecutionReturn.Nothing)
@@ -178,6 +163,31 @@ internal sealed class StepFileInfo
             .ToImmutableArray();
     }
 
+    public static string FormatLeafArguments(
+        EquatableArray<ExecutionParameterInfo> parameters,
+        string owner,
+        LocationInfo? planLocation)
+    {
+        var location = planLocation is { } source
+            ? SymbolDisplay.FormatLiteral(
+                FormattableString.Invariant($"{source.Path}({source.Line},{source.Column})"),
+                quote: true)
+            : "null";
+        return string.Join(
+            ", ",
+            parameters.Select(parameter =>
+                parameter.Kind switch
+                {
+                    ParameterSource.Context => "context",
+                    ParameterSource.Cancellation => "context.CancellationToken",
+                    ParameterSource.Scoped => $"context.GetScoped<{parameter.Type}, {owner}>({location})",
+                    ParameterSource.OptionalScope => $"context.FindScoped<{parameter.Type}>()",
+                    _ => $"context.Get<{parameter.Type}, {owner}>({location})"
+                }
+            ));
+    }
+
+    public EquatableArray<PrivateStepInfo> PrivateSteps { get; }
     public string Value { get; }
     public string Type { get; }
     public string TypeParameterConstraints { get; }

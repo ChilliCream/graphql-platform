@@ -113,7 +113,8 @@ internal static class OpenConditions
         StepBinding binding,
         FlowState state,
         out IReadOnlyList<string> unknown,
-        FlowTypeInfo? childType = null)
+        FlowTypeInfo? childType = null,
+        bool keepLocalFacts = false)
     {
         unknown = [];
         if (binding.Contract is not { HasOpenConditions: true } contract)
@@ -177,16 +178,30 @@ internal static class OpenConditions
 
         string? Find(string name, bool skipErrorTypes)
         {
+            if (binding.IsPrivateStep)
+            {
+                // A private call uses the enclosing wrapper's type parameter, not an inferred method argument.
+                return TypeParameterFact(name);
+            }
+
             var argument = arguments.FirstOrDefault(argument => argument.Name == name);
-            var fact =
-                argument.Fact
-                ?? (contract.HasChildType(name) ? childType : FindArgumentType(name))?.Fact;
+            var inferred = contract.HasChildType(name) ? childType : FindArgumentType(name);
+            var fact = argument.Fact ?? inferred?.Fact;
+            if (fact is null
+                && keepLocalFacts
+                && (argument.LocalParameter ?? LocalParameter(inferred)) is { } local)
+            {
+                fact = TypeParameterFact(local);
+            }
             if (fact is null && !(skipErrorTypes && argument.IsErrorType) && !missing.Contains(name))
             {
                 missing.Add(name);
             }
             return fact;
         }
+
+        static string? LocalParameter(FlowTypeInfo? type)
+            => type is { IsTypeParameter: true } ? type.WithoutNull().DisplayName.TrimStart('@') : null;
 
         FlowTypeInfo? FindArgumentType(string name)
         {
@@ -196,6 +211,17 @@ internal static class OpenConditions
             return ConditionAnalysis.FindArgumentType(call, contract, parameter, state);
         }
     }
+
+    // Flow analysis can match an enclosing type parameter without treating it as a concrete attribute argument.
+    public static string TypeParameterFact(string name) => "$" + name;
+
+    public static string? TypeParameterName(string fact)
+        => fact.StartsWith("$", StringComparison.Ordinal) ? fact.Substring(1) : null;
+
+    public static EquatableArray<string> ConcreteFacts(EquatableArray<string> facts)
+        => facts.All(static fact => TypeParameterName(fact) is null)
+            ? facts
+            : new(facts.Where(static fact => TypeParameterName(fact) is null));
 
     private static bool IsClosed(ITypeSymbol type)
         => type switch
