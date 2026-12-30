@@ -19,6 +19,7 @@ internal static class WellKnownArgumentNames
     public const string DefaultListSize = "defaultListSize";
     public const string CaseBudget = "caseBudget";
     public const string CaseBudgetExceededBehavior = "caseBudgetExceededBehavior";
+    public const string Coordinate = "coordinate";
     public const string CostPlanCacheSize = "costPlanCacheSize";
     public const string DestructiveHint = "destructiveHint";
     public const string EnforceCostLimits = "enforceCostLimits";

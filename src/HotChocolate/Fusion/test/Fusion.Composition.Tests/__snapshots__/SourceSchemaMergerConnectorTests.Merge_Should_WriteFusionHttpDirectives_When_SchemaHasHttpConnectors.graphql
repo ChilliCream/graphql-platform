@@ -106,14 +106,14 @@ enum fusion__Schema {
       name: "crm_Query_user_0"
       kind: "Http"
       origin: "crm"
-      label: "Query.user#0"
+      coordinate: "Query.user#0"
     )
   CRM_USER_ORDERS_0
     @fusion__schema_metadata(
       name: "crm_User_orders_0"
       kind: "Http"
       origin: "crm"
-      label: "User.orders#0"
+      coordinate: "User.orders#0"
     )
 }
 
@@ -332,6 +332,7 @@ directive @fusion__requires(
 "The @fusion__schema_metadata directive is used to provide additional metadata for a source schema."
 directive @fusion__schema_metadata(
   allowNonResolvableInterfaceObjects: Boolean
+  coordinate: String
   kind: String
   label: String
   "The name of the source schema."

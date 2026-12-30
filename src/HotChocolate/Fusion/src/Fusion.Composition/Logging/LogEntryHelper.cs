@@ -595,8 +595,9 @@ internal static class LogEntryHelper
             .SetMessage(
                 LogEntryHelper_ConnectorSchemaNameConflict,
                 generatedSchemaName,
-                origin.TypeName,
-                origin.FieldName,
+                origin.FieldName is null
+                    ? origin.TypeName
+                    : $"{origin.TypeName}.{origin.FieldName}",
                 origin.SchemaName,
                 existingSchemaName)
             .SetCode(LogEntryCodes.ConflictingSourceSchemaName)

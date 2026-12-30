@@ -11,8 +11,8 @@ namespace HotChocolate.Fusion.Definitions;
 /// source schema.
 /// </summary>
 /// <remarks>
-/// With <c>includeConnectorArguments</c>, the directive also declares the <c>origin</c> and
-/// <c>label</c> arguments of a generated connector source schema.
+/// With <c>includeConnectorArguments</c>, the directive also declares the <c>origin</c>,
+/// <c>coordinate</c> and <c>label</c> arguments of a generated connector source schema.
 /// </remarks>
 internal sealed class FusionSchemaMetadataMutableDirectiveDefinition : MutableDirectiveDefinition
 {
@@ -34,6 +34,7 @@ internal sealed class FusionSchemaMetadataMutableDirectiveDefinition : MutableDi
         if (includeConnectorArguments)
         {
             Arguments.Add(new MutableInputFieldDefinition(argNames.Origin, stringType));
+            Arguments.Add(new MutableInputFieldDefinition(argNames.Coordinate, stringType));
             Arguments.Add(new MutableInputFieldDefinition(argNames.Label, stringType));
         }
 

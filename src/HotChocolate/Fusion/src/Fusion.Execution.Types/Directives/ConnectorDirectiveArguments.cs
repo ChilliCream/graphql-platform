@@ -12,14 +12,30 @@ namespace HotChocolate.Fusion.Types.Directives;
 internal readonly struct ConnectorDirectiveArguments(DirectiveNode directive, string location)
 {
     public string GetRequiredString(string name)
-        => GetString(name) ?? throw ThrowHelper.ConnectorDirectiveArgumentRequired(directive, location, name);
+        => GetString(name)
+            ?? throw ThrowHelper.ConnectorDirectiveArgumentRequired(
+                directive.Name.Value, location, name);
 
     public string? GetString(string name)
         => (GetValue(name) as StringValueNode)?.Value;
 
     public string GetSchemaKey()
         => (GetValue("schema") as EnumValueNode)?.Value
-            ?? throw ThrowHelper.ConnectorDirectiveArgumentRequired(directive, location, "schema");
+            ?? throw ThrowHelper.ConnectorDirectiveArgumentRequired(
+                directive.Name.Value, location, "schema");
+
+    public ConnectorDirectiveArguments GetSchemaMetadata(Dictionary<string, DirectiveNode> schemaMetadata)
+    {
+        var key = GetSchemaKey();
+        var metadataLocation = $"{FusionBuiltIns.Schema}.{key}";
+        if (!schemaMetadata.TryGetValue(key, out var metadata))
+        {
+            throw ThrowHelper.ConnectorDirectiveArgumentRequired(
+                FusionBuiltIns.SchemaMetadata, metadataLocation, "origin");
+        }
+
+        return new ConnectorDirectiveArguments(metadata, metadataLocation);
+    }
 
     public int? GetInt32(string name)
         => (GetValue(name) as IntValueNode)?.ToInt32();
@@ -92,7 +108,8 @@ internal readonly struct ConnectorDirectiveArguments(DirectiveNode directive, st
 
     private string GetRequiredField(ObjectValueNode item, string argument, string field)
         => GetField(item, field)
-            ?? throw ThrowHelper.ConnectorDirectiveArgumentRequired(directive, location, $"{argument}.{field}");
+            ?? throw ThrowHelper.ConnectorDirectiveArgumentRequired(
+                directive.Name.Value, location, $"{argument}.{field}");
 
     private static string? GetField(ObjectValueNode item, string name)
         => (item.Fields.FirstOrDefault(field => field.Name.Value == name)?.Value as StringValueNode)?.Value;

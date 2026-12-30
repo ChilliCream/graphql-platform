@@ -16,6 +16,19 @@ internal sealed record ConnectorMetadata(
     {
         var connectors = ImmutableDictionary.CreateBuilder<string, ConnectorDefinition>(StringComparer.Ordinal);
         var httpSources = ImmutableDictionary.CreateBuilder<(string, string), HttpSourceDefinition>();
+        var schemaMetadata = new Dictionary<string, DirectiveNode>(StringComparer.Ordinal);
+        var schemaEnum = document.Definitions.OfType<EnumTypeDefinitionNode>()
+            .First(type => type.Name.Value == FusionBuiltIns.Schema);
+
+        foreach (var schemaValue in schemaEnum.Values)
+        {
+            var metadata = schemaValue.Directives
+                .FirstOrDefault(directive => directive.Name.Value == FusionBuiltIns.SchemaMetadata);
+            if (metadata is not null)
+            {
+                schemaMetadata.Add(schemaValue.Name.Value, metadata);
+            }
+        }
 
         foreach (var definition in document.Definitions)
         {
@@ -62,7 +75,7 @@ internal sealed record ConnectorMetadata(
             {
                 if (HttpDirectiveParser.CanParse(directive))
                 {
-                    Add(HttpDirectiveParser.Parse(directive, typeName, sourceSchemas));
+                    Add(HttpDirectiveParser.Parse(directive, typeName, sourceSchemas, schemaMetadata));
                 }
             }
 
@@ -72,11 +85,13 @@ internal sealed record ConnectorMetadata(
                 {
                     if (HttpDirectiveParser.CanParse(directive))
                     {
-                        Add(HttpDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas));
+                        Add(HttpDirectiveParser.Parse(
+                            directive, $"{typeName}.{field.Name.Value}", sourceSchemas, schemaMetadata));
                     }
                     else if (MapDirectiveParser.CanParse(directive))
                     {
-                        Add(MapDirectiveParser.Parse(directive, $"{typeName}.{field.Name.Value}", sourceSchemas));
+                        Add(MapDirectiveParser.Parse(
+                            directive, $"{typeName}.{field.Name.Value}", sourceSchemas, schemaMetadata));
                     }
                 }
             }

@@ -15,7 +15,7 @@ public sealed class ConnectorDefinitionTests
         // arrange
         const string schemaText = """
             enum fusion__Schema {
-              CRM_USER_ORDERS_0 @fusion__schema_metadata(name: "crm_User_orders_0", kind: "Http", origin: "crm", label: "User.orders#0")
+              CRM_USER_ORDERS_0 @fusion__schema_metadata(name: "crm_User_orders_0", kind: "Http", origin: "crm", coordinate: "User.orders#0")
             }
             type Query { user: User }
             type User {
@@ -43,7 +43,7 @@ public sealed class ConnectorDefinitionTests
     {
         // arrange
         const string schemaText = """
-            enum fusion__Schema { CRM @fusion__schema_metadata(name: "crm_orders", kind: "Http", origin: "crm", label: "Query.orders#0") }
+            enum fusion__Schema { CRM @fusion__schema_metadata(name: "crm_orders", kind: "Http", origin: "crm", coordinate: "Query.orders#0") }
             type Query {
               orders: Int @fusion__http(
                 schema: CRM, method: "POST", route: "/orders", selection: "count", source: "api",
@@ -61,7 +61,7 @@ public sealed class ConnectorDefinitionTests
         var http = Assert.IsType<HttpConnectorDefinition>(connector);
         Assert.Equal(
             ("crm", "Query.orders#0", "api"),
-            (http.SourceSchema.Origin, http.SourceSchema.Label, http.Source));
+            (http.Origin, http.Coordinate, http.Source));
         Assert.Equal(("ids", "id", 10), (http.BatchArgument, http.BatchKey?.Text, http.BatchMaxSize));
         Assert.Equal("{ ids: $args.ids }", http.Body?.Text);
         Assert.Equal(
@@ -70,6 +70,64 @@ public sealed class ConnectorDefinitionTests
                 http.Requirements[0].Map.Text,
                 http.Headers[0].Name,
                 http.Headers[0].Value?.Text));
+    }
+
+    [Fact]
+    public void Create_Should_ExposeCoordinateAndLabel_When_MetadataHasBoth()
+    {
+        // arrange
+        const string schemaText = """
+            enum fusion__Schema {
+              CRM @fusion__schema_metadata(
+                name: "crm_orders",
+                kind: "Http",
+                origin: "crm",
+                coordinate: "Query.orders#1",
+                label: "my_orders")
+            }
+            type Query {
+              orders: Int
+                @fusion__http(schema: CRM, method: "GET", route: "/orders", selection: "count")
+            }
+            """;
+
+        // act
+        Create(schemaText).TryGetConnector("crm_orders", out var connector);
+
+        // assert
+        var http = Assert.IsType<HttpConnectorDefinition>(connector);
+        Assert.Equal(
+            ("crm", "Query.orders#1", "my_orders"),
+            (http.Origin, http.Coordinate, http.Label));
+    }
+
+    [Theory]
+    [InlineData(
+        "@fusion__schema_metadata(name: \"crm_value\", coordinate: \"Query.value#0\")",
+        "The 'origin' argument is required on '@fusion__schema_metadata' at 'fusion__Schema.CRM'.")]
+    [InlineData(
+        "@fusion__schema_metadata(name: \"crm_value\", origin: \"crm\")",
+        "The 'coordinate' argument is required on '@fusion__schema_metadata' at 'fusion__Schema.CRM'.")]
+    [InlineData(
+        "",
+        "The 'origin' argument is required on '@fusion__schema_metadata' at 'fusion__Schema.CRM'.")]
+    public void Create_Should_ReportSchemaMetadata_When_ConnectorMetadataIsMissing(
+        string metadata,
+        string message)
+    {
+        // arrange
+        var schemaText = $$"""
+            enum fusion__Schema { CRM {{metadata}} }
+            type Query {
+              value: Int @fusion__http(schema: CRM, method: "GET", route: "/value", selection: "value")
+            }
+            """;
+
+        // act
+        var error = Assert.Throws<DirectiveParserException>(() => Create(schemaText));
+
+        // assert
+        Assert.Equal(message, error.Message);
     }
 
     [Theory]
@@ -90,7 +148,10 @@ public sealed class ConnectorDefinitionTests
                 type Query { value: Int }
                 """
             : $$"""
-                enum fusion__Schema { CRM @fusion__schema_metadata(name: "crm_value", kind: "Http") }
+                enum fusion__Schema {
+                  CRM @fusion__schema_metadata(
+                    name: "crm_value", kind: "Http", origin: "crm", coordinate: "Query.value#0")
+                }
                 type Query {
                   value: Int @fusion__http(schema: CRM, method: "GET", route: "/value", selection: "value", {{mappings}})
                 }
@@ -136,7 +197,10 @@ public sealed class ConnectorDefinitionTests
     {
         // arrange
         var schemaText = """
-            enum fusion__Schema { CRM @fusion__schema_metadata(name: "crm_lookup", kind: "Http") }
+            enum fusion__Schema {
+              CRM @fusion__schema_metadata(
+                name: "crm_lookup", kind: "Http", origin: "crm", coordinate: "Result#0")
+            }
             type Query { item: Item }
             type Item { id: ID! }
             """ + "\n" + resultType.Replace("DIRECTIVES", """
@@ -157,7 +221,10 @@ public sealed class ConnectorDefinitionTests
     {
         // arrange
         const string schemaText = """
-            enum fusion__Schema { CRM @fusion__schema_metadata(name: "crm_displayName", kind: "Map") }
+            enum fusion__Schema {
+              CRM @fusion__schema_metadata(
+                name: "crm_displayName", kind: "Map", origin: "crm", coordinate: "Query.displayName#0")
+            }
             type Query {
               displayName: String @fusion__map(
                 schema: CRM, selection: "$args.name->unregistered()", requirements: [{ argument: "name", map: "user.name" }]
@@ -172,7 +239,9 @@ public sealed class ConnectorDefinitionTests
         // assert
         var map = Assert.IsType<MapConnectorDefinition>(connector);
         Assert.Equal("Map", schema.GetSourceSchemaConnectorKind("crm_displayName"));
-        Assert.Equal("$args.name->unregistered()", map.Selection.Text);
+        Assert.Equal(
+            ("crm", "Query.displayName#0", null, "$args.name->unregistered()"),
+            (map.Origin, map.Coordinate, map.Label, map.Selection.Text));
         var requirement = Assert.Single(map.Requirements);
         Assert.Equal(("name", "user.name", FieldSelectionMapSyntaxKind.Path),
             (requirement.Argument, requirement.Map.Text, requirement.Map.Syntax.Kind));
@@ -413,7 +482,9 @@ public sealed class ConnectorDefinitionTests
     {
         // arrange
         var schemaText = $$"""
-            enum fusion__Schema { CRM }
+            enum fusion__Schema {
+              CRM @fusion__schema_metadata(name: "crm_value", origin: "crm", coordinate: "Query.value#0")
+            }
             type Query { value: Int @{{directive}}(schema: CRM, {{arguments}}) }
             """;
 

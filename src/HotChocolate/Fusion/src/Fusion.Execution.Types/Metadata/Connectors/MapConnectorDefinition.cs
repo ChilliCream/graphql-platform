@@ -8,6 +8,8 @@ namespace HotChocolate.Fusion.Types.Metadata;
 /// </summary>
 public sealed record MapConnectorDefinition(
     SourceSchemaInfo SourceSchema,
+    string Origin,
+    string Coordinate,
     ImmutableArray<ConnectorRequirement> Requirements,
     ConnectorMapping<IValueSelectionNode> Selection)
-    : ConnectorDefinition(SourceSchema, Requirements);
+    : ConnectorDefinition(SourceSchema, Origin, Coordinate, Requirements);

@@ -25,6 +25,7 @@ internal sealed class ConnectSchemaTranslator(
     private readonly TranslatedConnectDirectives _translated = new();
     private readonly HashSet<string> _ids = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, int> _lookupIndexes = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, int> _typeConnectorIndexes = [with(StringComparer.Ordinal)];
 
     public bool ValidateAuthoredSchema(string requiresName)
     {
@@ -190,6 +191,13 @@ internal sealed class ConnectSchemaTranslator(
             connector, text, selection, field.Type, bindings.Values);
         field.Directives.Add(directive);
         _translated.Add(directive, connector.Id);
+        if (typeLevel)
+        {
+            var typeIndex = _typeConnectorIndexes.GetValueOrDefault(parent.Name);
+            _typeConnectorIndexes[parent.Name] = typeIndex + 1;
+            _translated.AddTypeConnector(directive, parent.Name, typeIndex);
+        }
+
         foreach (var argument in field.Arguments.AsEnumerable().Skip(firstGeneratedArgument))
         {
             _translated.AddArgument(directive, argument);

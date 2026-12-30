@@ -26,11 +26,11 @@ internal static class ThrowHelper
             "The execution schema must have exactly one router context root when router context candidates are present.");
 
     public static DirectiveParserException ConnectorDirectiveArgumentRequired(
-        DirectiveNode directive,
+        string directiveName,
         string location,
         string argument)
         => new(
-            $"The '{argument}' argument is required on '@{directive.Name.Value}' "
+            $"The '{argument}' argument is required on '@{directiveName}' "
             + $"at '{location}'.");
 
     public static DirectiveParserException ConnectorDirectiveMappingInvalid(

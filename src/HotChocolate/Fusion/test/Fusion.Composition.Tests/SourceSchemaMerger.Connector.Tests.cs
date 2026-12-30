@@ -1,3 +1,5 @@
+using HotChocolate.Types.Mutable;
+
 namespace HotChocolate.Fusion;
 
 public sealed class SourceSchemaMergerConnectorTests
@@ -488,5 +490,111 @@ public sealed class SourceSchemaMergerConnectorTests
                 @fusion__field(schema: CRM_QUERY_USERS_BY_ID_0)
             }
             """);
+    }
+
+    [Fact]
+    public void Merge_Should_WriteCoordinatePerConnector_When_FieldHasRepeatedConnectors()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "catalog",
+            // lang=graphql
+            """
+            schema @httpSource(name: "catalog", baseUrl: "https://catalog.example.com") {
+                query: Query
+            }
+
+            type Query {
+                productById(id: ID!): Product
+                    @lookup
+                    @http(
+                        source: "catalog"
+                        route: "/products/{$args.id}"
+                        selection: "{ id name }")
+                    @http(
+                        source: "catalog"
+                        route: "/legacy/products/{$args.id}"
+                        selection: "{ id }")
+            }
+
+            type Product {
+                id: ID!
+                name: String
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(
+            [sourceSchemaText],
+            static options => options.Merger.AddFusionDefinitions = true);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            [
+                "name: \"catalog_Query_productById_0\", kind: \"Http\", origin: \"catalog\", "
+                + "coordinate: \"Query.productById#0\"",
+                "name: \"catalog_Query_productById_1\", kind: \"Http\", origin: \"catalog\", "
+                + "coordinate: \"Query.productById#1\""
+            ],
+            ReadSchemaMetadata(
+                result.Value,
+                "CATALOG_QUERY_PRODUCT_BY_ID_0",
+                "CATALOG_QUERY_PRODUCT_BY_ID_1"));
+    }
+
+    [Fact]
+    public void Merge_Should_NotDeclareConnectorArguments_When_SchemaHasNoConnectors()
+    {
+        // arrange
+        var sourceSchemaText = new SourceSchemaText(
+            "products",
+            // lang=graphql
+            """
+            type Query {
+                productById(id: ID!): Product @lookup
+            }
+
+            type Product {
+                id: ID!
+            }
+            """);
+
+        // act
+        var (result, log) = CompositionTestHelper.ComposeSourceSchemas(
+            [sourceSchemaText],
+            static options => options.Merger.AddFusionDefinitions = true);
+
+        // assert
+        Assert.True(log.IsEmpty);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            ["name", "kind", "allowNonResolvableInterfaceObjects"],
+            result.Value.DirectiveDefinitions["fusion__schema_metadata"]
+                .Arguments
+                .AsEnumerable()
+                .Select(static t => t.Name));
+    }
+
+    private static string[] ReadSchemaMetadata(
+        MutableSchemaDefinition mergedSchema,
+        params string[] valueNames)
+    {
+        var schemaEnum = Assert.IsType<MutableEnumTypeDefinition>(
+            mergedSchema.Types["fusion__Schema"],
+            exactMatch: false);
+
+        return
+        [
+            .. valueNames.Select(
+                name => string.Join(
+                    ", ",
+                    schemaEnum.Values[name]
+                        .Directives
+                        .FirstOrDefault("fusion__schema_metadata")!
+                        .Arguments
+                        .Select(static t => $"{t.Name}: {t.Value}")))
+        ];
     }
 }

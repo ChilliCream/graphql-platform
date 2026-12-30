@@ -8,11 +8,13 @@ namespace HotChocolate.Fusion.Types.Metadata;
 /// </summary>
 public sealed record HttpConnectorDefinition(
     SourceSchemaInfo SourceSchema,
+    string Origin,
+    string Coordinate,
     ImmutableArray<ConnectorRequirement> Requirements,
     string Method,
     ConnectorMapping<MappingTemplateNode> Route,
     ConnectorMapping<IValueSelectionNode> Selection)
-    : ConnectorDefinition(SourceSchema, Requirements)
+    : ConnectorDefinition(SourceSchema, Origin, Coordinate, Requirements)
 {
     public string? Source { get; init; }
     public ImmutableArray<HttpHeaderDefinition> Headers { get; init; } = [];

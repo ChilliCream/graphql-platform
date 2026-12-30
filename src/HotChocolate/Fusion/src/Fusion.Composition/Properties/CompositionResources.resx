@@ -464,7 +464,7 @@
     <value>The connector on '{0}' in schema '{1}' has no source, so its route must be an absolute http or https URL.</value>
   </data>
   <data name="LogEntryHelper_ConnectorSchemaNameConflict" xml:space="preserve">
-    <value>The source schema '{0}' generated for the connector on '{1}.{2}' in schema '{3}' conflicts with the source schema name '{4}'.</value>
+    <value>The source schema '{0}' generated for the connector on '{1}' in schema '{2}' conflicts with the source schema name '{3}'.</value>
   </data>
   <data name="LogEntryHelper_ConnectorSelectionProvidesFieldWithArguments" xml:space="preserve">
     <value>The selection of the connector on '{0}' in schema '{1}' provides '{2}', which declares arguments. A connector cannot provide a field with arguments.</value>
