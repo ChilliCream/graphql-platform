@@ -163,8 +163,17 @@
   <data name="HttpSourceSchemaClient_SubscriptionBatchNotSupported" xml:space="preserve">
     <value>Subscription requests are not supported by batch execution.</value>
   </data>
+  <data name="HttpSourceSchemaClient_SubscriptionRequiresStreamingResponse" xml:space="preserve">
+    <value>A subscription requires a streaming response (Server-Sent Events or JSON Lines).</value>
+  </data>
+  <data name="HttpSourceSchemaClient_UnexpectedContentType" xml:space="preserve">
+    <value>Received a successful response with an unexpected content type.</value>
+  </data>
   <data name="HttpSourceSchemaClient_VariableIndexOutOfRange" xml:space="preserve">
     <value>The batch response contains an out-of-range variableIndex '{0}'.</value>
+  </data>
+  <data name="InMemorySourceSchemaClient_SubscriptionRequiresResponseStream" xml:space="preserve">
+    <value>A subscription requires a response stream, but the source schema returned a single result.</value>
   </data>
   <data name="JsonOperationPlanParser_SingleOperationRequired" xml:space="preserve">
     <value>There must be exactly one operation definition in the operation document of the operation plan.</value>

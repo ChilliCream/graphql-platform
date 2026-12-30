@@ -162,6 +162,29 @@ public sealed class EventStreamBrokerReadFailureTests
         Assert.Equal("EVENTS", listener.SchemaName);
     }
 
+    [Fact]
+    public async Task Subscribe_Should_ReportDisposalFailure_When_UnreadSubscriptionDisposalThrows()
+    {
+        // arrange
+        var topic = CreateTopic();
+        var disposalFailure = new InvalidOperationException(
+            "The subscription could not be released.");
+        var broker = new FailingEventStreamBroker { DisposalFailure = disposalFailure };
+        var listener = new CapturingDiagnosticListener();
+        var services = CreateServices(topic, broker, listener);
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        var request = OperationRequestBuilder.New()
+            .SetDocument("subscription { onBookChanged { id } }")
+            .Build();
+        var result = await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
+
+        // act
+        await result.DisposeAsync();
+
+        // assert
+        Assert.Same(disposalFailure, listener.RequestFailure);
+    }
+
     private static ServiceCollection CreateServices(
         string topic,
         FailingEventStreamBroker broker,
@@ -299,6 +322,8 @@ public sealed class EventStreamBrokerReadFailureTests
         private readonly Channel<EventMessage> _channel = Channel.CreateUnbounded<EventMessage>();
         private int _subscriberCount;
 
+        public Exception? DisposalFailure { get; init; }
+
         public int SubscriberCount => Volatile.Read(ref _subscriberCount);
 
         public async ValueTask PublishAsync(ReadOnlyMemory<byte> body, CancellationToken cancellationToken)
@@ -315,14 +340,14 @@ public sealed class EventStreamBrokerReadFailureTests
         public void Complete()
             => _channel.Writer.TryComplete();
 
-        public IAsyncEnumerable<EventMessage> SubscribeAsync(
+        public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
             ISubscriptionFieldContext context,
             string[] topics,
             string? cursor,
             CancellationToken cancellationToken)
-            => SubscribeCoreAsync(cancellationToken);
+            => new(new Subscription(this));
 
-        private async IAsyncEnumerable<EventMessage> SubscribeCoreAsync(
+        private async IAsyncEnumerable<EventMessage> ReadCoreAsync(
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _subscriberCount);
@@ -346,6 +371,19 @@ public sealed class EventStreamBrokerReadFailureTests
 
             return ValueTask.CompletedTask;
         }
+
+        private sealed class Subscription(FailingEventStreamBroker broker)
+            : IEventStreamSubscription
+        {
+            public IAsyncEnumerable<EventMessage> ReadEventsAsync(
+                CancellationToken cancellationToken)
+                => broker.ReadCoreAsync(cancellationToken);
+
+            public ValueTask DisposeAsync()
+                => broker.DisposalFailure is { } failure
+                    ? ValueTask.FromException(failure)
+                    : ValueTask.CompletedTask;
+        }
     }
 
     private sealed class FailingEventStreamBrokerProvider(FailingEventStreamBroker broker)
@@ -359,6 +397,11 @@ public sealed class EventStreamBrokerReadFailureTests
         public string? SchemaName { get; private set; }
 
         public Exception? Exception { get; private set; }
+
+        public Exception? RequestFailure { get; private set; }
+
+        public override void RequestError(RequestContext context, Exception error)
+            => RequestFailure = error;
 
         public override void SubscriptionEventError(
             OperationPlanContext context,
@@ -414,7 +457,7 @@ public sealed class EventStreamBrokerReadFailureTests
             CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
-        public IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+        public ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
             OperationPlanContext context,
             SourceSchemaClientRequest request,
             CancellationToken cancellationToken)

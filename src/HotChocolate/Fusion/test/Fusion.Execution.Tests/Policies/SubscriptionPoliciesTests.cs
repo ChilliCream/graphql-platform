@@ -54,7 +54,7 @@ public sealed class SubscriptionPoliciesTests : PolicyExecutionTestBase
         Snapshot.Create()
             .Add(result, "Response")
             .Add(DescribeTransport(result), "Transport")
-            .Add(client.SubscribeCalls, "Source Schema Subscriptions")
+            .Add(client.StartCalls, "Source Schema Subscriptions")
             .MatchMarkdownSnapshot();
     }
 
@@ -74,7 +74,7 @@ public sealed class SubscriptionPoliciesTests : PolicyExecutionTestBase
         Snapshot.Create()
             .Add(result, "Response")
             .Add(DescribeTransport(result), "Transport")
-            .Add(client.SubscribeCalls, "Source Schema Subscriptions")
+            .Add(client.StartCalls, "Source Schema Subscriptions")
             .MatchMarkdownSnapshot();
     }
 
@@ -105,7 +105,7 @@ public sealed class SubscriptionPoliciesTests : PolicyExecutionTestBase
         Snapshot.Create()
             .Add(result, "Response")
             .Add(DescribeTransport(result), "Transport")
-            .Add(client.SubscribeCalls, "Source Schema Subscriptions")
+            .Add(client.StartCalls, "Source Schema Subscriptions")
             .Add(audit.Scopes.Select(Format).ToArray(), "Scopes")
             .MatchMarkdownSnapshot();
     }

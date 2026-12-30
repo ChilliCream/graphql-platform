@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HotChocolate.Fusion.Text.Json;
 
 namespace HotChocolate.Fusion.Execution.Clients;
@@ -102,6 +103,12 @@ public sealed class SourceSchemaResult : IDisposable
     }
 
     /// <summary>
+    /// Gets a value that indicates whether the source schema response has a <c>data</c> entry,
+    /// including one that is <c>null</c>.
+    /// </summary>
+    internal bool HasDataEntry => _document.Root.TryGetProperty(DataProperty, out _);
+
+    /// <summary>
     /// Gets the pre-resolved element of the root field that carries the lookup data, or <c>null</c>
     /// when it is resolved from <see cref="Data"/>. When set, it stands in for the first segment of
     /// the source path.
@@ -150,6 +157,15 @@ public sealed class SourceSchemaResult : IDisposable
     /// Indicates whether this result represents the final message in a streaming response.
     /// </summary>
     public FinalMessage Final { get; }
+
+    /// <summary>
+    /// Creates the errors of the source schema response with their message and extensions but
+    /// without path and locations. Returns an empty array when the response has no errors.
+    /// </summary>
+    internal ImmutableArray<IError> CreateRequestErrors()
+        => _document.Root.TryGetProperty(ErrorsProperty, out var errors)
+            ? SourceSchemaErrors.CreateRequestErrors(errors)
+            : [];
 
     internal SourceSchemaResult WithPath(CompactPath path, CompactPathSegment additionalPaths)
         => new(

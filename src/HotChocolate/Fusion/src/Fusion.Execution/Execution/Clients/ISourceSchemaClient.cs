@@ -47,16 +47,16 @@ public interface ISourceSchemaClient : IAsyncDisposable
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Subscribes to a GraphQL subscription operation against the source schema and streams the
-    /// events back as they arrive.
+    /// Starts a GraphQL subscription operation against the source schema and completes once it
+    /// is established, or throws when it cannot be established.
     /// </summary>
     /// <param name="context">The current operation plan execution context.</param>
     /// <param name="request">The subscription request to execute.</param>
-    /// <param name="cancellationToken">A token to cancel the subscription.</param>
-    /// <returns>
-    /// An async stream of <see cref="SourceSchemaResult"/> items produced by the subscription.
-    /// </returns>
-    IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+    /// <param name="cancellationToken">
+    /// A token that cancels the start. It has no effect once the subscription is started.
+    /// </param>
+    /// <returns>The established subscription.</returns>
+    ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
         OperationPlanContext context,
         SourceSchemaClientRequest request,
         CancellationToken cancellationToken);

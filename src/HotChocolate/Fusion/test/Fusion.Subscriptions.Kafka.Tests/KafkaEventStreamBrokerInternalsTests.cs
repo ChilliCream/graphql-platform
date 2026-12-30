@@ -1,5 +1,6 @@
 using System.Text;
 using Confluent.Kafka;
+using Confluent.Kafka.Admin;
 
 namespace HotChocolate.Fusion.Subscriptions.Kafka;
 
@@ -339,6 +340,36 @@ public sealed class KafkaEventStreamBrokerInternalsTests
         Assert.Equal(resumeState.Offsets, map);
     }
 
+    [Fact]
+    public void IsOnlyUnknownTopics_Should_ReturnTrue_When_OnlyUnknownTopicErrorsAreReported()
+    {
+        // arrange
+        var exception = CreateDescribeException(
+            ("topic-a", ErrorCode.NoError),
+            ("topic-b", ErrorCode.UnknownTopicOrPart));
+
+        // act
+        var result = KafkaEventStreamBroker.IsOnlyUnknownTopics(exception);
+
+        // assert
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void IsOnlyUnknownTopics_Should_ReturnFalse_When_AuthorizationErrorIsReported()
+    {
+        // arrange
+        var exception = CreateDescribeException(
+            ("topic-a", ErrorCode.UnknownTopicOrPart),
+            ("topic-b", ErrorCode.TopicAuthorizationFailed));
+
+        // act
+        var result = KafkaEventStreamBroker.IsOnlyUnknownTopics(exception);
+
+        // assert
+        Assert.False(result);
+    }
+
     private static Dictionary<TopicPartition, Offset> Resolve(
         IPartitionWatermarkSource watermarks,
         List<TopicPartition> assigned,
@@ -354,6 +385,17 @@ public sealed class KafkaEventStreamBrokerInternalsTests
                 TimeSpan.FromSeconds(1),
                 TimeSpan.FromSeconds(1))
             .ToDictionary(x => x.TopicPartition, x => x.Offset);
+
+    private static DescribeTopicsException CreateDescribeException(
+        params (string Topic, ErrorCode Code)[] results)
+        => new(new DescribeTopicsReport
+        {
+            TopicDescriptions = [.. results.Select(r => new TopicDescription
+            {
+                Name = r.Topic,
+                Error = r.Code
+            })]
+        });
 
     private static KafkaResumeState ResumeStateFor(TopicPartition partition, long offset)
         => new()

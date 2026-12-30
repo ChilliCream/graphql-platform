@@ -284,7 +284,9 @@ public sealed class OperationExecutionNode : ExecutionNode
         return context.DiagnosticEvents.ExecuteOperationNode(context, this, schemaName);
     }
 
-    internal SubscriptionResult Subscribe(OperationPlanContext context)
+    internal async ValueTask<SubscriptionResult> SubscribeAsync(
+        OperationPlanContext context,
+        CancellationToken cancellationToken)
     {
         var variables = context.CreateVariableValueSets(_target, _forwardedVariables, _requirements);
 
@@ -303,23 +305,95 @@ public sealed class OperationExecutionNode : ExecutionNode
         };
 
         var subscriptionId = SubscriptionId.Next();
+        var clientScope = context.RequestContext.CreateClientScope();
+        var subscriptionScope = context.DiagnosticEvents.ExecuteSubscription(
+            context.RequestContext,
+            subscriptionId);
+        ISourceSchemaSubscription started;
 
         try
         {
-            var stream = new SubscriptionEnumerable(
-                context,
-                this,
-                subscriptionId,
-                request,
-                context.DiagnosticEvents);
-
-            return SubscriptionResult.Success(subscriptionId, stream);
+            started = await clientScope
+                .GetClient(schemaName, request.OperationType)
+                .StartSubscriptionAsync(context, request, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            context.AddErrors(ex, variables, _resultSelectionSet);
+            try
+            {
+                await clientScope.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception disposalException)
+            {
+                context.DiagnosticEvents.RequestError(context.RequestContext, disposalException);
+            }
+
+            subscriptionScope.Dispose();
+
+            // A cancelled request ends the start as cancelled, whatever the start threw.
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (ex is GraphQLException { Errors.Count: > 0 } graphQLException)
+            {
+                return SubscriptionResult.Failed(subscriptionId, graphQLException.Errors);
+            }
+
             context.DiagnosticEvents.SourceSchemaTransportError(context, this, schemaName, ex);
-            return SubscriptionResult.Failed(subscriptionId, ex);
+            var error = ErrorHelper.SubscriptionStartError(ex);
+            return SubscriptionResult.Failed(subscriptionId, [error]);
+        }
+
+        var subscription = new ScopedSubscription(started, clientScope, subscriptionScope);
+        var stream = new SubscriptionEnumerable(
+            context,
+            this,
+            schemaName,
+            subscriptionId,
+            subscription,
+            context.DiagnosticEvents);
+
+        return SubscriptionResult.Success(subscriptionId, stream, subscription);
+    }
+
+    /// <summary>
+    /// A started subscription together with the client scope it was started from and the
+    /// diagnostic scope of the subscription. Disposing it releases all three, once.
+    /// </summary>
+    private sealed class ScopedSubscription(
+        ISourceSchemaSubscription subscription,
+        ISourceSchemaClientScope clientScope,
+        IDisposable subscriptionScope)
+        : ISourceSchemaSubscription
+    {
+        private int _disposed;
+
+        public IAsyncEnumerable<SourceSchemaResult> ReadEventsAsync(
+            CancellationToken cancellationToken)
+            => subscription.ReadEventsAsync(cancellationToken);
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            {
+                return;
+            }
+
+            try
+            {
+                await subscription.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                try
+                {
+                    await clientScope.DisposeAsync().ConfigureAwait(false);
+                }
+                finally
+                {
+                    subscriptionScope.Dispose();
+                }
+            }
         }
     }
 
@@ -327,21 +401,24 @@ public sealed class OperationExecutionNode : ExecutionNode
     {
         private readonly OperationPlanContext _context;
         private readonly OperationExecutionNode _node;
+        private readonly string _schemaName;
         private readonly ulong _subscriptionId;
-        private readonly SourceSchemaClientRequest _request;
+        private readonly ISourceSchemaSubscription _subscription;
         private readonly IFusionExecutionDiagnosticEvents _diagnosticEvents;
 
         public SubscriptionEnumerable(
             OperationPlanContext context,
             OperationExecutionNode node,
+            string schemaName,
             ulong subscriptionId,
-            SourceSchemaClientRequest request,
+            ISourceSchemaSubscription subscription,
             IFusionExecutionDiagnosticEvents diagnosticEvents)
         {
             _context = context;
             _node = node;
+            _schemaName = schemaName;
             _subscriptionId = subscriptionId;
-            _request = request;
+            _subscription = subscription;
             _diagnosticEvents = diagnosticEvents;
         }
 
@@ -350,9 +427,9 @@ public sealed class OperationExecutionNode : ExecutionNode
             => new SubscriptionEnumerator(
                 _context,
                 _node,
-                _node.SchemaName ?? _context.GetDynamicSchemaName(_node),
+                _schemaName,
                 _subscriptionId,
-                _request,
+                _subscription,
                 _diagnosticEvents,
                 cancellationToken);
     }
@@ -363,13 +440,12 @@ public sealed class OperationExecutionNode : ExecutionNode
         private readonly OperationPlanContext _context;
         private readonly OperationExecutionNode _node;
         private readonly string _schemaName;
+        private readonly ISourceSchemaSubscription _subscription;
         private readonly IAsyncEnumerator<SourceSchemaResult> _eventEnumerator;
         private readonly IFusionExecutionDiagnosticEvents _diagnosticEvents;
         private readonly CancellationToken _cancellationToken;
-        private readonly IDisposable _subscriptionScope;
         private readonly SourceSchemaResult[] _resultBuffer = new SourceSchemaResult[1];
         private readonly SubscriptionArenaSource _eventArenaSource = new();
-        private readonly ISourceSchemaClientScope _clientScope;
         private bool _completed;
         private bool _disposed;
 
@@ -378,7 +454,7 @@ public sealed class OperationExecutionNode : ExecutionNode
             OperationExecutionNode node,
             string schemaName,
             ulong subscriptionId,
-            SourceSchemaClientRequest request,
+            ISourceSchemaSubscription subscription,
             IFusionExecutionDiagnosticEvents diagnosticEvents,
             CancellationToken cancellationToken)
         {
@@ -386,13 +462,11 @@ public sealed class OperationExecutionNode : ExecutionNode
             _node = node;
             _schemaName = schemaName;
             _subscriptionId = subscriptionId;
+            _subscription = subscription;
             _diagnosticEvents = diagnosticEvents;
             _cancellationToken = cancellationToken;
-            _subscriptionScope = diagnosticEvents.ExecuteSubscription(context.RequestContext, _subscriptionId);
-
-            _clientScope = context.RequestContext.CreateClientScope();
-            _eventEnumerator = _clientScope.GetClient(schemaName, request.OperationType)
-                .SubscribeAsync(context, request, cancellationToken)
+            _eventEnumerator = subscription
+                .ReadEventsAsync(cancellationToken)
                 .GetAsyncEnumerator(cancellationToken);
         }
 
@@ -428,7 +502,34 @@ public sealed class OperationExecutionNode : ExecutionNode
                 {
                     scope = _diagnosticEvents.ExecuteSubscriptionNode(_context, _node, _schemaName, _subscriptionId);
                     start = Stopwatch.GetTimestamp();
-                    _resultBuffer[0] = _eventEnumerator.Current;
+                    var item = _eventEnumerator.Current;
+
+                    if (!item.HasDataEntry
+                        && item.CreateRequestErrors() is { IsEmpty: false } requestErrors)
+                    {
+                        // The source schema rejected the request inside its stream. The errors are
+                        // read, so nothing of the item reaches the plan and its arena is released.
+                        _completed = true;
+                        Current = new EventMessageResult(
+                            _node.Id,
+                            Activity.Current,
+                            ExecutionStatus.Success,
+                            scope,
+                            start.Value,
+                            Stopwatch.GetTimestamp(),
+                            Exception: null,
+                            VariableValueSets: [])
+                        {
+                            RequestErrors = requestErrors
+                        };
+
+                        received = false;
+                        item.Dispose();
+                        ((IDisposable)_eventArenaSource.Arena).Dispose();
+                        return true;
+                    }
+
+                    _resultBuffer[0] = item;
 
                     // Bind the event arena as the active arena before adding the event's result, so the
                     // event document and the result built for it share one arena and that arena travels
@@ -537,8 +638,7 @@ public sealed class OperationExecutionNode : ExecutionNode
 
             _disposed = true;
             await _eventEnumerator.DisposeAsync().ConfigureAwait(false);
-            _subscriptionScope.Dispose();
-            await _clientScope.DisposeAsync().ConfigureAwait(false);
+            await _subscription.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

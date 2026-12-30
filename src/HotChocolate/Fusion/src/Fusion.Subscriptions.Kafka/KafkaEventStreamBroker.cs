@@ -2,8 +2,11 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using Confluent.Kafka;
+using Confluent.Kafka.Admin;
+using static HotChocolate.Fusion.Subscriptions.Kafka.Properties.KafkaResources;
 
 namespace HotChocolate.Fusion.Subscriptions.Kafka;
 
@@ -15,10 +18,10 @@ internal interface IPartitionWatermarkSource
 internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
     : IEventStreamBroker
 {
-    private readonly List<SubscriptionSession> _sessions = [];
+    private readonly List<KafkaSubscription> _subscriptions = [];
     private bool _disposed;
 
-    public IAsyncEnumerable<EventMessage> SubscribeAsync(
+    public ValueTask<IEventStreamSubscription> StartSubscriptionAsync(
         ISubscriptionFieldContext context,
         string[] topics,
         string? cursor,
@@ -37,7 +40,8 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         var resumeState = string.IsNullOrEmpty(cursor)
             ? null
             : KafkaCompositeCursorFormatter.Parse(cursor, topics);
-        return SubscribeCoreAsync(topics, resumeState, context.RequiresCursor, cancellationToken);
+
+        return StartAsync(topics, resumeState, context.RequiresCursor, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
@@ -47,9 +51,9 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
             return;
         }
 
-        SubscriptionSession[] sessions;
+        KafkaSubscription[] subscriptions;
 
-        lock (_sessions)
+        lock (_subscriptions)
         {
             if (_disposed)
             {
@@ -57,95 +61,81 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
             }
 
             _disposed = true;
-            sessions = [.. _sessions];
-            _sessions.Clear();
+            subscriptions = [.. _subscriptions];
+            _subscriptions.Clear();
         }
 
-        for (var i = 0; i < sessions.Length; i++)
+        for (var i = 0; i < subscriptions.Length; i++)
         {
-            sessions[i].Cancel();
+            subscriptions[i].Cancel();
         }
 
-        await DisposeSessionsAsync(sessions).ConfigureAwait(false);
+        ExceptionDispatchInfo? failure = null;
+
+        for (var i = 0; i < subscriptions.Length; i++)
+        {
+            try
+            {
+                await subscriptions[i].DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(ex);
+            }
+        }
+
+        failure?.Throw();
     }
 
-    private async IAsyncEnumerable<EventMessage> SubscribeCoreAsync(
+    private async ValueTask<IEventStreamSubscription> StartAsync(
         string[] topics,
         KafkaResumeState? resumeState,
         bool requiresCursor,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        CancellationToken startToken)
     {
-        var channel = options.CreateMessageChannel();
-        var reader = channel.Reader;
-        var writer = channel.Writer;
-        var consumerConfig = CreateConsumerConfig(options);
-        var session = CreateSession(cancellationToken);
-        var pumpTask = StartPump(topics, resumeState, requiresCursor, consumerConfig, writer, session.Token);
-        session.SetPumpTask(pumpTask);
+        var subscription = new KafkaSubscription(
+            this,
+            options,
+            topics,
+            resumeState,
+            requiresCursor);
 
         try
         {
-            while (true)
-            {
-                EventMessage? message = null;
+            AddSubscription(subscription);
+            await subscription.StartAsync(startToken).ConfigureAwait(false);
 
-                try
-                {
-                    if (!await reader.WaitToReadAsync(session.Token).ConfigureAwait(false))
-                    {
-                        break;
-                    }
-
-                    if (!reader.TryRead(out message))
-                    {
-                        continue;
-                    }
-                }
-                catch (OperationCanceledException) when (session.Token.IsCancellationRequested)
-                {
-                    break;
-                }
-
-                yield return message;
-            }
+            return subscription;
         }
-        finally
+        catch
         {
-            session.Cancel();
-            await WaitForPumpAsync(pumpTask).ConfigureAwait(false);
-            RemoveSession(session);
-            channel.Writer.TryComplete();
-            DisposeQueuedMessages(channel);
-            session.Dispose();
+            try
+            {
+                await subscription.DisposeAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                // Teardown failures do not replace the start failure.
+            }
+
+            throw;
         }
     }
 
-    private SubscriptionSession CreateSession(CancellationToken cancellationToken)
+    private void AddSubscription(KafkaSubscription subscription)
     {
-        var session = new SubscriptionSession(cancellationToken);
-
-        lock (_sessions)
+        lock (_subscriptions)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            _sessions.Add(session);
-        }
-
-        return session;
-    }
-
-    private void RemoveSession(SubscriptionSession session)
-    {
-        lock (_sessions)
-        {
-            _sessions.Remove(session);
+            _subscriptions.Add(subscription);
         }
     }
 
-    private static async Task DisposeSessionsAsync(SubscriptionSession[] sessions)
+    private void RemoveSubscription(KafkaSubscription subscription)
     {
-        for (var i = 0; i < sessions.Length; i++)
+        lock (_subscriptions)
         {
-            await sessions[i].WaitForPumpAsync().ConfigureAwait(false);
+            _subscriptions.Remove(subscription);
         }
     }
 
@@ -219,70 +209,15 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         return config;
     }
 
-    private Task StartPump(
-        string[] topics,
-        KafkaResumeState? resumeState,
-        bool requiresCursor,
-        ConsumerConfig consumerConfig,
-        ChannelWriter<EventMessage> writer,
-        CancellationToken cancellationToken)
-    {
-        var state = new PumpState(
-            topics,
-            resumeState,
-            requiresCursor,
-            options.AutoOffsetReset,
-            options.SeedingQueryTimeout,
-            options.SeedingDeadline,
-            consumerConfig,
-            writer,
-            cancellationToken,
-            options.OnPartitionsAssigned);
-
-        return Task.Factory.StartNew(
-            static state => RunPumpAsync((PumpState)state!),
-            state,
-            CancellationToken.None,
-            TaskCreationOptions.LongRunning,
-            TaskScheduler.Default).Unwrap();
-    }
-
     private static async Task RunPumpAsync(PumpState state)
     {
-        IConsumer<Ignore, byte[]>? consumer = null;
-
-        // The map tracks the next offset per (topic, partition) whenever the stream emits a cursor
-        // or a resume cursor was supplied. It starts as a copy of the resume cursor's offsets so
-        // silent partitions keep their position and a rebalance resumes from tracked offsets. The
-        // cache exists only when cursors are emitted. The map is owned by this pump thread and
-        // needs no synchronization.
-        var cursorMap = CreateCursorMap(state.RequiresCursor, state.ResumeState);
-        var cursorCache = state.RequiresCursor ? new SingleEntryCursorCache() : null;
+        var consumer = state.Consumer;
+        var cursorMap = state.CursorMap;
+        var cursorCache = state.CursorCache;
 
         try
         {
-            consumer = new ConsumerBuilder<Ignore, byte[]>(state.ConsumerConfig)
-                .SetPartitionsAssignedHandler((assignedConsumer, partitions) =>
-                {
-                    // Compute the start offsets first, then signal readiness. The handler runs on
-                    // every rebalance, so the barrier a test waits on must mean "assigned and
-                    // seeded" rather than merely "assigned", which would let a produced event race
-                    // ahead of seeding.
-                    var watermarkSource = new ConsumerWatermarkSource(assignedConsumer);
-                    var offsets = ResolveStartOffsets(
-                        watermarkSource,
-                        partitions,
-                        state.ResumeState,
-                        cursorMap,
-                        state.AutoOffsetReset,
-                        state.SeedingQueryTimeout,
-                        state.SeedingDeadline);
-                    state.OnPartitionsAssigned?.Invoke(partitions);
-                    return offsets;
-                })
-                .Build();
-
-            // A unique group ID per Subscribe call gives every GraphQL subscriber its own fan-out
+            // A unique group ID per subscription gives every GraphQL subscriber its own fan-out
             // stream instead of Kafka's competing-consumer load balancing. Starting positions for
             // every assigned partition are chosen in the partitions-assigned handler, which avoids a
             // single-partition Assign and lets multi-topic and multi-partition subscriptions resume.
@@ -341,26 +276,40 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         }
         finally
         {
-            if (consumer is not null)
+            await state.AdminDisposal.ConfigureAwait(false);
+
+            try
             {
-                try
-                {
-                    consumer.Close();
-                }
-                catch (Exception) when (state.CancellationToken.IsCancellationRequested)
-                {
-                }
-                catch (KafkaException)
-                {
-                }
-                finally
-                {
-                    consumer.Dispose();
-                }
+                consumer.Close();
+            }
+            catch (Exception) when (state.CancellationToken.IsCancellationRequested)
+            {
+            }
+            catch (KafkaException)
+            {
+            }
+            finally
+            {
+                consumer.Dispose();
             }
 
             state.Writer.TryComplete();
         }
+    }
+
+    // A topic that does not exist yet counts as started. Any other per-topic error, such as an
+    // authorization failure, fails the start.
+    internal static bool IsOnlyUnknownTopics(DescribeTopicsException exception)
+    {
+        foreach (var description in exception.Results.TopicDescriptions)
+        {
+            if (description.Error.IsError && description.Error.Code != ErrorCode.UnknownTopicOrPart)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -761,37 +710,300 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
         }
     }
 
-    private sealed class SubscriptionSession : IDisposable
+    private sealed class KafkaSubscription(
+        KafkaEventStreamBroker broker,
+        KafkaEventStreamOptions options,
+        string[] topics,
+        KafkaResumeState? resumeState,
+        bool requiresCursor) : IEventStreamSubscription
     {
-        private readonly CancellationTokenSource _cts;
-        private Task? _pumpTask;
+#if NET9_0_OR_GREATER
+        private readonly Lock _sync = new();
+#else
+        private readonly object _sync = new();
+#endif
+        private readonly CancellationTokenSource _cts = new();
 
-        public SubscriptionSession(CancellationToken cancellationToken)
+        private Channel<EventMessage>? _channel;
+        private IConsumer<Ignore, byte[]>? _consumer;
+        private IAdminClient? _admin;
+        private Task? _adminDisposal;
+        private Dictionary<TopicPartition, long>? _cursorMap;
+        private SingleEntryCursorCache? _cursorCache;
+        private Task? _pumpTask;
+        private bool _disposed;
+
+        public async Task StartAsync(CancellationToken startToken)
         {
-            _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var startCts = CancellationTokenSource.CreateLinkedTokenSource(
+                startToken,
+                _cts.Token);
+            var cancellationToken = startCts.Token;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var channel = options.CreateMessageChannel();
+            var consumerConfig = CreateConsumerConfig(options);
+
+            // The map tracks the next offset per (topic, partition) whenever the stream emits a
+            // cursor or a resume cursor was supplied. It starts as a copy of the resume cursor's
+            // offsets so silent partitions keep their position and a rebalance resumes from tracked
+            // offsets. The cache exists only when cursors are emitted. Once the pump runs, only the
+            // pump thread touches the map, so it needs no synchronization.
+            var cursorMap = CreateCursorMap(requiresCursor, resumeState);
+            var cursorCache = requiresCursor ? new SingleEntryCursorCache() : null;
+
+            var consumer = new ConsumerBuilder<Ignore, byte[]>(consumerConfig)
+                .SetPartitionsAssignedHandler((assignedConsumer, partitions) =>
+                {
+                    // Compute the start offsets first, then signal readiness. The handler runs on
+                    // every rebalance, so the barrier a test waits on must mean "assigned and
+                    // seeded" rather than merely "assigned", which would let a produced event race
+                    // ahead of seeding.
+                    var watermarkSource = new ConsumerWatermarkSource(assignedConsumer);
+                    var offsets = ResolveStartOffsets(
+                        watermarkSource,
+                        partitions,
+                        resumeState,
+                        cursorMap,
+                        options.AutoOffsetReset,
+                        options.SeedingQueryTimeout,
+                        options.SeedingDeadline);
+                    options.OnPartitionsAssigned?.Invoke(partitions);
+                    return offsets;
+                })
+                .Build();
+
+            var registered = false;
+
+            lock (_sync)
+            {
+                if (!_disposed)
+                {
+                    _channel = channel;
+                    _consumer = consumer;
+                    _cursorMap = cursorMap;
+                    _cursorCache = cursorCache;
+                    registered = true;
+                }
+            }
+
+            if (!registered)
+            {
+                consumer.Dispose();
+                throw new ObjectDisposedException(GetType().Name);
+            }
+
+            await ProbeClusterAsync(consumer, cancellationToken).ConfigureAwait(false);
         }
 
-        public CancellationToken Token => _cts.Token;
-
-        public void SetPumpTask(Task pumpTask)
+        public async IAsyncEnumerable<EventMessage> ReadEventsAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            _pumpTask = pumpTask;
+            var subscriptionToken = StartPump();
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                subscriptionToken);
+            var reader = _channel!.Reader;
+
+            while (true)
+            {
+                EventMessage? message = null;
+
+                try
+                {
+                    if (!await reader.WaitToReadAsync(linked.Token).ConfigureAwait(false))
+                    {
+                        break;
+                    }
+
+                    if (!reader.TryRead(out message))
+                    {
+                        continue;
+                    }
+                }
+                catch (OperationCanceledException) when (linked.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                yield return message;
+            }
         }
 
         public void Cancel()
         {
-            if (!_cts.IsCancellationRequested)
+            try
             {
                 _cts.Cancel();
             }
+            catch (ObjectDisposedException)
+            {
+            }
         }
 
-        public Task WaitForPumpAsync()
-            => _pumpTask is null ? Task.CompletedTask : KafkaEventStreamBroker.WaitForPumpAsync(_pumpTask);
-
-        public void Dispose()
+        public async ValueTask DisposeAsync()
         {
-            _cts.Dispose();
+            Task? pumpTask;
+            IConsumer<Ignore, byte[]>? unreadConsumer;
+
+            lock (_sync)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _disposed = true;
+                pumpTask = _pumpTask;
+                unreadConsumer = pumpTask is null ? _consumer : null;
+            }
+
+            try
+            {
+                Cancel();
+                await DisposeAdminAsync().ConfigureAwait(false);
+
+                if (pumpTask is not null)
+                {
+                    await WaitForPumpAsync(pumpTask).ConfigureAwait(false);
+                }
+                else
+                {
+                    unreadConsumer?.Dispose();
+                }
+            }
+            finally
+            {
+                if (_channel is { } channel)
+                {
+                    channel.Writer.TryComplete();
+                    DisposeQueuedMessages(channel);
+                }
+
+                broker.RemoveSubscription(this);
+                _cts.Dispose();
+            }
+        }
+
+        private async Task ProbeClusterAsync(
+            IConsumer<Ignore, byte[]> consumer,
+            CancellationToken cancellationToken)
+        {
+            // A name that starts with '^' is a regular expression that librdkafka resolves itself,
+            // so the describe leaves it out.
+            var names = topics.Where(static topic => !topic.StartsWith('^')).ToArray();
+            IAdminClient admin;
+
+            lock (_sync)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                admin = new DependentAdminClientBuilder(consumer.Handle).Build();
+                _admin = admin;
+            }
+
+            var succeeded = false;
+
+            try
+            {
+                if (names.Length == 0)
+                {
+                    await admin
+                        .DescribeClusterAsync(
+                            new DescribeClusterOptions { RequestTimeout = options.SeedingDeadline })
+                        .WaitAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                else
+                {
+                    await admin
+                        .DescribeTopicsAsync(
+                            TopicCollection.OfTopicNames(names),
+                            new DescribeTopicsOptions { RequestTimeout = options.SeedingDeadline })
+                        .WaitAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                succeeded = true;
+            }
+            catch (DescribeTopicsException ex) when (IsOnlyUnknownTopics(ex))
+            {
+                succeeded = true;
+            }
+            catch (KafkaException ex) when (ex.Error.Code is ErrorCode.Local_TimedOut)
+            {
+                throw new TimeoutException(
+                    names.Length == 0
+                        ? KafkaEventStreamBroker_ClusterDescriptionTimedOut
+                        : KafkaEventStreamBroker_TopicDescriptionTimedOut,
+                    ex);
+            }
+            finally
+            {
+                var adminDisposal = DisposeAdminAsync();
+
+                if (!succeeded)
+                {
+                    await adminDisposal.ConfigureAwait(false);
+                }
+            }
+        }
+
+        private Task DisposeAdminAsync()
+        {
+            lock (_sync)
+            {
+                if (_adminDisposal is null)
+                {
+                    var admin = _admin;
+                    _admin = null;
+                    _adminDisposal = admin is null
+                        ? Task.CompletedTask
+                        : Task.Run(() => DisposeAdminClient(admin), CancellationToken.None);
+                }
+
+                return _adminDisposal;
+            }
+        }
+
+        private static void DisposeAdminClient(IAdminClient admin)
+        {
+            try
+            {
+                admin.Dispose();
+            }
+            catch
+            {
+                // A failure to dispose the admin client is not reported.
+            }
+        }
+
+        private CancellationToken StartPump()
+        {
+            lock (_sync)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                var token = _cts.Token;
+                var state = new PumpState(
+                    topics,
+                    requiresCursor,
+                    _consumer!,
+                    _cursorMap,
+                    _cursorCache,
+                    _channel!.Writer,
+                    _adminDisposal ?? Task.CompletedTask,
+                    token);
+
+                _pumpTask = Task.Factory.StartNew(
+                    static state => RunPumpAsync((PumpState)state!),
+                    state,
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default).Unwrap();
+
+                return token;
+            }
         }
     }
 
@@ -816,13 +1028,11 @@ internal sealed class KafkaEventStreamBroker(KafkaEventStreamOptions options)
 
     private sealed record PumpState(
         string[] Topics,
-        KafkaResumeState? ResumeState,
         bool RequiresCursor,
-        AutoOffsetReset AutoOffsetReset,
-        TimeSpan SeedingQueryTimeout,
-        TimeSpan SeedingDeadline,
-        ConsumerConfig ConsumerConfig,
+        IConsumer<Ignore, byte[]> Consumer,
+        Dictionary<TopicPartition, long>? CursorMap,
+        SingleEntryCursorCache? CursorCache,
         ChannelWriter<EventMessage> Writer,
-        CancellationToken CancellationToken,
-        Action<IReadOnlyList<TopicPartition>>? OnPartitionsAssigned);
+        Task AdminDisposal,
+        CancellationToken CancellationToken);
 }

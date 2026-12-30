@@ -96,6 +96,7 @@ public static class AmazonSqsEventStreamBrokerServiceCollectionExtensions
 
         var key = name ?? DefaultEventStreamBrokerFactory.DefaultBrokerKey;
 
+        services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IEventStreamBrokerFactory, DefaultEventStreamBrokerFactory>();
 
         if (configure is not null)
@@ -115,7 +116,8 @@ public static class AmazonSqsEventStreamBrokerServiceCollectionExtensions
 #else
                 (string)k!,
 #endif
-                sp.GetRequiredService<IOptionsMonitor<AmazonSqsEventStreamOptions>>()));
+                sp.GetRequiredService<IOptionsMonitor<AmazonSqsEventStreamOptions>>(),
+                sp.GetRequiredService<TimeProvider>()));
 
         return services;
     }

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Net.Http.Headers;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Transport;
 using HotChocolate.Fusion.Transport.Http;
 using HotChocolate.Language;
 
@@ -49,7 +50,9 @@ public class HttpSourceSchemaClientConfiguration : ISourceSchemaClientConfigurat
     /// The <c>Accept</c> header values sent in case of a batching request.
     /// </param>
     /// <param name="subscriptionAcceptHeaderValues">
-    /// The <c>Accept</c> header values sent in case of a subscription.
+    /// The <c>Accept</c> header values sent in case of a subscription. The header always ends with
+    /// <c>application/graphql-response+json</c> at the lowest quality of the values, unless the
+    /// values name it.
     /// </param>
     /// <param name="onBeforeSend">
     /// The action to call before the request is sent.
@@ -124,7 +127,8 @@ public class HttpSourceSchemaClientConfiguration : ISourceSchemaClientConfigurat
     /// The <c>Accept</c> header values sent in case of a batching request.
     /// </param>
     /// <param name="subscriptionAcceptHeaderValues">
-    /// The <c>Accept</c> header values sent in case of a subscription.
+    /// The <c>Accept</c> header values sent in case of a subscription. The header always ends with
+    /// <c>application/graphql-response+json</c>, unless the values name it.
     /// </param>
     /// <param name="onBeforeSend">
     /// The action to call before the request is sent.
@@ -182,7 +186,8 @@ public class HttpSourceSchemaClientConfiguration : ISourceSchemaClientConfigurat
 
         SubscriptionAcceptHeaderValue = subscriptionAcceptHeaderValues is null
             ? AcceptContentTypes.SubscriptionHeader
-            : AcceptContentTypes.FormatAcceptHeader(subscriptionAcceptHeaderValues.Value);
+            : AcceptContentTypes.FormatSubscriptionAcceptHeader(
+                subscriptionAcceptHeaderValues.Value);
 
         OnBeforeSend = onBeforeSend;
         OnAfterReceive = onAfterReceive;
@@ -231,7 +236,8 @@ public class HttpSourceSchemaClientConfiguration : ISourceSchemaClientConfigurat
     public string BatchingAcceptHeaderValue { get; }
 
     /// <summary>
-    /// Gets a pre-formatted Accept header string for subscriptions.
+    /// Gets a pre-formatted Accept header string for subscriptions, which always includes
+    /// <c>application/graphql-response+json</c>.
     /// </summary>
     public string SubscriptionAcceptHeaderValue { get; }
 
@@ -275,10 +281,14 @@ public class HttpSourceSchemaClientConfiguration : ISourceSchemaClientConfigurat
             new("application/json") { CharSet = "utf-8" }
         ];
 
+        private static MediaTypeWithQualityHeaderValue GraphQLResponse { get; } =
+            new(ContentType.GraphQL) { CharSet = "utf-8" };
+
         private static ImmutableArray<MediaTypeWithQualityHeaderValue> Subscription { get; } =
         [
             new("application/jsonl") { CharSet = "utf-8" },
-            new("text/event-stream") { CharSet = "utf-8" }
+            new("text/event-stream") { CharSet = "utf-8" },
+            GraphQLResponse
         ];
 
         public static string DefaultHeader { get; } = FormatAcceptHeader(Default);
@@ -289,5 +299,43 @@ public class HttpSourceSchemaClientConfiguration : ISourceSchemaClientConfigurat
 
         public static string FormatAcceptHeader(ImmutableArray<MediaTypeWithQualityHeaderValue> values)
             => string.Join(", ", values);
+
+        public static string FormatSubscriptionAcceptHeader(
+            ImmutableArray<MediaTypeWithQualityHeaderValue> values)
+        {
+            foreach (var value in values)
+            {
+                if (string.Equals(
+                    value.MediaType,
+                    ContentType.GraphQL,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    return FormatAcceptHeader(values);
+                }
+            }
+
+            var lowestQuality = 1.0;
+
+            foreach (var value in values)
+            {
+                if (value.Quality is { } quality && quality < lowestQuality)
+                {
+                    lowestQuality = quality;
+                }
+            }
+
+            if (lowestQuality >= 1.0)
+            {
+                return FormatAcceptHeader(values.Add(GraphQLResponse));
+            }
+
+            var lowestQualityResponse = new MediaTypeWithQualityHeaderValue(ContentType.GraphQL)
+            {
+                CharSet = "utf-8",
+                Quality = lowestQuality
+            };
+
+            return FormatAcceptHeader(values.Add(lowestQualityResponse));
+        }
     }
 }
