@@ -1,0 +1,62 @@
+id: b232afa9ed847f1bf78bddb94dfb0babf9c6d0951893de6348fd2f2b144fcc73
+operation:
+  - document: |
+      {
+        viewer {
+          id
+          id @fusion__requirement
+          name
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 2
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_Query_viewer_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          viewer {
+            id
+          }
+        }
+      hash: 3dd9afd3e81d7f0379267a300ae8108fcd288b74c23dbfcc1a81b810a005accf
+      shortHash: 3dd9afd3
+      xxHash: 3141529000871605359
+    resultSelectionSet: >-
+      { viewer }
+  - id: 2
+    type: Operation
+    schema: crm_Query_userById_0
+    operation:
+      name: Op_123456789101112_2
+      kind: Query
+      document: |
+        query Op_123456789101112_2($__fusion_1_id: ID!) {
+          userById(id: $__fusion_1_id) {
+            name
+          }
+        }
+      hash: 0d835b9274d0bf72f267102866c47c9db830c3e8827fb4b1d9cf0938458532aa
+      shortHash: 0d835b92
+      xxHash: 7853144587343374477
+    lookupTypeName: User
+    resultSelectionSet: >-
+      { name }
+    source: $.userById
+    target: $.viewer
+    requirements:
+      - name: __fusion_1_id
+        type: ID!
+        path: $.viewer
+        selectionMap: >-
+          id
+    dependencies:
+      - id: 1

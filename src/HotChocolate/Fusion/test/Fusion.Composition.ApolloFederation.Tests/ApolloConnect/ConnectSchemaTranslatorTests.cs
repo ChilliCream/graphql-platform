@@ -355,6 +355,46 @@ public sealed class ConnectSchemaTranslatorTests
             """);
     }
 
+    [Fact]
+    public void Translate_Should_KeepMapField_When_ConnectorWithoutHttpSelectsObjectLiteral()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              stats: Stats @connect(selection: "$({ count: 1 })")
+              ping: String @connect(selection: "$('pong')")
+            }
+            type Stats { count: Int }
+            """;
+
+        // act
+        var output = ComposeCompact(Links + schema);
+
+        // assert
+        output.MatchInlineSnapshot(
+            """
+            schema {
+              query: Query
+            }
+
+            type Query
+              @fusion__type(schema: USERS_QUERY_PING_0)
+              @fusion__type(schema: USERS_QUERY_STATS_0) {
+              ping: String
+                @fusion__field(schema: USERS_QUERY_PING_0)
+                @fusion__map(schema: USERS_QUERY_PING_0, selection: "$(\"pong\")")
+              stats: Stats
+                @fusion__field(schema: USERS_QUERY_STATS_0)
+                @fusion__map(schema: USERS_QUERY_STATS_0, selection: "{ count: $(1) }")
+            }
+
+            type Stats @fusion__type(schema: USERS_QUERY_STATS_0) {
+              count: Int @fusion__field(schema: USERS_QUERY_STATS_0)
+            }
+            """);
+    }
+
     [Theory]
     [InlineData("User", "$.user { id: $.'user-id' }", "id")]
     [InlineData("[User!]!", "$.users { id: $.'user-id' }", "id")]
@@ -381,6 +421,26 @@ public sealed class ConnectSchemaTranslatorTests
         // assert
         Assert.Equal(["@fusion__http("], ReadLines(output, "@fusion__http("));
         Assert.Equal(fields.Split(' '), GetFields(output, "User"));
+    }
+
+    [Fact]
+    public void Translate_Should_KeepProvidedFields_When_SelectionIsObjectLiteral()
+    {
+        // arrange
+        const string schema =
+            """
+            type Query {
+              stats: Stats @connect(http: { GET: "https://example.com/stats" }, selection: "$({ count: 1 })")
+            }
+            type Stats { count: Int }
+            """;
+
+        // act
+        var output = Compose(Links + schema);
+
+        // assert
+        Assert.Equal(["@fusion__http("], ReadLines(output, "@fusion__http("));
+        Assert.Equal(["count"], GetFields(output, "Stats"));
     }
 
     [Theory]

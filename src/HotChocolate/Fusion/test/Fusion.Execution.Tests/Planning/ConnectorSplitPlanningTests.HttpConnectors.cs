@@ -1041,4 +1041,48 @@ public sealed partial class ConnectorSplitPlanningTests
         // assert
         MatchSnapshot(plan);
     }
+
+    [Fact]
+    public void Plan_Should_ResolveNameThroughLookup_When_MapFieldProvidesKeyFromRouterContext()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: crm
+            schema @httpSource(name: "crm", baseUrl: "https://crm.example.com") {
+                query: Query
+            }
+
+            type Query {
+                viewer: User @map(selection: "{ id: $context.userId }")
+                userById(id: ID!): User
+                    @lookup
+                    @http(source: "crm", route: "/users/{$args.id}", selection: "{ id name }")
+            }
+
+            type User {
+                id: ID!
+                name: String
+            }
+
+            input RouterContext @routerContext {
+                userId: ID! @fromRouterContext(path: "$.http.request.headers.'x-user-id'")
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              viewer {
+                id
+                name
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
 }
