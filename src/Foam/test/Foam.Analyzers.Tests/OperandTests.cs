@@ -1174,6 +1174,44 @@ public sealed class OperandTests
         Assert.Equal(expected, needsDeclarations);
     }
 
+    [Theory]
+    [InlineData("Tagged(Load(Id), \"x\")", false)]
+    [InlineData("Labeled(next: Load(Id), label: \"a\", number: 4)", false)]
+    [InlineData("Tagged(Load(Id), Tag)", false)]
+    [InlineData("Labeled(Load(Id), Flow.Ok(1), 4)", true)]
+    [InlineData("Labeled(Load(Id), Load(Id), 4)", true)]
+    [InlineData("Labeled(Load(Id), new Load(Id), 4)", true)]
+    public void Inspect_Should_RequestFactoryDeclarations_When_AWrapperMayCaptureAnEarlierStep(
+        string expression,
+        bool expected)
+    {
+        // arrange
+        var source = $$"""
+            using Foam;
+            using static Steps;
+
+            [Step] public partial record Load(int Id) { private int Execute() => Id; }
+            [Step] public partial record Tagged<T>(IStep<T> Next, string Tag)
+            {
+                private IStep<T> Execute() => Next;
+            }
+            [Step] public partial record Labeled<T>(object Label, IStep<T> Next, int Number)
+            {
+                private IStep<T> Execute() => Next;
+            }
+            [Step] public partial record Caller(int Id, string Tag)
+            {
+                private IStep<int> Execute() => {{expression}};
+            }
+            """;
+
+        // act
+        InspectRoot(source, out var needsDeclarations);
+
+        // assert
+        Assert.Equal(expected, needsDeclarations);
+    }
+
     // Returns the text of the composition method and its outermost operation.
     private static (string Method, PlanOperationInfo Root) InspectRoot(string source) => InspectRoot(source, out _);
 

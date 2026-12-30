@@ -72,7 +72,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
         EquatableArray<DiagnosticInfo> bindingErrors)
     {
         var calls = new List<PlanNodeCallTargetInfo>();
-        Dictionary<TextSpan, string>? importedArguments = null;
+        Dictionary<TextSpan, string>? boundArguments = null;
         HashSet<TextSpan>? captures = null;
         Dictionary<TextSpan, ITypeSymbol>? defaults = null;
         List<(int Index, TextSpan Span)>? rejectedCalls = null;
@@ -143,13 +143,13 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                 (delegateMethodGroups ??= []).Add(span);
             }
 
-            if (importedArguments is not null
-                && importedArguments.TryGetValue(span, out var importedType)
+            if (boundArguments is not null
+                && boundArguments.TryGetValue(span, out var boundType)
                 && UnwrapArgument(expression) is InvocationExpressionSyntax
                 && (captures?.Contains(span) != true || !IsUnboundFactoryCapture(expression, type, method.SpanStart)))
             {
-                ReadAlias(importedType);
-                types.Add(new(span, importedType));
+                ReadAlias(boundType);
+                types.Add(new(span, boundType));
             }
             else if (type is { TypeKind: not TypeKind.Error }
                 && (expression.Parent is ArgumentSyntax || !ValueExpressionInspector.IsUnbound(type)))
@@ -283,9 +283,9 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     }
                 }
             }
-            foreach (var argument in node.ImportedArgumentTypes)
+            foreach (var argument in node.BoundArgumentTypes)
             {
-                (importedArguments ??= [])[argument.Span] = argument.Type;
+                (boundArguments ??= [])[argument.Span] = argument.Type;
             }
 
             if (node.FlowKind is Call or Wrapper or Unknown

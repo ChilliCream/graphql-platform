@@ -1,3 +1,4 @@
+using Foam.Analyzers.Analysis;
 using Foam.Analyzers.Analyzers;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
@@ -74,6 +75,25 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
 
     public IMethodSymbol? BindInvocation(InvocationExpressionSyntax call, CancellationToken cancellationToken)
         => GetModel(call)?.GetSymbolInfo(call, cancellationToken).Symbol as IMethodSymbol;
+
+    /// <summary>
+    /// Reads the argument's type before conversion, provided C# binds the call and the type can be named.
+    /// </summary>
+    public string? ReadBoundArgumentType(
+        ExpressionSyntax call,
+        ExpressionSyntax argument,
+        CancellationToken cancellationToken)
+    {
+        if (GetModel(call) is not { } model
+            || model.GetSymbolInfo(call, cancellationToken).Symbol is not IMethodSymbol
+            || model.GetTypeInfo(argument, cancellationToken).Type is not { TypeKind: not TypeKind.Error } type
+            || !PlanNodeSemanticInspector.CanNameHere(model, type, call.SpanStart))
+        {
+            return null;
+        }
+
+        return GeneratedTypeNames.For(model.Compilation).Write(type, out _, out _);
+    }
 
     public System.Collections.Immutable.ImmutableArray<ISymbol> ReadMemberGroup(
         InvocationExpressionSyntax call,

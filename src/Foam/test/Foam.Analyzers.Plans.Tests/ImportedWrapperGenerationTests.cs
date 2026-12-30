@@ -1091,6 +1091,14 @@ public class ImportedWrapperGenerationTests
     [Theory]
     [InlineData("new Forward<int>(Wrappers.Steps.Guarded(new Read()))", 42)]
     [InlineData("Wrappers.Steps.Pair(Wrappers.Steps.Guarded(new Read()), new Read())", 42)]
+    [InlineData("Wrappers.Steps.Pair(Steps.Read(), Steps.Fine())", 42)]
+    [InlineData("Wrappers.Steps.Pair(other: Steps.Fine(), body: Steps.Read())", 42)]
+    [InlineData(
+        "Wrappers.Steps.Pair(Steps.Echo<string?>(null), Flow.Ok<string?>(\"label\")).Map(value => value?.Length ?? 0)",
+        0)]
+    [InlineData("Wrappers.Steps.LabeledPair(label: Steps.Echo(1), body: Steps.Read(), other: Steps.Fine())", 42)]
+    [InlineData("Wrappers.Steps.LabeledPair(Steps.Read(), Steps.Echo(1), Steps.Fine())", 42)]
+    [InlineData("Wrappers.Steps.LabeledPair(body: Steps.Read(), other: Steps.Fine(), label: Steps.Echo(1))", 42)]
     [InlineData("Wrappers.Steps.Pair((IStep<int>)Wrappers.Steps.Guarded(new Read()), new Read())", 42)]
     [InlineData("Wrappers.Steps.Pair(((IStep<int>)Wrappers.Steps.Guarded(new Read()))!, new Read())", 42)]
     [InlineData("Wrappers.Steps.Pair(Wrappers.Steps.Guarded(new Read()) as IStep<int>, new Read())", 42)]
@@ -1519,6 +1527,19 @@ public class ImportedWrapperGenerationTests
             }
 
             [StepContract([])]
+            public sealed record LabeledPair<T>(IStep<T> Body, object Label, IStep<T> Other) : IStep<T>
+            {
+                private static readonly Plan<LabeledPair<T>, T> s_plan = new(
+                    PlanNode.LeafAsync<LabeledPair<T>, T>(
+                        static (ref step, context) =>
+                            (step.Label is IStep<int> ? step.Body : step.Other).RunAsync(context),
+                        CallContract.Empty,
+                        []));
+
+                IPlan<T> IStep<T>.Plan => s_plan;
+            }
+
+            [StepContract([])]
             public sealed record FixedPair(IStep<int> Body, IStep<int> Other) : IStep<int>
             {
                 private static readonly Plan<FixedPair, int> s_plan = new(
@@ -1741,6 +1762,10 @@ public class ImportedWrapperGenerationTests
             {
                 [StepFactory]
                 public static Pair<T> Pair<T>(IStep<T> body, IStep<T> other) => new(body, other);
+
+                [StepFactory]
+                public static LabeledPair<T> LabeledPair<T>(IStep<T> body, object label, IStep<T> other)
+                    => new(body, label, other);
 
                 [StepFactory]
                 public static FixedPair FixedPair(IStep<int> body, IStep<int> other) => new(body, other);

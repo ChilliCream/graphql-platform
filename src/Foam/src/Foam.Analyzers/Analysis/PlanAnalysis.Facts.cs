@@ -43,9 +43,9 @@ internal sealed partial class PlanAnalysis
                 authored is null || syntax is null
                     ? default
                     : new(syntax.Locals.Select(static local => local.Position)),
-            ImportedArgumentTypes =
+            BoundArgumentTypes =
                 authored is not null && operation is CallOperationInfo call
-                    ? ReadImportedArgumentTypes(call, authored.Start)
+                    ? ReadBoundArgumentTypes(call, node, authored.Start)
                     : default,
             Call = target is not null
                 ? ReadCall(target, node, authored is not null) with
@@ -114,10 +114,13 @@ internal sealed partial class PlanAnalysis
         return -1;
     }
 
-    private static EquatableArray<PlanNodeTypedExpressionInfo> ReadImportedArgumentTypes(
+    private static EquatableArray<PlanNodeTypedExpressionInfo> ReadBoundArgumentTypes(
         CallOperationInfo call,
+        PlanOperationInfo node,
         int start)
     {
+        var childStart =
+            node.FlowKind == Call && node.FlowChildren.Count == 1 ? node.FlowChildren[0].Site?.Start : null;
         List<PlanNodeTypedExpressionInfo>? types = null;
         for (var i = 0; i < call.Arguments.Count; i++)
         {
@@ -134,8 +137,9 @@ internal sealed partial class PlanAnalysis
                     type = CSharpIdentifier.Escape(alias) + "::" + type.Substring("global::".Length);
                 }
                 (types ??= []).Add(new(relative, type));
+                continue;
             }
-            else if (argument.Computation is CallOperationInfo { FactoryName: not null, Imported: null }
+            if (argument.Computation is CallOperationInfo { FactoryName: not null, Imported: null }
                 && call.Imported is { HasUnresolvedFactoryType: false } wrapper
                 && wrapper.FindInput(argument, i)
                     is { ChildValue: { } childValue, ChildResultType.ContainsTypeParameter: false } input)
@@ -146,7 +150,14 @@ internal sealed partial class PlanAnalysis
                 if (aliases is not null)
                 {
                     (types ??= []).Add(new(relative, input.Type));
+                    continue;
                 }
+            }
+            if (argument.BoundType is { } bound
+                && childStart is { } child
+                && relative.End <= child)
+            {
+                (types ??= []).Add(new(relative, bound));
             }
         }
         return types is null ? default : new(types);

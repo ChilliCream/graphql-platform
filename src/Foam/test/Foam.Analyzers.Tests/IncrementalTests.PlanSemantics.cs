@@ -231,6 +231,58 @@ public sealed partial class IncrementalTests
         await AssertFreshParity(test, run);
     }
 
+    [Fact]
+    public async Task Generate_Should_RefreshTheCaller_When_AWrapperValueStepChangesResultType()
+    {
+        // arrange
+        var reference = new CompilationTest(
+            """
+            using Foam;
+            namespace Library;
+
+            [StepContract([])]
+            public sealed record PassFirst<T>(IStep<T> Next, IStep<int> Label) : IStep<T>
+            {
+                IPlan<T> IStep<T>.Plan => Next.Plan;
+            }
+
+            public static class Steps
+            {
+                [StepFactory]
+                public static PassFirst<T> PassFirst<T>(IStep<T> next, IStep<int> label) => new(next, label);
+            }
+            """,
+            "Library").Run().EmitReference();
+        var test = new CompilationTest(
+            """
+            using Foam;
+            namespace Api;
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<string> Execute()
+                    => Library.Steps.PassFirst(Steps.Leaf(Id), Flow.Ok(Id)).Map(value => value.ToString());
+            }
+            """,
+            reference: reference);
+        test.Add(SyncLeaf, "Leaf.cs");
+        test.Add("public static class Unrelated { public static int Read() => 1; }", "Unrelated.cs");
+        test.Run().AssertValid();
+
+        // act
+        test.Replace("Leaf.cs", SyncLeaf.Replace("Result<int>", "Result<string>").Replace("Ok(Id)", "Ok(\"value\")"));
+        var changed = test.Run();
+        test.Replace("Unrelated.cs", "public static class Unrelated { public static int Read() => 2; }");
+        var unrelated = test.Run();
+
+        // assert
+        changed.AssertValid();
+        unrelated.AssertValid();
+        Assert.Equal(1, changed.Count("Foam.Root.PlanNodeDraft", IncrementalStepRunReason.Modified));
+        Assert.Equal(1, unrelated.Count("Foam.Root.PlanNodeSemantics", IncrementalStepRunReason.Cached));
+        Assert.Equal(1, unrelated.Count("Foam.Root.Sources", IncrementalStepRunReason.Cached));
+        await AssertFreshParity(test, unrelated);
+    }
+
     private static CompilationTest StartWithCallee(string callee, string caller = Caller)
     {
         var test = new CompilationTest(caller);

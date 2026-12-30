@@ -70,6 +70,8 @@ internal abstract record PlanOperationInfo(LocationInfo Location)
 
     public PlanCallInfo? Call { get; init; }
 
+    public EquatableArray<PlanNodeTypedExpressionInfo> BoundArgumentTypes { get; init; }
+
     // The facts that the plan has instead of the ones that only analysis reads.
 
     public LocationInfo? MappedLocation { get; init; }
@@ -103,7 +105,7 @@ internal abstract record PlanOperationInfo(LocationInfo Location)
             LocalNames = node.LocalNames;
             LocalDeclarations = node.LocalDeclarations;
             Call = node.Call;
-            ImportedArgumentTypes = node.ImportedArgumentTypes;
+            BoundArgumentTypes = node.BoundArgumentTypes;
             MappedLocation = node.Location.Mapped;
             OpenValueType = node.StaticValueType is { ContainsTypeParameter: true } open ? open : null;
             DeclaredErrors =
@@ -126,8 +128,6 @@ internal abstract record PlanOperationInfo(LocationInfo Location)
     /// The type that the semantic read supplied for the node, and why it could not.
     /// </summary>
     public ComputedPlanTypeInfo? ComputedType { get; init; }
-
-    public EquatableArray<PlanNodeTypedExpressionInfo> ImportedArgumentTypes { get; init; }
 
     public PlanForm? Form => Syntax?.Form;
 

@@ -1413,6 +1413,14 @@ internal sealed partial class PlanInspector(
             var variable = _values.FindReference(arg.Expression);
             var possiblePlan =
                 variable is not null || arg.Expression is LiteralExpressionSyntax ? null : Read(arg.Expression);
+            // An argument before a child is copied into a separate capture, which needs its own type.
+            var boundType =
+                i + 1 < args.Count
+                && possiblePlan is CallOperationInfo { FactoryName: not null, Imported: null }
+                && Model.GetTypeInfo(arg.Expression, CancellationToken).Type is null or { TypeKind: TypeKind.Error }
+                && args.Skip(i + 1).Any(CanBeChild)
+                    ? overloads.ReadBoundArgumentType(call, arg.Expression, CancellationToken)
+                    : null;
             arguments.Add(
                 new(
                     At(arg.Expression),
@@ -1422,6 +1430,7 @@ internal sealed partial class PlanInspector(
                     Value: _values.Read(arg.Expression, mode: TypeRead.OmitType))
                 {
                     Source = FoamMessage.SingleLine(arg.Expression.ToString()),
+                    BoundType = boundType,
                     Operand = operands.Arguments[i]
                 });
         }
@@ -1495,6 +1504,17 @@ internal sealed partial class PlanInspector(
             Source = Source(call),
             ExpressionOperands = operands
         };
+
+        bool CanBeChild(ArgumentSyntax argument)
+            => SymbolExtensions.Unwrap(argument.Expression) is not LiteralExpressionSyntax
+            && (
+                Model.GetTypeInfo(argument.Expression, CancellationToken).Type
+                    is not { TypeKind: not (TypeKind.Error or TypeKind.Dynamic) } type
+                || ReadValue(type) is not null
+                || HasSourceStepBase(type));
+
+        bool HasSourceStepBase(ITypeSymbol? type)
+            => type is not null && (IsSourceStep(type) || HasSourceStepBase(type.BaseType));
 
         ITypeSymbol? ReadChildValue(int index)
         {
@@ -1784,10 +1804,10 @@ internal sealed partial class PlanInspector(
     }
 
     // A helper can return IStep<T> itself, which is not one of its own interfaces.
-    private ITypeSymbol? ReadValue(INamedTypeSymbol type)
+    private ITypeSymbol? ReadValue(ITypeSymbol type)
         => (
             type.IsDefinition(Symbols.Step)
-                ? type
+                ? type as INamedTypeSymbol
                 : type.AllInterfaces.FirstOrDefault(item => item.IsDefinition(Symbols.Step)))?.TypeArguments[0];
 
     private (

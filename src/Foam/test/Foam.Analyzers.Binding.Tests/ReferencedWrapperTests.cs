@@ -55,6 +55,10 @@ public sealed class ReferencedWrapperTests
             {
                 private IStep<T> Execute() => Note(Tag).Then(Next);
             }
+            [Step] public sealed partial record Labeled<T>(object? Label, IStep<T> Next, int Number)
+            {
+                private IStep<T> Execute() => Note($"{Number} {Label}").Then(Next);
+            }
             [Step] public sealed partial record Between<T, TNote>(IStep<T> Next, TNote First, TNote Last)
             {
                 private IStep<T> Execute()
@@ -479,6 +483,72 @@ public sealed class ReferencedWrapperTests
     public Task Generate_Should_GiveTheResultOfOneProject_When_TheValueOfAWrapperNamesAGeneratedType(string body)
         => AssertSameResultAsync(body, leaves: s_leaves[..1]);
 
+    [Theory]
+    [InlineData("Labeled(FindName(Id), Load(Id), 4)")]
+    [InlineData("Labeled(next: Load(Id), label: FindName(Id), number: 4)")]
+    [InlineData("Labeled(number: 4, label: FindName(Id), next: Load(Id))")]
+    [InlineData("Labeled(next: Load(Id), number: 4, label: FindName(Id))")]
+    [InlineData("Labeled(Far(Id), Load(Id), 4)")]
+    [InlineData("Labeled(next: Load(Id), label: Far(Id), number: 4)")]
+    [InlineData("Labeled(number: 4, label: Far(Id), next: Load(Id))")]
+    [InlineData("Labeled(Ok(Id), Load(Id), 4)")]
+    [InlineData("Labeled(next: Load(Id), label: Ok(Id), number: 4)")]
+    [InlineData("Labeled(number: 4, label: Ok(Id), next: Load(Id))")]
+    [InlineData("Labeled(FindText(Id), ReadPrivately(Id), 4)")]
+    [InlineData("Labeled(next: ReadPrivately(Id), label: FindText(Id), number: 4)")]
+    [InlineData("Labeled(number: 4, label: FindText(Id), next: ReadPrivately(Id))")]
+    [InlineData("Labeled(FindText(Id), Load(Id), 4)")]
+    [InlineData("Labeled(next: Load(Id), label: FindText(Id), number: 4)")]
+    [InlineData("Labeled(number: 4, label: FindText(Id), next: Load(Id))")]
+    [InlineData("Between<int, FindName>(first: FindName(Id), next: Load(Id), last: FindName(Id))")]
+    public Task Generate_Should_PreserveValueInputs_When_AWrapperTakesAStepAsAValue(string body)
+        => AssertSameResultAsync(body, leaves: s_leaves[..1]);
+
+    [Theory]
+    [InlineData(false, "Labeled(ReadPrivately(Id), Load(Id), 4)")]
+    [InlineData(true, "Labeled(ReadPrivately(Id), Load(Id), 4)")]
+    [InlineData(false, "Labeled(next: Load(Id), label: ReadPrivately(Id), number: 4)")]
+    [InlineData(true, "Labeled(next: Load(Id), label: ReadPrivately(Id), number: 4)")]
+    [InlineData(false, "Labeled(number: 4, label: ReadPrivately(Id), next: Load(Id))")]
+    [InlineData(true, "Labeled(number: 4, label: ReadPrivately(Id), next: Load(Id))")]
+    public async Task Analyze_Should_ReportFOAM231_When_AWrapperTakesAPrivateStepAsAValue(bool referenced, string body)
+    {
+        // arrange
+        var test = Create(body, s_leaves[..1], referenced);
+
+        // act
+        var diagnostics = await test.Run().AnalyzeAsync();
+
+        // assert
+        Assert.Equal("FOAM231", Assert.Single(diagnostics).Id);
+    }
+
+    [Theory]
+    [InlineData(false, "Labeled((string?)null, Load(Id), FindName(Id))", 3)]
+    [InlineData(true, "Labeled((string?)null, Load(Id), FindName(Id))", 3)]
+    [InlineData(false, "Labeled(label: (string?)null, number: FindName(Id), next: Load(Id))", 2)]
+    [InlineData(true, "Labeled(label: (string?)null, number: FindName(Id), next: Load(Id))", 2)]
+    public void Generate_Should_RejectTheArgument_When_AWrapperExpectsADifferentValueType(
+        bool referenced,
+        string body,
+        int position)
+    {
+        // arrange
+        var test = Create(body, s_leaves[..1], referenced);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.Equal(
+            [$"Argument {position}: cannot convert from 'App.FindName' to 'int'"],
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static diagnostic =>
+                    diagnostic.Id == "CS1503" && diagnostic.Location.SourceTree?.FilePath == "Steps.cs"
+                )
+                .Select(diagnostic => diagnostic.GetMessage()));
+    }
+
     private static async Task AssertSameResultAsync(
         string body,
         bool compareNotes = true,
@@ -547,6 +617,9 @@ public sealed class ReferencedWrapperTests
         bool isReferenced,
         string result = "int")
     {
+        var privateStep = body.Contains("ReadPrivately", StringComparison.Ordinal)
+            ? "private IStep<int> ReadPrivately(int id) => Step(() => id + 7);"
+            : "";
         var compositions = leaves.Select(leaf =>
             $$"""
             namespace App.{{leaf.Name}}
@@ -557,6 +630,7 @@ public sealed class ReferencedWrapperTests
                 [Step] public sealed partial record Run(int Id)
                 {
                     private IStep<{{result}}> Execute() => {{body}};
+                    {{privateStep}}
                 }
             }
 

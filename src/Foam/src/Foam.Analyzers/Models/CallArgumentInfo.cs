@@ -12,6 +12,9 @@ internal sealed record CallArgumentInfo(
 {
     public string? Source { get; init; }
 
+    // The argument's type in the compilation with generated factory declarations.
+    public string? BoundType { get; init; }
+
     // The extension receiver has none. It is an operation of its own.
     public OperandInfo? Operand { get; init; }
 }

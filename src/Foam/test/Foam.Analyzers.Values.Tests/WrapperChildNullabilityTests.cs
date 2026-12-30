@@ -53,6 +53,8 @@ public sealed class WrapperChildNullabilityTests
     [InlineData("Pass<List<Project?>>(Ok(new List<Project> { project })).Map(list => list[0])", false)]
     [InlineData("Pass<List<Project?>>(Ok(new List<Project> { project })).Map(list => list[0])", true)]
     [InlineData("PassFirst<Project?>(Ok(project), Ok(Id))", true)]
+    [InlineData("PassFirst((IStep<Project?>)Find(Id), Ok(Id))", true)]
+    [InlineData("PassFirst(Find(Id), Ok(Id))", true)]
     public void Generate_Should_NotIntroduceWarnings_When_AWrapperChildChangesNullability(
         string wrapper,
         bool imported,
