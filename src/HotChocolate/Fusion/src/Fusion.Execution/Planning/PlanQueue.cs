@@ -286,7 +286,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 {
                     var path = workItem.SelectionSet.Path;
                     if ((!workItem.AllowSourceSchemaReentry && fromSchema == lookup.SchemaName)
-                        || !step.Target.IsParentOfOrSame(path))
+                        || !step.Target.IsParentOfOrSame(path)
+                        || !RequirementTypeConditions.CanProvideValues(schema, step, path, path.Length))
                     {
                         continue;
                     }
@@ -562,6 +563,12 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
                 : string.Empty,
             StringComparer.Ordinal))
         {
+            if (lookupThroughPathWorkItem.Lookup is { } parentLookup
+                && SelectsOnlyKeyFields(lookupThroughPathWorkItem.SelectionSet, parentLookup))
+            {
+                continue;
+            }
+
             var branchBacklog = backlog.Push(lookupThroughPathWorkItem);
             var branchRemainingCost = EstimateRemainingCost(planNodeTemplate, branchBacklog);
             Enqueue(planNodeTemplate with
@@ -600,6 +607,91 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Determines whether <paramref name="lookup"/> can only return fields of its own key for the
+    /// given selection set. Fields that its source schema does not serve are ignored.
+    /// </summary>
+    private bool SelectsOnlyKeyFields(SelectionSet selectionSet, Lookup lookup)
+    {
+        var selectsKeyField = false;
+        return !SelectsOtherField(selectionSet.Node, selectionSet.Type, lookup.Requirements)
+            && selectsKeyField;
+
+        bool SelectsOtherField(SelectionSetNode selections, ITypeDefinition type, SelectionSetNode? key)
+        {
+            foreach (var selection in selections.Selections)
+            {
+                if (selection is InlineFragmentNode { TypeCondition: null } fragment)
+                {
+                    if (SelectsOtherField(fragment.SelectionSet, type, key))
+                    {
+                        return true;
+                    }
+
+                    continue;
+                }
+
+                if (selection is not FieldNode field
+                    || type is not FusionComplexTypeDefinition complexType
+                    || !schema.TryGetFieldResolution(complexType, field.Name.Value, out var resolution))
+                {
+                    return true;
+                }
+
+                if (!resolution.ContainsSchema(lookup.SchemaName))
+                {
+                    continue;
+                }
+
+                var keyField = FindKeyField(field, key);
+
+                if (field.SelectionSet is null)
+                {
+                    if (keyField is null)
+                    {
+                        return true;
+                    }
+
+                    selectsKeyField = true;
+                    continue;
+                }
+
+                var definition = complexType.Fields.GetField(field.Name.Value, allowInaccessibleFields: true);
+
+                // A source schema can serve more fields below a field with @provides.
+                if ((definition.Sources.TryGetMember(lookup.SchemaName, out var source)
+                        && source.Provides is not null)
+                    || SelectsOtherField(
+                        field.SelectionSet,
+                        definition.Type.AsTypeDefinition(),
+                        keyField?.SelectionSet))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        static FieldNode? FindKeyField(FieldNode field, SelectionSetNode? key)
+        {
+            if (key is not null)
+            {
+                foreach (var selection in key.Selections)
+                {
+                    if (selection is FieldNode keyField
+                        && keyField.Name.Value.Equals(field.Name.Value, StringComparison.Ordinal)
+                        && keyField.Arguments.SequenceEqual(field.Arguments, SyntaxComparer.BySyntax))
+                    {
+                        return keyField;
+                    }
+                }
+            }
+
+            return null;
+        }
     }
 
     private static bool RequirementsContainField(SelectionSetNode requirements, string fieldName)
@@ -1010,7 +1102,8 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             {
                 // A field that reads from a context is resolved in a later request through a
                 // lookup, so it is never inlined into the step that produced its parent.
-                if (!ReadsFromContext(workItem.Selection.Field, schemaName))
+                if (!ReadsFromContext(workItem.Selection.Field, schemaName)
+                    && !IsSplitFromConsumer(planNodeTemplate, workItem))
                 {
                     var inlineBacklog = backlog.Push(workItem);
                     var inlineRemainingCost = EstimateRemainingCost(planNodeTemplate, inlineBacklog);
@@ -1094,7 +1187,7 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
         foreach (var (step, _, _) in candidates)
         {
             if (!OperationPlanner.IsEligibleLookupKeyProvider(
-                    step, path, lookup, allowReentry, consumerStep, plan.Steps, processedSchemas))
+                    schema, step, path, lookup, allowReentry, consumerStep, plan.Steps, processedSchemas))
             {
                 continue;
             }
@@ -1143,6 +1236,12 @@ internal sealed class PlanQueue(FusionSchemaDefinition schema)
             ? item with { KeyProviderStepId = null }
             : item with { KeyProviderStepId = providerId, ParentDepth = parentDepth };
     }
+
+    private bool IsSplitFromConsumer(PlanNode plan, FieldRequirementWorkItem workItem)
+        => workItem.Consumer is StepConsumer consumer
+            && plan.Steps.ById(consumer.StepId) is OperationPlanStep step
+            && string.Equals(step.SchemaName, plan.SchemaName, StringComparison.Ordinal)
+            && !OperationPlanner.CanShareOperation(schema, plan, step, workItem);
 
     private static bool ReadsFromContext(FusionOutputFieldDefinition field, string schemaName)
         => field.Sources.TryGetMember(schemaName, out var source)

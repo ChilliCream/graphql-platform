@@ -1,0 +1,420 @@
+title: Require_Should_ReturnRebateOfEachOrder_When_RequiredFieldHasARequirement
+request:
+  document: |
+    {
+      orders {
+        id
+        customer {
+          id
+        }
+        rebate
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "id": "o1",
+            "customer": {
+              "id": "c1"
+            },
+            "rebate": 112
+          },
+          {
+            "id": "o2",
+            "customer": {
+              "id": "c2"
+            },
+            "rebate": 219
+          },
+          {
+            "id": "o3",
+            "customer": {
+              "id": "c3"
+            },
+            "rebate": 326
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: String!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        rebate(bonus: Int @require(field: "customer.bonus")): Int!
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_1711d219_2($__fusion_1_id: String!, $__fusion_2_bonus: Int) {
+              orderById(id: $__fusion_1_id) {
+                rebate(bonus: $__fusion_2_bonus)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "o1",
+                "__fusion_2_bonus": 12
+              },
+              {
+                "__fusion_1_id": "o2",
+                "__fusion_2_bonus": 19
+              },
+              {
+                "__fusion_1_id": "o3",
+                "__fusion_2_bonus": 26
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "rebate": 112
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "rebate": 219
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "rebate": 326
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Customer @key(fields: "id") {
+        bonus(tax: Int @require(field: "tax")): Int!
+        id: String!
+      }
+
+      type Order @key(fields: "id") {
+        customer: Customer
+        id: String!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_1711d219_1 {
+              orders {
+                id
+                customer {
+                  id
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "id": "o1",
+                      "customer": {
+                        "id": "c1"
+                      }
+                    },
+                    {
+                      "id": "o2",
+                      "customer": {
+                        "id": "c2"
+                      }
+                    },
+                    {
+                      "id": "o3",
+                      "customer": {
+                        "id": "c3"
+                      }
+                    }
+                  ]
+                }
+              }
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_1711d219_3($__fusion_3_tax: Int, $__fusion_4_id: String!) {
+              customerById(id: $__fusion_4_id) {
+                bonus(tax: $__fusion_3_tax)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_3_tax": 7,
+                "__fusion_4_id": "c1"
+              },
+              {
+                "__fusion_3_tax": 14,
+                "__fusion_4_id": "c2"
+              },
+              {
+                "__fusion_3_tax": 21,
+                "__fusion_4_id": "c3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "bonus": 12
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "bonus": 19
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "bonus": 26
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        customerById(id: String!): Customer @lookup @internal
+      }
+
+      type Customer @key(fields: "id") {
+        id: String!
+        tax: Int!
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_1711d219_4($__fusion_5_id: String!) {
+              customerById(id: $__fusion_5_id) {
+                tax
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_5_id": "c1"
+              },
+              {
+                "__fusion_5_id": "c2"
+              },
+              {
+                "__fusion_5_id": "c3"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "tax": 7
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "tax": 14
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "tax": 21
+                  }
+                }
+              }
+operationPlan:
+  id: e9313d7f25cd03be06191a4154ad1725fee1d167dde84daaef41335dd9d5872a
+  operation:
+    - document: |
+        {
+          orders {
+            id
+            id @fusion__requirement
+            customer {
+              id
+              id @fusion__requirement
+              tax @fusion__requirement
+            }
+            customer @fusion__requirement {
+              bonus @fusion__requirement
+            }
+            rebate
+          }
+        }
+      kind: Query
+      id: 7f95da5de569d833a89199a324e4c229
+      hash: 1711d2198d1898f3292373c7ccb4bd15
+      shortHash: 1711d219
+  searchSpace: 2
+  expandedNodes: 6
+  nodes:
+    - id: 1
+      type: Operation
+      schema: b
+      operation:
+        name: Op_1711d219_1
+        kind: Query
+        document: |
+          query Op_1711d219_1 {
+            orders {
+              id
+              customer {
+                id
+              }
+            }
+          }
+        hash: 8e91b2a8bc46d5993ccb733decc3d944e44bf924c06e7ebf81081cd20366d158
+        shortHash: 8e91b2a8
+        xxHash: 16690056001040814961
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: a
+      operation:
+        name: Op_1711d219_2
+        kind: Query
+        document: |
+          query Op_1711d219_2($__fusion_1_id: String!, $__fusion_2_bonus: Int) {
+            orderById(id: $__fusion_1_id) {
+              rebate(bonus: $__fusion_2_bonus)
+            }
+          }
+        hash: 91e6a75b6c8415945deee695059c55db0e4a5912eb1b63ab57c219c943721901
+        shortHash: 91e6a75b
+        xxHash: 17626562564993621419
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { rebate }
+      source: $.orderById
+      target: $.orders
+      requirements:
+        - name: __fusion_1_id
+          type: String!
+          path: $.orders
+          selectionMap: >-
+            id
+        - name: __fusion_2_bonus
+          type: Int
+          path: $.orders
+          selectionMap: >-
+            customer.bonus
+      dependencies:
+        - id: 1
+        - id: 3
+    - id: 3
+      type: Operation
+      schema: b
+      operation:
+        name: Op_1711d219_3
+        kind: Query
+        document: |
+          query Op_1711d219_3($__fusion_3_tax: Int, $__fusion_4_id: String!) {
+            customerById(id: $__fusion_4_id) {
+              bonus(tax: $__fusion_3_tax)
+            }
+          }
+        hash: 7b97e2d79d067942bdf9b534a8719ca0adf1228b9753206e7feb67fddf4e9613
+        shortHash: 7b97e2d7
+        xxHash: 14126438326442924568
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { bonus }
+      source: $.customerById
+      target: $.orders.customer
+      requirements:
+        - name: __fusion_3_tax
+          type: Int
+          path: $.orders.customer
+          selectionMap: >-
+            tax
+        - name: __fusion_4_id
+          type: String!
+          path: $.orders.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+        - id: 4
+    - id: 4
+      type: Operation
+      schema: c
+      operation:
+        name: Op_1711d219_4
+        kind: Query
+        document: |
+          query Op_1711d219_4($__fusion_5_id: String!) {
+            customerById(id: $__fusion_5_id) {
+              tax
+            }
+          }
+        hash: 73c80f2465e8999e40e5663dea0f4dfd9cf41738de1d756096abef6d8d8ff9bd
+        shortHash: 73c80f24
+        xxHash: 859180324444124716
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { tax }
+      source: $.customerById
+      target: $.orders.customer
+      requirements:
+        - name: __fusion_5_id
+          type: String!
+          path: $.orders.customer
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

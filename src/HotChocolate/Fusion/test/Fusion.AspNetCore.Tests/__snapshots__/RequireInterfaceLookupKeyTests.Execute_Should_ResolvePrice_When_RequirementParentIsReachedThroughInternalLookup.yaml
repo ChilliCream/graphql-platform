@@ -1,0 +1,388 @@
+title: Execute_Should_ResolvePrice_When_RequirementParentIsReachedThroughInternalLookup
+request:
+  document: |
+    {
+      orders {
+        id
+        status
+        price
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "orders": [
+          {
+            "id": "1",
+            "status": "open",
+            "price": 95
+          },
+          {
+            "id": "2",
+            "status": "paid",
+            "price": 93
+          }
+        ]
+      }
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Order @key(fields: "id") {
+        price(discount: Int @require(field: "customer.discount")): Int
+        id: ID! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_4c158c13_3($__fusion_2_id: ID!, $__fusion_3_discount: Int) {
+              orderById(id: $__fusion_2_id) {
+                price(discount: $__fusion_3_discount)
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_2_id": "1",
+                "__fusion_3_discount": 5
+              },
+              {
+                "__fusion_2_id": "2",
+                "__fusion_3_discount": 7
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "price": 95
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "price": 93
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orderById(id: ID!): Order @lookup @internal
+      }
+
+      type Customer implements Person {
+        id: ID! @shareable
+        name: String @shareable
+      }
+
+      type Order @key(fields: "id") {
+        id: ID! @shareable
+        status: String
+        customer: Person
+      }
+
+      interface Person {
+        name: String
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_4c158c13_2($__fusion_1_id: ID!) {
+              orderById(id: $__fusion_1_id) {
+                status
+                customer {
+                  __typename
+                  ... on Customer {
+                    id
+                  }
+                }
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_1_id": "1"
+              },
+              {
+                "__fusion_1_id": "2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "status": "open",
+                    "customer": {
+                      "__typename": "Customer",
+                      "id": "c1"
+                    }
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "orderById": {
+                    "status": "paid",
+                    "customer": {
+                      "__typename": "Customer",
+                      "id": "c2"
+                    }
+                  }
+                }
+              }
+  - name: c
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        customerById(id: ID!): Customer @lookup @internal
+      }
+
+      type Customer implements Person @key(fields: "id") {
+        id: ID! @shareable
+        name: String @shareable
+        discount: Int
+      }
+
+      interface Person {
+        discount: Int
+      }
+    interactions:
+      - request:
+          accept: application/jsonl; charset=utf-8, text/event-stream; charset=utf-8, application/graphql-response+json; charset=utf-8, application/json; charset=utf-8
+          document: |
+            query Op_4c158c13_4($__fusion_4_id: ID!) {
+              customerById(id: $__fusion_4_id) {
+                discount
+              }
+            }
+          variables: |
+            [
+              {
+                "__fusion_4_id": "c1"
+              },
+              {
+                "__fusion_4_id": "c2"
+              }
+            ]
+        response:
+          contentType: application/jsonl; charset=utf-8
+          results:
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 5
+                  }
+                }
+              }
+            - |
+              {
+                "data": {
+                  "customerById": {
+                    "discount": 7
+                  }
+                }
+              }
+  - name: d
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        orders: [Order!]!
+      }
+
+      type Order {
+        id: ID! @shareable
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_4c158c13_1 {
+              orders {
+                id
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "orders": [
+                    {
+                      "id": "1"
+                    },
+                    {
+                      "id": "2"
+                    }
+                  ]
+                }
+              }
+operationPlan:
+  id: d6e1f82c9eca56e7a9bc01ec3b9eea7995636d62e1d17fd6bd6efeddba2af8e6
+  operation:
+    - document: |
+        {
+          orders {
+            id
+            id @fusion__requirement
+            status
+            price
+            customer @fusion__requirement {
+              __typename @fusion__requirement
+              discount @fusion__requirement
+              id @fusion__requirement
+            }
+          }
+        }
+      kind: Query
+      id: f7dc46527ffb683253b804497ed5efbd
+      hash: 4c158c133850c1c72335cb1a38fc0de5
+      shortHash: 4c158c13
+  searchSpace: 2
+  expandedNodes: 6
+  nodes:
+    - id: 1
+      type: Operation
+      schema: d
+      operation:
+        name: Op_4c158c13_1
+        kind: Query
+        document: |
+          query Op_4c158c13_1 {
+            orders {
+              id
+            }
+          }
+        hash: bc1cd5fd27db6aec76c54346baf3adb078e68b4adb0f84bf0b75a38cf80c52b1
+        shortHash: bc1cd5fd
+        xxHash: 16716547793017206519
+      resultSelectionSet: >-
+        { orders }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_4c158c13_2
+        kind: Query
+        document: |
+          query Op_4c158c13_2($__fusion_1_id: ID!) {
+            orderById(id: $__fusion_1_id) {
+              status
+              customer {
+                __typename
+                ... on Customer {
+                  id
+                }
+              }
+            }
+          }
+        hash: eb2e587cac37995dff6a533bf580085246955a2eb331b6a6c6e2b6167a0c8457
+        shortHash: eb2e587c
+        xxHash: 2283226042561862644
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { status customer { __typename ... on Customer { id } } }
+      source: $.orderById
+      target: $.orders
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.orders
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: a
+      operation:
+        name: Op_4c158c13_3
+        kind: Query
+        document: |
+          query Op_4c158c13_3($__fusion_2_id: ID!, $__fusion_3_discount: Int) {
+            orderById(id: $__fusion_2_id) {
+              price(discount: $__fusion_3_discount)
+            }
+          }
+        hash: 4ab191a439dc899e8ad944535ae0355783fa68a9956f94c91b49e6805c103b20
+        shortHash: 4ab191a4
+        xxHash: 5633748961235015163
+      lookupTypeName: Order
+      resultSelectionSet: >-
+        { price }
+      source: $.orderById
+      target: $.orders
+      requirements:
+        - name: __fusion_2_id
+          type: ID!
+          path: $.orders
+          selectionMap: >-
+            id
+        - name: __fusion_3_discount
+          type: Int
+          path: $.orders
+          selectionMap: >-
+            customer.discount
+      dependencies:
+        - id: 1
+        - id: 2
+        - id: 4
+    - id: 4
+      type: Operation
+      schema: c
+      operation:
+        name: Op_4c158c13_4
+        kind: Query
+        document: |
+          query Op_4c158c13_4($__fusion_4_id: ID!) {
+            customerById(id: $__fusion_4_id) {
+              discount
+            }
+          }
+        hash: bb977ef6c4f2e895e48187f3a3875bc58e5762b449efb8791a56313f92650996
+        shortHash: bb977ef6
+        xxHash: 12665982941989393454
+      lookupTypeName: Customer
+      resultSelectionSet: >-
+        { discount }
+      source: $.customerById
+      target: $.orders.customer<Customer>
+      requirements:
+        - name: __fusion_4_id
+          type: ID!
+          path: $.orders.customer<Customer>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 2
