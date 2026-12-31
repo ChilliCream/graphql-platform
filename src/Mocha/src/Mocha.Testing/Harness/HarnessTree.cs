@@ -54,7 +54,7 @@ internal sealed class HarnessTree
 
     public Message MessageOf(HarnessEvent item)
         => _messages.GetValueOrDefault(KeyOf(item))
-            ?? new Message(int.MaxValue, "unknown message", "sent", Sender: null);
+            ?? new Message(int.MaxValue, "unknown message", "sent", Sender: null, IsReceived: true);
 
     public string Render(IReadOnlyList<PendingWork> pending)
     {
@@ -164,7 +164,8 @@ internal sealed class HarnessTree
                 order,
                 MessageTypeName.Format(origin.Message.GetType()),
                 VerbOf(origin.Kind, origin.IsScheduled),
-                item.Sender?.Name);
+                item.Sender?.Name,
+                IsReceived: false);
         }
         else if (known is null && item.Envelope is { MessageType: { } identity } envelope)
         {
@@ -173,7 +174,8 @@ internal sealed class HarnessTree
                 order,
                 identity,
                 VerbOf(envelope.Headers?.GetMessageKind(), envelope.ScheduledTime is not null),
-                Sender: null);
+                Sender: null,
+                IsReceived: true);
         }
     }
 
@@ -216,7 +218,10 @@ internal sealed class HarnessTree
     private static string QueuedOn(string? address)
         => $"queued on '{Uri.UnescapeDataString(address?.Split('/')[^1] ?? "")}'";
 
-    private static string KeyOf(HarnessEvent item) => item.MessageId ?? item.DeliveryId ?? "";
+    /// <summary>
+    /// What tells the messages of the events apart.
+    /// </summary>
+    public static string KeyOf(HarnessEvent item) => item.MessageId ?? item.DeliveryId ?? "";
 
     private static string VerbOf(string? kind, bool isScheduled)
     {
@@ -235,9 +240,15 @@ internal sealed class HarnessTree
     }
 
     /// <summary>
-    /// What the text says about one message. A null sender means that no handler sent it.
+    /// What the text says about one message. A null sender means that no handler sent it, and a
+    /// received message is one that no bus call of the host sent.
     /// </summary>
-    internal sealed record Message(int Order, string Type, string Verb, string? Sender);
+    internal sealed record Message(
+        int Order,
+        string Type,
+        string Verb,
+        string? Sender,
+        bool IsReceived);
 
     private sealed record Attempt(string? Handler, int? Number, long StartedAt);
 

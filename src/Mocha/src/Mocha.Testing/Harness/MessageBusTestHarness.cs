@@ -10,11 +10,13 @@ namespace Mocha.Testing;
 public sealed class MessageBusTestHarness
 {
     private readonly IServiceProvider _services;
+    private readonly HarnessRecorder _recorder;
 
     // The runtime is built on first use, so it is not resolved here.
-    internal MessageBusTestHarness(IServiceProvider services)
+    internal MessageBusTestHarness(IServiceProvider services, HarnessRecorder recorder)
     {
         _services = services;
+        _recorder = recorder;
     }
 
     /// <summary>
@@ -59,10 +61,7 @@ public sealed class MessageBusTestHarness
     {
         ThrowIfQueueDeliveriesAreNotReported("harness.WaitUntilIdleAsync");
 
-        await _services
-            .GetRequiredService<HarnessRecorder>()
-            .WaitUntilIdleAsync(cancellationToken)
-            .ConfigureAwait(false);
+        await _recorder.WaitUntilIdleAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -88,8 +87,19 @@ public sealed class MessageBusTestHarness
         ThrowIfQueueDeliveriesAreNotReported("harness.Verify");
 
         var options = _services.GetRequiredService<MessageBusTestHarnessOptions>();
-        _services.GetRequiredService<HarnessRecorder>().Verify(options.UnreadFailuresAllowed);
+        _recorder.Verify(options.UnreadFailuresAllowed);
     }
+
+    /// <summary>
+    /// Everything the harness recorded: each message with how it left and its JSON content, the
+    /// attempts of its handlers and below them what those handlers sent. It holds no times,
+    /// durations, stack traces or ids of the bus, and the same scenario gives the same text.
+    /// </summary>
+    /// <remarks>
+    /// It does not wait and reads no failure. While the host is busy, it shows what was recorded
+    /// so far.
+    /// </remarks>
+    public override string ToString() => _recorder.Render();
 
     /// <summary>
     /// The messages that the application published and that left the host.
@@ -362,10 +372,9 @@ public sealed class MessageBusTestHarness
     {
         ThrowIfQueueDeliveriesAreNotReported(call);
 
-        var recorder = _services.GetRequiredService<HarnessRecorder>();
         var attempts = covers is null
-            ? recorder.Attempts(kind, call)
-            : recorder.ReadFailures(kind, call, covers);
+            ? _recorder.Attempts(kind, call)
+            : _recorder.ReadFailures(kind, call, covers);
 
         var entries = new List<TEntry>();
         foreach (var ended in attempts)
@@ -387,7 +396,7 @@ public sealed class MessageBusTestHarness
         ThrowIfQueueDeliveriesAreNotReported(call);
 
         var entries = new List<TEntry>();
-        foreach (var sent in _services.GetRequiredService<HarnessRecorder>().Outgoing(kind, call))
+        foreach (var sent in _recorder.Outgoing(kind, call))
         {
             if (sent.Message is T message)
             {

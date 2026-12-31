@@ -36,7 +36,8 @@ public static class MessageBusTestHarnessServiceCollectionExtensions
         services.AddMessageBus().AddDiagnosticEventListener<HarnessListener>();
         services.TryAddSingleton<HarnessRecorder>();
         services.TryAddSingleton<HarnessBusLifetime>();
-        services.TryAddSingleton(static sp => new MessageBusTestHarness(sp));
+        services.TryAddSingleton(
+            static sp => new MessageBusTestHarness(sp, sp.GetRequiredService<HarnessRecorder>()));
 
         return services;
     }

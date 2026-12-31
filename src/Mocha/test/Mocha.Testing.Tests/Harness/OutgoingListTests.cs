@@ -85,7 +85,7 @@ public sealed class OutgoingListTests
         using var provider = new ServiceCollection()
             .AddSingleton(DispatchProxy.Create<IMessagingRuntime, UncountedRuntime>())
             .BuildServiceProvider();
-        var harness = new MessageBusTestHarness(provider);
+        var harness = new MessageBusTestHarness(provider, new HarnessRecorder());
         (string Call, Func<object> Read)[] lists =
         [
             (

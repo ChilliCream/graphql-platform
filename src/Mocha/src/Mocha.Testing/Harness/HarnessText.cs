@@ -1,0 +1,214 @@
+using System.Buffers;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using Mocha.Events;
+using Mocha.Middlewares;
+
+namespace Mocha.Testing;
+
+/// <summary>
+/// Renders what the harness recorded as a tree that is the same on every run: each message with
+/// its content, the attempts of its handlers and below them what those handlers sent.
+/// </summary>
+internal static class HarnessText
+{
+    private static readonly JsonWriterOptions s_oneLine =
+        new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    public static string Render(
+        IReadOnlyList<OutgoingMessage> outgoing,
+        IReadOnlyList<AttemptEntry> attempts,
+        HarnessTree tree)
+    {
+        var entries = attempts.ToLookup(e => HarnessTree.KeyOf(e.Event));
+        var sentIds = outgoing.Select(IdOf).ToHashSet();
+
+        // A sender comes before what its handlers sent: first the messages without a record of
+        // their send, then the others in the order of their sends.
+        List<Node> nodes =
+        [
+            .. entries.Where(g => !sentIds.Contains(g.Key)).Select(g => new Node(g.Key, null)),
+            .. outgoing.Select(o => new Node(IdOf(o), o))
+        ];
+
+        // Messages that share an id also share their attempts, which the first of them shows.
+        var first = new Dictionary<string, int>();
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            first.TryAdd(nodes[i].Id, i);
+        }
+
+        var below = new Dictionary<AttemptEntry, List<string>>(ReferenceEqualityComparer.Instance);
+        var roots = new List<string>();
+
+        // From the last to the first, so that everything below a message is rendered before it.
+        for (var i = nodes.Count - 1; i >= 0; i--)
+        {
+            var node = nodes[i];
+            var text = MessageText(
+                node,
+                first[node.Id] == i ? [.. entries[node.Id]] : [],
+                below,
+                tree);
+
+            if (node.Sent is { Sender: { } sender, Envelope.CausationId: { } cause }
+                && first.TryGetValue(cause, out var parent)
+                && parent < i
+                && LastAttemptOf(sender, entries[cause]) is { } attempt)
+            {
+                if (!below.TryGetValue(attempt, out var sent))
+                {
+                    below[attempt] = sent = [];
+                }
+
+                sent.Add(text);
+            }
+            else
+            {
+                roots.Add(text);
+            }
+        }
+
+        return roots.Count == 0
+            ? "Nothing was recorded."
+            : string.Join('\n', roots.Order(StringComparer.Ordinal));
+    }
+
+    private static string MessageText(
+        Node node,
+        AttemptEntry[] entries,
+        Dictionary<AttemptEntry, List<string>> below,
+        HarnessTree tree)
+    {
+        var message = node.Sent?.Message
+            ?? entries.Select(e => e.Message).FirstOrDefault(m => m is not null);
+        var envelope = node.Sent?.Envelope
+            ?? entries.Select(e => e.Envelope).FirstOrDefault(e => e is { Body.Length: > 0 });
+
+        var attempts = entries
+            .Where(IsAttempt)
+            .Select(
+                e => (
+                    Entry: e,
+                    Text: below.TryGetValue(e, out var sent)
+                        ? Block(AttemptText(e), sent.Order(StringComparer.Ordinal))
+                        : AttemptText(e)))
+            .OrderBy(a => a.Entry.Event.Consumer!.Name, StringComparer.Ordinal)
+            .ThenBy(a => a.Entry.Attempt)
+            .ThenBy(a => a.Text, StringComparer.Ordinal)
+            .Select(a => a.Text);
+
+        var deadLetters = entries
+            .Where(e => !IsAttempt(e))
+            .Select(_ => "moved to the error queue");
+
+        var type = message is null
+            ? tree.MessageOf(entries[0].Event).Type
+            : MessageTypeName.Format(message.GetType());
+        var head = $"{type}  {VerbOf(node, entries, tree)}";
+
+        if (ContentOf(message, envelope) is { } content)
+        {
+            head += $"\n  {content}";
+        }
+
+        return Block(head, attempts.Concat(deadLetters));
+    }
+
+    private static string VerbOf(Node node, AttemptEntry[] entries, HarnessTree tree)
+    {
+        if (node.Sent is { } sent)
+        {
+            return sent.Kind.ToString().ToLowerInvariant();
+        }
+
+        // A bus call of this host can be unrecorded, as for an acknowledgement of the bus.
+        var described = tree.MessageOf(entries[0].Event);
+        return described.IsReceived ? "received" : described.Verb;
+    }
+
+    private static string AttemptText(AttemptEntry attempt)
+    {
+        var outcome = attempt.Kind == AttemptKind.Failed ? "failed" : "consumed";
+        var text = new StringBuilder(
+            $"{attempt.Event.Consumer!.Name}  {outcome}, attempt {attempt.Attempt}");
+
+        if (attempt.Exception is { } exception)
+        {
+            var type = exception.GetType();
+            var scope = type.Namespace is { } name ? $"{name}." : "";
+            var description = $"{scope}{MessageTypeName.Format(type)}: {exception.Message}";
+
+            foreach (var line in description.ReplaceLineEndings("\n").Split('\n'))
+            {
+                text.Append("\n  ").Append(line);
+            }
+        }
+
+        return text.ToString();
+    }
+
+    private static AttemptEntry? LastAttemptOf(
+        Consumer handler,
+        IEnumerable<AttemptEntry> entries)
+        => entries
+            .Where(e => IsAttempt(e) && e.Event.Consumer == handler)
+            .OrderBy(e => e.Attempt)
+            .ThenBy(AttemptText, StringComparer.Ordinal)
+            .LastOrDefault();
+
+    // The content of the messages of the bus holds its ids, which differ on every run.
+    private static string? ContentOf(object? message, MessageEnvelope? envelope)
+    {
+        if (envelope is null
+            || message?.GetType().Assembly == typeof(AcknowledgedEvent).Assembly
+            || MessageContentType.Parse(envelope.ContentType) != MessageContentType.Json)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var body = JsonDocument.Parse(envelope.Body);
+            var line = new ArrayBufferWriter<byte>();
+
+            using (var writer = new Utf8JsonWriter(line, s_oneLine))
+            {
+                body.RootElement.WriteTo(writer);
+            }
+
+            return Encoding.UTF8.GetString(line.WrittenSpan);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            // The body is whatever the sender wrote.
+            return null;
+        }
+    }
+
+    private static string Block(string head, IEnumerable<string> children)
+    {
+        var text = new StringBuilder(head);
+        var all = children.ToList();
+
+        for (var i = 0; i < all.Count; i++)
+        {
+            var isLast = i == all.Count - 1;
+            text.Append(isLast ? "\n└─ " : "\n├─ ")
+                .Append(all[i].Replace("\n", isLast ? "\n   " : "\n│  "));
+        }
+
+        return text.ToString();
+    }
+
+    private static bool IsAttempt(AttemptEntry entry)
+        => entry.Kind is AttemptKind.Consumed or AttemptKind.Failed;
+
+    private static string IdOf(OutgoingMessage message) => message.Envelope.MessageId ?? "";
+
+    /// <summary>
+    /// One message of the tree. A message without a record of its send has no sender.
+    /// </summary>
+    private sealed record Node(string Id, OutgoingMessage? Sent);
+}

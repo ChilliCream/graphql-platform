@@ -148,6 +148,17 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
+    /// Everything recorded so far as a text. It does not wait and reads no failure.
+    /// </summary>
+    public string Render()
+    {
+        lock (_sync)
+        {
+            return HarnessText.Render(_outgoing.All(), _attempts.All(), _tree);
+        }
+    }
+
+    /// <summary>
     /// Completes when the host has no pending work. Fails for a request that nothing can answer,
     /// and with the list of the pending work when the token is cancelled first.
     /// </summary>

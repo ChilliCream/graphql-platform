@@ -22,7 +22,7 @@ public sealed partial class HarnessVerifyTests
                 DispatchProxy
                     .Create<IMessagingRuntime, OutgoingListTests.UncountedRuntime>())
             .BuildServiceProvider();
-        var harness = new MessageBusTestHarness(provider);
+        var harness = new MessageBusTestHarness(provider, new HarnessRecorder());
 
         // act
         var error = Assert.Throws<MessageBusTestHarnessException>(harness.Verify);

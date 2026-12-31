@@ -55,8 +55,12 @@ internal sealed class OutgoingLog
         }
     }
 
-    public OutgoingMessage[] Of(OutgoingKind kind)
-        => [.. _entries.Where(e => e.Kind == kind).OrderBy(e => e.Place)];
+    public OutgoingMessage[] Of(OutgoingKind kind) => [.. All().Where(e => e.Kind == kind)];
+
+    /// <summary>
+    /// The messages of every list, in the order of their places.
+    /// </summary>
+    public OutgoingMessage[] All() => [.. _entries.OrderBy(e => e.Place)];
 
     private void Add(int place, OutgoingKind kind, HarnessEvent item)
     {
@@ -65,7 +69,7 @@ internal sealed class OutgoingLog
         if (item is { Origin: { } origin, Envelope: { } envelope }
             && !(kind == OutgoingKind.Replied && origin.IsInternal))
         {
-            _entries.Add(new OutgoingMessage(place, kind, origin.Message, envelope));
+            _entries.Add(new OutgoingMessage(place, kind, origin.Message, envelope, item.Sender));
         }
     }
 
@@ -92,8 +96,12 @@ internal enum OutgoingKind
     Replied
 }
 
+/// <summary>
+/// One message that left the host or was scheduled. A null sender means that no handler sent it.
+/// </summary>
 internal sealed record OutgoingMessage(
     int Place,
     OutgoingKind Kind,
     object Message,
-    MessageEnvelope Envelope);
+    MessageEnvelope Envelope,
+    Consumer? Sender);

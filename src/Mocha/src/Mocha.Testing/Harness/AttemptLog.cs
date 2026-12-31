@@ -64,6 +64,11 @@ internal sealed class AttemptLog
     public AttemptEntry[] Of(AttemptKind kind) => [.. _entries.Where(e => e.Kind == kind)];
 
     /// <summary>
+    /// The attempts and the dead letters, without the dropped messages.
+    /// </summary>
+    public AttemptEntry[] All() => [.. _entries];
+
+    /// <summary>
     /// Reads the failures recorded so far whose message the read covers.
     /// </summary>
     public void MarkRead(Predicate<object?> covers) => _unread.RemoveAll(e => covers(e.Message));
