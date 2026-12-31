@@ -1,0 +1,65 @@
+using Mocha.Middlewares;
+
+namespace Mocha.Testing;
+
+/// <summary>
+/// Which of the reports of the bus an event comes from.
+/// </summary>
+internal enum HarnessStage
+{
+    Delivery,
+    DispatchStarted,
+    DispatchEnded,
+    ReceiveStarted,
+    ReceiveEnded
+}
+
+/// <summary>
+/// What one event of the bus says, copied while the context and the envelope were valid.
+/// </summary>
+internal sealed record HarnessEvent
+{
+    public required HarnessStage Stage { get; init; }
+
+    public MessageDeliveryKind? Delivery { get; init; }
+
+    /// <summary>
+    /// Identifies the open scope or the running send that the event starts or ends.
+    /// </summary>
+    public object? Work { get; init; }
+
+    public string? MessageId { get; init; }
+
+    public MessageEnvelope? Envelope { get; init; }
+
+    public string? Broker { get; init; }
+
+    public string? Address { get; init; }
+
+    /// <summary>
+    /// The address of the queue that the receive endpoint of the event consumes.
+    /// </summary>
+    public string? Source { get; init; }
+
+    public string? DeliveryId { get; init; }
+
+    public string? Token { get; init; }
+
+    public ParkedDeliveryKind? Parked { get; init; }
+
+    public DateTimeOffset? DueTime { get; init; }
+
+    public TimeSpan? Delay { get; init; }
+
+    public Exception? Exception { get; init; }
+
+    public Guid? TransactionId { get; init; }
+
+    public IHostInfo? Host { get; init; }
+
+    public Consumer? Consumer { get; init; }
+
+    public Consumer? Sender { get; init; }
+
+    public int? Attempt { get; init; }
+}

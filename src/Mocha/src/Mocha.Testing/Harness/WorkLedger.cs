@@ -1,0 +1,259 @@
+namespace Mocha.Testing;
+
+/// <summary>
+/// Counts the work of one host. A message can be opened in one ledger and closed in another.
+/// </summary>
+internal sealed class WorkLedger(TimeProvider clock)
+{
+    private readonly Dictionary<object, HarnessEvent> _scopes = [];
+    private readonly Dictionary<object, HarnessEvent> _sends = [];
+    private readonly Dictionary<CopyKey, HarnessEvent> _opened = [];
+    private readonly HashSet<CopyKey> _closed = [];
+    private readonly Dictionary<QueueKey, int> _receivers = [];
+    private readonly Dictionary<string, HarnessEvent> _scheduled = [];
+    private readonly HashSet<string> _endedTokens = [];
+    private readonly HashSet<DeliveryKey> _parkedRetries = [];
+    private readonly Dictionary<string, HarnessEvent> _staged = [];
+    private readonly Dictionary<string, HarnessEvent> _committed = [];
+
+    public void Account(HarnessEvent item)
+    {
+        switch (item.Stage)
+        {
+            case HarnessStage.DispatchStarted or HarnessStage.ReceiveStarted:
+                _scopes[item.Work!] = item;
+                break;
+
+            case HarnessStage.DispatchEnded:
+                _scopes.Remove(item.Work!);
+                break;
+
+            case HarnessStage.ReceiveEnded:
+                _scopes.Remove(item.Work!);
+                Unpark(item);
+                break;
+
+            case HarnessStage.Delivery:
+                AccountOutbox(item);
+                AccountDelivery(item);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Forgets all work. The consumed queues stay, because the bus keeps running.
+    /// </summary>
+    public void Clear()
+    {
+        _scopes.Clear();
+        _sends.Clear();
+        _opened.Clear();
+        _closed.Clear();
+        _scheduled.Clear();
+        _endedTokens.Clear();
+        _parkedRetries.Clear();
+        _staged.Clear();
+        _committed.Clear();
+    }
+
+    /// <summary>
+    /// The work that has not finished in the hosts of the ledgers. The hosts are idle when the list
+    /// is empty.
+    /// </summary>
+    public static IReadOnlyList<PendingWork> Pending(IReadOnlyList<WorkLedger> ledgers)
+    {
+        var closed = ledgers.SelectMany(l => l._closed).ToHashSet();
+        var endedTokens = ledgers.SelectMany(l => l._endedTokens).ToHashSet();
+        var queuedTokens = ledgers
+            .SelectMany(l => l._opened.Values)
+            .Select(c => c.Token)
+            .ToHashSet();
+        var consumed = ledgers.SelectMany(l => l._receivers.Keys).ToHashSet();
+        var parked = ledgers.SelectMany(l => l._parkedRetries).ToHashSet();
+        var pending = new List<PendingWork>();
+
+        foreach (var ledger in ledgers)
+        {
+            foreach (var scope in ledger._scopes.Values)
+            {
+                if (scope.Stage == HarnessStage.DispatchStarted)
+                {
+                    pending.Add(new(PendingWorkKind.Dispatch, scope));
+                }
+                else if (scope is not { Source: { } source, DeliveryId: { } id }
+                    || !ledger._parkedRetries.Contains(new(source, id)))
+                {
+                    pending.Add(new(PendingWorkKind.Receive, scope));
+                }
+            }
+
+            foreach (var send in ledger._sends.Values)
+            {
+                pending.Add(new(PendingWorkKind.Send, send));
+            }
+
+            foreach (var (key, copy) in ledger._opened)
+            {
+                if (!closed.Contains(key)
+                    && consumed.Contains(new(key.Broker, key.Address))
+                    && !parked.Contains(new(key.Address, key.DeliveryId))
+                    && (copy.Token is not { } token || !endedTokens.Contains(token))
+                    && ledger.IsDue(copy))
+                {
+                    pending.Add(new(PendingWorkKind.QueuedCopy, copy));
+                }
+            }
+
+            foreach (var (token, scheduled) in ledger._scheduled)
+            {
+                if (!endedTokens.Contains(token)
+                    && !queuedTokens.Contains(token)
+                    && ledger.IsDue(scheduled))
+                {
+                    pending.Add(new(PendingWorkKind.Scheduled, scheduled));
+                }
+            }
+
+            foreach (var committed in ledger._committed.Values)
+            {
+                pending.Add(new(PendingWorkKind.Outbox, committed));
+            }
+        }
+
+        return pending;
+    }
+
+    private void AccountOutbox(HarnessEvent item)
+    {
+        if (item.MessageId is not { } id)
+        {
+            return;
+        }
+
+        switch (item.Delivery)
+        {
+            case MessageDeliveryKind.OutboxStaged:
+                _staged[id] = item;
+                break;
+
+            case MessageDeliveryKind.OutboxCommitted when _staged.Remove(id, out var staged):
+                _committed[id] = staged;
+                break;
+
+            case MessageDeliveryKind.OutboxRolledBack
+                or MessageDeliveryKind.OutboxOutcomeUnknown
+                or MessageDeliveryKind.TransportSent
+                or MessageDeliveryKind.Scheduled
+                or MessageDeliveryKind.Expired:
+                _staged.Remove(id);
+                _committed.Remove(id);
+                break;
+        }
+    }
+
+    private void AccountDelivery(HarnessEvent item)
+    {
+        switch (item.Delivery)
+        {
+            case MessageDeliveryKind.ReceiverStarted when item.Address is { } address:
+                var started = new QueueKey(item.Broker, address);
+                _receivers[started] = _receivers.GetValueOrDefault(started) + 1;
+                break;
+
+            case MessageDeliveryKind.ReceiverStopped when item.Address is { } address:
+                var stopped = new QueueKey(item.Broker, address);
+                if (_receivers.Remove(stopped, out var count) && count > 1)
+                {
+                    _receivers[stopped] = count - 1;
+                }
+
+                break;
+
+            case MessageDeliveryKind.TransportSending when item.Work is { } sending:
+                _sends[sending] = item;
+                break;
+
+            case MessageDeliveryKind.ScheduleReleased:
+                EndToken(item);
+                if (item.Work is { } releasing)
+                {
+                    _sends[releasing] = item;
+                }
+
+                break;
+
+            case MessageDeliveryKind.TransportSent or MessageDeliveryKind.TransportFailed
+                when item.Work is { } sent:
+                _sends.Remove(sent);
+                break;
+
+            case MessageDeliveryKind.Enqueued
+                when item is { Address: { } address, DeliveryId: { } id }:
+                _opened[new(item.Broker, address, id)] = item;
+                break;
+
+            case MessageDeliveryKind.Acknowledged or MessageDeliveryKind.SettlementSkipped
+                when item is { Address: { } address, DeliveryId: { } id }:
+                _closed.Add(new(item.Broker, address, id));
+                break;
+
+            case MessageDeliveryKind.Discarded:
+                EndToken(item);
+                if (item is { Address: { } discardedAt, DeliveryId: { } discarded })
+                {
+                    _closed.Add(new(item.Broker, discardedAt, discarded));
+                }
+
+                break;
+
+            case MessageDeliveryKind.Scheduled when item.Token is { Length: > 0 } token:
+                _scheduled[token] = item;
+                break;
+
+            case MessageDeliveryKind.ScheduleCancelled:
+                EndToken(item);
+                break;
+
+            case MessageDeliveryKind.Retrying
+                when item is
+                {
+                    Parked: ParkedDeliveryKind.Retry,
+                    Source: { } source,
+                    DeliveryId: { } id
+                }
+                // On the system clock the retry comes by itself, so the delivery stays pending.
+                && clock != TimeProvider.System:
+                _parkedRetries.Add(new(source, id));
+                break;
+
+            case MessageDeliveryKind.AttemptStarted:
+                Unpark(item);
+                break;
+        }
+    }
+
+    private void EndToken(HarnessEvent item)
+    {
+        if (item.Token is { Length: > 0 } token)
+        {
+            _endedTokens.Add(token);
+        }
+    }
+
+    private void Unpark(HarnessEvent item)
+    {
+        if (item is { Source: { } source, DeliveryId: { } id })
+        {
+            _parkedRetries.Remove(new(source, id));
+        }
+    }
+
+    private bool IsDue(HarnessEvent item)
+        => item.DueTime is not { } due || due <= clock.GetUtcNow();
+
+    private readonly record struct CopyKey(string? Broker, string Address, string DeliveryId);
+
+    private readonly record struct QueueKey(string? Broker, string Address);
+
+    private readonly record struct DeliveryKey(string Address, string DeliveryId);
+}
