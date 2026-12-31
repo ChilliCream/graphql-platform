@@ -7,6 +7,8 @@ public sealed class HarnessWaitTests
 {
     private const string Busy = "The wait was cancelled while the host was still busy.\n\n";
 
+    private const string ChargeQueue = "postgres://h/q/charge";
+
     private static CancellationToken CT => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -176,13 +178,12 @@ public sealed class HarnessWaitTests
     public async Task WaitUntilIdleAsync_Should_Succeed_When_ACopyIsSettledBeforeItsEnqueueReport()
     {
         // arrange
-        const string queue = "postgres://h/q/charge";
         var request = new MessageEnvelope { MessageId = "m1", Headers = new Headers() };
         request.Headers.SetMessageKind(MessageKind.Request);
         var recorder = new HarnessRecorder();
-        recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: queue));
-        recorder.Record(Event(MessageDeliveryKind.Acknowledged, "m1", queue, "d1"));
-        recorder.Record(Event(MessageDeliveryKind.Enqueued, "m1", queue, "d1"));
+        recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: ChargeQueue));
+        recorder.Record(Event(MessageDeliveryKind.Acknowledged, "m1", ChargeQueue, "d1"));
+        recorder.Record(Event(MessageDeliveryKind.Enqueued, "m1", ChargeQueue, "d1"));
 
         // act
         recorder.Record(
@@ -220,6 +221,123 @@ public sealed class HarnessWaitTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
     }
 
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_WaitForTheCopy_When_ItsReceiverStartsAfterTheSend()
+    {
+        // arrange
+        await using var host = await HarnessTestHost.StartAsync(CT);
+        var recorder = new HarnessRecorder();
+        SendRequest(recorder, host.Runtime.Host);
+        recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: ChargeQueue));
+
+        // act
+        var wait = recorder.WaitUntilIdleAsync(CT);
+        var completedWithTheCopyQueued = wait.IsCompleted;
+        recorder.Record(Event(MessageDeliveryKind.Acknowledged, "m1", ChargeQueue, "d1"));
+        await wait;
+
+        // assert
+        Assert.False(completedWithTheCopyQueued);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Fail_When_NoReceiverStartsForTheRequest()
+    {
+        // arrange
+        await using var host = await HarnessTestHost.StartAsync(
+            CT,
+            configure: bus => bus.Host(info => info.ServiceName("orders")));
+        var recorder = new HarnessRecorder();
+        SendRequest(recorder, host.Runtime.Host);
+
+        // act
+        var error = await Assert.ThrowsAsync<MessageBusTestHarnessException>(
+            () => recorder.WaitUntilIdleAsync(CT));
+        recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: ChargeQueue));
+        var later = await Assert.ThrowsAsync<MessageBusTestHarnessException>(
+            () => recorder.WaitUntilIdleAsync(CT));
+
+        // assert
+        const string expected =
+            "HarnessWaitTests.ShipOrder was sent outside a handler, but nothing answers it:\n"
+            + "no handler in 'orders', and no harness.On<HarnessWaitTests.ShipOrder>() in "
+            + "this test.";
+        Assert.Equal(expected, error.Message);
+        Assert.Equal(expected, later.Message);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Complete_When_TheLastEventArrivesDuringTheCall()
+    {
+        // arrange
+        var clock = new HeldClock();
+        var recorder = new HarnessRecorder(clock);
+        var send = new object();
+        recorder.Record(Event(MessageDeliveryKind.TransportSending, "m1") with { Work = send });
+        // A message that is due later makes the wait read the clock.
+        recorder.Record(
+            Event(MessageDeliveryKind.Scheduled, "m2") with
+            {
+                Token = "t1",
+                DueTime = DateTimeOffset.MaxValue
+            });
+        Task? wait = null;
+        var waiting = new Thread(() => wait = recorder.WaitUntilIdleAsync(CT));
+        var recording = new Thread(
+            () => recorder.Record(
+                Event(MessageDeliveryKind.TransportSent, "m1") with { Work = send }));
+        clock.HoldNextRead();
+        waiting.Start();
+        clock.Reading.Wait(CT);
+
+        // act
+        recording.Start();
+        clock.Release();
+        waiting.Join();
+        recording.Join();
+
+        // assert
+        Assert.Equal(0, recorder.WaiterCount);
+        await wait!;
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_LeaveNoWaiter_When_ItIsCancelled()
+    {
+        // arrange
+        var recorder = new HarnessRecorder();
+        recorder.Record(
+            Event(MessageDeliveryKind.TransportSending, "m1") with { Work = new object() });
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(CT);
+        var wait = recorder.WaitUntilIdleAsync(cancellation.Token);
+        var waiting = recorder.WaiterCount;
+
+        // act
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => wait);
+
+        // assert
+        Assert.Equal((1, 0), (waiting, recorder.WaiterCount));
+    }
+
+    /// <summary>
+    /// Records a request whose copy went to a queue that nothing consumes yet.
+    /// </summary>
+    private static void SendRequest(HarnessRecorder recorder, IHostInfo host)
+    {
+        var envelope = new MessageEnvelope { MessageId = "m1", Headers = new Headers() };
+        envelope.Headers.SetMessageKind(MessageKind.Request);
+        var origin = new MessageOrigin(typeof(ShipOrder), MessageKind.Request, false);
+        recorder.Record(
+            Event(MessageDeliveryKind.Enqueued, "m1", ChargeQueue, "d1", origin));
+        recorder.Record(
+            Event(MessageDeliveryKind.TransportSent, "m1") with
+            {
+                Envelope = envelope,
+                Host = host
+            });
+    }
+
     private static HarnessEvent Event(
         MessageDeliveryKind kind,
         string? messageId = null,
@@ -235,6 +353,32 @@ public sealed class HarnessWaitTests
             DeliveryId = deliveryId,
             Origin = origin
         };
+
+    /// <summary>
+    /// A clock whose next read blocks the reader until it is released.
+    /// </summary>
+    private sealed class HeldClock : TimeProvider
+    {
+        private readonly ManualResetEventSlim _released = new();
+        private int _holds;
+
+        public ManualResetEventSlim Reading { get; } = new();
+
+        public void HoldNextRead() => Volatile.Write(ref _holds, 1);
+
+        public void Release() => _released.Set();
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (Interlocked.Exchange(ref _holds, 0) == 1)
+            {
+                Reading.Set();
+                _released.Wait(CT);
+            }
+
+            return base.GetUtcNow();
+        }
+    }
 
     public sealed record ShipOrder(string Id);
 

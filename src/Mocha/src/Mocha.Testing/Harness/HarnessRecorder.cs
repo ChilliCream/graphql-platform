@@ -11,7 +11,22 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     private readonly WorkLedger _ledger = new(clock ?? TimeProvider.System);
     private readonly HarnessTree _tree = new();
     private readonly List<TaskCompletionSource> _waiters = [];
+    private readonly List<(string? MessageId, UnansweredRequest Request)> _candidates = [];
     private UnansweredRequest? _unanswered;
+
+    /// <summary>
+    /// The number of waits that have not been completed yet.
+    /// </summary>
+    public int WaiterCount
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _waiters.Count;
+            }
+        }
+    }
 
     public void Record(HarnessEvent item)
     {
@@ -22,19 +37,22 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
         {
             _ledger.Account(item);
             _tree.Observe(item);
+            // A receiver that started since the send makes the copy count as pending.
+            _candidates.RemoveAll(c => _ledger.HasConsumedCopy(c.MessageId));
+            JudgeRequest(item);
 
-            if (_unanswered is null && IsUnanswerable(item))
+            if (_waiters.Count == 0)
             {
-                _unanswered = Unanswered(item);
+                return;
             }
 
-            if (_waiters.Count == 0 || (_unanswered is null && PendingCore().Count > 0))
+            unanswered = Verdict();
+            if (unanswered is null && PendingCore().Count > 0)
             {
                 return;
             }
 
             waiters = [.. _waiters];
-            unanswered = _unanswered;
             _waiters.Clear();
         }
 
@@ -116,21 +134,45 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
 
     private void ThrowIfUnanswered()
     {
-        if (_unanswered is not null)
+        if (Verdict() is { } unanswered)
         {
-            throw ThrowHelper.NothingAnswers(_unanswered);
+            throw ThrowHelper.NothingAnswers(unanswered);
         }
     }
 
-    // Every copy is reported as enqueued before its send is reported as sent.
-    private bool IsUnanswerable(HarnessEvent item)
-        => item.Envelope?.Headers?.GetMessageKind() == MessageKind.Request
-            && item.Delivery switch
-            {
-                MessageDeliveryKind.TransportSent => !_ledger.HasConsumedCopy(item.MessageId),
-                MessageDeliveryKind.Skipped => true,
-                _ => false
-            };
+    // A candidate becomes the verdict only when a wait fails for it, and the verdict stays.
+    private UnansweredRequest? Verdict()
+        => _unanswered ??= _candidates.Count > 0 ? _candidates[0].Request : null;
+
+    private void JudgeRequest(HarnessEvent item)
+    {
+        if (item.Envelope?.Headers?.GetMessageKind() != MessageKind.Request)
+        {
+            return;
+        }
+
+        switch (item.Delivery)
+        {
+            case MessageDeliveryKind.Skipped:
+                _unanswered ??= Unanswered(item);
+                break;
+
+            // Every copy is reported as enqueued before its send is reported as sent.
+            case MessageDeliveryKind.TransportSent
+                when !_ledger.HasConsumedCopy(item.MessageId):
+                // The queue of a copy can still get a receiver.
+                if (_ledger.HasCopy(item.MessageId))
+                {
+                    _candidates.Add((item.MessageId, Unanswered(item)));
+                }
+                else
+                {
+                    _unanswered ??= Unanswered(item);
+                }
+
+                break;
+        }
+    }
 
     private UnansweredRequest Unanswered(HarnessEvent item)
     {

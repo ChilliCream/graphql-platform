@@ -66,6 +66,12 @@ internal sealed class WorkLedger(TimeProvider clock)
     }
 
     /// <summary>
+    /// Whether a copy of the message went to a queue.
+    /// </summary>
+    public bool HasCopy(string? messageId)
+        => _opened.Any(c => c.Value.MessageId == messageId);
+
+    /// <summary>
     /// Whether a copy of the message went to a queue that the host consumes.
     /// </summary>
     public bool HasConsumedCopy(string? messageId)
