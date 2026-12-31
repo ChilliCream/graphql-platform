@@ -126,8 +126,8 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                 // A context without the messaging extension has no outbox state and no commit interceptor.
                 var state = _originalDbContext.GetInfrastructure().GetService<DbContextOutboxState>();
                 var id = OutboxMessageIdGenerator.Next();
-                var transactionId = (state ?? (_detachedState ??= new DbContextOutboxState()))
-                    .GetTransactionId(_originalDbContext, id);
+                var outboxState = state ?? (_detachedState ??= new DbContextOutboxState());
+                var transactionId = outboxState.GetTransactionId(_originalDbContext, id);
 
                 // Execute the INSERT command
                 var command = connection.CreateCommand();
@@ -161,9 +161,12 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                     && PostgresTransactionInquiry.IsNeeded(
                         _originalDbContext,
                         state?.ExternalTransactionId)
-                        ? await PostgresTransactionInquiry
-                            .CreateAsync(connection)
-                            .ConfigureAwait(false)
+                        ? outboxState.FindInquiry(_originalDbContext)
+                            ?? outboxState.ShareInquiry(
+                                _originalDbContext,
+                                await PostgresTransactionInquiry
+                                    .CreateAsync(connection)
+                                    .ConfigureAwait(false))
                         : null;
 
                 // The row is tracked before the insert runs, so that the commit decides what became

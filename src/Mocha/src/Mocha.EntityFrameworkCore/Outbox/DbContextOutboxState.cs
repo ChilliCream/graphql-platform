@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Transactions;
@@ -30,6 +31,13 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     /// progress or the save has not written an outbox message yet.
     /// </summary>
     private Guid? _saveTransactionId;
+
+    /// <summary>
+    /// The last inquiry the context made, with the connection it read the id on and the ambient
+    /// transaction, if it was one.
+    /// </summary>
+    private (OutboxTransactionInquiry Inquiry, DbConnection Connection, Transaction? Ambient)?
+        _lastInquiry;
 
     /// <summary>
     /// Gets or sets whether the context holds outbox messages that are staged, or written in a transaction,
@@ -75,6 +83,50 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     /// save in progress.
     /// </summary>
     public OutboxTransactionInquiry? SaveInquiry { get; set; }
+
+    /// <summary>
+    /// Returns the inquiry of the current ambient transaction, or <c>null</c> when its id has to be
+    /// read. An external transaction can be replaced without EF Core, so its id is always read.
+    /// </summary>
+    public OutboxTransactionInquiry? FindInquiry(DbContext context)
+        => _lastInquiry is { Ambient: { } ambient } last
+            && context.Database.CurrentTransaction is null
+            && ambient == context.GetSystemTransaction()
+            && last.Connection == context.Database.GetDbConnection()
+                ? last.Inquiry
+                : null;
+
+    /// <summary>
+    /// Returns the inquiry to use for an id that was just read, which is the earlier one when it is
+    /// about the same database transaction.
+    /// </summary>
+    public OutboxTransactionInquiry ShareInquiry(
+        DbContext context,
+        OutboxTransactionInquiry inquiry)
+    {
+        var connection = context.Database.GetDbConnection();
+
+        if (_lastInquiry is { } last
+            && last.Connection == connection
+            && inquiry.TransactionId is { } id
+            && last.Inquiry.TransactionId == id)
+        {
+            return last.Inquiry;
+        }
+
+        var ambient = context.Database.CurrentTransaction is null
+            ? context.GetSystemTransaction()
+            : null;
+        _lastInquiry = (inquiry, connection, ambient);
+
+        return inquiry;
+    }
+
+    /// <summary>
+    /// Discards the last inquiry, so that its answer is not used again after the context released
+    /// the transaction.
+    /// </summary>
+    public void ForgetInquiry() => _lastInquiry = null;
 
     public void ObserveEntry(
         EntityEntry entry,
@@ -197,6 +249,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         IsSaving = false;
         SaveDatabaseTransactionId = null;
         SaveInquiry = null;
+        _lastInquiry = null;
         _saveTransactionId = null;
         _systemTransaction = null;
         _systemTransactionId = Guid.Empty;

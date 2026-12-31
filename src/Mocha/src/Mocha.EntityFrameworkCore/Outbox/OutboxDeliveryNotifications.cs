@@ -97,6 +97,17 @@ internal sealed class OutboxDeliveryNotifications
         }
     }
 
+    /// <summary>
+    /// Gives the rows of the save in progress that have no inquiry the one that was made for them.
+    /// </summary>
+    public void Attach(OutboxTransactionInquiry inquiry)
+    {
+        foreach (var entry in _saving)
+        {
+            entry.Inquiry ??= inquiry;
+        }
+    }
+
     public void SaveStarted()
     {
         SettleConflict();
@@ -253,9 +264,15 @@ internal sealed class OutboxDeliveryNotifications
     /// <summary>
     /// Records which tracked rows of an external transaction a rollback to a savepoint kept.
     /// </summary>
+    /// <param name="currentTransactionId">
+    /// The id the database gives the current transaction, or <c>null</c> when unknown.
+    /// </param>
     /// <param name="foundRows">The rows the transaction holds, or <c>null</c> when unknown.</param>
     /// <param name="failure">Why the rows cannot be read.</param>
-    public void RolledBackToSavepoint(HashSet<Guid>? foundRows, Exception? failure)
+    public void RolledBackToSavepoint(
+        long? currentTransactionId,
+        HashSet<Guid>? foundRows,
+        Exception? failure)
     {
         foreach (var entry in _written.ToArray())
         {
@@ -263,7 +280,9 @@ internal sealed class OutboxDeliveryNotifications
             {
                 entry.RowFailure = failure;
             }
-            else if (foundRows.Contains(entry.RowId))
+            // A missing row of another database transaction says nothing about that transaction.
+            else if (foundRows.Contains(entry.RowId)
+                || entry.Inquiry?.TransactionId != currentTransactionId)
             {
                 continue;
             }
@@ -519,7 +538,7 @@ internal sealed class OutboxDeliveryNotifications
     }
 
     private static (MessageDeliveryKind Kind, Exception? Failure) Ask(Entry entry)
-        => entry.Inquiry?.Invoke()
+        => entry.Inquiry?.Ask()
             ?? (
                 MessageDeliveryKind.OutboxOutcomeUnknown,
                 new InvalidOperationException("The id of the transaction was not read."));
@@ -633,6 +652,11 @@ internal sealed class OutboxDeliveryNotifications
             {
                 entry.Report(MessageDeliveryKind.OutboxRolledBack);
             }
+        }
+
+        if (_isExternalTransaction)
+        {
+            _state.ForgetInquiry();
         }
 
         ClearTransaction();

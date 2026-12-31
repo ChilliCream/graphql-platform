@@ -1,5 +1,6 @@
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -38,6 +39,38 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
     }
 
     /// <inheritdoc />
+    public InterceptionResult<DbDataReader> ReaderExecuting(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result)
+    {
+        if (FindSaveWithoutInquiry(eventData.Context) is { } state)
+        {
+            AttachInquiry(state, CreateInquiry(eventData.Context));
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (FindSaveWithoutInquiry(eventData.Context) is { } state
+            && NeedsInquiry(eventData.Context))
+        {
+            AttachInquiry(
+                state,
+                await CreateInquiryAsync(eventData.Context).ConfigureAwait(false));
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
         InterceptionResult<int> result)
@@ -53,7 +86,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
         CancellationToken cancellationToken = default)
     {
         var inquiry = NeedsInquiry(eventData.Context)
-            ? await CreateInquiryAsync(eventData.Context!).ConfigureAwait(false)
+            ? await CreateInquiryAsync(eventData.Context).ConfigureAwait(false)
             : null;
         PrepareSave(eventData.Context, inquiry);
 
@@ -240,9 +273,36 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
         }
     }
 
+    // A row that is staged while the save runs, by an interceptor of the application, is only
+    // known when the first command of the save runs.
+    private static DbContextOutboxState? FindSaveWithoutInquiry(DbContext? context)
+    {
+        if (!OutboxDeliveryNotifications.AnyCreated || context is null)
+        {
+            return null;
+        }
+
+        var state = context.GetService<DbContextOutboxState>();
+
+        return state is { IsSaving: true, SaveInquiry: null, Notifications.IsSavingRows: true }
+            ? state
+            : null;
+    }
+
+    private static void AttachInquiry(
+        DbContextOutboxState state,
+        OutboxTransactionInquiry? inquiry)
+    {
+        if (inquiry is not null)
+        {
+            state.SaveInquiry = inquiry;
+            state.Notifications!.Attach(inquiry);
+        }
+    }
+
     // The database is asked later about observed rows that the save writes in a transaction that
     // the application ends without EF Core.
-    private static bool NeedsInquiry(DbContext? context)
+    private static bool NeedsInquiry([NotNullWhen(true)] DbContext? context)
     {
         var state = context?.GetService<DbContextOutboxState>();
 
@@ -257,14 +317,23 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
             return null;
         }
 
+        var state = context.GetService<DbContextOutboxState>();
+
+        if (state.FindInquiry(context) is { } read)
+        {
+            return read;
+        }
+
         try
         {
-            context!.Database.OpenConnection();
+            context.Database.OpenConnection();
 
             try
             {
-                return PostgresTransactionInquiry.Create(
-                    (NpgsqlConnection)context.Database.GetDbConnection());
+                return state.ShareInquiry(
+                    context,
+                    PostgresTransactionInquiry.Create(
+                        (NpgsqlConnection)context.Database.GetDbConnection()));
             }
             finally
             {
@@ -279,6 +348,13 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
 
     private static async ValueTask<OutboxTransactionInquiry> CreateInquiryAsync(DbContext context)
     {
+        var state = context.GetService<DbContextOutboxState>();
+
+        if (state.FindInquiry(context) is { } read)
+        {
+            return read;
+        }
+
         try
         {
             // The id is read for the observer, so the cancellation of the save does not stop it.
@@ -288,9 +364,11 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
 
             try
             {
-                return await PostgresTransactionInquiry
-                    .CreateAsync((NpgsqlConnection)context.Database.GetDbConnection())
-                    .ConfigureAwait(false);
+                return state.ShareInquiry(
+                    context,
+                    await PostgresTransactionInquiry
+                        .CreateAsync((NpgsqlConnection)context.Database.GetDbConnection())
+                        .ConfigureAwait(false));
             }
             finally
             {

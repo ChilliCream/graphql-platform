@@ -47,14 +47,21 @@ internal static class OutboxRowQuery
     public static HashSet<Guid> Read(DbCommand command)
     {
         using var reader = command.ExecuteReader();
-        var rowIds = new HashSet<Guid>();
 
-        while (reader.Read())
-        {
-            rowIds.Add(reader.GetGuid(0));
-        }
+        return ReadRowIds(reader);
+    }
 
-        return rowIds;
+    /// <summary>
+    /// Reads a command that selects the id of the current transaction before it selects the rows.
+    /// </summary>
+    public static (long TransactionId, HashSet<Guid> Rows) ReadWithTransactionId(DbCommand command)
+    {
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        var transactionId = reader.GetInt64(0);
+        reader.NextResult();
+
+        return (transactionId, ReadRowIds(reader));
     }
 
     public static async ValueTask<HashSet<Guid>> ReadAsync(
@@ -63,14 +70,22 @@ internal static class OutboxRowQuery
     {
         var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         await using var readerDisposal = reader.ConfigureAwait(false);
-        var rowIds = new HashSet<Guid>();
 
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            rowIds.Add(reader.GetGuid(0));
-        }
+        return await ReadRowIdsAsync(reader, cancellationToken).ConfigureAwait(false);
+    }
 
-        return rowIds;
+    public static async ValueTask<(long TransactionId, HashSet<Guid> Rows)>
+        ReadWithTransactionIdAsync(DbCommand command, CancellationToken cancellationToken)
+    {
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var transactionId = reader.GetInt64(0);
+        await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+
+        return (
+            transactionId,
+            await ReadRowIdsAsync(reader, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
@@ -99,5 +114,31 @@ internal static class OutboxRowQuery
         {
             return (null, exception);
         }
+    }
+
+    private static HashSet<Guid> ReadRowIds(DbDataReader reader)
+    {
+        var rowIds = new HashSet<Guid>();
+
+        while (reader.Read())
+        {
+            rowIds.Add(reader.GetGuid(0));
+        }
+
+        return rowIds;
+    }
+
+    private static async ValueTask<HashSet<Guid>> ReadRowIdsAsync(
+        DbDataReader reader,
+        CancellationToken cancellationToken)
+    {
+        var rowIds = new HashSet<Guid>();
+
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            rowIds.Add(reader.GetGuid(0));
+        }
+
+        return rowIds;
     }
 }

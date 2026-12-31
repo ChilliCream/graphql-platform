@@ -1335,26 +1335,156 @@ public sealed class PostgresOutboxOutcomeTests(
         await using var harness = await StartAsync(
             observe: observe,
             configureConnection: b => b.SearchPath = "public,pg_catalog");
-        await harness.ExecuteAsync(
-            """
-            CREATE TABLE calls (name text);
-            CREATE FUNCTION public.txid_current() RETURNS bigint AS $$
-            BEGIN
-                INSERT INTO public.calls VALUES ('id');
-                RETURN pg_catalog.txid_current();
-            END $$ LANGUAGE plpgsql;
-            CREATE FUNCTION public.txid_status(id bigint) RETURNS text AS $$
-            BEGIN
-                INSERT INTO public.calls VALUES ('status');
-                RETURN pg_catalog.txid_status(id);
-            END $$ LANGUAGE plpgsql;
-            """);
+        await harness.RecordTransactionQuestionsAsync();
 
         // act
         await CommitWithoutEntityFrameworkAsync(harness, isAmbient);
 
         // assert
         Assert.Equal(expectedCalls, await harness.CountAsync("calls"));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task PublishAsync_Should_AskOnce_When_TransactionHasSeveralRows(
+        bool stageWithContext,
+        bool isAmbient)
+    {
+        // arrange
+        await using var harness = await StartAsync(
+            configureConnection: b => b.SearchPath = "public,pg_catalog");
+        await harness.RecordTransactionQuestionsAsync();
+
+        // act
+        await CommitWithoutEntityFrameworkAsync(
+            harness,
+            isAmbient,
+            async (db, bus) =>
+            {
+                await StageAsync(db, bus, stageWithContext, 1);
+                await StageAsync(db, bus, stageWithContext, 2);
+            });
+
+        // assert
+        // The application can replace an external transaction, so its id is read per write.
+        Assert.Equal(isAmbient ? 1 : 2, await harness.CountAsync("calls WHERE name = 'id'"));
+        Assert.Equal(1, await harness.CountAsync("calls WHERE name = 'status'"));
+        Assert.Equal([[Staged, Committed], [Staged, Committed]], harness.Observer.ByMessage());
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_AskAboutEachTransaction_When_AmbientTransactionsFollow()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        using (var first = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await bus.PublishAsync(new OrderPlaced(1), TestToken);
+            first.Complete();
+        }
+
+        // act
+        using (var second = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await db.Database.OpenConnectionAsync(TestToken);
+            await bus.PublishAsync(new OrderPlaced(2), TestToken);
+            await Assert.ThrowsAsync<PostgresException>(
+                () => db.Database.ExecuteSqlRawAsync("SELECT 1/0", TestToken));
+            second.Complete();
+        }
+
+        // assert
+        Assert.Equal([[Staged, Committed], [Staged, RolledBack]], harness.Observer.ByMessage());
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_AskAgain_When_ContextUsesReleasedTransactionAgain()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var connection = new NpgsqlConnection(harness.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var external = await connection.BeginTransactionAsync(TestToken);
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            await UseExternalAsync(db, connection, external);
+            await bus.PublishAsync(new OrderPlaced(1), TestToken);
+            await db.Database.UseTransactionAsync(null, TestToken);
+            await db.Database.UseTransactionAsync(external, TestToken);
+            await bus.PublishAsync(new OrderPlaced(2), TestToken);
+            await external.CommitAsync(TestToken);
+        }
+
+        // assert
+        Assert.Equal([[Staged, Unknown], [Staged, Committed]], harness.Observer.ByMessage());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task SaveChanges_Should_ReportCommitted_When_InterceptorPublishesDuringSave(
+        bool isAmbient,
+        bool synchronously)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+
+        // act
+        await CommitWithoutEntityFrameworkAsync(
+            harness,
+            isAmbient,
+            async (db, bus) =>
+            {
+                db.Orders.Add(new Order { Id = 1 });
+                harness.SaveStopper.OnSaving =
+                    () => db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+                await SaveAsync(db, synchronously);
+            });
+
+        // assert
+        Assert.Equal([[Staged, Committed]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportEachRow_When_SavepointUsesEndedExternalTransaction()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var connection = new NpgsqlConnection(harness.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var external = await connection.BeginTransactionAsync(TestToken);
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            var transaction = await UseExternalAsync(db, connection, external);
+            await bus.PublishAsync(new OrderPlaced(1), TestToken);
+            await external.CommitAsync(TestToken);
+            // The relay sends and deletes the committed row.
+            await harness.ExecuteAsync("DELETE FROM outbox_messages");
+            // EF Core keeps its transaction, and does not see that the database has another one.
+            await using var second = await connection.BeginTransactionAsync(TestToken);
+            await transaction.CreateSavepointAsync("a", TestToken);
+            await transaction.RollbackToSavepointAsync("a", TestToken);
+            await bus.PublishAsync(new OrderPlaced(2), TestToken);
+            await second.RollbackAsync(TestToken);
+        }
+
+        // assert
+        Assert.Equal([[Staged, Committed], [Staged, RolledBack]], harness.Observer.ByMessage());
+        Assert.Equal(0, await harness.CountRowsAsync());
     }
 
     [Theory]
@@ -2416,7 +2546,16 @@ public sealed class PostgresOutboxOutcomeTests(
     }
 
     // Publishes in a transaction of which EF Core does not see the commit.
-    private static async Task CommitWithoutEntityFrameworkAsync(Harness harness, bool isAmbient)
+    private static Task CommitWithoutEntityFrameworkAsync(Harness harness, bool isAmbient)
+        => CommitWithoutEntityFrameworkAsync(
+            harness,
+            isAmbient,
+            async (_, bus) => await bus.PublishAsync(new OrderPlaced(1), TestToken));
+
+    private static async Task CommitWithoutEntityFrameworkAsync(
+        Harness harness,
+        bool isAmbient,
+        Func<OutcomeDbContext, IMessageBus, Task> write)
     {
         if (isAmbient)
         {
@@ -2424,8 +2563,8 @@ public sealed class PostgresOutboxOutcomeTests(
 
             await using (var scope = harness.Provider.CreateAsyncScope())
             {
-                var (_, bus) = Resolve(scope);
-                await bus.PublishAsync(new OrderPlaced(1), TestToken);
+                var (db, bus) = Resolve(scope);
+                await write(db, bus);
             }
 
             ambient.Complete();
@@ -2438,7 +2577,7 @@ public sealed class PostgresOutboxOutcomeTests(
             var connection = (NpgsqlConnection)db.Database.GetDbConnection();
             await using var external = await connection.BeginTransactionAsync(TestToken);
             await db.Database.UseTransactionAsync(external, TestToken);
-            await bus.PublishAsync(new OrderPlaced(1), TestToken);
+            await write(db, bus);
             await external.CommitAsync(TestToken);
         }
     }
@@ -2707,6 +2846,26 @@ public sealed class PostgresOutboxOutcomeTests(
             return (long)(await command.ExecuteScalarAsync(TestToken))!;
         }
 
+        /// <summary>
+        /// Records every call of the transaction id and status functions in the table calls. The
+        /// connection string has to search the public schema first.
+        /// </summary>
+        public Task RecordTransactionQuestionsAsync()
+            => ExecuteAsync(
+                """
+                CREATE TABLE calls (name text);
+                CREATE FUNCTION public.txid_current() RETURNS bigint AS $$
+                BEGIN
+                    INSERT INTO public.calls VALUES ('id');
+                    RETURN pg_catalog.txid_current();
+                END $$ LANGUAGE plpgsql;
+                CREATE FUNCTION public.txid_status(id bigint) RETURNS text AS $$
+                BEGIN
+                    INSERT INTO public.calls VALUES ('status');
+                    RETURN pg_catalog.txid_status(id);
+                END $$ LANGUAGE plpgsql;
+                """);
+
         public async Task<long> CountAsync(string table)
         {
             await using var connection = new NpgsqlConnection(_unenlisted);
@@ -2859,7 +3018,21 @@ public sealed class PostgresOutboxOutcomeTests(
     {
         public bool IsStopping { get; set; }
 
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        /// <summary>
+        /// Gets or sets what runs once while the next save starts.
+        /// </summary>
+        public Func<ValueTask>? OnSaving { get; set; }
+
+        public override InterceptionResult<int> SavingChanges(
+            DbContextEventData eventData,
+            InterceptionResult<int> result)
+        {
+            RunOnSavingAsync().AsTask().GetAwaiter().GetResult();
+
+            return result;
+        }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
             CancellationToken cancellationToken = default)
@@ -2869,7 +3042,17 @@ public sealed class PostgresOutboxOutcomeTests(
                 throw new InvalidOperationException("save stopped");
             }
 
-            return new(result);
+            await RunOnSavingAsync();
+
+            return result;
+        }
+
+        private ValueTask RunOnSavingAsync()
+        {
+            var onSaving = OnSaving;
+            OnSaving = null;
+
+            return onSaving?.Invoke() ?? default;
         }
     }
 

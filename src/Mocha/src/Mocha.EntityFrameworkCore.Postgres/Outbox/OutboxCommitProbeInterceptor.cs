@@ -69,8 +69,8 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
     {
         if (MarkRolledBack(eventData) is { } notifications)
         {
-            var (rows, failure) = SelectKeptRows(eventData, transaction, notifications);
-            notifications.RolledBackToSavepoint(rows, failure);
+            var (id, rows, failure) = SelectKeptRows(eventData, transaction, notifications);
+            notifications.RolledBackToSavepoint(id, rows, failure);
         }
     }
 
@@ -101,12 +101,12 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
         DbTransaction transaction,
         TransactionEventData eventData)
     {
-        var (rows, failure) = await SelectKeptRowsAsync(eventData, transaction, notifications)
+        var (id, rows, failure) = await SelectKeptRowsAsync(eventData, transaction, notifications)
             .ConfigureAwait(false);
-        notifications.RolledBackToSavepoint(rows, failure);
+        notifications.RolledBackToSavepoint(id, rows, failure);
     }
 
-    private static (HashSet<Guid>? Rows, Exception? Failure) SelectKeptRows(
+    private static (long? TransactionId, HashSet<Guid>? Rows, Exception? Failure) SelectKeptRows(
         TransactionEventData eventData,
         DbTransaction transaction,
         OutboxDeliveryNotifications notifications)
@@ -114,7 +114,7 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
         if (transaction.Connection is not { } connection
             || transaction.IsolationLevel == IsolationLevel.Serializable)
         {
-            return (null, CannotReadRows());
+            return (null, null, CannotReadRows());
         }
 
         try
@@ -125,7 +125,9 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
                 connection,
                 notifications);
 
-            return (OutboxRowQuery.Read(command), null);
+            var (id, rows) = OutboxRowQuery.ReadWithTransactionId(command);
+
+            return (id, rows, null);
         }
         catch (DbException exception)
         {
@@ -138,19 +140,20 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
                 // The transaction cannot commit anymore.
             }
 
-            return (null, exception);
+            return (null, null, exception);
         }
     }
 
-    private static async ValueTask<(HashSet<Guid>? Rows, Exception? Failure)> SelectKeptRowsAsync(
-        TransactionEventData eventData,
-        DbTransaction transaction,
-        OutboxDeliveryNotifications notifications)
+    private static async ValueTask<(long? TransactionId, HashSet<Guid>? Rows, Exception? Failure)>
+        SelectKeptRowsAsync(
+            TransactionEventData eventData,
+            DbTransaction transaction,
+            OutboxDeliveryNotifications notifications)
     {
         if (transaction.Connection is not { } connection
             || transaction.IsolationLevel == IsolationLevel.Serializable)
         {
-            return (null, CannotReadRows());
+            return (null, null, CannotReadRows());
         }
 
         try
@@ -159,11 +162,11 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
             await using var commandDisposal = command.ConfigureAwait(false);
 
             // The savepoint is rolled back, so the question runs even when the caller cancels.
-            var rows = await OutboxRowQuery
-                .ReadAsync(command, CancellationToken.None)
+            var (id, rows) = await OutboxRowQuery
+                .ReadWithTransactionIdAsync(command, CancellationToken.None)
                 .ConfigureAwait(false);
 
-            return (rows, null);
+            return (id, rows, null);
         }
         catch (DbException exception)
         {
@@ -178,7 +181,7 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
                 // The transaction cannot commit anymore.
             }
 
-            return (null, exception);
+            return (null, null, exception);
         }
     }
 
@@ -188,13 +191,15 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
         DbConnection connection,
         OutboxDeliveryNotifications notifications)
     {
-        var command = CreateCommand(
-            eventData,
-            transaction,
+        var command = OutboxRowQuery.CreateCommand(
+            eventData.Context!,
             connection,
-            notifications.GetWrittenRowIds(),
-            readsRows: true);
-        command.CommandText = $"{command.CommandText}; RELEASE SAVEPOINT {Savepoint}";
+            notifications.GetWrittenRowIds());
+        command.Transaction = transaction;
+        // The id tells which of the rows the current transaction can hold.
+        command.CommandText =
+            $"SAVEPOINT {Savepoint}; SELECT txid_current(); {command.CommandText}; "
+            + $"RELEASE SAVEPOINT {Savepoint}";
 
         return command;
     }

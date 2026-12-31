@@ -1,12 +1,22 @@
 namespace Mocha.EntityFrameworkCore;
 
 /// <summary>
-/// Asks the database what became of the transaction that wrote an outbox row. It does not throw.
+/// Asks the database once what became of one of its transactions, and keeps the answer.
 /// </summary>
-/// <returns>
-/// <see cref="MessageDeliveryKind.OutboxCommitted"/>,
-/// <see cref="MessageDeliveryKind.OutboxRolledBack"/>, or
-/// <see cref="MessageDeliveryKind.OutboxOutcomeUnknown"/>, which has no failure when the
-/// transaction is still in progress.
-/// </returns>
-internal delegate (MessageDeliveryKind Kind, Exception? Failure) OutboxTransactionInquiry();
+/// <param name="transactionId">
+/// The id that the database gives the transaction, or <c>null</c> when it was not read.
+/// </param>
+/// <param name="ask">
+/// Returns the outcome without throwing. An unknown outcome has no failure when the transaction is
+/// still in progress.
+/// </param>
+internal sealed class OutboxTransactionInquiry(
+    long? transactionId,
+    Func<(MessageDeliveryKind Kind, Exception? Failure)> ask)
+{
+    private (MessageDeliveryKind Kind, Exception? Failure)? _answer;
+
+    public long? TransactionId => transactionId;
+
+    public (MessageDeliveryKind Kind, Exception? Failure) Ask() => _answer ??= ask();
+}

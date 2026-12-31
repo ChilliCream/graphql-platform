@@ -86,14 +86,14 @@ internal static class PostgresTransactionInquiry
     }
 
     public static OutboxTransactionInquiry Failed(Exception exception)
-        => () => (MessageDeliveryKind.OutboxOutcomeUnknown, exception);
+        => new(null, () => (MessageDeliveryKind.OutboxOutcomeUnknown, exception));
 
     private static OutboxTransactionInquiry CreateFor(NpgsqlConnection connection, long id)
     {
         // Cloned now, because the context can have disposed its connection when it is asked.
         var separate = (NpgsqlConnection)((ICloneable)connection).Clone();
 
-        return () => Ask(separate, id);
+        return new(id, () => Ask(separate, id));
     }
 
     private static (MessageDeliveryKind Kind, Exception? Failure) Ask(
