@@ -34,16 +34,6 @@ internal sealed class SendConsumer<THandler, TRequest> : Consumer
 
         await handler.HandleAsync(message!, context.CancellationToken).ConfigureAwait(false);
 
-        // Preserve correlation metadata and acknowledge completion when a reply path is present.
-        if (context.TryCreateResponseOptions(out var options) && options.CorrelationId is not null)
-        {
-            var dispatcher = context.Services.GetRequiredService<IMessageBus>();
-
-            var response = new AcknowledgedEvent(options.CorrelationId, context.MessageId);
-
-            await dispatcher
-                .ReplyAsync(response, options, context.CancellationToken)
-                .ConfigureAwait(false);
-        }
+        await context.TryAcknowledgeAsync().ConfigureAwait(false);
     }
 }

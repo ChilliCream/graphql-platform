@@ -41,14 +41,6 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
             throw ThrowHelper.ResponseIsNull();
         }
 
-        // Copy request metadata (correlation/saga-related headers) onto the reply path.
-        if (context.TryCreateResponseOptions(out var options))
-        {
-            var dispatcher = context.Services.GetRequiredService<IMessageBus>();
-
-            await dispatcher
-                .ReplyAsync((object)response!, options, context.CancellationToken)
-                .ConfigureAwait(false);
-        }
+        await context.TryReplyAsync(response).ConfigureAwait(false);
     }
 }
