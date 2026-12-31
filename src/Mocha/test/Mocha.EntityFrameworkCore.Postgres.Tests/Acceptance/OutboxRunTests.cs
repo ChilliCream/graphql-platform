@@ -176,11 +176,40 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         Assert.Single(run.Consumed<OrderPlaced>());
     }
 
+    [Fact]
+    public async Task RunAsync_Should_LeaveNoWorkOutsideRuns_When_RelayReportsAfterRunReturned()
+    {
+        // arrange
+        var ct = TestContext.Current.CancellationToken;
+        var tracker = new MessageTracker();
+        var gate = new HoldRelayedGate();
+        var passed = new RelayedSignal();
+        await using var host = await StartAsync(tracker, first: gate, last: passed);
+        await tracker.RunAsync(
+            () => PublishInTransactionAsync(host, new OrderPlaced(1), ct),
+            s_options,
+            ct);
+
+        // act
+        gate.Release();
+        await passed.Relayed.WaitAsync(AcceptanceHost.Deadline, ct);
+        var outside = Record.Exception(tracker.ShouldHaveNoWorkOutsideRuns);
+        var second = await tracker.RunAsync(
+            () => PublishInTransactionAsync(host, new OrderPlaced(2), ct),
+            s_options,
+            ct);
+
+        // assert
+        Assert.Null(outside);
+        Assert.Single(second.Consumed<OrderPlaced>());
+    }
+
     private async Task<AcceptanceHost> StartAsync(
         MessageTracker tracker,
         Transport transport = Transport.InMemory,
         MessagingWorkers workers = MessagingWorkers.All,
-        IMessagingDiagnosticEventListener? first = null)
+        IMessagingDiagnosticEventListener? first = null,
+        IMessagingDiagnosticEventListener? last = null)
     {
         var connectionString = await fixture.CreateDatabaseAsync();
         return await AcceptanceHost.StartAsync(
@@ -195,6 +224,11 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
                 bus.AddMessageTracking(tracker)
                     .AddEntityFramework<TestDbContext>(ef => ef.UsePostgresOutbox())
                     .AddEventHandler<OrderPlacedHandler>();
+                if (last is not null)
+                {
+                    bus.AddDiagnosticEventListener(last);
+                }
+
                 if (transport == Transport.Postgres)
                 {
                     bus.AddPostgres(t => t.ConnectionString(connectionString));
@@ -245,6 +279,41 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
     {
         InMemory,
         Postgres
+    }
+
+    // Registered before the tracker, so the tracker hears of a relayed row only after the release.
+    private sealed class HoldRelayedGate : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly TaskCompletionSource _released =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Release() => _released.TrySetResult();
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.OutboxRelayed
+                && !_released.Task.Wait(AcceptanceHost.Deadline))
+            {
+                throw new TimeoutException("The relayed row was not released.");
+            }
+        }
+    }
+
+    // Registered after the tracker, so the tracker has heard of the relayed row by then.
+    private sealed class RelayedSignal : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly TaskCompletionSource _relayed =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Relayed => _relayed.Task;
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind == MessageDeliveryKind.OutboxRelayed)
+            {
+                _relayed.TrySetResult();
+            }
+        }
     }
 
     private sealed class CommitAfterAcknowledgementGate : MessagingDiagnosticEventListener, IMessageDeliveryObserver
