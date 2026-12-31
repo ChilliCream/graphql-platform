@@ -91,7 +91,7 @@ public sealed class MessageDeliveryAttemptTests
         // act
         await PublishAsync(provider, new Ticket(Failures: 2));
         await observer.WaitAsync(Retrying);
-        clock.Advance(TimeSpan.FromSeconds(5));
+        clock.Advance(TimeSpan.FromMinutes(1));
         await observer.WaitAsync(Redelivered);
         clock.Advance(TimeSpan.FromHours(1));
         await observer.WaitAsync(AttemptSucceeded);
