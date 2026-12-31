@@ -315,6 +315,46 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
         Assert.Empty(host.Deliveries.Of(Discarded));
     }
 
+    [Fact]
+    public async Task StopAsync_Should_Complete_When_ClearWaitsForHandlerThatIgnoresItsToken()
+    {
+        // arrange
+        await using var host = await StartAsync();
+        var clear = await host.ClearWhileHandlerIgnoresItsTokenAsync();
+        var runtime = (MessagingRuntime)host.Services.GetRequiredService<IMessagingRuntime>();
+        var waiting = !clear.IsCompleted;
+
+        // act
+        var stop = runtime.StopAsync(TestToken).AsTask();
+        host.Probe.Release.SetResult();
+        await stop.WaitAsync(s_timeout, TestToken);
+        await clear.WaitAsync(s_timeout, TestToken);
+
+        // assert
+        Assert.True(waiting);
+        Assert.Equal(0, await host.CountAsync(CountMessagesSql));
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_Complete_When_ClearWaitsForHandlerThatIgnoresItsToken()
+    {
+        // arrange
+        await using var host = await StartAsync();
+        var clear = await host.ClearWhileHandlerIgnoresItsTokenAsync();
+        var waiting = !clear.IsCompleted;
+
+        // act
+        var disposal = ((ServiceProvider)host.Services).DisposeAsync().AsTask();
+        host.Probe.Release.SetResult();
+        await disposal.WaitAsync(s_timeout, TestToken);
+        // The disposal closes the connections of the transport, so the clear can end with an error.
+        await Record.ExceptionAsync(() => clear.WaitAsync(s_timeout, TestToken));
+
+        // assert
+        Assert.True(waiting);
+        Assert.True(clear.IsCompleted);
+    }
+
     private async Task<Host> StartAsync()
     {
         var database = await fixture.CreateDatabaseAsync($"clear_{Guid.NewGuid():N}");
@@ -397,6 +437,19 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
                 .ClearMessagesAsync(TestToken)
                 .AsTask()
                 .WaitAsync(s_timeout, TestToken);
+
+        /// <summary>
+        /// Starts to clear the transport while a handler runs that ends only once
+        /// <see cref="Probe.Release"/> is set. The endpoint holds its gate as long as it runs.
+        /// </summary>
+        public async Task<Task> ClearWhileHandlerIgnoresItsTokenAsync()
+        {
+            await PublishAsync("ignore-busy");
+            await Probe.WaitForHandledAsync(1);
+            await SendAsync("audited", UnconsumedQueue);
+
+            return Transport.ClearMessagesAsync(TestToken).AsTask();
+        }
 
         public async Task PublishAsync(string orderId, DateTimeOffset? scheduledTime = null)
         {
@@ -506,6 +559,9 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
 
         public IEnumerable<string> Handled => _orders;
 
+        public TaskCompletionSource Release { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public void Record(string orderId)
         {
             _orders.Enqueue(orderId);
@@ -532,6 +588,11 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
             if (message.OrderId.StartsWith("block", StringComparison.Ordinal))
             {
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+
+            if (message.OrderId.StartsWith("ignore", StringComparison.Ordinal))
+            {
+                await probe.Release.Task;
             }
 
             if (message.OrderId == "republish")
