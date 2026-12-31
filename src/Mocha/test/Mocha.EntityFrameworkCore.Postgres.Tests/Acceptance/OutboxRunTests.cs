@@ -146,8 +146,9 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         // arrange
         var ct = TestContext.Current.CancellationToken;
         var tracker = new MessageTracker();
-        var gate = new CommitAfterAcknowledgementGate();
-        await using var host = await StartAsync(tracker, first: gate);
+        var acknowledged = new DeliverySignal(MessageDeliveryKind.Acknowledged);
+        var gate = new CommitAfterAcknowledgementGate(acknowledged.Reported);
+        await using var host = await StartAsync(tracker, first: gate, last: acknowledged);
         gate.Relay = host.Services.GetRequiredKeyedService<IOutboxSignal>(typeof(TestDbContext));
 
         // act
@@ -185,7 +186,7 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         var ct = TestContext.Current.CancellationToken;
         var tracker = new MessageTracker();
         var gate = new HoldRelayedGate();
-        var passed = new RelayedSignal();
+        var passed = new DeliverySignal(MessageDeliveryKind.OutboxRelayed);
         await using var host = await StartAsync(tracker, first: gate, last: passed);
         await tracker.RunAsync(
             () => PublishInTransactionAsync(host, new OrderPlaced(1), ct),
@@ -194,7 +195,7 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
 
         // act
         gate.Release();
-        await passed.Relayed.WaitAsync(AcceptanceHost.Deadline, ct);
+        await passed.Reported.WaitAsync(AcceptanceHost.Deadline, ct);
         var outside = Record.Exception(tracker.ShouldHaveNoWorkOutsideRuns);
         var second = await tracker.RunAsync(
             () => PublishInTransactionAsync(host, new OrderPlaced(2), ct),
@@ -301,39 +302,36 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         }
     }
 
-    // Registered after the tracker, so the tracker has heard of the relayed row by then.
-    private sealed class RelayedSignal : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    // Registered after the tracker, so the tracker has heard of the delivery by then.
+    private sealed class DeliverySignal(MessageDeliveryKind kind)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
     {
-        private readonly TaskCompletionSource _relayed =
+        private readonly TaskCompletionSource _reported =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task Relayed => _relayed.Task;
+        public Task Reported => _reported.Task;
 
         public void OnDelivery(in MessageDeliveryEvent delivery)
         {
-            if (delivery.Kind == MessageDeliveryKind.OutboxRelayed)
+            if (delivery.Kind == kind)
             {
-                _relayed.TrySetResult();
+                _reported.TrySetResult();
             }
         }
     }
 
-    private sealed class CommitAfterAcknowledgementGate : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    // Registered before the tracker, so the tracker hears of the commit only after the wait.
+    private sealed class CommitAfterAcknowledgementGate(Task acknowledged)
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
     {
-        private readonly TaskCompletionSource _acknowledged = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
         public IOutboxSignal? Relay { get; set; }
 
         public void OnDelivery(in MessageDeliveryEvent delivery)
         {
-            if (delivery.Kind == MessageDeliveryKind.Acknowledged)
-            {
-                _acknowledged.TrySetResult();
-            }
-            else if (delivery.Kind == MessageDeliveryKind.OutboxCommitted)
+            if (delivery.Kind == MessageDeliveryKind.OutboxCommitted)
             {
                 Relay!.Set();
-                if (!_acknowledged.Task.Wait(AcceptanceHost.Deadline))
+                if (!acknowledged.Wait(AcceptanceHost.Deadline))
                 {
                     throw new TimeoutException("The committed message was not relayed and acknowledged.");
                 }
