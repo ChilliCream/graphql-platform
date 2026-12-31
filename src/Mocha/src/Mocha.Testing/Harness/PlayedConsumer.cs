@@ -20,13 +20,16 @@ internal sealed class PlayedConsumer(Type messageType, Func<IConsumeContext, Val
     }
 
     /// <summary>
-    /// Configures the receive endpoint of the consumer. The other service answers once with its
-    /// failure, so the endpoint neither retries nor has an error queue.
+    /// Configures the receive endpoint of the consumer. The other service answers every message
+    /// once, so the endpoint has no retry, error queue or circuit breaker.
     /// </summary>
     public static void Configure(ReceiveEndpointConfiguration configuration)
     {
         configuration.Features.Set(new PlayedEndpointFeature());
         configuration.Features.Set(new ExceptionPolicyFeature());
+        configuration.Features
+            .GetOrSet<CircuitBreakerFeature>()
+            .Configure(options => options.Enabled = false);
         configuration.Features.Set(new ReceiveFaultEndpointFeature { IsDisabled = true });
         configuration.Features.Set(new ReceiveSkippedEndpointFeature { IsDisabled = true });
     }

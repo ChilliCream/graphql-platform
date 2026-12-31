@@ -113,6 +113,35 @@ public abstract partial class HarnessContractTests
     }
 
     [Fact]
+    public async Task Fail_Should_FailEveryRequest_When_MoreFailThanACircuitBreakerLetsThrough()
+    {
+        // arrange
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder => builder.Services.AddSingleton<TimeProvider>(
+                    new FakeTimeProvider(DateTimeOffset.UtcNow)))
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        host.Harness.On<ChargeCardRequest>().Fail(new InvalidOperationException("down"));
+        var errors = new List<Exception?>();
+
+        // act
+        for (var i = 0; i < 2 * CircuitBreakerOptions.Defaults.MinimumThroughput; i++)
+        {
+            errors.Add(
+                await Record
+                    .ExceptionAsync(() => RequestChargeAsync(host, $"o{i}"))
+                    .ConfigureAwait(false));
+        }
+
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // assert
+        Assert.All(errors, error => Assert.IsType<RemoteErrorException>(error));
+        host.Harness.Verify();
+    }
+
+    [Fact]
     public async Task Fail_Should_LeaveTheHostHandlerRunningOnce_When_TheEventIsPublished()
     {
         // arrange
