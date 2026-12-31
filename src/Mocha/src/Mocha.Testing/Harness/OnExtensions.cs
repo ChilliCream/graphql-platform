@@ -70,7 +70,9 @@ public static class OnExtensions
     /// </summary>
     /// <remarks>
     /// On a test clock, a handler of the host that waits for such a request does not keep the host
-    /// busy before the request has timed out.
+    /// busy until the request times out or the handler cancels it. A batch handler stays busy.
+    /// A handler that goes on without awaiting the request, or stops waiting without cancelling
+    /// it, does not keep the host busy before the request times out.
     /// </remarks>
     /// <param name="on">The request type that the harness handles.</param>
     public static void NeverReply<TRequest>(this IOn<TRequest, IEventRequest> on)

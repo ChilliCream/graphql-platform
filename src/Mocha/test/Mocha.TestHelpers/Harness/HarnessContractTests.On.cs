@@ -229,6 +229,74 @@ public abstract partial class HarnessContractTests
     }
 
     [Fact]
+    public async Task NeverReply_Should_CountTheHandlerAsBusy_When_ItGivesUpOnTheReply()
+    {
+        // arrange
+        var gates = new Gates();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder =>
+                {
+                    builder.Services.AddSingleton(gates);
+                    builder.Services.AddSingleton<TimeProvider>(clock);
+                    builder.AddEventHandler<GivingUpOrderHandler>();
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        host.Harness.On<ChargeCardRequest>().NeverReply();
+        await PublishOrderAsync(host, "o1").ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        clock.Advance(GivingUpOrderHandler.Timeout);
+        var busy = Record.Exception(host.Harness.Verify);
+        var wait = host.Harness.WaitUntilIdleAsync(TestToken);
+        var completedWhileHeld = wait.IsCompleted;
+        gates.Release("o1");
+        await wait.ConfigureAwait(false);
+
+        // assert
+        Assert.Contains("GivingUpOrderHandler", busy?.Message);
+        Assert.False(completedWhileHeld);
+        Assert.Equal(["gave up o1"], gates.Handled);
+        host.Harness.Verify();
+    }
+
+    [Fact]
+    public async Task NeverReply_Should_CountTheHandlerAsBusy_When_ItsTokenIsBeingCancelled()
+    {
+        // arrange
+        var gates = new Gates();
+        gates.Release("o1");
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder =>
+                {
+                    builder.Services.AddSingleton(gates);
+                    builder.Services.AddSingleton<TimeProvider>(
+                        new FakeTimeProvider(DateTimeOffset.UtcNow));
+                    builder.AddEventHandler<ChargingOrderHandler>();
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        host.Harness.On<ChargeCardRequest>().NeverReply();
+        await PublishOrderAsync(host, "o1").ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+        Exception? busy = null;
+
+        // Registered last, so it runs before the request of the handler hears of the cancel.
+        using var registration = gates.RequestToken.Register(
+            () => busy = Record.Exception(host.Harness.Verify));
+
+        // act
+        await gates.CancelRequestsAsync().ConfigureAwait(false);
+
+        // assert
+        Assert.Contains("ChargingOrderHandler", busy?.Message);
+    }
+
+    [Fact]
     public async Task Acknowledge_Should_CompleteTheRequest_When_ItDeclaresNoResponse()
     {
         // arrange
@@ -522,6 +590,31 @@ public abstract partial class HarnessContractTests
     }
 
     public sealed record CancelCardRequest(string OrderId) : IEventRequest;
+
+    // Cancels its charge after a timeout of its own, and is then held in its fallback.
+    public sealed class GivingUpOrderHandler(Gates gates, IMessageBus bus, TimeProvider clock)
+        : IEventHandler<OrderPlaced>
+    {
+        public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+
+        public async ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken)
+        {
+            using var timeout = new CancellationTokenSource(Timeout, clock);
+
+            try
+            {
+                await bus
+                    .RequestAsync(new ChargeCardRequest(message.OrderId), timeout.Token)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+            {
+                await gates
+                    .HoldAsync(message.OrderId, $"gave up {message.OrderId}", cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+    }
 
     // One delivery at a time, so that a message that was left in a queue is handled first.
     private Task<HarnessHost> StartOrdersHostAsync()

@@ -62,9 +62,10 @@ internal sealed record HarnessEvent
 
     /// <summary>
     /// The queue and the delivery of the handler that sends a request, on the start of that
-    /// dispatch, or null when no handler sends it.
+    /// dispatch, or null when no handler sends it. <c>IsAwaited</c> tells whether the handler
+    /// still waits for the reply.
     /// </summary>
-    public (string Source, string DeliveryId)? Requester { get; init; }
+    public (string Source, string DeliveryId, Func<bool> IsAwaited)? Requester { get; init; }
 
     public string? Token { get; init; }
 

@@ -29,7 +29,8 @@ internal sealed class WorkLedger(TimeProvider clock)
     private readonly Dictionary<string, HarnessEvent> _redeliveries = [];
 
     // The deliveries whose handler sent a request, by the message id of that request.
-    private readonly Dictionary<string, DeliveryKey> _requesters = [];
+    private readonly Dictionary<string, (DeliveryKey Delivery, Func<bool> IsAwaited)>
+        _requesters = [];
 
     // The requests that get no answer, each with the time at which its caller gives up.
     private readonly Dictionary<string, DateTimeOffset> _unanswered = [];
@@ -59,9 +60,13 @@ internal sealed class WorkLedger(TimeProvider clock)
         {
             case HarnessStage.DispatchStarted:
                 _scopes[item.Work!] = item;
-                if (item is { MessageId: { } requestId, Requester: var (source, deliveryId) })
+                if (item is
+                    {
+                        MessageId: { } requestId,
+                        Requester: var (source, deliveryId, isAwaited)
+                    })
                 {
-                    _requesters[requestId] = new(source, deliveryId);
+                    _requesters[requestId] = (new(source, deliveryId), isAwaited);
                 }
 
                 break;
@@ -247,8 +252,10 @@ internal sealed class WorkLedger(TimeProvider clock)
     private IEnumerable<DeliveryKey> WaitingForNoAnswer(
         ILookup<string, DateTimeOffset> unanswered)
         => _requesters
-            .Where(r => unanswered[r.Key].Any(due => due > clock.GetUtcNow()))
-            .Select(r => r.Value);
+            .Where(
+                r => unanswered[r.Key].Any(due => due > clock.GetUtcNow())
+                    && r.Value.IsAwaited())
+            .Select(r => r.Value.Delivery);
 
     private void AccountOutbox(HarnessEvent item)
     {
@@ -423,7 +430,7 @@ internal sealed class WorkLedger(TimeProvider clock)
             // The handler has ended or starts again, so it does not wait for a request any more.
             foreach (var (requestId, requester) in _requesters)
             {
-                if (requester == delivery)
+                if (requester.Delivery == delivery)
                 {
                     _requesters.Remove(requestId);
                 }

@@ -612,6 +612,22 @@ public sealed class WorkLedgerTests
     }
 
     [Fact]
+    public void Pending_Should_KeepTheRequester_When_ItNoLongerWaitsForTheReply()
+    {
+        // arrange
+        var ledger = Delivering(new FakeTimeProvider(s_now));
+        var isAwaited = true;
+        Request(ledger, "r1", () => isAwaited);
+        ledger.LeaveUnanswered("r1", s_later);
+
+        // act
+        isAwaited = false;
+
+        // assert
+        Assert.Equal([PendingWorkKind.Receive, PendingWorkKind.QueuedCopy], Kinds(ledger));
+    }
+
+    [Fact]
     public void Pending_Should_KeepTheRequester_When_NoAnswerIsAwaitedOnTheSystemClock()
     {
         // arrange
@@ -1157,7 +1173,10 @@ public sealed class WorkLedgerTests
     }
 
     // The handler of the delivery "d1" sends a request, and the dispatch of it ends.
-    private static void Request(WorkLedger ledger, string requestId)
+    private static void Request(
+        WorkLedger ledger,
+        string requestId,
+        Func<bool>? isAwaited = null)
     {
         var work = new object();
         ledger.Account(
@@ -1166,7 +1185,7 @@ public sealed class WorkLedgerTests
                 Stage = HarnessStage.DispatchStarted,
                 Work = work,
                 MessageId = requestId,
-                Requester = (Orders, "d1")
+                Requester = (Orders, "d1", isAwaited ?? (static () => true))
             });
         ledger.Account(new HarnessEvent { Stage = HarnessStage.DispatchEnded, Work = work });
     }

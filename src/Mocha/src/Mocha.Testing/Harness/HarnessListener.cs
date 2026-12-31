@@ -111,12 +111,34 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             ? null
             : HandledBy(context)?.Features.Get<ReceiveConsumerFeature>()?.CurrentConsumer;
 
-    private static (string Source, string DeliveryId)? RequesterOf(IDispatchContext context)
+    private static (string Source, string DeliveryId, Func<bool> IsAwaited)? RequesterOf(
+        IDispatchContext context)
         => HandledBy(context) is IReceiveContext handled
             && SourceOf(handled) is { } source
             && handled.Features.Get<ReceiveDeliveryFeature>()?.DeliveryId is { } id
-                ? (source, id)
+            && context.CorrelationId is { } correlationId
+                ? (source, id, AwaitedBy(context, correlationId))
                 : null;
+
+    // Whether the sender of the request still waits for its reply. The function holds no part of
+    // the dispatch context, which is pooled.
+    private static Func<bool> AwaitedBy(IDispatchContext context, string correlationId)
+    {
+        var responses = context.Runtime.Services.GetRequiredService<DeferredResponseManager>();
+        var cancellationToken = context.CancellationToken;
+
+        return () =>
+        {
+            var reply = responses.GetPromise(correlationId);
+
+            // Observes the failure of the request, so that it is not reported as unobserved.
+            _ = reply.ContinueWith(static t => t.Exception, TaskScheduler.Default);
+
+            // A cancelled wait can end later than the cancellation, which the token shows at
+            // once. A wait that ends during the cancellation leaves the token as it was.
+            return !cancellationToken.IsCancellationRequested && !reply.IsCompleted;
+        };
+    }
 
     // The context of the message whose handler makes the bus call.
     private static IConsumeContext? HandledBy(IDispatchContext context)
