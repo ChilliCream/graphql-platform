@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
-using static Foam.AotTests.Steps;
 using static Foam.Flow;
 
 namespace Foam.AotTests;
@@ -23,9 +22,9 @@ internal sealed partial record AddOne(IStep<int> Source)
 internal sealed partial record ObservedPipeline(int Value, Task Resume)
 {
     private IStep<int> Execute()
-        => from first in Constant(Value)
-           from second in ReadLater(first + 1, Resume)
-           from third in AddOne(Twice(second))
+        => from first in new Constant(Value)
+           from second in Values.ReadLater(first + 1, Resume)
+           from third in new AddOne(new Twice(second))
            select third;
 }
 
@@ -65,8 +64,11 @@ internal static class ListenerProbe
         var executor = scope.ServiceProvider.GetRequiredService<IStepExecutor>();
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var pending = executor.ExecuteAsync(ObservedPipeline(3, resume.Task));
-        Check("Calls before release", "start ReadValue, end ReadValue, start ReadLater", string.Join(", ", calls));
+        var pending = executor.ExecuteAsync(new ObservedPipeline(3, resume.Task));
+        Check(
+            "Calls before release",
+            "start Values.ReadValue, end Values.ReadValue, start Values.ReadLater",
+            string.Join(", ", calls));
         resume.SetResult();
         var result = await pending;
 
@@ -74,11 +76,11 @@ internal static class ListenerProbe
         var observed = string.Join(", ", calls);
         Check(
             "Calls",
-            "start ReadValue, end ReadValue, start ReadLater, end ReadLater, start Twice, end Twice",
+            "start Values.ReadValue, end Values.ReadValue, start Values.ReadLater, end Values.ReadLater, start Twice, end Twice",
             observed);
         Console.WriteLine($"Listener: {observed}");
         var traced = string.Join(", ", spans);
-        Check("Spans", "Foam.AotTests.ReadLater, Foam.AotTests.AddOne, Foam.AotTests.ObservedPipeline", traced);
+        Check("Spans", "Foam.AotTests.Values.ReadLater, Foam.AotTests.AddOne, Foam.AotTests.ObservedPipeline", traced);
         Console.WriteLine($"Spans: {traced}");
         var recorded = string.Join(", ", measured);
         Check("Durations", traced, recorded);
@@ -96,7 +98,9 @@ internal static class ListenerProbe
     private sealed class CallListener(List<string> calls) : StepListener
     {
         public override bool CanHandle(StepInfo step)
-            => step.Type == typeof(ReadValue) || step.Type == typeof(ReadLater) || step.Type == typeof(Twice);
+            => step.Type == typeof(Values.ReadValue)
+            || step.Type == typeof(Values.ReadLater)
+            || step.Type == typeof(Twice);
 
         public override IDisposable Execute(StepInfo step)
         {

@@ -8,15 +8,15 @@ public partial class RecoveryTests
 {
     [Theory]
     [InlineData(
-        "new LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error<__Error__>(new __Error__()), _ => failure })",
+        "new S.LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error<__Error__>(new __Error__()), _ => failure })",
         "Error<Error>(new Error())",
         "App.Error")]
     [InlineData(
-        "new LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error((__Error__)new __Error__()), _ => failure })",
+        "new S.LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error((__Error__)new __Error__()), _ => failure })",
         "Error((Error)new Error())",
         "App.Error")]
     [InlineData(
-        "new LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error(new __Error__()), _ => failure })",
+        "new S.LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error(new __Error__()), _ => failure })",
         "Error(new Error())",
         "App.Error")]
     [InlineData(
@@ -28,15 +28,15 @@ public partial class RecoveryTests
         "Error",
         "App.Other")]
     [InlineData(
-        "new LoadError().OrElse(failure => failure switch { __Error__ => Steps.LoadOther(), _ => failure })",
+        "new LoadError().OrElse(failure => failure switch { __Error__ => S.LoadOther(), _ => failure })",
         "Error",
         "App.Other")]
     [InlineData(
-        "new LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error(new Other()), _ => failure })",
+        "new S.LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error(new Other()), _ => failure })",
         null,
         "App.Other")]
     [InlineData(
-        "new LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error<Other>(new Derived()), _ => failure })",
+        "new S.LoadOther().OrElse(failure => failure switch { Other => (Result<int>)Error<Other>(new Derived()), _ => failure })",
         null,
         "App.Other")]
     public async Task Generate_Should_CheckFinalErrorBindings_When_AGeneratedUnionCanShadowAnAuthoredType(
@@ -54,9 +54,12 @@ public partial class RecoveryTests
             public record Other;
             public record Derived : Other;
 
-            [Step] public sealed partial record LoadOther
+            public static partial class S
             {
-                private Result<int> Execute() => Error(new Other());
+                [Step] public sealed partial record LoadOther
+                {
+                    private Result<int> Execute() => Error(new Other());
+                }
             }
 
             [Step] public sealed partial record LoadError

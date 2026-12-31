@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using Foam.Resilience;
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
-using static Foam.Tests.StepReplacements.Steps;
+using static Foam.Tests.StepReplacements.PriceStepsExtensions;
 
 namespace Foam.Tests.StepReplacements;
 
@@ -50,7 +50,7 @@ public sealed class StepReplacementTests
     public async Task ExecuteAsync_Should_ReplaceTheStep_When_TheCompositionCallsIt(string place, bool compiled)
     {
         // arrange
-        var replacement = ReadPrice.Replace(static async (step, _) => step.Id + 1000);
+        var replacement = PriceSteps.ReadPrice.Replace(static async (step, _) => step.Id + 1000);
 
         // act
         var original = await RunAsync(place, StepRuntime.Default, compiled);
@@ -77,7 +77,7 @@ public sealed class StepReplacementTests
     {
         // arrange
         var names = new List<string>();
-        var replacement = PassPrice.Replace(
+        var replacement = PriceSteps.PassPrice.Replace(
             (step, _) =>
             {
                 names.Add(step.Name);
@@ -100,7 +100,7 @@ public sealed class StepReplacementTests
     public async Task ExecuteAsync_Should_ReplaceAStructStep_When_ACompositionCallsIt(bool compiled)
     {
         // arrange
-        var runtime = new StepRuntime(AddTax.Replace(static async (step, _) => step.Price * 2));
+        var runtime = new StepRuntime(PriceSteps.AddTax.Replace(static async (step, _) => step.Price * 2));
 
         // act
         var result = await RunAsync(ChainPrice.Plan, new ChainPrice(1), runtime, compiled);
@@ -118,7 +118,7 @@ public sealed class StepReplacementTests
         var calls = new List<int>();
         var runtime = new StepRuntime(
             SumPrices.Replace(static async (step, _) => step.Id + 7),
-            ReadPrice.Replace(
+            PriceSteps.ReadPrice.Replace(
                 async (step, _) =>
                 {
                     calls.Add(step.Id);
@@ -146,7 +146,8 @@ public sealed class StepReplacementTests
         int expected)
     {
         // arrange
-        var runtime = new StepRuntime(ReadPrice.Replace(static async (step, _) => step.Id + 1000).In<SumPrices>(call));
+        var runtime = new StepRuntime(
+            PriceSteps.ReadPrice.Replace(static async (step, _) => step.Id + 1000).In<SumPrices>(call));
 
         // act
         var result = await RunAsync(SumPrices.Plan, new SumPrices(1), runtime, compiled);
@@ -161,7 +162,7 @@ public sealed class StepReplacementTests
     public async Task ExecuteAsync_Should_LimitTheReplacement_When_ANestedCompositionCallsTheSameStep(bool compiled)
     {
         // arrange
-        var replacement = ReadPrice.Replace(static async (step, _) => step.Id + 1000);
+        var replacement = PriceSteps.ReadPrice.Replace(static async (step, _) => step.Id + 1000);
 
         // act
         var inner = await RunAsync(
@@ -196,7 +197,7 @@ public sealed class StepReplacementTests
     {
         // arrange
         var runtime = new StepRuntime(
-            ReadPrice.Replace(static async (step, _) => step.Id + 1000).In<EitherPrice>(call));
+            PriceSteps.ReadPrice.Replace(static async (step, _) => step.Id + 1000).In<EitherPrice>(call));
 
         // act
         var result = await RunAsync(EitherPrice.Plan, new EitherPrice(first), runtime, compiled);
@@ -213,7 +214,7 @@ public sealed class StepReplacementTests
         // arrange
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var runtime = new StepRuntime(
-            ReadPrice.Replace(
+            PriceSteps.ReadPrice.Replace(
                 async (step, _) =>
                 {
                     await resume.Task;
@@ -240,8 +241,8 @@ public sealed class StepReplacementTests
         // arrange
         var taxed = 0;
         var runtime = new StepRuntime(
-            ReadPrice.Replace(static async (step, _) => new MissingPrice(step.Id)),
-            AddTax.Replace(async (_, _) => ++taxed));
+            PriceSteps.ReadPrice.Replace(static async (step, _) => new MissingPrice(step.Id)),
+            PriceSteps.AddTax.Replace(async (_, _) => ++taxed));
 
         // act
         var result = await RunAsync(ChainPrice.Plan, new ChainPrice(1), runtime, compiled);
@@ -258,7 +259,7 @@ public sealed class StepReplacementTests
     {
         // arrange
         var fault = new IOException("replacement");
-        var runtime = new StepRuntime(ReadPrice.Replace((_, _) => throw fault));
+        var runtime = new StepRuntime(PriceSteps.ReadPrice.Replace((_, _) => throw fault));
 
         // act
         var error = await Assert.ThrowsAsync<IOException>(() =>
@@ -278,7 +279,7 @@ public sealed class StepReplacementTests
         using var source = new CancellationTokenSource();
         source.Cancel();
         var runs = 0;
-        var runtime = new StepRuntime(ReadPrice.Replace(async (_, _) => ++runs));
+        var runtime = new StepRuntime(PriceSteps.ReadPrice.Replace(async (_, _) => ++runs));
         var plan = compiled ? ChainPrice.Plan : ChainPrice.Plan.RewriteWithoutCompiledMethods();
 
         // act
@@ -297,7 +298,7 @@ public sealed class StepReplacementTests
     public async Task ExecuteAsync_Should_Throw_When_TheReplacementReturnsNoOutcome(bool compiled)
     {
         // arrange
-        var runtime = new StepRuntime(ReadPrice.Replace(static (_, _) => default));
+        var runtime = new StepRuntime(PriceSteps.ReadPrice.Replace(static (_, _) => default));
 
         // act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -314,12 +315,12 @@ public sealed class StepReplacementTests
         // arrange
         var executor = new StepExecutor(
             new StepRuntime(
-                ReadPrice.Replace(static async (_, _) => 1),
+                PriceSteps.ReadPrice.Replace(static async (_, _) => 1),
                 ChainPrice.Replace(static async (_, _) => 100)));
 
         // act
         var step = await executor.ExecuteAsync<int>(ReadPrice(1), TestContext.Current.CancellationToken);
-        var composition = await executor.ExecuteAsync<int>(ChainPrice(1), TestContext.Current.CancellationToken);
+        var composition = await executor.ExecuteAsync<int>(new ChainPrice(1), TestContext.Current.CancellationToken);
 
         // assert
         Assert.Equal((10, 2), (step.Value, composition.Value));
@@ -329,7 +330,7 @@ public sealed class StepReplacementTests
     public void Replace_Should_RejectNull()
     {
         // act
-        var typed = Assert.Throws<ArgumentNullException>(() => ReadPrice.Replace(null!));
+        var typed = Assert.Throws<ArgumentNullException>(() => PriceSteps.ReadPrice.Replace(null!));
         var composition = Assert.Throws<ArgumentNullException>(() => ChainPrice.Replace(null!));
 
         // assert
@@ -342,7 +343,7 @@ public sealed class StepReplacementTests
     public async Task StackTrace_Should_BeTheSame_When_AnotherStepIsReplaced(bool compiled)
     {
         // arrange
-        var replaced = new StepRuntime(ReadPrice.Replace(static async (step, _) => step.Id + 1000));
+        var replaced = new StepRuntime(PriceSteps.ReadPrice.Replace(static async (step, _) => step.Id + 1000));
 
         // act
         var original = await TraceAsync(StepRuntime.Default);
@@ -373,7 +374,8 @@ public sealed class StepReplacementTests
     public async Task StackTrace_Should_ShowTheCallInTheComposition_When_TheReplacementThrows()
     {
         // arrange
-        var runtime = new StepRuntime(ThrowPrice.Replace(static (_, _) => throw new IOException("replacement")));
+        var runtime = new StepRuntime(
+            PriceSteps.ThrowPrice.Replace(static (_, _) => throw new IOException("replacement")));
 
         // act
         var original = await FrameAsync(StepRuntime.Default);
@@ -430,7 +432,7 @@ public sealed class StepReplacementTests
             "timeout" => RunAsync(TimedPrice.Plan, new TimedPrice(1), runtime, compiled),
             "timeout in retry" => RunAsync(GuardedPrice.Plan, new GuardedPrice(1), runtime, compiled),
             "recursion" => RunAsync(CountedPrice.Plan, new CountedPrice(3), runtime, compiled),
-            "interface" => RunAsync(PassedPrice.Plan, new PassedPrice(new ReadPrice(1)), runtime, compiled),
+            "interface" => RunAsync(PassedPrice.Plan, new PassedPrice(new PriceSteps.ReadPrice(1)), runtime, compiled),
             "async" => RunAsync(DelayedPrice.Plan, new DelayedPrice(1), runtime, compiled),
             _ => throw new ArgumentOutOfRangeException(nameof(place))
         };
@@ -473,50 +475,53 @@ internal sealed record MissingPrice(int Id);
 
 internal sealed record TranslatedPrice(int Id);
 
-[Step]
-internal sealed partial record ReadPrice(int Id)
+internal static partial class PriceSteps
 {
-    private Result<int> Execute() => Id < 0 ? Error(new MissingPrice(Id)) : Ok(Id * 10);
-}
-
-[Step]
-internal sealed partial record MissPrice(int Id)
-{
-    private Result<int> Execute() => Error(new MissingPrice(Id));
-}
-
-[Step]
-internal readonly partial record struct AddTax(int Price)
-{
-    private int Execute() => Price + 1;
-}
-
-[Step]
-internal sealed partial record ReleasePrice(int Id)
-{
-    private void Execute() => GC.KeepAlive(Id);
-}
-
-[Step]
-internal sealed partial record DelayPrice(int Id)
-{
-    private async ValueTask<int> Execute(CancellationToken cancellationToken)
+    [Step]
+    internal sealed partial record ReadPrice(int Id)
     {
-        await Task.Delay(1, cancellationToken);
-        return Id;
+        private Result<int> Execute() => Id < 0 ? Error(new MissingPrice(Id)) : Ok(Id * 10);
     }
-}
 
-[Step]
-internal sealed partial record ThrowPrice(int Price)
-{
-    private int Execute() => throw new IOException($"price {Price > 0}");
-}
+    [Step]
+    internal sealed partial record MissPrice(int Id)
+    {
+        private Result<int> Execute() => Error(new MissingPrice(Id));
+    }
 
-[Step]
-internal sealed partial record PassPrice(IStep<int> Price, string Name)
-{
-    private IStep<int> Execute() => Price;
+    [Step]
+    internal readonly partial record struct AddTax(int Price)
+    {
+        private int Execute() => Price + 1;
+    }
+
+    [Step]
+    internal sealed partial record ReleasePrice(int Id)
+    {
+        private void Execute() => GC.KeepAlive(Id);
+    }
+
+    [Step]
+    internal sealed partial record DelayPrice(int Id)
+    {
+        private async ValueTask<int> Execute(CancellationToken cancellationToken)
+        {
+            await Task.Delay(1, cancellationToken);
+            return Id;
+        }
+    }
+
+    [Step]
+    internal sealed partial record ThrowPrice(int Price)
+    {
+        private int Execute() => throw new IOException($"price {Price > 0}");
+    }
+
+    [Step]
+    internal sealed partial record PassPrice(IStep<int> Price, string Name)
+    {
+        private IStep<int> Execute() => Price;
+    }
 }
 
 [Step]
@@ -546,7 +551,7 @@ internal sealed partial record SumPrices(int Id)
 [Step]
 internal sealed partial record NestedPrice(int Id)
 {
-    private IStep<int> Execute() => SumPrices(Id).Then(sum => ReadPrice(sum));
+    private IStep<int> Execute() => new SumPrices(Id).Then(sum => ReadPrice(sum));
 }
 
 [Step]
@@ -639,7 +644,7 @@ internal sealed partial record GuardedPrice(int Id)
 internal sealed partial record CountedPrice(int Remaining)
 {
     private IStep<int> Execute()
-        => Remaining == 0 ? ReadPrice(Remaining) : CountedPrice(Remaining - 1).Map(price => price + 1);
+        => Remaining == 0 ? ReadPrice(Remaining) : new CountedPrice(Remaining - 1).Map(price => price + 1);
 }
 
 [Step]
@@ -657,7 +662,7 @@ internal sealed partial record DelayedPrice(int Id)
 [Step]
 internal sealed partial record FaultyPrice(int Id)
 {
-    internal const int ThrowLine = 662;
+    internal const int ThrowLine = 667;
 
     private IStep<int> Execute() => ReadPrice(Id).Then(price => ThrowPrice(price));
 }

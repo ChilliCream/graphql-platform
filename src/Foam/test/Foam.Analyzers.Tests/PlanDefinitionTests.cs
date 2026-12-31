@@ -108,20 +108,23 @@ public class PlanDefinitionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Requests.Steps;
+            using static Requests.SExtensions;
 
             namespace Requests;
 
-            [Step]
-            internal readonly partial record struct ReadNumber(int Number)
+            public static partial class S
             {
-                private Result<int> Execute() => Ok(Number);
-            }
+                [Step]
+                internal readonly partial record struct ReadNumber(int Number)
+                {
+                    private Result<int> Execute() => Ok(Number);
+                }
 
-            [Step]
-            internal sealed partial record Format(int Number, string Prefix, string Suffix)
-            {
-                private ValueTask<Result<string>> Execute() => ValueTask.FromResult(Ok($"{Prefix}{Number}{Suffix}"));
+                [Step]
+                internal sealed partial record Format(int Number, string Prefix, string Suffix)
+                {
+                    private ValueTask<Result<string>> Execute() => ValueTask.FromResult(Ok($"{Prefix}{Number}{Suffix}"));
+                }
             }
 
             [Step]
@@ -147,23 +150,26 @@ public class PlanDefinitionTests
         var test = new CompilationTest("""
             using System.Threading.Tasks;
             using Foam;
-            using static Requests.Steps;
+            using static Requests.SExtensions;
 
             namespace Requests;
 
-            [Step]
-            internal readonly partial record struct Read(int Value)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(Value);
-            }
-
-            [Step]
-            internal readonly partial record struct Fetch(int Value)
-            {
-                private async ValueTask<Result<int>> Execute()
+                [Step]
+                internal readonly partial record struct Read(int Value)
                 {
-                    await Task.Yield();
-                    return Flow.Ok(Value);
+                    private Result<int> Execute() => Flow.Ok(Value);
+                }
+
+                [Step]
+                internal readonly partial record struct Fetch(int Value)
+                {
+                    private async ValueTask<Result<int>> Execute()
+                    {
+                        await Task.Yield();
+                        return Flow.Ok(Value);
+                    }
                 }
             }
 
@@ -195,14 +201,17 @@ public class PlanDefinitionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Requests.Steps;
+            using static Requests.SExtensions;
 
             namespace Requests;
 
-            [Step]
-            internal readonly partial record struct AsyncNumber(int Value)
+            public static partial class S
             {
-                private ValueTask<int> Execute() => ValueTask.FromResult(Value);
+                [Step]
+                internal readonly partial record struct AsyncNumber(int Value)
+                {
+                    private ValueTask<int> Execute() => ValueTask.FromResult(Value);
+                }
             }
 
             [Step]
@@ -219,7 +228,7 @@ public class PlanDefinitionTests
         // assert
         run.AssertValid();
         Assert.Contains(
-            "CallAsync<global::System.Int32, global::Requests.AsyncNumber>(",
+            "CallAsync<global::System.Int32, global::Requests.S.AsyncNumber>(",
             generated,
             StringComparison.Ordinal);
     }
@@ -235,16 +244,19 @@ public class PlanDefinitionTests
 
             namespace Requests;
 
-            [Step]
-            internal sealed partial record ReadNumber(int Number)
+            public static partial class S
             {
-                private Result<int> Execute() => Ok(Number);
+                [Step]
+                internal sealed partial record ReadNumber(int Number)
+                {
+                    private Result<int> Execute() => Ok(Number);
+                }
             }
             """;
         var test = new CompilationTest(leaf);
         test.Add("""
             using Foam;
-            using static Requests.Steps;
+            using static Requests.SExtensions;
 
             namespace Requests;
 
@@ -266,20 +278,26 @@ public class PlanDefinitionTests
         before.AssertValid();
         after.AssertValid();
         Assert.Empty(await after.AnalyzeAsync());
-        Assert.Equal(fresh.GetSource("Foam.Leaf.Requests.ReadNumber"),
-            after.GetSource("Foam.Leaf.Requests.ReadNumber"));
+        Assert.Equal(
+            fresh.GetSource("Foam.Leaf.Requests.S.ReadNumber"),
+            after.GetSource("Foam.Leaf.Requests.S.ReadNumber"));
         Assert.Equal(fresh.GetSource("Foam.Root.Requests.ReadTwice"), after.GetSource("Foam.Root.Requests.ReadTwice"));
         Assert.Equal((1, 1), (after.Count("Foam.Leaf.Sources", IncrementalStepRunReason.Modified),
             after.Count("Foam.Root.Sources", IncrementalStepRunReason.Modified)));
         Assert.Equal((true, false), (IsSynchronous(before), IsSynchronous(after)));
-        await after.GetSnapshot(previous: before, contractType: "Requests.ReadNumber")
+        await after
+            .GetSnapshot(previous: before, contractType: "Requests.S+ReadNumber")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
 
         static bool IsSynchronous(RunResult run)
-            => run.Output.GetTypeByMetadataName("Requests.ReadNumber")!.GetAttributes()
-                .Single(attribute => attribute.AttributeClass?.ToDisplayString()
-                    == typeof(StepContractAttribute).FullName)
-                .NamedArguments.Any(argument => argument.Key == nameof(StepContractAttribute.IsSynchronous)
-                    && argument.Value.Value is true);
+            => run
+                .Output.GetTypeByMetadataName("Requests.S+ReadNumber")!
+                .GetAttributes()
+                .Single(attribute =>
+                    attribute.AttributeClass?.ToDisplayString() == typeof(StepContractAttribute).FullName
+                )
+                .NamedArguments.Any(argument =>
+                    argument.Key == nameof(StepContractAttribute.IsSynchronous) && argument.Value.Value is true
+                );
     }
 }

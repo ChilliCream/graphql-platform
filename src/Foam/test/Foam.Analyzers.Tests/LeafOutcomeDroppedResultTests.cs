@@ -199,7 +199,7 @@ public sealed class LeafOutcomeDroppedResultTests
             using System;
             using System.Threading.Tasks;
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             using static Foam.Flow;
 
             namespace App;
@@ -216,9 +216,12 @@ public sealed class LeafOutcomeDroppedResultTests
                 private Result<int> Execute() => Id == 0 ? Ok(Id) : Error(new Denied());
             }
 
-            [Step] public sealed partial record Note
+            public static partial class S
             {
-                private int Execute() => 1;
+                [Step] public sealed partial record Note
+                {
+                    private int Execute() => 1;
+                }
             }
 
             public sealed class Store

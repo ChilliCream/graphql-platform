@@ -11,7 +11,7 @@ public sealed class StepReplacementGeneratorTests
         using Foam;
         using Model;
         using static Foam.Flow;
-        using static Simple.Steps;
+        using static Simple.SExtensions;
 
         namespace Model
         {
@@ -53,39 +53,42 @@ public sealed class StepReplacementGeneratorTests
             {
                 private IStep<int> Execute()
                     => from project in GetProjectById(Id)
-                       from sum in ThreeSteps(project.Id)
+                       from sum in new ThreeSteps(project.Id)
                        select sum;
             }
 
-            [Step]
-            public sealed partial record GetProjectById(int Id)
+            public static partial class S
             {
-                private async ValueTask<Result<Project>> Execute(IProjects projects, CancellationToken cancellationToken)
-                    => await projects.FindAsync(Id, cancellationToken) is { } project
-                        ? Ok(project)
-                        : Error(new ProjectNotFound(Id));
-            }
-
-            [Step]
-            public readonly partial record struct CanWrite(Project Project)
-            {
-                private Result<Unit> Execute() => Project.IsReadOnly ? Error(new AccessDenied(Project.Id)) : Ok();
-            }
-
-            [Step]
-            public sealed partial record SaveProject(Project Project)
-            {
-                private async ValueTask<Project> Execute(IProjects projects, CancellationToken cancellationToken)
+                [Step]
+                public sealed partial record GetProjectById(int Id)
                 {
-                    await projects.SaveAsync(Project, cancellationToken);
-                    return Project;
+                    private async ValueTask<Result<Project>> Execute(IProjects projects, CancellationToken cancellationToken)
+                        => await projects.FindAsync(Id, cancellationToken) is { } project
+                            ? Ok(project)
+                            : Error(new ProjectNotFound(Id));
                 }
-            }
 
-            [Step]
-            public readonly partial record struct PlainS(int Value)
-            {
-                private int Execute() => Value + 1;
+                [Step]
+                public readonly partial record struct CanWrite(Project Project)
+                {
+                    private Result<Unit> Execute() => Project.IsReadOnly ? Error(new AccessDenied(Project.Id)) : Ok();
+                }
+
+                [Step]
+                public sealed partial record SaveProject(Project Project)
+                {
+                    private async ValueTask<Project> Execute(IProjects projects, CancellationToken cancellationToken)
+                    {
+                        await projects.SaveAsync(Project, cancellationToken);
+                        return Project;
+                    }
+                }
+
+                [Step]
+                public readonly partial record struct PlainS(int Value)
+                {
+                    private int Execute() => Value + 1;
+                }
             }
         }
         """;
@@ -208,7 +211,7 @@ public sealed class StepReplacementGeneratorTests
                 {
                     public static class Probe
                     {
-                        public static StepReplacement Create() => CanWrite.Replace(async (step, _) => {{outcome}});
+                        public static StepReplacement Create() => S.CanWrite.Replace(async (step, _) => {{outcome}});
                     }
                 }
 
@@ -218,7 +221,7 @@ public sealed class StepReplacementGeneratorTests
 
                     public static class Probe
                     {
-                        public static StepReplacement Create() => CanWrite.Replace(async (step, _) => {{outcome}});
+                        public static StepReplacement Create() => S.CanWrite.Replace(async (step, _) => {{outcome}});
                     }
                 }
                 """;

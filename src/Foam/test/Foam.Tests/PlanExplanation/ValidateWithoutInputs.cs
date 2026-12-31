@@ -1,10 +1,8 @@
 using static Foam.Flow;
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 [Step]
 internal sealed partial record ValidateWithoutInputs
 {
-    private IStep<int> Execute() => Validate(Hold(1), Hold(2)).Then((x, y) => Hold(x));
+    private IStep<int> Execute() => Validate(ValueSteps.Hold(1), ValueSteps.Hold(2)).Then((x, y) => ValueSteps.Hold(x));
 }

@@ -1,7 +1,6 @@
 using Foam.ForwardingFixtures;
 using Foam.Tests.FixedExecution;
 using static Foam.Flow;
-using static Foam.ForwardingFixtures.Steps;
 
 namespace Foam.Tests;
 
@@ -29,10 +28,10 @@ public sealed class CompiledEntryBehaviorTests
 
         static async ValueTask<Result<int>> RunHandwritten(ExecutionProbe probe)
         {
-            var source = await new FixedSeed(probe).RunAsync(default);
-            var check = await new FixedCheck(source.Value, probe).RunAsync(default);
+            var source = await new Stages.FixedSeed(probe).RunAsync(default);
+            var check = await new Stages.FixedCheck(source.Value, probe).RunAsync(default);
             Assert.True(check.IsOk);
-            return await new FixedFinish(source.Value, probe).RunAsync(default);
+            return await new Stages.FixedFinish(source.Value, probe).RunAsync(default);
         }
     }
 
@@ -68,7 +67,7 @@ public sealed class CompiledEntryBehaviorTests
         // act
         var direct = step.RunAsync(default).AsTask();
         var walked = StepRuntime
-            .Default.RunAsync(ForwardingFixtures.GeneratedFaultedLeaf.Plan, step, default)
+            .Default.RunAsync(GeneratedFaultedLeaf.Plan, step, default)
             .AsTask();
         Assert.Same(error, await Assert.ThrowsAnyAsync<OperationCanceledException>(() => direct));
         Assert.Same(error, await Assert.ThrowsAnyAsync<OperationCanceledException>(() => walked));
@@ -117,23 +116,23 @@ public sealed class CompiledEntryBehaviorTests
 [Step]
 internal sealed partial record GeneratedFaultedDirect(OperationCanceledException Error)
 {
-    private IStep<int> Execute() => GeneratedFaultedLeaf(Error);
+    private IStep<int> Execute() => new GeneratedFaultedLeaf(Error);
 }
 
 [Step]
 internal sealed partial record GeneratedFaultedSource(OperationCanceledException Error)
 {
-    private IStep<int> Execute() => GeneratedFaultedLeaf(Error).Then(value => Ok(value));
+    private IStep<int> Execute() => new GeneratedFaultedLeaf(Error).Then(value => Ok(value));
 }
 
 [Step]
 internal sealed partial record GeneratedFaultedContinuation(OperationCanceledException Error)
 {
-    private IStep<int> Execute() => Ok(1).Then(_ => GeneratedFaultedLeaf(Error));
+    private IStep<int> Execute() => Ok(1).Then(_ => new GeneratedFaultedLeaf(Error));
 }
 
 [Step]
 internal sealed partial record GeneratedFaultedMap(OperationCanceledException Error)
 {
-    private IStep<int> Execute() => GeneratedFaultedLeaf(Error).Map(value => value + 1);
+    private IStep<int> Execute() => new GeneratedFaultedLeaf(Error).Map(value => value + 1);
 }

@@ -7,36 +7,39 @@ public sealed class WarningDiagnosticTests
     private const string Source = """
         using Foam;
         using static Foam.Flow;
-        using static App.Steps;
+        using static App.SExtensions;
 
         namespace App;
 
         public sealed record Missing<T>(T Id);
         public sealed record Locked;
 
-        [Step] public readonly partial record struct Load(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Ok(Id);
-        }
-
-        [Step] public readonly partial record struct LoadName(int Id)
-        {
-            private Result<string> Execute() => Ok(Id.ToString());
-        }
-
-        [Step] public readonly partial record struct Find(int Id)
-        {
-            private Result<int> Execute() => Id < 0 ? Error(new Missing<int>(Id)) : Ok(Id);
-        }
-
-        [Step] public readonly partial record struct Lookup(int Id)
-        {
-            private Result<int> Execute() => Id switch
+            [Step] public readonly partial record struct Load(int Id)
             {
-                0 => Error(new Missing<int>(Id)),
-                1 => Error(new Locked()),
-                _ => Ok(Id)
-            };
+                private Result<int> Execute() => Ok(Id);
+            }
+
+            [Step] public readonly partial record struct LoadName(int Id)
+            {
+                private Result<string> Execute() => Ok(Id.ToString());
+            }
+
+            [Step] public readonly partial record struct Find(int Id)
+            {
+                private Result<int> Execute() => Id < 0 ? Error(new Missing<int>(Id)) : Ok(Id);
+            }
+
+            [Step] public readonly partial record struct Lookup(int Id)
+            {
+                private Result<int> Execute() => Id switch
+                {
+                    0 => Error(new Missing<int>(Id)),
+                    1 => Error(new Locked()),
+                    _ => Ok(Id)
+                };
+            }
         }
 
         """;

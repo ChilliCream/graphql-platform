@@ -93,18 +93,21 @@ public sealed class GenericConstraintTests
             public class Base { public int Id => 42; }
             public sealed class Item : Base, IHasId;
 
-            [Step] {{declaration}}
+            public static partial class S
+            {
+                [Step] {{declaration}}
+            }
 
             [Step]
             public sealed partial record Pipeline
             {
-                private IStep<{{resultType}}> Execute() => Steps.{{call}};
+                private IStep<{{resultType}}> Execute() => S.{{call}};
             }
 
             public static class Probe
             {
                 public static async System.Threading.Tasks.Task<object> Run()
-                    => (await new StepExecutor().ExecuteAsync<{{resultType}}>(Steps.Pipeline())).Value!;
+                    => (await new StepExecutor().ExecuteAsync<{{resultType}}>(new Pipeline())).Value!;
             }
             """);
 
@@ -136,23 +139,26 @@ public sealed class GenericConstraintTests
             public class Base;
 
             #nullable disable
-            [Step]
-            public sealed partial record Read<T>(T Value) where T : {{constraint}}
+            public static partial class S
             {
-                private int Execute() => Value is null ? 42 : 0;
+                [Step]
+                public sealed partial record Read<T>(T Value) where T : {{constraint}}
+                {
+                    private int Execute() => Value is null ? 42 : 0;
+                }
             }
             #nullable restore
 
             [Step]
             public sealed partial record Pipeline
             {
-                private IStep<int> Execute() => Steps.Read<{{typeArgument}}?>(null);
+                private IStep<int> Execute() => S.Read<{{typeArgument}}?>(null);
             }
 
             public static class Probe
             {
                 public static async System.Threading.Tasks.Task<object> Run()
-                    => (await new StepExecutor().ExecuteAsync<int>(Steps.Pipeline())).Value;
+                    => (await new StepExecutor().ExecuteAsync<int>(new Pipeline())).Value;
             }
             """);
 
@@ -174,25 +180,28 @@ public sealed class GenericConstraintTests
             using Foam;
             namespace Example;
 
-            [Step] public sealed partial record Read<T>(T Value) where T : class
+            public static partial class S
             {
-                private string Execute() => Value.ToString()!;
-            }
+                [Step] public sealed partial record Read<T>(T Value) where T : class
+                {
+                    private string Execute() => Value.ToString()!;
+                }
 
-            [Step] public sealed partial record Carry<T>(IStep<T> Child)
-            {
-                private IStep<T> Execute() => Child;
+                [Step] public sealed partial record Carry<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child;
+                }
             }
 
             [Step] public sealed partial record Pipeline
             {
-                private IStep<string> Execute() => Steps.Read("hello").Carry();
+                private IStep<string> Execute() => S.Read("hello").Carry();
             }
 
             public static class Probe
             {
                 public static async System.Threading.Tasks.Task<object> Run()
-                    => (await new StepExecutor().ExecuteAsync<string>(Steps.Pipeline())).Value;
+                    => (await new StepExecutor().ExecuteAsync<string>(new Pipeline())).Value;
             }
             """);
 
@@ -234,9 +243,9 @@ public sealed class GenericConstraintTests
     }
 
     [Theory]
-    [InlineData("class", "Steps.Read<int>(7)", "CS0452")]
-    [InlineData("class", "Steps.Read(7)", "CS0452")]
-    [InlineData("System.IDisposable", "Steps.Read<int>(7)", "CS0315")]
+    [InlineData("class", "S.Read<int>(7)", "CS0452")]
+    [InlineData("class", "S.Read(7)", "CS0452")]
+    [InlineData("System.IDisposable", "S.Read<int>(7)", "CS0315")]
     public async Task Analyze_Should_LeaveTheConstraintErrorToCSharp_When_AnAuthoredCallViolatesIt(
         string constraint,
         string expression,
@@ -248,9 +257,12 @@ public sealed class GenericConstraintTests
             using Foam;
             namespace Example;
 
-            [Step] public sealed partial record Read<T>(T Value) where T : {{constraint}}
+            public static partial class S
             {
-                private int Execute() => 42;
+                [Step] public sealed partial record Read<T>(T Value) where T : {{constraint}}
+                {
+                    private int Execute() => 42;
+                }
             }
 
             [Step] public sealed partial record Pipeline
@@ -282,14 +294,17 @@ public sealed class GenericConstraintTests
             using Foam;
             namespace Example;
 
-            [Step] public sealed partial record Read<T>(T Value) where T : class
+            public static partial class S
             {
-                private int Execute() => 42;
+                [Step] public sealed partial record Read<T>(T Value) where T : class
+                {
+                    private int Execute() => 42;
+                }
             }
 
             [Step] public sealed partial record Pipeline
             {
-                private IStep<int> Execute() => Steps.Read<string>("first", "second");
+                private IStep<int> Execute() => S.Read<string>("first", "second");
             }
             """);
 
@@ -304,27 +319,27 @@ public sealed class GenericConstraintTests
     }
 
     [Theory]
-    [InlineData("Library.Steps.Read(\"hello\")")]
-    [InlineData("Flow.Ok(\"hello\").Then(Library.Steps.Read)")]
-    public async Task Generate_Should_RunTheConstrainedLeaf_When_ItComesFromAReference(string expression)
+    [InlineData("Library.S.Read(\"hello\")", true)]
+    [InlineData("Flow.Ok(\"hello\").Then(Library.Steps.Read)", false)]
+    [InlineData("Flow.Ok(\"hello\").Then(value => Library.S.Read(value))", true)]
+    public async Task Generate_Should_RunTheConstrainedLeaf_When_ItComesFromAReference(string expression, bool grouped)
     {
         // arrange
-        var producer = new CompilationTest(
-            """
-            using Foam;
-            namespace Library;
-
+        const string read = """
             [Step] public sealed partial record Read<T>(T Value) where T : class
             {
                 private string Execute() => Value.ToString()!;
             }
-            """,
-            "Library").Run();
+            """;
+        var source =
+            "using Foam;\nnamespace Library;\n" + (grouped ? $"public static partial class S\n{{\n{read}\n}}" : read);
+        var producer = new CompilationTest(source, "Library").Run();
         producer.AssertValid();
         Assert.Empty(await producer.AnalyzeAsync());
         var test = new CompilationTest(
             $$"""
             using Foam;
+            using Library;
             namespace Example;
 
             [Step] public sealed partial record Pipeline
@@ -335,7 +350,7 @@ public sealed class GenericConstraintTests
             public static class Probe
             {
                 public static async System.Threading.Tasks.Task<object> Run()
-                    => (await new StepExecutor().ExecuteAsync<string>(Steps.Pipeline())).Value;
+                    => (await new StepExecutor().ExecuteAsync<string>(new Pipeline())).Value;
             }
             """,
             reference: producer.EmitReference());

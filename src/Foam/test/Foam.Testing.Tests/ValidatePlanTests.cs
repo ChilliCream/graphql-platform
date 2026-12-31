@@ -172,7 +172,7 @@ public sealed class ValidatePlanTests
         // arrange
         var release = new TaskCompletionSource();
         var plan =
-            ValidateNumbers.Plan.ReplaceAsync<ReadNumber, ReadLater, int>(step =>
+            ValidateNumbers.Plan.ReplaceAsync<Reads.ReadNumber, ReadLater, int>(step =>
                 new(new TaskCompletionSource(), ReadAfterReleaseAsync(step.Id))
             );
         var request = new ValidateNumbers(7);

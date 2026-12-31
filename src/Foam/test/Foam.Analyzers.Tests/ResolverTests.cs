@@ -13,76 +13,80 @@ public sealed class ResolverTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Projects.Steps;
+        using static Projects.S;
+        using static Projects.SExtensions;
 
         namespace Projects;
 
         public sealed record Project(int Id);
 
-        [Step]
-        public readonly partial record struct GetProjectById(int Id)
+        public static partial class S
         {
-            private Project Execute() => new(Id);
-        }
+            [Step]
+            public readonly partial record struct GetProjectById(int Id)
+            {
+                private Project Execute() => new(Id);
+            }
 
-        [Step]
-        public sealed partial record DeleteProject(int Id)
-        {
-            private Result<Unit> Execute() => Ok();
-        }
+            [Step]
+            public sealed partial record DeleteProject(int Id)
+            {
+                private Result<Unit> Execute() => Ok();
+            }
 
-        [Step]
-        public readonly partial record struct NotifyOwner(int Id)
-        {
-            private async Task Execute() => await Task.Yield();
-        }
+            [Step]
+            public readonly partial record struct NotifyOwner(int Id)
+            {
+                private async Task Execute() => await Task.Yield();
+            }
 
-        [Step]
-        public sealed partial record CloseProject(int Id)
-        {
-            private IStep<Unit> Execute() => DeleteProject(Id).Then(NotifyOwner(Id));
-        }
+            [Step]
+            public sealed partial record CloseProject(int Id)
+            {
+                private IStep<Unit> Execute() => DeleteProject(Id).Then(NotifyOwner(Id));
+            }
 
-        [Step]
-        public sealed partial record Audited<T>(IStep<T> Next)
-        {
-            private IStep<T> Execute() => Next;
-        }
+            [Step]
+            public sealed partial record Audited<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next;
+            }
 
-        [Step]
-        public sealed partial record AuditedProject(IStep<Project> Next)
-        {
-            private IStep<Project> Execute() => Next;
-        }
+            [Step]
+            public sealed partial record AuditedProject(IStep<Project> Next)
+            {
+                private IStep<Project> Execute() => Next;
+            }
 
-        [Step]
-        public sealed partial record GetAuditedProject(int Id)
-        {
-            private IStep<Project> Execute() => Audited(GetProjectById(Id));
-        }
+            [Step]
+            public sealed partial record GetAuditedProject(int Id)
+            {
+                private IStep<Project> Execute() => Audited(GetProjectById(Id));
+            }
 
-        [Step]
-        public sealed partial record GetProjects
-        {
-            private List<Project> Execute() => [new(1)];
-        }
+            [Step]
+            public sealed partial record GetProjects
+            {
+                private List<Project> Execute() => [new(1)];
+            }
 
-        [Step]
-        public sealed partial record GetProjectsByIds(ImmutableArray<int> Ids)
-        {
-            private IStep<ImmutableArray<Project>> Execute() => ForEach(Ids, id => GetProjectById(id));
-        }
+            [Step]
+            public sealed partial record GetProjectsByIds(ImmutableArray<int> Ids)
+            {
+                private IStep<ImmutableArray<Project>> Execute() => ForEach(Ids, id => GetProjectById(id));
+            }
 
-        [Step]
-        public sealed partial record Load<T>(int Id)
-        {
-            private List<T> Execute() => [];
-        }
+            [Step]
+            public sealed partial record Load<T>(int Id)
+            {
+                private List<T> Execute() => [];
+            }
 
-        [Step]
-        public sealed partial record LoadProjects(int Id)
-        {
-            private IStep<List<Project>> Execute() => Load<Project>(Id);
+            [Step]
+            public sealed partial record LoadProjects(int Id)
+            {
+                private IStep<List<Project>> Execute() => Load<Project>(Id);
+            }
         }
         """;
 
@@ -92,57 +96,63 @@ public sealed class ResolverTests
         public sealed class Active;
         public sealed class ProjectScope;
 
-        [Step]
-        public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+        public static partial class S
         {
-            private static bool IsWritable([Proves<Writable>] Project project) => project.Id > 0;
+            [Step]
+            public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+            {
+                private static bool IsWritable([Proves<Writable>] Project project) => project.Id > 0;
 
-            private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+                private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+            }
         }
 
         public sealed record AccessDenied(int Id);
 
-        [Step]
-        public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+        public static partial class S
         {
-            private Project Execute() => Project;
-        }
+            [Step]
+            public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+            {
+                private Project Execute() => Project;
+            }
 
-        [Step]
-        public sealed partial record RenameProject([Requires<Writable>] Project Project, string Name)
-        {
-            private IStep<Project> Execute() => Rename(Project, Name);
-        }
+            [Step]
+            public sealed partial record RenameProject([Requires<Writable>] Project Project, string Name)
+            {
+                private IStep<Project> Execute() => Rename(Project, Name);
+            }
 
-        [Step]
-        public sealed partial record RenameAfterCheck(Project Project, string Name)
-        {
-            private IStep<Project> Execute() => CanWrite(Project).Then(_ => Rename(Project, Name));
-        }
+            [Step]
+            public sealed partial record RenameAfterCheck(Project Project, string Name)
+            {
+                private IStep<Project> Execute() => CanWrite(Project).Then(_ => Rename(Project, Name));
+            }
 
-        [Step, Requires<ProjectScope>]
-        public readonly partial record struct LoadScoped(int Id)
-        {
-            private Project Execute() => new(Id);
-        }
+            [Step, Requires<ProjectScope>]
+            public readonly partial record struct LoadScoped(int Id)
+            {
+                private Project Execute() => new(Id);
+            }
 
-        [Step]
-        public readonly partial record struct Update<T>([Requires(nameof(T))] Project Project)
-        {
-            private Project Execute() => Project;
-        }
+            [Step]
+            public readonly partial record struct Update<T>([Requires(nameof(T))] Project Project)
+            {
+                private Project Execute() => Project;
+            }
 
-        [Step]
-        public readonly partial record struct DeleteGuarded([Requires<Writable>] Project Project)
-        {
-            private Result<Unit> Execute() => Ok();
-        }
+            [Step]
+            public readonly partial record struct DeleteGuarded([Requires<Writable>] Project Project)
+            {
+                private Result<Unit> Execute() => Ok();
+            }
 
-        [Step, Requires<ProjectScope>]
-        public readonly partial record struct Move(
-            [Requires<Writable>, Requires<Active>] Project Source, [Requires<Writable>] Project Target)
-        {
-            private Project Execute() => Target;
+            [Step, Requires<ProjectScope>]
+            public readonly partial record struct Move(
+                [Requires<Writable>, Requires<Active>] Project Source, [Requires<Writable>] Project Target)
+            {
+                private Project Execute() => Target;
+            }
         }
         """;
 
@@ -405,7 +415,8 @@ public sealed class ResolverTests
             """
             using HotChocolate;
             using HotChocolate.Types;
-            using static Projects.Steps;
+            using static Projects.S;
+            using static Projects.SExtensions;
 
             namespace Projects;
 
@@ -445,7 +456,7 @@ public sealed class ResolverTests
                 + DiagnosticMessages.Docs("FOAM606"),
             issue.GetMessage());
         Assert.Equal("DeleteProject", ReportedCode(issue));
-        Assert.Equal("global::Projects.DeleteProject", issue.Properties["foam.step"]);
+        Assert.Equal("global::Projects.S.DeleteProject", issue.Properties["foam.step"]);
         Assert.Equal("docs/diagnostics/foam606.md", issue.Properties["foam.docs"]);
         await AssertSilent(repaired);
     }
@@ -602,7 +613,7 @@ public sealed class ResolverTests
     [Theory]
     [InlineData("AllProjects", "GetProjects GetAllProjects() => GetProjects();")]
     // The method would hide the factory with its own name.
-    [InlineData("Projects", "GetProjects GetProjects() => Projects.Steps.GetProjects();")]
+    [InlineData("Projects", "GetProjects GetProjects() => global::Projects.S.GetProjects();")]
     public async Task Analyze_Should_WriteTheMethod_When_APropertyReturnsAStep(string property, string method)
     {
         // arrange
@@ -623,7 +634,7 @@ public sealed class ResolverTests
             issue.GetMessage());
         Assert.Equal("GetProjects", ReportedCode(issue));
         Assert.Equal("public static " + method, issue.Properties["foam.fix"]);
-        Assert.Equal("global::Projects.GetProjects", issue.Properties["foam.step"]);
+        Assert.Equal("global::Projects.S.GetProjects", issue.Properties["foam.step"]);
         await AssertSilent(repaired);
     }
 
@@ -826,7 +837,8 @@ public sealed class ResolverTests
             """
             using HotChocolate.Types;
             using Projects;
-            using static Projects.Steps;
+            using static Projects.S;
+            using static Projects.SExtensions;
 
             namespace Api;
 
@@ -884,7 +896,8 @@ public sealed class ResolverTests
         test.Add(
             """
             using HotChocolate.Types;
-            using static Projects.Steps;
+            using static Projects.S;
+            using static Projects.SExtensions;
 
             namespace HotChocolate.Types
             {
@@ -1008,7 +1021,8 @@ public sealed class ResolverTests
             using HotChocolate.Types.Descriptors;
             using HotChocolate.Types.Relay;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.S;
+            using static Projects.SExtensions;
 
             namespace Projects;
 

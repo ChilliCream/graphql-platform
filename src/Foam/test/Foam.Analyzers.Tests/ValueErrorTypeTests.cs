@@ -35,12 +35,15 @@ public sealed class ValueErrorTypeTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
 
-            [Step]
-            public partial record Read
+            public static partial class S
             {
-                private Result<int> Execute() => Error("missing");
+                [Step]
+                public partial record Read
+                {
+                    private Result<int> Execute() => Error("missing");
+                }
             }
 
             [Step]
@@ -113,14 +116,17 @@ public sealed class ValueErrorTypeTests
             using Foam;
             using static Foam.Flow;
 
-            using static Steps;
+            using static SExtensions;
 
             public record Missing;
 
-            [Step]
-            public partial record Check
+            public static partial class S
             {
-                private Result<Unit> Execute() => Error(new Missing());
+                [Step]
+                public partial record Check
+                {
+                    private Result<Unit> Execute() => Error(new Missing());
+                }
             }
 
             [Step]

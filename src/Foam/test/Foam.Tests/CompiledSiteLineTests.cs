@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.Tests.LineSitesExtensions;
 
 namespace Foam.Tests;
 
@@ -215,27 +215,28 @@ internal sealed partial record LineProvideThenThrow
     private IStep<int> Execute() => Provide(Ok(1), "scope").Then(value => Ok(LineOwner.Fail(value)));
 }
 
-[Step]
-internal sealed partial record LineThrow
+internal static partial class LineSites
 {
-    private int Execute() => throw new IOException("body");
-}
-
-[Step]
-internal sealed partial record LineAwait(Task Gate, IOException? ReleaseFault = null)
-{
-    private async ValueTask<int> Execute()
+    [Step]
+    internal sealed partial record LineThrow
     {
-        await Gate.ConfigureAwait(false);
-        return ReleaseFault is null ? throw new IOException("body") : 42;
+        private int Execute() => throw new IOException("body");
     }
-}
 
-[Step]
-internal sealed partial record LineRelease
-{
-    private void Execute()
+    [Step]
+    internal sealed partial record LineAwait(Task Gate, IOException? ReleaseFault = null)
     {
+        private async ValueTask<int> Execute()
+        {
+            await Gate.ConfigureAwait(false);
+            return ReleaseFault is null ? throw new IOException("body") : 42;
+        }
+    }
+
+    [Step]
+    internal sealed partial record LineRelease
+    {
+        private void Execute() { }
     }
 }
 

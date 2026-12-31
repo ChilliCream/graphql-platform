@@ -53,24 +53,43 @@ internal sealed record SeatUnavailable(int Seat) : ReservationFailure(Seat);
 
 internal sealed record ReservationDenied(int Seat);
 
-[Step]
-internal sealed partial record CheckReservation(SeatUnavailable Unavailable, bool UseBaseTag)
+internal static partial class Reservations
 {
-    private Result<int> Execute() => UseBaseTag ? Error<ReservationFailure>(Unavailable) : Error(Unavailable);
+    [Step]
+    internal sealed partial record CheckReservation(SeatUnavailable Unavailable, bool UseBaseTag)
+    {
+        private Result<int> Execute() => UseBaseTag ? Error<ReservationFailure>(Unavailable) : Error(Unavailable);
+    }
 }
 
 [Step]
 internal sealed partial record TranslateReservationError(SeatUnavailable Unavailable, bool UseBaseTag)
 {
     private IStep<int> Execute()
-        => Steps.CheckReservation(Unavailable, UseBaseTag)
-            .MapError(failure => failure switch { ReservationFailure error => new ReservationDenied(error.Seat), _ => failure });
+        => Reservations
+            .CheckReservation(Unavailable, UseBaseTag)
+            .MapError(failure =>
+                failure switch
+                {
+                    ReservationFailure error => new ReservationDenied(error.Seat),
+                    _ => failure
+                }
+            );
 }
 
 [Step]
 internal sealed partial record RetryReservation(SeatUnavailable Unavailable)
 {
     private IStep<int> Execute()
-        => Steps.CheckReservation(Unavailable, true)
-            .OrElse(failure => failure switch { ReservationFailure error => Steps.CheckReservation(new SeatUnavailable(error.Seat + 1), true), _ => failure });
+        => Reservations
+            .CheckReservation(Unavailable, true)
+            .OrElse(failure =>
+                failure switch
+                {
+                    ReservationFailure error => Reservations.CheckReservation(
+                        new SeatUnavailable(error.Seat + 1),
+                        true),
+                    _ => failure
+                }
+            );
 }

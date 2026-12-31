@@ -175,7 +175,6 @@ diff -u expected.txt actual.txt
 # The packaged suppressor defers the authored open switch to its exact plan copy.
 cat > Exhaustive.cs <<'EXHAUSTIVE'
 using Foam;
-using static Exhaustiveness.Steps;
 using static Foam.Flow;
 
 namespace Exhaustiveness;
@@ -192,7 +191,7 @@ public sealed partial record Load(bool Exists)
 [Step]
 public sealed partial record Recover(bool Exists)
 {
-    private IStep<int> Execute() => Load(Exists).OrElse(error => error switch
+    private IStep<int> Execute() => new Load(Exists).OrElse(error => error switch
     {
         Missing => Ok(1),
         Denied => Ok(2)
@@ -306,7 +305,6 @@ test -f "$NUGET_PACKAGES/foam.testing/0.1.0/README.md"
 cat > Program.cs <<'PROGRAM'
 using Foam;
 using Foam.Testing;
-using static Steps;
 
 // arrange
 var replacement = ReadNumber.Replace(async (step, _) => step.Number + 1);
@@ -314,9 +312,9 @@ var log = new CallLog();
 var executor = new StepExecutor(new StepRuntime([log], [replacement]));
 
 // act
-var result = await executor.ExecuteAsync(Lookup(42));
-var parity = await PlanParity.CompareAsync(Lookup.Plan, () => new(Lookup(42), default));
-var assumed = await new StepExecutor().ExecuteAsync(Double(4).Assume<Even>());
+var result = await executor.ExecuteAsync(new Lookup(42));
+var parity = await PlanParity.CompareAsync(Lookup.Plan, () => new(new Lookup(42), default));
+var assumed = await new StepExecutor().ExecuteAsync(new Double(4).Assume<Even>());
 
 // assert
 parity.EnsureEquivalent();
@@ -334,7 +332,7 @@ public sealed partial record ReadNumber(int Number)
 [Step]
 public sealed partial record Lookup(int Number)
 {
-    private IStep<int> Execute() => ReadNumber(Number);
+    private IStep<int> Execute() => new ReadNumber(Number);
 }
 
 public sealed class Even;
@@ -608,13 +606,13 @@ sealed class Catalog : Library.ICatalog, Library.IStore<Order>, Packaged.IPriceL
 [Step]
 sealed partial record ReadOrders
 {
-    private IStep<int> Execute() => Library.Steps.ReadStore<Order>();
+    private IStep<int> Execute() => new Library.ReadStore<Order>();
 }
 
 [Step]
 sealed partial record ReadPackagedPrices
 {
-    private IStep<int> Execute() => Packaged.Steps.ReadPrices();
+    private IStep<int> Execute() => new Packaged.ReadPrices();
 }
 PROGRAM
 dotnet restore Packaged --source "$work/feed" --source "$cache" -p:NuGetAudit=false -m:1

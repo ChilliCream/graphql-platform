@@ -7,11 +7,11 @@ using Foam;
 [Step] public partial record Load { private Result<int> Execute() => Flow.Ok(7); }
 [Step] public partial record Composition
 {
-    private IStep<object> Execute() => Flow.Ok((Steps.Load() as object)!);
+    private IStep<object> Execute() => Flow.Ok((new Load() as object)!);
 }
 [Step] public partial record Leaf
 {
-    private Result<object> Execute() => Flow.Ok((Steps.Load() as object)!);
+    private Result<object> Execute() => Flow.Ok((new Load() as object)!);
 }
 ```
 
@@ -24,9 +24,9 @@ using Foam;
     "Title": "Step used as data",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (4,48)-(4,60)",
+    "Location": "Steps.cs: (4,48)-(4,58)",
     "MessageFormat": "{0}",
-    "Message": "'Steps.Load()' creates an unexecuted step in 'Composition'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
+    "Message": "'new Load()' creates an unexecuted step in 'Composition'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -47,9 +47,9 @@ using Foam;
     "Title": "Step used as data",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (8,49)-(8,61)",
+    "Location": "Steps.cs: (8,49)-(8,59)",
     "MessageFormat": "{0}",
-    "Message": "'Steps.Load()' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
+    "Message": "'new Load()' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -309,8 +309,8 @@ partial record Composition
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (5,48)-(5,72) 7 "Steps.cs"
-return (Steps.Load() as object)!;
+#line (5,48)-(5,70) 7 "Steps.cs"
+return (new Load() as object)!;
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618

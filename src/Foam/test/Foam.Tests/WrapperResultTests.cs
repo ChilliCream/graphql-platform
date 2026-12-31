@@ -1,6 +1,6 @@
 using Foam.Resilience;
 using static Foam.Flow;
-using static Foam.Tests.WrapperResults.Steps;
+using static Foam.Tests.WrapperResults.WrapperStepsExtensions;
 
 namespace Foam.Tests.WrapperResults;
 
@@ -66,9 +66,9 @@ public sealed class WrapperResultTests
         // act
         Result<string> result = child switch
         {
-            "Asynchronous" => await executor.ExecuteAsync(Transaction(FindNameLater(2)), token),
+            "Asynchronous" => await executor.ExecuteAsync(Transaction(new FindNameLater(2)), token),
             "Handwritten" => await executor.ExecuteAsync(Transaction(new RemoteName()), token),
-            "WithAFailureCase" => await executor.ExecuteAsync(Transaction(FindRemoteName()), token),
+            "WithAFailureCase" => await executor.ExecuteAsync(Transaction(new FindRemoteName()), token),
             "MapError" => await executor.ExecuteAsync(Transaction(FindName(2).MapError(_ => new Translated())), token),
             "NonGenericWrapper" => await executor.ExecuteAsync(Transaction(InTenant(FindName(2), "north")), token),
             _ => await executor.ExecuteAsync(Transaction(NamedTransaction(FindName(1), "")), token)
@@ -96,7 +96,7 @@ public sealed class WrapperResultTests
     {
         // act
         Result<Unit> result = await new StepExecutor(new Journal()).ExecuteAsync(
-            Transaction(WaitForever().Timeout(TimeSpan.FromMilliseconds(10))),
+            Transaction(new WaitForever().Timeout(TimeSpan.FromMilliseconds(10))),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -197,12 +197,12 @@ public sealed class WrapperResultTests
 
         // act
         // Without a Failure arm, both switches are complete only while the compositions stay closed.
-        var added = await executor.ExecuteAsync(AddRow(row), token) switch
+        var added = await executor.ExecuteAsync(new AddRow(row), token) switch
         {
             Unit => "added",
             DuplicateRow duplicate => $"duplicate {duplicate.Row}"
         };
-        var name = await executor.ExecuteAsync(FindNameInTenant(id, tenant), token) switch
+        var name = await executor.ExecuteAsync(new FindNameInTenant(id, tenant), token) switch
         {
             string value => value,
             NameMissing missing => $"missing {missing.Id}",
@@ -218,28 +218,28 @@ public sealed class WrapperResultTests
     public async Task Replace_Should_ReturnAnyFailure_When_AWrapperIsReplaced()
     {
         // arrange
-        var rows = Transaction<Unit>.Replace((_, _) => new(Error(new Translated())));
-        var names = InNamedTenant.Replace((_, _) => new(Error(new NameMissing(7))));
+        var rows = WrapperSteps.Transaction<Unit>.Replace((_, _) => new(Error(new Translated())));
+        var names = WrapperSteps.InNamedTenant.Replace((_, _) => new(Error(new NameMissing(7))));
         var executor = new StepExecutor(new StepRuntime(rows, names));
         var token = TestContext.Current.CancellationToken;
 
         // act
-        var row = await executor.ExecuteAsync((IStep<Unit>)AddRow("free"), token);
-        var name = await executor.ExecuteAsync(FindNameInTenant(1, "north"), token);
+        var row = await executor.ExecuteAsync((IStep<Unit>)new AddRow("free"), token);
+        var name = await executor.ExecuteAsync(new FindNameInTenant(1, "north"), token);
 
         // assert
         Assert.Equal(new Translated(), row.Error.Value);
         Assert.True(name is NameMissing { Id: 7 });
     }
 
-    private static string Describe(InTenant.Result result)
+    private static string Describe(WrapperSteps.InTenant.Result result)
         => result switch
         {
             string name => name,
             Failure failure => $"failure {failure.Value}"
         };
 
-    private static string Describe(InNamedTenant.Result result)
+    private static string Describe(WrapperSteps.InNamedTenant.Result result)
         => result switch
         {
             string name => name,

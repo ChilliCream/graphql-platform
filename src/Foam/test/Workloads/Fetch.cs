@@ -2,18 +2,21 @@ using static Foam.Flow;
 
 namespace Foam.Workloads;
 
-[Step]
-internal readonly partial record struct Fetch(Entry Entry, bool Suspend)
+internal static partial class Entries
 {
-    private async ValueTask<Result<Entry>> Execute() => Ok(await ReadAsync(Entry, Suspend).ConfigureAwait(false));
-
-    internal static async ValueTask<Entry> ReadAsync(Entry entry, bool suspend)
+    [Step]
+    internal readonly partial record struct Fetch(Entry Entry, bool Suspend)
     {
-        if (suspend)
-        {
-            await Task.Yield();
-        }
+        private async ValueTask<Result<Entry>> Execute() => Ok(await ReadAsync(Entry, Suspend).ConfigureAwait(false));
 
-        return entry;
+        internal static async ValueTask<Entry> ReadAsync(Entry entry, bool suspend)
+        {
+            if (suspend)
+            {
+                await Task.Yield();
+            }
+
+            return entry;
+        }
     }
 }

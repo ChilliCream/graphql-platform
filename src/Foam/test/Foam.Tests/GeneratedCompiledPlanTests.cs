@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.Tests.CompiledValuesExtensions;
 
 namespace Foam.Tests;
 
@@ -138,19 +138,22 @@ public sealed class GeneratedCompiledPlanTests
                 || type.DeclaringType == owner && type.Name.StartsWith($"<{name}>", StringComparison.Ordinal));
 }
 
-[Step]
-internal sealed partial record GeneratedCompiledValue(int Value)
+internal static partial class CompiledValues
 {
-    private int Execute() => Value;
-}
-
-[Step]
-internal sealed partial record GeneratedProbedValue(int Value, Action<StackTrace> Capture)
-{
-    private int Execute()
+    [Step]
+    internal sealed partial record GeneratedCompiledValue(int Value)
     {
-        Capture(new StackTrace());
-        return Value;
+        private int Execute() => Value;
+    }
+
+    [Step]
+    internal sealed partial record GeneratedProbedValue(int Value, Action<StackTrace> Capture)
+    {
+        private int Execute()
+        {
+            Capture(new StackTrace());
+            return Value;
+        }
     }
 }
 
@@ -164,7 +167,7 @@ internal sealed partial record GeneratedSyncChain(Action<StackTrace> Capture)
 [Step]
 internal sealed partial record GeneratedAsyncChain(Task Gate, Action<StackTrace> Capture)
 {
-    private IStep<int> Execute() => FinishAfter(Gate).Then(_ => GeneratedProbedValue(40, Capture)).Map(x => x + 2);
+    private IStep<int> Execute() => new FinishAfter(Gate).Then(_ => GeneratedProbedValue(40, Capture)).Map(x => x + 2);
 }
 
 [Step]
@@ -180,7 +183,7 @@ internal sealed partial record GeneratedSyncQuery(Action<StackTrace> Capture)
 internal sealed partial record GeneratedAsyncQuery(Task Gate, Action<StackTrace> Capture)
 {
     private IStep<int> Execute()
-        => from _ in FinishAfter(Gate)
+        => from _ in new FinishAfter(Gate)
            from value in GeneratedProbedValue(40, Capture)
            select value + 2;
 }
@@ -188,7 +191,7 @@ internal sealed partial record GeneratedAsyncQuery(Task Gate, Action<StackTrace>
 [Step]
 internal sealed partial record GeneratedInnerTrace
 {
-    private IStep<int> Execute() => GeneratedThrowTrace();
+    private IStep<int> Execute() => new GeneratedThrowTrace();
     internal static int ExecuteLine { get; } = Line() - 1;
 
     private static int Line([CallerLineNumber] int line = 0) => line;
@@ -197,7 +200,7 @@ internal sealed partial record GeneratedInnerTrace
 [Step]
 internal sealed partial record GeneratedMiddleTrace
 {
-    private IStep<int> Execute() => GeneratedInnerTrace();
+    private IStep<int> Execute() => new GeneratedInnerTrace();
     internal static int ExecuteLine { get; } = Line() - 1;
 
     private static int Line([CallerLineNumber] int line = 0) => line;
@@ -206,7 +209,7 @@ internal sealed partial record GeneratedMiddleTrace
 [Step]
 internal sealed partial record GeneratedOuterTrace
 {
-    private IStep<int> Execute() => GeneratedMiddleTrace();
+    private IStep<int> Execute() => new GeneratedMiddleTrace();
     internal static int ExecuteLine { get; } = Line() - 1;
 
     private static int Line([CallerLineNumber] int line = 0) => line;
@@ -215,7 +218,7 @@ internal sealed partial record GeneratedOuterTrace
 [Step]
 internal sealed partial record GeneratedOuterAsyncTrace
 {
-    private IStep<int> Execute() => GeneratedAsyncThrowTrace().Then(_ => GeneratedCompiledValue(0));
+    private IStep<int> Execute() => new GeneratedAsyncThrowTrace().Then(_ => GeneratedCompiledValue(0));
 }
 
 [Step]

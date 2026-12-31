@@ -21,24 +21,28 @@ public class ComputedContinuationTests
     }
 }
 
-[Step]
-internal partial record EchoComputedNumber(int Number)
+internal static partial class ContinuationSteps
 {
-    private int Execute() => Number;
+    [Step]
+    internal partial record EchoComputedNumber(int Number)
+    {
+        private int Execute() => Number;
+    }
 }
 
 [Step]
 internal partial record ComputedQuery
 {
     private IStep<int> Execute()
-        => from x in Steps.EchoComputedNumber(1)
+        => from x in ContinuationSteps.EchoComputedNumber(1)
            let y = x + 2
-           from z in Steps.EchoComputedNumber(y)
+           from z in ContinuationSteps.EchoComputedNumber(y)
            select z;
 }
 
 [Step]
 internal partial record ComputedMap
 {
-    private IStep<int> Execute() => Steps.EchoComputedNumber(1).Map(x => x + 2).Then(y => Steps.EchoComputedNumber(y));
+    private IStep<int> Execute()
+        => ContinuationSteps.EchoComputedNumber(1).Map(x => x + 2).Then(y => ContinuationSteps.EchoComputedNumber(y));
 }

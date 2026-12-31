@@ -16,42 +16,45 @@ public partial class RecoveryTests
         public record Locked;
         public record Busy;
 
-        [Step]
-        public sealed partial record Lookup(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Id switch
+            [Step]
+            public sealed partial record Lookup(int Id)
             {
-                0 => Error(new Missing(Id)),
-                1 => Error(new Locked()),
-                _ => Ok(Id)
-            };
-        }
+                private Result<int> Execute() => Id switch
+                {
+                    0 => Error(new Missing(Id)),
+                    1 => Error(new Locked()),
+                    _ => Ok(Id)
+                };
+            }
 
-        [Step]
-        public sealed partial record Create(int Id)
-        {
-            private Result<int> Execute() => Id == 0 ? Error(new Busy()) : Ok(Id);
-        }
+            [Step]
+            public sealed partial record Create(int Id)
+            {
+                private Result<int> Execute() => Id == 0 ? Error(new Busy()) : Ok(Id);
+            }
 
-        [Step]
-        public sealed partial record Always(int Id)
-        {
-            [return: Proves<Found>]
-            private Result<int> Execute() => Ok(Id);
-        }
+            [Step]
+            public sealed partial record Always(int Id)
+            {
+                [return: Proves<Found>]
+                private Result<int> Execute() => Ok(Id);
+            }
 
-        [Step]
-        public sealed partial record Use([Requires<Found>] int Value)
-        {
-            private Result<int> Execute() => Ok(Value);
-        }
+            [Step]
+            public sealed partial record Use([Requires<Found>] int Value)
+            {
+                private Result<int> Execute() => Ok(Value);
+            }
 
-        [Step]
-        public sealed partial record Check([Ensures<Found>] int Value)
-        {
-            private static bool IsFound([Proves<Found>] int value) => value > 0;
+            [Step]
+            public sealed partial record Check([Ensures<Found>] int Value)
+            {
+                private static bool IsFound([Proves<Found>] int value) => value > 0;
 
-            private IStep<Unit> Execute() => IsFound(Value) ? Ok() : Error(new Missing(Value));
+                private IStep<Unit> Execute() => IsFound(Value) ? Ok() : Error(new Missing(Value));
+            }
         }
         """;
 
@@ -60,7 +63,7 @@ public partial class RecoveryTests
         using Store;
         using MissingAlias = Store.Missing;
         using static Foam.Flow;
-        using static Store.Steps;
+        using static Store.SExtensions;
         namespace App;
 
         """;
@@ -147,14 +150,14 @@ public partial class RecoveryTests
         const string body = """
             [Step] public sealed partial record Run(int Id)
             {
-                private IStep<int> Execute() => Store.Steps.Lokup(Id).OrElse(failure => failure switch { Missing e => Ok(e.Id), _ => failure });
+                private IStep<int> Execute() => Store.S.Lokup(Id).OrElse(failure => failure switch { Missing e => Ok(e.Id), _ => failure });
             }
             """;
         var (test, _) = CreateTest(useMetadata: false, body);
 
         // act
         var diagnostics = await test.Run().AnalyzeAsync();
-        test.Replace("Steps.cs", Imports + body.Replace("Steps.Lokup", "Steps.Lookup", StringComparison.Ordinal));
+        test.Replace("Steps.cs", Imports + body.Replace("S.Lokup", "S.Lookup", StringComparison.Ordinal));
         var repaired = test.Run();
         var repairedDiagnostics = await repaired.AnalyzeAsync();
 
@@ -174,7 +177,7 @@ public partial class RecoveryTests
                 private IStep<int> Execute() => Lookup(Id).OrElse(failure => failure switch { Store.Missing e => Ok(e.Id), _ => failure });
             }
             """;
-        const string otherImport = "using static Other.Steps;\n";
+        const string otherImport = "using static Other.SExtensions;\n";
         var test = new CompilationTest(otherImport + Imports + body);
         test.Add(Declarations, "Store.cs");
         test.Add(
@@ -182,9 +185,12 @@ public partial class RecoveryTests
             using Foam;
             namespace Other;
 
-            [Step] public sealed partial record Lookup(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(Id);
+                [Step] public sealed partial record Lookup(int Id)
+                {
+                    private Result<int> Execute() => Flow.Ok(Id);
+                }
             }
             """,
             "Other.cs");
@@ -193,7 +199,7 @@ public partial class RecoveryTests
         var diagnostics = await test.Run().AnalyzeAsync();
         test.Replace(
             "Steps.cs",
-            otherImport + Imports + body.Replace("Lookup(Id)", "Store.Steps.Lookup(Id)", StringComparison.Ordinal));
+            otherImport + Imports + body.Replace("Lookup(Id)", "Store.S.Lookup(Id)", StringComparison.Ordinal));
         var repaired = test.Run();
         var repairedDiagnostics = await repaired.AnalyzeAsync();
 

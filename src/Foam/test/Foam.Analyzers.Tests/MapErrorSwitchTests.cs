@@ -23,14 +23,17 @@ public sealed class MapErrorSwitchTests
             public sealed record Gone : IErr;
             public readonly record struct Boxed : IErr;
 
-            [Step] public sealed partial record Load
+            public static partial class S
             {
-                private Result<int> Execute() => Error(new Missing());
+                [Step] public sealed partial record Load
+                {
+                    private Result<int> Execute() => Error(new Missing());
+                }
             }
 
             [Step] public sealed partial record Map(bool Key)
             {
-                private IStep<int> Execute() => Steps.Load().MapError(error => {{body}});
+                private IStep<int> Execute() => S.Load().MapError(error => {{body}});
             }
             """);
 
@@ -66,14 +69,17 @@ public sealed class MapErrorSwitchTests
                 public static implicit operator FileWrap(int value) => new(value);
             }
 
-            [Step] public sealed partial record Load
+            public static partial class S
             {
-                private Result<int> Execute() => Error(new Missing());
+                [Step] public sealed partial record Load
+                {
+                    private Result<int> Execute() => Error(new Missing());
+                }
             }
 
             [Step] public sealed partial record Map(bool Key)
             {
-                private IStep<int> Execute() => Steps.Load().MapError(error => error switch
+                private IStep<int> Execute() => S.Load().MapError(error => error switch
                 {
                     Missing when Key => new FileWrap(1),
                     _ => 2
@@ -104,14 +110,17 @@ public sealed class MapErrorSwitchTests
 
             public sealed record Missing;
 
-            [Step] public sealed partial record Load
+            public static partial class S
             {
-                private Result<int> Execute() => Error(new Missing());
+                [Step] public sealed partial record Load
+                {
+                    private Result<int> Execute() => Error(new Missing());
+                }
             }
 
             [Step] public sealed partial record Map
             {
-                private IStep<int> Execute() => Steps.Load().MapError(error => error switch { _ => {{arm}} });
+                private IStep<int> Execute() => S.Load().MapError(error => error switch { _ => {{arm}} });
             }
             """);
 

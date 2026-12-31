@@ -1,7 +1,5 @@
 using System.Runtime.CompilerServices;
 using static Foam.Flow;
-using static Foam.Tests.ExecutionParity.Steps;
-
 namespace Foam.Tests.ExecutionParity;
 
 internal sealed record ParityValue(int Id);
@@ -12,14 +10,19 @@ internal sealed record ParityMissingDetail(int Id) : ParityMissing(Id);
 
 internal sealed record ParityDenied(int Id);
 
-[Step]
-internal readonly partial record struct ParityRead(int Id)
+internal static partial class Parts
 {
-    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    private async ValueTask<Result<ParityValue>> Execute(ParityServices services, CancellationToken cancellationToken)
+    [Step]
+    internal readonly partial record struct ParityRead(int Id)
     {
-        var result = await services.ReadAsync(Id, cancellationToken).ConfigureAwait(false);
-        return Ok(result.Value);
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        private async ValueTask<Result<ParityValue>> Execute(
+            ParityServices services,
+            CancellationToken cancellationToken)
+        {
+            var result = await services.ReadAsync(Id, cancellationToken).ConfigureAwait(false);
+            return Ok(result.Value);
+        }
     }
 }
 
@@ -40,79 +43,85 @@ internal sealed class SuppliedParityRead : IStep<ParityValue>
 [Step]
 internal sealed partial record SuppliedReadParity(IStep<ParityValue> Next)
 {
-    private IStep<ParityValue> Execute() => Next.Then(value => ParityFinish(value, value.Id));
+    private IStep<ParityValue> Execute() => Next.Then(value => Parts.ParityFinish(value, value.Id));
 }
 
-[Step]
-internal readonly partial record struct ParityCheck(int Id)
+internal static partial class Parts
 {
-    private Result<Unit> Execute(ParityServices services)
+    [Step]
+    internal readonly partial record struct ParityCheck(int Id)
     {
-        var probe = services.Probe;
-        probe.Record("check", Id);
-        probe.Ambient.Value = 999;
-        return probe.RejectCheck ? Error<ParityMissing>(probe.Missing) : Ok();
+        private Result<Unit> Execute(ParityServices services)
+        {
+            var probe = services.Probe;
+            probe.Record("check", Id);
+            probe.Ambient.Value = 999;
+            return probe.RejectCheck ? Error<ParityMissing>(probe.Missing) : Ok();
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct ParityFinish(ParityValue Value, int Id)
-{
-    private Result<ParityValue> Execute(ParityServices services)
+    [Step]
+    internal readonly partial record struct ParityFinish(ParityValue Value, int Id)
     {
-        services.Probe.Record("finish", Id);
-        return Ok(Value);
+        private Result<ParityValue> Execute(ParityServices services)
+        {
+            services.Probe.Record("finish", Id);
+            return Ok(Value);
+        }
     }
-}
 
-[Step]
-internal sealed partial record ParityChecked(ParityProbe Probe)
-{
-    private IStep<ParityValue> Execute()
-        => ParityRead(Probe.Build("read", 4)).Do(value => ParityCheck(Probe.Build("check", value.Id)));
+    [Step]
+    internal sealed partial record ParityChecked(ParityProbe Probe)
+    {
+        private IStep<ParityValue> Execute()
+            => Parts.ParityRead(Probe.Build("read", 4)).Do(value => Parts.ParityCheck(Probe.Build("check", value.Id)));
+    }
 }
 
 [Step]
 internal sealed partial record FluentParity(ParityProbe Probe)
 {
     private IStep<ParityValue> Execute()
-        => ParityChecked(Probe).Then(value => ParityFinish(value, Probe.Build("finish", value.Id)));
+        => Parts.ParityChecked(Probe).Then(value => Parts.ParityFinish(value, Probe.Build("finish", value.Id)));
 }
 
 [Step]
 internal sealed partial record QueryParity(ParityProbe Probe)
 {
     private IStep<ParityValue> Execute()
-        => from value in ParityChecked(Probe)
-           from result in ParityFinish(value, Probe.Build("finish", value.Id))
+        => from value in Parts.ParityChecked(Probe)
+           from result in Parts.ParityFinish(value, Probe.Build("finish", value.Id))
            select result;
 }
 
-[Step]
-internal readonly partial record struct ParityLookup(int Id, bool IsMissing, bool UseDerivedTag)
+internal static partial class Parts
 {
-    private Result<ParityValue?> Execute(ParityServices services)
+    [Step]
+    internal readonly partial record struct ParityLookup(int Id, bool IsMissing, bool UseDerivedTag)
     {
-        var probe = services.Probe;
-        probe.Record("lookup", Id);
-        if (!IsMissing)
+        private Result<ParityValue?> Execute(ParityServices services)
         {
-            return Ok<ParityValue?>(probe.Value);
+            var probe = services.Probe;
+            probe.Record("lookup", Id);
+            if (!IsMissing)
+            {
+                return Ok<ParityValue?>(probe.Value);
+            }
+
+            return UseDerivedTag ? Error(probe.Missing) : Error<ParityMissing>(probe.Missing);
         }
-
-        return UseDerivedTag ? Error(probe.Missing) : Error<ParityMissing>(probe.Missing);
     }
-}
 
-[Step]
-internal readonly partial record struct ParityRecover(int Id, ParityMissing Missing, bool RejectRecovery)
-{
-    private Result<ParityValue?> Execute(ParityServices services)
+    [Step]
+    internal readonly partial record struct ParityRecover(int Id, ParityMissing Missing, bool RejectRecovery)
     {
-        var probe = services.Probe;
-        probe.Record("recover", Id);
-        probe.RecoveryInput = Missing;
-        return RejectRecovery ? Error(probe.Denied) : Ok<ParityValue?>(null);
+        private Result<ParityValue?> Execute(ParityServices services)
+        {
+            var probe = services.Probe;
+            probe.Record("recover", Id);
+            probe.RecoveryInput = Missing;
+            return RejectRecovery ? Error(probe.Denied) : Ok<ParityValue?>(null);
+        }
     }
 }
 
@@ -124,16 +133,27 @@ internal sealed partial record TypedRecoveryParity(
     bool RejectRecovery)
 {
     private IStep<ParityValue?> Execute()
-        => ParityLookup(Probe.Build("primary", 4), IsMissing, UseDerivedTag)
-            .OrElse(failure => failure switch { ParityMissing missing => ParityRecover(Probe.Build("recovery", missing.Id), missing, RejectRecovery), _ => failure });
+        => Parts
+            .ParityLookup(Probe.Build("primary", 4), IsMissing, UseDerivedTag)
+            .OrElse(failure =>
+                failure switch
+                {
+                    ParityMissing missing => Parts.ParityRecover(
+                        Probe.Build("recovery", missing.Id),
+                        missing,
+                        RejectRecovery),
+                    _ => failure
+                }
+            );
 }
 
 [Step]
 internal sealed partial record EagerSequenceParity(ParityProbe Probe, bool IsMissing)
 {
     private IStep<ParityValue?> Execute()
-        => ParityLookup(Probe.Build("primary", 4), IsMissing, false)
-            .Then(ParityLookup(Probe.Build("secondary", 7), false, false));
+        => Parts
+            .ParityLookup(Probe.Build("primary", 4), IsMissing, false)
+            .Then(Parts.ParityLookup(Probe.Build("secondary", 7), false, false));
 }
 
 [Step]
@@ -141,6 +161,6 @@ internal sealed partial record ConditionalParity(ParityProbe Probe, bool UsePrim
 {
     private IStep<ParityValue?> Execute()
         => UsePrimary
-            ? ParityLookup(Probe.Build("primary", 4), false, false)
-            : ParityLookup(Probe.Build("secondary", 7), false, false);
+            ? Parts.ParityLookup(Probe.Build("primary", 4), false, false)
+            : Parts.ParityLookup(Probe.Build("secondary", 7), false, false);
 }

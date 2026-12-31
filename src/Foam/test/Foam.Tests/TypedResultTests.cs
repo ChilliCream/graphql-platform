@@ -1,5 +1,4 @@
 using static Foam.Flow;
-using static Foam.Tests.TypedResults.Steps;
 
 namespace Foam.Tests.TypedResults;
 
@@ -12,7 +11,7 @@ public sealed class TypedResultTests
     public async Task ExecuteAsync_Should_ExposeValueAndErrorsInAFlatSwitch(int id, string expected)
     {
         IStepExecutor executor = new StepExecutor();
-        var result = await executor.ExecuteAsync(GetProject(id), TestContext.Current.CancellationToken);
+        var result = await executor.ExecuteAsync(new GetProject(id), TestContext.Current.CancellationToken);
 
         var text = result switch
         {
@@ -32,7 +31,7 @@ public sealed class TypedResultTests
 
         foreach (var id in new[] { 1, 2, -1 })
         {
-            var result = await executor.ExecuteAsync(GetProject(id), TestContext.Current.CancellationToken);
+            var result = await executor.ExecuteAsync(new GetProject(id), TestContext.Current.CancellationToken);
             texts.Add(
                 result switch
                 {
@@ -50,8 +49,8 @@ public sealed class TypedResultTests
     {
         IStepExecutor executor = new StepExecutor();
         var token = TestContext.Current.CancellationToken;
-        GetProject.Result success = await executor.ExecuteAsync(GetProject(1), token);
-        GetProject.Result failure = await executor.ExecuteAsync(GetProject(2), token);
+        GetProject.Result success = await executor.ExecuteAsync(new GetProject(1), token);
+        GetProject.Result failure = await executor.ExecuteAsync(new GetProject(2), token);
 
         Assert.True(success.IsOk);
         Assert.Equal(new Project("Draft"), success.Value);
@@ -87,7 +86,7 @@ public sealed class TypedResultTests
     public async Task ExecuteAsync_Should_ReturnASingleCaseForAStepThatCannotFail()
     {
         IStepExecutor executor = new StepExecutor();
-        ReadNumber.Result result = await executor.ExecuteAsync(ReadNumber(), TestContext.Current.CancellationToken);
+        ReadNumber.Result result = await executor.ExecuteAsync(new ReadNumber(), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsOk);
         Assert.True(result.TryGetValue(out var value));
@@ -108,7 +107,7 @@ public sealed class TypedResultTests
     public async Task ExecuteAsync_Should_ExposeFailureAlongsideKnownCasesWhenErrorsAreOpen(int id, string expected)
     {
         IStepExecutor executor = new StepExecutor();
-        var result = await executor.ExecuteAsync(ReadOpenProject(id), TestContext.Current.CancellationToken);
+        var result = await executor.ExecuteAsync(new ReadOpenProject(id), TestContext.Current.CancellationToken);
 
         var text = result switch
         {
@@ -132,7 +131,7 @@ public sealed class TypedResultTests
     public async Task ExecuteAsync_Should_MatchNullAsNoUnionValueWithoutLosingSuccess(int? number, string expected)
     {
         IStepExecutor executor = new StepExecutor();
-        var result = await executor.ExecuteAsync(ReadNullableNumber(number), TestContext.Current.CancellationToken);
+        var result = await executor.ExecuteAsync(new ReadNullableNumber(number), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsOk);
         Assert.True(result.TryGetValue(out var value));
@@ -184,7 +183,7 @@ public sealed class TypedResultTests
     {
         IStepExecutor executor = new StepExecutor();
         Result<string> result = await executor.ExecuteAsync(
-            GetProject(1).Map(project => project.Name),
+            new GetProject(1).Map(project => project.Name),
             TestContext.Current.CancellationToken);
 
         Assert.Equal("Draft", result.Value);
@@ -224,7 +223,7 @@ internal sealed partial record ReadNullableNumber(int? Number)
 [Step]
 internal sealed partial record ReadOpenProject(int Id)
 {
-    private IStep<Project> Execute() => Id == 0 ? new RemoteProject() : GetProject(Id);
+    private IStep<Project> Execute() => Id == 0 ? new RemoteProject() : new GetProject(Id);
 }
 
 internal sealed class RemoteProject : IStep<Project>

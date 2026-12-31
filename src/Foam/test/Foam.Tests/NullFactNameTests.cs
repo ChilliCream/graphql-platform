@@ -1,6 +1,5 @@
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
 
 namespace Foam.Tests;
 
@@ -60,10 +59,13 @@ public sealed class NullFactNameTests
     }
 }
 
-[Step]
-public sealed partial record NullFactNumber(int Value)
+public static partial class NullFactSteps
 {
-    private int Execute() => Value;
+    [Step]
+    public sealed partial record NullFactNumber(int Value)
+    {
+        private int Execute() => Value;
+    }
 }
 
 [Step]
@@ -73,7 +75,7 @@ public sealed partial record NullFactQueryMember(int[] Items)
 
     private IStep<int> Execute()
         => (from item in Items join Size in new[] { Size } on item equals Size select Size).Any()
-            ? NullFactNumber(21).Then(Size => Ok(Size * 10 + Items.Length))
+            ? NullFactSteps.NullFactNumber(21).Then(Size => Ok(Size * 10 + Items.Length))
             : Ok(0);
 }
 
@@ -85,7 +87,7 @@ public sealed partial record NullFactOuterQueryMember(int[] Items)
     private IStep<int> Execute()
         => (from Size in Items where Size > 0 select Size).Any()
             ? Size == 1 && Items.Length > 0
-                ? NullFactNumber(21).Then(Size => Ok(Size * 10 + Items.Length))
+                ? NullFactSteps.NullFactNumber(21).Then(Size => Ok(Size * 10 + Items.Length))
                 : Ok(1)
             : Ok(0);
 }
@@ -94,10 +96,11 @@ public sealed partial record NullFactOuterQueryMember(int[] Items)
 public sealed partial record NullFactOuterVariable(int[] Items, int Number)
 {
     private IStep<int> Execute()
-        => NullFactNumber(Number)
+        => NullFactSteps
+            .NullFactNumber(Number)
             .Then<int, int>(number =>
                 (from item in Items where item is var number && number > 0 select item).Any() && number > 1
-                    ? NullFactNumber(number)
+                    ? NullFactSteps.NullFactNumber(number)
                     : Ok(0)
             );
 }
@@ -106,11 +109,12 @@ public sealed partial record NullFactOuterVariable(int[] Items, int Number)
 public sealed partial record NullFactLaterOuterVariable(int[] Items, int Number)
 {
     private IStep<int> Execute()
-        => NullFactNumber(Number)
+        => NullFactSteps
+            .NullFactNumber(Number)
             .Then<int, int>(number =>
                 (from item in Items where item is var number && number > 0 select item).Any()
                     ? number > 1 && Items.Length > 0
-                        ? NullFactNumber(Items.Length)
+                        ? NullFactSteps.NullFactNumber(Items.Length)
                         : Ok(1)
                     : Ok(0)
             );

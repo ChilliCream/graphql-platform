@@ -1,6 +1,6 @@
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.Tests.SiteSweepExtensions;
 
 namespace Foam.Tests;
 
@@ -224,32 +224,35 @@ internal sealed partial record SweptRecoveryValue(SiteSweepProbe Probe)
     internal sealed record Declined;
 }
 
-[Step]
-internal sealed partial record SweepDecline(SiteSweepProbe Probe, string Event)
+internal static partial class SiteSweep
 {
-    private Result<Unit> Execute()
+    [Step]
+    internal sealed partial record SweepDecline(SiteSweepProbe Probe, string Event)
     {
-        Probe.Visit(Event);
-        return Error(new SweptRecoveryValue.Declined());
+        private Result<Unit> Execute()
+        {
+            Probe.Visit(Event);
+            return Error(new SweptRecoveryValue.Declined());
+        }
     }
-}
 
-[Step]
-internal sealed partial record SweepValue(SiteSweepProbe Probe, string Event)
-{
-    private int Execute() => Probe.Visit(Event);
-}
+    [Step]
+    internal sealed partial record SweepValue(SiteSweepProbe Probe, string Event)
+    {
+        private int Execute() => Probe.Visit(Event);
+    }
 
-[Step]
-internal sealed partial record SweepAsyncValue(SiteSweepProbe Probe, string Event)
-{
-    private ValueTask<int> Execute() => new(Probe.Visit(Event));
-}
+    [Step]
+    internal sealed partial record SweepAsyncValue(SiteSweepProbe Probe, string Event)
+    {
+        private ValueTask<int> Execute() => new(Probe.Visit(Event));
+    }
 
-[Step]
-internal sealed partial record SweepCleanup(SiteSweepProbe Probe, string Event)
-{
-    private void Execute() => Probe.Visit(Event);
+    [Step]
+    internal sealed partial record SweepCleanup(SiteSweepProbe Probe, string Event)
+    {
+        private void Execute() => Probe.Visit(Event);
+    }
 }
 
 internal sealed class SiteSweepProbe(int cancelAfter) : IDisposable

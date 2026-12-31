@@ -11,10 +11,13 @@ public sealed class NamedConstructorTests
 
         namespace Application;
 
-        [Step]
-        public partial record Child
+        public static partial class S
         {
-            private Result<int> Execute() => Ok(42);
+            [Step]
+            public partial record Child
+            {
+                private Result<int> Execute() => Ok(42);
+            }
         }
 
         [Step]
@@ -36,28 +39,34 @@ public sealed class NamedConstructorTests
 
             public record Writable;
 
-            [Step]
-            public sealed partial record Check([Ensures<Writable>] int Item)
+            public static partial class S
             {
-                private static bool IsWritable([Proves<Writable>] int item) => true;
+                [Step]
+                public sealed partial record Check([Ensures<Writable>] int Item)
+                {
+                    private static bool IsWritable([Proves<Writable>] int item) => true;
 
-                private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error("unchecked");
-            }
+                    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error("unchecked");
+                }
 
-            [Step]
-            public partial record Save([Requires<Writable>] int Item)
-            {
-                private Result<int> Execute() => Ok(Item);
+                [Step]
+                public partial record Save([Requires<Writable>] int Item)
+                {
+                    private Result<int> Execute() => Ok(Item);
+                }
             }
 
             [Step]
             public partial record Wrap(IStep<int> Next, int Item)
             {
-                private IStep<int> Execute() => Steps.Check(Item).Then(_ => Next);
+                private IStep<int> Execute() => S.Check(Item).Then(_ => Next);
             }
             """;
-        var source = Application.Replace("record Run", "record Run(int Item)", StringComparison.Ordinal)
-            .Replace("Wrap(ARGUMENT)", "Wrap(Item: Item, Next: new Child()).Then(_ => Wrappers.Steps.Save(Item))",
+        var source = ("using Wrappers;\n" + Application)
+            .Replace("record Run", "record Run(int Item)", StringComparison.Ordinal)
+            .Replace(
+                "Wrap(ARGUMENT)",
+                "Wrap(Item: Item, Next: new S.Child()).Then(_ => Wrappers.S.Save(Item))",
                 StringComparison.Ordinal);
         var test = new CompilationTest(source);
         test.Add(declarations, "Wrap.cs");
@@ -73,16 +82,16 @@ public sealed class NamedConstructorTests
     }
 
     [Theory]
-    [InlineData("LocalReordered", false, "Bonus: 5, Next: new Child()")]
-    [InlineData("ImportedReordered", true, "Bonus: 5, Next: new Child()")]
-    [InlineData("LocalOptional", false, "Next: new Child()")]
-    [InlineData("ImportedOptional", true, "Next: new Child()")]
-    [InlineData("LocalPositional", false, "new Child(), 5")]
-    [InlineData("ImportedPositional", true, "new Child(), 5")]
-    [InlineData("LocalFactoryPositional", false, "Steps.Child(), 5")]
-    [InlineData("ImportedFactoryPositional", true, "Steps.Child(), 5")]
-    [InlineData("LocalFactoryNamed", false, "Bonus: 5, Next: Steps.Child()")]
-    [InlineData("ImportedFactoryNamed", true, "Bonus: 5, Next: Steps.Child()")]
+    [InlineData("LocalReordered", false, "Bonus: 5, Next: new S.Child()")]
+    [InlineData("ImportedReordered", true, "Bonus: 5, Next: new S.Child()")]
+    [InlineData("LocalOptional", false, "Next: new S.Child()")]
+    [InlineData("ImportedOptional", true, "Next: new S.Child()")]
+    [InlineData("LocalPositional", false, "new S.Child(), 5")]
+    [InlineData("ImportedPositional", true, "new S.Child(), 5")]
+    [InlineData("LocalFactoryPositional", false, "S.Child(), 5")]
+    [InlineData("ImportedFactoryPositional", true, "S.Child(), 5")]
+    [InlineData("LocalFactoryNamed", false, "Bonus: 5, Next: S.Child()")]
+    [InlineData("ImportedFactoryNamed", true, "Bonus: 5, Next: S.Child()")]
     public async Task Link_Should_BindThePositionalConstructor_When_AReadonlyStructTakesAGeneratedChild(
         string caseName,
         bool useReference,

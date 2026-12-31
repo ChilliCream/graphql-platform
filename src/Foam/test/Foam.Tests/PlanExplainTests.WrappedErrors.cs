@@ -1,6 +1,4 @@
 using Foam.Resilience;
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 public sealed partial class PlanExplainTests
@@ -9,7 +7,7 @@ public sealed partial class PlanExplainTests
     public async Task Explain_Should_ShowChildErrors_When_MapChangesOnlyTheSuccessValue()
     {
         // arrange
-        var step = Plus(Hold(-1));
+        var step = new Plus(ValueSteps.Hold(-1));
 
         // act
         var text = Plus.Plan.Explain();
@@ -38,8 +36,8 @@ public sealed partial class PlanExplainTests
 
         // act
         var text = RescueBusy.Plan.Explain();
-        var handled = await executor.ExecuteAsync((IStep<int>)RescueBusy(Hold(-1)), token);
-        var unhandled = await executor.ExecuteAsync((IStep<int>)RescueBusy(Refuse(-1)), token);
+        var handled = await executor.ExecuteAsync((IStep<int>)new RescueBusy(ValueSteps.Hold(-1)), token);
+        var unhandled = await executor.ExecuteAsync((IStep<int>)new RescueBusy(ValueSteps.Refuse(-1)), token);
 
         // assert
         Assert.Equal(0, handled.Value);
@@ -65,7 +63,7 @@ public sealed partial class PlanExplainTests
     public async Task Explain_Should_NotShowOriginalChildErrors_When_MapErrorReplacesEveryError()
     {
         // arrange
-        var step = Renamed(Hold(-1));
+        var step = new Renamed(ValueSteps.Hold(-1));
 
         // act
         var text = Renamed.Plan.Explain();
@@ -120,7 +118,7 @@ public sealed partial class PlanExplainTests
     public async Task Explain_Should_ShowBothErrorSources_When_TimeoutCanReturnEither()
     {
         // arrange
-        var step = new Timeout<int>(Hold(-1), TimeSpan.FromMinutes(1));
+        var step = new Timeout<int>(ValueSteps.Hold(-1), TimeSpan.FromMinutes(1));
 
         // act
         var text = Timeout<int>.Plan.Explain();

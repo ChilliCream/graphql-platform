@@ -10,21 +10,27 @@ public class RetryTests
         using Foam.Resilience;
         using static Foam.Resilience.Schedule;
         using static Foam.Flow;
-        using static Gateway.Steps;
+        using static Gateway.SExtensions;
         namespace Gateway;
         public record Busy;
 
-        [Step] public partial record RetryBusy<T>(IStep<T> Next)
+        public static partial class S
         {
-            private IStep<T> Execute() => Next.Retry(On<Busy>(Recurs(2)));
+            [Step] public partial record RetryBusy<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next.Retry(On<Busy>(Recurs(2)));
+            }
         }
         """;
 
     private const string Wrappers = RetryOnly + """
 
-        [Step] public partial record Resilient<T>(IStep<T> Next)
+        public static partial class S
         {
-            private IStep<T> Execute() => RetryBusy(Next).Timeout(System.TimeSpan.FromSeconds(3));
+            [Step] public partial record Resilient<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => RetryBusy(Next).Timeout(System.TimeSpan.FromSeconds(3));
+            }
         }
         """;
 
@@ -35,13 +41,16 @@ public class RetryTests
         using static Foam.Resilience.Schedule;
         using Gateway;
         using static Foam.Flow;
-        using static Gateway.Steps;
-        using static App.Steps;
+        using static Gateway.SExtensions;
+        using static App.SExtensions;
         namespace App;
 
-        [Step] public partial record Save { private Result<int> Execute() => Error(new Busy()); }
-        [Step] public partial record Read { private Result<int> Execute() => Error(new Busy()); }
-        [Step] public partial record Pure { private Result<int> Execute() => Ok(2); }
+        public static partial class S
+        {
+            [Step] public partial record Save { private Result<int> Execute() => Error(new Busy()); }
+            [Step] public partial record Read { private Result<int> Execute() => Error(new Busy()); }
+            [Step] public partial record Pure { private Result<int> Execute() => Ok(2); }
+        }
         """;
 
     [Theory]

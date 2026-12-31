@@ -1,6 +1,4 @@
 using Foam.Resilience;
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 public sealed partial class PlanExplainTests
@@ -21,12 +19,12 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: Busy
 
-              a = Compute
-              b = Compute
+              a = ValueSteps.Compute
+              b = ValueSteps.Compute
               at the same time
-                Compute (uses a)
-                Compute (uses b)
-              Hold (uses a, the results above)
+                ValueSteps.Compute (uses a)
+                ValueSteps.Compute (uses b)
+              ValueSteps.Hold (uses a, the results above)
                 can fail with: Busy
             """,
             text);
@@ -49,9 +47,9 @@ public sealed partial class PlanExplainTests
               can fail with: Busy
 
               at the same time
-                Compute
-                Compute
-              Hold (uses the results above)
+                ValueSteps.Compute
+                ValueSteps.Compute
+              ValueSteps.Hold (uses the results above)
                 can fail with: Busy
             """,
             text);
@@ -73,14 +71,14 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: Busy, ValidationFailed
 
-              a = Compute
-              b = Compute
+              a = ValueSteps.Compute
+              b = ValueSteps.Compute
               all of these, collecting their errors
-                Hold (uses a)
+                ValueSteps.Hold (uses a)
                   can fail with: Busy
-                Hold (uses b)
+                ValueSteps.Hold (uses b)
                   can fail with: Busy
-              Hold (uses a, the results above)
+              ValueSteps.Hold (uses a, the results above)
                 can fail with: Busy
             """,
             text);
@@ -103,11 +101,11 @@ public sealed partial class PlanExplainTests
               can fail with: Busy, ValidationFailed
 
               all of these, collecting their errors
-                Hold
+                ValueSteps.Hold
                   can fail with: Busy
-                Hold
+                ValueSteps.Hold
                   can fail with: Busy
-              Hold (uses the results above)
+              ValueSteps.Hold (uses the results above)
                 can fail with: Busy
             """,
             text);
@@ -132,11 +130,11 @@ public sealed partial class PlanExplainTests
               if
                 a = Foam.Tests.PlanExplanation.Folders.Load
                   steps:
-                    Compute
+                    ValueSteps.Compute
                 b = Foam.Tests.PlanExplanation.Files.Load (uses a)
                   can fail with: Busy
                   steps:
-                    Hold
+                    ValueSteps.Hold
                       can fail with: Busy
                 Foam.Tests.PlanExplanation.Folders.Load (uses b)
                   steps: see above
@@ -165,34 +163,38 @@ public sealed partial class PlanExplainTests
             KeepBoth(Foam.Tests.PlanExplanation.Files.Kind Input)
               returns: Foam.Tests.PlanExplanation.Files.Kind
 
-              kind = Keep<Foam.Tests.PlanExplanation.Folders.Kind>
-              Keep<Foam.Tests.PlanExplanation.Files.Kind>
+              kind = ValueSteps.Keep<Foam.Tests.PlanExplanation.Folders.Kind>
+              ValueSteps.Keep<Foam.Tests.PlanExplanation.Files.Kind>
             """,
             text);
     }
 
-    [Fact]
-    public void Explain_Should_QualifyBothErrorsAndConditions_When_TheirShortNamesCollide()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Explain_Should_QualifyBothErrorsAndConditions_When_TheirShortNamesCollide(bool grouped)
     {
         // arrange
-        var plan = ConfirmBoth.Plan;
+        var root = grouped ? "ConfirmBothGrouped" : "ConfirmBoth";
+        var folder = grouped ? "Foam.Tests.PlanExplanation.Folders.Checks.ConfirmFolder" : "ConfirmFolder";
+        var file = grouped ? "Foam.Tests.PlanExplanation.Files.Checks.ConfirmFile" : "ConfirmFile";
         const string errors =
             "Foam.Tests.PlanExplanation.Files.Full, " + "Foam.Tests.PlanExplanation.Folders.Full, ProjectNotFound";
 
         // act
-        var text = plan.Explain();
+        var text = grouped ? ConfirmBothGrouped.Plan.Explain() : ConfirmBoth.Plan.Explain();
 
         // assert
         Assert.Equal(
             $$"""
-            ConfirmBoth(int Id)
+            {{root}}(int Id)
               returns: Project
               can fail with: {{errors}}
 
               item = GetProjectById
                 can fail with: ProjectNotFound
                 services: ProjectStore
-              ConfirmFolder (uses item)
+              {{folder}} (uses item)
                 establishes: Foam.Tests.PlanExplanation.Folders.Writable on Item
                 can fail with: Foam.Tests.PlanExplanation.Folders.Full
                 steps:
@@ -200,7 +202,7 @@ public sealed partial class PlanExplainTests
                     continue
                   else
                     fail
-              ConfirmFile (uses item)
+              {{file}} (uses item)
                 establishes: Foam.Tests.PlanExplanation.Files.Writable on Item
                 can fail with: Foam.Tests.PlanExplanation.Files.Full
                 steps:
@@ -208,7 +210,7 @@ public sealed partial class PlanExplainTests
                     continue
                   else
                     fail
-              Move (uses item)
+              ProjectCalls.Move (uses item)
                 requires: Foam.Tests.PlanExplanation.Folders.Writable on Folder
                 requires: Foam.Tests.PlanExplanation.Files.Writable on File
             """,
@@ -244,7 +246,7 @@ public sealed partial class PlanExplainTests
     {
         // arrange
         var plan = Retry<int, Busy>.Plan;
-        var child = Hold(-1);
+        var child = ValueSteps.Hold(-1);
         var step = new Retry<int, Busy>(child, new RetryOn<Busy>(Schedule.Recurs(1)));
         var log = new Foam.Testing.CallLog();
         var executor = new StepExecutor(new StepRuntime(log));
@@ -273,8 +275,8 @@ public sealed partial class PlanExplainTests
         var left = PlanNode.Parameter<IStep<int>>("left");
         var right = PlanNode.Parameter<IStep<int>>("right");
         var call =
-            PlanNode.CallAsync<ReadYear, Hold, int>(
-                static (ref _, _) => Hold(0),
+            PlanNode.CallAsync<ReadYear, ValueSteps.Hold, int>(
+                static (ref _, _) => ValueSteps.Hold(0),
                 [left, right],
                 CallContract.Empty,
                 [typeof(Busy)]);
@@ -296,7 +298,7 @@ public sealed partial class PlanExplainTests
             ReadYear()
               returns: int
 
-              Hold (uses left, right)
+              ValueSteps.Hold (uses left, right)
                 can fail with: Busy
                 wraps:
                   return a constant int
@@ -350,11 +352,11 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: Busy
 
-              Pass<int>
+              ValueSteps.Pass<int>
                 wraps:
-                  Pass<int>
+                  ValueSteps.Pass<int>
                     wraps:
-                      Hold
+                      ValueSteps.Hold
                         can fail with: Busy
                     steps:
                       run the wrapped step

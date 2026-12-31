@@ -3,8 +3,6 @@ using Foam.Tests.GeneratedRecursion;
 using Foam.Tests.GeneratedValidate;
 using Foam.Tests.GroupedStepNames;
 using Foam.Tests.Transactions;
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 public sealed partial class PlanExplainTests
@@ -77,7 +75,7 @@ public sealed partial class PlanExplainTests
               project = GetProjectById
                 can fail with: ProjectNotFound
                 services: ProjectStore
-              CanWrite (uses project)
+              ProjectCalls.CanWrite (uses project)
                 establishes: Writable on Project
                 can fail with: AccessDenied
                 steps:
@@ -110,7 +108,7 @@ public sealed partial class PlanExplainTests
               can fail with: ProjectNotFound
 
               if
-                FindOrPreview
+                ProjectCalls.FindOrPreview
                   steps:
                     GetProjectById
                       can fail with: ProjectNotFound
@@ -123,7 +121,7 @@ public sealed partial class PlanExplainTests
                         case 2
                           fail (uses error)
               else
-                project = FindOrPreview
+                project = ProjectCalls.FindOrPreview
                   steps: see above
                 GetProjectById (uses project)
                   can fail with: ProjectNotFound
@@ -151,7 +149,7 @@ public sealed partial class PlanExplainTests
               project = GetProjectById
                 can fail with: ProjectNotFound
                 services: ProjectStore
-              allowed = MayEdit (uses project)
+              allowed = ProjectCalls.MayEdit (uses project)
               if (uses allowed)
                 continue
               else
@@ -293,9 +291,9 @@ public sealed partial class PlanExplainTests
               can fail with: ValidationFailed
 
               all of these, collecting their errors
-                CheckValue
+                Checks.CheckValue
                   can fail with: Weak
-                CheckValue
+                Checks.CheckValue
                   can fail with: Weak
             """,
             text);
@@ -321,7 +319,7 @@ public sealed partial class PlanExplainTests
                 can fail with: ProjectNotFound
                 services: ProjectStore
               at the end, always
-                ReleaseProject
+                ProjectCalls.ReleaseProject
             """,
             text);
     }
@@ -342,24 +340,24 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: CommitFailed, WriteFailed
 
-              Transaction<int>
+              Writes.Transaction<int>
                 can fail with: CommitFailed
                 wraps:
-                  Insert
+                  Writes.Insert
                     needs in scope: Lease
                     can fail with: WriteFailed
                     services: Database
                 steps:
-                  tx = Begin
+                  tx = Writes.Begin
                     services: Database
                   using tx
                     with Lease in scope
                       run the wrapped step
-                    Commit (uses tx)
+                    Writes.Commit (uses tx)
                       can fail with: CommitFailed
                       services: Database
                     at the end, always
-                      Release (uses tx)
+                      Writes.Release (uses tx)
                         services: Database
             """,
             text);
@@ -422,7 +420,7 @@ public sealed partial class PlanExplainTests
               can fail with: Rejected
 
               if
-                End
+                Leaves.End
                   can fail with: Rejected
               else
                 Self
@@ -438,7 +436,7 @@ public sealed partial class PlanExplainTests
         // arrange
         var plan = new Plan<PickProject, Project>(
             PlanNode.CallAsync<PickProject, GetProjectById, Project>(
-                static (ref step, _) => GetProjectById(step.Kind)));
+                static (ref step, _) => new GetProjectById(step.Kind)));
 
         // act
         var text = plan.Explain();
@@ -530,7 +528,7 @@ public sealed partial class PlanExplainTests
         var text = plan.Explain();
         var callsAfterExplain = factoryCalls;
         var resolutionsAfterExplain = services.Resolutions;
-        var result = await StepRuntime.Default.ExecuteAsync(plan, ReadYear(), context);
+        var result = await StepRuntime.Default.ExecuteAsync(plan, new ReadYear(), context);
 
         // assert
         Assert.Equal((0, 0), (callsAfterExplain, resolutionsAfterExplain));

@@ -12,12 +12,15 @@ public sealed class DiagnosticSuppressionTests
         var compilation = new CompilationTest(
             """
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
 
-            [Step] public sealed record Broken(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(Id);
+                [Step] public sealed record Broken(int Id)
+                {
+                    private Result<int> Execute() => Flow.Ok(Id);
+                }
             }
 
             [Step] public sealed partial record First(int Id)
@@ -27,12 +30,12 @@ public sealed class DiagnosticSuppressionTests
 
             [Step] public sealed partial record Second(int Id)
             {
-                private IStep<int> Execute() => Steps.Broken(Id);
+                private IStep<int> Execute() => S.Broken(Id);
             }
 
             [Step] public sealed partial record Third(int Id)
             {
-                private IStep<int> Execute() => new Broken(Id);
+                private IStep<int> Execute() => new S.Broken(Id);
             }
             """);
 
@@ -44,9 +47,9 @@ public sealed class DiagnosticSuppressionTests
     }
 
     [Theory]
-    [InlineData("from x in Steps.Broken() select x + 1")]
-    [InlineData("Steps.Broken().Map(x => x + 1)")]
-    [InlineData("Steps.Broken().Then(x => Flow.Ok(x + 1))")]
+    [InlineData("from x in S.Broken() select x + 1")]
+    [InlineData("S.Broken().Map(x => x + 1)")]
+    [InlineData("S.Broken().Then(x => Flow.Ok(x + 1))")]
     public async Task Generate_Should_ReportOnlyTheDeclarationError_When_ACompositionConsumesAnInvalidResult(
         string expression)
     {
@@ -54,9 +57,12 @@ public sealed class DiagnosticSuppressionTests
         var compilation = new CompilationTest(
             $$"""
             using Foam;
-            [Step] public sealed record Broken
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(1);
+                [Step] public sealed record Broken
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
             }
             [Step] public sealed partial record Caller
             {
@@ -77,22 +83,28 @@ public sealed class DiagnosticSuppressionTests
         // arrange
         const string leaf = """
             using Foam;
-            [Step] public sealed record Broken
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Error("blocked");
+                [Step] public sealed record Broken
+                {
+                    private Result<int> Execute() => Flow.Error("blocked");
+                }
             }
             """;
         var compilation = new CompilationTest(
             """
             using Foam;
             public sealed record Missing;
-            [Step] public sealed partial record Middle
+            public static partial class S
             {
-                private IStep<int> Execute() => Steps.Broken();
+                [Step] public sealed partial record Middle
+                {
+                    private IStep<int> Execute() => S.Broken();
+                }
             }
             [Step] public sealed partial record Caller
             {
-                private IStep<int> Execute() => Steps.Middle().OrElse(failure => failure switch { Missing => Flow.Ok(0), _ => failure });
+                private IStep<int> Execute() => S.Middle().OrElse(failure => failure switch { Missing => Flow.Ok(0), _ => failure });
             }
             """);
         compilation.Add(leaf, "Leaf.cs");
@@ -118,27 +130,33 @@ public sealed class DiagnosticSuppressionTests
         // arrange
         const string leaf = """
             using Foam;
-            [Step] public sealed record Broken
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(1);
+                [Step] public sealed record Broken
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
             }
             """;
         var compilation = new CompilationTest(
             """
             using Foam;
             public sealed record Positive;
-            [Step] public sealed partial record Middle
+            public static partial class S
             {
-                [return: Ensures<Positive>]
-                private IStep<int> Execute() => Steps.Broken();
-            }
-            [Step] public sealed partial record Read([Requires<Positive>] int Value)
-            {
-                private Result<int> Execute() => Flow.Ok(Value);
+                [Step] public sealed partial record Middle
+                {
+                    [return: Ensures<Positive>]
+                    private IStep<int> Execute() => S.Broken();
+                }
+                [Step] public sealed partial record Read([Requires<Positive>] int Value)
+                {
+                    private Result<int> Execute() => Flow.Ok(Value);
+                }
             }
             [Step] public sealed partial record Caller
             {
-                private IStep<int> Execute() => Steps.Middle().Then(value => Steps.Read(value));
+                private IStep<int> Execute() => S.Middle().Then(value => S.Read(value));
             }
             """);
         compilation.Add(leaf, "Leaf.cs");
@@ -162,13 +180,16 @@ public sealed class DiagnosticSuppressionTests
         var compilation = new CompilationTest(
             """
             using Foam;
-            [Step] public sealed record Broken(IStep<int> Next)
+            public static partial class S
             {
-                private IStep<int> Execute() => Next;
+                [Step] public sealed record Broken(IStep<int> Next)
+                {
+                    private IStep<int> Execute() => Next;
+                }
             }
             [Step] public sealed partial record Caller(IStep<int> Next)
             {
-                private IStep<int> Execute() => Steps.Broken(Next);
+                private IStep<int> Execute() => S.Broken(Next);
             }
             """);
 
@@ -186,13 +207,16 @@ public sealed class DiagnosticSuppressionTests
         var compilation = new CompilationTest(
             """
             using Foam;
-            [Step] public sealed record Broken
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(1);
+                [Step] public sealed record Broken
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
             }
             [Step] public sealed partial record Caller(bool Flag)
             {
-                private IStep<int> Execute() => Flag ? Steps.Broken().OrElse(Flow.Ok(0)) : Unknown();
+                private IStep<int> Execute() => Flag ? S.Broken().OrElse(Flow.Ok(0)) : Unknown();
             }
             """);
 
@@ -216,7 +240,7 @@ public sealed class DiagnosticSuppressionTests
 
             [Step] public sealed partial record Caller : IQuery<int>
             {
-                private IStep<int> Execute() => Steps.Broken(Ok(1));
+                private IStep<int> Execute() => S.Broken(Ok(1));
             }
             """,
             withMocha: true);
@@ -227,9 +251,12 @@ public sealed class DiagnosticSuppressionTests
             using Mocha.Mediator;
             using static Foam.Flow;
 
-            [Step] public sealed partial record Broken(IStep<int> Child) : IQuery<string>
+            public static partial class S
             {
-                private Result<int> Execute() => Ok(1);
+                [Step] public sealed partial record Broken(IStep<int> Child) : IQuery<string>
+                {
+                    private Result<int> Execute() => Ok(1);
+                }
             }
             """,
             "Authored.cs");
@@ -339,7 +366,7 @@ public sealed class DiagnosticSuppressionTests
             namespace Other;
             [Step] public sealed partial record Run(int Id)
             {
-                private IStep<string> Execute() => App.Steps.Go(Id);
+                private IStep<string> Execute() => new App.Go(Id);
             }
             """,
             "Other",
@@ -385,15 +412,18 @@ public sealed class DiagnosticSuppressionTests
             "FOAM206" => """
                 Go(int Id)
                 {
-                    private static Check Check(Item item) => new(new Item(1));
+                    private static S.Check Check(Item item) => new(new Item(1));
 
                     private IStep<string> Execute() => from i in Load(Id) where Check(i) from r in Write(i) select r;
                 }
-                [Step] public sealed partial record Check([Ensures<Writable>] Item Item)
+                public static partial class S
                 {
-                    private static bool IsWritable([Proves<Writable>] Item item) => item.Id == 1;
+                    [Step] public sealed partial record Check([Ensures<Writable>] Item Item)
+                    {
+                        private static bool IsWritable([Proves<Writable>] Item item) => item.Id == 1;
 
-                    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id));
+                        private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id));
+                    }
                 }
                 """,
             "FOAM209" => "Go([Requires<Writable>] Item Item) { public string Execute() => \"written\"; }",
@@ -413,7 +443,7 @@ public sealed class DiagnosticSuppressionTests
                 {
                     private IStep<string> Execute()
                         => Load(Id)
-                            .Map(i => new StepExecutor(new StepRuntime()).ExecuteAsync(new Write(i)).AsTask().Result.Value);
+                            .Map(i => new StepExecutor(new StepRuntime()).ExecuteAsync(new Contracts.S.Write(i)).AsTask().Result.Value);
                 }
                 """,
             "FOAM401" => "Go(int Id) { private IStep<string> Execute() => Load(Id).Then(i => Write(i)); }",
@@ -422,9 +452,12 @@ public sealed class DiagnosticSuppressionTests
                 Go(int Id)
                 {
                     private IStep<string> Execute()
-                        => from i in Load(Id) where App.Steps.Skip(CanWrite(i)) from r in Write(i) select r;
+                        => from i in Load(Id) where S.Skip(CanWrite(i)) from r in Write(i) select r;
                 }
-                [Step] public sealed partial record Skip(IStep<Unit> Next) { private IStep<Unit> Execute() => Ok(); }
+                public static partial class S
+                {
+                    [Step] public sealed partial record Skip(IStep<Unit> Next) { private IStep<Unit> Execute() => Ok(); }
+                }
                 """
         };
         if (setting == "attribute on Execute")
@@ -437,8 +470,8 @@ public sealed class DiagnosticSuppressionTests
                 using Foam;
                 using Contracts;
                 using static Foam.Flow;
-                using static Contracts.Steps;
-                using static App.Steps;
+                using static Contracts.SExtensions;
+                {{(id == "FOAM206" ? "using static App.SExtensions;" : "")}}
                 namespace App;
                 {{(setting == "attribute on the record" ? Hide(id) : "")}}
                 [Step] public sealed partial record {{step}}
@@ -487,16 +520,19 @@ public sealed class DiagnosticSuppressionTests
             public sealed record Item(int Id);
             public sealed record Denied(int Id);
             public sealed class Writable;
-            [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
-            [Step] public sealed partial record CanWrite([Ensures<Writable>] Item Item)
+            public static partial class S
             {
-                private static bool IsWritable([Proves<Writable>] Item item) => item.Id == 1;
+                [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
+                [Step] public sealed partial record CanWrite([Ensures<Writable>] Item Item)
+                {
+                    private static bool IsWritable([Proves<Writable>] Item item) => item.Id == 1;
 
-                private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id));
-            }
-            [Step] public readonly partial record struct Write([Requires<Writable>] Item Item)
-            {
-                private string Execute() => "written";
+                    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id));
+                }
+                [Step] public readonly partial record struct Write([Requires<Writable>] Item Item)
+                {
+                    private string Execute() => "written";
+                }
             }
             """,
             "Contracts").Run().EmitReference();

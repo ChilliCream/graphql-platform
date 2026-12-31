@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.Tests.NullFactsExtensions;
 
 namespace Foam.Tests;
 
@@ -187,10 +187,13 @@ public sealed class NullFactSource(string? name)
     }
 }
 
-[Step]
-public sealed partial record NullFactLength(string Text)
+public static partial class NullFacts
 {
-    private int Execute() => Text.Length;
+    [Step]
+    public sealed partial record NullFactLength(string Text)
+    {
+        private int Execute() => Text.Length;
+    }
 }
 
 [Step]

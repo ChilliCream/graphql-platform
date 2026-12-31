@@ -3,8 +3,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using static Foam.AspNetCore.Tests.Steps;
-
 namespace Foam.AspNetCore.Tests;
 
 public sealed class EndpointStartupTests
@@ -50,7 +48,7 @@ public sealed class EndpointStartupTests
 
             if (withStep)
             {
-                app.MapGet("/step", () => Echo("step"));
+                app.MapGet("/step", () => TextResponses.Echo("step"));
             }
         });
         using var client = app.GetTestClient();
@@ -71,7 +69,7 @@ public sealed class EndpointStartupTests
         await using var app = await TestApp.StartAsync(app =>
         {
             app.MapGet("/ordinary", () => "ordinary").WithName("ordinary").Add(_ => builds++);
-            app.MapGet("/step", () => RejectValue("label"));
+            app.MapGet("/step", () => new RejectValue<string>("label"));
             app.MapError((ProductNotFound _) => TypedResults.NotFound());
         });
         using var client = app.GetTestClient();
@@ -98,7 +96,7 @@ public sealed class EndpointStartupTests
             {
                 app.MapOpenApi();
                 app.MapGet("/ordinary", () => "ordinary").Add(_ => builds++);
-                app.MapGet("/step", () => RejectValue("label"));
+                app.MapGet("/step", () => new RejectValue<string>("label"));
                 app.MapError((ProductNotFound _) => TypedResults.NotFound());
             },
             services => services.AddOpenApi());
@@ -180,7 +178,7 @@ public sealed class EndpointStartupTests
             Trace(app, calls, "between");
             if (step)
             {
-                app.MapGet("/other", () => RejectValue("label"))
+                app.MapGet("/other", () => new RejectValue<string>("label"))
                     .MapError((ProductNotFound _) => TypedResults.NotFound());
             }
             else

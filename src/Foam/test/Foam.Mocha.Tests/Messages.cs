@@ -35,7 +35,7 @@ internal sealed partial record Lookup(int Id) : M.IQuery<Lookup.Result>
 [Step]
 internal sealed partial record LookupMessage(int Id) : M.IQuery<LookupMessage.Result>
 {
-    private IStep<int> Execute() => Steps.Lookup(Id);
+    private IStep<int> Execute() => new Lookup(Id);
 }
 
 internal sealed record Gone(int Id);
@@ -44,34 +44,44 @@ internal sealed record Gone(int Id);
 internal sealed partial record LookupWithMappedError(int Id) : M.IQuery<LookupWithMappedError.Result>
 {
     private IStep<int> Execute()
-        => Steps.Lookup(Id).MapError(error => error switch { Rejected rejected => new Gone(rejected.Id), _ => error });
+        => new Lookup(Id).MapError(error =>
+            error switch
+            {
+                Rejected rejected => new Gone(rejected.Id),
+                _ => error
+            }
+        );
 }
 
 [Step]
 internal sealed partial record LookupWithOpenError(int Id, object Replacement)
 {
-    private IStep<int> Execute() => Steps.Lookup(Id).MapError(_ => Replacement);
+    private IStep<int> Execute() => new Lookup(Id).MapError(_ => Replacement);
 }
 
 [Step]
 internal sealed partial record LookupWithHandledOpenError(int Id) : M.IQuery<int>
 {
     private IStep<int> Execute()
-        => Steps
-            .LookupWithOpenError(Id, new Gone(Id))
-            .OrElse(error =>
-                error switch
-                {
-                    _ => Ok(-1)
-                }
-            );
+        => new LookupWithOpenError(Id, new Gone(Id)).OrElse(error =>
+            error switch
+            {
+                _ => Ok(-1)
+            }
+        );
 }
 
 [Step]
 internal sealed partial record ReadOrDefault(int Id) : M.IQuery<int>
 {
     private IStep<int> Execute()
-        => Steps.Lookup(Id).OrElse(failure => failure switch { Rejected => Ok(-1), _ => failure });
+        => new Lookup(Id).OrElse(failure =>
+            failure switch
+            {
+                Rejected => Ok(-1),
+                _ => failure
+            }
+        );
 }
 
 [Step]

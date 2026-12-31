@@ -12,29 +12,35 @@ public sealed partial class IncrementalTests
         namespace Api;
         [Step] public sealed partial record Read(int Id)
         {
-            private IStep<int> Execute() => Steps.Leaf(Id);
+            private IStep<int> Execute() => S.Leaf(Id);
         }
         """;
 
     private const string SyncLeaf = """
         using Foam;
         namespace Api;
-        [Step] public sealed partial record Leaf(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Flow.Ok(Id);
+            [Step] public sealed partial record Leaf(int Id)
+            {
+                private Result<int> Execute() => Flow.Ok(Id);
+            }
         }
         """;
 
     private const string CompositionLeaf = """
         using Foam;
         namespace Api;
-        [Step] public sealed partial record Leaf(int Id)
+        public static partial class S
         {
-            private IStep<int> Execute() => Flow.Ok(Id);
+            [Step] public sealed partial record Leaf(int Id)
+            {
+                private IStep<int> Execute() => Flow.Ok(Id);
+            }
         }
         """;
 
-    private const string Switch = " switch { 0 => Steps.Leaf(0), var value => Steps.Leaf((int)value) }";
+    private const string Switch = " switch { 0 => S.Leaf(0), var value => S.Leaf((int)value) }";
 
     [Theory]
     [InlineData(SyncLeaf, CompositionLeaf)]
@@ -109,7 +115,7 @@ public sealed partial class IncrementalTests
     public async Task Generate_Should_RereadPlanSemantics_When_ACompositionFileAliasChanges()
     {
         // arrange
-        var caller = Caller.Replace("Steps.Leaf(Id)", "((Payload)Id)" + Switch);
+        var caller = Caller.Replace("S.Leaf(Id)", "((Payload)Id)" + Switch);
         var test = StartWithCallee(SyncLeaf, "using Payload = System.Int32;\n" + caller);
 
         // act
@@ -126,7 +132,7 @@ public sealed partial class IncrementalTests
     public async Task Generate_Should_RereadPlanSemantics_When_AnAliasInAnotherFileChanges()
     {
         // arrange
-        var test = new CompilationTest(Caller.Replace("Steps.Leaf(Id)", "((Payload)Id)" + Switch));
+        var test = new CompilationTest(Caller.Replace("S.Leaf(Id)", "((Payload)Id)" + Switch));
         test.Add(SyncLeaf, "Leaf.cs");
         test.Add("global using Payload = System.Int32;", "Imports.cs");
         var before = test.Run();
@@ -150,7 +156,9 @@ public sealed partial class IncrementalTests
         const string values = "namespace Lib; public static class Values { public static int Get() => 1; }";
         var oldReference = new CompilationTest(values, "Library").Run().EmitReference();
         var newReference = new CompilationTest(values.Replace("int Get", "long Get"), "Library").Run().EmitReference();
-        var test = new CompilationTest(Caller.Replace("Steps.Leaf(Id)", "Lib.Values.Get()" + Switch), reference: oldReference);
+        var test = new CompilationTest(
+            Caller.Replace("S.Leaf(Id)", "Lib.Values.Get()" + Switch),
+            reference: oldReference);
         test.Add(SyncLeaf, "Leaf.cs");
         var before = test.Run();
         before.AssertValid();
@@ -213,7 +221,10 @@ public sealed partial class IncrementalTests
             namespace Api;
             public interface IFault;
             public sealed record Missing;
-            [Step] public sealed partial record Leaf(int Id) { private Result<int> Execute() => Flow.Ok(Id); }
+            public static partial class S
+            {
+                [Step] public sealed partial record Leaf(int Id) { private Result<int> Execute() => Flow.Ok(Id); }
+            }
             """;
         const string plan =
             "Leaf(Id).Then(x => x > 0 ? Flow.Ok(x) : Flow.Error(new Missing()))"
@@ -260,7 +271,7 @@ public sealed partial class IncrementalTests
             [Step] public sealed partial record Read(int Id)
             {
                 private IStep<string> Execute()
-                    => Library.Steps.PassFirst(Steps.Leaf(Id), Flow.Ok(Id)).Map(value => value.ToString());
+                    => Library.Steps.PassFirst(S.Leaf(Id), Flow.Ok(Id)).Map(value => value.ToString());
             }
             """,
             reference: reference);

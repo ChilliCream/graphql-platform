@@ -27,14 +27,17 @@ public class FileLocalScopeTests
             file record Row(int Value);
             file static class Helpers { public static int Inc(int value) => value + 1; }
             internal static class Helper<T> { public static int Zero() => 0; }
-            [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+            }
             [Step] internal partial record Good
             {
-                private IStep<int> Execute() => Steps.Seed(1).Map(Inc => Inc + 1);
+                private IStep<int> Execute() => S.Seed(1).Map(Inc => Inc + 1);
             }
             [Step] internal partial record Bad
             {
-                private IStep<int> Execute() => Steps.Seed(1).Map(x => {{expression}});
+                private IStep<int> Execute() => S.Seed(1).Map(x => {{expression}});
             }
             """);
 
@@ -59,9 +62,12 @@ public class FileLocalScopeTests
             namespace App
             {
                 using L = System.Collections.Generic.List<R>;
-                [Step] public partial record Seed(int Value) { private int Execute() => Value; }
-                [Step] public partial record Good { private IStep<int> Execute() => Steps.Seed(1).Map(x => x + 1); }
-                [Step] public partial record Bad { private IStep<int> Execute() => Steps.Seed(1).Map(x => new L().Count + x); }
+                public static partial class S
+                {
+                    [Step] public partial record Seed(int Value) { private int Execute() => Value; }
+                }
+                [Step] public partial record Good { private IStep<int> Execute() => S.Seed(1).Map(x => x + 1); }
+                [Step] public partial record Bad { private IStep<int> Execute() => S.Seed(1).Map(x => new L().Count + x); }
             }
             """);
 
@@ -89,8 +95,11 @@ public class FileLocalScopeTests
             {
                 using L = System.Collections.Generic.List<R>;
                 internal record R(int Value);
-                [Step] public partial record Seed(int Value) { private int Execute() => Value; }
-                [Step] public partial record Good { private IStep<int> Execute() => Steps.Seed(1).Map(x => new L().Count + x); }
+                public static partial class S
+                {
+                    [Step] public partial record Seed(int Value) { private int Execute() => Value; }
+                }
+                [Step] public partial record Good { private IStep<int> Execute() => S.Seed(1).Map(x => new L().Count + x); }
             }
             """);
 
@@ -103,11 +112,11 @@ public class FileLocalScopeTests
     }
 
     [Theory]
-    [InlineData("Steps.Seed(1).Map(t => t.A.Bump())", "(int A, int B)", "(Value, 0)")]
-    [InlineData("Steps.Seed(1).Map(s => s?.A.Bump() ?? 0)", "Box?", "new Box(Value)")]
-    [InlineData("from x in Steps.Seed(1) select x.Bump()", "int", "Value")]
-    [InlineData("from x in Steps.Seed(1) let y = x select y.Bump()", "int", "Value")]
-    [InlineData("Steps.Seed(1).Then(x => Steps.Echo(x.Bump()))", "int", "Value")]
+    [InlineData("S.Seed(1).Map(t => t.A.Bump())", "(int A, int B)", "(Value, 0)")]
+    [InlineData("S.Seed(1).Map(s => s?.A.Bump() ?? 0)", "Box?", "new Box(Value)")]
+    [InlineData("from x in S.Seed(1) select x.Bump()", "int", "Value")]
+    [InlineData("from x in S.Seed(1) let y = x select y.Bump()", "int", "Value")]
+    [InlineData("S.Seed(1).Then(x => S.Echo(x.Bump()))", "int", "Value")]
     public void Generate_Should_ReportAtTheExtensionName_When_AReceiverDependsOnLinkedInput(
         string expression,
         string input,
@@ -119,8 +128,11 @@ public class FileLocalScopeTests
             using Foam;
             internal record Box(int A);
             file static class Extensions { public static int Bump(this int x) => x + 1; }
-            [Step] internal partial record Seed(int Value) { private {{input}} Execute() => {{value}}; }
-            [Step] internal partial record Echo(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] internal partial record Seed(int Value) { private {{input}} Execute() => {{value}}; }
+                [Step] internal partial record Echo(int Value) { private int Execute() => Value; }
+            }
             [Step] internal partial record Read { private IStep<int> Execute() => {{expression}}; }
             """);
 
@@ -140,10 +152,13 @@ public class FileLocalScopeTests
             """
             using Foam;
             file record Local(int Value);
-            [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+            }
             [Step] internal partial record Read
             {
-                private IStep<object> Execute() => Steps.Seed(1).Map<int, object>(x => new Local(x));
+                private IStep<object> Execute() => S.Seed(1).Map<int, object>(x => new Local(x));
             }
             """);
 
@@ -156,12 +171,12 @@ public class FileLocalScopeTests
 
     [Theory]
     [InlineData(
-        "from x in Steps.Seed(1) from y in Library.Steps.Load(x) select x + y",
+        "from x in S.Seed(1) from y in Library.Steps.Load(x) select x + y",
         "private record Oops;",
         "",
         "Library.Load.Oops")]
-    [InlineData("Steps.Seed(1).Then(x => Library.Steps.Load(x))", "private record Oops;", "", "Library.Load.Oops")]
-    [InlineData("Steps.Seed(1).Then(Library.Steps.Load)", "private record Oops;", "", "Library.Load.Oops")]
+    [InlineData("S.Seed(1).Then(x => Library.Steps.Load(x))", "private record Oops;", "", "Library.Load.Oops")]
+    [InlineData("S.Seed(1).Then(Library.Steps.Load)", "private record Oops;", "", "Library.Load.Oops")]
     [InlineData("Library.Steps.Load(1)", "", "internal record Oops;", "Library.Oops")]
     public void Generate_Should_NameTheError_When_AnImportedStepExposesAnInaccessibleError(
         string expression,
@@ -200,7 +215,10 @@ public class FileLocalScopeTests
         var test = new CompilationTest(
             $$"""
             using Foam;
-            [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+            }
             [Step] internal partial record Read { private IStep<int> Execute() => {{expression}}; }
             """,
             reference: producer.Run().EmitReference());
@@ -216,10 +234,10 @@ public class FileLocalScopeTests
 
     // Guards: the internal overload or instance method already wins without the file-local check.
     [Theory]
-    [InlineData("Steps.Seed(1).Map(t => t.A.Bump(1))", "Box")]
-    [InlineData("Steps.Seed(1).Map(t => t?.A.Bump(1) ?? 0)", "Box?")]
-    [InlineData("from t in Steps.Seed(1) let u = t select u.A.Bump(1)", "Box")]
-    [InlineData("Steps.Seed(1).Then(t => Steps.Echo(t.Bump(1).A))", "Box")]
+    [InlineData("S.Seed(1).Map(t => t.A.Bump(1))", "Box")]
+    [InlineData("S.Seed(1).Map(t => t?.A.Bump(1) ?? 0)", "Box?")]
+    [InlineData("from t in S.Seed(1) let u = t select u.A.Bump(1)", "Box")]
+    [InlineData("S.Seed(1).Then(t => S.Echo(t.Bump(1).A))", "Box")]
     public void Generate_Should_KeepThePlan_When_ACompetingOverloadWins(string expression, string input)
     {
         // arrange
@@ -233,8 +251,11 @@ public class FileLocalScopeTests
                 public static int Bump(this int x, long value) => x + (int)value;
                 public static Box Bump(this Box x, int value) => new(x.A * value);
             }
-            [Step] internal partial record Seed(int Value) { private {{input}} Execute() => new Box(Value); }
-            [Step] internal partial record Echo(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] internal partial record Seed(int Value) { private {{input}} Execute() => new Box(Value); }
+                [Step] internal partial record Echo(int Value) { private int Execute() => Value; }
+            }
             [Step] internal partial record Read { private IStep<int> Execute() => {{expression}}; }
             """);
 
@@ -257,10 +278,13 @@ public class FileLocalScopeTests
             {
                 using R = Other.Row;
                 file record Row(int Value);
-                [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+                public static partial class S
+                {
+                    [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+                }
                 [Step] internal partial record Read
                 {
-                    private IStep<int> Execute() => Steps.Seed(1).Map(x => new R(x).Value);
+                    private IStep<int> Execute() => S.Seed(1).Map(x => new R(x).Value);
                 }
             }
             namespace Other { internal record Row(int Value); }
@@ -282,9 +306,12 @@ public class FileLocalScopeTests
             using Foam;
             using R = Row;
             VISIBILITY record Row(int Value);
-            [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
-            [Step] internal partial record Good { private IStep<int> Execute() => Steps.Seed(1).Map(x => x + 1); }
-            [Step] internal partial record Read { private IStep<int> Execute() => Steps.Seed(1).Map(x => new R(x).Value); }
+            public static partial class S
+            {
+                [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+            }
+            [Step] internal partial record Good { private IStep<int> Execute() => S.Seed(1).Map(x => x + 1); }
+            [Step] internal partial record Read { private IStep<int> Execute() => S.Seed(1).Map(x => new R(x).Value); }
             """;
         var test = new CompilationTest(source.Replace("VISIBILITY", "internal"));
         test.Run().AssertValid();
@@ -319,15 +346,15 @@ public class FileLocalScopeTests
     }
 
     [Theory]
-    [InlineData("Steps.Seed(1).Map(x => Pick(x))", "int", "long", "Helpers")]
-    [InlineData("Steps.Seed(1).Then(x => Steps.Echo(Pick(x)))", "int", "long", "Helpers")]
-    [InlineData("from x in Steps.Seed(1) select Pick(x)", "int", "long", "Helpers")]
-    [InlineData("Steps.Seed(1).Map(x => Pick(x + 0))", "int", "long", "Helpers")]
-    [InlineData("Steps.Seed(1).Map(x => Pick(x))", "long", "int", "Actual")]
-    [InlineData("Steps.Seed(1).Map(x => Pick(x))", "short", "long", "Actual")]
-    [InlineData("Steps.Seed(1).Map(x => { var y = x; return Pick(x, y); })", "int", "long", "Helpers", true)]
+    [InlineData("S.Seed(1).Map(x => Pick(x))", "int", "long", "Helpers")]
+    [InlineData("S.Seed(1).Then(x => S.Echo(Pick(x)))", "int", "long", "Helpers")]
+    [InlineData("from x in S.Seed(1) select Pick(x)", "int", "long", "Helpers")]
+    [InlineData("S.Seed(1).Map(x => Pick(x + 0))", "int", "long", "Helpers")]
+    [InlineData("S.Seed(1).Map(x => Pick(x))", "long", "int", "Actual")]
+    [InlineData("S.Seed(1).Map(x => Pick(x))", "short", "long", "Actual")]
+    [InlineData("S.Seed(1).Map(x => { var y = x; return Pick(x, y); })", "int", "long", "Helpers", true)]
     [InlineData(
-        "Steps.Seed(1).Then(x => Steps.Seed(2).Map(y => { var z = y; return Pick(x, z); }))",
+        "S.Seed(1).Then(x => S.Seed(2).Map(y => { var z = y; return Pick(x, z); }))",
         "int",
         "long",
         "Helpers",
@@ -349,8 +376,11 @@ public class FileLocalScopeTests
             using static Helpers;
             internal static class Actual { public static int Pick({{accessibleParameter}} value{{accessibleOther}}) => 10; }
             file static class Helpers { public static int Pick({{localParameter}} value{{localOther}}) => 20; }
-            [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
-            [Step] internal partial record Echo(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] internal partial record Seed(int Value) { private int Execute() => Value; }
+                [Step] internal partial record Echo(int Value) { private int Execute() => Value; }
+            }
             [Step] internal partial record Read { private IStep<int> Execute() => {{expression}}; }
             """);
 
@@ -423,8 +453,11 @@ public class FileLocalScopeTests
             using Foam;
             using static Helpers;
             file static class Helpers { }
-            [Step] public partial record Seed(int Value) { private int Execute() => Value; }
-            [Step] public partial record Read { private IStep<int> Execute() => Steps.Seed(1).Map(x => Pick(x)); }
+            public static partial class S
+            {
+                [Step] public partial record Seed(int Value) { private int Execute() => Value; }
+            }
+            [Step] public partial record Read { private IStep<int> Execute() => S.Seed(1).Map(x => Pick(x)); }
             """);
         test.Add(
             """

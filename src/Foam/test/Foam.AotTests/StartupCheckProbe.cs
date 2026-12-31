@@ -1,8 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using static Foam.AotTests.Steps;
-
 namespace Foam.AotTests;
 
 internal sealed record ProjectCatalog(int Count);
@@ -27,8 +25,8 @@ internal sealed partial record CountStored<TItem>
 internal sealed partial record CountDashboard
 {
     private IStep<int> Execute()
-        => from projects in CountProjects()
-           from notes in CountStored<Note>()
+        => from projects in new CountProjects()
+           from notes in new CountStored<Note>()
            select projects + notes;
 }
 
@@ -71,7 +69,7 @@ internal static class StartupCheckProbe
         await using var scope = host.Services.CreateAsyncScope();
         var executor = scope.ServiceProvider.GetRequiredService<IStepExecutor>();
 
-        var result = await executor.ExecuteAsync(CountDashboard());
+        var result = await executor.ExecuteAsync(new CountDashboard());
 
         if (result.Value != 5)
         {

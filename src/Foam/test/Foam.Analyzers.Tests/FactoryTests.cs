@@ -102,29 +102,32 @@ public class FactoryTests
                 ValueTask<Result<string>> ReadAsync(int id, StepContext context);
             }
 
-            [Step]
-            public readonly partial record struct Read(int Id)
+            public static partial class S
             {
-                private async ValueTask<Result<string>> Execute(ICatalog catalog, StepContext context)
+                [Step]
+                public readonly partial record struct Read(int Id)
                 {
-                    var result = await catalog.ReadAsync(Id, context);
-                    if (result.IsOk)
+                    private async ValueTask<Result<string>> Execute(ICatalog catalog, StepContext context)
                     {
-                        return Flow.Ok(result.Value);
+                        var result = await catalog.ReadAsync(Id, context);
+                        if (result.IsOk)
+                        {
+                            return Flow.Ok(result.Value);
+                        }
+                        return result.Error.Value switch
+                        {
+                            Missing missing => Flow.Error(missing),
+                            Unavailable unavailable => Flow.Error(unavailable),
+                            _ => throw new System.InvalidOperationException()
+                        };
                     }
-                    return result.Error.Value switch
-                    {
-                        Missing missing => Flow.Error(missing),
-                        Unavailable unavailable => Flow.Error(unavailable),
-                        _ => throw new System.InvalidOperationException()
-                    };
                 }
             }
 
             [Step]
             public sealed partial record Lookup(int Id)
             {
-                private IStep<string> Execute() => Steps.Read(Id);
+                private IStep<string> Execute() => S.Read(Id);
             }
             """);
 

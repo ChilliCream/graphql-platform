@@ -12,7 +12,6 @@ public sealed class CompiledRecoveryTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
 
             [Step] public partial record Lookup
             {
@@ -25,7 +24,7 @@ public sealed class CompiledRecoveryTests
 
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Lookup().OrElse(error => error switch { {{selector}} _ => Ok(42), _ => error });
+                private IStep<int> Execute() => new Lookup().OrElse(error => error switch { {{selector}} _ => Ok(42), _ => error });
             }
             """);
 

@@ -715,7 +715,6 @@ public sealed class GeneratedCodeTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Shared.Steps;
 
             namespace Shared;
 
@@ -732,19 +731,22 @@ public sealed class GeneratedCodeTests
                 public static ItemMissing CreateMissing() => new();
             }
 
-            [Step]
-            public readonly partial record struct CheckItem(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new ItemSold("The item is sold."));
+                [Step]
+                public readonly partial record struct CheckItem(int Id)
+                {
+                    private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new ItemSold("The item is sold."));
+                }
             }
 
             [Step]
             public sealed partial record CheckItems
             {
                 private IStep<int> Execute()
-                    => from first in CheckItem(1).MapError(_ => Errors.Create())
-                       from second in CheckItem(2).MapError(_ => Errors.CreateMissing())
-                       from third in CheckItem(3)
+                    => from first in S.CheckItem(1).MapError(_ => Errors.Create())
+                       from second in S.CheckItem(2).MapError(_ => Errors.CreateMissing())
+                       from third in S.CheckItem(3)
                        select third;
             }
             """;

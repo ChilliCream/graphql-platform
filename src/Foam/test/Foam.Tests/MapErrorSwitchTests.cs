@@ -214,10 +214,13 @@ public record MapErrorBase;
 
 public sealed record MapErrorDerived : MapErrorBase;
 
-[Step]
-public sealed partial record MapErrorSwitchSource
+public static partial class MapErrorSwitches
 {
-    private Result<string> Execute() => Error(new WholeErrorDenied());
+    [Step]
+    public sealed partial record MapErrorSwitchSource
+    {
+        private Result<string> Execute() => Error(new WholeErrorDenied());
+    }
 }
 
 [Step]
@@ -228,37 +231,61 @@ public sealed partial record MapErrorSwitchConversions(int Mode, bool First, Inv
     private IStep<string> Execute()
         => Mode switch
         {
-            0 => Steps.MapErrorSwitchSource().MapError(error => error switch
-            {
-                WholeErrorDenied when First => new MapErrorWrap(1),
-                _ => 2
-            }),
-            1 => Steps.MapErrorSwitchSource().MapError(error => error switch
-            {
-                WholeErrorDenied when First => 2,
-                _ => (int?)5
-            }),
-            2 => Steps.MapErrorSwitchSource().MapError(error => error switch
-            {
-                WholeErrorDenied when First => 1L,
-                _ => 7
-            }),
-            3 => Steps.MapErrorSwitchSource().MapError(error => error switch
-            {
-                WholeErrorDenied when First => new MapErrorBase(),
-                _ => (MapErrorBase)new MapErrorDerived()
-            }),
-            4 => Steps.MapErrorSwitchSource().MapError(error => error switch
-            {
-                WholeErrorDenied when First => new[] { 1 },
-                _ => [2]
-            }),
-            5 => Steps.MapErrorSwitchSource().MapError(error => error switch
-            {
-                WholeErrorDenied when First => new MapErrorBase(),
-                _ => throw Exception
-            }),
-            _ => Steps.MapErrorSwitchSource().MapError(_ => throw Exception)
+            0 => MapErrorSwitches
+                .MapErrorSwitchSource()
+                .MapError(error =>
+                    error switch
+                    {
+                        WholeErrorDenied when First => new MapErrorWrap(1),
+                        _ => 2
+                    }
+                ),
+            1 => MapErrorSwitches
+                .MapErrorSwitchSource()
+                .MapError(error =>
+                    error switch
+                    {
+                        WholeErrorDenied when First => 2,
+                        _ => (int?)5
+                    }
+                ),
+            2 => MapErrorSwitches
+                .MapErrorSwitchSource()
+                .MapError(error =>
+                    error switch
+                    {
+                        WholeErrorDenied when First => 1L,
+                        _ => 7
+                    }
+                ),
+            3 => MapErrorSwitches
+                .MapErrorSwitchSource()
+                .MapError(error =>
+                    error switch
+                    {
+                        WholeErrorDenied when First => new MapErrorBase(),
+                        _ => (MapErrorBase)new MapErrorDerived()
+                    }
+                ),
+            4 => MapErrorSwitches
+                .MapErrorSwitchSource()
+                .MapError(error =>
+                    error switch
+                    {
+                        WholeErrorDenied when First => new[] { 1 },
+                        _ => [2]
+                    }
+                ),
+            5 => MapErrorSwitches
+                .MapErrorSwitchSource()
+                .MapError(error =>
+                    error switch
+                    {
+                        WholeErrorDenied when First => new MapErrorBase(),
+                        _ => throw Exception
+                    }
+                ),
+            _ => MapErrorSwitches.MapErrorSwitchSource().MapError(_ => throw Exception)
         };
 }
 
@@ -268,7 +295,7 @@ public sealed partial record MapErrorStaticArm(MapErrorBase Payload, bool First)
     internal IStep<string> BuildFluent() => Execute();
 
     private IStep<string> Execute()
-        => Steps
+        => MapErrorSwitches
             .MapErrorSwitchSource()
             .MapError(error =>
                 error switch
@@ -284,7 +311,7 @@ public sealed partial record MapErrorNullableSelector(int? Payload)
 {
     internal IStep<string> BuildFluent() => Execute();
 
-    private IStep<string> Execute() => Steps.MapErrorSwitchSource().MapError(_ => Payload!);
+    private IStep<string> Execute() => MapErrorSwitches.MapErrorSwitchSource().MapError(_ => Payload!);
 }
 
 [Step]
@@ -295,15 +322,23 @@ public sealed partial record MapErrorAnonymousSwitch(bool UseDefault, bool First
 
     private IStep<string> Execute()
         => UseDefault
-            ? Steps.MapErrorSwitchSource().MapError(error => error switch
-            {
-                WholeErrorDenied when First => new { X = 1 },
-                _ => default
-            })
-            : Steps.MapErrorSwitchSource().MapError(error => error switch
-            {
-                WholeErrorDenied when First => new { X = 1 },
-                _ => null
-            });
+            ? MapErrorSwitches
+                .MapErrorSwitchSource()
+                .MapError(error =>
+                    error switch
+                    {
+                        WholeErrorDenied when First => new { X = 1 },
+                        _ => default
+                    }
+                )
+            : MapErrorSwitches
+                .MapErrorSwitchSource()
+                .MapError(error =>
+                    error switch
+                    {
+                        WholeErrorDenied when First => new { X = 1 },
+                        _ => null
+                    }
+                );
 #pragma warning restore CS8603
 }

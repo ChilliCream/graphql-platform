@@ -57,14 +57,14 @@ public sealed partial record PriceBranch(Branch Branch)
     private IStep<int> Execute()
         => Branch.Children.Length == 0
             ? Ok(Branch.Cost)
-            : ForEach(Branch.Children, child => Steps.PriceBranch(child)).Map(prices => Branch.Cost + prices.Sum());
+            : ForEach(Branch.Children, child => new PriceBranch(child)).Map(prices => Branch.Cost + prices.Sum());
 }
 
 [Step]
 public sealed partial record VisitDepth(int Depth)
 {
     private IStep<ImmutableArray<int>> Execute()
-        => ForEach(Depth > 0 ? new[] { Depth - 1 } : Array.Empty<int>(), child => Steps.VisitDepth(child))
+        => ForEach(Depth > 0 ? new[] { Depth - 1 } : Array.Empty<int>(), child => new VisitDepth(child))
             .Map(results =>
                 results
                     .SelectMany(static row => row)

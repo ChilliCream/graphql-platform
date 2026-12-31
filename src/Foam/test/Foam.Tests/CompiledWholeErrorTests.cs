@@ -266,24 +266,27 @@ public sealed record WholeErrorOffline(bool Retry);
 
 public sealed record WholeErrorGone(int Id);
 
-[Step]
-public partial record WholeErrorCancel(CancellationTokenSource Cancellation, WholeErrorDenied Denied)
+public static partial class WholeErrors
 {
-    private Result<int> Execute()
+    [Step]
+    public partial record WholeErrorCancel(CancellationTokenSource Cancellation, WholeErrorDenied Denied)
     {
-        Cancellation.Cancel();
-        return Error(Denied);
+        private Result<int> Execute()
+        {
+            Cancellation.Cancel();
+            return Error(Denied);
+        }
     }
-}
 
-[Step]
-public partial record WholeErrorAsyncCancel(CancellationTokenSource Cancellation, WholeErrorDenied Denied)
-{
-    private async ValueTask<Result<int>> Execute()
+    [Step]
+    public partial record WholeErrorAsyncCancel(CancellationTokenSource Cancellation, WholeErrorDenied Denied)
     {
-        await Task.Yield();
-        Cancellation.Cancel();
-        return Error(Denied);
+        private async ValueTask<Result<int>> Execute()
+        {
+            await Task.Yield();
+            Cancellation.Cancel();
+            return Error(Denied);
+        }
     }
 }
 
@@ -303,7 +306,7 @@ public partial record WholeErrorAdmission(
         => Map
             ? Body switch
             {
-                0 => Steps
+                0 => WholeErrors
                     .WholeErrorCancel(Cancellation, Denied)
                     .MapError(error =>
                         error switch
@@ -312,15 +315,15 @@ public partial record WholeErrorAdmission(
                             _ => error
                         }
                     ),
-                1 => Steps
+                1 => WholeErrors
                     .WholeErrorCancel(Cancellation, Denied)
                     .MapError(error => Body == 1 ? new WholeErrorGone(1) : error),
-                2 => Steps.WholeErrorCancel(Cancellation, Denied).MapError(_ => new WholeErrorGone(2)),
-                _ => Steps.WholeErrorCancel(Cancellation, Denied).MapError(error => error)
+                2 => WholeErrors.WholeErrorCancel(Cancellation, Denied).MapError(_ => new WholeErrorGone(2)),
+                _ => WholeErrors.WholeErrorCancel(Cancellation, Denied).MapError(error => error)
             }
             : Body switch
             {
-                0 => Steps
+                0 => WholeErrors
                     .WholeErrorCancel(Cancellation, Denied)
                     .OrElse(error =>
                         error switch
@@ -329,54 +332,59 @@ public partial record WholeErrorAdmission(
                             _ => error
                         }
                     ),
-                1 => Steps.WholeErrorCancel(Cancellation, Denied).OrElse(error => Body == 1 ? Ok(1) : error),
-                2 => Steps.WholeErrorCancel(Cancellation, Denied).OrElse(_ => Ok(2)),
-                4 => Steps
+                1 => WholeErrors.WholeErrorCancel(Cancellation, Denied).OrElse(error => Body == 1 ? Ok(1) : error),
+                2 => WholeErrors.WholeErrorCancel(Cancellation, Denied).OrElse(_ => Ok(2)),
+                4 => WholeErrors
                     .WholeErrorCancel(Cancellation, Denied)
                     .OrElse(_ => (Result<int>)Error(new WholeErrorGone(4))),
-                5 => Steps
+                5 => WholeErrors
                     .WholeErrorCancel(Cancellation, Denied)
                     .OrElse(Body < 5 ? Ok(1) : Error(new WholeErrorGone(5))),
-                6 => Steps
+                6 => WholeErrors
                     .WholeErrorAsyncCancel(Cancellation, Denied)
                     .OrElse(Body < 5 ? Ok(1) : Error(new WholeErrorGone(6))),
-                7 => Steps.WholeErrorCancel(Cancellation, Denied).OrElse(_ => Steps.WholeErrorCreate(Handler())),
-                _ => Steps.WholeErrorCancel(Cancellation, Denied).OrElse(error => error)
+                7 => WholeErrors
+                    .WholeErrorCancel(Cancellation, Denied)
+                    .OrElse(_ => WholeErrors.WholeErrorCreate(Handler())),
+                _ => WholeErrors.WholeErrorCancel(Cancellation, Denied).OrElse(error => error)
             };
 }
 
 #pragma warning restore FOAM304
 
-[Step]
-public partial record WholeErrorLoad(int Mode, WholeErrorDenied Denied, WholeErrorOffline Offline)
+public static partial class WholeErrors
 {
-    private Result<int> Execute()
-        => Mode switch
-        {
-            0 => Error<WholeErrorBase>(new WholeErrorMissing(6)),
-            1 => Error(Denied),
-            2 => Error(Offline),
-            _ => Ok(8)
-        };
-}
+    [Step]
+    public partial record WholeErrorLoad(int Mode, WholeErrorDenied Denied, WholeErrorOffline Offline)
+    {
+        private Result<int> Execute()
+            => Mode switch
+            {
+                0 => Error<WholeErrorBase>(new WholeErrorMissing(6)),
+                1 => Error(Denied),
+                2 => Error(Offline),
+                _ => Ok(8)
+            };
+    }
 
-[Step]
-public partial record WholeErrorCreate(int Id)
-{
-    private int Execute() => Id + 1;
+    [Step]
+    public partial record WholeErrorCreate(int Id)
+    {
+        private int Execute() => Id + 1;
+    }
 }
 
 [Step]
 public partial record WholeErrorRecovery(int Mode, WholeErrorDenied Denied, WholeErrorOffline Offline)
 {
     private IStep<int> Execute()
-        => Steps
+        => WholeErrors
             .WholeErrorLoad(Mode, Denied, Offline)
             .OrElse(error =>
                 (
                     error switch
                     {
-                        WholeErrorMissing e => Steps.WholeErrorCreate(e.Id),
+                        WholeErrorMissing e => WholeErrors.WholeErrorCreate(e.Id),
                         WholeErrorOffline e when e.Retry => (Result<int>)Error(new WholeErrorGone(9)),
                         _ => error
                     })
@@ -387,7 +395,7 @@ public partial record WholeErrorRecovery(int Mode, WholeErrorDenied Denied, Whol
 public partial record WholeErrorMapping(int Mode, WholeErrorDenied Denied, WholeErrorOffline Offline)
 {
     private IStep<int> Execute()
-        => Steps
+        => WholeErrors
             .WholeErrorLoad(Mode, Denied, Offline)
             .MapError(error =>
                 error switch
@@ -398,10 +406,13 @@ public partial record WholeErrorMapping(int Mode, WholeErrorDenied Denied, Whole
             );
 }
 
-[Step]
-public partial record WholeErrorTaggedLoad(WholeErrorBase Payload, bool Offline)
+public static partial class WholeErrors
 {
-    private Result<int> Execute() => Offline ? Error(new WholeErrorOffline(false)) : Error(Payload);
+    [Step]
+    public partial record WholeErrorTaggedLoad(WholeErrorBase Payload, bool Offline)
+    {
+        private Result<int> Execute() => Offline ? Error(new WholeErrorOffline(false)) : Error(Payload);
+    }
 }
 
 [Step]
@@ -409,29 +420,46 @@ public partial record WholeErrorPassThrough(bool MapError, WholeErrorBase Payloa
 {
     private IStep<int> Execute()
         => MapError
-            ? Steps.WholeErrorTaggedLoad(Payload, false)
-                .MapError(error => error switch { WholeErrorOffline => new WholeErrorGone(2), _ => error })
-            : Steps.WholeErrorTaggedLoad(Payload, false)
-                .OrElse(error => error switch { WholeErrorOffline => Ok(2), _ => error });
+            ? WholeErrors
+                .WholeErrorTaggedLoad(Payload, false)
+                .MapError(error =>
+                    error switch
+                    {
+                        WholeErrorOffline => new WholeErrorGone(2),
+                        _ => error
+                    }
+                )
+            : WholeErrors
+                .WholeErrorTaggedLoad(Payload, false)
+                .OrElse(error =>
+                    error switch
+                    {
+                        WholeErrorOffline => Ok(2),
+                        _ => error
+                    }
+                );
 }
 
-[Step]
-public partial record WholeErrorAsyncLoad
+public static partial class WholeErrors
 {
-    private async ValueTask<Result<int>> Execute()
+    [Step]
+    public partial record WholeErrorAsyncLoad
     {
-        await Task.Yield();
-        return Error(new WholeErrorMissing(41));
+        private async ValueTask<Result<int>> Execute()
+        {
+            await Task.Yield();
+            return Error(new WholeErrorMissing(41));
+        }
     }
-}
 
-[Step]
-public partial record WholeErrorAsyncCreate(int Id)
-{
-    private async ValueTask<int> Execute()
+    [Step]
+    public partial record WholeErrorAsyncCreate(int Id)
     {
-        await Task.Yield();
-        return Id + 1;
+        private async ValueTask<int> Execute()
+        {
+            await Task.Yield();
+            return Id + 1;
+        }
     }
 }
 
@@ -439,12 +467,12 @@ public partial record WholeErrorAsyncCreate(int Id)
 public partial record WholeErrorAsyncRecovery
 {
     private IStep<int> Execute()
-        => Steps
+        => WholeErrors
             .WholeErrorAsyncLoad()
             .OrElse(error =>
                 error switch
                 {
-                    WholeErrorBase e => Steps.WholeErrorAsyncCreate(e.Id),
+                    WholeErrorBase e => WholeErrors.WholeErrorAsyncCreate(e.Id),
                     _ => error
                 }
             );
@@ -455,12 +483,12 @@ public partial record WholeErrorIncomplete(WholeErrorDenied Denied)
 {
 #pragma warning disable CS8509, CS8846 // This test exercises an incomplete switch.
     private IStep<int> Execute()
-        => Steps
+        => WholeErrors
             .WholeErrorLoad(1, Denied, new(false))
             .OrElse(error =>
                 error switch
                 {
-                    WholeErrorBase e => Steps.WholeErrorCreate(e.Id),
+                    WholeErrorBase e => WholeErrors.WholeErrorCreate(e.Id),
                     _ when Denied is null => Ok(0)
                 }
             );

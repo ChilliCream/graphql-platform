@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using static Foam.Flow;
-using static Foam.Tests.ScopeAmbient.Steps;
+using static Foam.Tests.ScopeAmbient.AmbientStepsExtensions;
 
 namespace Foam.Tests.ScopeAmbient;
 
@@ -199,71 +199,74 @@ public sealed class ScopeAmbientTests
 internal sealed record Declined;
 
 // Notes what it reads, then writes its own name.
-[Step]
-internal sealed partial record Mark(List<string> Log, string Name)
+internal static partial class AmbientSteps
 {
-    private void Execute()
+    [Step]
+    internal sealed partial record Mark(List<string> Log, string Name)
     {
-        Log.Add($"{Name} {ScopeAmbientTests.Ambient.Value}");
-        ScopeAmbientTests.Ambient.Value = Name;
+        private void Execute()
+        {
+            Log.Add($"{Name} {ScopeAmbientTests.Ambient.Value}");
+            ScopeAmbientTests.Ambient.Value = Name;
+        }
     }
-}
 
-[Step]
-internal sealed partial record MarkAsync(List<string> Log, string Name)
-{
-    private async Task Execute()
+    [Step]
+    internal sealed partial record MarkAsync(List<string> Log, string Name)
     {
-        Log.Add($"{Name} {ScopeAmbientTests.Ambient.Value}");
-        ScopeAmbientTests.Ambient.Value = Name;
-        await Task.CompletedTask;
+        private async Task Execute()
+        {
+            Log.Add($"{Name} {ScopeAmbientTests.Ambient.Value}");
+            ScopeAmbientTests.Ambient.Value = Name;
+            await Task.CompletedTask;
+        }
     }
-}
 
-[Step]
-internal sealed partial record MarkAndThrow
-{
-    private void Execute()
+    [Step]
+    internal sealed partial record MarkAndThrow
     {
-        ScopeAmbientTests.Ambient.Value = "thrown";
-        throw new IOException("body");
+        private void Execute()
+        {
+            ScopeAmbientTests.Ambient.Value = "thrown";
+            throw new IOException("body");
+        }
     }
-}
 
-[Step]
-internal sealed partial record Throw(string Message)
-{
-    private void Execute() => throw new IOException(Message);
-}
+    [Step]
+    internal sealed partial record Throw(string Message)
+    {
+        private void Execute() => throw new IOException(Message);
+    }
 
-[Step]
-internal sealed partial record Decline
-{
-    private Result<Unit> Execute() => Error(new Declined());
-}
+    [Step]
+    internal sealed partial record Decline
+    {
+        private Result<Unit> Execute() => Error(new Declined());
+    }
 
-[Step]
-internal sealed partial record Echo(string Value)
-{
-    private Task<string> Execute() => Task.FromResult(Value);
-}
+    [Step]
+    internal sealed partial record Echo(string Value)
+    {
+        private Task<string> Execute() => Task.FromResult(Value);
+    }
 
-[Step]
-internal sealed partial record Number(int Value)
-{
-    private int Execute() => Value;
-}
+    [Step]
+    internal sealed partial record Number(int Value)
+    {
+        private int Execute() => Value;
+    }
 
-[Step]
-internal sealed partial record Cancel(CancellationTokenSource Source)
-{
-    private void Execute() => Source.Cancel();
-}
+    [Step]
+    internal sealed partial record Cancel(CancellationTokenSource Source)
+    {
+        private void Execute() => Source.Cancel();
+    }
 
-[Step]
-internal sealed partial record NumberAsync(int Value)
-{
-    private Task<int> Execute() => Task.FromResult(Value);
+    [Step]
+    internal sealed partial record NumberAsync(int Value)
+    {
+        private Task<int> Execute() => Task.FromResult(Value);
+    }
 }
 
 [Step]
@@ -322,7 +325,7 @@ internal sealed partial record FailingCleanups
 [Step]
 internal sealed partial record CanceledUsing
 {
-    internal const int SiteLine = 327;
+    internal const int SiteLine = 330;
 
     private IStep<int> Execute() => Using(Number(1), value => Number(value), _ => Throw("release"));
 }
@@ -330,7 +333,7 @@ internal sealed partial record CanceledUsing
 [Step]
 internal sealed partial record CanceledFinally(CancellationTokenSource Source)
 {
-    internal const int SiteLine = 335;
+    internal const int SiteLine = 338;
 
     private IStep<int> Execute() => Number(1).Finally(Throw(ScopeAmbientTests.CancelNow(Source)));
 }
@@ -338,7 +341,7 @@ internal sealed partial record CanceledFinally(CancellationTokenSource Source)
 [Step]
 internal sealed partial record CanceledProvide(CancellationTokenSource Source)
 {
-    internal const int SiteLine = 343;
+    internal const int SiteLine = 346;
 
     private IStep<string> Execute() => Provide(Echo("value"), ScopeAmbientTests.CancelNow(Source));
 }
@@ -346,7 +349,7 @@ internal sealed partial record CanceledProvide(CancellationTokenSource Source)
 [Step]
 internal sealed partial record CanceledWhenAll
 {
-    internal const int SiteLine = 351;
+    internal const int SiteLine = 354;
 
     private IStep<(int, int)> Execute() => WhenAll(Number(1), Number(2));
 }
@@ -354,7 +357,7 @@ internal sealed partial record CanceledWhenAll
 [Step]
 internal sealed partial record CanceledParallel
 {
-    internal const int SiteLine = 360;
+    internal const int SiteLine = 363;
 
     private IStep<ImmutableArray<int>> Execute()
         => ParallelForEach(ScopeAmbientTests.WriteSource("source"), value => NumberAsync(value));
@@ -363,7 +366,7 @@ internal sealed partial record CanceledParallel
 [Step]
 internal sealed partial record CanceledBody(CancellationTokenSource Source)
 {
-    internal const int SiteLine = 368;
+    internal const int SiteLine = 371;
 
     private IStep<int> Execute() => Using(Cancel(Source), _ => NumberAsync(1), _ => Mark([], "release"));
 }

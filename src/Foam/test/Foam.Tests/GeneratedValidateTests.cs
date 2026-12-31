@@ -1,8 +1,6 @@
 using System.Collections.Immutable;
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.GeneratedValidate.Steps;
-
 namespace Foam.Tests.GeneratedValidate;
 
 public sealed class GeneratedValidateTests
@@ -275,74 +273,77 @@ public sealed class Lease
     public int Releases { get; set; }
 }
 
-[Step]
-public readonly partial record struct CheckValue(int Value)
+internal static partial class Checks
 {
-    private Result<int> Execute() => Value > 0 ? Ok(Value) : Error(new Weak(Value));
-}
-
-[Step]
-public readonly partial record struct CheckName(string Name)
-{
-    private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank());
-}
-
-[Step]
-public readonly partial record struct RequirePositive(int Value)
-{
-    private Result<Unit> Execute() => Value > 0 ? Ok() : Error(new Weak(Value));
-}
-
-[Step]
-public readonly partial record struct Act(Func<int> Work)
-{
-    private int Execute() => Work();
-}
-
-[Step]
-public readonly partial record struct CheckPending(Task<int> Pending)
-{
-    private async ValueTask<Result<int>> Execute()
+    [Step]
+    public readonly partial record struct CheckValue(int Value)
     {
-        var value = await Pending;
-        return value > 0 ? Ok(value) : Error(new Weak(value));
+        private Result<int> Execute() => Value > 0 ? Ok(Value) : Error(new Weak(Value));
     }
-}
 
-[Step]
-public readonly partial record struct TakeLease(Lease Lease)
-{
-    private Lease Execute() => Lease;
-}
-
-[Step]
-public readonly partial record struct ReturnLease(Lease Lease)
-{
-    private Unit Execute()
+    [Step]
+    public readonly partial record struct CheckName(string Name)
     {
-        Lease.Releases++;
-        return default;
+        private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Blank());
+    }
+
+    [Step]
+    public readonly partial record struct RequirePositive(int Value)
+    {
+        private Result<Unit> Execute() => Value > 0 ? Ok() : Error(new Weak(Value));
+    }
+
+    [Step]
+    public readonly partial record struct Act(Func<int> Work)
+    {
+        private int Execute() => Work();
+    }
+
+    [Step]
+    public readonly partial record struct CheckPending(Task<int> Pending)
+    {
+        private async ValueTask<Result<int>> Execute()
+        {
+            var value = await Pending;
+            return value > 0 ? Ok(value) : Error(new Weak(value));
+        }
+    }
+
+    [Step]
+    public readonly partial record struct TakeLease(Lease Lease)
+    {
+        private Lease Execute() => Lease;
+    }
+
+    [Step]
+    public readonly partial record struct ReturnLease(Lease Lease)
+    {
+        private Unit Execute()
+        {
+            Lease.Releases++;
+            return default;
+        }
     }
 }
 
 [Step]
 public sealed partial record CheckPair(int First, int Second)
 {
-    private IStep<(int, int)> Execute() => Validate(CheckValue(First), CheckValue(Second));
+    private IStep<(int, int)> Execute() => Validate(Checks.CheckValue(First), Checks.CheckValue(Second));
 }
 
 [Step]
 public sealed partial record SumPair(int First, int Second)
 {
     private IStep<int> Execute()
-        => Validate(CheckValue(First), CheckValue(Second)).Map((first, second) => first + second);
+        => Validate(Checks.CheckValue(First), Checks.CheckValue(Second)).Map((first, second) => first + second);
 }
 
 [Step]
 public sealed partial record SumTriple(int First, int Second, int Third)
 {
     private IStep<int> Execute()
-        => Validate(CheckValue(First), CheckValue(Second), CheckValue(Third))
+        => Validate(Checks.CheckValue(First), Checks.CheckValue(Second), Checks.CheckValue(Third))
             .Map((first, second, third) => first + second + third);
 }
 
@@ -350,7 +351,7 @@ public sealed partial record SumTriple(int First, int Second, int Third)
 public sealed partial record SumNested(int First, int Second, int Third)
 {
     private IStep<int> Execute()
-        => Validate(CheckValue(First), Validate(CheckValue(Second), CheckValue(Third)))
+        => Validate(Checks.CheckValue(First), Validate(Checks.CheckValue(Second), Checks.CheckValue(Third)))
             .Map((first, rest) => first + rest.Item1 + rest.Item2);
 }
 
@@ -358,14 +359,14 @@ public sealed partial record SumNested(int First, int Second, int Third)
 public sealed partial record SumCalled(int Value, string Name)
 {
     private IStep<int> Execute()
-        => Validate(SumPair(Value, Value), CheckName(Name)).Map((sum, name) => sum + name.Length);
+        => Validate(new SumPair(Value, Value), Checks.CheckName(Name)).Map((sum, name) => sum + name.Length);
 }
 
 [Step]
 public sealed partial record RecoverPair(int First, int Second)
 {
     private IStep<int> Execute()
-        => Validate(CheckValue(First), CheckValue(Second))
+        => Validate(Checks.CheckValue(First), Checks.CheckValue(Second))
             .Map((first, second) => first + second)
             .OrElse(error =>
                 error switch
@@ -380,7 +381,7 @@ public sealed partial record SumRecovered(int First, int Second, int Third)
 {
     private IStep<int> Execute()
         => Validate(
-                Validate(CheckValue(First), CheckValue(Second))
+                Validate(Checks.CheckValue(First), Checks.CheckValue(Second))
                     .Map((first, second) => first + second)
                     .OrElse(error =>
                         error switch
@@ -388,7 +389,7 @@ public sealed partial record SumRecovered(int First, int Second, int Third)
                             ValidationFailed failed => Ok(96)
                         }
                     ),
-                CheckValue(Third))
+                Checks.CheckValue(Third))
             .Map((recovered, third) => recovered + third);
 }
 
@@ -398,14 +399,16 @@ public sealed partial record SumEachItem(int[] Values)
     private IStep<ImmutableArray<int>> Execute()
         => ForEach(
             Values,
-            value => Validate(CheckValue(value), CheckValue(value + 1)).Map((first, second) => first + second));
+            value =>
+                Validate(Checks.CheckValue(value), Checks.CheckValue(value + 1))
+                    .Map((first, second) => first + second));
 }
 
 [Step]
 public sealed partial record CheckItemsAndName(int[] Values, string Name)
 {
     private IStep<int> Execute()
-        => Validate(ForEach(Values, value => CheckValue(value)), CheckName(Name))
+        => Validate(ForEach(Values, value => Checks.CheckValue(value)), Checks.CheckName(Name))
             .Map((values, name) => values.Sum() + name.Length);
 }
 
@@ -414,9 +417,9 @@ public sealed partial record CheckScopedAndGrouped(int First, int Second, int Th
 {
     private IStep<int> Execute()
         => Validate(
-                Using(TakeLease(Lease), _ => CheckValue(First), lease => ReturnLease(lease)),
-                WhenAll(CheckValue(Second), CheckValue(1)),
-                CheckValue(Third))
+                Using(Checks.TakeLease(Lease), _ => Checks.CheckValue(First), lease => Checks.ReturnLease(lease)),
+                WhenAll(Checks.CheckValue(Second), Checks.CheckValue(1)),
+                Checks.CheckValue(Third))
             .Map((first, grouped, third) => first + grouped.Item1 + third);
 }
 
@@ -433,7 +436,8 @@ public sealed partial record RefusePair(int First, int Second)
 [Step]
 public sealed partial record CheckThenRead(int First, int Second)
 {
-    private IStep<int> Execute() => Validate(RequirePositive(First), CheckValue(Second)).Map((_, second) => second);
+    private IStep<int> Execute()
+        => Validate(Checks.RequirePositive(First), Checks.CheckValue(Second)).Map((_, second) => second);
 }
 
 [Step]
@@ -441,16 +445,16 @@ public sealed partial record JoinEight(int Value)
 {
     private IStep<string> Execute()
         => Validate(
-                CheckValue(Value),
-                CheckName("a"),
-                CheckValue(Value + Value),
-                CheckName("b"),
-                CheckValue(Value * 3),
-                CheckName("c"),
-                CheckValue(Value * 4),
-                CheckName("d"))
-            .Do((a, b, c, d, e, f, g, h) => RequirePositive(a))
-            .Then((a, b, c, d, e, f, g, h) => Validate(CheckName($"{a}{b}{c}{d}{e}{f}{g}{h}"), Ok(a)))
+                Checks.CheckValue(Value),
+                Checks.CheckName("a"),
+                Checks.CheckValue(Value + Value),
+                Checks.CheckName("b"),
+                Checks.CheckValue(Value * 3),
+                Checks.CheckName("c"),
+                Checks.CheckValue(Value * 4),
+                Checks.CheckName("d"))
+            .Do((a, b, c, d, e, f, g, h) => Checks.RequirePositive(a))
+            .Then((a, b, c, d, e, f, g, h) => Validate(Checks.CheckName($"{a}{b}{c}{d}{e}{f}{g}{h}"), Ok(a)))
             .Map((joined, _) => $"{joined}:{joined}");
 }
 
@@ -458,13 +462,14 @@ public sealed partial record JoinEight(int Value)
 public sealed partial record ActAfterFailure(Func<int> Work, Func<int> Later)
 {
     private IStep<int> Execute()
-        => Validate(CheckValue(0), Act(Work), Act(Later)).Map((first, work, later) => first + work + later);
+        => Validate(Checks.CheckValue(0), Checks.Act(Work), Checks.Act(Later))
+            .Map((first, work, later) => first + work + later);
 }
 
 [Step]
 public sealed partial record CheckLater(Task<int> Pending, Func<int> Later)
 {
     private IStep<int> Execute()
-        => Validate(CheckPending(Pending), CheckValue(-1), Act(Later))
+        => Validate(Checks.CheckPending(Pending), Checks.CheckValue(-1), Checks.Act(Later))
             .Map((pending, checkedValue, later) => pending + checkedValue + later);
 }

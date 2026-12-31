@@ -1,7 +1,10 @@
 namespace Foam.TestingFixtures;
 
-[Step]
-public sealed partial record Guard<T>(IStep<T> Next, [Requires<Writable>] Document Document)
+public static partial class Conditions
 {
-    private IStep<T> Execute() => Next;
+    [Step]
+    public sealed partial record Guard<T>(IStep<T> Next, [Requires<Writable>] Document Document)
+    {
+        private IStep<T> Execute() => Next;
+    }
 }

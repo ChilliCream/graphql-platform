@@ -2,14 +2,13 @@ using System.ComponentModel;
 using System.Reflection;
 using Foam.Testing.Compilation;
 using static Foam.Flow;
-using static Foam.Tests.RunSurface.Steps;
 
 namespace Foam.Tests.RunSurface;
 
 public sealed class RunSurfaceTests
 {
     [Theory]
-    [InlineData("await new StepExecutor().ExecuteAsync(GetProject(1));")]
+    [InlineData("await new StepExecutor().ExecuteAsync(new GetProject(1));")]
     [InlineData("_ = new StepContext();")]
     public void Compilation_Should_Succeed_When_UserCodeKeepsToTheRunSurface(string statement)
     {
@@ -24,7 +23,7 @@ public sealed class RunSurfaceTests
     [InlineData("_ = new StepContext(services: null);", "CS1739")]
     [InlineData("_ = new StepContext(null, default);", "CS1729")]
     [InlineData("_ = new StepContext(cancellationToken: default);", "CS1739")]
-    [InlineData("await Flow.RunAsync(GetProject(1), default);", "CS0117")]
+    [InlineData("await Flow.RunAsync(new GetProject(1), default);", "CS0117")]
     [InlineData("await PlanExecutor.RunAsync(Project.Plan, new Project(1), default);", "CS0103")]
     public void Compilation_Should_Fail_When_UserCodeUsesARemovedMember(string statement, string error)
     {
@@ -64,7 +63,9 @@ public sealed class RunSurfaceTests
     public async Task ExecuteAsync_Should_RunThePlan_When_AHandwrittenStepIsAChildOfAComposition()
     {
         // act
-        var result = await new StepExecutor().ExecuteAsync(RunSurfaceSum(40), TestContext.Current.CancellationToken);
+        var result = await new StepExecutor().ExecuteAsync(
+            new RunSurfaceSum(40),
+            TestContext.Current.CancellationToken);
 
         // assert
         Assert.Equal(42, result.Value);
@@ -119,7 +120,6 @@ public sealed class RunSurfaceTests
         => $$"""
             using System.Threading.Tasks;
             using Foam;
-            using static Steps;
 
             [Step]
             public sealed partial record Project(int Id)
@@ -130,7 +130,7 @@ public sealed class RunSurfaceTests
             [Step]
             public sealed partial record GetProject(int Id)
             {
-                private IStep<string> Execute() => Project(Id);
+                private IStep<string> Execute() => new Project(Id);
             }
 
             public static class Caller

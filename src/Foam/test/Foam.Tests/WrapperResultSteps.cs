@@ -1,5 +1,5 @@
 using static Foam.Flow;
-using static Foam.Tests.WrapperResults.Steps;
+using static Foam.Tests.WrapperResults.WrapperStepsExtensions;
 
 namespace Foam.Tests.WrapperResults;
 
@@ -27,66 +27,70 @@ internal sealed class Session(Journal journal) : IDisposable
     public void Dispose() => journal.Entries.Add("release");
 }
 
-[Step]
-internal readonly partial record struct OpenSession
+internal static partial class WrapperSteps
 {
-    private Session Execute(Journal journal) => new(journal);
-}
-
-[Step]
-internal readonly partial record struct CommitSession(Session Session)
-{
-    private void Execute() => Session.Write("commit");
-}
-
-// A generic wrapper without an error of its own.
-[Step]
-internal sealed partial record Transaction<T>(IStep<T> Next)
-{
-    private IStep<T> Execute() => Using(OpenSession(), session => Provide(Next, session).Do(CommitSession(session)));
-}
-
-[Step]
-internal readonly partial record struct CheckName(string Name)
-{
-    private Result<Unit> Execute() => Name.Length != 0 ? Ok() : Error(new BlankName());
-}
-
-// A generic wrapper with an error of its own.
-[Step]
-internal sealed partial record NamedTransaction<T>(IStep<T> Next, string Name)
-{
-    private IStep<T> Execute() => CheckName(Name).Then(Transaction(Next));
-}
-
-// A non-generic wrapper without an error of its own.
-[Step]
-internal sealed partial record InTenant(IStep<string> Next, string Name)
-{
-    private IStep<string> Execute() => Provide(Next, new Tenant(Name));
-}
-
-// A non-generic wrapper with an error of its own.
-[Step]
-internal sealed partial record InNamedTenant(IStep<string> Next, string Name)
-{
-    private IStep<string> Execute() => CheckName(Name).Then(Provide(Next, new Tenant(Name)));
-}
-
-[Step]
-internal readonly partial record struct InsertRow(string Row)
-{
-    private Result<Unit> Execute([Scoped] Session session)
+    [Step]
+    internal readonly partial record struct OpenSession
     {
-        session.Write($"insert {Row}");
-        return Row == "taken" ? Error(new DuplicateRow(Row)) : Ok();
+        private Session Execute(Journal journal) => new(journal);
     }
-}
 
-[Step]
-internal readonly partial record struct FindName(int Id)
-{
-    private Result<string> Execute() => Id == 1 ? Ok("Ada") : Error(new NameMissing(Id));
+    [Step]
+    internal readonly partial record struct CommitSession(Session Session)
+    {
+        private void Execute() => Session.Write("commit");
+    }
+
+    // A generic wrapper without an error of its own.
+    [Step]
+    internal sealed partial record Transaction<T>(IStep<T> Next)
+    {
+        private IStep<T> Execute()
+            => Using(OpenSession(), session => Provide(Next, session).Do(CommitSession(session)));
+    }
+
+    [Step]
+    internal readonly partial record struct CheckName(string Name)
+    {
+        private Result<Unit> Execute() => Name.Length != 0 ? Ok() : Error(new BlankName());
+    }
+
+    // A generic wrapper with an error of its own.
+    [Step]
+    internal sealed partial record NamedTransaction<T>(IStep<T> Next, string Name)
+    {
+        private IStep<T> Execute() => CheckName(Name).Then(Transaction(Next));
+    }
+
+    // A non-generic wrapper without an error of its own.
+    [Step]
+    internal sealed partial record InTenant(IStep<string> Next, string Name)
+    {
+        private IStep<string> Execute() => Provide(Next, new Tenant(Name));
+    }
+
+    // A non-generic wrapper with an error of its own.
+    [Step]
+    internal sealed partial record InNamedTenant(IStep<string> Next, string Name)
+    {
+        private IStep<string> Execute() => CheckName(Name).Then(Provide(Next, new Tenant(Name)));
+    }
+
+    [Step]
+    internal readonly partial record struct InsertRow(string Row)
+    {
+        private Result<Unit> Execute([Scoped] Session session)
+        {
+            session.Write($"insert {Row}");
+            return Row == "taken" ? Error(new DuplicateRow(Row)) : Ok();
+        }
+    }
+
+    [Step]
+    internal readonly partial record struct FindName(int Id)
+    {
+        private Result<string> Execute() => Id == 1 ? Ok("Ada") : Error(new NameMissing(Id));
+    }
 }
 
 [Step]

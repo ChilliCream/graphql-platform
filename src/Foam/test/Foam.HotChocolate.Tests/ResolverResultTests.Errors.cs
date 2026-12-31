@@ -15,7 +15,6 @@ public sealed partial class ResolverResultTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Board.Steps;
 
         namespace Board;
 
@@ -353,7 +352,7 @@ public sealed partial class ResolverResultTests
         [Step]
         public sealed partial record FailWithFileLocalError
         {
-            private IStep<int> Execute() => CheckShelf(true).MapError(_ => Shelves.FindFire());
+            private IStep<int> Execute() => new CheckShelf(true).MapError(_ => Shelves.FindFire());
         }
 
         [Step]
@@ -389,7 +388,7 @@ public sealed partial class ResolverResultTests
         [Step]
         public sealed partial record FailWithUnnamedError(string Kind)
         {
-            private IStep<int> Execute() => CheckShelf(true).MapError(_ => Unnamed.Find(Kind));
+            private IStep<int> Execute() => new CheckShelf(true).MapError(_ => Unnamed.Find(Kind));
         }
 
         [Step]
@@ -408,8 +407,8 @@ public sealed partial class ResolverResultTests
         public sealed partial record FailWithMappedError(bool First)
         {
             private IStep<int> Execute()
-                => from first in CheckShelf(First).MapError(_ => Shelves.FindError())
-                   from second in CheckShelf(true).MapError(_ => Shelves.FindMissing())
+                => from first in new CheckShelf(First).MapError(_ => Shelves.FindError())
+                   from second in new CheckShelf(true).MapError(_ => Shelves.FindMissing())
                    select second;
         }
 

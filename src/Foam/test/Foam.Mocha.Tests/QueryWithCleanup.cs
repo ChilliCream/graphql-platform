@@ -6,7 +6,7 @@ namespace Foam.Mocha.Tests;
 [Step]
 internal sealed partial record QueryWithCleanup : M.IQuery<int>
 {
-    private IStep<int> Execute() => Steps.Version().Finally(Steps.ReleaseQuery());
+    private IStep<int> Execute() => new Version().Finally(new ReleaseQuery());
 }
 
 [Step]

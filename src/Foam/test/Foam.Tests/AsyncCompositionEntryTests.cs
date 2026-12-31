@@ -1,7 +1,5 @@
 using Foam.Tests.FixedExecution;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
-
 namespace Foam.Tests;
 
 public sealed class AsyncCompositionEntryTests
@@ -182,7 +180,7 @@ public sealed class AsyncCompositionEntryTests
 [Step]
 internal sealed partial record EntryComposition(Func<int> Create, Exception? Error)
 {
-    private IStep<int> Execute() => EntryValue(Create(), Error).Map(value => value + 1);
+    private IStep<int> Execute() => new EntryValue(Create(), Error).Map(value => value + 1);
 }
 
 [Step]

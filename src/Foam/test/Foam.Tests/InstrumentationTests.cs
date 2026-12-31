@@ -7,8 +7,6 @@ using Foam.Tests.GroupedStepNames;
 using Microsoft.Extensions.DependencyInjection;
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
-using static Foam.Tests.Instrumentation.Steps;
-
 namespace Foam.Tests.Instrumentation;
 
 // Every activity and meter listener of the process sees what Foam records, so only this class runs traced steps.
@@ -44,7 +42,7 @@ public sealed partial class InstrumentationTests
         var second = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // act
-        var pending = ExecuteAsync(provider, TracedOrder(first.Task, second.Task));
+        var pending = ExecuteAsync(provider, new TracedOrder(first.Task, second.Task));
         var current = Activity.Current;
         first.SetResult(1);
         second.SetResult(2);
@@ -80,7 +78,7 @@ public sealed partial class InstrumentationTests
         );
 
         // act
-        await ExecuteAsync(provider, TracedPair(Task.FromResult(1), Task.FromResult(2)));
+        await ExecuteAsync(provider, new TracedPair(Task.FromResult(1), Task.FromResult(2)));
 
         // assert
         var calls = asked.Where(step => step.Type == typeof(TracedWait)).Select(step => step.Location!.Value);
@@ -103,7 +101,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        var result = await ExecuteAsync(provider, TracedRetry(new StrongBox<int>()));
+        var result = await ExecuteAsync(provider, new TracedRetry(new StrongBox<int>()));
 
         // assert
         Assert.Equal(1, result.Value);
@@ -124,7 +122,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        var result = await ExecuteAsync(provider, TracedFail(false));
+        var result = await ExecuteAsync(provider, new TracedFail(false));
 
         // assert
         Assert.False(result.IsOk);
@@ -142,7 +140,9 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ExecuteAsync(provider, TracedFail(true)).AsTask());
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            ExecuteAsync(provider, new TracedFail(true)).AsTask()
+        );
 
         // assert
         var span = Assert.Single(spans.Stopped);
@@ -187,7 +187,7 @@ public sealed partial class InstrumentationTests
         var never = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // act
-        var pending = ExecuteAsync(provider, TracedWait(never.Task), cancellation.Token).AsTask();
+        var pending = ExecuteAsync(provider, new TracedWait(never.Task), cancellation.Token).AsTask();
         await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
 
@@ -206,7 +206,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        await ExecuteAsync(provider, TracedEach([1, 2, 3]));
+        await ExecuteAsync(provider, new TracedEach([1, 2, 3]));
 
         // assert
         Assert.Equal(3, spans.Stopped.Count(span => span.DisplayName == "TracedWait"));
@@ -222,7 +222,7 @@ public sealed partial class InstrumentationTests
         );
 
         // act
-        await ExecuteAsync(provider, TracedOrder(Task.FromResult(1), Task.FromResult(2)));
+        await ExecuteAsync(provider, new TracedOrder(Task.FromResult(1), Task.FromResult(2)));
 
         // assert
         Assert.Equal(["TracedSum in no span"], spans.Names);
@@ -236,7 +236,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation().AddInstrumentation());
 
         // act
-        await ExecuteAsync(provider, TracedWait(Task.FromResult(1)));
+        await ExecuteAsync(provider, new TracedWait(Task.FromResult(1)));
 
         // assert
         Assert.Equal(["TracedWait in no span"], spans.Names);
@@ -252,7 +252,7 @@ public sealed partial class InstrumentationTests
         using var caller = new Activity("caller").Start();
 
         // act
-        var exception = await Record.ExceptionAsync(() => ExecuteAsync(provider, TracedFail(throws)).AsTask());
+        var exception = await Record.ExceptionAsync(() => ExecuteAsync(provider, new TracedFail(throws)).AsTask());
 
         // assert
         Assert.Equal(throws, exception is InvalidOperationException);
@@ -269,7 +269,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        await ExecuteAsync(provider, TracedRetry(new StrongBox<int>()));
+        await ExecuteAsync(provider, new TracedRetry(new StrongBox<int>()));
 
         // assert
         Assert.Equal(["Retry in TracedRetry", "TracedRetry in no span"], spans.Names);
@@ -287,7 +287,7 @@ public sealed partial class InstrumentationTests
         long Measure(ServiceProvider provider)
         {
             var runtime = provider.GetRequiredService<StepRuntime>();
-            var step = TracedCompleted(1);
+            var step = new TracedCompleted(1);
             return Allocations.MeasureSmallestRound(
                 () => runtime.ExecuteAsync<int>(step, default) is { IsCompletedSuccessfully: true, Result.IsOk: true },
                 iterations);
@@ -374,16 +374,16 @@ internal readonly partial record struct TracedSum(int First, int Second)
 internal sealed partial record TracedPair(Task<int> First, Task<int> Second)
 {
     private IStep<int> Execute()
-        => from first in TracedWait(First)
-           from second in TracedWait(Second)
-           from sum in TracedSum(first, second)
+        => from first in new TracedWait(First)
+           from second in new TracedWait(Second)
+           from sum in new TracedSum(first, second)
            select sum;
 }
 
 [Step]
 internal sealed partial record TracedOrder(Task<int> First, Task<int> Second)
 {
-    private IStep<int> Execute() => TracedPair(First, Second);
+    private IStep<int> Execute() => new TracedPair(First, Second);
 }
 
 [Step]
@@ -399,7 +399,7 @@ internal sealed partial record TracedFlaky(StrongBox<int> Attempts)
 [Step]
 internal sealed partial record TracedRetry(StrongBox<int> Attempts)
 {
-    private IStep<int> Execute() => TracedFlaky(Attempts).Retry(On<TracedDecline>(Recurs(2)));
+    private IStep<int> Execute() => new TracedFlaky(Attempts).Retry(On<TracedDecline>(Recurs(2)));
 }
 
 [Step]
@@ -442,5 +442,5 @@ internal sealed class TracedByHand(bool throws) : IStep<int>
 [Step]
 internal sealed partial record TracedEach(IReadOnlyList<int> Values)
 {
-    private IStep<ImmutableArray<int>> Execute() => ForEach(Values, value => TracedWait(Task.FromResult(value)));
+    private IStep<ImmutableArray<int>> Execute() => ForEach(Values, value => new TracedWait(Task.FromResult(value)));
 }

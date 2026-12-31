@@ -16,50 +16,53 @@ public sealed class WholeErrorProjectionTests
 
         public record Missing;
         public record Gone;
-        [Step] public partial record Load(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Id < 0 ? Error(new Missing()) : Ok(Id);
+            [Step] public partial record Load(int Id)
+            {
+                private Result<int> Execute() => Id < 0 ? Error(new Missing()) : Ok(Id);
+            }
         }
         """;
 
     [Theory]
     [InlineData(
-        "Steps.Load(Id).Map(x => (x, new Local(x)))",
+        "S.Load(Id).Map(x => (x, new Local(x)))",
         "OrElse(e => e switch { Missing => Ok(default((int, Local))), _ => e }).Map(t => t.Item1)",
         "(x, new Local(x))",
         "Local")]
     [InlineData(
-        "Steps.Load(Id).Map(x => new List<Local> { new(x) })",
+        "S.Load(Id).Map(x => new List<Local> { new(x) })",
         "OrElse(e => e switch { Missing => Ok(new List<Local>()), _ => e }).Map(t => t.Count)",
         "new List<Local> { new(x) }",
         "Local")]
     [InlineData(
-        "Steps.Load(Id).Map(x => new[] { new Local(x) })",
+        "S.Load(Id).Map(x => new[] { new Local(x) })",
         "OrElse(e => e switch { Missing => Ok(Array.Empty<Local>()), _ => e }).Map(t => t.Length)",
         "new[] { new Local(x) }",
         "Local")]
     [InlineData(
-        "(from x in Steps.Load(Id) select new Local(x))",
+        "(from x in S.Load(Id) select new Local(x))",
         "OrElse(e => e switch { Missing => Ok(new Local(0)), _ => e }).Map(t => t.Value)",
         "new Local(x)",
         "Local")]
     [InlineData(
-        "Steps.Load(Id).Map(x => new Outer.Inner(x))",
+        "S.Load(Id).Map(x => new Outer.Inner(x))",
         "OrElse(e => e switch { Missing => Ok(new Outer.Inner(0)), _ => e }).Map(t => t.Value)",
         "new Outer.Inner(x)",
         "Outer")]
     [InlineData(
-        "Steps.Load(Id).Map(x => (x, new Local(x)))",
+        "S.Load(Id).Map(x => (x, new Local(x)))",
         "MapError(e => e switch { Missing => new Gone(), _ => e }).Map(t => t.Item1)",
         "(x, new Local(x))",
         "Local")]
     [InlineData(
-        "(from x in Steps.Load(Id) let t = new Local(x) select t)",
+        "(from x in S.Load(Id) let t = new Local(x) select t)",
         "OrElse(e => e switch { Missing => Ok(new Local(0)), _ => e }).Map(t => t.Value)",
         "new Local(x)",
         "Local")]
     [InlineData(
-        "(from x in Steps.Load(Id) let t = new Local(x) select t.Value)",
+        "(from x in S.Load(Id) let t = new Local(x) select t.Value)",
         "OrElse(_ => Ok(0))",
         "new Local(x)",
         "Local")]
@@ -108,9 +111,9 @@ public sealed class WholeErrorProjectionTests
             ? new CompilationTest("namespace Payload; public record Box(int Value);", name: "Payload").Run()
             : null;
         var expression = useAlias
-            ? "(from x in Steps.Load(Id) select new AL::Payload.Box(x))"
+            ? "(from x in S.Load(Id) select new AL::Payload.Box(x))"
                 + ".OrElse(e => e switch { Missing => Ok(new AL::Payload.Box(0)), _ => e }).Map(t => t.Value)"
-            : "Steps.Load(Id).Map(x => (x, x + 1))"
+            : "S.Load(Id).Map(x => (x, x + 1))"
                 + ".OrElse(e => e switch { Missing => Ok((0, 1)), _ => e }).Map(t => t.Item1)";
         var test = new CompilationTest(
             (useAlias ? "extern alias AL;\n" : "")
@@ -208,7 +211,7 @@ public sealed class WholeErrorProjectionTests
                 file static class Outer { public record Inner(int Value); }
                 [Step] public partial record Read(int Id)
                 {
-                    private IStep<int> Execute() => Steps.Load(Id).{{map}}({{lambda}}){{continuation}};
+                    private IStep<int> Execute() => S.Load(Id).{{map}}({{lambda}}){{continuation}};
                 }
                 """);
 
@@ -251,7 +254,7 @@ public sealed class WholeErrorProjectionTests
                 public record Box(int Value);
                 [Step] public partial record Read(int Id)
                 {
-                    private IStep<int> Execute() => Steps.Load(Id).Map<int, {{box}}>(x => new {{box}}(x)).Map(t => t.Value);
+                    private IStep<int> Execute() => S.Load(Id).Map<int, {{box}}>(x => new {{box}}(x)).Map(t => t.Value);
 
                     public static async Task<int[]> ExecuteBothAsync()
                     {

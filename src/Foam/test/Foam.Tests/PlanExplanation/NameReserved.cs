@@ -1,10 +1,11 @@
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 [Step]
 internal sealed partial record NameReserved(int Id)
 {
     private IStep<int> Execute()
-        => Compute(Id).Do(v => Hold(v + 1).Then(c => NoteNumber(c))).Then(c => Compute(c).Then(c2 => Hold(c + c2)));
+        => ValueSteps
+            .Compute(Id)
+            .Do(v => ValueSteps.Hold(v + 1).Then(c => ValueSteps.NoteNumber(c)))
+            .Then(c => ValueSteps.Compute(c).Then(c2 => ValueSteps.Hold(c + c2)));
 }

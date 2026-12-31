@@ -481,7 +481,7 @@ public sealed class ExecutionExpectationTests
     {
         var trace = new ExecutionTrace();
         var counter = new VisitCounter();
-        IStep<int> plan = new SharedReceiver(trace, counter);
+        IStep<int> plan = new Parts.SharedReceiver(trace, counter);
         var executor = new StepExecutor();
 
         var first = await executor.ExecuteAsync(plan, TestContext.Current.CancellationToken);
@@ -496,7 +496,7 @@ public sealed class ExecutionExpectationTests
             "read(1):0", "build continue(1):0", "continue(1):0",
             "read(2):0", "build continue(2):0", "continue(2):0"], trace.Calls);
 
-        await CheckParity(SharedReceiver.Plan, trace => new SharedReceiver(trace, new VisitCounter()));
+        await CheckParity(Parts.SharedReceiver.Plan, trace => new Parts.SharedReceiver(trace, new VisitCounter()));
     }
 
     [Fact]

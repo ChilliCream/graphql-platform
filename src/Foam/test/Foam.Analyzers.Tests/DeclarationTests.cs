@@ -110,7 +110,7 @@ public class DeclarationTests
 
             [Step] public sealed partial record Recover
             {
-                private IStep<int> Execute() => Steps.Read().OrElse(_ => Ok(0));
+                private IStep<int> Execute() => new Read().OrElse(_ => Ok(0));
             }
             """,
             withImplementationOutput: true);
@@ -467,13 +467,16 @@ public class DeclarationTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
 
             public record Rejected(int Id);
 
-            [Step] public partial record Refuse(int Id)
+            public static partial class S
             {
-                private Result<Unit> Execute() => Flow.Error(new Rejected(Id));
+                [Step] public partial record Refuse(int Id)
+                {
+                    private Result<Unit> Execute() => Flow.Error(new Rejected(Id));
+                }
             }
 
             [Step] public partial record {{declaration}} { {{members}} }
@@ -652,9 +655,8 @@ public class DeclarationTests
         // arrange
         const string source = """
             using Foam;
-            using static Steps;
-            [Step] partial record A { private IStep<int> Execute() => B(); }
-            [Step] partial record B { private IStep<int> Execute() => A(); }
+            [Step] partial record A { private IStep<int> Execute() => new B(); }
+            [Step] partial record B { private IStep<int> Execute() => new A(); }
             """;
 
         // act
@@ -688,7 +690,7 @@ public class DeclarationTests
             }
             namespace App
             {
-                [Step] public sealed partial record Read { private IStep<int> Execute() => B.Steps.Load(); }
+                [Step] public sealed partial record Read { private IStep<int> Execute() => new B.Load(); }
             }
             """;
 

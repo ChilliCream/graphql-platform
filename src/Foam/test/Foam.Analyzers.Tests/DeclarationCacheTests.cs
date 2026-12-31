@@ -22,16 +22,19 @@ public class DeclarationCacheTests
         using Foam;
         namespace CacheCases;
 
-        [Step]
-        public partial record Leaf(int Value = 1)
+        public static partial class S
         {
-            private Result<int> Execute() => Flow.Ok(Value);
+            [Step]
+            public partial record Leaf(int Value = 1)
+            {
+                private Result<int> Execute() => Flow.Ok(Value);
+            }
         }
         """;
 
     private const string ObserverPlan = "Foam.PlanNodes.CacheCases.Observe.1.g.cs";
     private const string ObserverSource = "Foam.Root.CacheCases.Observe.g.cs";
-    private const string LeafSource = "Foam.Leaf.CacheCases.Leaf.g.cs";
+    private const string LeafSource = "Foam.Leaf.CacheCases.S.Leaf.g.cs";
 
     [Fact]
     public async Task Generate_Should_RefreshTheDeclaration_When_ABaseMemberSuppressesPositionalStorage()
@@ -104,8 +107,11 @@ public class DeclarationCacheTests
         await edited.GetSnapshot(previous: before).MatchMarkdownAsync(TestContext.Current.CancellationToken);
 
         static object? ReadDefault(RunResult result)
-            => ((IMethodSymbol)result.Output.GetTypeByMetadataName("CacheCases.Steps")!
-                .GetMembers("Leaf").Single()).Parameters.Single().ExplicitDefaultValue;
+            => (
+                (IMethodSymbol)
+                    result.Output.GetTypeByMetadataName("CacheCases.SExtensions")!.GetMembers("Leaf").Single())
+                .Parameters.Single()
+                .ExplicitDefaultValue;
     }
 
     [Fact]
@@ -134,7 +140,7 @@ public class DeclarationCacheTests
         var edited = test.Run();
 
         // assert
-        var factories = edited.Output.GetTypeByMetadataName("CacheCases.Steps")!;
+        var factories = edited.Output.GetTypeByMetadataName("CacheCases.SExtensions")!;
         var factory = (IMethodSymbol)factories.GetMembers("Leaf").Single();
         Assert.Equal(42, factory.Parameters.Single().ExplicitDefaultValue);
         Assert.Equal(1, edited.Count("Foam.InspectionCache", Modified));
@@ -198,12 +204,13 @@ public class DeclarationCacheTests
         // arrange
         const string source = """
             using Foam;
+            using CacheCases;
             namespace Consumer;
 
             [Step]
             public partial record Read
             {
-                private IStep<int> Execute() => CacheCases.Steps.Leaf();
+                private IStep<int> Execute() => CacheCases.S.Leaf();
             }
             """;
         var provider =

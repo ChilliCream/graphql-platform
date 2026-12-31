@@ -152,8 +152,8 @@ public sealed partial class LogicalPlanTests
 
     [Theory]
     [InlineData("Flow.Ok(Id)", "new { Id }", new[] { "FOAM509" })]
-    [InlineData("Steps.Read()", "new { Id }", new[] { "FOAM509" })]
-    [InlineData("new Read()", "new { Id }", new[] { "FOAM509" })]
+    [InlineData("S.Read()", "new { Id }", new[] { "FOAM509" })]
+    [InlineData("new S.Read()", "new { Id }", new[] { "FOAM509" })]
     [InlineData("Flow.Ok(Id)", "new { Id }", new[] { "FOAM509" }, "Flow.Ok(0).Then(_ => $provide)")]
     [InlineData("Flow.Ok(Id)", "new ProjectScope(Id)", new string[0])]
     public async Task Generate_Should_ReportOnlyTheResourceError_When_ProvideCannotNameTheResource(
@@ -168,9 +168,12 @@ public sealed partial class LogicalPlanTests
 
             public sealed record ProjectScope(int Id);
 
-            [Step] public sealed partial record Read
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(42);
+                [Step] public sealed partial record Read
+                {
+                    private Result<int> Execute() => Flow.Ok(42);
+                }
             }
 
             [Step] public sealed partial record Caller(int Id)

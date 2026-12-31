@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 {
     private static Result<object> Ok(int value) => Flow.Ok<object>(value);
     private Task<Result<object>> Execute()
-        => Task.FromResult(Active ? Flow.Ok<object>(Steps.Load()) : Flow.Ok<object>(0));
+        => Task.FromResult(Active ? Flow.Ok<object>(new Load()) : Flow.Ok<object>(0));
 }
 ```
 
@@ -23,9 +23,9 @@ using System.Threading.Tasks;
     "Title": "Step used as data",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (7,52)-(7,64)",
+    "Location": "Steps.cs: (7,52)-(7,62)",
     "MessageFormat": "{0}",
-    "Message": "'Steps.Load()' creates an unexecuted step in 'Read'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
+    "Message": "'new Load()' creates an unexecuted step in 'Read'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",

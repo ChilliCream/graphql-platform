@@ -6,8 +6,6 @@ using Foam.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
-using static Foam.Tests.StepHandling.Steps;
-
 namespace Foam.Tests.StepHandling;
 
 // Listeners and replacements together. Each case runs in the compiled method and in the walk of the same plan.
@@ -37,7 +35,7 @@ public sealed class StepHandlerTests
         async Task<string[]> TraceAsync(StepRuntime runtime)
         {
             var error = await Assert.ThrowsAsync<IOException>(() =>
-                RunAsync(runtime, SaveFaulty.Plan, SaveFaulty(suspends), compiled).AsTask()
+                RunAsync(runtime, SaveFaulty.Plan, new SaveFaulty(suspends), compiled).AsTask()
             );
             return
             [
@@ -75,8 +73,8 @@ public sealed class StepHandlerTests
             var seen = new List<string>();
             var release = new TaskCompletionSource();
             var pending = suspends
-                ? RunAsync(runtime, WriteWaitRead.Plan, WriteWaitRead(seen, release.Task), compiled)
-                : RunAsync(runtime, WriteRead.Plan, WriteRead(seen), compiled);
+                ? RunAsync(runtime, WriteWaitRead.Plan, new WriteWaitRead(seen, release.Task), compiled)
+                : RunAsync(runtime, WriteRead.Plan, new WriteRead(seen), compiled);
             var afterCall = (Ambient.Value, Activity.Current);
             release.SetResult();
             await pending;
@@ -90,16 +88,18 @@ public sealed class StepHandlerTests
     public async Task ExecuteAsync_Should_ReportTheOutcomeOfTheReplacement_When_AListenerObservesTheCall(bool compiled)
     {
         // arrange
-        var listener = Spy.Of<CanWrite>();
-        var denied = CanWrite.Replace(static (step, _) => new(new AccessDenied(step.Project.Id)));
+        var listener = Spy.Of<ProjectCalls.CanWrite>();
+        var denied = ProjectCalls.CanWrite.Replace(static (step, _) => new(new AccessDenied(step.Project.Id)));
         var runtime = new StepRuntime([listener], [denied]);
 
         // act
-        var result = await RunAsync(runtime, RenameProject.Plan, RenameProject(1, "Launch"), compiled);
+        var result = await RunAsync(runtime, RenameProject.Plan, new RenameProject(1, "Launch"), compiled);
 
         // assert
         Assert.Equal(new AccessDenied(1), result.Error.Value);
-        Assert.Equal(["start CanWrite", "failed CanWrite AccessDenied", "end CanWrite"], listener.Events);
+        Assert.Equal(
+            ["start ProjectCalls.CanWrite", "failed ProjectCalls.CanWrite AccessDenied", "end ProjectCalls.CanWrite"],
+            listener.Events);
     }
 
     // The handler of a call is composed once: the second run asks nobody.
@@ -110,34 +110,34 @@ public sealed class StepHandlerTests
     {
         // arrange
         var events = new ConcurrentQueue<string>();
-        var first = new Spy(static step => step.Type == typeof(CanWrite), events, "first ");
-        var second = new Spy(static step => step.Type == typeof(CanWrite), events, "second ");
+        var first = new Spy(static step => step.Type == typeof(ProjectCalls.CanWrite), events, "first ");
+        var second = new Spy(static step => step.Type == typeof(ProjectCalls.CanWrite), events, "second ");
         var runtime = new StepRuntime([first, second], [Allow("replacement"), Allow("other")]);
 
         // act
-        await RunAsync(runtime, RenameProject.Plan, RenameProject(1, "a"), compiled);
+        await RunAsync(runtime, RenameProject.Plan, new RenameProject(1, "a"), compiled);
         var asked = first.Asked.Length;
-        await RunAsync(runtime, RenameProject.Plan, RenameProject(1, "a"), compiled);
+        await RunAsync(runtime, RenameProject.Plan, new RenameProject(1, "a"), compiled);
 
         // assert
         string[] once =
         [
-            "first start CanWrite",
-            "second start CanWrite",
+            "first start ProjectCalls.CanWrite",
+            "second start ProjectCalls.CanWrite",
             "replacement",
-            "second end CanWrite",
-            "first end CanWrite"
+            "second end ProjectCalls.CanWrite",
+            "first end ProjectCalls.CanWrite"
         ];
         Assert.Equal([.. once, .. once], events);
         Assert.Equal(3, asked);
         Assert.Equal((asked, asked), (first.Asked.Length, second.Asked.Length));
 
         StepReplacement Allow(string name)
-            => CanWrite.Replace(
+            => ProjectCalls.CanWrite.Replace(
                 (_, _) =>
                 {
                     events.Enqueue(name);
-                    return new(CanWrite.Result.From(Ok()));
+                    return new(ProjectCalls.CanWrite.Result.From(Ok()));
                 });
     }
 
@@ -148,18 +148,21 @@ public sealed class StepHandlerTests
     {
         // arrange
         var log = new CallLog();
-        var second = GetProjectById.Replace(static async (_, _) => new Project(9, "Fake")).In<ReadTwoProjects>(call: 2);
+        var second =
+            ProjectCalls
+                .GetProjectById.Replace(static async (_, _) => new Project(9, "Fake"))
+                .In<ReadTwoProjects>(call: 2);
 
         // act
         var result = await RunAsync(
             new StepRuntime([log], [second]),
             ReadTwoProjects.Plan,
-            ReadTwoProjects(1, 2),
+            new ReadTwoProjects(1, 2),
             compiled);
 
         // assert
         Assert.Equal("Draft Fake", result.Value);
-        Assert.Equal([GetProjectById(1), GetProjectById(2)], log.Calls);
+        Assert.Equal([ProjectCalls.GetProjectById(1), ProjectCalls.GetProjectById(2)], log.Calls);
     }
 
     [Theory]
@@ -172,15 +175,15 @@ public sealed class StepHandlerTests
         var runtime = new StepRuntime(listener);
 
         // act
-        await RunAsync(runtime, SaveDraftOrThrow.Plan, SaveDraftOrThrow(true), compiled);
+        await RunAsync(runtime, SaveDraftOrThrow.Plan, new SaveDraftOrThrow(true), compiled);
         var asked = listener.Asked.Select(static step => step.Name).ToArray();
         await Assert.ThrowsAsync<IOException>(() =>
-            RunAsync(runtime, SaveDraftOrThrow.Plan, SaveDraftOrThrow(false), compiled).AsTask()
+            RunAsync(runtime, SaveDraftOrThrow.Plan, new SaveDraftOrThrow(false), compiled).AsTask()
         );
 
         // assert
-        Assert.Equal([nameof(CanWrite)], asked);
-        Assert.Equal([nameof(CanWrite), nameof(FailToWrite)], listener.Asked.Select(static step => step.Name));
+        Assert.Equal(["ProjectCalls.CanWrite"], asked);
+        Assert.Equal(["ProjectCalls.CanWrite", nameof(FailToWrite)], listener.Asked.Select(static step => step.Name));
     }
 
     [Fact]
@@ -191,8 +194,10 @@ public sealed class StepHandlerTests
         var runtime = new StepRuntime(listener);
 
         // act
-        await new StepExecutor(runtime).ExecuteAsync(CountDown(0), TestContext.Current.CancellationToken);
-        await runtime.CreateContext(cancellationToken: TestContext.Current.CancellationToken).InvokeAsync(CountDown(0));
+        await new StepExecutor(runtime).ExecuteAsync(new CountDown(0), TestContext.Current.CancellationToken);
+        await runtime
+            .CreateContext(cancellationToken: TestContext.Current.CancellationToken)
+            .InvokeAsync(new CountDown(0));
 
         // assert
         var asked = Assert.Single(listener.Asked);
@@ -214,7 +219,7 @@ public sealed class StepHandlerTests
         var listener = new Spy(_ => selects);
 
         // act
-        var result = await new StepRuntime(listener).RunAsync(plan, CallsOneByHand(), default);
+        var result = await new StepRuntime(listener).RunAsync(plan, new CallsOneByHand(), default);
 
         // assert
         Assert.Equal(21, result.Value);
@@ -228,13 +233,13 @@ public sealed class StepHandlerTests
     {
         // arrange
         var recorder = new Recorder();
-        var step = CheckWrite(new Project(1, "Draft"));
+        var step = new CheckWrite(new Project(1, "Draft"));
 
         // act
         await RunAsync(new StepRuntime(recorder), CheckWrite.Plan, step, compiled);
 
         // assert
-        Assert.Equal([CanWrite(step.Project), nameof(CanWrite)], recorder.Events);
+        Assert.Equal([ProjectCalls.CanWrite(step.Project), "ProjectCalls.CanWrite"], recorder.Events);
     }
 
     [Theory]
@@ -245,16 +250,16 @@ public sealed class StepHandlerTests
         // arrange
         var log = new CallLog();
         var failing = new Spy(static step =>
-            step.Type == typeof(Rename) ? throw new TimeoutException("CanHandle") : false
+            step.Type == typeof(ProjectCalls.Rename) ? throw new TimeoutException("CanHandle") : false
         );
 
         // act
-        var pending = RunAsync(new StepRuntime(log, failing), RenameProject.Plan, RenameProject(1, "a"), compiled);
+        var pending = RunAsync(new StepRuntime(log, failing), RenameProject.Plan, new RenameProject(1, "a"), compiled);
         var error = await Assert.ThrowsAsync<TimeoutException>(() => pending.AsTask());
 
         // assert
         Assert.Equal("CanHandle", error.Message);
-        Assert.Equal([GetProjectById(1), CanWrite(new(1, "Draft"))], log.Calls);
+        Assert.Equal([ProjectCalls.GetProjectById(1), ProjectCalls.CanWrite(new(1, "Draft"))], log.Calls);
     }
 
     [Theory]
@@ -263,14 +268,14 @@ public sealed class StepHandlerTests
     public async Task Location_Should_PointAtTheCall_When_TheCompositionNumbersIt(bool compiled)
     {
         // arrange
-        var listener = Spy.Of<GetProjectById>();
+        var listener = Spy.Of<ProjectCalls.GetProjectById>();
 
         // act
-        await RunAsync(new StepRuntime(listener), ReadTwoProjects.Plan, ReadTwoProjects(1, 2), compiled);
+        await RunAsync(new StepRuntime(listener), ReadTwoProjects.Plan, new ReadTwoProjects(1, 2), compiled);
 
         // assert
         Assert.Equal(
-            ["GetProjectById(First)", "GetProjectById(Second)"],
+            ["ProjectCalls.GetProjectById(First)", "ProjectCalls.GetProjectById(Second)"],
             listener.Selected.Select(static step => ReadCall(step.Location)));
     }
 
@@ -283,7 +288,7 @@ public sealed class StepHandlerTests
         var listener = Spy.Of<WrittenByHand>();
 
         // act
-        await RunAsync(new StepRuntime(listener), CallsOneByHand.Plan, CallsOneByHand(), compiled);
+        await RunAsync(new StepRuntime(listener), CallsOneByHand.Plan, new CallsOneByHand(), compiled);
 
         // assert
         Assert.Equal("new WrittenByHand(1)", ReadCall(Assert.Single(listener.Selected).Location));
@@ -297,7 +302,7 @@ public sealed class StepHandlerTests
         var listener = Spy.Of<WrittenByHand>();
 
         // act
-        await RunAsync(new StepRuntime(listener), CallsTwoByHand.Plan, CallsTwoByHand(), compiled: false);
+        await RunAsync(new StepRuntime(listener), CallsTwoByHand.Plan, new CallsTwoByHand(), compiled: false);
 
         // assert
         Assert.Equal(
@@ -324,7 +329,10 @@ public sealed class StepHandlerTests
         var listener = new Spy();
 
         // act
-        var result = await new StepRuntime(listener).RunAsync(new Plan<CountDown, int>(body), CountDown(2), default);
+        var result = await new StepRuntime(listener).RunAsync(
+            new Plan<CountDown, int>(body),
+            new CountDown(2),
+            default);
 
         // assert
         Assert.Equal(3, result.Value);
@@ -339,18 +347,18 @@ public sealed class StepHandlerTests
         var executor = new StepExecutor(new StepRuntime(listener));
 
         // act
-        await executor.ExecuteAsync(CheckUnobserved(new(1, "Draft")), TestContext.Current.CancellationToken);
+        await executor.ExecuteAsync(new CheckUnobserved(new(1, "Draft")), TestContext.Current.CancellationToken);
 
         // assert
         var step = Assert.Single(listener.Asked);
-        Assert.Equal("CanWrite(Project)", ReadCall(step.Location));
+        Assert.Equal("ProjectCalls.CanWrite(Project)", ReadCall(step.Location));
     }
 
     [Fact]
     public async Task ExecuteAsync_Should_ObserveTheCallsWithoutALocation_When_CodeRunsTheCompositionItself()
     {
         // arrange
-        var listener = Spy.Of<CanWrite>();
+        var listener = Spy.Of<ProjectCalls.CanWrite>();
         var executor = new StepExecutor(new StepRuntime(listener));
 
         // act
@@ -358,7 +366,7 @@ public sealed class StepHandlerTests
 
         // assert
         Assert.Equal("b", result.Value.Name);
-        Assert.Equal(["start CanWrite", "end CanWrite"], listener.Events);
+        Assert.Equal(["start ProjectCalls.CanWrite", "end ProjectCalls.CanWrite"], listener.Events);
         Assert.Null(Assert.Single(listener.Selected).Location);
     }
 
@@ -372,21 +380,21 @@ public sealed class StepHandlerTests
         await executor.ExecuteAsync(new RunsRename(), TestContext.Current.CancellationToken);
 
         // act
-        await executor.ExecuteAsync(RenameProject(1, "b"), TestContext.Current.CancellationToken);
+        await executor.ExecuteAsync(new RenameProject(1, "b"), TestContext.Current.CancellationToken);
         var asked = listener.Asked;
         await executor.ExecuteAsync(new RunsRename(), TestContext.Current.CancellationToken);
-        await executor.ExecuteAsync(RenameProject(1, "b"), TestContext.Current.CancellationToken);
+        await executor.ExecuteAsync(new RenameProject(1, "b"), TestContext.Current.CancellationToken);
 
         // assert
-        string[] calls = [nameof(GetProjectById), nameof(CanWrite), nameof(Rename)];
+        string[] calls = ["ProjectCalls.GetProjectById", "ProjectCalls.CanWrite", "ProjectCalls.Rename"];
         Assert.Equal(
             [nameof(RunsRename), .. calls, nameof(RenameProject), .. calls],
             asked.Select(static step => step.Name));
         Assert.Equal(asked, listener.Asked);
-        var checks = listener.Selected.Where(static step => step.Type == typeof(CanWrite)).ToArray();
+        var checks = listener.Selected.Where(static step => step.Type == typeof(ProjectCalls.CanWrite)).ToArray();
         Assert.Null(checks[0].Location);
         Assert.Equal(
-            Enumerable.Repeat("CanWrite(project)", 3),
+            Enumerable.Repeat("ProjectCalls.CanWrite(project)", 3),
             checks[1..].Select(static step => ReadCall(step.Location)));
     }
 
@@ -400,11 +408,11 @@ public sealed class StepHandlerTests
         var attempts = new StrongBox<int>();
 
         // act
-        var result = await RunAsync(new StepRuntime(log), RetryFlaky.Plan, RetryFlaky(attempts), compiled);
+        var result = await RunAsync(new StepRuntime(log), RetryFlaky.Plan, new RetryFlaky(attempts), compiled);
 
         // assert
         Assert.Equal(1, result.Value);
-        Assert.Equal([Flaky(attempts), Flaky(attempts)], log.Calls.Where(static step => step is Flaky));
+        Assert.Equal([new Flaky(attempts), new Flaky(attempts)], log.Calls.Where(static step => step is Flaky));
     }
 
     [Theory]
@@ -416,16 +424,16 @@ public sealed class StepHandlerTests
         var entered = new TaskCompletionSource();
         var release = new TaskCompletionSource();
         var log = new CallLog();
-        var held = CanWrite.Replace(
+        var held = ProjectCalls.CanWrite.Replace(
             async (step, context) =>
             {
                 entered.SetResult();
                 await release.Task.WaitAsync(context.CancellationToken);
-                return CanWrite.Result.From(await step.RunAsync(context));
+                return ProjectCalls.CanWrite.Result.From(await step.RunAsync(context));
             });
 
         // act
-        var pending = RunAsync(new StepRuntime([log], [held]), RenameProject.Plan, RenameProject(0, "a"), compiled)
+        var pending = RunAsync(new StepRuntime([log], [held]), RenameProject.Plan, new RenameProject(0, "a"), compiled)
             .AsTask();
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         var completedBefore = pending.IsCompleted;
@@ -435,7 +443,7 @@ public sealed class StepHandlerTests
         // assert: the original denies access to project 0, and the log has its call once.
         Assert.False(completedBefore);
         Assert.Equal(new AccessDenied(0), result.Error.Value);
-        Assert.Equal([GetProjectById(0), CanWrite(new(0, "Draft"))], log.Calls);
+        Assert.Equal([ProjectCalls.GetProjectById(0), ProjectCalls.CanWrite(new(0, "Draft"))], log.Calls);
     }
 
     [Theory]
@@ -449,31 +457,32 @@ public sealed class StepHandlerTests
         var calls = 0;
         var log = new CallLog();
         var counted = synchronous
-            ? CanWrite.Replace(
+            ? ProjectCalls.CanWrite.Replace(
                 (step, context) =>
                 {
                     calls++;
-                    return new(CanWrite.Result.From(context.InvokeAsync(step).AsTask().GetAwaiter().GetResult()));
+                    return new(
+                        ProjectCalls.CanWrite.Result.From(context.InvokeAsync(step).AsTask().GetAwaiter().GetResult()));
                 })
-            : CanWrite.Replace(
+            : ProjectCalls.CanWrite.Replace(
                 async (step, context) =>
                 {
                     calls++;
                     await Task.Yield();
-                    return CanWrite.Result.From(await context.InvokeAsync(step));
+                    return ProjectCalls.CanWrite.Result.From(await context.InvokeAsync(step));
                 });
 
         // act
         var result = await RunAsync(
             new StepRuntime([log], [counted]),
             RenameProject.Plan,
-            RenameProject(0, "a"),
+            new RenameProject(0, "a"),
             compiled);
 
         // assert: a listener sees the call of the composition and the call of the function.
         Assert.Equal(1, calls);
         Assert.Equal(new AccessDenied(0), result.Error.Value);
-        Assert.Equal(2, log.Calls.Count(static step => step is CanWrite));
+        Assert.Equal(2, log.Calls.Count(static step => step is ProjectCalls.CanWrite));
     }
 
     // The original calls itself, and each of those calls is replaced again.
@@ -494,7 +503,7 @@ public sealed class StepHandlerTests
             });
 
         // act
-        var result = await RunAsync(new StepRuntime(counted), CountDown.Plan, CountDown(3), compiled);
+        var result = await RunAsync(new StepRuntime(counted), CountDown.Plan, new CountDown(3), compiled);
 
         // assert
         Assert.Equal(0, result.Value);
@@ -517,7 +526,7 @@ public sealed class StepHandlerTests
             });
 
         // act
-        var result = await RunAsync(new StepRuntime(counted), RetryFlaky.Plan, RetryFlaky(attempts), compiled);
+        var result = await RunAsync(new StepRuntime(counted), RetryFlaky.Plan, new RetryFlaky(attempts), compiled);
 
         // assert
         Assert.Equal(1, result.Value);
@@ -536,13 +545,15 @@ public sealed class StepHandlerTests
         // arrange
         var calls = 0;
         var attempts = new StrongBox<int>();
-        IStep<int> retried = inAComposition ? RetryFlaky(attempts) : Flaky(attempts).Retry(On<TryAgain>(Recurs(3)));
+        IStep<int> retried = inAComposition
+            ? new RetryFlaky(attempts)
+            : new Flaky(attempts).Retry(On<TryAgain>(Recurs(3)));
         var nested = Flaky.Replace(
             async (step, context) =>
                 Flaky.Result.From(++calls == 1 ? await context.InvokeAsync(retried) : await step.RunAsync(context)));
 
         // act
-        var result = await RunAsync(new StepRuntime(nested), CallsFlaky.Plan, CallsFlaky(attempts), compiled: true);
+        var result = await RunAsync(new StepRuntime(nested), CallsFlaky.Plan, new CallsFlaky(attempts), compiled: true);
 
         // assert
         Assert.Equal(1, result.Value);
@@ -554,20 +565,20 @@ public sealed class StepHandlerTests
     {
         // arrange
         var projects = new List<int>();
-        var counted = CanWrite.Replace(
+        var counted = ProjectCalls.CanWrite.Replace(
             async (step, context) =>
             {
                 projects.Add(step.Project.Id);
                 if (step.Project.Id == 1)
                 {
-                    await context.InvokeAsync(RenameProject(2, "b"));
+                    await context.InvokeAsync(new RenameProject(2, "b"));
                 }
 
-                return CanWrite.Result.From(Ok());
+                return ProjectCalls.CanWrite.Result.From(Ok());
             });
 
         // act
-        await RunAsync(new StepRuntime(counted), RenameProject.Plan, RenameProject(1, "a"), compiled: true);
+        await RunAsync(new StepRuntime(counted), RenameProject.Plan, new RenameProject(1, "a"), compiled: true);
 
         // assert
         Assert.Equal([1, 2], projects);
@@ -582,9 +593,9 @@ public sealed class StepHandlerTests
         var context = runtime.CreateContext(cancellationToken: TestContext.Current.CancellationToken);
 
         // act
-        var first = await executor.ExecuteAsync(CountDown(0), TestContext.Current.CancellationToken);
-        var invoked = await context.InvokeAsync(CountDown(0));
-        var second = await executor.ExecuteAsync(CountDown(0), TestContext.Current.CancellationToken);
+        var first = await executor.ExecuteAsync(new CountDown(0), TestContext.Current.CancellationToken);
+        var invoked = await context.InvokeAsync(new CountDown(0));
+        var second = await executor.ExecuteAsync(new CountDown(0), TestContext.Current.CancellationToken);
 
         // assert: the step given to the executor runs itself.
         Assert.Equal((0, 5, 0), (first.Value, invoked.Value, second.Value));
@@ -629,7 +640,7 @@ public sealed class StepHandlerTests
             for (var i = 0; i < count; i++)
             {
                 var number = (i + run * count / runs) % count + 1;
-                var result = await context.CallAsync<int, CountDown>(CountDown(5000), typeof(CountDown), number);
+                var result = await context.CallAsync<int, CountDown>(new CountDown(5000), typeof(CountDown), number);
                 Assert.Equal(5000 + number, result.Value);
             }
         }
@@ -642,7 +653,8 @@ public sealed class StepHandlerTests
         var services = new ServiceCollection();
         services.AddSingleton(new ConcurrentQueue<string>());
         services.AddFoam().AddDiagnosticEventListener<ContainerListener>();
-        services.AddSingleton(CanWrite.Replace(static (step, _) => new(new AccessDenied(step.Project.Id))));
+        services.AddSingleton(
+            ProjectCalls.CanWrite.Replace(static (step, _) => new(new AccessDenied(step.Project.Id))));
         await using var provider = services.BuildServiceProvider(
             new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         await using var scope = provider.CreateAsyncScope();
@@ -650,11 +662,11 @@ public sealed class StepHandlerTests
         // act
         var result = await scope
             .ServiceProvider.GetRequiredService<IStepExecutor>()
-            .ExecuteAsync(RenameProject(1, "a"), TestContext.Current.CancellationToken);
+            .ExecuteAsync(new RenameProject(1, "a"), TestContext.Current.CancellationToken);
 
         // assert
         Assert.True(result is AccessDenied { Id: 1 });
-        Assert.Equal(["CanWrite"], provider.GetRequiredService<ConcurrentQueue<string>>());
+        Assert.Equal(["ProjectCalls.CanWrite"], provider.GetRequiredService<ConcurrentQueue<string>>());
     }
 
     [Theory]
@@ -664,11 +676,11 @@ public sealed class StepHandlerTests
     {
         // arrange
         var plan = compiled ? CheckWrite.Plan : CheckWrite.Plan.RewriteWithoutCompiledMethods();
-        var step = CheckWrite(new Project(1, "Draft"));
+        var step = new CheckWrite(new Project(1, "Draft"));
 
         // act
         var expected = Measure(new StepRuntime());
-        var actual = Measure(new StepRuntime(new Quiet(typeof(CanWrite))));
+        var actual = Measure(new StepRuntime(new Quiet(typeof(ProjectCalls.CanWrite))));
 
         // assert
         Assert.Equal(expected, actual);
@@ -689,7 +701,7 @@ public sealed class StepHandlerTests
     public void ExecuteAsync_Should_NotAllocateMore_When_AWaitingStepIsNotSelected(bool selectsAnother)
     {
         // arrange
-        var listener = new Quiet(selectsAnother ? typeof(CanWrite) : null);
+        var listener = new Quiet(selectsAnother ? typeof(ProjectCalls.CanWrite) : null);
 
         // act
         var expected = Measure(new StepRuntime());
@@ -704,7 +716,7 @@ public sealed class StepHandlerTests
                 {
                     // The continuations run inside SetResult, so all of the run is on this thread.
                     var release = new TaskCompletionSource();
-                    var step = WriteAfterWait(new Project(1, "Draft"), release.Task);
+                    var step = new WriteAfterWait(new Project(1, "Draft"), release.Task);
                     var pending = runtime.RunAsync(WriteAfterWait.Plan, step, default);
                     var waits = !pending.IsCompleted;
                     release.SetResult();
@@ -740,7 +752,7 @@ public sealed class StepHandlerTests
 
     private sealed class ContainerListener(ConcurrentQueue<string> events) : StepListener
     {
-        public override bool CanHandle(StepInfo step) => step.Type == typeof(CanWrite);
+        public override bool CanHandle(StepInfo step) => step.Type == typeof(ProjectCalls.CanWrite);
 
         public override IDisposable Execute(StepInfo step)
         {
@@ -828,35 +840,38 @@ internal sealed record AccessDenied(int Id);
 
 internal sealed record TryAgain;
 
-[Step]
-internal sealed partial record GetProjectById(int Id)
+internal static partial class ProjectCalls
 {
-    private async Task<Project> Execute()
+    [Step]
+    internal sealed partial record GetProjectById(int Id)
     {
-        await Task.Yield();
-        return new(Id, "Draft");
+        private async Task<Project> Execute()
+        {
+            await Task.Yield();
+            return new(Id, "Draft");
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct CanWrite(Project Project)
-{
-    private Result<Unit> Execute() => Project.Id == 0 ? Error(new AccessDenied(0)) : Ok();
-}
+    [Step]
+    internal readonly partial record struct CanWrite(Project Project)
+    {
+        private Result<Unit> Execute() => Project.Id == 0 ? Error(new AccessDenied(0)) : Ok();
+    }
 
-[Step]
-internal readonly partial record struct Rename(Project Project, string Name)
-{
-    private Project Execute() => Project with { Name = Name };
+    [Step]
+    internal readonly partial record struct Rename(Project Project, string Name)
+    {
+        private Project Execute() => Project with { Name = Name };
+    }
 }
 
 [Step]
 internal sealed partial record RenameProject(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           where CanWrite(project)
-           from renamed in Rename(project, Name)
+        => from project in ProjectCalls.GetProjectById(Id)
+           where ProjectCalls.CanWrite(project)
+           from renamed in ProjectCalls.Rename(project, Name)
            select renamed;
 }
 
@@ -864,21 +879,21 @@ internal sealed partial record RenameProject(int Id, string Name)
 internal sealed partial record ReadTwoProjects(int First, int Second)
 {
     private IStep<string> Execute()
-        => from first in GetProjectById(First)
-           from second in GetProjectById(Second)
+        => from first in ProjectCalls.GetProjectById(First)
+           from second in ProjectCalls.GetProjectById(Second)
            select $"{first.Name} {second.Name}";
 }
 
 [Step]
 internal sealed partial record CheckWrite(Project Project)
 {
-    private IStep<Unit> Execute() => CanWrite(Project);
+    private IStep<Unit> Execute() => ProjectCalls.CanWrite(Project);
 }
 
 [Step]
 internal sealed partial record CheckUnobserved(Project Project) : IUnobservedStep
 {
-    private IStep<Unit> Execute() => CanWrite(Project);
+    private IStep<Unit> Execute() => ProjectCalls.CanWrite(Project);
 }
 
 [Step]
@@ -894,7 +909,7 @@ internal sealed partial record Wait(Task Release)
 [Step]
 internal sealed partial record WriteAfterWait(Project Project, Task Release)
 {
-    private IStep<Unit> Execute() => CanWrite(Project).Then(_ => Wait(Release));
+    private IStep<Unit> Execute() => ProjectCalls.CanWrite(Project).Then(_ => new Wait(Release));
 }
 
 [Step]
@@ -914,13 +929,15 @@ internal sealed partial record FailToWrite(bool Suspends)
 [Step]
 internal sealed partial record SaveFaulty(bool Suspends)
 {
-    private IStep<Unit> Execute() => CanWrite(new Project(1, "Draft")).Then(_ => FailToWrite(Suspends));
+    private IStep<Unit> Execute()
+        => ProjectCalls.CanWrite(new Project(1, "Draft")).Then(_ => new FailToWrite(Suspends));
 }
 
 [Step]
 internal sealed partial record SaveDraftOrThrow(bool Draft)
 {
-    private IStep<Unit> Execute() => Draft ? (IStep<Unit>)CanWrite(new Project(1, "Draft")) : FailToWrite(false);
+    private IStep<Unit> Execute()
+        => Draft ? (IStep<Unit>)ProjectCalls.CanWrite(new Project(1, "Draft")) : new FailToWrite(false);
 }
 
 [Step]
@@ -946,23 +963,23 @@ internal readonly partial record struct ReadAmbient(List<string> Seen)
 [Step]
 internal sealed partial record WriteRead(List<string> Seen)
 {
-    private IStep<Unit> Execute() => WriteAmbient(2).Then(_ => ReadAmbient(Seen));
+    private IStep<Unit> Execute() => new WriteAmbient(2).Then(_ => new ReadAmbient(Seen));
 }
 
 [Step]
 internal sealed partial record WriteWaitRead(List<string> Seen, Task Release)
 {
     private IStep<Unit> Execute()
-        => from _ in WriteAmbient(2)
-           from __ in Wait(Release)
-           from read in ReadAmbient(Seen)
+        => from _ in new WriteAmbient(2)
+           from __ in new Wait(Release)
+           from read in new ReadAmbient(Seen)
            select read;
 }
 
 [Step]
 internal sealed partial record CountDown(int Value)
 {
-    private IStep<int> Execute() => Value == 0 ? Ok(0) : CountDown(Value - 1);
+    private IStep<int> Execute() => Value == 0 ? Ok(0) : new CountDown(Value - 1);
 }
 
 [Step]
@@ -974,13 +991,13 @@ internal sealed partial record Flaky(StrongBox<int> Attempts)
 [Step]
 internal sealed partial record RetryFlaky(StrongBox<int> Attempts)
 {
-    private IStep<int> Execute() => Flaky(Attempts).Retry(On<TryAgain>(Recurs(3)));
+    private IStep<int> Execute() => new Flaky(Attempts).Retry(On<TryAgain>(Recurs(3)));
 }
 
 [Step]
 internal sealed partial record CallsFlaky(StrongBox<int> Attempts)
 {
-    private IStep<int> Execute() => Flaky(Attempts);
+    private IStep<int> Execute() => new Flaky(Attempts);
 }
 
 internal sealed record WrittenByHand(int Value) : IStep<int>
@@ -1011,7 +1028,7 @@ internal sealed record RunsRename : IStep<Project>
 {
     private static readonly Plan<RunsRename, Project> s_plan = new(
         PlanNode.LeafAsync<RunsRename, Project>(
-            static (ref _, context) => RenameProject(1, "b").RunAsync(context),
+            static (ref _, context) => new RenameProject(1, "b").RunAsync(context),
             CallContract.Empty,
             []));
 

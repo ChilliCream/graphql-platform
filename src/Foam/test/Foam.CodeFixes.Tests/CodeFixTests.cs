@@ -149,8 +149,7 @@ public sealed class CodeFixTests
     }
 
     [Theory]
-    [InlineData("Steps.Load().Map(x => Steps.Load()).Then(x => Steps.Load())",
-        "Steps.Load().Then(x => Steps.Load()).Then(x => Steps.Load())")]
+    [InlineData("S.Load().Map(x => S.Load()).Then(x => S.Load())", "S.Load().Then(x => S.Load()).Then(x => S.Load())")]
     public async Task RegisterCodeFixes_Should_ComposeProjection_When_AFactoryIsUsedAsData(
         string beforePlan, string afterPlan)
     {
@@ -166,10 +165,9 @@ public sealed class CodeFixTests
     }
 
     [Theory]
-    [InlineData("Steps.Load().Do(x => Steps.Load())", "Steps.Load().Then(x => Steps.Load())")]
-    [InlineData("Steps.Load() /* keep */ .Do(Steps.Load())", "Steps.Load() /* keep */ .Then(Steps.Load())")]
-    [InlineData("Steps.Load().Do(x => Steps.Load().Map(y => x + y))",
-        "Steps.Load().Then(x => Steps.Load().Map(y => x + y))")]
+    [InlineData("S.Load().Do(x => S.Load())", "S.Load().Then(x => S.Load())")]
+    [InlineData("S.Load() /* keep */ .Do(S.Load())", "S.Load() /* keep */ .Then(S.Load())")]
+    [InlineData("S.Load().Do(x => S.Load().Map(y => x + y))", "S.Load().Then(x => S.Load().Map(y => x + y))")]
     public async Task RegisterCodeFixes_Should_KeepValue_When_TheSuccessTypeStaysTheSame(
         string beforePlan, string afterPlan)
     {
@@ -498,9 +496,9 @@ public sealed class CodeFixTests
     }
 
     [Theory]
-    [InlineData("FOAM205", "Flow.Ok<Load>(Steps.Load()).Then(x => Steps.Load())")]
-    [InlineData("FOAM205", "Steps.Load().Map(x => x > 0 ? (object)Steps.Load() : x).Then(x => Steps.Load())")]
-    [InlineData("FOAM208", "Steps.Load().Do(x => Flow.Ok(\"text\"))")]
+    [InlineData("FOAM205", "Flow.Ok<S.Load>(S.Load()).Then(x => S.Load())")]
+    [InlineData("FOAM205", "S.Load().Map(x => x > 0 ? (object)S.Load() : x).Then(x => S.Load())")]
+    [InlineData("FOAM208", "S.Load().Do(x => Flow.Ok(\"text\"))")]
     public async Task RegisterCodeFixes_Should_OfferNothing_When_TheCompositionNeedsAnAuthorDecision(string id, string plan)
     {
         // arrange
@@ -519,7 +517,7 @@ public sealed class CodeFixTests
     public async Task RegisterCodeFixes_Should_OfferNothing_When_ComposingTheProjectionWouldBreakTheReturnType()
     {
         // arrange
-        var source = Composition("Steps.Load().Map(x => Steps.Load())")
+        var source = Composition("S.Load().Map(x => S.Load())")
             .Replace("IStep<int> Execute()", "IStep<IStep<int>> Execute()", StringComparison.Ordinal);
         using var workspace = new AdhocWorkspace();
         var document = AddDocument(workspace, source);
@@ -678,8 +676,8 @@ public sealed class CodeFixTests
         "using Foam;\n[Step] record One { private Result<int> Execute() => Flow.Ok(1); }\n[Step] record Two { private Result<int> Execute() => Flow.Ok(2); }",
         "[Step] record",
         "[Step] partial record")]
-    [InlineData("FOAM205", "Steps.Load().Map(x => Steps.Load()).Then(x => Steps.Load())", ".Map(", ".Then(")]
-    [InlineData("FOAM208", "Steps.Load().Do(x => Steps.Load())", ".Do(", ".Then(")]
+    [InlineData("FOAM205", "S.Load().Map(x => S.Load()).Then(x => S.Load())", ".Map(", ".Then(")]
+    [InlineData("FOAM208", "S.Load().Do(x => S.Load())", ".Do(", ".Then(")]
     public async Task FixAll_Should_ApplyBothEdits_When_TwoStepsReportTheSameDiagnostic(
         string id, string source, string oldCode, string newCode)
     {
@@ -763,8 +761,8 @@ public sealed class CodeFixTests
         var document = AddDocument(
             workspace,
             Leaf("[Proves<Proof>] int Value", "")
-            + "\n[Step] public partial record Both([Proves<Proof>] int Value) "
-            + "{ private IStep<int> Execute() => Steps.Check(Value); }");
+                + "\n[Step] public partial record Both([Proves<Proof>] int Value) "
+                + "{ private IStep<int> Execute() => new Check(Value); }");
 
         // act
         var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, "FOAM405")));
@@ -862,9 +860,12 @@ public sealed class CodeFixTests
         => $$"""
             using Foam;
 
-            [Step] public sealed partial record Load
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(1);
+                [Step] public sealed partial record Load
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
             }
 
             [Step] public sealed partial record Read{{inputs}}
@@ -1056,8 +1057,11 @@ public sealed class CodeFixTests
         const string leaves = """
             namespace BranchLeaves
             {
-                [Step] public sealed partial record Load(int Id) { private int Execute() => Id; }
-                [Step] public sealed partial record Create(int Id) { private int Execute() => Id + 10; }
+                public static partial class S
+                {
+                    [Step] public sealed partial record Load(int Id) { private int Execute() => Id; }
+                    [Step] public sealed partial record Create(int Id) { private int Execute() => Id + 10; }
+                }
             }
             """;
         const string body =
@@ -1066,7 +1070,7 @@ public sealed class CodeFixTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static BranchLeaves.Steps;
+            using static BranchLeaves.SExtensions;
             """;
         var before = $$"""
             {{imports}}
@@ -1137,15 +1141,18 @@ public sealed class CodeFixTests
         => $$"""
             using Foam;
             using static Foam.Flow;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
 
             public sealed record Taken;
-            [Step] public sealed partial record Load(int Id) { private int Execute() => Id; }
-            {{(
-                shadow
-                    ? "[Step] public sealed partial record Ok(Load Source) { private int Execute() => Source.Id; }"
-                    : "")}}
+            public static partial class S
+            {
+                [Step] public sealed partial record Load(int Id) { private int Execute() => Id; }
+                {{(
+                    shadow
+                        ? "[Step] public sealed partial record Ok(Load Source) { private int Execute() => Source.Id; }"
+                        : "")}}
+            }
             [Step] public sealed partial record First(bool Flag, int Id)
             {
                 private IStep<int> Execute() => {{body}};
@@ -1173,16 +1180,19 @@ public sealed class CodeFixTests
             using System.Linq;
             using Foam;
             using static Foam.Flow;
-            using static Stock.Steps;
+            using static Stock.SExtensions;
             namespace Stock;
 
-            [Step] public readonly partial record struct Reserve(int Line)
+            public static partial class S
             {
-                private int Execute() => Line;
-            }
-            [Step] public sealed partial record Read
-            {
-                private List<int> Execute() => [1, 2];
+                [Step] public readonly partial record struct Reserve(int Line)
+                {
+                    private int Execute() => Line;
+                }
+                [Step] public sealed partial record Read
+                {
+                    private List<int> Execute() => [1, 2];
+                }
             }
             [Step] public sealed partial record Change(List<int> Lines)
             {

@@ -14,7 +14,6 @@ public sealed class TypedResultTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
 
             public sealed record Project(int Id);
             public sealed record Missing(int Id);
@@ -35,7 +34,7 @@ public sealed class TypedResultTests
             {
                 public static async Task<int> Classify(IStepExecutor executor, int id)
                 {
-                    var result = await executor.ExecuteAsync(GetProject(id));
+                    var result = await executor.ExecuteAsync(new GetProject(id));
                     return result switch { Project project => project.Id, Missing => 0{{lastArm}} };
                 }
             }
@@ -69,7 +68,6 @@ public sealed class TypedResultTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
 
             public sealed record Missing;
 
@@ -86,7 +84,7 @@ public sealed class TypedResultTests
                     var count = 0;
                     foreach (var _ in repeats)
                     {
-                        var result = await executor.ExecuteAsync(Read());
+                        var result = await executor.ExecuteAsync(new Read());
                         count += result switch { Missing => 0, {{value.TrimEnd('?')}} => 1 };
                     }
 
@@ -118,38 +116,40 @@ public sealed class TypedResultTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
 
             public sealed record Missing;
 
-            [Step]
-            public sealed partial record ReadMissing
+            public static partial class S
             {
-                private Result<Missing?> Execute() => Error(new Missing());
-            }
+                [Step]
+                public sealed partial record ReadMissing
+                {
+                    private Result<Missing?> Execute() => Error(new Missing());
+                }
 
-            [Step]
-            public sealed partial record MaybeRead<T>(IStep<T> Child)
-            {
-                private IStep<T> Execute() => Child.Do(ReadMissing());
-            }
+                [Step]
+                public sealed partial record MaybeRead<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Do(S.ReadMissing());
+                }
 
-            [Step]
-            public sealed partial record Echo<T>(T Value)
-            {
-                private T Execute() => Value;
+                [Step]
+                public sealed partial record Echo<T>(T Value)
+                {
+                    private T Execute() => Value;
+                }
             }
 
             public static class Caller
             {
                 public static ValueTask<Result<Missing?>> Read(IStepExecutor executor)
-                    => executor.ExecuteAsync(ReadMissing());
+                    => executor.ExecuteAsync(S.ReadMissing());
 
                 public static ValueTask<Result<Missing>> ReadGeneric(IStepExecutor executor)
-                    => executor.ExecuteAsync(MaybeRead(Ok(new Missing())));
+                    => executor.ExecuteAsync(S.MaybeRead(Ok(new Missing())));
 
-                public static ValueTask<Echo<int>.Result> ReadTotalGeneric(IStepExecutor executor)
-                    => executor.ExecuteAsync(Echo(1));
+                public static ValueTask<S.Echo<int>.Result> ReadTotalGeneric(IStepExecutor executor)
+                    => executor.ExecuteAsync(S.Echo(1));
             }
             """).Run();
 
@@ -164,11 +164,11 @@ public sealed class TypedResultTests
         Assert.Empty(
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
                 .Where(d => d.Severity >= DiagnosticSeverity.Warning));
-        Assert.Null(run.Output.GetTypeByMetadataName("ReadMissing+Result"));
-        Assert.Null(run.Output.GetTypeByMetadataName("MaybeRead`1+Result"));
-        Assert.NotNull(run.Output.GetTypeByMetadataName("ReadMissing+Error"));
-        Assert.NotNull(run.Output.GetTypeByMetadataName("MaybeRead`1+Error"));
-        Assert.Null(run.Output.GetTypeByMetadataName("Echo`1+Error"));
+        Assert.Null(run.Output.GetTypeByMetadataName("S+ReadMissing+Result"));
+        Assert.Null(run.Output.GetTypeByMetadataName("S+MaybeRead`1+Result"));
+        Assert.NotNull(run.Output.GetTypeByMetadataName("S+ReadMissing+Error"));
+        Assert.NotNull(run.Output.GetTypeByMetadataName("S+MaybeRead`1+Error"));
+        Assert.Null(run.Output.GetTypeByMetadataName("S+Echo`1+Error"));
     }
 
     [Theory]

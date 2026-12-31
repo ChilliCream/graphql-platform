@@ -12,7 +12,7 @@ public class RecoveredErrorTests
         const string source = """
             using Foam;
             using static Foam.Flow;
-            using static Reservation.Steps;
+            using static Reservation.SExtensions;
 
             namespace Reservation;
 
@@ -20,15 +20,18 @@ public class RecoveredErrorTests
             internal sealed record Denied;
             internal sealed record RetryLater;
 
-            [Step]
-            internal sealed partial record FindSeat(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Id switch
+                [Step]
+                internal sealed partial record FindSeat(int Id)
                 {
-                    0 => Error(new Missing()),
-                    1 => Error(new Denied()),
-                    _ => Ok(Id)
-                };
+                    private Result<int> Execute() => Id switch
+                    {
+                        0 => Error(new Missing()),
+                        1 => Error(new Denied()),
+                        _ => Ok(Id)
+                    };
+                }
             }
 
             [Step]

@@ -1,6 +1,6 @@
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.Tests.ChoiceStepsExtensions;
 
 namespace Foam.Tests;
 
@@ -323,23 +323,30 @@ internal sealed partial record SyncCompiledChoice(int Input, UnmatchedChoiceErro
         );
 }
 
-[Step]
-internal sealed partial record SyncChoiceSource(SyncChoiceProbe Probe, string Name, int Input, UnmatchedChoiceError Unmatched)
+internal static partial class ChoiceSteps
 {
-    private Result<int> Execute()
+    [Step]
+    internal sealed partial record SyncChoiceSource(
+        SyncChoiceProbe Probe,
+        string Name,
+        int Input,
+        UnmatchedChoiceError Unmatched)
     {
-        Probe.Add("run", Name);
-        return Input == 0 ? Error(Unmatched) : Error(Input.ToString());
+        private Result<int> Execute()
+        {
+            Probe.Add("run", Name);
+            return Input == 0 ? Error(Unmatched) : Error(Input.ToString());
+        }
     }
-}
 
-[Step]
-internal sealed partial record SyncChoiceResult(SyncChoiceProbe Probe, string Name, int Value)
-{
-    private Result<int> Execute()
+    [Step]
+    internal sealed partial record SyncChoiceResult(SyncChoiceProbe Probe, string Name, int Value)
     {
-        Probe.Add("run", Name);
-        return Value == 0 ? Error(new ChoiceZero(Value)) : Ok(Value);
+        private Result<int> Execute()
+        {
+            Probe.Add("run", Name);
+            return Value == 0 ? Error(new ChoiceZero(Value)) : Ok(Value);
+        }
     }
 }
 
@@ -394,8 +401,8 @@ internal sealed partial record OrderedWhen(bool ActionFirst, bool Condition, Lis
 {
     private IStep<Unit> Execute()
         => ActionFirst
-            ? When(action: RecordWhenAction(Calls, Argument()), condition: Test())
-            : When(Test(), RecordWhenAction(Calls, Argument()));
+            ? When(action: new RecordWhenAction(Calls, Argument()), condition: Test())
+            : When(Test(), new RecordWhenAction(Calls, Argument()));
 
     private bool Test()
     {
@@ -419,7 +426,7 @@ internal sealed partial record RecordWhenAction(List<string> Calls, int Value)
 [Step]
 internal sealed partial record CompiledWhen(ChoiceProbe Probe)
 {
-    private IStep<Unit> Execute() => When(Probe.Test(), CompiledChoiceAction(Probe));
+    private IStep<Unit> Execute() => When(Probe.Test(), new CompiledChoiceAction(Probe));
 }
 
 [Step]
@@ -435,8 +442,8 @@ internal sealed partial record CompiledChoiceAction(ChoiceProbe Probe)
 [Step]
 internal sealed partial record CompiledTranslation(ChoiceProbe Probe)
 {
-    private IStep<int> Execute() => CompiledChoiceCancelledSource(Probe)
-        .MapError(failure =>
+    private IStep<int> Execute()
+        => new CompiledChoiceCancelledSource(Probe).MapError(failure =>
             failure switch
             {
                 string error => new ChoiceMapped(Probe.Map(error)),
@@ -458,23 +465,32 @@ internal sealed partial record CompiledChoiceCancelledSource(ChoiceProbe Probe)
 [Step]
 internal sealed partial record CompiledChoiceSource(int Input, UnmatchedChoiceError Unmatched, List<string> Calls)
 {
-    private IStep<int> Execute() => CompiledChoiceValue(Calls, "source", 0)
-        .Then(IStep<int> (_) => Input == 0 ? CompiledChoiceRejected(Unmatched) : CompiledChoiceMissing(Input));
+    private IStep<int> Execute()
+        => CompiledChoiceValue(Calls, "source", 0)
+            .Then(
+                IStep<int> (_) =>
+                    Input == 0 ? new CompiledChoiceRejected(Unmatched) : new CompiledChoiceMissing(Input));
 }
 
 [Step]
 internal sealed partial record CompiledChoice(int Input, UnmatchedChoiceError Unmatched, List<string> Calls)
 {
-    private IStep<int> Execute() => Input == 3 ? Ok(30) : CompiledChoiceSource(Input, Unmatched, Calls)
-        .OrElse(failure => failure switch
-        {
-            string error => error.Length == 1 ? error switch
-            {
-                "1" => CompiledChoiceValue(Calls, "selected", 10),
-                _ => CompiledChoiceValue(Calls, "default", 20)
-            } : Ok(40),
-            _ => failure
-        });
+    private IStep<int> Execute()
+        => Input == 3
+            ? Ok(30)
+            : new CompiledChoiceSource(Input, Unmatched, Calls).OrElse(failure =>
+                failure switch
+                {
+                    string error => error.Length == 1
+                        ? error switch
+                        {
+                            "1" => CompiledChoiceValue(Calls, "selected", 10),
+                            _ => CompiledChoiceValue(Calls, "default", 20)
+                        }
+                        : Ok(40),
+                    _ => failure
+                }
+            );
 }
 
 [Step]
@@ -489,13 +505,16 @@ internal sealed partial record CompiledChoiceMissing(int Input)
     private Result<int> Execute() => Error(Input.ToString());
 }
 
-[Step]
-internal sealed partial record CompiledChoiceValue(List<string> Calls, string Name, int Value)
+internal static partial class ChoiceSteps
 {
-    private async ValueTask<int> Execute()
+    [Step]
+    internal sealed partial record CompiledChoiceValue(List<string> Calls, string Name, int Value)
     {
-        await Task.Yield();
-        Calls.Add(Name);
-        return Value;
+        private async ValueTask<int> Execute()
+        {
+            await Task.Yield();
+            Calls.Add(Name);
+            return Value;
+        }
     }
 }

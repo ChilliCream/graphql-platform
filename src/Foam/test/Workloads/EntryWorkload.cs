@@ -11,12 +11,12 @@ internal static class EntryWorkload
 
     public static async ValueTask<Result<Entry>> DirectAsync(ReadEntry message)
     {
-        var first = await Fetch.ReadAsync(message.Entry, message.Suspend);
-        if (Check.CheckEntry(first) is { } error)
+        var first = await Entries.Fetch.ReadAsync(message.Entry, message.Suspend);
+        if (Entries.Check.CheckEntry(first) is { } error)
         {
             return Error(error);
         }
 
-        return Ok(Finish.Complete(first));
+        return Ok(Entries.Finish.Complete(first));
     }
 }

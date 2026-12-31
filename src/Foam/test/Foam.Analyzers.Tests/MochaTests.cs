@@ -9,12 +9,16 @@ public class MochaTests
     {
         // arrange
         var test = new CompilationTest(Steps + "\npublic record Gone;", withMocha: true);
-        var queries = Enumerable.Range(0, 64).Select(i => $$"""
-            [Step] public partial record Read{{i}}(int Id) : M.IQuery<Read{{i}}.Result>
-            {
-                private IStep<int> Execute() => {{(i == 17 ? "Steps.Load(Id)" : "Flow.Ok(Id)")}};
-            }
-            """);
+        var queries = Enumerable
+            .Range(0, 64)
+            .Select(i =>
+                $$"""
+                [Step] public partial record Read{{i}}(int Id) : M.IQuery<Read{{i}}.Result>
+                {
+                    private IStep<int> Execute() => {{(i == 17 ? "S.Load(Id)" : "Flow.Ok(Id)")}};
+                }
+                """
+            );
         test.Add("using Foam; using M = Mocha.Mediator; namespace Area;\n" + string.Join("\n", queries), "Queries.cs");
         test.Run().AssertValid();
 
@@ -32,7 +36,7 @@ public class MochaTests
     }
 
     private const string OpenErrorMap =
-        "Steps.Load(Id).MapError(error => error switch { Missing => (object)new Gone(), _ => error })";
+        "S.Load(Id).MapError(error => error switch { Missing => (object)new Gone(), _ => error })";
 
     private const string Steps = """
         using Foam;
@@ -41,23 +45,26 @@ public class MochaTests
 
         namespace Area;
         public record Missing;
-        [Step] public partial record Load(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Id == 0 ? Error(new Missing()) : Ok(Id);
-        }
+            [Step] public partial record Load(int Id)
+            {
+                private Result<int> Execute() => Id == 0 ? Error(new Missing()) : Ok(Id);
+            }
 
-        [Step] public partial record Change(int Id)
-        {
-            private Result<int> Execute() => Ok(Id);
+            [Step] public partial record Change(int Id)
+            {
+                private Result<int> Execute() => Ok(Id);
+            }
         }
         """;
 
     [Theory]
     [InlineData("Query", "M.IQuery<int>", "private Result<int> Execute() => Ok(1);")]
-    [InlineData("Command", "M.ICommand<int>", "private IStep<int> Execute() => Steps.Change(1);")]
+    [InlineData("Command", "M.ICommand<int>", "private IStep<int> Execute() => S.Change(1);")]
     [InlineData("VoidCommand", "M.ICommand", "private Result<Unit> Execute() => Ok();")]
-    [InlineData("FallibleQuery", "M.IQuery<Request.Result>", "private IStep<int> Execute() => Steps.Load(1);")]
-    [InlineData("FallibleCommand", "M.ICommand<Request.Result>", "private IStep<int> Execute() => Steps.Load(1);")]
+    [InlineData("FallibleQuery", "M.IQuery<Request.Result>", "private IStep<int> Execute() => S.Load(1);")]
+    [InlineData("FallibleCommand", "M.ICommand<Request.Result>", "private IStep<int> Execute() => S.Load(1);")]
     public async Task Generate_Should_RegisterTheHandler_When_TheResponseMatchesTheStep(
         string caseName,
         string contract,
@@ -438,12 +445,14 @@ public class MochaTests
         // arrange
         var test = new CompilationTest(Steps + """
 
-            [Step] public partial record Read(int Id)
-            {
-                private IStep<int> Execute() => Steps.Load(Id);
-            }
-            """, withMocha: true);
-        test.Add($$"""
+                [Step] public partial record Read(int Id)
+                {
+                    private IStep<int> Execute() => S.Load(Id);
+                }
+                """,
+            withMocha: true);
+        test.Add(
+            $$"""
             using M = Mocha.Mediator;
             {{alias}}
             namespace Area;
@@ -500,7 +509,7 @@ public class MochaTests
     [Theory]
     [InlineData("OpenQuery.Result", OpenErrorMap, "FOAM601")]
     [InlineData("int", OpenErrorMap, "FOAM601")]
-    [InlineData("OpenQuery.Result", "Steps.Nope()", "FOAM210")]
+    [InlineData("OpenQuery.Result", "S.Nope()", "FOAM210")]
     public async Task Generate_Should_RejectTheMessage_When_ItsErrorContractCannotBeVerified(
         string response, string body, string diagnostic)
     {
@@ -536,10 +545,10 @@ public class MochaTests
     }
 
     [Theory]
-    [InlineData("Upstream.Steps.Open(Id, new Missing()).OrElse(error => error switch { _ => Ok(1) })", "Never")]
-    [InlineData("Upstream.Steps.Open(Id, new Missing()).OrElse(_ => Steps.Change(1))", "Never")]
-    [InlineData("Upstream.Steps.Open(Id, new Missing()).MapError(_ => new Gone())", "Error")]
-    [InlineData("Steps.Load(Id).MapError(_ => Replacement).MapError(_ => new Gone())", "Error")]
+    [InlineData("new Upstream.Open(Id, new Missing()).OrElse(error => error switch { _ => Ok(1) })", "Never")]
+    [InlineData("new Upstream.Open(Id, new Missing()).OrElse(_ => S.Change(1))", "Never")]
+    [InlineData("new Upstream.Open(Id, new Missing()).MapError(_ => new Gone())", "Error")]
+    [InlineData("S.Load(Id).MapError(_ => Replacement).MapError(_ => new Gone())", "Error")]
     public async Task Generate_Should_EmitTheMessageHandler_When_AllOpenErrorsAreHandled(string body, string errorType)
     {
         // arrange
@@ -555,7 +564,7 @@ public class MochaTests
             }
             [Step] public partial record Open(int Id, object Replacement)
             {
-                private IStep<int> Execute() => Steps.Lookup(Id).MapError(_ => Replacement);
+                private IStep<int> Execute() => new Lookup(Id).MapError(_ => Replacement);
             }
             """).Run();
         upstream.AssertValid();
@@ -585,7 +594,7 @@ public class MochaTests
     }
 
     [Theory]
-    [InlineData("CommandDropsError", "M.ICommand<int>", "private IStep<int> Execute() => Steps.Load(1);", "FOAM601")]
+    [InlineData("CommandDropsError", "M.ICommand<int>", "private IStep<int> Execute() => S.Load(1);", "FOAM601")]
     [InlineData(
         "QueryDropsError",
         "M.IQuery<int>",
@@ -626,12 +635,30 @@ public class MochaTests
     }
 
     [Theory]
-    [InlineData("StepPrecondition", "[Step, Requires<Missing>] partial record Read : M.IQuery<int> { private Result<int> Execute() => Ok(1); }", "FOAM603")]
-    [InlineData("ParameterPrecondition", "[Step] partial record Read([Requires<Missing>] int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }", "FOAM603")]
-    [InlineData("Wrapper", "[Step] partial record Read(IStep<int> Next) : M.IQuery<int> { private IStep<int> Execute() => Next; }", "FOAM505")]
-    [InlineData("GenericLeafValue", "[Step] partial record Read<T>(int Id) : M.IQuery<int> { private int Execute() => Id; }", "FOAM505")]
-    [InlineData("GenericLeafResult", "[Step] partial record Read<T>(int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }", "FOAM505")]
-    [InlineData("ScopedDependency", "[Step] partial record Read : M.IQuery<int> { private IStep<int> Execute() => Steps.RequiresResource(); }", "FOAM502")]
+    [InlineData(
+        "StepPrecondition",
+        "[Step, Requires<Missing>] partial record Read : M.IQuery<int> { private Result<int> Execute() => Ok(1); }",
+        "FOAM603")]
+    [InlineData(
+        "ParameterPrecondition",
+        "[Step] partial record Read([Requires<Missing>] int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }",
+        "FOAM603")]
+    [InlineData(
+        "Wrapper",
+        "[Step] partial record Read(IStep<int> Next) : M.IQuery<int> { private IStep<int> Execute() => Next; }",
+        "FOAM505")]
+    [InlineData(
+        "GenericLeafValue",
+        "[Step] partial record Read<T>(int Id) : M.IQuery<int> { private int Execute() => Id; }",
+        "FOAM505")]
+    [InlineData(
+        "GenericLeafResult",
+        "[Step] partial record Read<T>(int Id) : M.IQuery<int> { private Result<int> Execute() => Ok(Id); }",
+        "FOAM505")]
+    [InlineData(
+        "ScopedDependency",
+        "[Step] partial record Read : M.IQuery<int> { private IStep<int> Execute() => new RequiresResource(); }",
+        "FOAM502")]
     public async Task Inspect_Should_CheckMessageBoundaries_When_AnInterfaceMarksAStep(
         string caseName,
         string source,
@@ -674,7 +701,7 @@ public class MochaTests
     [InlineData("Read<T>([Requires(nameof(T))] int Id) : M.IQuery<string> { private Result<T> Execute() => default; }")]
     [InlineData("Read<T>(int Id) : M.ICommand<int>, M.IQuery<string> { private int Execute() => Id; }")]
     [InlineData("Read<T>(int Id) : M.ICommand<int>, M.IQuery<int> { private int Execute() => Id; }")]
-    [InlineData("Read<T>(int Id) : M.IQuery<string> { private IStep<int> Execute() => Steps.Load(Id); }")]
+    [InlineData("Read<T>(int Id) : M.IQuery<string> { private IStep<int> Execute() => S.Load(Id); }")]
     [InlineData("Read<T>(IStep<T> Next) : M.IQuery<string> { private IStep<T> Execute() => Next; }")]
     public async Task Inspect_Should_ReportOnlyTheGenericStep_When_ItsMessageInterfacesDoNotFitEither(string step)
     {
@@ -696,12 +723,15 @@ public class MochaTests
         // arrange
         var test = new CompilationTest(Steps + """
 
-            [Step] public sealed partial record Read(int Id)
-            {
-                private IStep<int> Execute() => Steps.Load(Id);
-            }
-            """, name: "Demo.Projects", withMocha: true);
-        test.Add("""
+                [Step] public sealed partial record Read(int Id)
+                {
+                    private IStep<int> Execute() => S.Load(Id);
+                }
+                """,
+            name: "Demo.Projects",
+            withMocha: true);
+        test.Add(
+            """
             using M = Mocha.Mediator;
             namespace Area;
             public interface IRequest<T> : M.IQuery<T>;
@@ -725,11 +755,12 @@ public class MochaTests
         // arrange
         var test = new CompilationTest(Steps + """
 
-            [Step] public partial record Read(int Id) : M.IQuery<Read.Result>
-            {
-                private IStep<int> Execute() => Steps.Load(Id);
-            }
-            """, withMocha: true);
+                [Step] public partial record Read(int Id) : M.IQuery<Read.Result>
+                {
+                    private IStep<int> Execute() => S.Load(Id);
+                }
+                """,
+            withMocha: true);
         test.Add("""[assembly: Mocha.Mediator.MediatorModule("Before")]""", "Module.cs");
         var before = test.Run();
         before.AssertValid();
@@ -755,12 +786,12 @@ public class MochaTests
         // arrange
         var source = Steps + """
 
-            public record Gone;
-            [Step] public sealed partial record Read(int Id) : M.IQuery<Read.Result>
-            {
-                private IStep<int> Execute() => Steps.Load(Id);
-            }
-            """;
+                public record Gone;
+                [Step] public sealed partial record Read(int Id) : M.IQuery<Read.Result>
+                {
+                    private IStep<int> Execute() => S.Load(Id);
+                }
+                """;
         var test = new CompilationTest(source, withMocha: true);
         var before = test.Run();
 
@@ -816,7 +847,8 @@ public class MochaTests
 
         // assert
         result.AssertValid();
-        Assert.Equal(["Foam.Leaf.Area.Change.g.cs", "Foam.Leaf.Area.Load.g.cs", "Foam.Leaf.Area.NotAMessage.g.cs"],
+        Assert.Equal(
+            ["Foam.Leaf.Area.NotAMessage.g.cs", "Foam.Leaf.Area.S.Change.g.cs", "Foam.Leaf.Area.S.Load.g.cs"],
             result.Result.GeneratedSources.Select(source => source.HintName).Order(StringComparer.Ordinal));
         await result.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }

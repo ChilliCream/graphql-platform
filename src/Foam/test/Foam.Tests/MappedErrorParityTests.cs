@@ -1,7 +1,6 @@
 using Foam.Resilience;
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
 
 namespace Foam.Tests;
 
@@ -40,7 +39,7 @@ public sealed class MappedErrorParityTests
     {
         var calls = 0;
         var payload = new MappedErrorDerived();
-        var step = MapErrorTypedArm(() => ++calls == 2, payload);
+        var step = new MapErrorTypedArm(() => ++calls == 2, payload);
         var plan = MapErrorTypedArm.Plan;
         Assert.True(plan.Root.HasCompiledMethod);
         IStep<int> child = mode switch
@@ -81,7 +80,7 @@ public sealed class MappedErrorParityTests
         object? payload = kind switch
         {
             "step" => Ok(7),
-            "unexecuted step" => Steps.MapErrorInput(static () =>
+            "unexecuted step" => MapErrorInputs.MapErrorInput(static () =>
                 throw new InvalidOperationException("Step was executed.")
             ),
             "different step result type" => Ok("value"),
@@ -120,7 +119,7 @@ public sealed class MappedErrorParityTests
     {
         // arrange
         var payload = new MappedErrorDerived();
-        var step = MapErrorObjectArm(static () => false, Error<MappedErrorBase>(payload));
+        var step = new MapErrorObjectArm(static () => false, Error<MappedErrorBase>(payload));
         var plan = MapErrorObjectArm.Plan;
         Assert.True(plan.Root.HasCompiledMethod);
 
@@ -228,7 +227,7 @@ public sealed partial record MapErrorObjectArm(Func<bool> Succeeds, object Paylo
 {
     internal IStep<int> BuildFluent() => Execute();
 
-    private IStep<int> Execute() => Steps.MapErrorInput(Succeeds).MapError(_ => Payload);
+    private IStep<int> Execute() => MapErrorInputs.MapErrorInput(Succeeds).MapError(_ => Payload);
 }
 
 [Step]
@@ -236,13 +235,16 @@ public sealed partial record MapErrorTypedArm(Func<bool> Succeeds, MappedErrorBa
 {
     internal IStep<int> BuildFluent() => Execute();
 
-    private IStep<int> Execute() => MapErrorInput(Succeeds).MapError(_ => Payload);
+    private IStep<int> Execute() => MapErrorInputs.MapErrorInput(Succeeds).MapError(_ => Payload);
 }
 
-[Step]
-public sealed partial record MapErrorInput(Func<bool> Succeeds)
+public static partial class MapErrorInputs
 {
-    private Result<int> Execute() => Succeeds() ? Ok(42) : Error(new MappedErrorOriginal());
+    [Step]
+    public sealed partial record MapErrorInput(Func<bool> Succeeds)
+    {
+        private Result<int> Execute() => Succeeds() ? Ok(42) : Error(new MappedErrorOriginal());
+    }
 }
 
 public record MappedErrorBase;
@@ -266,7 +268,7 @@ public sealed partial record MapErrorDefaultArm(bool Known) : ITargetTypedMapErr
     internal IStep<int> BuildFluent() => Execute();
 
     private IStep<int> Execute()
-        => Steps
+        => MapErrorInputs
             .MapErrorInput(static () => false)
             .MapError(error =>
                 error switch
@@ -285,7 +287,7 @@ public sealed partial record MapErrorNewClassArm(bool Known) : ITargetTypedMapEr
     internal IStep<int> BuildFluent() => Execute();
 
     private IStep<int> Execute()
-        => Steps
+        => MapErrorInputs
             .MapErrorInput(static () => false)
             .MapError(error =>
                 error switch
@@ -304,7 +306,7 @@ public sealed partial record MapErrorNewStructArm(bool Known) : ITargetTypedMapE
     internal IStep<int> BuildFluent() => Execute();
 
     private IStep<int> Execute()
-        => Steps
+        => MapErrorInputs
             .MapErrorInput(static () => false)
             .MapError(error =>
                 error switch
@@ -323,7 +325,7 @@ public sealed partial record MapErrorNestedDefaultArm(bool Known) : ITargetTyped
     internal IStep<int> BuildFluent() => Execute();
 
     private IStep<int> Execute()
-        => Steps
+        => MapErrorInputs
             .MapErrorInput(static () => false)
             .MapError(error =>
                 error switch

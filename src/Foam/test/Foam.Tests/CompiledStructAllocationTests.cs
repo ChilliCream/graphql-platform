@@ -1,5 +1,4 @@
 using static Foam.Flow;
-using static Foam.Tests.Steps;
 
 namespace Foam.Tests;
 
@@ -43,20 +42,23 @@ public sealed class CompiledStructAllocationTests
             iterations: 4096);
 }
 
-[Step]
-internal readonly partial record struct ReadAllocationValue(int Value)
+internal static partial class AllocationSteps
 {
-    private ValueTask<int> Execute() => ValueTask.FromResult(Value);
+    [Step]
+    internal readonly partial record struct ReadAllocationValue(int Value)
+    {
+        private ValueTask<int> Execute() => ValueTask.FromResult(Value);
+    }
 }
 
 [Step]
 internal sealed partial record HoistedStructStep
 {
-    private IStep<int> Execute() => ReadAllocationValue(42).Then(static value => Ok(value));
+    private IStep<int> Execute() => AllocationSteps.ReadAllocationValue(42).Then(static value => Ok(value));
 }
 
 [Step]
 internal sealed partial record CapturedStructStep
 {
-    private IStep<int> Execute() => ReadAllocationValue(42).Finally(Ok());
+    private IStep<int> Execute() => AllocationSteps.ReadAllocationValue(42).Finally(Ok());
 }

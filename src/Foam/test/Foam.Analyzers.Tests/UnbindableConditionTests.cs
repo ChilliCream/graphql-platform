@@ -35,12 +35,15 @@ public sealed class UnbindableConditionTests
                 public bool HasValue => true;
                 public bool TryGetValue(out object value) { value = (7, 1); return true; }
             }
-            [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Take(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+                [Step] public partial record Take(int Value) { private int Execute() => Value; }
+            }
             [Step] public partial record Composition
             {
                 private IStep<int> Execute()
-                    => Steps.Give(new Either(4)).Then(D => {{condition}} ? Steps.Take(1) : Steps.Take(2));
+                    => S.Give(new Either(4)).Then(D => {{condition}} ? S.Take(1) : S.Take(2));
             }
             """);
 

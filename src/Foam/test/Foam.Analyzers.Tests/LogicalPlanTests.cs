@@ -14,9 +14,12 @@ public sealed partial class LogicalPlanTests
         public interface IStore { }
         public interface IAlternate { }
 
-        [Step] public partial record Read(int Id)
+        public static partial class S
         {
-            private Result<int> Execute(IStore store) => Id > 0 ? Flow.Ok(Id) : Flow.Error(new Missing());
+            [Step] public partial record Read(int Id)
+            {
+                private Result<int> Execute(IStore store) => Id > 0 ? Flow.Ok(Id) : Flow.Error(new Missing());
+            }
         }
 
         """;
@@ -25,11 +28,11 @@ public sealed partial class LogicalPlanTests
     public async Task Generate_Should_MatchFreshOutput_When_AContinuationCallIsIncompleteAndRepaired()
     {
         // arrange
-        var test = new CompilationTest("using static App.Steps;\n" + ReadDeclaration);
+        var test = new CompilationTest("using static App.SExtensions;\n" + ReadDeclaration);
         const string path = "Inspect.cs";
         const string source = """
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
             [Step] public partial record Inspect(int Id)
             {

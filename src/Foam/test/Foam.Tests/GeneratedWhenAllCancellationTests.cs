@@ -1,9 +1,8 @@
 using System.Threading.Tasks.Sources;
+using Foam.ForwardingFixtures;
 using Foam.Resilience;
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.ForwardingFixtures.Steps;
-using static Foam.Tests.Steps;
 using Branch = System.Func<Foam.StepContext, System.Threading.Tasks.ValueTask<Foam.Result<int>>>;
 using CleanupBranch = System.Func<Foam.StepContext, System.Threading.Tasks.ValueTask<int>>;
 
@@ -589,7 +588,9 @@ public sealed class GeneratedWhenAllCancellationTests
 internal sealed partial record WhenAllCancellationPair(Branch[] Branches)
 {
     private IStep<int> Execute()
-        => WhenAll(RunWhenAllCancellationBranch(Branches[0]), RunWhenAllCancellationBranch(Branches[1]))
+        => WhenAll(
+                CancellationBranches.RunWhenAllCancellationBranch(Branches[0]),
+                CancellationBranches.RunWhenAllCancellationBranch(Branches[1]))
             .Map(static pair => pair.Item1);
 }
 
@@ -598,9 +599,9 @@ internal sealed partial record WhenAllCancellationTriple(Branch[] Branches)
 {
     private IStep<int> Execute()
         => WhenAll(
-                RunWhenAllCancellationBranch(Branches[0]),
-                RunWhenAllCancellationBranch(Branches[1]),
-                RunWhenAllCancellationBranch(Branches[2]))
+                CancellationBranches.RunWhenAllCancellationBranch(Branches[0]),
+                CancellationBranches.RunWhenAllCancellationBranch(Branches[1]),
+                CancellationBranches.RunWhenAllCancellationBranch(Branches[2]))
             .Map(static triple => triple.Item1);
 }
 
@@ -609,10 +610,10 @@ internal sealed partial record WhenAllCancellationQuad(Branch[] Branches)
 {
     private IStep<int> Execute()
         => WhenAll(
-                RunWhenAllCancellationBranch(Branches[0]),
-                RunWhenAllCancellationBranch(Branches[1]),
-                RunWhenAllCancellationBranch(Branches[2]),
-                RunWhenAllCancellationBranch(Branches[3]))
+                CancellationBranches.RunWhenAllCancellationBranch(Branches[0]),
+                CancellationBranches.RunWhenAllCancellationBranch(Branches[1]),
+                CancellationBranches.RunWhenAllCancellationBranch(Branches[2]),
+                CancellationBranches.RunWhenAllCancellationBranch(Branches[3]))
             .Map(static quad => quad.Item1);
 }
 
@@ -622,10 +623,11 @@ internal sealed partial record WhenAllCancellationNested(Branch Body, CleanupBra
     private IStep<((int, int), int)> Execute()
         => WhenAll(
             WhenAll(
-                RunWhenAllCancellationBranch(Body)
-                    .Finally(RunWhenAllCleanupBranch(Cleanup).Map(static _ => default(Unit))),
-                RunWhenAllCancellationBranch(Body)),
-            RunWhenAllCancellationBranch(Failure));
+                CancellationBranches
+                    .RunWhenAllCancellationBranch(Body)
+                    .Finally(new RunWhenAllCleanupBranch(Cleanup).Map(static _ => default(Unit))),
+                CancellationBranches.RunWhenAllCancellationBranch(Body)),
+            CancellationBranches.RunWhenAllCancellationBranch(Failure));
 }
 
 [Step]
@@ -634,7 +636,7 @@ internal sealed partial record WhenAllCancellationDeferred(CleanupBranch First, 
     private IStep<int> Execute()
         => Ok(1)
             .Finally(
-                WhenAll(RunWhenAllCleanupBranch(First), RunWhenAllCleanupBranch(Second))
+                WhenAll(new RunWhenAllCleanupBranch(First), new RunWhenAllCleanupBranch(Second))
                     .Map(static _ => default(Unit)));
 }
 
@@ -646,8 +648,13 @@ internal sealed partial record WhenAllCancellationTimeout(Branch Slow, TimeProvi
     private IStep<(int, int)> Execute()
         => Provide(
             Inside
-                ? WhenAll(RunWhenAllCancellationBranch(Slow).Timeout(Duration), RunWhenAllCancellationBranch(Slow))
-                : WhenAll(RunWhenAllCancellationBranch(Slow), RunWhenAllCancellationBranch(Slow)).Timeout(Duration),
+                ? WhenAll(
+                    CancellationBranches.RunWhenAllCancellationBranch(Slow).Timeout(Duration),
+                    CancellationBranches.RunWhenAllCancellationBranch(Slow))
+                : WhenAll(
+                        CancellationBranches.RunWhenAllCancellationBranch(Slow),
+                        CancellationBranches.RunWhenAllCancellationBranch(Slow))
+                    .Timeout(Duration),
             Clock);
 }
 

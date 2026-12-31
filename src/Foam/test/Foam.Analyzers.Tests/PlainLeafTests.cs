@@ -29,7 +29,10 @@ public sealed class PlainLeafTests
             using Foam;
             using static Example.Probe;
             namespace Example;
-            [Step] public sealed partial record {{declaration}} { private {{execute}} }
+            public static partial class S
+            {
+                [Step] public sealed partial record {{declaration}} { private {{execute}} }
+            }
             public static class Probe
             {
                 public static int Calls { get; private set; }
@@ -52,12 +55,12 @@ public sealed class PlainLeafTests
             """;
 
         // act
-        var local = new CompilationTest("using static Example.Steps;\n" + leaf + "\n" + composition).Run();
+        var local = new CompilationTest("using static Example.SExtensions;\n" + leaf + "\n" + composition).Run();
 
         // assert
         local.AssertValid();
         Assert.Empty(await local.AnalyzeAsync());
-        AssertNoErrors(local.Output.GetTypeByMetadataName("Example." + (argument.Length == 0 ? "Leaf" : "Leaf`1"))!);
+        AssertNoErrors(local.Output.GetTypeByMetadataName("Example.S+" + (argument.Length == 0 ? "Leaf" : "Leaf`1"))!);
         AssertNoErrors(local.Output.GetTypeByMetadataName("Example.Pipeline")!);
         Assert.True(await RunAsync(local));
 
@@ -66,7 +69,7 @@ public sealed class PlainLeafTests
             """
             using System.Threading.Tasks;
             using Foam;
-            using static Example.Steps;
+            using static Example.SExtensions;
             using Example;
             namespace Client;
             """
@@ -199,8 +202,8 @@ public sealed class PlainLeafTests
     }
 
     [Theory]
-    [InlineData("Number Execute() => Steps.Number();")]
-    [InlineData("Task<Number> Execute() => Task.FromResult(Steps.Number());")]
+    [InlineData("Number Execute() => new Number();")]
+    [InlineData("Task<Number> Execute() => Task.FromResult(new Number());")]
     [InlineData("ValueTask<IStep<int, Never>> Execute() => default;")]
     public void Generate_Should_RejectTheSignature_When_ExecuteReturnsAConcreteStep(string execute)
     {
@@ -250,7 +253,6 @@ public sealed class PlainLeafTests
         var test = new CompilationTest(
             """
             using Foam;
-            using static Example.Steps;
             namespace Example;
             public sealed class Normalized;
             [Step] public sealed partial record Trim(string Text)
@@ -266,8 +268,8 @@ public sealed class PlainLeafTests
             {
                 [return: Ensures<Normalized>]
                 private IStep<string> Execute()
-                    => from trimmed in Trim(Text)
-                       from length in Read(trimmed)
+                    => from trimmed in new Trim(Text)
+                       from length in new Read(trimmed)
                        select trimmed;
             }
             """);

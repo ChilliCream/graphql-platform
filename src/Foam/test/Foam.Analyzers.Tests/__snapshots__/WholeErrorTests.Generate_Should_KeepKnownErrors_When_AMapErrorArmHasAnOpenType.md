@@ -17,7 +17,7 @@ public sealed record Gone;
 
 [Step] public sealed partial record Read(object? Replacement, bool Known)
 {
-    private IStep<int> Execute() => Steps.Load().MapError(error => error switch
+    private IStep<int> Execute() => new Load().MapError(error => error switch
     {
         Missing when Known => new Gone(),
         _ => Replacement!
@@ -261,8 +261,8 @@ partial record Read
     {
         var node0 = global::Foam.PlanNode.Ok<Read, global::Demo.Load>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Load(), new global::Foam.SourceLocation("Steps.cs", 15, 37));
         var node1 = global::Foam.PlanNode.CallAsync<Read, global::Demo.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), parametersRead: [__FoamPlanHolder.Variable___prepared], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::Demo.Missing)], location: new global::Foam.SourceLocation("Steps.cs", 15, 37), call: 1, isSynchronous: true);
-        var node2 = global::Foam.PlanNode.Fail<Read, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_MapError(scope.Get(__FoamPlanHolder.Variable_error)), new global::Foam.SourceLocation("Steps.cs", 15, 68), parametersRead: [__FoamPlanHolder.Variable_error]);
-        var node3 = global::Foam.PlanNode.OrElse(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_error, node2, new global::Foam.SourceLocation("Steps.cs", 15, 68)), new global::Foam.SourceLocation("Steps.cs", 15, 37));
+        var node2 = global::Foam.PlanNode.Fail<Read, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_MapError(scope.Get(__FoamPlanHolder.Variable_error)), new global::Foam.SourceLocation("Steps.cs", 15, 66), parametersRead: [__FoamPlanHolder.Variable_error]);
+        var node3 = global::Foam.PlanNode.OrElse(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_error, node2, new global::Foam.SourceLocation("Steps.cs", 15, 66)), new global::Foam.SourceLocation("Steps.cs", 15, 37));
         var node4 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node3, new global::Foam.SourceLocation("Steps.cs", 15, 37)), new global::Foam.SourceLocation("Steps.cs", 15, 37));
         return node4.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.StepContext context) => self.RunAsync(context));
     }
@@ -270,8 +270,8 @@ partial record Read
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (15,37)-(15,48) 7 "Steps.cs"
-return Steps.Load();
+#line (15,37)-(15,46) 7 "Steps.cs"
+return new Load();
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
@@ -303,9 +303,9 @@ try
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (15,68)-(19,5) 7 "Steps.cs"
+#line (15,66)-(19,5) 7 "Steps.cs"
 return
-#line (15,68)-(17,30) "Steps.cs"
+#line (15,66)-(17,30) "Steps.cs"
 error switch
     {
         Missing when Known =>
@@ -326,7 +326,7 @@ global::Foam.StepRuntime.TranslateMappedError((object?)(Replacement!), __foamOri
 catch (global::System.Runtime.CompilerServices.SwitchExpressionException exception)
     when (exception.UnmatchedValue is SourceErrors1 unmatched)
 {
-#line (15,74)-(15,79) 5 "Steps.cs"
+#line (15,72)-(15,77) 5 "Steps.cs"
     throw new global::System.Runtime.CompilerServices.SwitchExpressionException(unmatched.Value);
 #line default
 }

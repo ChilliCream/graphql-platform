@@ -13,7 +13,6 @@ public sealed class AsyncResultLeafShapeTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Consumer.Steps;
 
         namespace Consumer;
 
@@ -46,7 +45,7 @@ public sealed class AsyncResultLeafShapeTests
         [Step]
         internal sealed partial record ReadTwice(Func<ValueTask<int>> Read)
         {
-            private IStep<int> Execute() => ReadValue(Read).Then(_ => ReadValue(Read));
+            private IStep<int> Execute() => new ReadValue(Read).Then(_ => new ReadValue(Read));
         }
 
         public static class Probe

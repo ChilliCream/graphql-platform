@@ -2,8 +2,11 @@ using static Foam.Flow;
 
 namespace Foam.AotTests;
 
-[Step]
-internal readonly partial record struct ReadValue(int Value)
+internal static partial class Values
 {
-    private Result<int> Execute() => Ok(Value);
+    [Step]
+    internal readonly partial record struct ReadValue(int Value)
+    {
+        private Result<int> Execute() => Ok(Value);
+    }
 }

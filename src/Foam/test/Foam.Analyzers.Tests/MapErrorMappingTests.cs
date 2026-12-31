@@ -18,10 +18,13 @@ public sealed class MapErrorMappingTests
             using Foam;
             public record Missing(string? Detail);
             public record Gone(int Length);
-            [Step] public partial record Read { private Result<int> Execute() => Flow.Error(new Missing(null)); }
+            public static partial class S
+            {
+                [Step] public partial record Read { private Result<int> Execute() => Flow.Error(new Missing(null)); }
+            }
             [Step] public partial record Report
             {
-                private IStep<int> Execute() => Steps.Read().MapError(e => e switch
+                private IStep<int> Execute() => S.Read().MapError(e => e switch
                 {
                     Missing m => new Gone(m.Detail.Length),
                     _ => e
@@ -48,14 +51,17 @@ public sealed class MapErrorMappingTests
 
     [Theory]
     [InlineData("Flow.Ok(42)", "Execute_Ok_Int32")]
-    [InlineData("Steps.Read(42)", "Execute_Call_Read")]
+    [InlineData("S.Read(42)", "Execute_Call_Read")]
     public void Generate_Should_EndTheSequencePointAtTheExpression_When_AHelperReturnsAValue(
         string call, string helperName)
     {
         // arrange
         var source = $$"""
             using Foam;
-            [Step] public partial record Read(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Read(int Value) { private int Execute() => Value; }
+            }
             [Step] public partial record Report
             {
                 private IStep<int> Execute() => {{call}};
@@ -105,10 +111,13 @@ public sealed class MapErrorMappingTests
             using Foam;
             public record Missing;
             public record Gone;
-            [Step] public partial record Read { private Result<int> Execute() => Flow.Error(new Missing()); }
+            public static partial class S
+            {
+                [Step] public partial record Read { private Result<int> Execute() => Flow.Error(new Missing()); }
+            }
             [Step] public partial record Report
             {
-                private IStep<int> Execute() => Steps.Read().MapError(e => e switch
+                private IStep<int> Execute() => S.Read().MapError(e => e switch
                 {
                     Missing => new Gone(),
                     _ => e

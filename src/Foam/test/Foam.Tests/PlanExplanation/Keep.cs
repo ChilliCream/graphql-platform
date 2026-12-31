@@ -1,7 +1,10 @@
 namespace Foam.Tests.PlanExplanation;
 
-[Step]
-internal readonly partial record struct Keep<T>(T Value)
+internal static partial class ValueSteps
 {
-    private T Execute() => Value;
+    [Step]
+    internal readonly partial record struct Keep<T>(T Value)
+    {
+        private T Execute() => Value;
+    }
 }

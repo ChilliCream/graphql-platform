@@ -12,42 +12,45 @@ public record Missing(int Id);
 public record Locked;
 public record Busy;
 
-[Step]
-public sealed partial record Lookup(int Id)
+public static partial class S
 {
-    private Result<int> Execute() => Id switch
+    [Step]
+    public sealed partial record Lookup(int Id)
     {
-        0 => Error(new Missing(Id)),
-        1 => Error(new Locked()),
-        _ => Ok(Id)
-    };
-}
+        private Result<int> Execute() => Id switch
+        {
+            0 => Error(new Missing(Id)),
+            1 => Error(new Locked()),
+            _ => Ok(Id)
+        };
+    }
 
-[Step]
-public sealed partial record Create(int Id)
-{
-    private Result<int> Execute() => Id == 0 ? Error(new Busy()) : Ok(Id);
-}
+    [Step]
+    public sealed partial record Create(int Id)
+    {
+        private Result<int> Execute() => Id == 0 ? Error(new Busy()) : Ok(Id);
+    }
 
-[Step]
-public sealed partial record Always(int Id)
-{
-    [return: Proves<Found>]
-    private Result<int> Execute() => Ok(Id);
-}
+    [Step]
+    public sealed partial record Always(int Id)
+    {
+        [return: Proves<Found>]
+        private Result<int> Execute() => Ok(Id);
+    }
 
-[Step]
-public sealed partial record Use([Requires<Found>] int Value)
-{
-    private Result<int> Execute() => Ok(Value);
-}
+    [Step]
+    public sealed partial record Use([Requires<Found>] int Value)
+    {
+        private Result<int> Execute() => Ok(Value);
+    }
 
-[Step]
-public sealed partial record Check([Ensures<Found>] int Value)
-{
-    private static bool IsFound([Proves<Found>] int value) => value > 0;
+    [Step]
+    public sealed partial record Check([Ensures<Found>] int Value)
+    {
+        private static bool IsFound([Proves<Found>] int value) => value > 0;
 
-    private IStep<Unit> Execute() => IsFound(Value) ? Ok() : Error(new Missing(Value));
+        private IStep<Unit> Execute() => IsFound(Value) ? Ok() : Error(new Missing(Value));
+    }
 }
 ```
 
@@ -58,7 +61,7 @@ using Foam;
 using Store;
 using MissingAlias = Store.Missing;
 using static Foam.Flow;
-using static Store.Steps;
+using static Store.SExtensions;
 namespace App;
 [Step] public partial record Choose(int Id)
 {
@@ -73,7 +76,7 @@ using Foam;
 using Store;
 using MissingAlias = Store.Missing;
 using static Foam.Flow;
-using static Store.Steps;
+using static Store.SExtensions;
 namespace App;
 [Step] public partial record Choose(int Id)
 {
@@ -150,7 +153,7 @@ using Foam;
 using Store;
 using MissingAlias = Store.Missing;
 using static Foam.Flow;
-using static Store.Steps;
+using static Store.SExtensions;
 namespace App
 {
 partial record Choose
@@ -170,7 +173,7 @@ partial record Choose
         global::System.Int32 value3;
         global::Foam.Failure failure;
         #line 9 "Steps.cs"
-        var alwaysResult = await context.CallAsync<global::System.Int32, global::Store.Always>(value, typeof(Choose), 1).ConfigureAwait(false);
+        var alwaysResult = await context.CallAsync<global::System.Int32, global::Store.S.Always>(value, typeof(Choose), 1).ConfigureAwait(false);
         #line hidden
         if (!alwaysResult.IsOk)
         {
@@ -183,7 +186,7 @@ partial record Choose
         recover:
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 9 "Steps.cs"
-        var createResult = await context.CallAsync<global::System.Int32, global::Store.Create>(value2, typeof(Choose), 1).ConfigureAwait(false);
+        var createResult = await context.CallAsync<global::System.Int32, global::Store.S.Create>(value2, typeof(Choose), 1).ConfigureAwait(false);
         #line hidden
         if (!createResult.IsOk)
         {
@@ -198,8 +201,8 @@ partial record Choose
     }
     private static class __FoamPlanHolder
     {
-        internal static readonly global::Foam.ParameterNode<global::Store.Always> Variable___prepared = global::Foam.PlanNode.Parameter<global::Store.Always>("__prepared", new global::Foam.SourceLocation("Steps.cs", 9, 37));
-        internal static readonly global::Foam.ParameterNode<global::Store.Create> Variable___prepared2 = global::Foam.PlanNode.Parameter<global::Store.Create>("__prepared2", new global::Foam.SourceLocation("Steps.cs", 9, 55));
+        internal static readonly global::Foam.ParameterNode<global::Store.S.Always> Variable___prepared = global::Foam.PlanNode.Parameter<global::Store.S.Always>("__prepared", new global::Foam.SourceLocation("Steps.cs", 9, 37));
+        internal static readonly global::Foam.ParameterNode<global::Store.S.Create> Variable___prepared2 = global::Foam.PlanNode.Parameter<global::Store.S.Create>("__prepared2", new global::Foam.SourceLocation("Steps.cs", 9, 55));
         internal static readonly global::Foam.ParameterNode<global::Foam.Failure> Variable___ignored = global::Foam.PlanNode.Parameter<global::Foam.Failure>("__ignored", new global::Foam.SourceLocation("Steps.cs", 9, 37));
         internal static readonly global::Foam.Plan<Choose, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
@@ -207,16 +210,16 @@ partial record Choose
     public static global::Foam.PlanNode<Choose, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Choose, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.Ok<Choose, global::Store.Always>([global::System.Diagnostics.StackTraceHidden] static (ref Choose self, global::Foam.Scope scope) => self.Execute_Call_Always(), new global::Foam.SourceLocation("Steps.cs", 9, 37));
-        var node1 = global::Foam.PlanNode.Ok<Choose, global::Store.Create>([global::System.Diagnostics.StackTraceHidden] static (ref Choose self, global::Foam.Scope scope) => self.Execute_Call_Create(), new global::Foam.SourceLocation("Steps.cs", 9, 55));
-        var node2 = global::Foam.PlanNode.CallAsync<Choose, global::Store.Always, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Choose self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { LeafPlan = static () => global::Store.Always.Plan.Root, HasCompleteServices = false, EnsuresResult = ["global::Store.Found"] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 9, 37), call: 1, isSynchronous: true);
-        var node3 = global::Foam.PlanNode.CallAsync<Choose, global::Store.Create, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Choose self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: new() { LeafPlan = static () => global::Store.Create.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(global::Store.Busy)], location: new global::Foam.SourceLocation("Steps.cs", 9, 55), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.Ok<Choose, global::Store.S.Always>([global::System.Diagnostics.StackTraceHidden] static (ref Choose self, global::Foam.Scope scope) => self.Execute_Call_Always(), new global::Foam.SourceLocation("Steps.cs", 9, 37));
+        var node1 = global::Foam.PlanNode.Ok<Choose, global::Store.S.Create>([global::System.Diagnostics.StackTraceHidden] static (ref Choose self, global::Foam.Scope scope) => self.Execute_Call_Create(), new global::Foam.SourceLocation("Steps.cs", 9, 55));
+        var node2 = global::Foam.PlanNode.CallAsync<Choose, global::Store.S.Always, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Choose self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { LeafPlan = static () => global::Store.S.Always.Plan.Root, HasCompleteServices = false, EnsuresResult = ["global::Store.Found"] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 9, 37), call: 1, isSynchronous: true);
+        var node3 = global::Foam.PlanNode.CallAsync<Choose, global::Store.S.Create, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Choose self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: new() { LeafPlan = static () => global::Store.S.Create.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(global::Store.Busy)], location: new global::Foam.SourceLocation("Steps.cs", 9, 55), call: 1, isSynchronous: true);
         var node4 = global::Foam.PlanNode.OrElse(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___ignored, node3, new global::Foam.SourceLocation("Steps.cs", 9, 37)), new global::Foam.SourceLocation("Steps.cs", 9, 37));
         var node5 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared2, node4, new global::Foam.SourceLocation("Steps.cs", 9, 55)), new global::Foam.SourceLocation("Steps.cs", 9, 55));
         var node6 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node5, new global::Foam.SourceLocation("Steps.cs", 9, 37)), new global::Foam.SourceLocation("Steps.cs", 9, 37));
         return node6.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Choose self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private global::Store.Always Execute_Call_Always()
+    private global::Store.S.Always Execute_Call_Always()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -226,7 +229,7 @@ return Always(Id);
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Store.Create Execute_Call_Create()
+    private global::Store.S.Create Execute_Call_Create()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings

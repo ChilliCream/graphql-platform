@@ -1,5 +1,5 @@
 using static Foam.Flow;
-using static Foam.Tests.WrapperResults.Steps;
+using static Foam.Tests.WrapperResults.WrapperStepsExtensions;
 
 namespace Foam.Tests.WrapperResults;
 
@@ -14,7 +14,7 @@ public sealed class WrapperReplacementTests
 
         // act
         var result = await executor.ExecuteAsync(
-            Transaction(FindRemoteName()),
+            Transaction(new FindRemoteName()),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -25,12 +25,13 @@ public sealed class WrapperReplacementTests
     public async Task ExecuteAsync_Should_RejectTheFailure_When_AReplacedWrapperReturnsAnErrorTheCompositionDoesNotKnow()
     {
         // arrange
-        var replacement = Transaction<Unit>.Replace((_, _) => new(Error(new Translated())));
+        var replacement = WrapperSteps.Transaction<Unit>.Replace((_, _) => new(Error(new Translated())));
         var executor = new StepExecutor(new StepRuntime(replacement));
 
         // act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await executor.ExecuteAsync(AddRow("free"), TestContext.Current.CancellationToken));
+            await executor.ExecuteAsync(new AddRow("free"), TestContext.Current.CancellationToken)
+        );
 
         // assert
         Assert.Equal($"Unexpected failure '{typeof(Translated)}' in {typeof(AddRow)}.", error.Message);

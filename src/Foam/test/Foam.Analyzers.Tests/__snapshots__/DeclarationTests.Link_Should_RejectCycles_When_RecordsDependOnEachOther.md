@@ -4,9 +4,8 @@
 
 ```csharp
 using Foam;
-using static Steps;
-[Step] partial record A { private IStep<int> Execute() => B(); }
-[Step] partial record B { private IStep<int> Execute() => A(); }
+[Step] partial record A { private IStep<int> Execute() => new B(); }
+[Step] partial record B { private IStep<int> Execute() => new A(); }
 ```
 
 ## Diagnostics
@@ -18,7 +17,7 @@ using static Steps;
     "Title": "Endless recursion",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (2,22)-(2,23)",
+    "Location": "Steps.cs: (1,22)-(1,23)",
     "MessageFormat": "{0}",
     "Message": "'A' never returns. Every path calls 'A → B → A' again. Add a path that returns without the recursive call. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/foam203.md in the Foam package.",
     "Category": "Foam",
@@ -27,8 +26,8 @@ using static Steps;
       "Compiler"
     ],
     "AdditionalLocations": [
-      "Steps.cs: (2,58)-(2,61)",
-      "Steps.cs: (3,58)-(3,61)"
+      "Steps.cs: (1,58)-(1,65)",
+      "Steps.cs: (2,58)-(2,65)"
     ],
     "Properties": {
       "foam.candidates": "",
@@ -44,7 +43,7 @@ using static Steps;
     "Title": "Endless recursion",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (3,22)-(3,23)",
+    "Location": "Steps.cs: (2,22)-(2,23)",
     "MessageFormat": "{0}",
     "Message": "'B' never returns. Every path calls 'B → A → B' again. Add a path that returns without the recursive call. See https://chillicream.com/docs/foam/diagnostics/foam203 or docs/diagnostics/foam203.md in the Foam package.",
     "Category": "Foam",
@@ -53,8 +52,8 @@ using static Steps;
       "Compiler"
     ],
     "AdditionalLocations": [
-      "Steps.cs: (3,58)-(3,61)",
-      "Steps.cs: (2,58)-(2,61)"
+      "Steps.cs: (2,58)-(2,65)",
+      "Steps.cs: (1,58)-(1,65)"
     ],
     "Properties": {
       "foam.candidates": "",

@@ -15,7 +15,6 @@ public class UsageTests
             """
             using Foam;
             using Microsoft.AspNetCore.Builder;
-            using static Example.Steps;
 
             namespace Example;
 
@@ -28,7 +27,7 @@ public class UsageTests
             internal static class Handler
             {
                 public static void Map(WebApplication app)
-                    => app.MapGet("/product", Result<int> () => Load(1));
+                    => app.MapGet("/product", Result<int> () => new Load(1));
             }
             """,
             withAspNetCore: true,
@@ -42,14 +41,14 @@ public class UsageTests
         run.AssertValid();
         var issue = Assert.Single(issues, static item => item.Id == "FOAM205");
         var source = issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken);
-        Assert.Equal("Load(1)", source.ToString(issue.Location.SourceSpan));
+        Assert.Equal("new Load(1)", source.ToString(issue.Location.SourceSpan));
     }
 
     [Theory]
-    [InlineData("Factory", "Steps.Load().Execute()")]
-    [InlineData("Constructor", "new Load().Execute()")]
-    [InlineData("RunAsync", "await ((IStep<int>)Steps.Load()).RunAsync(context)")]
-    [InlineData("InvokeAsync", "await context.InvokeAsync(Steps.Load())")]
+    [InlineData("Factory", "S.Load().Execute()")]
+    [InlineData("Constructor", "new S.Load().Execute()")]
+    [InlineData("RunAsync", "await ((IStep<int>)S.Load()).RunAsync(context)")]
+    [InlineData("InvokeAsync", "await context.InvokeAsync(S.Load())")]
     public async Task Analyze_Should_AllowDirectExecution_When_LeafMapsTheOutcome(string caseName, string call)
     {
         // arrange
@@ -63,7 +62,10 @@ public class UsageTests
             using static Foam.Flow;
             public record Missing;
             public record Unavailable;
-            [Step] public partial record Load { {{accessibility}} Result<int> Execute() => Error(new Missing()); }
+            public static partial class S
+            {
+                [Step] public partial record Load { {{accessibility}} Result<int> Execute() => Error(new Missing()); }
+            }
             [Step] public partial record Read
             {
                 private {{signature}} Execute(StepContext context)
@@ -85,17 +87,17 @@ public class UsageTests
     }
 
     [Theory]
-    [InlineData("Execute", "Steps.Load().Execute().IsOk", "")]
-    [InlineData("Observed", "Steps.Load().RunAsync(default(StepContext)).IsCompleted", "")]
-    [InlineData("RunAsync", "((IStep<int>)Steps.Load()).RunAsync(default).IsCompleted", "")]
-    [InlineData("InvokeAsync", "default(StepContext).InvokeAsync(Steps.Load()).IsCompleted", "")]
+    [InlineData("Execute", "S.Load().Execute().IsOk", "")]
+    [InlineData("Observed", "S.Load().RunAsync(default(StepContext)).IsCompleted", "")]
+    [InlineData("RunAsync", "((IStep<int>)S.Load()).RunAsync(default).IsCompleted", "")]
+    [InlineData("InvokeAsync", "default(StepContext).InvokeAsync(S.Load()).IsCompleted", "")]
     [InlineData(
         "CallAsync",
-        "default(StepContext).CallAsync<int, Load>(Steps.Load(), typeof(Load), 1).IsCompleted",
+        "default(StepContext).CallAsync<int, S.Load>(S.Load(), typeof(S.Load), 1).IsCompleted",
         "")]
     [InlineData("ConditionalRun", "Optional?.RunAsync(default).IsCompleted ?? false",
-        "private IStep<int>? Optional => Steps.Load();")]
-    [InlineData("ConditionalExecute", "Optional?.Execute().IsOk ?? false", "private Load? Optional => Steps.Load();")]
+        "private IStep<int>? Optional => S.Load();")]
+    [InlineData("ConditionalExecute", "Optional?.Execute().IsOk ?? false", "private S.Load? Optional => S.Load();")]
     public async Task Analyze_Should_RejectDirectExecution_When_CompositionHidesACall(
         string caseName,
         string call,
@@ -120,8 +122,8 @@ public class UsageTests
     }
 
     [Theory]
-    [InlineData("Steps.Load().Execute().IsOk", "")]
-    [InlineData("Optional?.Execute().IsOk ?? false", "private Load? Optional => Steps.Load();")]
+    [InlineData("S.Load().Execute().IsOk", "")]
+    [InlineData("Optional?.Execute().IsOk ?? false", "private S.Load? Optional => S.Load();")]
     public async Task Analyze_Should_NotReportDirectExecution_When_ExecuteIsInaccessible(string call, string members)
     {
         var run = Create($"Ok({call})", "bool", members).Run();
@@ -226,7 +228,7 @@ public class UsageTests
     }
 
     [Theory]
-    [InlineData("Unexecuted", "Flow.Ok<object>(Steps.Load())", "FOAM205")]
+    [InlineData("Unexecuted", "Flow.Ok<object>(new Load())", "FOAM205")]
     [InlineData("Shadowed", "Ok(1)", "FOAM206")]
     public async Task Analyze_Should_CheckTheReturnedOutcome_When_LeafUsesFromResult(
         string caseName, string outcome, string diagnostic)
@@ -295,7 +297,7 @@ public class UsageTests
         string attribute)
     {
         // arrange
-        const string call = "((IStep<int>?)Steps.Load())?.RunAsync(default).IsCompleted ?? false";
+        const string call = "((IStep<int>?)new Load())?.RunAsync(default).IsCompleted ?? false";
         var test = new CompilationTest("""
             using Foam;
             [Step] public partial record Load { private Result<int> Execute() => Flow.Ok(7); }
@@ -306,20 +308,21 @@ public class UsageTests
                 public static bool MapError(bool value) => value;
             }
             """);
-        string CreateSource(string expression) => $$"""
-            #nullable enable
-            using Foam;
-            [Step] public partial record Read
-            {
-                {{attribute}}private IStep<bool> Execute() => Flow.Ok(Scalar.Ok(Scalar.Error(Scalar.MapError(
-                    {{expression}}))));
-            }
-            [Step] public partial record Leaf
-            {
-                private Result<bool> Execute()
-                    => Flow.Ok(((IStep<int>?)Steps.Load())?.RunAsync(default).IsCompleted ?? false);
-            }
-            """;
+        string CreateSource(string expression)
+            => $$"""
+                #nullable enable
+                using Foam;
+                [Step] public partial record Read
+                {
+                    {{attribute}}private IStep<bool> Execute() => Flow.Ok(Scalar.Ok(Scalar.Error(Scalar.MapError(
+                        {{expression}}))));
+                }
+                [Step] public partial record Leaf
+                {
+                    private Result<bool> Execute()
+                        => Flow.Ok(((IStep<int>?)new Load())?.RunAsync(default).IsCompleted ?? false);
+                }
+                """;
         test.Add(CreateSource(call), fileName);
 
         // act
@@ -362,8 +365,8 @@ public class UsageTests
 
     [Theory]
     [InlineData("Scalar", "object?", "Flow.Ok<object?>(7 as object)", false)]
-    [InlineData("Step", "object?", "Flow.Ok<object?>(Steps.Load() as object)", true)]
-    [InlineData("SuppressedStep", "object", "Flow.Ok((Steps.Load() as object)!)", true)]
+    [InlineData("Step", "object?", "Flow.Ok<object?>(new Load() as object)", true)]
+    [InlineData("SuppressedStep", "object", "Flow.Ok((new Load() as object)!)", true)]
     public async Task Analyze_Should_RejectWidenedSteps_When_AnOutcomeUsesAnAsConversion(
         string caseName,
         string outcomeType,
@@ -390,12 +393,16 @@ public class UsageTests
 
         // assert
         run.AssertValid();
-        (string, string)[] expected = isStep
-            ? [("FOAM205", "Steps.Load()"), ("FOAM205", "Steps.Load()")]
-            : [];
-        Assert.Equal(expected, issues.Select(issue => (issue.Id,
-            issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
-                .ToString(issue.Location.SourceSpan))));
+        (string, string)[] expected = isStep ? [("FOAM205", "new Load()"), ("FOAM205", "new Load()")] : [];
+        Assert.Equal(
+            expected,
+            issues.Select(issue =>
+                (
+                    issue.Id,
+                    issue
+                        .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                        .ToString(issue.Location.SourceSpan))
+            ));
         await run.GetSnapshot(caseName, diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
@@ -830,7 +837,7 @@ public class UsageTests
             {
                 private Result<object?> Execute() => Empty ? Flow.Ok<object?>((null!)) : Flow.Ok<object?>(Read());
 
-                private static object Read() => Steps.Load();
+                private static object Read() => new Load();
             }
             """, "Leaf.cs");
         test.Add("""
@@ -869,7 +876,7 @@ public class UsageTests
             [Step]
             public partial record Composition(Load? Optional, object? Fallback)
             {
-                private IStep<object> Execute() => Flow.Ok(Optional ?? Fallback ?? Steps.Load());
+                private IStep<object> Execute() => Flow.Ok(Optional ?? Fallback ?? new Load());
             }
 
             [Step]
@@ -877,7 +884,7 @@ public class UsageTests
             {
                 private Result<object> Execute() => Active
                     ? Flow.Ok(Fallback ?? 1)
-                    : Flow.Ok(Fallback ?? Steps.Load());
+                    : Flow.Ok(Fallback ?? new Load());
             }
             """);
 
@@ -888,17 +895,20 @@ public class UsageTests
         // assert
         run.AssertValid();
         Assert.Equal(
-            [("FOAM205", "Optional"), ("FOAM205", "Steps.Load()"),
-                ("FOAM205", "Steps.Load()")],
-            issues.Select(issue => (issue.Id,
-                issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
-                    .ToString(issue.Location.SourceSpan))));
+            [("FOAM205", "Optional"), ("FOAM205", "new Load()"), ("FOAM205", "new Load()")],
+            issues.Select(issue =>
+                (
+                    issue.Id,
+                    issue
+                        .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                        .ToString(issue.Location.SourceSpan))
+            ));
         await run.GetSnapshot(diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
     [Theory]
     [InlineData("Authored", "Load()", true)]
-    [InlineData("Qualified", "Steps.Load()", false)]
+    [InlineData("Qualified", "S.Load()", false)]
     public async Task Analyze_Should_RequireTheEmittedFactory_When_AnAttributedHelperShadowsIt(
         string caseName,
         string call,
@@ -907,10 +917,13 @@ public class UsageTests
         // arrange
         var test = new CompilationTest($$"""
             using Foam;
-            using static Steps;
+            using static SExtensions;
             public record Missing;
             public record Unavailable;
-            [Step] public partial record Load { private Result<int> Execute() => Flow.Error(new Missing()); }
+            public static partial class S
+            {
+                [Step] public partial record Load { private Result<int> Execute() => Flow.Error(new Missing()); }
+            }
             [Step] public partial record Other { private Result<int> Execute() => Flow.Error(new Unavailable()); }
             [Step] public partial record Read
             {
@@ -1163,11 +1176,15 @@ public class UsageTests
         var test = new CompilationTest("""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Load
+            using static S;
+            using static SExtensions;
+            public static partial class S
             {
-                private Result<int> Execute() => Ok(1);
-                public IStep<int> Where(System.Func<int, IStep<Unit>> predicate) => this;
+                [Step] public partial record Load
+                {
+                    private Result<int> Execute() => Ok(1);
+                    public IStep<int> Where(System.Func<int, IStep<Unit>> predicate) => this;
+                }
             }
             [Step] public partial record Read
             {
@@ -1206,14 +1223,18 @@ public class UsageTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static S;
+            using static SExtensions;
 
             public sealed record ProjectMissing(int Id);
 
-            [Step]
-            public sealed partial record FindProject(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new ProjectMissing(Id));
+                [Step]
+                public sealed partial record FindProject(int Id)
+                {
+                    private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new ProjectMissing(Id));
+                }
             }
 
             public static class Helpers
@@ -1232,12 +1253,16 @@ public class UsageTests
         => new($$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static S;
+            using static SExtensions;
 
-            [Step]
-            public readonly partial record struct Load
+            public static partial class S
             {
-                {{accessibility}} Result<int> Execute() => Ok(1);
+                [Step]
+                public readonly partial record struct Load
+                {
+                    {{accessibility}} Result<int> Execute() => Ok(1);
+                }
             }
 
             [Step]

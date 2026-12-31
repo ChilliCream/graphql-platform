@@ -61,10 +61,13 @@ public class RefExtensionPropertyTests
         var test = new CompilationTest($$"""
             using Foam;
             namespace App;
-            [Step] public partial record Number(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Number(int Value) { private int Execute() => Value; }
+            }
             [Step] public partial record Composition
             {
-                private IStep<int> Execute() => Steps.Number(3).Then(value => Steps.Number({{read}}));
+                private IStep<int> Execute() => S.Number(3).Then(value => S.Number({{read}}));
             }
             """);
         const string path = "Reads.cs";

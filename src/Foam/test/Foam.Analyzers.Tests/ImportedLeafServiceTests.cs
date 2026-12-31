@@ -23,25 +23,28 @@ public sealed partial class ImportedLeafServiceTests
 
         internal interface IHidden;
 
-        [Step] public sealed partial record ReadStore<T> { private int Execute(IStore<T> store) => 1; }
-
-        [Step] public sealed partial record ReadStoreAsync<T>
+        public static partial class S
         {
-            private async Task<int> Execute(IStore<T> store) { await Task.Yield(); return 1; }
-        }
+            [Step] public sealed partial record ReadStore<T> { private int Execute(IStore<T> store) => 1; }
 
-        [Step] public sealed partial record GetInvoiceById(int Id) { private int Execute(IInvoiceStore store) => Id; }
+            [Step] public sealed partial record ReadStoreAsync<T>
+            {
+                private async Task<int> Execute(IStore<T> store) { await Task.Yield(); return 1; }
+            }
 
-        [Step] public sealed partial record ReadHiddenAsync
-        {
-            private async ValueTask<int> Execute(IHidden hidden) { await Task.Yield(); return 1; }
-        }
+            [Step] public sealed partial record GetInvoiceById(int Id) { private int Execute(IInvoiceStore store) => Id; }
 
-        [Step] public sealed partial record AddOne(int Value) { private int Execute() => Value + 1; }
+            [Step] public sealed partial record ReadHiddenAsync
+            {
+                private async ValueTask<int> Execute(IHidden hidden) { await Task.Yield(); return 1; }
+            }
 
-        [Step] public sealed partial record ReadContext
-        {
-            private int Execute(StepContext context, IInvoiceStore store) => 1;
+            [Step] public sealed partial record AddOne(int Value) { private int Execute() => Value + 1; }
+
+            [Step] public sealed partial record ReadContext
+            {
+                private int Execute(StepContext context, IInvoiceStore store) => 1;
+            }
         }
         """;
 
@@ -70,6 +73,7 @@ public sealed partial class ImportedLeafServiceTests
     // Contains a leaf, and a composition that calls a leaf of a third assembly.
     private const string Package = """
         using Foam;
+        using Library;
         namespace Packaged;
 
         public interface ICalledDirectly;
@@ -78,19 +82,19 @@ public sealed partial class ImportedLeafServiceTests
 
         [Step] public sealed partial record ReadInvoice
         {
-            private IStep<int> Execute() => Library.Steps.GetInvoiceById(7);
+            private IStep<int> Execute() => Library.S.GetInvoiceById(7);
         }
         """;
 
     [Theory]
-    [InlineData("Library.Steps.ReadStore<Order>()", "Library.ReadStore`1[App.Order]", "Library.IStore`1[App.Order]")]
+    [InlineData("Library.S.ReadStore<Order>()", "Library.S+ReadStore`1[App.Order]", "Library.IStore`1[App.Order]")]
     [InlineData(
-        "Library.Steps.ReadStoreAsync<Order>()",
-        "Library.ReadStoreAsync`1[App.Order]",
+        "Library.S.ReadStoreAsync<Order>()",
+        "Library.S+ReadStoreAsync`1[App.Order]",
         "Library.IStore`1[App.Order]")]
-    [InlineData("Library.Steps.GetInvoiceById(7)", "Library.GetInvoiceById", "Library.IInvoiceStore")]
-    [InlineData("new Library.GetInvoiceById(7)", "Library.GetInvoiceById", "Library.IInvoiceStore")]
-    [InlineData("Library.Steps.ReadHiddenAsync()", "Library.ReadHiddenAsync", "Library.IHidden")]
+    [InlineData("Library.S.GetInvoiceById(7)", "Library.S+GetInvoiceById", "Library.IInvoiceStore")]
+    [InlineData("new Library.S.GetInvoiceById(7)", "Library.S+GetInvoiceById", "Library.IInvoiceStore")]
+    [InlineData("Library.S.ReadHiddenAsync()", "Library.S+ReadHiddenAsync", "Library.IHidden")]
     public void Validate_Should_ReportTheServiceAtTheCall_When_AnImportedLeafNeedsIt(
         string call,
         string step,
@@ -117,7 +121,7 @@ public sealed partial class ImportedLeafServiceTests
         var library = EmitLibrary();
 
         // act
-        var result = Validate("Library.Steps.AddOne(1)", isRegistered: false, library);
+        var result = Validate("Library.S.AddOne(1)", isRegistered: false, library);
 
         // assert
         result.AssertPassed();
@@ -127,7 +131,7 @@ public sealed partial class ImportedLeafServiceTests
     public void Validate_Should_LeaveTheCallUnchecked_When_AnImportedLeafTakesTheContext()
     {
         // arrange
-        const string call = "Library.Steps.ReadContext()";
+        const string call = "Library.S.ReadContext()";
         var library = EmitLibrary();
 
         // act
@@ -135,15 +139,15 @@ public sealed partial class ImportedLeafServiceTests
         var registered = Validate(call, isRegistered: true, library);
 
         // assert
-        Assert.Equal([$"Library.IInvoiceStore for Library.ReadContext at {CallSite(call)}"], missing.MissingServices);
-        Assert.Equal([$"Library.ReadContext at {CallSite(call)}"], missing.UncheckedSteps);
+        Assert.Equal([$"Library.IInvoiceStore for Library.S+ReadContext at {CallSite(call)}"], missing.MissingServices);
+        Assert.Equal([$"Library.S+ReadContext at {CallSite(call)}"], missing.UncheckedSteps);
         Assert.Empty(registered.MissingServices);
-        Assert.Equal([$"Library.ReadContext at {CallSite(call)}"], registered.UncheckedSteps);
+        Assert.Equal([$"Library.S+ReadContext at {CallSite(call)}"], registered.UncheckedSteps);
         Assert.Equal("FOAM922", registered.Error);
     }
 
     [Theory]
-    [InlineData("Library.Handwritten.Steps.Guard(Library.Steps.ReadContext())", "Library.ReadContext")]
+    [InlineData("Library.Handwritten.Steps.Guard(Library.S.ReadContext())", "Library.S+ReadContext")]
     [InlineData("Library.Handwritten.Steps.Guard(Opaque)", "App.Caller")]
     public void Validate_Should_CheckTheWrapperAndItsChild_When_AnImportedHandwrittenLeafRunsAChild(
         string call,
@@ -166,7 +170,7 @@ public sealed partial class ImportedLeafServiceTests
     public void Validate_Should_ReportTheServiceAtTheCall_When_ThePackageWasBuiltWithoutLeafPlans()
     {
         // arrange
-        const string call = "Packaged.Steps.ReadDirect()";
+        const string call = "new Packaged.ReadDirect()";
         var library = EmitLibrary();
         var package = EmitWithoutLeafPlans(CompilePackage(library));
 
@@ -186,7 +190,7 @@ public sealed partial class ImportedLeafServiceTests
     public void Validate_Should_LeaveALeafOfAThirdAssemblyUnchecked_When_OnlyThePackageWasBuiltWithoutLeafPlans()
     {
         // arrange
-        const string call = "Packaged.Steps.ReadInvoice()";
+        const string call = "new Packaged.ReadInvoice()";
         var library = EmitLibrary();
         var run = CompilePackage(library);
 
@@ -196,9 +200,9 @@ public sealed partial class ImportedLeafServiceTests
 
         // assert
         Assert.Empty(before.MissingServices);
-        Assert.Equal(["Library.GetInvoiceById at Steps.cs(10,37)"], before.UncheckedSteps);
+        Assert.Equal(["Library.S+GetInvoiceById at Steps.cs(11,37)"], before.UncheckedSteps);
         Assert.Equal(
-            ["Library.IInvoiceStore for Library.GetInvoiceById at Steps.cs(10,37)"],
+            ["Library.IInvoiceStore for Library.S+GetInvoiceById at Steps.cs(11,37)"],
             rebuilt.MissingServices);
         Assert.Empty(rebuilt.UncheckedSteps);
     }
@@ -208,6 +212,7 @@ public sealed partial class ImportedLeafServiceTests
         var input = call.Contains("Opaque", StringComparison.Ordinal) ? "(IStep<int> Opaque)" : "";
         return $$"""
             using Foam;
+            using Library;
             namespace App;
             public sealed class Order;
             [Step] public sealed partial record Caller{{input}} { private IStep<int> Execute() => {{call}}; }

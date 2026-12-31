@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using static Foam.Flow;
-using static Foam.Tests.StepListeners.Steps;
-
 namespace Foam;
 
 public sealed class StepExecutorTests
@@ -303,7 +301,7 @@ public sealed class StepExecutorTests
     {
         await using var scope = provider.CreateAsyncScope();
         var executor = scope.ServiceProvider.GetRequiredService<IStepExecutor>();
-        await executor.ExecuteAsync(ChargeObserved(1), TestContext.Current.CancellationToken);
+        await executor.ExecuteAsync(new Tests.StepListeners.ChargeObserved(1), TestContext.Current.CancellationToken);
     }
 
     private abstract class ChargeListener(string name, ConcurrentQueue<string> calls) : StepListener

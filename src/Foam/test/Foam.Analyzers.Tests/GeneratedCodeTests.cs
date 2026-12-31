@@ -14,7 +14,7 @@ public sealed class GeneratedCodeTests
         using System.Linq;
         using Foam;
         using static Foam.Flow;
-        using static App.Steps;
+        using static App.SExtensions;
         namespace App;
 
         """;
@@ -24,30 +24,28 @@ public sealed class GeneratedCodeTests
         using Foam;
         using static Foam.Flow;
 
-        namespace Other
-        {
-            [Step] public sealed partial record Find(int Id) { private int Execute() => Id; }
-        }
-
         namespace App
         {
             public sealed record Item(int Id);
             public sealed record Denied(int Id);
             public sealed record Missing(int Id);
             public sealed record Error(string Text);
-            [Step] public sealed partial record Find(string Name) { private int Execute() => Name.Length; }
-            [Step] public sealed partial record Load(int Id) { private Item Execute() => new(Id); }
-            [Step] public sealed partial record Fetch(int Id)
+            public static partial class S
             {
-                private async Task<Result<Item>> Execute()
+                [Step] public sealed partial record Find(string Name) { private int Execute() => Name.Length; }
+                [Step] public sealed partial record Load(int Id) { private Item Execute() => new(Id); }
+                [Step] public sealed partial record Fetch(int Id)
                 {
-                    await Task.Yield();
-                    return Id switch
+                    private async Task<Result<Item>> Execute()
                     {
-                        0 => Flow.Error(new Denied(Id)),
-                        1 => Flow.Error(new Missing(Id)),
-                        _ => Ok(new Item(Id))
-                    };
+                        await Task.Yield();
+                        return Id switch
+                        {
+                            0 => Flow.Error(new Denied(Id)),
+                            1 => Flow.Error(new Missing(Id)),
+                            _ => Ok(new Item(Id))
+                        };
+                    }
                 }
             }
         }
@@ -78,10 +76,15 @@ public sealed class GeneratedCodeTests
     {
         // arrange
         var path = mark == "file name" ? "Go.g.cs" : "Go.cs";
-        var test = new CompilationTest(Shared, "App");
+        const string competingFactories = """
+            using Foam;
+            namespace Other { [Step] public sealed partial record Find(int Id) { private int Execute() => Id; } }
+            namespace App { [Step] public sealed partial record Find(string Name) { private int Execute() => Name.Length; } }
+            """;
+        var test = new CompilationTest(id == "FOAM210" ? competingFactories : Shared, "App");
         test.Add(
             (mark == "header" ? Header : "")
-                + Usings
+                + (id == "FOAM210" ? Usings.Replace("App.SExtensions", "App.Steps", StringComparison.Ordinal) : Usings)
                 + (mark == "attribute" ? "[System.CodeDom.Compiler.GeneratedCode(\"Sample\", \"1\")]\n" : "")
                 + Source(id),
             path);
@@ -156,20 +159,20 @@ public sealed class GeneratedCodeTests
             "FOAM206" => """
                 [Step] public sealed partial record Go(int Id)
                 {
-                    private static Load Load(int id) => new(id + 1);
+                    private static S.Load Load(int id) => new(id + 1);
 
                     private IStep<Item> Execute() => Load(Id);
                 }
                 """,
             "FOAM207" => Composition(
-                "Load(Id).Map(i => new StepExecutor(new StepRuntime()).ExecuteAsync(new Load(i.Id)).IsCompleted)",
+                "Load(Id).Map(i => new StepExecutor(new StepRuntime()).ExecuteAsync(new S.Load(i.Id)).IsCompleted)",
                 "bool"),
             "FOAM208" => Composition("Load(Id).Do(i => Load(i.Id + 1))", "Item"),
             "FOAM209" => "[Step] public sealed partial record Go(int Id) { public int Execute() => Id; }",
             "FOAM210" => Composition("Find(Id)", "int"),
             "FOAM220" => Composition(
                 "Ok(new[] { Id }.Select(id => Load(id)))",
-                "System.Collections.Generic.IEnumerable<Load>"),
+                "System.Collections.Generic.IEnumerable<S.Load>"),
             "FOAM227" => Composition(
                 "ParallelForEach(new[] { Id }, id => Fetch(id), maxDegreeOfParallelism: 0)",
                 "System.Collections.Immutable.ImmutableArray<Item>"),
@@ -193,7 +196,7 @@ public sealed class GeneratedCodeTests
             "FOAM308" => Method("Fetch(1).OrElse(_ => Find(\"a\"))"),
             "FOAM310" => Method("Fetch(1).OrElse(error => error switch { Denied => Load(1) })"),
             "FOAM504" => Composition("Using(Load(Id), i => Ok(\"never released\"))", "string"),
-            _ => "public static class Items { public static Load Load(int id) => Load(id); }"
+            _ => "public static class Items { public static S.Load Load(int id) => Load(id); }"
         };
 
     private static string Composition(string plan, string value)

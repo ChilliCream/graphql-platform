@@ -10,20 +10,26 @@ public sealed class LanguageVersionTests
         using static Foam.Flow;
         namespace Projects;
         public sealed record TooLarge(int Value);
-        [Step] public sealed partial record Check(int Value)
+        public static partial class S
         {
-            private Result<int> Execute() => Value > 100 ? Error(new TooLarge(Value)) : Ok(Value);
+            [Step] public sealed partial record Check(int Value)
+            {
+                private Result<int> Execute() => Value > 100 ? Error(new TooLarge(Value)) : Ok(Value);
+            }
         }
         """;
 
     private const string Composition = """
         using Foam;
-        using static Projects.Steps;
-        using static Projects.Features.Steps;
+        using static Projects.SExtensions;
+        using static Projects.Features.SExtensions;
         namespace Projects.Features;
-        [Step] public sealed partial record CheckTwice(int Value)
+        public static partial class S
         {
-            private IStep<int> Execute() => from first in Check(Value) from second in Check(first) select second;
+            [Step] public sealed partial record CheckTwice(int Value)
+            {
+                private IStep<int> Execute() => from first in Check(Value) from second in Check(first) select second;
+            }
         }
         [Step] public sealed partial record CheckOften(int Value)
         {
@@ -38,7 +44,7 @@ public sealed class LanguageVersionTests
         [MutationType]
         public static partial class Mutations
         {
-            public static Projects.Check CheckValue() => Projects.Steps.Check(1);
+            public static Projects.S.Check CheckValue() => new Projects.S.Check(1);
         }
         """;
 
@@ -184,7 +190,7 @@ public sealed class LanguageVersionTests
             """
             public static class Runner
             {
-                public static Foam.IStep<int> Create() => Projects.Steps.Check(1);
+                public static Foam.IStep<int> Create() => new Projects.S.Check(1);
             }
             """,
             reference: library,

@@ -1,5 +1,3 @@
-using static Foam.Testing.Tests.Steps;
-
 namespace Foam.Testing.Tests;
 
 public sealed class PauseTests
@@ -109,14 +107,14 @@ public sealed class PauseTests
         var token = TestContext.Current.CancellationToken;
 
         // act
-        var run = executor.ExecuteAsync(ReadTwice(7), token).AsTask();
+        var run = executor.ExecuteAsync(new ReadTwice(7), token).AsTask();
         try
         {
             await pause.Reached.WaitAsync(s_timeout, token);
 
             // assert
             Assert.False(run.IsCompleted);
-            Assert.Equal([ReadTwice(7), ReadNumber(7)], log.Calls);
+            Assert.Equal([new ReadTwice(7), Reads.ReadNumber(7)], log.Calls);
         }
         finally
         {
@@ -124,7 +122,7 @@ public sealed class PauseTests
         }
 
         Assert.Equal(8, (await run.WaitAsync(s_timeout, token)).Value);
-        Assert.Equal([ReadTwice(7), ReadNumber(7), Lookup(8), ReadNumber(8)], log.Calls);
+        Assert.Equal([new ReadTwice(7), Reads.ReadNumber(7), new Lookup(8), Reads.ReadNumber(8)], log.Calls);
     }
 
     [Fact]
@@ -138,7 +136,7 @@ public sealed class PauseTests
         using var caller = new CancellationTokenSource();
 
         // act
-        var run = executor.ExecuteAsync(ReadTwice(7), caller.Token).AsTask();
+        var run = executor.ExecuteAsync(new ReadTwice(7), caller.Token).AsTask();
         try
         {
             await pause.Reached.WaitAsync(s_timeout, token);
@@ -146,7 +144,7 @@ public sealed class PauseTests
 
             // assert
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(s_timeout, token));
-            Assert.Equal([ReadTwice(7), ReadNumber(7)], log.Calls);
+            Assert.Equal([new ReadTwice(7), Reads.ReadNumber(7)], log.Calls);
         }
         finally
         {
@@ -156,11 +154,11 @@ public sealed class PauseTests
 
     private static StepExecutor CreateExecutor(Pause pause, CallLog log)
     {
-        var held = ReadNumber.Replace(
+        var held = Reads.ReadNumber.Replace(
             async (step, context) =>
             {
                 await pause.WaitAsync(context.CancellationToken);
-                return ReadNumber.Result.From(await step.RunAsync(context));
+                return Reads.ReadNumber.Result.From(await step.RunAsync(context));
             });
         return new StepExecutor(new StepRuntime([log], [held]));
     }

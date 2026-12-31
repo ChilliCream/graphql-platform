@@ -15,7 +15,7 @@ public static partial class Clients
         [Step] public sealed partial record Delete
         {
             private IStep<int> Execute()
-                => (from value in Steps.Load(1) let box = new Box(value) select box).Map(box => 1);
+                => (from value in new Load(1) let box = new Box(value) select box).Map(box => 1);
         }
     }
 }
@@ -30,7 +30,7 @@ public static partial class Clients
     "Title": "Type cannot be named in generated code",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (12,58)-(12,72)",
+    "Location": "Steps.cs: (12,56)-(12,70)",
     "MessageFormat": "{0}",
     "Message": "Generated code cannot name the file-local type 'global::Shop.Box' used in 'Shop.Clients.Write.Delete'. Use a named type visible outside this file. See https://chillicream.com/docs/foam/diagnostics/foam222 or docs/diagnostics/foam222.md in the Foam package.",
     "Category": "Foam",

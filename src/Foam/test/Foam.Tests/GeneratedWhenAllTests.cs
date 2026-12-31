@@ -95,6 +95,6 @@ public sealed partial record GeneratedWhenAllRecursive(int Depth)
     private IStep<int> Execute()
         => Depth == 0
             ? Ok(1)
-            : ForEach(new[] { Depth - 1 }, depth => WhenAll(Steps.GeneratedWhenAllRecursive(depth), Ok(depth + 3)))
+            : ForEach(new[] { Depth - 1 }, depth => WhenAll(new GeneratedWhenAllRecursive(depth), Ok(depth + 3)))
                 .Map(results => results.Sum(pair => pair.Item1 + pair.Item2));
 }

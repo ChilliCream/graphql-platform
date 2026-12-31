@@ -13,10 +13,10 @@ internal static class InferredCallMeasurements
 {
     private static readonly (string Name, string Body)[] s_shapes =
     [
-        ("MapThen", "Steps.A(id).Map(x => x + 1).Then(y => Steps.A(y))"),
-        ("InferredGeneric", "Steps.A(id).Then(x => Steps.Echo((int)x)).Map(y => y + 1)"),
-        ("OkInThen", "Steps.A(id).Then(x => Flow.Ok(x + 1)).Map(y => y + 2)"),
-        ("UnresolvedGeneric", "Steps.A(id).Then(x => Steps.Echo(x)).Map(y => y + 1)")
+        ("MapThen", "Leaves.A(id).Map(x => x + 1).Then(y => Leaves.A(y))"),
+        ("InferredGeneric", "Leaves.A(id).Then(x => Leaves.Echo((int)x)).Map(y => y + 1)"),
+        ("OkInThen", "Leaves.A(id).Then(x => Flow.Ok(x + 1)).Map(y => y + 2)"),
+        ("UnresolvedGeneric", "Leaves.A(id).Then(x => Leaves.Echo(x)).Map(y => y + 1)")
     ];
 
     public static void Run(int count, bool track, bool verify)
@@ -35,8 +35,11 @@ internal static class InferredCallMeasurements
         var parser = new CSharpParseOptions(LanguageVersion.CSharp15);
         var leaves = CSharpSyntaxTree.ParseText("""
             using Foam;
-            [Step] public partial record A(int X) { private int Execute() => X; }
-            [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
+            public static partial class Leaves
+            {
+                [Step] public partial record A(int X) { private int Execute() => X; }
+                [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
+            }
             """, parser, "Steps.cs");
         foreach (var (name, body) in s_shapes)
         {
@@ -117,7 +120,7 @@ internal static class InferredCallMeasurements
     {
         var tree = input.SyntaxTrees[1];
         var text = tree.GetText();
-        var start = text.ToString().IndexOf("Steps.A(0)", StringComparison.Ordinal) + "Steps.A(".Length;
+        var start = text.ToString().IndexOf("Leaves.A(0)", StringComparison.Ordinal) + "Leaves.A(".Length;
         return input.ReplaceSyntaxTree(tree, tree.WithChangedText(text.WithChanges(new TextChange(new(start, 1), "1000"))));
     }
 

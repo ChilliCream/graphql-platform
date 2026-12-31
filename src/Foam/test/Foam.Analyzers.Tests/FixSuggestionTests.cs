@@ -12,7 +12,7 @@ public sealed class FixSuggestionTests
     [InlineData("RetypeHandler", "Read().OrElse(error => error switch { Missing => Restore(), _ => error })", "(from p in Read() select p).OrElse(error => error switch { Missing => Restore(), _ => error })")]
     [InlineData("WrapInProvide", "Flow.Provide(Read(), db)", "Flow.Provide(from p in Read() select p, db)")]
     [InlineData("KeepContinuation", "Read().Then(p => Save(p))", "(from p in Read() select p).Then(p => Save(p))")]
-    [InlineData("AddUsingStatic", "using static App.Steps;", "using static App.Steps;")]
+    [InlineData("AddUsingStatic", "using static App.SExtensions;", "using static App.SExtensions;")]
     public void Render_Should_ProduceValidSyntax_When_EachStyleIsRequested(string kind, string fluent, string query)
     {
         // arrange
@@ -32,7 +32,7 @@ public sealed class FixSuggestionTests
                 "RetypeHandler" => new FixSuggestion.RetypeHandler(style == CompositionStyle.Query ? source : "Read()", "Missing", "error", "Restore()"),
                 "WrapInProvide" => new FixSuggestion.WrapInProvide(source, "db"),
                 "KeepContinuation" => new FixSuggestion.KeepContinuation(style == CompositionStyle.Query ? source : "Read()", "p => Save(p)"),
-                _ => new FixSuggestion.AddUsingStatic("App.Steps")
+                _ => new FixSuggestion.AddUsingStatic("App.SExtensions")
             };
 
             // act

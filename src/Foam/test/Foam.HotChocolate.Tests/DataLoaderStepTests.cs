@@ -21,7 +21,6 @@ public sealed class DataLoaderStepTests
         using GreenDonut;
         using HotChocolate;
         using HotChocolate.Types;
-        using static Board.Steps;
         using static Foam.Flow;
 
         [assembly: Module("BoardTypes")]
@@ -52,7 +51,7 @@ public sealed class DataLoaderStepTests
         [Step]
         public sealed partial record GetTasks(ImmutableArray<int> ProjectIds)
         {
-            private IStep<ImmutableArray<string>> Execute() => ParallelForEach(ProjectIds, id => GetProjectTask(id));
+            private IStep<ImmutableArray<string>> Execute() => ParallelForEach(ProjectIds, id => new GetProjectTask(id));
         }
 
         [QueryType]
@@ -60,13 +59,13 @@ public sealed class DataLoaderStepTests
         {
             public static Project GetProject(int id) => new(id);
 
-            public static GetTasks GetAllTasks() => GetTasks([1, 2, 3]);
+            public static GetTasks GetAllTasks() => new GetTasks([1, 2, 3]);
         }
 
         [ObjectType<Project>]
         public static partial class ProjectNode
         {
-            public static GetProjectTask GetTask([Parent] Project project) => GetProjectTask(project.Id);
+            public static GetProjectTask GetTask([Parent] Project project) => new GetProjectTask(project.Id);
         }
         """;
 

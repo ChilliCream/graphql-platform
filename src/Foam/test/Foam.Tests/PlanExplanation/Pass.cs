@@ -1,7 +1,10 @@
 namespace Foam.Tests.PlanExplanation;
 
-[Step]
-internal sealed partial record Pass<T>(IStep<T> Next)
+internal static partial class ValueSteps
 {
-    private IStep<T> Execute() => Next;
+    [Step]
+    internal sealed partial record Pass<T>(IStep<T> Next)
+    {
+        private IStep<T> Execute() => Next;
+    }
 }

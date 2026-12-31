@@ -9,8 +9,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using static Foam.AspNetCore.Tests.Steps;
-
 namespace Foam.AspNetCore.Tests;
 
 public sealed class OpenApiTests
@@ -21,7 +19,7 @@ public sealed class OpenApiTests
         // arrange
         await using var app = await StartAsync(app =>
         {
-            app.MapGet("/products/{id}", (int id) => GetProductById(id));
+            app.MapGet("/products/{id}", (int id) => new GetProductById(id));
             app.MapError((ProductNotFound error) => TypedResults.NotFound(error));
         });
 
@@ -61,7 +59,7 @@ public sealed class OpenApiTests
     public async Task Document_Should_DescribeText_When_TheStepReturnsAString()
     {
         // arrange
-        await using var app = await StartAsync(app => app.MapGet("/echo", () => Echo("label")));
+        await using var app = await StartAsync(app => app.MapGet("/echo", () => TextResponses.Echo("label")));
 
         // act
         using var document = await ReadDocumentAsync(app);
@@ -89,7 +87,9 @@ public sealed class OpenApiTests
     public async Task Document_Should_DescribeNoContent_When_TheStepReturnsUnit()
     {
         // arrange
-        await using var app = await StartAsync(app => app.MapDelete("/products/{id}", (int id) => DeleteProduct(id)));
+        await using var app = await StartAsync(app =>
+            app.MapDelete("/products/{id}", (int id) => new DeleteProduct(id))
+        );
 
         // act
         using var document = await ReadDocumentAsync(app);
@@ -111,7 +111,7 @@ public sealed class OpenApiTests
     {
         // arrange
         await using var app = await StartAsync(app =>
-            app.MapGet("/products/{id}", (int id) => GetProductById(id))
+            app.MapGet("/products/{id}", (int id) => new GetProductById(id))
                 .MapError((ProductNotFound error) => TypedResults.NotFound(error))
         );
 
@@ -152,7 +152,7 @@ public sealed class OpenApiTests
     {
         // arrange
         await using var app = await StartAsync(app =>
-            app.MapDelete("/products/{id}", (int id) => DeleteUnchangedProduct(id))
+            app.MapDelete("/products/{id}", (int id) => new DeleteUnchangedProduct(id))
                 .MapError((ProductNotFound error) => TypedResults.NotFound(error))
                 .MapError((ProductChanged error) => TypedResults.Conflict(error))
         );
@@ -197,7 +197,7 @@ public sealed class OpenApiTests
     {
         // arrange
         await using var app = await StartAsync(app =>
-            app.MapDelete("/products/{id}", (int id) => DeleteUnchangedProduct(id))
+            app.MapDelete("/products/{id}", (int id) => new DeleteUnchangedProduct(id))
                 .MapError((ProductNotFound error) => TypedResults.BadRequest(error))
                 .MapError((ProductChanged error) => TypedResults.BadRequest(error))
         );
@@ -239,7 +239,7 @@ public sealed class OpenApiTests
     {
         // arrange
         await using var app = await StartAsync(app =>
-            app.MapDelete("/products/{id}", (int id) => DeleteUnchangedProduct(id))
+            app.MapDelete("/products/{id}", (int id) => new DeleteUnchangedProduct(id))
                 .MapError((ProductNotFound error) => TypedResults.BadRequest(error.Id))
                 .MapError((ProductChanged error) => TypedResults.BadRequest(error.Id))
         );
@@ -279,7 +279,7 @@ public sealed class OpenApiTests
     {
         // arrange
         await using var app = await StartAsync(app =>
-            app.MapDelete("/products/{id}", (int id) => DeleteUnchangedProduct(id))
+            app.MapDelete("/products/{id}", (int id) => new DeleteUnchangedProduct(id))
                 .MapError((ProductError _) => TypedResults.BadRequest())
         );
 
@@ -304,8 +304,8 @@ public sealed class OpenApiTests
         await using var app = await StartAsync(app =>
         {
             app.MapError((ProductNotFound _) => TypedResults.NotFound());
-            app.MapGet("/products/{id}", (int id) => GetProductById(id));
-            app.MapGet("/other/{id}", (int id) => GetProductById(id))
+            app.MapGet("/products/{id}", (int id) => new GetProductById(id));
+            app.MapGet("/other/{id}", (int id) => new GetProductById(id))
                 .MapError((ProductNotFound _) => TypedResults.Conflict());
         });
 
@@ -360,7 +360,7 @@ public sealed class OpenApiTests
         await using var app = await StartAsync(app =>
         {
             app.MapError((ProductError _) => TypedResults.Conflict());
-            app.MapGet("/product", () => RejectProduct()).MapError((ProductNotFound _) => TypedResults.NotFound());
+            app.MapGet("/product", () => new RejectProduct()).MapError((ProductNotFound _) => TypedResults.NotFound());
         });
 
         // act
@@ -408,7 +408,7 @@ public sealed class OpenApiTests
             app.MapError((ProductNotFound _) => TypedResults.NotFound());
             app.MapGroup("")
                 .MapError((ProductError _) => TypedResults.Conflict())
-                .MapGet("/nearer", () => RejectProduct());
+                .MapGet("/nearer", () => new RejectProduct());
         });
 
         // act
@@ -451,7 +451,7 @@ public sealed class OpenApiTests
         await using var app = await StartAsync(app =>
         {
             app.MapError((ProductError _) => TypedResults.Conflict());
-            app.MapGet("/later", () => RejectProduct())
+            app.MapGet("/later", () => new RejectProduct())
                 .MapError((ProductNotFound _) => TypedResults.BadRequest())
                 .MapError((ProductNotFound _) => TypedResults.UnprocessableEntity());
         });
@@ -497,7 +497,7 @@ public sealed class OpenApiTests
     {
         // arrange
         await using var app = await StartAsync(app =>
-            app.MapDelete("/products/{id}", (int id) => DeleteUnchangedProduct(id))
+            app.MapDelete("/products/{id}", (int id) => new DeleteUnchangedProduct(id))
                 .MapError((ProductNotFound error) => TypedResults.Json(error, statusCode: 403))
                 .MapError((ProductChanged _) => TypedResults.Problem(statusCode: 409))
         );
@@ -522,7 +522,7 @@ public sealed class OpenApiTests
     {
         // arrange
         await using var app = await StartAsync(app =>
-            app.MapDelete("/products/{id}", (int id) => DeleteUnchangedProduct(id))
+            app.MapDelete("/products/{id}", (int id) => new DeleteUnchangedProduct(id))
                 .MapError((ProductNotFound error) => TypedResults.Json(error, statusCode: 403))
                 .MapError((ProductChanged _) => TypedResults.Problem(statusCode: 409))
                 .Produces<Product>(200)
@@ -604,12 +604,12 @@ public sealed class OpenApiTests
                     id == product.Id ? TypedResults.Ok(product) : TypedResults.NotFound(new ProductNotFound(id)));
 
             var steps = app.MapGroup("/step");
-            steps.MapGet("/ok", () => ReturnProductOk(product));
-            steps.MapGet("/created", () => ReturnProductCreated(product));
-            steps.MapGet("/union", (int id) => ReturnProductOrNotFound(product with { Id = id }));
-            steps.MapGet("/result", () => AcceptProduct(product.Id));
+            steps.MapGet("/ok", () => new ReturnProductOk(product));
+            steps.MapGet("/created", () => new ReturnProductCreated(product));
+            steps.MapGet("/union", (int id) => new ReturnProductOrNotFound(product with { Id = id }));
+            steps.MapGet("/result", () => new AcceptProduct(product.Id));
             steps
-                .MapGet("/mapped", (int id) => FindProductOk(product with { Id = id }))
+                .MapGet("/mapped", (int id) => new FindProductOk(product with { Id = id }))
                 .MapError((ProductNotFound error) => TypedResults.NotFound(error));
         });
 
@@ -632,7 +632,7 @@ public sealed class OpenApiTests
     {
         // arrange
         await using var app = await StartAsync(app =>
-            app.MapPost("/products/{id}", (int id) => AcceptProduct(id)).Produces(StatusCodes.Status202Accepted)
+            app.MapPost("/products/{id}", (int id) => new AcceptProduct(id)).Produces(StatusCodes.Status202Accepted)
         );
 
         // act
@@ -657,7 +657,7 @@ public sealed class OpenApiTests
         await using var app = await StartAsync(app =>
         {
             app.MapPost("/ordinary/{id}", (int id, string name, [FromBody] Product product) => product);
-            app.MapPost("/step/{id}", (int id, string name, [FromBody] Product product) => SaveProduct(product));
+            app.MapPost("/step/{id}", (int id, string name, [FromBody] Product product) => new SaveProduct(product));
         });
 
         // act
@@ -701,7 +701,7 @@ public sealed class OpenApiTests
     public async Task Document_Should_NotMentionIStep_When_AnEndpointReturnsAStep()
     {
         // arrange
-        await using var app = await StartAsync(app => app.MapDelete("/products", () => DeleteProduct(1)));
+        await using var app = await StartAsync(app => app.MapDelete("/products", () => new DeleteProduct(1)));
 
         // act
         using var document = await ReadDocumentAsync(app);

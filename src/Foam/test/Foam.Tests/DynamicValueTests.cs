@@ -1,5 +1,5 @@
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.Tests.DynamicValuesExtensions;
 
 namespace Foam.Tests;
 
@@ -132,10 +132,13 @@ public sealed class DynamicTruthValue(bool value)
 
 public sealed record DynamicBox(dynamic? Value);
 
-[Step]
-public sealed partial record DynamicNumber(int? Value)
+public static partial class DynamicValues
 {
-    private int Execute() => Value ?? -1;
+    [Step]
+    public sealed partial record DynamicNumber(int? Value)
+    {
+        private int Execute() => Value ?? -1;
+    }
 }
 
 [Step]
@@ -171,7 +174,7 @@ public sealed partial record DynamicCondition(DynamicSource Source)
 public sealed partial record DynamicMember(DynamicSource Source)
 {
     private IStep<int> Execute()
-        => DynamicReadBox(Source).Then(box => box.Value > 3 ? DynamicNumber((int?)box.Value) : DynamicNumber(1));
+        => new DynamicReadBox(Source).Then(box => box.Value > 3 ? DynamicNumber((int?)box.Value) : DynamicNumber(1));
 }
 
 [Step]

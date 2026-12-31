@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Mvc;
 using static Foam.AspNetCore.AotTests.Steps;
-using static Foam.HostingFixtures.Domain.Steps;
 
 namespace Foam.AspNetCore.AotTests;
 
@@ -40,29 +39,31 @@ internal static class Program
         await using var app = builder.Build();
         app.MapOpenApi();
         app.MapGet("/products/{id:int}", (int id) => GetProductById(id));
-        app.MapGet("/search", (string term, int? page) => WriteText($"{term}:{page ?? 0}"));
-        app.MapGet("/types/{id:guid}", (Guid id, DateOnly date, DayOfWeek day) => WriteText($"{id}|{date:O}|{day}"));
-        app.MapGet("/custom", (Sku sku, Slug slug) => WriteText($"{sku.Value}|{slug.Value}"));
-        app.MapGet("/numbers", (int[] ids) => WriteText(string.Join(',', ids)));
-        app.MapGet("/names", ([FromQuery] string[] names) => WriteText(string.Join(',', names)));
-        app.MapGet("/header", ([FromHeader(Name = "X-Label")] string label) => WriteText(label));
-        app.MapGet("/stock", ([FromKeyedServices("stock")] Stock stock) => WriteText($"stock {stock.Count}"));
-        app.MapGet("/context", (HttpContext context) => WriteText(context.Request.Method));
-        app.MapGet("/page", (int page = 3) => WriteText($"page {page}"));
-        app.MapGet("/label", (string label = "draft") => WriteText(label));
+        app.MapGet("/search", (string term, int? page) => Responses.WriteText($"{term}:{page ?? 0}"));
+        app.MapGet(
+            "/types/{id:guid}",
+            (Guid id, DateOnly date, DayOfWeek day) => Responses.WriteText($"{id}|{date:O}|{day}"));
+        app.MapGet("/custom", (Sku sku, Slug slug) => Responses.WriteText($"{sku.Value}|{slug.Value}"));
+        app.MapGet("/numbers", (int[] ids) => Responses.WriteText(string.Join(',', ids)));
+        app.MapGet("/names", ([FromQuery] string[] names) => Responses.WriteText(string.Join(',', names)));
+        app.MapGet("/header", ([FromHeader(Name = "X-Label")] string label) => Responses.WriteText(label));
+        app.MapGet("/stock", ([FromKeyedServices("stock")] Stock stock) => Responses.WriteText($"stock {stock.Count}"));
+        app.MapGet("/context", (HttpContext context) => Responses.WriteText(context.Request.Method));
+        app.MapGet("/page", (int page = 3) => Responses.WriteText($"page {page}"));
+        app.MapGet("/label", (string label = "draft") => Responses.WriteText(label));
         app.MapPost("/products", (ProductBody input) => GetProductById(input.Id));
         app.MapGet(
             "/parameters",
             ([AsParameters] SearchRequest input) =>
-                WriteText(
+                Responses.WriteText(
                     $"{input.Code.Value}|{string.Join(',', input.Tags.Select(tag => tag.Value))}|{input.Sort?.Value ?? "none"}"));
-        app.MapGet("/bind", (Tenant tenant) => WriteText(tenant.Name));
-        app.MapGet("/interface-bind", (InterfaceTenant tenant) => WriteText(tenant.Name));
-        app.MapGet("/service", (Repository repository) => WriteText(repository.Name));
-        app.MapPut("/counts", (CountBody input) => WriteText($"count {input.Count}"));
-        app.MapPost("/form", ([FromForm] string name) => WriteText(name)).DisableAntiforgery();
+        app.MapGet("/bind", (Tenant tenant) => Responses.WriteText(tenant.Name));
+        app.MapGet("/interface-bind", (InterfaceTenant tenant) => Responses.WriteText(tenant.Name));
+        app.MapGet("/service", (Repository repository) => Responses.WriteText(repository.Name));
+        app.MapPut("/counts", (CountBody input) => Responses.WriteText($"count {input.Count}"));
+        app.MapPost("/form", ([FromForm] string name) => Responses.WriteText(name)).DisableAntiforgery();
         app.MapDelete("/products", () => ClearProducts()).WithGroupName(OpenApiDocument);
-        app.MapGet("/text", () => WriteText("plain text"));
+        app.MapGet("/text", () => Responses.WriteText("plain text"));
         var filterValue = "filter did not run";
         app.MapGet("/filter/{id:int}", (int id) => GetProductById(id))
             .AddEndpointFilter(
@@ -74,14 +75,14 @@ internal static class Program
                         : "filter did not see Product";
                     return value;
                 });
-        app.MapGet("/generic/{id:int}", (int id) => EchoValue(id));
-        app.MapGet("/referenced", () => GetPrice());
+        app.MapGet("/generic/{id:int}", (int id) => Responses.EchoValue(id));
+        app.MapGet("/referenced", () => new GetPrice());
         LibraryEndpoints.Map(app);
         app.MapError((ProductNotFound error) => TypedResults.NotFound(error));
         app.MapGet("/errors/product/{id:int}", (int id) => FindProduct(id));
-        app.MapGet("/errors/generic", () => RejectValue("label"))
+        app.MapGet("/errors/generic", () => Responses.RejectValue("label"))
             .MapError((ProductNotFound error) => TypedResults.BadRequest(error));
-        app.MapGet("/errors/referenced", () => FindSupplierNumber(2))
+        app.MapGet("/errors/referenced", () => new FindSupplierNumber(2))
             .MapError((SupplierNotFound error) => TypedResults.NotFound(error));
         app.MapGroup("/errors/composition")
             .MapError((ProductChanged error) => TypedResults.Conflict(error))
@@ -219,7 +220,7 @@ internal static class Program
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         await using var app = builder.Build();
-        app.MapGet("/unmapped-generic", () => RejectValue("label"));
+        app.MapGet("/unmapped-generic", () => Responses.RejectValue("label"));
         try
         {
             await app.StartAsync();

@@ -227,7 +227,7 @@ public sealed class GeneratedRecursionTests
 
         protected override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
         {
-            if (typeof(TStep) == typeof(End))
+            if (typeof(TStep) == typeof(Leaves.End))
             {
                 Leaf ??= node;
             }
@@ -238,60 +238,63 @@ public sealed class GeneratedRecursionTests
 
 internal sealed record Rejected;
 
-[Step]
-internal sealed partial record End(bool Reject)
+internal static partial class Leaves
 {
-    private Result<int> Execute() => Reject ? Error(new Rejected()) : Ok(17);
+    [Step]
+    internal sealed partial record End(bool Reject)
+    {
+        private Result<int> Execute() => Reject ? Error(new Rejected()) : Ok(17);
+    }
 }
 
 [Step]
 internal sealed partial record Self(int Depth, bool Reject)
 {
-    private IStep<int> Execute() => Depth == 0 ? Steps.End(Reject) : Steps.Self(Depth - 1, Reject);
+    private IStep<int> Execute() => Depth == 0 ? Leaves.End(Reject) : new Self(Depth - 1, Reject);
 }
 
 [Step]
 internal sealed partial record Left(int Depth, bool Reject)
 {
-    private IStep<int> Execute() => Depth == 0 ? Steps.End(Reject) : Steps.Right(Depth - 1, Reject);
+    private IStep<int> Execute() => Depth == 0 ? Leaves.End(Reject) : new Right(Depth - 1, Reject);
 }
 
 [Step]
 internal sealed partial record Right(int Depth, bool Reject)
 {
-    private IStep<int> Execute() => Depth == 0 ? Steps.End(Reject) : Steps.Left(Depth - 1, Reject);
+    private IStep<int> Execute() => Depth == 0 ? Leaves.End(Reject) : new Left(Depth - 1, Reject);
 }
 
 [Step]
 internal sealed partial record Outside(int Depth, bool Reject)
 {
-    private IStep<int> Execute() => Steps.Left(Depth, Reject);
+    private IStep<int> Execute() => new Left(Depth, Reject);
 }
 
 [Step]
 internal sealed partial record Entry(int Depth)
 {
-    private IStep<int> Execute() => Steps.Reader(Depth);
+    private IStep<int> Execute() => new Reader(Depth);
 }
 
 [Step]
 internal sealed partial record First(int Depth)
 {
-    private IStep<int> Execute() => Steps.Second(Depth - 1);
+    private IStep<int> Execute() => new Second(Depth - 1);
 }
 
 [Step]
 internal sealed partial record Second(int Depth)
 {
-    private IStep<int> Execute() => Steps.Reader(Depth - 1);
+    private IStep<int> Execute() => new Reader(Depth - 1);
 }
 
 [Step]
 internal sealed partial record Reader(int Depth)
 {
     private IStep<int> Execute()
-        => Depth <= 0 ? Steps.End(false)
-        : Depth % 2 == 0 ? Steps.First(Depth - 1) : Steps.Second(Depth - 1);
+        => Depth <= 0 ? Leaves.End(false)
+        : Depth % 2 == 0 ? new First(Depth - 1) : new Second(Depth - 1);
 }
 
 internal sealed class Attempts
@@ -299,106 +302,116 @@ internal sealed class Attempts
     public int Count { get; set; }
 }
 
-[Step]
-internal sealed partial record TryEnd
+internal static partial class Leaves
 {
-    private Result<int> Execute(Attempts attempts) => ++attempts.Count == 1 ? Error(new Rejected()) : Ok(42);
+    [Step]
+    internal sealed partial record TryEnd
+    {
+        private Result<int> Execute(Attempts attempts) => ++attempts.Count == 1 ? Error(new Rejected()) : Ok(42);
+    }
 }
 
 [Step]
 internal sealed partial record Retried(int Depth)
 {
     private IStep<int> Execute()
-        => Depth == 0 ? Steps.TryEnd() : Steps.Retried(Depth - 1).Retry(Schedule.On<Rejected>(Schedule.Recurs(1)));
+        => Depth == 0 ? Leaves.TryEnd() : new Retried(Depth - 1).Retry(Schedule.On<Rejected>(Schedule.Recurs(1)));
 }
 
-[Step]
-internal sealed partial record RejectEnd
+internal static partial class Leaves
 {
-    private Result<int> Execute() => Error(new Rejected());
+    [Step]
+    internal sealed partial record RejectEnd
+    {
+        private Result<int> Execute() => Error(new Rejected());
+    }
 }
 
 [Step]
 internal sealed partial record Handle(int Depth)
 {
     private IStep<int> Execute()
-        => Steps
-            .HandlePeer(Depth)
-            .OrElse(error =>
-                error switch
-                {
-                    Rejected => Ok(23),
-                    _ => error
-                }
-            );
+        => new HandlePeer(Depth).OrElse(error =>
+            error switch
+            {
+                Rejected => Ok(23),
+                _ => error
+            }
+        );
 }
 
 [Step]
 internal sealed partial record HandlePeer(int Depth)
 {
-    private IStep<int> Execute() => Depth == 0 ? Steps.RejectEnd() : Steps.Handle(Depth - 1);
+    private IStep<int> Execute() => Depth == 0 ? Leaves.RejectEnd() : new Handle(Depth - 1);
 }
 
 [Step]
 internal sealed partial record Dive(bool Stop)
 {
-    private IStep<int> Execute() => Stop ? Ok(0) : Steps.Dive(false);
+    private IStep<int> Execute() => Stop ? Ok(0) : new Dive(false);
 }
 
 [Step]
 internal sealed partial record Ambient(int Depth, AsyncLocal<int> Value)
 {
-    private IStep<int> Execute() => Depth == 0 ? Steps.SetAmbient(Value) : Steps.Ambient(Depth - 1, Value);
+    private IStep<int> Execute() => Depth == 0 ? Leaves.SetAmbient(Value) : new Ambient(Depth - 1, Value);
 }
 
-[Step]
-internal sealed partial record SetAmbient(AsyncLocal<int> Value)
+internal static partial class Leaves
 {
-    private int Execute() => Value.Value = 9;
-}
+    [Step]
+    internal sealed partial record SetAmbient(AsyncLocal<int> Value)
+    {
+        private int Execute() => Value.Value = 9;
+    }
 
-[Step]
-internal sealed partial record BeforeChildCheck(int Depth)
-{
-    private Result<int> Execute() => Depth > 3 ? Error(new Rejected()) : Ok(Depth);
-}
+    [Step]
+    internal sealed partial record BeforeChildCheck(int Depth)
+    {
+        private Result<int> Execute() => Depth > 3 ? Error(new Rejected()) : Ok(Depth);
+    }
 
-[Step]
-internal sealed partial record BeforeChildWrapper(IStep<int> Child, int Depth)
-{
-    private IStep<int> Execute() => Steps.BeforeChildCheck(Depth).Then(_ => Child);
+    [Step]
+    internal sealed partial record BeforeChildWrapper(IStep<int> Child, int Depth)
+    {
+        private IStep<int> Execute() => Leaves.BeforeChildCheck(Depth).Then(_ => Child);
+    }
 }
 
 [Step]
 internal sealed partial record BeforeChildSpin(int Depth)
 {
-    private IStep<int> Execute() => Steps.BeforeChildWrapper(Steps.BeforeChildSpin(Depth + 1), Depth);
+    private IStep<int> Execute() => Leaves.BeforeChildWrapper(new BeforeChildSpin(Depth + 1), Depth);
 }
 
-[Step]
-internal sealed partial record AcquireValue(int Value)
+internal static partial class Leaves
 {
-    private int Execute() => Value;
-}
+    [Step]
+    internal sealed partial record AcquireValue(int Value)
+    {
+        private int Execute() => Value;
+    }
 
-[Step]
-internal sealed partial record ReleaseValue(int Value)
-{
-    private Unit Execute() => default;
-}
+    [Step]
+    internal sealed partial record ReleaseValue(int Value)
+    {
+        private Unit Execute() => default;
+    }
 
-[Step]
-internal sealed partial record AcquireWrapper(IStep<int> Child)
-{
-    private IStep<int> Execute()
-        => Using(Child, v => v >= 0 ? Ok(v) : Error(new Rejected()), v => Steps.ReleaseValue(v));
+    [Step]
+    internal sealed partial record AcquireWrapper(IStep<int> Child)
+    {
+        private IStep<int> Execute()
+            => Using(Child, v => v >= 0 ? Ok(v) : Error(new Rejected()), v => Leaves.ReleaseValue(v));
+    }
 }
 
 [Step]
 internal sealed partial record AcquireThroughWrapper(int Depth)
 {
     private IStep<int> Execute()
-        => Depth == 0 ? Steps.AcquireValue(-1) : Steps.AcquireWrapper(Steps.AcquireThroughWrapper(Depth - 1));
+        => Depth == 0 ? Leaves.AcquireValue(-1) : Leaves.AcquireWrapper(new AcquireThroughWrapper(Depth - 1));
 }
 
 [Step]
@@ -406,27 +419,30 @@ internal sealed partial record AcquireDirectly(int Depth)
 {
     private IStep<int> Execute()
         => Depth == 0
-            ? Steps.AcquireValue(3)
-            : Using(Steps.AcquireDirectly(Depth - 1), v => Ok(v), v => Steps.ReleaseValue(v));
+            ? Leaves.AcquireValue(3)
+            : Using(new AcquireDirectly(Depth - 1), v => Ok(v), v => Leaves.ReleaseValue(v));
 }
 
-[Step]
-internal sealed partial record FinalizedWork(int Value)
+internal static partial class Leaves
 {
-    private Result<Unit> Execute() => Value > 0 ? Ok() : Error(new Rejected());
+    [Step]
+    internal sealed partial record FinalizedWork(int Value)
+    {
+        private Result<Unit> Execute() => Value > 0 ? Ok() : Error(new Rejected());
+    }
 }
 
 [Step]
 internal sealed partial record ReleaseSelf(int Depth)
 {
     private IStep<Unit> Execute()
-        => Depth <= 0 ? Ok() : Using(Steps.AcquireValue(Depth), _ => Ok(), v => Steps.ReleaseSelf(v - 1));
+        => Depth <= 0 ? Ok() : Using(Leaves.AcquireValue(Depth), _ => Ok(), v => Steps.ReleaseSelf(v - 1));
 }
 
 [Step]
 internal sealed partial record FinallyBody(int Depth)
 {
-    private IStep<Unit> Execute() => Steps.FinalizedWork(Depth).Finally(Steps.FinallyCleanup(Depth - 1));
+    private IStep<Unit> Execute() => Leaves.FinalizedWork(Depth).Finally(new FinallyCleanup(Depth - 1));
 }
 
 [Step]
@@ -435,22 +451,20 @@ internal sealed partial record FinallyCleanup(int Depth)
     private IStep<Unit> Execute()
         => Depth <= 0
             ? Ok()
-            : Steps
-                .FinallyBody(Depth)
-                .OrElse(error =>
-                    error switch
-                    {
-                        Rejected => Ok(),
-                        _ => error
-                    }
-                );
+            : new FinallyBody(Depth).OrElse(error =>
+                error switch
+                {
+                    Rejected => Ok(),
+                    _ => error
+                }
+            );
 }
 
 [Step]
 internal sealed partial record UsingBody(int Depth)
 {
     private IStep<Unit> Execute()
-        => Using(Steps.AcquireValue(Depth), v => Steps.FinalizedWork(v), v => Steps.UsingRelease(v - 1));
+        => Using(Leaves.AcquireValue(Depth), v => Leaves.FinalizedWork(v), v => new UsingRelease(v - 1));
 }
 
 [Step]
@@ -459,13 +473,11 @@ internal sealed partial record UsingRelease(int Depth)
     private IStep<Unit> Execute()
         => Depth <= 0
             ? Ok()
-            : Steps
-                .UsingBody(Depth)
-                .OrElse(error =>
-                    error switch
-                    {
-                        Rejected => Ok(),
-                        _ => error
-                    }
-                );
+            : new UsingBody(Depth).OrElse(error =>
+                error switch
+                {
+                    Rejected => Ok(),
+                    _ => error
+                }
+            );
 }

@@ -1,7 +1,6 @@
 using System.Threading.Tasks.Sources;
 using Microsoft.Extensions.DependencyInjection;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
 
 namespace Foam.Tests;
 
@@ -73,8 +72,8 @@ public sealed class PlanContractTests
     [Fact]
     public async Task ExecuteAsync_Should_RunGeneratedLeafAndCompositionAndHandWrittenStep()
     {
-        IStep<int> leaf = PlanContractNumber(41);
-        IStep<int> composition = PlanContractComposed();
+        IStep<int> leaf = new PlanContractNumber(41);
+        IStep<int> composition = new PlanContractComposed();
         IStep<int> handWritten = new HandWrittenNumber(42);
         Assert.Same(handWritten.Plan, ((IStep<int>)new HandWrittenNumber(0)).Plan);
 
@@ -699,5 +698,5 @@ internal sealed partial record PlanContractNumber(int Number)
 [Step]
 internal sealed partial record PlanContractComposed
 {
-    private IStep<int> Execute() => PlanContractNumber(41).Map(static number => number + 1);
+    private IStep<int> Execute() => new PlanContractNumber(41).Map(static number => number + 1);
 }

@@ -99,11 +99,12 @@ public sealed partial class RouteHandlerTests
         string fix)
     {
         // arrange
-        var run = Compile($"{setup}\napp.MapGet(\"/\", {handler});").Run();
+        var legacyFind = handler == "Steps.Find";
+        var run = Compile($"{setup}\napp.MapGet(\"/\", {handler});", legacyFind: legacyFind).Run();
 
         // act
         var issues = await run.AnalyzeAsync();
-        var repaired = Compile($"{setup}\napp.MapGet(\"/\", {fix});").Run();
+        var repaired = Compile($"{setup}\napp.MapGet(\"/\", {fix});", legacyFind: legacyFind).Run();
 
         // assert
         var issue = AssertRouteError(run, issues, "MapGet", $"'{handler}' is a method group. Write a lambda: '{fix}'.");
@@ -256,6 +257,7 @@ public sealed partial class RouteHandlerTests
 
     [Theory]
     [InlineData("app.MapGet(\"/\", () => Find(1));")]
+    [InlineData("app.MapGet(\"/\", (int id) => S.Find(id));")]
     [InlineData("app.MapPost(\"/\", (int id) => Find(id));")]
     [InlineData("app.MapPut(\"/\", (int a, int b, int c, int d, int e, int f, int g, int h) => Find(a));")]
     [InlineData("app.MapGroup(\"/api\").MapPatch(\"/\", (int id) => { return Find(id); });")]
@@ -312,12 +314,11 @@ public sealed partial class RouteHandlerTests
             new CompilationTest(
                 """
                 using Foam;
-                using static Steps;
 
                 public static class Routes
                 {
                     private static void MapGet(string path, System.Delegate handler) { }
-                    public static void Map() => MapGet("/", () => Find());
+                    public static void Map() => MapGet("/", () => new Find());
                 }
 
                 [Step]
@@ -385,8 +386,13 @@ public sealed partial class RouteHandlerTests
         => test.RemoveReference(
             test.Compilation.References.Single(reference => Path.GetFileName(reference.Display) == file));
 
-    private static CompilationTest Compile(string body, string extra = "", bool withPackage = true)
+    private static CompilationTest Compile(
+        string body,
+        string extra = "",
+        bool withPackage = true,
+        bool legacyFind = false)
     {
+        const string find = "[Step] public sealed partial record Find(int Id) { private int Execute() => Id; }";
         var test = new CompilationTest(
             $$"""
             using System;
@@ -398,7 +404,9 @@ public sealed partial class RouteHandlerTests
             using Microsoft.AspNetCore.Mvc;
             using Microsoft.AspNetCore.Routing;
             using static Foam.Flow;
-            using static Demo.Steps;
+            using static Demo.S;
+            using static Demo.SExtensions;
+            {{(legacyFind ? "using static Demo.Steps;" : "")}}
 
             namespace Demo;
 
@@ -426,29 +434,32 @@ public sealed partial class RouteHandlerTests
                 }
             }
 
-            [Step] public readonly partial record struct FindValue(int Id)
+            public static partial class S
             {
-                private int Execute() => Id;
+                [Step] public readonly partial record struct FindValue(int Id)
+                {
+                    private int Execute() => Id;
+                }
             }
 
-            [Step] public sealed partial record Find(int Id)
-            {
-                private int Execute() => Id;
-            }
+            {{(legacyFind ? find : $"public static partial class S {{ {find} }}")}}
 
-            [Step] public sealed partial record FindMaybe(int Id)
+            public static partial class S
             {
-                private string? Execute() => Id == 0 ? null : "found";
-            }
+                [Step] public sealed partial record FindMaybe(int Id)
+                {
+                    private string? Execute() => Id == 0 ? null : "found";
+                }
 
-            [Step] public sealed partial record Forward<T>(IStep<T> Child)
-            {
-                private IStep<T> Execute() => Child;
-            }
+                [Step] public sealed partial record Forward<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child;
+                }
 
-            [Step] public sealed partial record Unknown(IStep<int> Child)
-            {
-                private IStep<int> Execute() => Child;
+                [Step] public sealed partial record Unknown(IStep<int> Child)
+                {
+                    private IStep<int> Execute() => Child;
+                }
             }
 
             public sealed record Missing;

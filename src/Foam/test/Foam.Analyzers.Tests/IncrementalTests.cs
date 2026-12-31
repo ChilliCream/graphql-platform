@@ -13,10 +13,13 @@ public sealed partial class IncrementalTests
 
         public record Missing;
         public record Gone;
-        [Step]
-        public readonly partial record struct Load(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new Missing());
+            [Step]
+            public readonly partial record struct Load(int Id)
+            {
+                private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new Missing());
+            }
         }
         """;
 
@@ -24,16 +27,19 @@ public sealed partial class IncrementalTests
         """
         using Foam;
         using static Foam.Flow;
-        using static Api.Steps;
+        using static Api.SExtensions;
         namespace Api;
 
-        [Step]
-        public readonly partial record struct Twice(int Id)
+        public static partial class S
         {
-            private IStep<int> Execute() => Load(Id).Map(n => n * 2);
+            [Step]
+            public readonly partial record struct Twice(int Id)
+            {
+                private IStep<int> Execute() => Load(Id).Map(n => n * 2);
+            }
         }
 
-        [Step] public partial record One(int Id) { private IStep<int> Execute() => Twice(Id); }
+        [Step] public partial record One(int Id) { private IStep<int> Execute() => S.Twice(Id); }
         [Step] public partial record Two { private IStep<int> Execute() => Ok(2); }
         """;
 
@@ -116,20 +122,24 @@ public sealed partial class IncrementalTests
         // arrange
         static string Group(int group)
         {
-            var records = Enumerable.Range(0, 16).Select(i => $$"""
-                [Step] public partial record Load{{i}}
-                {
-                    private Result<int> Execute() => Error(new Missing());
-                }
-                [Step] public partial record Read{{i}} { private IStep<int> Execute() => Steps.Twice(); }
-                """);
+            var records = Enumerable
+                .Range(0, 16)
+                .Select(i =>
+                    $$"""
+                    [Step] public partial record Load{{i}}
+                    {
+                        private Result<int> Execute() => Error(new Missing());
+                    }
+                    [Step] public partial record Read{{i}} { private IStep<int> Execute() => new Twice(); }
+                    """
+                );
             return $$"""
                 using Foam;
                 using static Foam.Flow;
                 namespace Area{{group}};
                 public record Missing;
                 public record Gone;
-                [Step] public partial record Twice { private IStep<int> Execute() => Steps.Load0().Map(n => n * 2); }
+                [Step] public partial record Twice { private IStep<int> Execute() => new Load0().Map(n => n * 2); }
                 [Step] public partial record Other { private IStep<int> Execute() => Ok(1); }
                 {{string.Join("\n", records)}}
                 """;
@@ -229,7 +239,7 @@ public sealed partial class IncrementalTests
         var source = """
             using Foam;
             [Step] public partial record A(int Value) { private int Execute() => Value; }
-            [Step] public partial record C { private IStep<int> Execute() => Steps.A(1).Map(x => x + 1); }
+            [Step] public partial record C { private IStep<int> Execute() => new A(1).Map(x => x + 1); }
             """;
         if (rejected)
         {
@@ -287,7 +297,7 @@ public sealed partial class IncrementalTests
         var test = new CompilationTest("""
             using Foam;
             [Step] public partial record A(int Value) { private int Execute() => Value; }
-            [Step] public partial record Read { private IStep<int> Execute() => Steps.A(1).Map(x => x + 1); }
+            [Step] public partial record Read { private IStep<int> Execute() => new A(1).Map(x => x + 1); }
             """);
         test.Run().AssertValid();
         var reference = new CompilationTest("namespace Library; public record Item;", name: "Library")
@@ -319,7 +329,7 @@ public sealed partial class IncrementalTests
             """, reference: library);
         test.Add("""
             using Foam;
-            [Step] public partial record Read { private IStep<int> Execute() => Steps.Leaf().Map(p => p.Value); }
+            [Step] public partial record Read { private IStep<int> Execute() => new Leaf().Map(p => p.Value); }
             [Step] public partial record Unrelated { private IStep<int> Execute() => Flow.Ok(1); }
             """, "Readers.cs");
         var before = test.Run();
@@ -354,8 +364,10 @@ public sealed partial class IncrementalTests
             }
             """);
         var test = new CompilationTest(Lookup);
-        test.Add("using Foam; using static Foam.Flow; using static Api.Steps; namespace Api;\n"
-            + string.Join("\n", queries), "Queries.cs");
+        test.Add(
+            "using Foam; using static Foam.Flow; using static Api.SExtensions; namespace Api;\n"
+                + string.Join("\n", queries),
+            "Queries.cs");
         test.Run().AssertValid();
         (string Stage, IncrementalStepRunReason Reason, int Count)[] expected =
         [
@@ -405,7 +417,7 @@ public sealed partial class IncrementalTests
         terminal.AssertValid();
         Assert.Equal(1, referenced.Count("Foam.Composition.Sources", IncrementalStepRunReason.New));
         Assert.Equal(1, terminal.Count("Foam.Root.Sources", IncrementalStepRunReason.Modified));
-        Assert.Equal(original.GetSource("Foam.Root.Api.Twice"), terminal.GetSource("Foam.Root.Api.Twice"));
+        Assert.Equal(original.GetSource("Foam.Root.Api.S.Twice"), terminal.GetSource("Foam.Root.Api.S.Twice"));
     }
 
     [Fact]
@@ -449,7 +461,7 @@ public sealed partial class IncrementalTests
         test.Add($$"""
             using Foam;
             using static Foam.Flow;
-            using static Api.Steps;
+            using static Api.SExtensions;
             namespace Api;
             [Step] public partial record Read(int Id)
             {
@@ -496,21 +508,21 @@ public sealed partial class IncrementalTests
         // arrange
         var producer = new CompilationTest(Lookup, "Library").Run();
         var reference = producer.EmitReference(metadataOnly);
-        var source = Messages.Replace("namespace Api;", "using static App.Steps; namespace App;");
+        var source = Messages.Replace("namespace Api;", "namespace App;");
 
         // act
         var result = new CompilationTest(source, reference: reference).Run();
 
         // assert
         result.AssertValid();
-        var imported = result.Input.GetTypeByMetadataName("Api.Load")!;
+        var imported = result.Input.GetTypeByMetadataName("Api.S+Load")!;
         Assert.Equal(("Library", 0), (imported.ContainingAssembly.Name, imported.DeclaringSyntaxReferences.Length));
         var error = result.Output.GetTypeByMetadataName("App.One+Error")!;
         Assert.Equal(
             ["Api.Missing"],
             error.GetUnionCaseFactories().SelectMany(c => c.Parameters).Select(p => p.Type.ToDisplayString()));
         await result
-            .GetSnapshot(caseName, reference: producer, contractType: "Api.Load")
+            .GetSnapshot(caseName, reference: producer, contractType: "Api.S+Load")
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 }

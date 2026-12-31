@@ -12,7 +12,6 @@ public sealed partial class MutationResolverTests
         using Foam;
         using HotChocolate;
         using HotChocolate.Types;
-        using static Board.Steps;
         using static Foam.Flow;
 
         namespace Board;
@@ -195,19 +194,19 @@ public sealed partial class MutationResolverTests
         [Step]
         public sealed partial record FindMissingShelf
         {
-            private IStep<int> Execute() => CheckShelf(2);
+            private IStep<int> Execute() => new CheckShelf(2);
         }
 
         [Step]
         public sealed partial record FindShelfError
         {
-            private IStep<int> Execute() => CheckShelf(0);
+            private IStep<int> Execute() => new CheckShelf(0);
         }
 
         [Step]
         public sealed partial record FindHiddenShelfError
         {
-            private IStep<int> Execute() => CheckShelf(1);
+            private IStep<int> Execute() => new CheckShelf(1);
         }
 
         [Step]
@@ -220,7 +219,7 @@ public sealed partial class MutationResolverTests
         public sealed partial record CheckForms
         {
             private IStep<int> Execute()
-                => from forms in Validate(CheckForm("secret"), CheckForm("secret too"))
+                => from forms in Validate(new CheckForm("secret"), new CheckForm("secret too"))
                    select 1;
         }
 

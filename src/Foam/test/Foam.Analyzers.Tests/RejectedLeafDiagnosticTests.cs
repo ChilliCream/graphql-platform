@@ -8,34 +8,37 @@ public class RejectedLeafDiagnosticTests
         using Foam.Resilience;
         using static Foam.Resilience.Schedule;
         using static Foam.Flow;
-        using static App.Steps;
+        using static App.SExtensions;
         namespace App;
 
         public sealed record Busy;
         public sealed record Stale;
 
-        [Step] public sealed partial record Pure { private Result<int> Execute() => Ok(2); }
-        [Step] public sealed partial record Helped
+        public static partial class S
         {
-            private static Result<int> Go() => Error(new Stale());
-
-            private Result<int> Execute() => Go();
-        }
-        [Step] public sealed partial record Partly(bool Known)
-        {
-            private static Result<int> Go() => Error(new Stale());
-
-            private Result<int> Execute() => Known ? Error(new Busy()) : Go();
-        }
-        [Step] public sealed partial record Untyped
-        {
-            private Result<int> Execute()
+            [Step] public sealed partial record Pure { private Result<int> Execute() => Ok(2); }
+            [Step] public sealed partial record Helped
             {
-                object error = new Stale();
-                return Error(error);
+                private static Result<int> Go() => Error(new Stale());
+
+                private Result<int> Execute() => Go();
             }
+            [Step] public sealed partial record Partly(bool Known)
+            {
+                private static Result<int> Go() => Error(new Stale());
+
+                private Result<int> Execute() => Known ? Error(new Busy()) : Go();
+            }
+            [Step] public sealed partial record Untyped
+            {
+                private Result<int> Execute()
+                {
+                    object error = new Stale();
+                    return Error(error);
+                }
+            }
+            [Step] public sealed partial record Outer { private IStep<int> Execute() => Helped(); }
         }
-        [Step] public sealed partial record Outer { private IStep<int> Execute() => Helped(); }
 
         """;
 

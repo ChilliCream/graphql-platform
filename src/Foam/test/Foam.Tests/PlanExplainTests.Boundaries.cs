@@ -1,6 +1,4 @@
 using Foam.Testing;
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 public sealed partial class PlanExplainTests
@@ -13,7 +11,7 @@ public sealed partial class PlanExplainTests
         // arrange
         var log = new CallLog();
         var executor = new StepExecutor(new StepRuntime(log));
-        IStep<int> step = all ? FinallyAll(-1) : FinallyLast(-1);
+        IStep<int> step = all ? new FinallyAll(-1) : new FinallyLast(-1);
 
         // act
         var text = all ? FinallyAll.Plan.Explain() : FinallyLast.Plan.Explain();
@@ -21,7 +19,9 @@ public sealed partial class PlanExplainTests
 
         // assert
         Assert.Equal(typeof(Busy), result.Error.Type);
-        Assert.Equal<IStep>(all ? [step, Hold(-1), Note()] : [step, Hold(-1)], log.Calls);
+        Assert.Equal<IStep>(
+            all ? [step, ValueSteps.Hold(-1), ValueSteps.Note()] : [step, ValueSteps.Hold(-1)],
+            log.Calls);
         Assert.Equal(
             all
                 ? """
@@ -29,25 +29,25 @@ public sealed partial class PlanExplainTests
                   returns: int
                   can fail with: Busy
 
-                  a = Hold
+                  a = ValueSteps.Hold
                     can fail with: Busy
-                  Hold (uses a)
+                  ValueSteps.Hold (uses a)
                     can fail with: Busy
                   at the end, always
-                    Note
+                    ValueSteps.Note
                 """
                 : """
                 FinallyLast(int Id)
                   returns: int
                   can fail with: Busy
 
-                  a = Hold
+                  a = ValueSteps.Hold
                     can fail with: Busy
                   group:
-                    Hold (uses a)
+                    ValueSteps.Hold (uses a)
                       can fail with: Busy
                     at the end, always
-                      Note
+                      ValueSteps.Note
                 """,
             text);
     }
@@ -60,7 +60,7 @@ public sealed partial class PlanExplainTests
         // arrange
         var log = new CallLog();
         var executor = new StepExecutor(new StepRuntime(log));
-        IStep<int> step = all ? RecoverAll(-1) : RecoverLast(-1);
+        IStep<int> step = all ? new RecoverAll(-1) : new RecoverLast(-1);
 
         // act
         var text = all ? RecoverAll.Plan.Explain() : RecoverLast.Plan.Explain();
@@ -70,21 +70,23 @@ public sealed partial class PlanExplainTests
         Assert.Equal(
             all ? "ok: 0" : "error: Busy",
             result.IsOk ? $"ok: {result.Value}" : $"error: {result.Error.Type.Name}");
-        Assert.Equal<IStep>(all ? [step, Hold(-1), Compute(0)] : [step, Hold(-1)], log.Calls);
+        Assert.Equal<IStep>(
+            all ? [step, ValueSteps.Hold(-1), ValueSteps.Compute(0)] : [step, ValueSteps.Hold(-1)],
+            log.Calls);
         Assert.Equal(
             all
                 ? """
                 RecoverAll(int Id)
                   returns: int
 
-                  a = Hold
+                  a = ValueSteps.Hold
                     can fail with: Busy
-                  Hold (uses a)
+                  ValueSteps.Hold (uses a)
                     can fail with: Busy
                   on failure
                     one of (uses error)
                       case 1
-                        Compute
+                        ValueSteps.Compute
                       case 2
                         fail (uses error)
                 """
@@ -93,15 +95,15 @@ public sealed partial class PlanExplainTests
                   returns: int
                   can fail with: Busy
 
-                  a = Hold
+                  a = ValueSteps.Hold
                     can fail with: Busy
                   group:
-                    Hold (uses a)
+                    ValueSteps.Hold (uses a)
                       can fail with: Busy
                     on failure
                       one of (uses error)
                         case 1
-                          Compute
+                          ValueSteps.Compute
                         case 2
                           fail (uses error)
                 """,
@@ -117,7 +119,7 @@ public sealed partial class PlanExplainTests
         // arrange
         var log = new CallLog();
         var executor = new StepExecutor(new StepRuntime(log));
-        var step = UseAfterHold(id);
+        var step = new UseAfterHold(id);
 
         // act
         var text = UseAfterHold.Plan.Explain();
@@ -128,9 +130,9 @@ public sealed partial class PlanExplainTests
         Assert.Equal<IStep>(
             id switch
             {
-                < 0 => [step, Hold(id)],
-                < 5 => [step, Hold(id), Hold(id - 5)],
-                _ => [step, Hold(id), Hold(id - 5), Compute(id - 5), Note()]
+                < 0 => [step, ValueSteps.Hold(id)],
+                < 5 => [step, ValueSteps.Hold(id), ValueSteps.Hold(id - 5)],
+                _ => [step, ValueSteps.Hold(id), ValueSteps.Hold(id - 5), ValueSteps.Compute(id - 5), ValueSteps.Note()]
             },
             log.Calls);
         Assert.Equal(
@@ -139,14 +141,14 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: Busy
 
-              a = Hold
+              a = ValueSteps.Hold
                 can fail with: Busy
-              held = Hold (uses a)
+              held = ValueSteps.Hold (uses a)
                 can fail with: Busy
               using held
-                Compute (uses held)
+                ValueSteps.Compute (uses held)
                 at the end, always
-                  Note
+                  ValueSteps.Note
             """,
             text);
     }
@@ -167,11 +169,11 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: Busy
 
-              v = Compute
+              v = ValueSteps.Compute
               a computed ValueTuple<int, int> (uses v)
-              c = Hold (uses the results above)
+              c = ValueSteps.Hold (uses the results above)
                 can fail with: Busy
-              Hold (uses c)
+              ValueSteps.Hold (uses c)
                 can fail with: Busy
             """,
             text);
@@ -193,11 +195,11 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: Busy
 
-              c = Compute
-              n = Hold (uses c)
+              c = ValueSteps.Compute
+              n = ValueSteps.Hold (uses c)
                 can fail with: Busy
               a computed int (uses n)
-              Hold (uses c)
+              ValueSteps.Hold (uses c)
                 can fail with: Busy
             """,
             text);
@@ -240,9 +242,9 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: Busy
 
-              Hold
+              ValueSteps.Hold
                 can fail with: Busy
-              Compute
+              ValueSteps.Compute
             """,
             text);
     }
@@ -263,10 +265,10 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: AccessDenied, Busy
 
-              value = Hold
+              value = ValueSteps.Hold
                 can fail with: Busy
               with CancellationToken in scope
-                Hold (uses value)
+                ValueSteps.Hold (uses value)
                   can fail with: Busy
                 on cancellation
                   fail (uses value)

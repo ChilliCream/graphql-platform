@@ -41,7 +41,7 @@ public sealed class AnalyzerOwnershipTests
             using Foam;
             [Step] public partial record Read
             {
-                {{attribute}}private IStep<int> Execute() => Flow.Using(Steps.Open(), id => Flow.Ok(id));
+                {{attribute}}private IStep<int> Execute() => Flow.Using(new Open(), id => Flow.Ok(id));
             }
             """, path);
 
@@ -54,7 +54,10 @@ public sealed class AnalyzerOwnershipTests
         var issue = Assert.Single(issues);
         Assert.Equal("FOAM504", issue.Id);
         Assert.Equal(path, issue.Location.SourceTree!.FilePath);
-        Assert.Equal("Steps.Open()", issue.Location.SourceTree.GetText(TestContext.Current.CancellationToken)
-            .ToString(issue.Location.SourceSpan));
+        Assert.Equal(
+            "new Open()",
+            issue
+                .Location.SourceTree.GetText(TestContext.Current.CancellationToken)
+                .ToString(issue.Location.SourceSpan));
     }
 }

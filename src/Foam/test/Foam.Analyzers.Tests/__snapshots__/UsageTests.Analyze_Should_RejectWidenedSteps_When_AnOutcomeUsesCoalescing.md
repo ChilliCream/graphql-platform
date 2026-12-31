@@ -14,7 +14,7 @@ public partial record Load
 [Step]
 public partial record Composition(Load? Optional, object? Fallback)
 {
-    private IStep<object> Execute() => Flow.Ok(Optional ?? Fallback ?? Steps.Load());
+    private IStep<object> Execute() => Flow.Ok(Optional ?? Fallback ?? new Load());
 }
 
 [Step]
@@ -22,7 +22,7 @@ public partial record Leaf(bool Active, object? Fallback)
 {
     private Result<object> Execute() => Active
         ? Flow.Ok(Fallback ?? 1)
-        : Flow.Ok(Fallback ?? Steps.Load());
+        : Flow.Ok(Fallback ?? new Load());
 }
 ```
 
@@ -58,9 +58,9 @@ public partial record Leaf(bool Active, object? Fallback)
     "Title": "Step used as data",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (11,71)-(11,83)",
+    "Location": "Steps.cs: (11,71)-(11,81)",
     "MessageFormat": "{0}",
-    "Message": "'Steps.Load()' creates an unexecuted step in 'Composition'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
+    "Message": "'new Load()' creates an unexecuted step in 'Composition'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -81,9 +81,9 @@ public partial record Leaf(bool Active, object? Fallback)
     "Title": "Step used as data",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (19,30)-(19,42)",
+    "Location": "Steps.cs: (19,30)-(19,40)",
     "MessageFormat": "{0}",
-    "Message": "'Steps.Load()' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
+    "Message": "'new Load()' creates an unexecuted step in 'Leaf'. 'Ok' treats the 'Load' as data. Compose the step instead of returning it as data. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -343,8 +343,8 @@ partial record Composition
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (12,48)-(12,83) 9 "Steps.cs"
-return ((Optional ?? Fallback ?? Steps.Load()))!;
+#line (12,48)-(12,81) 9 "Steps.cs"
+return ((Optional ?? Fallback ?? new Load()))!;
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618

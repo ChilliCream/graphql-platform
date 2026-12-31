@@ -10,7 +10,7 @@ public sealed partial record Leaf(bool Empty)
 {
     private Result<object?> Execute() => Empty ? Flow.Ok<object?>((null!)) : Flow.Ok<object?>(Read());
 
-    private static object Read() => Steps.Load();
+    private static object Read() => new Load();
 }
 ```
 

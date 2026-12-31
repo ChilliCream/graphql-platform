@@ -25,7 +25,7 @@ public partial class RecoveryTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Store.Steps;
+            using static Store.SExtensions;
             using System.Threading.Tasks;
             namespace Store;
 
@@ -33,15 +33,18 @@ public partial class RecoveryTests
             public sealed record Derived : Bound;
             public sealed record Missing;
 
-            [Step] public sealed partial record Load
+            public static partial class S
             {
-                private Result<int> Execute() => Error(new Missing());
-            }
+                [Step] public sealed partial record Load
+                {
+                    private Result<int> Execute() => Error(new Missing());
+                }
 
-            [Step] public sealed partial record Mapped
-            {
-                private static Bound Replacement() => new Derived();
-                private IStep<int> Execute() => Load().MapError(_ => Replacement());
+                [Step] public sealed partial record Mapped
+                {
+                    private static Bound Replacement() => new Derived();
+                    private IStep<int> Execute() => Load().MapError(_ => Replacement());
+                }
             }
 
             [StepContract(typeof(Bound){{exactBounds}})] public sealed record Exact : IStep<int>
@@ -68,6 +71,7 @@ public partial class RecoveryTests
         var relay = new CompilationTest(
             $$"""
             using Foam;
+            using static Store.SExtensions;
             using static Store.Steps;
             namespace App;
 
@@ -81,12 +85,12 @@ public partial class RecoveryTests
         var client = new CompilationTest(
             """
             using Foam;
-            using static App.Steps;
+            using App;
             namespace Client;
 
             [Step] public sealed partial record Downstream(bool First)
             {
-                private IStep<int> Execute() => Relay(First).OrElse(error => error);
+                private IStep<int> Execute() => new Relay(First).OrElse(error => error);
             }
             """,
             "Client",

@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
 
 namespace Foam.Tests;
 
@@ -230,21 +229,35 @@ public sealed class CompiledResourceTests
 [Step]
 internal sealed partial record SitedWork(SiteProbe Probe)
 {
-    internal const int BodyLine = 236;
+    internal const int BodyLine = 239;
 
     private IStep<int> Execute()
-        => Ok(35).Then(capture => Using(Ok(7), resource => SitedBody(Probe, capture + resource),
-            resource => SitedRelease(Probe, resource, "release")).Finally(SitedRelease(Probe, 7, "outer")));
+        => Ok(35)
+            .Then(capture =>
+                Using(
+                        Ok(7),
+                        resource => SitedResources.SitedBody(Probe, capture + resource),
+                        resource => SitedResources.SitedRelease(Probe, resource, "release"))
+                    .Finally(SitedResources.SitedRelease(Probe, 7, "outer"))
+            );
 }
 
 [Step]
 internal sealed partial record AsyncSitedWork(SiteProbe Probe, Task Gate)
 {
-    internal const int BodyLine = 246;
+    internal const int BodyLine = 256;
 
     private IStep<int> Execute()
-        => Provide(Ok(35).Then(capture => Using(Ok(Probe.Acquire(7)), resource => AsyncSitedBody(Probe, Probe.BuildBody(capture + resource), Gate),
-            resource => SitedRelease(Probe, resource, "release")).Finally(SitedRelease(Probe, 7, "outer"))), "scope");
+        => Provide(
+            Ok(35)
+                .Then(capture =>
+                    Using(
+                            Ok(Probe.Acquire(7)),
+                            resource => SitedResources.AsyncSitedBody(Probe, Probe.BuildBody(capture + resource), Gate),
+                            resource => SitedResources.SitedRelease(Probe, resource, "release"))
+                        .Finally(SitedResources.SitedRelease(Probe, 7, "outer"))
+                ),
+            "scope");
 }
 
 [Step]
@@ -272,27 +285,30 @@ internal sealed partial record NullSitedResource
     private IStep<int> Execute() => Provide(Ok(42), (string)null!);
 }
 
-[Step]
-internal sealed partial record SitedBody(SiteProbe Probe, int Value)
+internal static partial class SitedResources
 {
-    private Result<int> Execute() => Probe.Body(Value) ? Ok(Value) : Error("body");
-}
-
-[Step]
-internal sealed partial record AsyncSitedBody(SiteProbe Probe, int Value, Task Gate)
-{
-    private async ValueTask<Result<int>> Execute(CancellationToken cancellationToken)
+    [Step]
+    internal sealed partial record SitedBody(SiteProbe Probe, int Value)
     {
-        await Gate.ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        return Probe.Body(Value) ? Ok(Value) : Error("body");
+        private Result<int> Execute() => Probe.Body(Value) ? Ok(Value) : Error("body");
     }
-}
 
-[Step]
-internal sealed partial record SitedRelease(SiteProbe Probe, int Value, string Name)
-{
-    private void Execute(StepContext context) => Probe.Release(Name, Value, context.CancellationToken);
+    [Step]
+    internal sealed partial record AsyncSitedBody(SiteProbe Probe, int Value, Task Gate)
+    {
+        private async ValueTask<Result<int>> Execute(CancellationToken cancellationToken)
+        {
+            await Gate.ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return Probe.Body(Value) ? Ok(Value) : Error("body");
+        }
+    }
+
+    [Step]
+    internal sealed partial record SitedRelease(SiteProbe Probe, int Value, string Name)
+    {
+        private void Execute(StepContext context) => Probe.Release(Name, Value, context.CancellationToken);
+    }
 }
 
 internal sealed class SiteProbe(string outcome) : IDisposable

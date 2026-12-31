@@ -34,10 +34,12 @@ public sealed class SarifTests
                 """, token);
             await File.WriteAllTextAsync(source, """
                 using Foam;
-                using static Demo.Steps;
                 namespace Demo;
-                [Step] partial record A { private IStep<int> Execute() => B(); }
-                [Step] partial record B { private IStep<int> Execute() => A(); }
+                public static partial class S
+                {
+                    [Step] internal partial record A { private IStep<int> Execute() => S.B(); }
+                    [Step] internal partial record B { private IStep<int> Execute() => S.A(); }
+                }
                 """, token);
             var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
             {
@@ -63,17 +65,34 @@ public sealed class SarifTests
                 using var sarif = JsonDocument.Parse(await File.ReadAllTextAsync(log, token));
                 Assert.Equal("2.1.0", sarif.RootElement.GetProperty("version").GetString());
                 var run = Assert.Single(sarif.RootElement.GetProperty("runs").EnumerateArray());
-                var diagnostic = Assert.Single(run.GetProperty("results").EnumerateArray(), result =>
-                    result.GetProperty("ruleId").GetString() == "FOAM203" && StartLine(result, "locations") == 4);
-                Assert.StartsWith("'Demo.A' never returns. Every path calls 'A → B → A' again.",
-                    diagnostic.GetProperty("message").GetProperty("text").GetString(), StringComparison.Ordinal);
+                var diagnostic = Assert.Single(
+                    run.GetProperty("results").EnumerateArray(),
+                    result =>
+                        result.GetProperty("ruleId").GetString() == "FOAM203" && StartLine(result, "locations") == 5);
+                Assert.StartsWith(
+                    "'Demo.S.A' never returns. Every path calls 'Demo.S.A → Demo.S.B → Demo.S.A' again.",
+                    diagnostic.GetProperty("message").GetProperty("text").GetString(),
+                    StringComparison.Ordinal);
                 var properties = diagnostic.GetProperty("properties").GetProperty("customProperties");
                 Assert.Equal("docs/diagnostics/foam203.md", properties.GetProperty("foam.docs").GetString());
-                Assert.Equal("Demo.A", properties.GetProperty("foam.step").GetString());
-                Assert.Equal([4, 5], diagnostic.GetProperty("relatedLocations").EnumerateArray()
-                    .Select(location => location.GetProperty("physicalLocation").GetProperty("region").GetProperty("startLine").GetInt32()));
-                var rule = run.GetProperty("tool").GetProperty("driver").GetProperty("rules")[diagnostic.GetProperty("ruleIndex").GetInt32()];
-                Assert.Equal("https://chillicream.com/docs/foam/diagnostics/foam203", rule.GetProperty("helpUri").GetString());
+                Assert.Equal("Demo.S.A", properties.GetProperty("foam.step").GetString());
+                Assert.Equal(
+                    [5, 6],
+                    diagnostic
+                        .GetProperty("relatedLocations")
+                        .EnumerateArray()
+                        .Select(location =>
+                            location
+                                .GetProperty("physicalLocation")
+                                .GetProperty("region")
+                                .GetProperty("startLine")
+                                .GetInt32()
+                        ));
+                var rule = run.GetProperty("tool").GetProperty("driver").GetProperty("rules")[
+                    diagnostic.GetProperty("ruleIndex").GetInt32()];
+                Assert.Equal(
+                    "https://chillicream.com/docs/foam/diagnostics/foam203",
+                    rule.GetProperty("helpUri").GetString());
             }
             finally
             {

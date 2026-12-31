@@ -1,5 +1,4 @@
 using static Foam.Flow;
-using static Foam.Tests.MixedPlanScenarios.Steps;
 
 namespace Foam.Tests.MixedPlanScenarios;
 
@@ -22,24 +21,27 @@ internal sealed class MixedPlanProbe
     public void Resume() => _resume.SetResult();
 }
 
-[Step]
-internal readonly partial record struct MixedIncrement(MixedPlanProbe Probe, int Value, int Stage)
+internal static partial class MixedStages
 {
-    private Result<int> Execute()
+    [Step]
+    internal readonly partial record struct MixedIncrement(MixedPlanProbe Probe, int Value, int Stage)
     {
-        Probe.Visit(Stage);
-        return Ok(Value + Stage);
+        private Result<int> Execute()
+        {
+            Probe.Visit(Stage);
+            return Ok(Value + Stage);
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct MixedAwait(MixedPlanProbe Probe, int Value, int Stage)
-{
-    private async ValueTask<Result<int>> Execute()
+    [Step]
+    internal readonly partial record struct MixedAwait(MixedPlanProbe Probe, int Value, int Stage)
     {
-        Probe.Visit(Stage);
-        await Probe.Pending.ConfigureAwait(false);
-        return Ok(Value + Stage);
+        private async ValueTask<Result<int>> Execute()
+        {
+            Probe.Visit(Stage);
+            await Probe.Pending.ConfigureAwait(false);
+            return Ok(Value + Stage);
+        }
     }
 }
 
@@ -54,11 +56,12 @@ internal sealed partial record MixedPlan(
     int FifthStage = 5)
 {
     private IStep<int> Execute()
-        => MixedIncrement(Probe, Value, FirstStage)
-            .Then(value => MixedIncrement(Probe, value, SecondStage))
-            .Then(value => MixedAwait(Probe, value, ThirdStage))
-            .Then(value => MixedIncrement(Probe, value, FourthStage))
-            .Then(value => MixedIncrement(Probe, value, FifthStage));
+        => MixedStages
+            .MixedIncrement(Probe, Value, FirstStage)
+            .Then(value => MixedStages.MixedIncrement(Probe, value, SecondStage))
+            .Then(value => MixedStages.MixedAwait(Probe, value, ThirdStage))
+            .Then(value => MixedStages.MixedIncrement(Probe, value, FourthStage))
+            .Then(value => MixedStages.MixedIncrement(Probe, value, FifthStage));
 }
 
 [Step]
@@ -71,10 +74,14 @@ internal sealed partial record MixedPlanWithNestedGroup(
     int FourthStage = 4)
 {
     private IStep<int> Execute()
-        => MixedAwait(Probe, Value, FirstStage)
-            .Then(value => MixedIncrement(Probe, value, SecondStage)
-                .Then(next => MixedIncrement(Probe, next, ThirdStage)))
-            .Then(value => MixedAwait(Probe, value, FourthStage));
+        => MixedStages
+            .MixedAwait(Probe, Value, FirstStage)
+            .Then(value =>
+                MixedStages
+                    .MixedIncrement(Probe, value, SecondStage)
+                    .Then(next => MixedStages.MixedIncrement(Probe, next, ThirdStage))
+            )
+            .Then(value => MixedStages.MixedAwait(Probe, value, FourthStage));
 }
 
 [Step]
@@ -89,25 +96,39 @@ internal sealed partial record RightNestedMixedPlan(
     int SixthStage = 6)
 {
     private IStep<int> Execute()
-        => MixedIncrement(Probe, Value, FirstStage)
-            .Then(one => MixedIncrement(Probe, one, SecondStage)
-                .Then(two => MixedAwait(Probe, two, ThirdStage)
-                    .Then(three => MixedIncrement(Probe, three, FourthStage)
-                        .Then(four => MixedIncrement(Probe, four, FifthStage)
-                            .Then(five => MixedAwait(Probe, five, SixthStage))))));
+        => MixedStages
+            .MixedIncrement(Probe, Value, FirstStage)
+            .Then(one =>
+                MixedStages
+                    .MixedIncrement(Probe, one, SecondStage)
+                    .Then(two =>
+                        MixedStages
+                            .MixedAwait(Probe, two, ThirdStage)
+                            .Then(three =>
+                                MixedStages
+                                    .MixedIncrement(Probe, three, FourthStage)
+                                    .Then(four =>
+                                        MixedStages
+                                            .MixedIncrement(Probe, four, FifthStage)
+                                            .Then(five => MixedStages.MixedAwait(Probe, five, SixthStage))
+                                    )
+                            )
+                    )
+            );
 }
 
 [Step]
 internal sealed partial record MixedAmbientCaller(MixedPlanProbe Probe)
 {
-    private IStep<int> Execute() => MixedPlan(Probe).Map(static value => value);
+    private IStep<int> Execute() => new MixedPlan(Probe).Map(static value => value);
 }
 
 [Step]
 internal sealed partial record MixedAmbientMap(MixedPlanProbe Probe)
 {
     private IStep<int> Execute()
-        => MixedIncrement(Probe, 0, 1)
-            .Then(value => MixedAwait(Probe, value, 2))
+        => MixedStages
+            .MixedIncrement(Probe, 0, 1)
+            .Then(value => MixedStages.MixedAwait(Probe, value, 2))
             .Map(_ => Probe.Ambient.Value);
 }

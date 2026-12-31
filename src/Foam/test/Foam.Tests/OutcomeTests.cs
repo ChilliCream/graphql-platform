@@ -1,5 +1,4 @@
 using static Foam.Flow;
-using static Foam.Tests.Outcomes.Steps;
 
 namespace Foam.Tests.Outcomes;
 
@@ -23,22 +22,25 @@ internal sealed class Source : IServiceProvider
     public object? GetService(Type serviceType) => serviceType == typeof(Source) ? this : null;
 }
 
-[Step]
-internal readonly partial record struct Read(int Id)
+internal static partial class Outcomes
 {
-    private async ValueTask<Result<int>> Execute(Source source)
+    [Step]
+    internal readonly partial record struct Read(int Id)
     {
-        var result = await source.ReadAsync(Id);
-        if (result.IsOk)
+        private async ValueTask<Result<int>> Execute(Source source)
         {
-            return Ok(result.Value);
+            var result = await source.ReadAsync(Id);
+            if (result.IsOk)
+            {
+                return Ok(result.Value);
+            }
+            return result.Error.Value switch
+            {
+                Missing missing => Error(missing),
+                Taken taken => Error(taken),
+                _ => throw new InvalidOperationException()
+            };
         }
-        return result.Error.Value switch
-        {
-            Missing missing => Error(missing),
-            Taken taken => Error(taken),
-            _ => throw new InvalidOperationException()
-        };
     }
 }
 
@@ -46,7 +48,8 @@ internal readonly partial record struct Read(int Id)
 internal sealed partial record Translated(int Id)
 {
     private IStep<int> Execute()
-        => Read(Id)
+        => Outcomes
+            .Read(Id)
             .MapError(failure =>
                 failure switch
                 {
@@ -60,11 +63,12 @@ internal sealed partial record Translated(int Id)
 internal sealed partial record Recovered(int Id)
 {
     private IStep<int> Execute()
-        => Read(Id)
+        => Outcomes
+            .Read(Id)
             .OrElse(failure =>
                 failure switch
                 {
-                    Missing missing => Read(missing.Id + 2),
+                    Missing missing => Outcomes.Read(missing.Id + 2),
                     _ => failure
                 }
             );

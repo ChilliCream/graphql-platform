@@ -12,7 +12,7 @@ public sealed class RewrittenLinkTests
         var outer =
             PlanNode.Call<ReadTwice, ReadTwice, int>(static (ref _, _) => new(0), static () => ReadTwice.Plan.Root);
         var inner = PlanNode.Call<ReadTwice, Lookup, int>(static (ref _, _) => new(0), static () => Lookup.Plan.Root);
-        var read = PlanNode.CallAsync<Lookup, ReadNumber, int>((ref _, scope) => new(scope.Get(value)), [value]);
+        var read = PlanNode.CallAsync<Lookup, Reads.ReadNumber, int>((ref _, scope) => new(scope.Get(value)), [value]);
         var root = PlanNode.Then(
             PlanNode.Ok<ReadTwice, int>(21),
             PlanNode.Lambda(value, outer.Update(inner.Update(read))));
@@ -27,7 +27,7 @@ public sealed class RewrittenLinkTests
 
         // assert
         Assert.Equal(21, result.Value);
-        Assert.Equal([new ReadTwice(0), new Lookup(0), new ReadNumber(21)], visitor.Steps);
+        Assert.Equal([new ReadTwice(0), new Lookup(0), new Reads.ReadNumber(21)], visitor.Steps);
     }
 
     [Fact]

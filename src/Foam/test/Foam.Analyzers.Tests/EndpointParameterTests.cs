@@ -95,10 +95,10 @@ public sealed class EndpointParameterTests
     }
 
     [Theory]
-    [InlineData("""app.MapGet("/", (Key key) => new Find(key.Value));""")]
-    [InlineData("""app.MapGet("/", (Key key) => FindKey(key)); static Find FindKey(Key key) => new(key.Value);""")]
+    [InlineData("""app.MapGet("/", (Key key) => new S.Find(key.Value));""")]
+    [InlineData("""app.MapGet("/", (Key key) => FindKey(key)); static S.Find FindKey(Key key) => new(key.Value);""")]
     [InlineData("""app?.MapGet("/", (Key key) => Find(key.Value));""")]
-    [InlineData("""app.MapGet("/", (System.Func<Key, Find>)((Key key) => Find(key.Value)));""")]
+    [InlineData("""app.MapGet("/", (System.Func<Key, S.Find>)((Key key) => Find(key.Value)));""")]
     [InlineData("""app.MapGet("/", ((Key key) => Find(key.Value))!);""")]
     [InlineData("""app.MapGet("/", delegate (Key key) { return Find(key.Value); });""")]
     public void Generate_Should_KeepTheParameterType_When_TheHandlerUsesAnAlternateForm(string endpoints)
@@ -392,7 +392,7 @@ public sealed class EndpointParameterTests
     [InlineData("""app.MapGet("/", ((int id = 3) => Find(id)));""")]
     [InlineData("""app.MapGet(handler: (int id = 3) => Find(id), pattern: "/");""")]
     [InlineData("""app?.MapGet("/", (int id = 3) => Find(id));""")]
-    [InlineData("""app.MapGet("/", (System.Func<int, Find>)((int id = 3) => Find(id)));""")]
+    [InlineData("""app.MapGet("/", (System.Func<int, S.Find>)((int id = 3) => Find(id)));""")]
     [InlineData("""app.MapGet("/", ((int id = 3) => Find(id))!);""")]
     public async Task Suppress_Should_HideCS9099_When_TheHandlerOfAFoamEndpointHasADefault(string endpoints)
     {
@@ -471,7 +471,7 @@ public sealed class EndpointParameterTests
             using Microsoft.AspNetCore.Builder;
             using Microsoft.AspNetCore.Http;
             using Microsoft.AspNetCore.Routing;
-            using static Demo.Steps;
+            using static Demo.SExtensions;
 
             namespace Demo;
 
@@ -485,10 +485,13 @@ public sealed class EndpointParameterTests
                 private sealed record Private;
             }
 
-            [Step]
-            internal sealed partial record Find(int Id)
+            public static partial class S
             {
-                private int Execute() => Id;
+                [Step]
+                internal sealed partial record Find(int Id)
+                {
+                    private int Execute() => Id;
+                }
             }
 
             {{types}}

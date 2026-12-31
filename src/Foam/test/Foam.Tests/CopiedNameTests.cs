@@ -1,6 +1,6 @@
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.Tests.CopiedStepsExtensions;
 
 namespace Foam.Tests;
 
@@ -206,16 +206,19 @@ public sealed class CopiedNameTests
     }
 }
 
-[Step]
-public sealed partial record CopiedNameValue(int Value)
+public static partial class CopiedSteps
 {
-    private int Execute() => Value;
-}
+    [Step]
+    public sealed partial record CopiedNameValue(int Value)
+    {
+        private int Execute() => Value;
+    }
 
-[Step]
-public sealed partial record CopiedNameLength(string Text)
-{
-    private int Execute() => Text.Length;
+    [Step]
+    public sealed partial record CopiedNameLength(string Text)
+    {
+        private int Execute() => Text.Length;
+    }
 }
 
 [Step]
@@ -381,19 +384,22 @@ public sealed partial record CopiedNameMatched(string Text)
 
 public sealed record CopiedNameRejected;
 
-[Step]
-public readonly partial record struct CopiedNameRequire(int Value)
+public static partial class CopiedSteps
 {
-    private Result<Unit> Execute() => Value > 0 ? Ok() : Error(new CopiedNameRejected());
-}
-
-[Step]
-public readonly partial record struct CopiedNameLater(int Value)
-{
-    private async ValueTask<int> Execute()
+    [Step]
+    public readonly partial record struct CopiedNameRequire(int Value)
     {
-        await Task.Yield();
-        return Value;
+        private Result<Unit> Execute() => Value > 0 ? Ok() : Error(new CopiedNameRejected());
+    }
+
+    [Step]
+    public readonly partial record struct CopiedNameLater(int Value)
+    {
+        private async ValueTask<int> Execute()
+        {
+            await Task.Yield();
+            return Value;
+        }
     }
 }
 
@@ -730,10 +736,13 @@ public sealed partial record CopiedNameTypedChild(int Number)
             );
 }
 
-[Step]
-public sealed partial record CopiedNamePass<TValue>(IStep<TValue> Child)
+public static partial class CopiedSteps
 {
-    private IStep<TValue> Execute() => Child;
+    [Step]
+    public sealed partial record CopiedNamePass<TValue>(IStep<TValue> Child)
+    {
+        private IStep<TValue> Execute() => Child;
+    }
 }
 
 [Step]
@@ -795,10 +804,13 @@ public sealed class CopiedNameHolder(string text) : IDisposable
     public void Dispose() { }
 }
 
-[Step]
-public sealed partial record CopiedNameOpen(string Text)
+public static partial class CopiedSteps
 {
-    private CopiedNameHolder Execute() => new(Text);
+    [Step]
+    public sealed partial record CopiedNameOpen(string Text)
+    {
+        private CopiedNameHolder Execute() => new(Text);
+    }
 }
 
 [Step]
@@ -882,20 +894,26 @@ public sealed partial record CopiedNameEnumerate(CopiedNameLine Line)
             );
 }
 
-[Step]
-public sealed partial record CopiedNameCheckLine([Ensures<CopiedNameWritable>] CopiedNameLine Line)
+public static partial class CopiedSteps
 {
-    private static bool IsCopiedNameWritable([Proves<CopiedNameWritable>] CopiedNameLine line) => line.Total > 0;
+    [Step]
+    public sealed partial record CopiedNameCheckLine([Ensures<CopiedNameWritable>] CopiedNameLine Line)
+    {
+        private static bool IsCopiedNameWritable([Proves<CopiedNameWritable>] CopiedNameLine line) => line.Total > 0;
 
-    private IStep<Unit> Execute() => IsCopiedNameWritable(Line) ? Ok() : Error(new CopiedNameRejected());
+        private IStep<Unit> Execute() => IsCopiedNameWritable(Line) ? Ok() : Error(new CopiedNameRejected());
+    }
 }
 
 public sealed class CopiedNameWritable;
 
-[Step]
-public readonly partial record struct CopiedNameSaveLine([Requires<CopiedNameWritable>] CopiedNameLine Line)
+public static partial class CopiedSteps
 {
-    private int Execute() => Line.Price * Line.Count;
+    [Step]
+    public readonly partial record struct CopiedNameSaveLine([Requires<CopiedNameWritable>] CopiedNameLine Line)
+    {
+        private int Execute() => Line.Price * Line.Count;
+    }
 }
 
 [Step]

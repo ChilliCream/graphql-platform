@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using static Foam.AspNetCore.Tests.Steps;
-
 namespace Foam.AspNetCore.Tests;
 
 internal sealed class ProductEndpointsStartupFilter : IStartupFilter
@@ -10,7 +8,7 @@ internal sealed class ProductEndpointsStartupFilter : IStartupFilter
         => app =>
         {
             app.UseRouting();
-            app.UseEndpoints(endpoints => endpoints.MapGet("/product", () => GetProductById(2)));
+            app.UseEndpoints(endpoints => endpoints.MapGet("/product", () => new GetProductById(2)));
             next(app);
         };
 }

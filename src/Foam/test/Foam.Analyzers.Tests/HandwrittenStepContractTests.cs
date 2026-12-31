@@ -12,7 +12,7 @@ public class HandwrittenStepContractTests
     {
         // arrange
         var producer = new CompilationTest(Producer(detailed), "Producer").Run();
-        var call = $"Producer.Steps.{callee}()";
+        var call = $"Producer.S.{callee}()";
         var source = Consumer(detailed ? $"Provide({call}, \"scope\")" : call, message: true);
         var local = new CompilationTest(source, "Application", withMocha: true);
         local.Add(Producer(detailed), "Producer.cs");
@@ -32,8 +32,8 @@ public class HandwrittenStepContractTests
         Assert.Null(importedRun.Output.GetTypeByMetadataName("Application.Read+Handler"));
         Assert.Null(localRun.Output.GetTypeByMetadataName("Application.Read+Handler"));
 
-        AssertContract(producer, "Producer.Intermediate", open: true, detailed);
-        AssertContract(producer, "Producer.Outer", open: true, detailed);
+        AssertContract(producer, "Producer.S+Intermediate", open: true, detailed);
+        AssertContract(producer, "Producer.S+Outer", open: true, detailed);
     }
 
     [Theory]
@@ -42,7 +42,7 @@ public class HandwrittenStepContractTests
     public async Task Generate_Should_KeepAnOrdinaryCallerOpen_When_ItCallsAStepWithUnknownErrors(bool imported)
     {
         // arrange
-        var source = Consumer("Producer.Steps.Intermediate()", message: false);
+        var source = Consumer("Producer.S.Intermediate()", message: false);
         var test = CreateConsumer(source, imported, withMocha: false);
 
         // act
@@ -61,7 +61,7 @@ public class HandwrittenStepContractTests
     {
         // arrange
         var source = Consumer(
-            "Producer.Steps.Intermediate().MapError(_ => new InvalidOperationException())",
+            "Producer.S.Intermediate().MapError(_ => new InvalidOperationException())",
             message: false);
         var test = CreateConsumer(source, imported, withMocha: false);
 
@@ -83,7 +83,7 @@ public class HandwrittenStepContractTests
     {
         // Guard: catch-all recovery still allows a message handler after the source starts publishing open errors.
         // arrange
-        var source = Consumer("Producer.Steps.Intermediate().OrElse(_ => Ok(1))", message: true);
+        var source = Consumer("Producer.S.Intermediate().OrElse(_ => Ok(1))", message: true);
         var test = CreateConsumer(source, imported, withMocha: true);
 
         // act
@@ -110,8 +110,8 @@ public class HandwrittenStepContractTests
         run.AssertValid();
         Assert.Empty(await run.AnalyzeAsync());
         AssertContract(run, "Producer.Handled", open: false);
-        AssertContract(run, "Producer.ChildWrapper", open: true, child: true);
-        var wrapper = run.Output.GetTypeByMetadataName("Producer.ChildWrapper")!;
+        AssertContract(run, "Producer.S+ChildWrapper", open: true, child: true);
+        var wrapper = run.Output.GetTypeByMetadataName("Producer.S+ChildWrapper")!;
         Assert.Equal(
             "global::Foam.StepContractAttribute(HasOpenErrors = true)",
             GetContractSource(GetContract(wrapper)));
@@ -129,22 +129,22 @@ public class HandwrittenStepContractTests
         // arrange
         // The guarded discard satisfies C# exhaustiveness without closing Foam's unknown error set.
         var wrapperContinuation = typedRecovery
-            ? "Steps.Intermediate().MapError(error => error switch { string => new Gone(), _ when true => new Gone() })"
+            ? "S.Intermediate().MapError(error => error switch { string => new Gone(), _ when true => new Gone() })"
             : "new Handwritten()";
         if (detailed)
         {
-            wrapperContinuation += ".Then(_ => Steps.DependsOnService())";
+            wrapperContinuation += ".Then(_ => S.DependsOnService())";
         }
 
         var producerSource = Producer(wrapperContinuation: wrapperContinuation);
-        var call = "Producer.Steps.ChildWrapper(Ok(1))";
+        var call = "Producer.S.ChildWrapper(Ok(1))";
         var source =
             Consumer(detailed ? $"Provide({call}, \"scope\")" : call, message: false)
             + "\n"
             + """
                 [Step] public partial record Downstream
                 {
-                    private IStep<int> Execute() => Steps.Read().OrElse(_ => Ok(2));
+                    private IStep<int> Execute() => new Read().OrElse(_ => Ok(2));
                 }
                 """;
         var producer = new CompilationTest(producerSource, "Producer").Run();
@@ -161,7 +161,7 @@ public class HandwrittenStepContractTests
         Assert.Empty(await importedRun.AnalyzeAsync());
         localRun.AssertValid();
         importedRun.AssertValid();
-        AssertContract(producer, "Producer.ChildWrapper", open: true, detailed, child: true);
+        AssertContract(producer, "Producer.S+ChildWrapper", open: true, detailed, child: true);
         AssertContract(localRun, "Application.Read", open: true);
         AssertContract(importedRun, "Application.Read", open: true);
         var localRead = localRun.Output.GetTypeByMetadataName("Application.Read")!;
@@ -179,15 +179,14 @@ public class HandwrittenStepContractTests
     {
         // arrange
         var test = new CompilationTest(
-            Producer(
-                wrapperContinuation: "Steps.Intermediate().MapError(error => error switch { string => new Gone() })"));
+            Producer(wrapperContinuation: "S.Intermediate().MapError(error => error switch { string => new Gone() })"));
 
         // act
         var run = test.Run();
 
         // assert
         Assert.Equal("FOAM310", Assert.Single(await run.AnalyzeAsync()).Id);
-        AssertContract(run, "Producer.ChildWrapper", open: true, child: true);
+        AssertContract(run, "Producer.S+ChildWrapper", open: true, child: true);
     }
 
     [Fact]
@@ -200,7 +199,7 @@ public class HandwrittenStepContractTests
             + """
                 [Step] public partial record IndirectChildWrapper(IStep<int> Child)
                 {
-                    private IStep<int> Execute() => Child.Then(_ => Steps.Intermediate());
+                    private IStep<int> Execute() => Child.Then(_ => S.Intermediate());
                 }
                 """;
         var test = new CompilationTest(source);
@@ -228,9 +227,11 @@ public class HandwrittenStepContractTests
         bool message)
     {
         // arrange
+        var call = imported ? "Producer.Steps.Opened()" : "Producer.S.Opened()";
         var source = $$"""
             #pragma warning disable CS8509
             using Foam;
+            using Producer;
             {{(message ? "using Mocha.Mediator;" : "")}}
 
             namespace Application;
@@ -239,7 +240,7 @@ public class HandwrittenStepContractTests
 
             [Step] public partial record Read{{(message ? " : IQuery<Read.Result>" : "")}}
             {
-                private IStep<int> Execute() => Producer.Steps.Opened()
+                private IStep<int> Execute() => {{call}}
                     .MapError(error => error switch { Producer.Missing => new Gone() });
             }
             """;
@@ -257,9 +258,7 @@ public class HandwrittenStepContractTests
         // assert
         var diagnostic = Assert.Single(diagnostics);
         Assert.Equal("FOAM310", diagnostic.Id);
-        Assert.Contains(
-            "'Producer.Steps.Opened()' can fail with errors that Foam does not know.",
-            diagnostic.GetMessage());
+        Assert.Contains($"'{call}' can fail with errors that Foam does not know.", diagnostic.GetMessage());
         Assert.DoesNotContain(
             run.Result.GeneratedSources,
             source => source.HintName == "Foam.PlanNodes.Application.Read.0.g.cs");
@@ -299,13 +298,16 @@ public class HandwrittenStepContractTests
                 private ValueTask<Result<int>> Execute(StepContext context) => new(Flow.Error("unknown"));
             }
 
-            [Step] public partial record Intermediate
+            public static partial class S
             {
-                private IStep<int> Execute() => new Handwritten();
+                [Step] public partial record Intermediate
+                {
+                    private IStep<int> Execute() => new Handwritten();
+                }
             }
             """,
             "Producer");
-        var source = Consumer("Producer.Steps.Intermediate()", message: true);
+        var source = Consumer("Producer.S.Intermediate()", message: true);
 
         // act
         var producerRun = producer.Run();
@@ -319,8 +321,8 @@ public class HandwrittenStepContractTests
         var warning = Assert.Single(await producerRun.AnalyzeAsync());
         Assert.Equal("FOAM224", warning.Id);
         Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
-        AssertContract(producerRun, "Producer.Intermediate", open: true);
-        var step = producerRun.Output.GetTypeByMetadataName("Producer.Intermediate")!;
+        AssertContract(producerRun, "Producer.S+Intermediate", open: true);
+        var step = producerRun.Output.GetTypeByMetadataName("Producer.S+Intermediate")!;
         Assert.Empty(Assert.Single(GetContract(step).ConstructorArguments).Values);
         Assert.Equal("FOAM601", Assert.Single(await consumerRun.AnalyzeAsync()).Id);
         Assert.Null(consumerRun.Output.GetTypeByMetadataName("Application.Read+Handler"));
@@ -334,14 +336,17 @@ public class HandwrittenStepContractTests
 
         public sealed record Missing;
 
-        [Step] public partial record Broken
+        public static partial class S
         {
-            private Result<int> Execute() => Error(new Missing());
-        }
+            [Step] public partial record Broken
+            {
+                private Result<int> Execute() => Error(new Missing());
+            }
 
-        [Step] public partial record Opened
-        {
-            private IStep<int> Execute() => Steps.Broken().MapError(_ => (object)new Missing());
+            [Step] public partial record Opened
+            {
+                private IStep<int> Execute() => S.Broken().MapError(_ => (object)new Missing());
+            }
         }
         """;
 
@@ -433,20 +438,23 @@ public class HandwrittenStepContractTests
                 private ValueTask<Result<int>> Execute(StepContext context) => new(Error("unknown"));
             }
 
-            [Step] public partial record Intermediate
+            public static partial class S
             {
-                private IStep<int> Execute() => {{(
-                detailed ? "new Handwritten().Then(_ => Steps.DependsOnService())" : "new Handwritten()")}};
-            }
+                [Step] public partial record Intermediate
+                {
+                    private IStep<int> Execute() => {{(
+                    detailed ? "new Handwritten().Then(_ => S.DependsOnService())" : "new Handwritten()")}};
+                }
 
-            [Step] public partial record DependsOnService
-            {
-                private int Execute([Scoped] string value) => value.Length;
-            }
+                [Step] public partial record DependsOnService
+                {
+                    private int Execute([Scoped] string value) => value.Length;
+                }
 
-            [Step] public partial record Outer
-            {
-                private IStep<int> Execute() => Steps.Intermediate();
+                [Step] public partial record Outer
+                {
+                    private IStep<int> Execute() => S.Intermediate();
+                }
             }
 
             [Step] public partial record Handled
@@ -456,9 +464,12 @@ public class HandwrittenStepContractTests
 
             public sealed record Gone;
 
-            [Step] public partial record ChildWrapper(IStep<int> Child)
+            public static partial class S
             {
-                private IStep<int> Execute() => Child.Then(_ => {{wrapperContinuation}});
+                [Step] public partial record ChildWrapper(IStep<int> Child)
+                {
+                    private IStep<int> Execute() => Child.Then(_ => {{wrapperContinuation}});
+                }
             }
             """;
 
@@ -466,6 +477,7 @@ public class HandwrittenStepContractTests
         => $$"""
             using System;
             using Foam;
+            using Producer;
             using static Foam.Flow;
             {{(message ? "using Mocha.Mediator;" : "")}}
 

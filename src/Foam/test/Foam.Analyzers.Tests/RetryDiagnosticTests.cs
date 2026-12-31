@@ -9,7 +9,7 @@ public class RetryDiagnosticTests
         using Foam.Resilience;
         using static Foam.Resilience.Schedule;
         using static Foam.Flow;
-        using static App.Steps;
+        using static App.SExtensions;
         namespace App;
 
         public interface ITransient;
@@ -20,21 +20,24 @@ public class RetryDiagnosticTests
         public class Rejected<T>;
         public sealed class Refused : Rejected<int>;
 
-        [Step] public sealed partial record Load { private Result<int> Execute() => Error(new Busy()); }
-        [Step] public sealed partial record Refuse { private Result<int> Execute() => Error(new Refused()); }
-        [Step] public sealed partial record Either(bool Derived)
+        public static partial class S
         {
-            private Result<int> Execute() => Derived ? Error(new Disconnected()) : Error(new Broken());
-        }
-        [Step] public sealed partial record Check { private Result<int> Execute() => Error(new Stale()); }
-        [Step] public sealed partial record Pure { private Result<int> Execute() => Ok(2); }
-        [Step] public sealed partial record Drop { private Result<int> Execute() => Error(new Disconnected()); }
-        [Step] public sealed partial record Widened { private Result<int> Execute() => Error<Broken>(new Disconnected()); }
-        [Step] public sealed partial record Mapped
-        {
-            private static Broken Replace() => new Disconnected();
+            [Step] public sealed partial record Load { private Result<int> Execute() => Error(new Busy()); }
+            [Step] public sealed partial record Refuse { private Result<int> Execute() => Error(new Refused()); }
+            [Step] public sealed partial record Either(bool Derived)
+            {
+                private Result<int> Execute() => Derived ? Error(new Disconnected()) : Error(new Broken());
+            }
+            [Step] public sealed partial record Check { private Result<int> Execute() => Error(new Stale()); }
+            [Step] public sealed partial record Pure { private Result<int> Execute() => Ok(2); }
+            [Step] public sealed partial record Drop { private Result<int> Execute() => Error(new Disconnected()); }
+            [Step] public sealed partial record Widened { private Result<int> Execute() => Error<Broken>(new Disconnected()); }
+            [Step] public sealed partial record Mapped
+            {
+                private static Broken Replace() => new Disconnected();
 
-            private IStep<int> Execute() => Load().MapError(error => error switch { Busy => Replace(), _ => error });
+                private IStep<int> Execute() => Load().MapError(error => error switch { Busy => Replace(), _ => error });
+            }
         }
         """;
 
@@ -316,7 +319,10 @@ public class RetryDiagnosticTests
                 + Handwritten
                 + $$"""
 
-                [Step] public sealed partial record Composed { private IStep<int> Execute() => new Handwritten(); }
+                public static partial class S
+                {
+                    [Step] public sealed partial record Composed { private IStep<int> Execute() => new Handwritten(); }
+                }
                 [Step] public sealed partial record Run
                 {
                     private static object Unknown() => new Stale();
@@ -342,9 +348,12 @@ public class RetryDiagnosticTests
             Steps
                 + """
 
-                [Step] public sealed partial record Repeat<T>(IStep<T> Next)
+                public static partial class S
                 {
-                    private IStep<T> Execute() => Next.Retry(On<Stale>(Recurs(1)));
+                    [Step] public sealed partial record Repeat<T>(IStep<T> Next)
+                    {
+                        private IStep<T> Execute() => Next.Retry(On<Stale>(Recurs(1)));
+                    }
                 }
                 [Step] public sealed partial record Run { private IStep<int> Execute() => Repeat(Pure()); }
                 """,
@@ -369,7 +378,10 @@ public class RetryDiagnosticTests
             Steps
                 + $$"""
 
-                [Step] public sealed partial record Faulty { private IStep<int> Execute() => Missing(); }
+                public static partial class S
+                {
+                    [Step] public sealed partial record Faulty { private IStep<int> Execute() => Missing(); }
+                }
                 [Step] public sealed partial record Run { private IStep<int> Execute() => {{body}}; }
                 """,
             withResilience: true);
@@ -394,13 +406,16 @@ public class RetryDiagnosticTests
             Steps
                 + $$"""
 
-                [Step] public sealed partial record Walk(int Depth)
+                public static partial class S
                 {
-                    private IStep<int> Execute() => Depth == 0 ? Load() : {{body}};
-                }
-                [Step] public sealed partial record Back(int Depth)
-                {
-                    private IStep<int> Execute() => Walk(Depth);
+                    [Step] public sealed partial record Walk(int Depth)
+                    {
+                        private IStep<int> Execute() => Depth == 0 ? Load() : {{body}};
+                    }
+                    [Step] public sealed partial record Back(int Depth)
+                    {
+                        private IStep<int> Execute() => Walk(Depth);
+                    }
                 }
                 """,
             withResilience: true);
@@ -433,8 +448,7 @@ public class RetryDiagnosticTests
             using Foam.Resilience;
             using static Foam.Resilience.Schedule;
             using App;
-            using static App.Steps;
-            using static Client.Steps;
+            using static App.SExtensions;
             namespace Client;
 
             [Step] public sealed partial record Run
@@ -466,9 +480,12 @@ public class RetryDiagnosticTests
             using Foam;
             namespace Gateway;
 
-            [Step] public sealed partial record Retry<T, TError>(IStep<T> Next, int Times)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
+                [Step] public sealed partial record Retry<T, TError>(IStep<T> Next, int Times)
+                {
+                    private IStep<T> Execute() => Next;
+                }
             }
             """,
             "Gateway").Run();
@@ -478,12 +495,15 @@ public class RetryDiagnosticTests
             using Foam;
             using Gateway;
             using static Foam.Flow;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
 
             public sealed record Stale;
 
-            [Step] public sealed partial record Pure { private Result<int> Execute() => Ok(2); }
+            public static partial class S
+            {
+                [Step] public sealed partial record Pure { private Result<int> Execute() => Ok(2); }
+            }
             [Step] public sealed partial record Run { private IStep<int> Execute() => Pure().Retry<int, Stale>(2); }
             """,
             reference: producer.EmitReference(metadataOnly: true));

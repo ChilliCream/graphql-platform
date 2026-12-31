@@ -15,17 +15,20 @@ public sealed class FinalFactoryCheckTests
         // arrange
         var test = new CompilationTest($$"""
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
 
-            [Step] public sealed partial record Load(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(Id);
+                [Step] public sealed partial record Load(int Id)
+                {
+                    private Result<int> Execute() => Flow.Ok(Id);
+                }
             }
 
             [Step] public sealed partial record Run
             {
-                private static Load Load(int id) => new(id + 1);
+                private static S.Load Load(int id) => new(id + 1);
                 {{attribute}}private IStep<int> Execute() => Load(1);
             }
             """);
@@ -86,20 +89,23 @@ public sealed class FinalFactoryCheckTests
             using Foam;
             namespace App;
 
-            [Step] public sealed partial record Wrap(IStep<int> Next)
+            public static partial class S
             {
-                private IStep<int> Execute() => Next;
-            }
+                [Step] public sealed partial record Wrap(IStep<int> Next)
+                {
+                    private IStep<int> Execute() => Next;
+                }
 
-            [Step] public sealed partial record Load
-            {
-                private Result<int> Execute() => Flow.Ok(1);
-                public Wrap Wrap() => new(Flow.Ok(42));
+                [Step] public sealed partial record Load
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                    public Wrap Wrap() => new(Flow.Ok(42));
+                }
             }
 
             [Step] public sealed partial record Run
             {
-                private IStep<int> Execute() => Steps.Load().Wrap();
+                private IStep<int> Execute() => S.Load().Wrap();
             }
             """);
         SetPath(test, path);
@@ -108,8 +114,8 @@ public sealed class FinalFactoryCheckTests
         var run = test.Run();
 
         // assert
-        var issue = await AssertDiagnosticAsync(run, "FOAM206", "Steps.Load().Wrap");
-        Assert.Contains("not 'App.Wrap'", issue.GetMessage());
+        var issue = await AssertDiagnosticAsync(run, "FOAM206", "S.Load().Wrap");
+        Assert.Contains("not 'App.S.Wrap'", issue.GetMessage());
     }
 
     [Fact]
@@ -171,7 +177,7 @@ public sealed class FinalFactoryCheckTests
 
             [Step] public sealed partial record Run
             {
-                private IStep<int> Execute() => Steps.Load().OrElse(failure => failure switch { Replacement => (Result<int>)Flow.Error(new Error()), _ => failure });
+                private IStep<int> Execute() => new Load().OrElse(failure => failure switch { Replacement => (Result<int>)Flow.Error(new Error()), _ => failure });
             }
             """);
         SetPath(test, "/src/Steps.cs");
@@ -224,7 +230,7 @@ public sealed class FinalFactoryCheckTests
         Assert.Equal(SpecialType.System_String, output.TypeArguments[1].SpecialType);
         Assert.Empty(run.GeneratorDiagnostics);
         var issue = Assert.Single(await run.AnalyzeAsync());
-        Assert.Equal(("FOAM206", "Library.Steps.Inspect"), (issue.Id, ReadSource(issue)));
+        Assert.Equal(("FOAM206", "Library.S.Inspect"), (issue.Id, ReadSource(issue)));
         // The method in the plan returns the step with the type argument that Foam read.
         Assert.Equal(
             ["CS0029"],
@@ -288,13 +294,17 @@ public sealed class FinalFactoryCheckTests
                 private Result<Unit> Execute() => Flow.Error(new Denied(Code));
             }
 
-            [Step] public sealed partial record Inspect<TValue, TData>(IStep<TValue> Next, TData Data)
+            public static partial class S
             {
-                private IStep<TValue> Execute() => Steps.Refuse(typeof(TData).Name).Then(Next);
+                [Step] public sealed partial record Inspect<TValue, TData>(IStep<TValue> Next, TData Data)
+                {
+                    private IStep<TValue> Execute() => new Refuse(typeof(TData).Name).Then(Next);
+                }
             }
             """, "FactoryLibrary").Run().EmitReference();
         return new CompilationTest($$"""
             using Foam;
+            using Library;
             namespace Consumer;
 
             [Step] public sealed partial record Token
@@ -306,7 +316,7 @@ public sealed class FinalFactoryCheckTests
             {
                 private static object Convert(object value) => 1;
                 private static string Convert({{parameterType}} value) => "changed";
-                private IStep<int> Execute() => Library.Steps.Inspect({{arguments}});
+                private IStep<int> Execute() => Library.S.Inspect({{arguments}});
             }
             """, reference: reference);
     }
@@ -319,32 +329,36 @@ public sealed class FinalFactoryCheckTests
             using Foam;
             namespace App;
 
-            [Step] public sealed partial record Read
+            public static partial class S
             {
-                private long Execute() => 42;
-            }
+                [Step] public sealed partial record Read
+                {
+                    private long Execute() => 42;
+                }
 
-            [Step] public sealed partial record Print<T>(T Value, T Other)
-            {
-                private void Execute() { }
+                [Step] public sealed partial record Print<T>(T Value, T Other)
+                {
+                    private void Execute() { }
+                }
             }
 
             [Step] public sealed partial record Run
             {
-                private IStep<Unit> Execute() => Steps.Read().Then(value => Steps.Print(value, 0));
+                private IStep<Unit> Execute() => S.Read().Then(value => S.Print(value, 0));
             }
             """;
 
         // act
         var run = new CompilationTest(source).Run();
         var issues = await run.AnalyzeAsync();
-        var repaired = new CompilationTest(source.Replace("Steps.Print(value, 0)", "Steps.Print<long>(value, 0)", StringComparison.Ordinal)).Run();
+        var repaired = new CompilationTest(
+            source.Replace("S.Print(value, 0)", "S.Print<long>(value, 0)", StringComparison.Ordinal)).Run();
 
         // assert
         var diagnostic = Assert.Single(issues);
         Assert.Equal("FOAM206", diagnostic.Id);
         Assert.Contains("Foam cannot infer the type arguments", diagnostic.GetMessage());
-        Assert.Contains("Steps.Print<T>(value, 0)", diagnostic.GetMessage());
+        Assert.Contains("S.Print<T>(value, 0)", diagnostic.GetMessage());
         Assert.Equal("", diagnostic.Properties["foam.fix"]);
         repaired.AssertValid();
         Assert.Empty(await repaired.AnalyzeAsync());
@@ -387,19 +401,22 @@ public sealed class FinalFactoryCheckTests
             using Foam;
             namespace App;
 
-            [Step] public sealed partial record Token
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(1);
-            }
+                [Step] public sealed partial record Token
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
 
-            [Step] public sealed partial record Load(object Value)
-            {
-                private Result<int> Execute() => Flow.Ok(1);
+                [Step] public sealed partial record Load(object Value)
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
             }
 
             [Step] public sealed partial record Run
             {
-                private IStep<int> Execute() => Steps.Load(Steps.Token());
+                private IStep<int> Execute() => S.Load(S.Token());
             }
             """).Run();
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -417,7 +434,7 @@ public sealed class FinalFactoryCheckTests
         var broken = run with { Output = run.Output.ReplaceSyntaxTree(generated.SyntaxTree, replacement) };
 
         // assert
-        var issue = await AssertDiagnosticAsync(broken, "FOAM206", "Steps.Load");
+        var issue = await AssertDiagnosticAsync(broken, "FOAM206", "S.Load");
         Assert.Contains("the factory construction used in the plan", issue.GetMessage());
     }
 

@@ -110,7 +110,7 @@ static async Task RunAsync_Should_RecordBothAttempts_When_ADeclaredFailureIsRetr
 
     // assert
     Check("Retry failure", new Missing(), result.Error.Value);
-    var attempts = log.Calls.Count(static step => step is RejectValue);
+    var attempts = log.Calls.Count(static step => step is Values.RejectValue);
     Check("Retry attempts", 2, attempts);
     Console.WriteLine($"Retry attempts: {attempts}");
 }
@@ -132,7 +132,7 @@ static async Task RunAsync_Should_CollectInOrder_When_ForEachRunsAFluentStep()
 static async Task RunAsync_Should_Join_When_WhenAllRunsAFluentStep()
 {
     var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    var step = Flow.WhenAll(new ReadLater(7, resume.Task), new Constant(8));
+    var step = Flow.WhenAll(Values.ReadLater(7, resume.Task), new Constant(8));
     var pending = new StepExecutor().ExecuteAsync(step);
     Check("WhenAll before release", false, pending.IsCompleted);
     resume.SetResult();
@@ -186,7 +186,7 @@ static async Task RunAsync_Should_KeepTheSelectedOutcome_When_AResultBranchRunsA
 static async Task RunAsync_Should_CollectInOrder_When_ParallelForEachRunsAFluentStep()
 {
     var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    var step = Flow.ParallelForEach(new[] { 3, 1, 2 }, value => new ReadLater(value, resume.Task), 2);
+    var step = Flow.ParallelForEach(new[] { 3, 1, 2 }, value => Values.ReadLater(value, resume.Task), 2);
     var pending = new StepExecutor().ExecuteAsync(step);
     Check("ParallelForEach before release", false, pending.IsCompleted);
     resume.SetResult();

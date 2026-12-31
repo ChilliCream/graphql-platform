@@ -12,7 +12,7 @@ public class GeneratedRunAsyncTests
         var context = default(StepContext);
 
         // act
-        var result = await FixedExecution.Steps.FixedQuery(probe).RunAsync(context);
+        var result = await new FixedQuery(probe).RunAsync(context);
 
         // assert
         Assert.Equal(42, result.Value);

@@ -23,27 +23,30 @@ public class BareFallbackExecutionTests
 
             namespace Consumer;
 
-            [Step]
-            internal readonly partial record struct Read(
-                List<string> Calls, string Name, int Value, Exception? ConstructionFault)
+            public static partial class S
             {
-                private readonly int _value = Build(Calls, Name, Value, ConstructionFault);
-
-                private Result<int> Execute()
+                [Step]
+                internal readonly partial record struct Read(
+                    List<string> Calls, string Name, int Value, Exception? ConstructionFault)
                 {
-                    Calls.Add($"run {Name}");
-                    return Flow.Ok(_value);
-                }
+                    private readonly int _value = Build(Calls, Name, Value, ConstructionFault);
 
-                private static int Build(List<string> calls, string name, int value, Exception? fault)
-                {
-                    calls.Add($"build {name}");
-                    if (fault is not null)
+                    private Result<int> Execute()
                     {
-                        throw fault;
+                        Calls.Add($"run {Name}");
+                        return Flow.Ok(_value);
                     }
 
-                    return value;
+                    private static int Build(List<string> calls, string name, int value, Exception? fault)
+                    {
+                        calls.Add($"build {name}");
+                        if (fault is not null)
+                        {
+                            throw fault;
+                        }
+
+                        return value;
+                    }
                 }
             }
 
@@ -51,8 +54,8 @@ public class BareFallbackExecutionTests
             internal sealed partial record Fallback(List<string> Calls, Exception? ConstructionFault)
             {
                 private IStep<int> Execute()
-                    => Steps.Read(Calls, "primary", 4, null)
-                        .OrElse(Steps.Read(Calls, "fallback", 7, ConstructionFault));
+                    => S.Read(Calls, "primary", 4, null)
+                        .OrElse(S.Read(Calls, "fallback", 7, ConstructionFault));
             }
             """);
         string[] expectedCalls = throwDuringConstruction
@@ -81,7 +84,7 @@ public class BareFallbackExecutionTests
                     "FOAM309",
                     DiagnosticSeverity.Warning,
                     "'OrElse' handles the errors of a step that has none. "
-                        + "'Steps.Read(Calls, \"primary\", 4, null)' cannot fail. Remove the 'OrElse' call."
+                        + "'S.Read(Calls, \"primary\", 4, null)' cannot fail. Remove the 'OrElse' call."
                         + DiagnosticMessages.Docs("FOAM309"))
             ],
             diagnostics.Select(d => (d.Id, d.Severity, d.GetMessage())));

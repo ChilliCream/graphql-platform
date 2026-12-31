@@ -1,6 +1,4 @@
 using Foam.Testing;
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 public sealed partial class PlanExplainTests
@@ -11,7 +9,7 @@ public sealed partial class PlanExplainTests
         // arrange
         var log = new CallLog();
         var executor = new StepExecutor(new StepRuntime(log));
-        var step = NameMoved(4);
+        var step = new NameMoved(4);
 
         // act
         var text = NameMoved.Plan.Explain();
@@ -19,18 +17,20 @@ public sealed partial class PlanExplainTests
 
         // assert
         Assert.Equal(4, result.Value);
-        Assert.Equal<IStep>([step, Compute(4), Hold(5), NoteNumber(5), Hold(4)], log.Calls);
+        Assert.Equal<IStep>(
+            [step, ValueSteps.Compute(4), ValueSteps.Hold(5), ValueSteps.NoteNumber(5), ValueSteps.Hold(4)],
+            log.Calls);
         Assert.Equal(
             """
             NameMoved(int Id)
               returns: int
               can fail with: Busy
 
-              c = Compute
-              c2 = Hold (uses c)
+              c = ValueSteps.Compute
+              c2 = ValueSteps.Hold (uses c)
                 can fail with: Busy
-              NoteNumber (uses c2)
-              Hold (uses c)
+              ValueSteps.NoteNumber (uses c2)
+              ValueSteps.Hold (uses c)
                 can fail with: Busy
             """,
             text);
@@ -42,7 +42,7 @@ public sealed partial class PlanExplainTests
         // arrange
         var log = new CallLog();
         var executor = new StepExecutor(new StepRuntime(log));
-        var step = ShadowThen(4);
+        var step = new ShadowThen(4);
 
         // act
         var text = ShadowThen.Plan.Explain();
@@ -50,18 +50,20 @@ public sealed partial class PlanExplainTests
 
         // assert
         Assert.Equal(9, result.Value);
-        Assert.Equal<IStep>([step, Compute(4), Compute(5), Hold(5), Compute(9)], log.Calls);
+        Assert.Equal<IStep>(
+            [step, ValueSteps.Compute(4), ValueSteps.Compute(5), ValueSteps.Hold(5), ValueSteps.Compute(9)],
+            log.Calls);
         Assert.Equal(
             """
             ShadowThen(int Id)
               returns: int
               can fail with: Busy
 
-              x = Compute
-              x2 = Compute (uses x)
-              y = Hold (uses x2)
+              x = ValueSteps.Compute
+              x2 = ValueSteps.Compute (uses x)
+              y = ValueSteps.Hold (uses x2)
                 can fail with: Busy
-              Compute (uses x, y)
+              ValueSteps.Compute (uses x, y)
             """,
             text);
     }
@@ -82,12 +84,12 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: Busy
 
-              c = Compute
-              c3 = Hold (uses c)
+              c = ValueSteps.Compute
+              c3 = ValueSteps.Hold (uses c)
                 can fail with: Busy
-              NoteNumber (uses c3)
-              c2 = Compute (uses c)
-              Hold (uses c, c2)
+              ValueSteps.NoteNumber (uses c3)
+              c2 = ValueSteps.Compute (uses c)
+              ValueSteps.Hold (uses c, c2)
                 can fail with: Busy
             """,
             text);
@@ -109,9 +111,9 @@ public sealed partial class PlanExplainTests
               returns: int
               can fail with: Busy
 
-              c = Compute
-              c = Compute (uses c)
-              Hold (uses c)
+              c = ValueSteps.Compute
+              c = ValueSteps.Compute (uses c)
+              ValueSteps.Hold (uses c)
                 can fail with: Busy
             """,
             text);
@@ -122,7 +124,7 @@ public sealed partial class PlanExplainTests
     {
         // arrange
         var plan = RecoverNamedPair.Plan;
-        var step = RecoverNamedPair(-1);
+        var step = new RecoverNamedPair(-1);
 
         // act
         var text = plan.Explain();
@@ -137,17 +139,17 @@ public sealed partial class PlanExplainTests
               can fail with: Busy
 
               pair = at the same time
-                Compute
-                Hold
+                ValueSteps.Compute
+                ValueSteps.Hold
                   can fail with: Busy
-              NoteNumber (uses pair)
+              ValueSteps.NoteNumber (uses pair)
               on failure
                 one of (uses error)
                   case 1
                     a computed ValueTuple<int, int>
                   case 2
                     fail (uses error)
-              Hold (uses the results above)
+              ValueSteps.Hold (uses the results above)
                 can fail with: Busy
             """,
             text);
@@ -170,11 +172,11 @@ public sealed partial class PlanExplainTests
               can fail with: Busy
 
               pair = at the same time
-                Compute
-                Hold
+                ValueSteps.Compute
+                ValueSteps.Hold
                   can fail with: Busy
-              NoteNumber (uses pair)
-              Hold (uses pair)
+              ValueSteps.NoteNumber (uses pair)
+              ValueSteps.Hold (uses pair)
                 can fail with: Busy
             """,
             text);

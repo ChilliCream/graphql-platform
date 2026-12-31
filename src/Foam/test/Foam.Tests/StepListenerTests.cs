@@ -7,8 +7,6 @@ using Foam.Testing;
 using Foam.Tests.GroupedStepNames;
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
-using static Foam.Tests.StepListeners.Steps;
-
 namespace Foam.Tests.StepListeners;
 
 public sealed class StepListenerTests
@@ -33,7 +31,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<ChargeObserved>();
 
         // act
-        var result = await RunAsync(listener, ObservedCheckout(1));
+        var result = await RunAsync(listener, new ObservedCheckout(1));
 
         // assert
         Assert.Equal(10, result.Value);
@@ -52,7 +50,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<ChargeObserved>();
 
         // act
-        var result = await RunAsync(listener, ChargeObserved(2));
+        var result = await RunAsync(listener, new ChargeObserved(2));
 
         // assert
         Assert.Equal(20, result.Value);
@@ -68,7 +66,7 @@ public sealed class StepListenerTests
         var runtime = new StepRuntime(listener);
 
         // act
-        var result = await runtime.ExecuteAsync(ChargeObserved(2), default);
+        var result = await runtime.ExecuteAsync(new ChargeObserved(2), default);
 
         // assert
         Assert.Equal(20, result.Value);
@@ -83,7 +81,7 @@ public sealed class StepListenerTests
         var runtime = new StepRuntime(listener);
 
         // act
-        var result = await runtime.RunAsync(ObservedCheckout.Plan, ObservedCheckout(1), default);
+        var result = await runtime.RunAsync(ObservedCheckout.Plan, new ObservedCheckout(1), default);
 
         // assert
         Assert.Equal(10, result.Value);
@@ -97,7 +95,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<FlakyObserved>();
 
         // act
-        var result = await RunAsync(listener, RetriedObserved(new StrongBox<int>()));
+        var result = await RunAsync(listener, new RetriedObserved(new StrongBox<int>()));
 
         // assert
         Assert.Equal(1, result.Value);
@@ -119,7 +117,7 @@ public sealed class StepListenerTests
         var listener = new Recording(step => step.Name == "Retry");
 
         // act
-        var result = await RunAsync(listener, RetriedObserved(new StrongBox<int>()));
+        var result = await RunAsync(listener, new RetriedObserved(new StrongBox<int>()));
 
         // assert
         Assert.Equal(1, result.Value);
@@ -134,8 +132,8 @@ public sealed class StepListenerTests
         // arrange
         var listener = Recording.Of<ChargeObserved>();
         var step = chain
-            ? ReadObserved(3).Then(value => ChargeObserved(value))
-            : (IStep<int>)NextObserved(ChargeObserved(3));
+            ? new ReadObserved(3).Then(value => new ChargeObserved(value))
+            : (IStep<int>)new NextObserved(new ChargeObserved(3));
 
         // act
         await RunAsync(listener, step);
@@ -151,7 +149,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<ChargeObserved>();
 
         // act
-        await RunAsync(listener, PassesCharge());
+        await RunAsync(listener, new PassesCharge());
 
         // assert
         Assert.NotNull(Assert.Single(listener.Selected).Location);
@@ -164,7 +162,7 @@ public sealed class StepListenerTests
         var listener = new Recording(step => step.Type == typeof(ChargeObserved) || step.Name == "Timeout");
 
         // act
-        var result = await RunAsync(listener, TimedObserved(3));
+        var result = await RunAsync(listener, new TimedObserved(3));
 
         // assert
         Assert.Equal(30, result.Value);
@@ -178,7 +176,7 @@ public sealed class StepListenerTests
     {
         // arrange
         var listener = Recording.Of<ChargeObserved>();
-        var step = insideAComposition ? PassesCharge() : (IStep<int>)NextObserved(ChargeObserved(3));
+        var step = insideAComposition ? new PassesCharge() : (IStep<int>)new NextObserved(new ChargeObserved(3));
 
         // act
         var result = await RunAsync(listener, step);
@@ -195,7 +193,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<ChargeObserved>();
 
         // act
-        var result = await RunAsync(listener, ReadObserved(2).Then(value => ChargeObserved(value)));
+        var result = await RunAsync(listener, new ReadObserved(2).Then(value => new ChargeObserved(value)));
 
         // assert
         Assert.Equal(20, result.Value);
@@ -209,7 +207,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<ReadObserved>();
 
         // act
-        var result = await RunAsync(listener, CountDownObserved(3));
+        var result = await RunAsync(listener, new CountDownObserved(3));
 
         // assert
         Assert.Equal(100, result.Value);
@@ -224,7 +222,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<ChargeObserved>();
 
         // act
-        var result = await RunAsync(listener, BothObserved());
+        var result = await RunAsync(listener, new BothObserved());
 
         // assert
         Assert.Equal((10, 20), result.Value);
@@ -236,17 +234,19 @@ public sealed class StepListenerTests
     public async Task ExecuteAsync_Should_ObserveTheLeaf_When_AGenericWrapperRunsIt()
     {
         // arrange
-        var listener = new Recording(step => step.Name == "AuditObserved" || step.Type == typeof(ChargeObserved));
+        var listener = new Recording(step =>
+            step.Name == "Audits.AuditObserved" || step.Type == typeof(ChargeObserved)
+        );
 
         // act
-        var result = await RunAsync(listener, WrappedObserved());
+        var result = await RunAsync(listener, new WrappedObserved());
 
         // assert
         Assert.Equal(10, result.Value);
         Assert.Equal(
-            ["start AuditObserved", "start ChargeObserved", "end ChargeObserved", "end AuditObserved"],
+            ["start Audits.AuditObserved", "start ChargeObserved", "end ChargeObserved", "end Audits.AuditObserved"],
             listener.Events);
-        Assert.Equal(typeof(AuditObserved<int>), listener.Selected.First().Type);
+        Assert.Equal(typeof(Audits.AuditObserved<int>), listener.Selected.First().Type);
     }
 
     [Theory]
@@ -261,9 +261,9 @@ public sealed class StepListenerTests
         var step = caller switch
         {
             "application" => new HandwrittenCharge(3),
-            "composition" => BuildsHandwritten(3),
-            "passed-input" => PassesHandwritten(),
-            _ => (IStep<int>)NextObserved(new HandwrittenCharge(2))
+            "composition" => new BuildsHandwritten(3),
+            "passed-input" => new PassesHandwritten(),
+            _ => (IStep<int>)new NextObserved(new HandwrittenCharge(2))
         };
 
         // act
@@ -287,7 +287,7 @@ public sealed class StepListenerTests
             step.Type == typeof(HandwrittenCharge) || step.Type == typeof(HandwrittenSyncCharge)
         );
         var runtime = new StepRuntime(listener);
-        IStep<int> step = synchronous ? BuildsSyncTwice() : BuildsTwice();
+        IStep<int> step = synchronous ? new BuildsSyncTwice() : new BuildsTwice();
 
         // act
         await RunAsync(runtime, step);
@@ -324,7 +324,7 @@ public sealed class StepListenerTests
     {
         // arrange
         var listener = Recording.Of<OwnPlanCharge>();
-        IStep<int> step = insideAComposition ? RunsThenReads(new OwnPlanCharge(3)) : new OwnPlanCharge(3);
+        IStep<int> step = insideAComposition ? new RunsThenReads(new OwnPlanCharge(3)) : new OwnPlanCharge(3);
 
         // act
         var result = await RunAsync(listener, step);
@@ -345,7 +345,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<ChargeObserved>();
 
         // act
-        var error = await Record.ExceptionAsync(async () => await RunAsync(listener, ObservedCheckout(amount)));
+        var error = await Record.ExceptionAsync(async () => await RunAsync(listener, new ObservedCheckout(amount)));
 
         // assert
         Assert.Equal(amount == 99, error is InvalidOperationException);
@@ -362,7 +362,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<BlockObserved>();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var caller = new CancellationTokenSource();
-        var step = fromApplication ? BlockObserved(entered) : (IStep<int>)CallsBlockObserved(entered);
+        var step = fromApplication ? new BlockObserved(entered) : (IStep<int>)new CallsBlockObserved(entered);
         var pending = RunAsync(new StepRuntime(listener), step, caller.Token).AsTask();
         await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
 
@@ -386,7 +386,7 @@ public sealed class StepListenerTests
         var value = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // act
-        var pending = RunAsync(listener, CallsWaitObserved(value.Task)).AsTask();
+        var pending = RunAsync(listener, new CallsWaitObserved(value.Task)).AsTask();
         var whileSuspended = listener.Events;
         value.SetResult(4);
         var result = await pending;
@@ -408,7 +408,7 @@ public sealed class StepListenerTests
         var first = new Recording(step => step.Type == typeof(ChargeObserved), events, "first ");
         var second = new Recording(step => step.Type == typeof(ChargeObserved), events, "second ");
         var executor = new StepExecutor(new StepRuntime(first, second));
-        IStep<int> step = fromApplication ? ChargeObserved(-1) : ObservedCheckout(-1);
+        IStep<int> step = fromApplication ? new ChargeObserved(-1) : new ObservedCheckout(-1);
 
         // act
         var result = await executor.ExecuteAsync(step, TestContext.Current.CancellationToken);
@@ -442,7 +442,7 @@ public sealed class StepListenerTests
 
         // act
         var error = await Assert.ThrowsAsync<ListenerException>(async () =>
-            await executor.ExecuteAsync(ObservedCheckout(amount), TestContext.Current.CancellationToken)
+            await executor.ExecuteAsync(new ObservedCheckout(amount), TestContext.Current.CancellationToken)
         );
 
         // assert
@@ -464,7 +464,7 @@ public sealed class StepListenerTests
 
         // act
         var error = await Assert.ThrowsAsync<ListenerException>(async () =>
-            await executor.ExecuteAsync(CancelObserved(caller, true), caller.Token)
+            await executor.ExecuteAsync(new CancelObserved(caller, true), caller.Token)
         );
 
         // assert
@@ -496,9 +496,9 @@ public sealed class StepListenerTests
 
         // act
         var error = await Assert.ThrowsAsync<ListenerException>(async () =>
-            await RunAsync(runtime, ObservedCheckout(1))
+            await RunAsync(runtime, new ObservedCheckout(1))
         );
-        var result = await RunAsync(runtime, ObservedCheckout(1));
+        var result = await RunAsync(runtime, new ObservedCheckout(1));
 
         // assert
         Assert.Equal("CanHandle", error.Message);
@@ -519,8 +519,8 @@ public sealed class StepListenerTests
         // act
         var pending =
             entry == "step"
-                ? runtime.ExecuteAsync(ObservedCheckout(1), default)
-                : runtime.RunAsync(ObservedCheckout.Plan, ObservedCheckout(1), default);
+                ? runtime.ExecuteAsync(new ObservedCheckout(1), default)
+                : runtime.RunAsync(ObservedCheckout.Plan, new ObservedCheckout(1), default);
 
         // assert
         Assert.True(pending.IsFaulted);
@@ -534,7 +534,7 @@ public sealed class StepListenerTests
         var listener = Recording.Of<ChargeObserved>();
 
         // act
-        var result = await RunAsync(listener, OnlyCharges(1));
+        var result = await RunAsync(listener, new OnlyCharges(1));
 
         // assert
         Assert.Equal(10, result.Value);
@@ -549,7 +549,7 @@ public sealed class StepListenerTests
     {
         // arrange
         var listener = new Recording(step => step.Type == typeof(ChargeObserved) || step.Type == typeof(ThrowObserved));
-        IStep<int> step = suspends ? CallsThrowObserved() : ObservedCheckout(99);
+        IStep<int> step = suspends ? new CallsThrowObserved() : new ObservedCheckout(99);
 
         // act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () => await RunAsync(listener, step));
@@ -571,8 +571,8 @@ public sealed class StepListenerTests
         var runtime = new StepRuntime(listener);
 
         // act
-        var expected = await RunAsync(StepRuntime.Default, WrappedCharge(amount));
-        var actual = await RunAsync(runtime, WrappedCharge(amount));
+        var expected = await RunAsync(StepRuntime.Default, new WrappedCharge(amount));
+        var actual = await RunAsync(runtime, new WrappedCharge(amount));
 
         // assert
         Assert.Equal(expected.IsOk, actual.IsOk);
@@ -584,8 +584,8 @@ public sealed class StepListenerTests
 
     [Theory]
     [InlineData("for-each", "ChargeObserved ChargeObserved")]
-    [InlineData("finally", "NotifyObserved")]
-    [InlineData("using", "ChargeObserved NotifyObserved")]
+    [InlineData("finally", "Audits.NotifyObserved")]
+    [InlineData("using", "ChargeObserved Audits.NotifyObserved")]
     [InlineData("provide", "ChargeObserved")]
     [InlineData("or-else", "ChargeObserved")]
     [InlineData("choice", "ChargeObserved")]
@@ -593,16 +593,16 @@ public sealed class StepListenerTests
     {
         // arrange
         var listener = new Recording(step =>
-            step.Type == typeof(ChargeObserved) || step.Type == typeof(NotifyObserved)
+            step.Type == typeof(ChargeObserved) || step.Type == typeof(Audits.NotifyObserved)
         );
         IStep<int> step = operation switch
         {
-            "for-each" => EachCharged().Map(values => values.Sum()),
-            "finally" => NotifiedAfter(),
-            "using" => UsedCharge(),
-            "provide" => ProvidedCharge(),
-            "or-else" => RecoveredCharge(),
-            _ => ChosenCharge(true)
+            "for-each" => new EachCharged().Map(values => values.Sum()),
+            "finally" => new NotifiedAfter(),
+            "using" => new UsedCharge(),
+            "provide" => new ProvidedCharge(),
+            "or-else" => new RecoveredCharge(),
+            _ => new ChosenCharge(true)
         };
 
         // act
@@ -638,7 +638,7 @@ public sealed class StepListenerTests
                     async () =>
                     {
                         await start.Task;
-                        return (await RunAsync(runtime, ObservedCheckout(1))).Value;
+                        return (await RunAsync(runtime, new ObservedCheckout(1))).Value;
                     },
                     TestContext.Current.CancellationToken)
             )
@@ -666,10 +666,10 @@ public sealed class StepListenerTests
 
         // act
         var unselected = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await RunAsync(listener, ObservedCheckout(99))
+            await RunAsync(listener, new ObservedCheckout(99))
         );
         var selected = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await RunAsync(selecting, ObservedCheckout(99))
+            await RunAsync(selecting, new ObservedCheckout(99))
         );
 
         // assert: only the compiled method of the composition is a frame of it.
@@ -685,7 +685,7 @@ public sealed class StepListenerTests
 
         // act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await RunAsync(listener, CallsThrowObserved())
+            await RunAsync(listener, new CallsThrowObserved())
         );
 
         // assert: only the compiled method of the composition is a frame of it.
@@ -698,7 +698,7 @@ public sealed class StepListenerTests
         // arrange
         var plain = new StepRuntime();
         var listening = new StepRuntime(new Recording(_ => false));
-        IStep<int> step = ObservedCheckout(1);
+        IStep<int> step = new ObservedCheckout(1);
 
         // act
         var expected = Measure(plain);
@@ -725,7 +725,7 @@ public sealed class StepListenerTests
         // arrange
         var listener = Recording.Of<ChargeObserved>();
         using var caller = new CancellationTokenSource();
-        IStep<int> step = fromApplication ? ChargeObserved(1) : CancelsThenCharges(caller);
+        IStep<int> step = fromApplication ? new ChargeObserved(1) : new CancelsThenCharges(caller);
         if (fromApplication)
         {
             caller.Cancel();
@@ -846,10 +846,10 @@ public sealed class StepListenerTests
             using var caller = new CancellationTokenSource();
             IStep<int> step = child switch
             {
-                "leaf" => CancelsForCharge(caller),
-                "async-leaf" => CancelsForWait(caller),
-                "composition" => CancelsForCheckout(caller),
-                _ => CancelsForNestedCharge(caller)
+                "leaf" => new CancelsForCharge(caller),
+                "async-leaf" => new CancelsForWait(caller),
+                "composition" => new CancelsForCheckout(caller),
+                _ => new CancelsForNestedCharge(caller)
             };
 
             try
@@ -880,7 +880,7 @@ public sealed class StepListenerTests
         var runtime = new StepRuntime(Recording.Of<ChargeObserved>());
         if (calleeFirst)
         {
-            await RunAsync(runtime, ObservedCheckout(1));
+            await RunAsync(runtime, new ObservedCheckout(1));
         }
 
         // act
@@ -888,7 +888,7 @@ public sealed class StepListenerTests
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        var result = await RunAsync(runtime, ObservedCheckout(2));
+        var result = await RunAsync(runtime, new ObservedCheckout(2));
 
         // assert
         Assert.False(plan.IsAlive);
@@ -971,7 +971,7 @@ public sealed class StepListenerTests
         }
 
         // act
-        var result = await new StepRuntime(listener).ExecuteAsync(plan, ValidatedCharges(), default);
+        var result = await new StepRuntime(listener).ExecuteAsync(plan, new ValidatedCharges(), default);
 
         // assert: a direct call, a call in a linked plan and a call in a nested group, in that order.
         Assert.Equal(new ValidationFailed([new ObservedDecline(-1), new ObservedDecline(-3)]), result.Error.Value);
@@ -994,8 +994,8 @@ public sealed class StepListenerTests
     {
         // arrange
         var listener = new Recording(_ => true);
-        var step = ReadObserved(1)
-            .Then(value => ChargeObserved(value))
+        var step = new ReadObserved(1)
+            .Then(value => new ChargeObserved(value))
             .Map(value => value + 1)
             .Do(Flow.WhenAll(Ok(1), Ok(2)))
             .Finally(Ok());
@@ -1032,8 +1032,8 @@ public sealed class StepListenerTests
         var runtime = new StepRuntime(listener);
 
         // act
-        await RunAsync(runtime, ObservedCheckout(1));
-        await RunAsync(runtime, ObservedCheckout(2));
+        await RunAsync(runtime, new ObservedCheckout(1));
+        await RunAsync(runtime, new ObservedCheckout(2));
 
         // assert
         Assert.Equal(2, listener.Selected.Count);
@@ -1051,7 +1051,7 @@ public sealed class StepListenerTests
             );
 
         // act
-        var result = await new StepRuntime(listener).ExecuteAsync(plan, ObservedCheckout(1), default);
+        var result = await new StepRuntime(listener).ExecuteAsync(plan, new ObservedCheckout(1), default);
 
         // assert
         Assert.Equal(2, result.Value);
@@ -1073,11 +1073,11 @@ public sealed class StepListenerTests
         IStep<int> step = caller switch
         {
             "application" => new HandwrittenWrite(),
-            "new" => NewWriteThenReads(),
-            "input" => RunsThenReads(new HandwrittenWrite()),
+            "new" => new NewWriteThenReads(),
+            "input" => new RunsThenReads(new HandwrittenWrite()),
             "sync-application" => new HandwrittenSyncWrite(),
-            "sync-new" => NewSyncWriteThenReads(),
-            _ => RunsThenReads(new HandwrittenSyncWrite())
+            "sync-new" => new NewSyncWriteThenReads(),
+            _ => new RunsThenReads(new HandwrittenSyncWrite())
         };
 
         // act: the application reads what a step it runs itself has written.
@@ -1137,7 +1137,7 @@ public sealed class StepListenerTests
         // act
         using (ExecutionContext.SuppressFlow())
         {
-            pending = runtime.ExecuteAsync(WaitObserved(value.Task), default);
+            pending = runtime.ExecuteAsync(new WaitObserved(value.Task), default);
             current = Activity.Current;
         }
 
@@ -1357,7 +1357,10 @@ internal sealed partial record HoldObserved(int Item, Rendezvous Rendezvous)
 [Step]
 internal sealed partial record ObservedCheckout(int Id)
 {
-    private IStep<int> Execute() => from value in ReadObserved(Id) from paid in ChargeObserved(value) select paid;
+    private IStep<int> Execute()
+        => from value in new ReadObserved(Id)
+           from paid in new ChargeObserved(value)
+           select paid;
 }
 
 [Step]
@@ -1373,69 +1376,72 @@ internal sealed partial record ThrowObserved
 [Step]
 internal sealed partial record CallsThrowObserved
 {
-    private IStep<int> Execute() => ThrowObserved();
+    private IStep<int> Execute() => new ThrowObserved();
 }
 
 [Step]
 internal sealed partial record OnlyCharges(int Amount)
 {
-    private IStep<int> Execute() => ChargeObserved(Amount);
+    private IStep<int> Execute() => new ChargeObserved(Amount);
 }
 
 [Step]
 internal sealed partial record WrappedCharge(int Amount)
 {
-    private IStep<int> Execute() => ChargeObserved(Amount).Timeout(TimeSpan.FromMinutes(1)).AuditObserved(7);
+    private IStep<int> Execute() => new ChargeObserved(Amount).Timeout(TimeSpan.FromMinutes(1)).AuditObserved(7);
 }
 
-[Step]
-internal sealed partial record NotifyObserved
+internal static partial class Audits
 {
-    private Result<Unit> Execute() => Ok();
+    [Step]
+    internal sealed partial record NotifyObserved
+    {
+        private Result<Unit> Execute() => Ok();
+    }
 }
 
 [Step]
 internal sealed partial record EachCharged
 {
-    private IStep<ImmutableArray<int>> Execute() => ForEach(new[] { 1, 2 }, amount => ChargeObserved(amount));
+    private IStep<ImmutableArray<int>> Execute() => ForEach(new[] { 1, 2 }, amount => new ChargeObserved(amount));
 }
 
 [Step]
 internal sealed partial record NotifiedAfter
 {
-    private IStep<int> Execute() => ReadObserved(1).Finally(NotifyObserved());
+    private IStep<int> Execute() => new ReadObserved(1).Finally(Audits.NotifyObserved());
 }
 
 [Step]
 internal sealed partial record UsedCharge
 {
-    private IStep<int> Execute() => Using(ReadObserved(1), value => ChargeObserved(value), _ => NotifyObserved());
+    private IStep<int> Execute()
+        => Using(new ReadObserved(1), value => new ChargeObserved(value), _ => Audits.NotifyObserved());
 }
 
 [Step]
 internal sealed partial record ProvidedCharge
 {
-    private IStep<int> Execute() => Provide(ChargeObserved(1), "resource");
+    private IStep<int> Execute() => Provide(new ChargeObserved(1), "resource");
 }
 
 [Step]
 internal sealed partial record RecoveredCharge
 {
     private IStep<int> Execute()
-        => ChargeObserved(-1)
-            .OrElse(failure =>
-                failure switch
-                {
-                    ObservedDecline => ReadObserved(7),
-                    _ => failure
-                }
-            );
+        => new ChargeObserved(-1).OrElse(failure =>
+            failure switch
+            {
+                ObservedDecline => new ReadObserved(7),
+                _ => failure
+            }
+        );
 }
 
 [Step]
 internal sealed partial record ChosenCharge(bool Pick)
 {
-    private IStep<int> Execute() => Pick ? ChargeObserved(1) : ReadObserved(2);
+    private IStep<int> Execute() => Pick ? new ChargeObserved(1) : new ReadObserved(2);
 }
 
 internal static class Cancel
@@ -1450,37 +1456,37 @@ internal static class Cancel
 [Step]
 internal sealed partial record CancelsForCharge(CancellationTokenSource Source)
 {
-    private IStep<int> Execute() => ChargeObserved(Cancel.Now(Source));
+    private IStep<int> Execute() => new ChargeObserved(Cancel.Now(Source));
 }
 
 [Step]
 internal sealed partial record CancelsForWait(CancellationTokenSource Source)
 {
-    private IStep<int> Execute() => WaitObserved(Task.FromResult(Cancel.Now(Source)));
+    private IStep<int> Execute() => new WaitObserved(Task.FromResult(Cancel.Now(Source)));
 }
 
 [Step]
 internal sealed partial record CancelsForCheckout(CancellationTokenSource Source)
 {
-    private IStep<int> Execute() => ObservedCheckout(Cancel.Now(Source));
+    private IStep<int> Execute() => new ObservedCheckout(Cancel.Now(Source));
 }
 
 [Step]
 internal sealed partial record CancelsForNestedCharge(CancellationTokenSource Source)
 {
-    private IStep<int> Execute() => CancelsForCharge(Source);
+    private IStep<int> Execute() => new CancelsForCharge(Source);
 }
 
 [Step]
 internal sealed partial record RetriedObserved(StrongBox<int> Attempts)
 {
-    private IStep<int> Execute() => FlakyObserved(Attempts).Retry(On<ObservedDecline>(Recurs(2)));
+    private IStep<int> Execute() => new FlakyObserved(Attempts).Retry(On<ObservedDecline>(Recurs(2)));
 }
 
 [Step]
 internal sealed partial record TimedObserved(int Amount)
 {
-    private IStep<int> Execute() => ChargeObserved(Amount).Timeout(TimeSpan.FromMinutes(1));
+    private IStep<int> Execute() => new ChargeObserved(Amount).Timeout(TimeSpan.FromMinutes(1));
 }
 
 [Step]
@@ -1493,33 +1499,38 @@ internal sealed partial record NextObserved(IStep<int> Next)
 internal sealed partial record CountDownObserved(int Depth)
 {
     private IStep<int> Execute()
-        => ReadObserved(Depth).Then(value => value == 0 ? (IStep<int>)ReadObserved(100) : CountDownObserved(value - 1));
+        => new ReadObserved(Depth).Then(value =>
+            value == 0 ? (IStep<int>)new ReadObserved(100) : Steps.CountDownObserved(value - 1)
+        );
 }
 
 [Step]
 internal sealed partial record BothObserved
 {
-    private IStep<(int, int)> Execute() => WhenAll(ChargeObserved(1), ChargeObserved(2));
+    private IStep<(int, int)> Execute() => WhenAll(new ChargeObserved(1), new ChargeObserved(2));
 }
 
 [Step]
 internal sealed partial record ValidatedCharges
 {
     private IStep<int> Execute()
-        => Validate(ChargeObserved(-1), OnlyCharges(2), Validate(ReadObserved(1), ChargeObserved(-3)))
+        => Validate(new ChargeObserved(-1), new OnlyCharges(2), Validate(new ReadObserved(1), new ChargeObserved(-3)))
             .Map((direct, linked, nested) => direct + linked + nested.Item2);
 }
 
-[Step]
-internal sealed partial record AuditObserved<T>(IStep<T> Next, int Id)
+internal static partial class Audits
 {
-    private IStep<T> Execute() => from value in Next from audit in ReadObserved(Id) select value;
+    [Step]
+    internal sealed partial record AuditObserved<T>(IStep<T> Next, int Id)
+    {
+        private IStep<T> Execute() => from value in Next from audit in new ReadObserved(Id) select value;
+    }
 }
 
 [Step]
 internal sealed partial record WrappedObserved
 {
-    private IStep<int> Execute() => ChargeObserved(1).AuditObserved(7);
+    private IStep<int> Execute() => new ChargeObserved(1).AuditObserved(7);
 }
 
 [Step]
@@ -1549,33 +1560,33 @@ internal sealed partial record BuildsSyncTwice
 [Step]
 internal sealed partial record PassesCharge
 {
-    private IStep<int> Execute() => NextObserved(ChargeObserved(3));
+    private IStep<int> Execute() => new NextObserved(new ChargeObserved(3));
 }
 
 [Step]
 internal sealed partial record PassesHandwritten
 {
-    private IStep<int> Execute() => NextObserved(new HandwrittenCharge(2));
+    private IStep<int> Execute() => new NextObserved(new HandwrittenCharge(2));
 }
 
 [Step]
 internal sealed partial record CallsBlockObserved(TaskCompletionSource Entered)
 {
-    private IStep<int> Execute() => BlockObserved(Entered);
+    private IStep<int> Execute() => new BlockObserved(Entered);
 }
 
 [Step]
 internal sealed partial record CallsWaitObserved(Task<int> Value)
 {
-    private IStep<int> Execute() => WaitObserved(Value);
+    private IStep<int> Execute() => new WaitObserved(Value);
 }
 
 [Step]
 internal sealed partial record CancelsThenCharges(CancellationTokenSource Source)
 {
     private IStep<int> Execute()
-        => from value in CancelObserved(Source, false)
-           from paid in ChargeObserved(value)
+        => from value in new CancelObserved(Source, false)
+           from paid in new ChargeObserved(value)
            select paid;
 }
 
@@ -1694,19 +1705,22 @@ internal sealed partial record ReadAmbient
 [Step]
 internal sealed partial record NewWriteThenReads
 {
-    private IStep<int> Execute() => from written in new HandwrittenWrite() from value in ReadAmbient() select value;
+    private IStep<int> Execute() => from written in new HandwrittenWrite() from value in new ReadAmbient() select value;
 }
 
 [Step]
 internal sealed partial record NewSyncWriteThenReads
 {
-    private IStep<int> Execute() => from written in new HandwrittenSyncWrite() from value in ReadAmbient() select value;
+    private IStep<int> Execute()
+        => from written in new HandwrittenSyncWrite()
+           from value in new ReadAmbient()
+           select value;
 }
 
 [Step]
 internal sealed partial record RunsThenReads(IStep<int> Next)
 {
-    private IStep<int> Execute() => from written in Next from value in ReadAmbient() select value;
+    private IStep<int> Execute() => from written in Next from value in new ReadAmbient() select value;
 }
 
 // The roots of the plans that the tests build. Only those plans are run, never a root's own.

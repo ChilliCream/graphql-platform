@@ -4,8 +4,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using static Foam.AspNetCore.Tests.Steps;
-
 namespace Foam.AspNetCore.Tests;
 
 public sealed class CookieAuthenticationTests
@@ -30,10 +28,10 @@ public sealed class CookieAuthenticationTests
                 ordinary.MapGet("/unit", () => TypedResults.NoContent());
 
                 var steps = app.MapGroup("/step").RequireAuthorization();
-                steps.MapGet("/record", () => SaveProduct(new Product(1, "Desk")));
-                steps.MapGet("/text", () => Echo("label"));
-                steps.MapGet("/result", () => AcceptProduct(1));
-                steps.MapGet("/unit", () => DeleteProduct(1));
+                steps.MapGet("/record", () => new SaveProduct(new Product(1, "Desk")));
+                steps.MapGet("/text", () => TextResponses.Echo("label"));
+                steps.MapGet("/result", () => new AcceptProduct(1));
+                steps.MapGet("/unit", () => new DeleteProduct(1));
             },
             services =>
             {

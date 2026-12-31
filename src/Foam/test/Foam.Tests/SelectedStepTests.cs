@@ -49,54 +49,57 @@ public class SelectedStepTests
 
 internal sealed record SelectedStepFailed;
 
-[Step]
-internal partial record EchoSelectedNumber(int Number)
+internal static partial class SelectedNumbers
 {
-    private int Execute() => Number;
-}
+    [Step]
+    internal partial record EchoSelectedNumber(int Number)
+    {
+        private int Execute() => Number;
+    }
 
-[Step]
-internal partial record CheckSelectedNumber(int Number)
-{
-    private Result<Unit> Execute() => Ok();
-}
+    [Step]
+    internal partial record CheckSelectedNumber(int Number)
+    {
+        private Result<Unit> Execute() => Ok();
+    }
 
-[Step]
-internal partial record FailSelectedNumber(int Number)
-{
-    private Result<int> Execute() => Error(new SelectedStepFailed());
+    [Step]
+    internal partial record FailSelectedNumber(int Number)
+    {
+        private Result<int> Execute() => Error(new SelectedStepFailed());
+    }
 }
 
 [Step]
 internal partial record SelectStepAfterOneFrom
 {
     private IStep<int> Execute()
-        => from x in Steps.EchoSelectedNumber(1)
-           select Steps.EchoSelectedNumber(x + 1);
+        => from x in SelectedNumbers.EchoSelectedNumber(1)
+           select SelectedNumbers.EchoSelectedNumber(x + 1);
 }
 
 [Step]
 internal partial record SelectStepAfterTwoFroms
 {
     private IStep<int> Execute()
-        => from x in Steps.EchoSelectedNumber(1)
-           from y in Steps.EchoSelectedNumber(x + 1)
-           select Steps.EchoSelectedNumber(x + y);
+        => from x in SelectedNumbers.EchoSelectedNumber(1)
+           from y in SelectedNumbers.EchoSelectedNumber(x + 1)
+           select SelectedNumbers.EchoSelectedNumber(x + y);
 }
 
 [Step]
 internal partial record SelectStepAfterWhere
 {
     private IStep<int> Execute()
-        => from x in Steps.EchoSelectedNumber(1)
-           where Steps.CheckSelectedNumber(x)
-           select Steps.EchoSelectedNumber(x + 1);
+        => from x in SelectedNumbers.EchoSelectedNumber(1)
+           where SelectedNumbers.CheckSelectedNumber(x)
+           select SelectedNumbers.EchoSelectedNumber(x + 1);
 }
 
 [Step]
 internal partial record SelectFailingStep
 {
     private IStep<int> Execute()
-        => from x in Steps.EchoSelectedNumber(1)
-           select Steps.FailSelectedNumber(x);
+        => from x in SelectedNumbers.EchoSelectedNumber(1)
+           select SelectedNumbers.FailSelectedNumber(x);
 }

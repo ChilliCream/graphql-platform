@@ -7,10 +7,10 @@ internal sealed class ReplaceFirstRead : PlanVisitor
     protected override PlanNode VisitCall<TRoot, TStep, TResult>(
         CallNode<TRoot, TStep, TResult> node)
     {
-        if (Replacements == 0 && node is CallNode<TRoot, ReadValue, int> read)
+        if (Replacements == 0 && node is CallNode<TRoot, Values.ReadValue, int> read)
         {
             Replacements++;
-            return PlanNode.CallAsync<TRoot, ReadValue, int>(
+            return PlanNode.CallAsync<TRoot, Values.ReadValue, int>(
                 static (ref _, _) => new(40),
                 parametersRead: read.ParametersRead,
                 contract: read.Contract,

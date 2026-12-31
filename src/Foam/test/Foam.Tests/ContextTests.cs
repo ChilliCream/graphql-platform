@@ -1,14 +1,16 @@
 using static Foam.Flow;
-using static Foam.Tests.Contexts.Steps;
 
 namespace Foam.Tests.Contexts;
 
 internal sealed record CurrentUser(string Name);
 
-[Step]
-internal readonly partial record struct OptionalNumber
+internal static partial class ContextSteps
 {
-    private Result<int?> Execute([Scoped] int? number) => Ok(number);
+    [Step]
+    internal readonly partial record struct OptionalNumber
+    {
+        private Result<int?> Execute([Scoped] int? number) => Ok(number);
+    }
 }
 
 [Step]
@@ -21,7 +23,7 @@ internal readonly partial record struct DescribeContext
 [Step]
 internal sealed partial record OuterNumber(int Value)
 {
-    private IStep<int?> Execute() => Provide(OptionalNumber(), Value);
+    private IStep<int?> Execute() => Provide(ContextSteps.OptionalNumber(), Value);
 }
 
 [Step]
@@ -40,7 +42,7 @@ public class ContextTests
 
         // act
         var present = await context.InvokeAsync(new OuterNumber(3));
-        var absent = await context.InvokeAsync(OptionalNumber());
+        var absent = await context.InvokeAsync(ContextSteps.OptionalNumber());
 
         // assert
         Assert.Equal(typeof(int?), OuterNumber.Plan.Root.Type);
@@ -57,7 +59,7 @@ public class ContextTests
         var context = StepRuntime.Default.CreateContext(new Services(new CurrentUser("Reader")), request.Token);
 
         // act
-        var result = await context.InvokeAsync(DescribeContext());
+        var result = await context.InvokeAsync(new DescribeContext());
 
         // assert
         Assert.Equal("Reader", result.Value);
@@ -71,7 +73,7 @@ public class ContextTests
 
         // act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            context.InvokeAsync(DescribeContext()).AsTask()
+            context.InvokeAsync(new DescribeContext()).AsTask()
         );
 
         // assert
@@ -87,7 +89,7 @@ public class ContextTests
 
         // act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            context.InvokeAsync(ContextualNumber()).AsTask()
+            context.InvokeAsync(new ContextualNumber()).AsTask()
         );
 
         // assert

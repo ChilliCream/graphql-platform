@@ -24,7 +24,7 @@ using Foam;
 [Step] public partial record Pipeline
 {
     private static string? MaybeNull(int x) => x == 0 ? "ok" : null;
-    private IStep<int> Execute() => Steps.Value(3).Map(x => MaybeNull(x).Length);
+    private IStep<int> Execute() => new Value(3).Map(x => MaybeNull(x).Length);
 }
 SOURCE
 cat > .editorconfig <<'CONFIG'

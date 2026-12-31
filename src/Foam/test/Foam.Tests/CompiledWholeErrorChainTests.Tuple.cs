@@ -56,7 +56,7 @@ public partial record WholeErrorTupleChain(int Mode, bool MapError, WholeErrorDe
 {
     private IStep<int> Execute()
         => MapError
-            ? Steps
+            ? WholeErrors
                 .WholeErrorLoad(Mode, Denied, new(false))
                 .Map(x => (A: x, B: x + 1))
                 .MapError(error =>
@@ -67,7 +67,7 @@ public partial record WholeErrorTupleChain(int Mode, bool MapError, WholeErrorDe
                     }
                 )
                 .Map(t => t.A + t.B)
-            : Steps
+            : WholeErrors
                 .WholeErrorLoad(Mode, Denied, new(false))
                 .Map(x => (x, x + 1))
                 .OrElse(error =>

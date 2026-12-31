@@ -34,7 +34,7 @@ public sealed class PlanRewriteTests
         var value = PlanNode.Parameter<int>("value", new("Bindings.cs", 4, 9));
         var offset = PlanNode.Parameter<int>("offset");
         var call =
-            PlanNode.CallAsync<TraceRoot, DoubleNumber, int>(
+            PlanNode.CallAsync<TraceRoot, BoundSteps.DoubleNumber, int>(
                 (ref _, scope) => new(scope.Get(value) + scope.Get(offset)),
                 [value, offset],
                 location: new("Calculation.cs", 12, 8));
@@ -67,10 +67,12 @@ public sealed class PlanRewriteTests
         var root = PlanNode.Then(PlanNode.Ok<TraceRoot, int>(21), PlanNode.Lambda(value, call));
         var original = new Plan<TraceRoot, int>(root);
         var read =
-            PlanNode.CallAsync<IncrementTwice, DoubleNumber, int>((ref _, scope) => new(scope.Get(value)), [value]);
+            PlanNode.CallAsync<IncrementTwice, BoundSteps.DoubleNumber, int>(
+                (ref _, scope) => new(scope.Get(value)),
+                [value]);
         var callee = suspend
             ? PlanNode.Then(
-                PlanNode.CallAsync<IncrementTwice, AddOffset, int>((ref _, _) => new(0, gate.Task)),
+                PlanNode.CallAsync<IncrementTwice, BoundSteps.AddOffset, int>((ref _, _) => new(0, gate.Task)),
                 PlanNode.Lambda(PlanNode.Parameter<int>("ignored"), read))
             : (PlanNode<IncrementTwice, int>)read;
 
@@ -102,7 +104,8 @@ public sealed class PlanRewriteTests
     public void Plan_Should_RejectTheDetachedSelector_When_GeneratedOkReadsAVariable()
     {
         // arrange
-        var root = Assert.IsType<ThenNode<IncrementThenProject, Increment, int>>(IncrementThenProject.Plan.Root);
+        var root =
+            Assert.IsType<ThenNode<IncrementThenProject, BoundSteps.Increment, int>>(IncrementThenProject.Plan.Root);
         var map = Assert.IsType<MapNode<IncrementThenProject, int, int>>(root.Continuation.Body);
         var read = Assert.IsType<OkNode<IncrementThenProject, int>>(map.Selector.Body);
 
@@ -177,7 +180,7 @@ public sealed class PlanRewriteTests
     public void Update_Should_RejectAFactoryChange_When_TheCallIsNotAComposition()
     {
         // arrange
-        var call = PlanNode.CallAsync<TraceRoot, DoubleNumber, int>(static (ref _, _) => new(4));
+        var call = PlanNode.CallAsync<TraceRoot, BoundSteps.DoubleNumber, int>(static (ref _, _) => new(4));
 
         // act
         var error = Assert.Throws<InvalidOperationException>(() => call.Update(static (ref _, _) => new(5), []));
@@ -192,7 +195,7 @@ public sealed class PlanRewriteTests
     {
         // arrange
         var original = IncrementTwice.Plan;
-        var root = Assert.IsType<ThenNode<IncrementTwice, Increment, int>>(original.Root);
+        var root = Assert.IsType<ThenNode<IncrementTwice, BoundSteps.Increment, int>>(original.Root);
         var request = new IncrementTwice(4);
 
         // act
@@ -204,7 +207,7 @@ public sealed class PlanRewriteTests
         Assert.Equal(10, changed.Value);
         Assert.Equal(6, unchanged.Value);
         Assert.Same(root, IncrementTwice.Plan.Root);
-        var newRoot = Assert.IsType<ThenNode<IncrementTwice, Increment, int>>(rewritten.Root);
+        var newRoot = Assert.IsType<ThenNode<IncrementTwice, BoundSteps.Increment, int>>(rewritten.Root);
         Assert.NotSame(root, newRoot);
         Assert.Same(root.Source, newRoot.Source);
         Assert.Same(root.Continuation.Parameter, newRoot.Continuation.Parameter);
@@ -220,7 +223,7 @@ public sealed class PlanRewriteTests
         var sequence = Assert.IsType<ThenNode<IncrementAfterOffset, int, int>>(root.Continuation.Body);
         var call = sequence.Continuation.Body;
         var replacement =
-            PlanNode.CallAsync<IncrementAfterOffset, DoubleNumber, int>(
+            PlanNode.CallAsync<IncrementAfterOffset, BoundSteps.DoubleNumber, int>(
                 (ref _, scope) => new(scope.Get(sequence.Continuation.Parameter)),
                 [sequence.Continuation.Parameter],
                 location: call.Location);
@@ -258,11 +261,11 @@ public sealed class PlanRewriteTests
     {
         // arrange
         var original = IncrementTwice.Plan;
-        var root = Assert.IsType<ThenNode<IncrementTwice, Increment, int>>(original.Root);
+        var root = Assert.IsType<ThenNode<IncrementTwice, BoundSteps.Increment, int>>(original.Root);
         var sequence = Assert.IsType<ThenNode<IncrementTwice, int, int>>(root.Continuation.Body);
         var second = sequence.Continuation.Body;
         var replacement =
-            PlanNode.CallAsync<IncrementTwice, DoubleNumber, int>(
+            PlanNode.CallAsync<IncrementTwice, BoundSteps.DoubleNumber, int>(
                 (ref _, scope) => new(scope.Get(sequence.Continuation.Parameter)),
                 [sequence.Continuation.Parameter],
                 location: second.Location);
@@ -270,7 +273,8 @@ public sealed class PlanRewriteTests
 
         // act
         var rewritten = original.Replace(second, replacement);
-        var allCalls = original.ReplaceAsync<Increment, DoubleNumber, int>(static step => new(step.Value));
+        var allCalls =
+            original.ReplaceAsync<BoundSteps.Increment, BoundSteps.DoubleNumber, int>(static step => new(step.Value));
 
         // assert
         Assert.Equal(6, (await StepRuntime.Default.ExecuteAsync(original, request, default)).Value);
@@ -308,7 +312,7 @@ public sealed class PlanRewriteTests
         var b = PlanNode.Parameter<int>("b");
         var c = PlanNode.Parameter<int>("c");
         var call =
-            PlanNode.CallAsync<TraceRoot, DoubleNumber, int>(
+            PlanNode.CallAsync<TraceRoot, BoundSteps.DoubleNumber, int>(
                 (ref trace, scope) =>
                 {
                     trace.Events.Add("call");
@@ -408,7 +412,8 @@ public sealed class PlanRewriteTests
         var request = new IncrementAfterNested(4);
 
         // act
-        var rewritten = original.ReplaceAsync<Increment, DoubleNumber, int>(static step => new(step.Value));
+        var rewritten =
+            original.ReplaceAsync<BoundSteps.Increment, BoundSteps.DoubleNumber, int>(static step => new(step.Value));
 
         // assert
         Assert.Equal(7, (await StepRuntime.Default.ExecuteAsync(original, request, default)).Value);
@@ -428,11 +433,15 @@ public sealed class PlanRewriteTests
         // arrange
         var gate = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var original = IncrementOnce.Plan;
-        var source = Assert.IsType<CallNode<IncrementOnce, Increment, int>>(original.Root, exactMatch: false);
+        var source =
+            Assert.IsType<CallNode<IncrementOnce, BoundSteps.Increment, int>>(original.Root, exactMatch: false);
         var request = new IncrementOnce(4, gate.Task);
 
         // act
-        var rewritten = original.ReplaceAsync<Increment, AddOffset, int>(static step => new(step.Value, step.Offset));
+        var rewritten =
+            original.ReplaceAsync<BoundSteps.Increment, BoundSteps.AddOffset, int>(static step =>
+                new(step.Value, step.Offset)
+            );
         var pending = StepRuntime.Default.ExecuteAsync(rewritten, request, default).AsTask();
 
         // assert
@@ -448,7 +457,8 @@ public sealed class PlanRewriteTests
 
         Assert.Equal(7, (await pending).Value);
         Assert.Equal(5, (await StepRuntime.Default.ExecuteAsync(original, request, default)).Value);
-        var replacement = Assert.IsType<CallNode<IncrementOnce, AddOffset, int>>(rewritten.Root, exactMatch: false);
+        var replacement =
+            Assert.IsType<CallNode<IncrementOnce, BoundSteps.AddOffset, int>>(rewritten.Root, exactMatch: false);
         Assert.Equal(source.Location, replacement.Location);
         Assert.Equal(source.ParametersRead, replacement.ParametersRead);
         Assert.Null(replacement.Contract);
@@ -501,7 +511,7 @@ public sealed class PlanRewriteTests
 
         protected override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
         {
-            if (typeof(TStep) != typeof(Increment) || ++_visits != 2)
+            if (typeof(TStep) != typeof(BoundSteps.Increment) || ++_visits != 2)
             {
                 return base.VisitCall(node);
             }
@@ -509,7 +519,7 @@ public sealed class PlanRewriteTests
             return PlanNode.CallAsync<TRoot, Replacement<TResult>, TResult>(
                 (ref TRoot root, Scope scope) =>
                 {
-                    var increment = (Increment)(object)node.Create(ref root, scope);
+                    var increment = (BoundSteps.Increment)(object)node.Create(ref root, scope);
                     return new((TResult)(object)(increment.Value * 2));
                 },
                 node.ParametersRead,

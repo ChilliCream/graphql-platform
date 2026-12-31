@@ -1,5 +1,4 @@
 using Foam.Tests.Projects;
-using static Foam.Tests.Projects.Steps;
 
 namespace Foam.Tests;
 
@@ -16,14 +15,16 @@ public class ExecutionTests
 
         // act
         var fluent = await context.InvokeAsync(new RenameWithMethods(1, "Next"));
+        var grouped = await context.InvokeAsync(new RenameWithGroupedLambda(1, "Next"));
         var query = await context.InvokeAsync(new RenameWithLinq(1, "Next"));
         var operators = await context.InvokeAsync(new RenameWithOperators(1, "Next"));
 
         // assert
         Assert.Equal(new Project(1, "Next"), fluent.Value);
+        Assert.Equal(fluent.Value, grouped.Value);
         Assert.Equal(fluent.Value, query.Value);
         Assert.Equal(fluent.Value, operators.Value);
-        Assert.Equal(Enumerable.Repeat(new[] { "lookup", "check", "rename", "save" }, 3).SelectMany(a => a), store.Log);
+        Assert.Equal(Enumerable.Repeat(new[] { "lookup", "check", "rename", "save" }, 4).SelectMany(a => a), store.Log);
     }
 
     [Theory]
@@ -53,7 +54,7 @@ public class ExecutionTests
         var executor = new StepExecutor(new Store());
 
         // act
-        var result = await executor.ExecuteAsync(Lookup(0), TestContext.Current.CancellationToken);
+        var result = await executor.ExecuteAsync(new Lookup(0), TestContext.Current.CancellationToken);
 
         // assert
         Assert.False(result.IsOk);
@@ -112,7 +113,7 @@ public class ExecutionTests
     public void Root_Should_ExposeTheCompositionShape_When_NoProviderExists()
     {
         // arrange
-        var plan = Projects.RenameWithOperators.Plan;
+        var plan = RenameWithOperators.Plan;
 
         // act
         var root = plan.Root;
@@ -120,7 +121,7 @@ public class ExecutionTests
         // assert
         Assert.Equal(PlanNodeType.Then, root.NodeType);
         Assert.Equal(typeof(Project), root.Type);
-        Assert.Same(root, Projects.RenameWithOperators.Plan.Root);
+        Assert.Same(root, RenameWithOperators.Plan.Root);
     }
 
     [Fact]

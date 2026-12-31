@@ -1,7 +1,10 @@
 namespace Foam.AspNetCore.Tests;
 
-[Step]
-internal readonly partial record struct Echo(string? Text)
+internal static partial class TextResponses
 {
-    private string? Execute() => Text;
+    [Step]
+    internal readonly partial record struct Echo(string? Text)
+    {
+        private string? Execute() => Text;
+    }
 }

@@ -9,7 +9,7 @@ public sealed class HandlerRuleTests
         using System;
         using Foam;
         using static Foam.Flow;
-        using static Demo.Steps;
+        using static Demo.SExtensions;
         namespace Demo;
 
         public sealed record Missing(bool Retry = false);
@@ -18,44 +18,47 @@ public sealed class HandlerRuleTests
         public readonly record struct MissingValue;
         public readonly record struct DeniedValue;
 
-        [Step] public sealed partial record LoadValue(bool Exists)
+        public static partial class S
         {
-            private Result<int> Execute() => Exists ? Error(new MissingValue()) : Error(new DeniedValue());
-        }
+            [Step] public sealed partial record LoadValue(bool Exists)
+            {
+                private Result<int> Execute() => Exists ? Error(new MissingValue()) : Error(new DeniedValue());
+            }
 
-        [Step] public sealed partial record LoadPair
-        {
-            private Result<(int Left, string Right)> Execute() => Error(new Missing());
-        }
+            [Step] public sealed partial record LoadPair
+            {
+                private Result<(int Left, string Right)> Execute() => Error(new Missing());
+            }
 
-        [Step] public sealed partial record PairLeaf
-        {
-            private Result<(int First, string Second)> Execute() => Ok((1, "two"));
-        }
+            [Step] public sealed partial record PairLeaf
+            {
+                private Result<(int First, string Second)> Execute() => Ok((1, "two"));
+            }
 
-        [Step] public sealed partial record LoadNullable
-        {
-            private Result<int?> Execute() => Error(new Missing());
-        }
+            [Step] public sealed partial record LoadNullable
+            {
+                private Result<int?> Execute() => Error(new Missing());
+            }
 
-        [Step] public sealed partial record Load(bool Exists)
-        {
-            private Result<int> Execute() => Exists ? Error(new Missing()) : Error(new Denied());
-        }
+            [Step] public sealed partial record Load(bool Exists)
+            {
+                private Result<int> Execute() => Exists ? Error(new Missing()) : Error(new Denied());
+            }
 
-        [Step] public sealed partial record IntLeaf
-        {
-            private Result<int> Execute() => Ok(1);
-        }
+            [Step] public sealed partial record IntLeaf
+            {
+                private Result<int> Execute() => Ok(1);
+            }
 
-        [Step] public sealed partial record StringLeaf
-        {
-            private Result<string> Execute() => Ok("text");
-        }
+            [Step] public sealed partial record StringLeaf
+            {
+                private Result<string> Execute() => Ok("text");
+            }
 
-        [Step] public readonly partial record struct StructLoad(bool Exists)
-        {
-            private Result<int> Execute() => Exists ? Error(new Missing()) : Error(new Denied());
+            [Step] public readonly partial record struct StructLoad(bool Exists)
+            {
+                private Result<int> Execute() => Exists ? Error(new Missing()) : Error(new Denied());
+            }
         }
         """;
 
@@ -238,7 +241,9 @@ public sealed class HandlerRuleTests
     [InlineData("Load(true)?.Map(x => x)?.OrElse(_ => StringLeaf())", "FOAM308")]
     [InlineData("Load(true)?.MapError(_ => StringLeaf())", "FOAM307")]
     [InlineData("Load(true)?.OrElse(error => error switch { Missing => Ok(1) })", "FOAM310")]
-    [InlineData("((StructLoad?)new StructLoad(true))?.OrElse(error => error switch { Missing => Ok(1) })!", "FOAM310")]
+    [InlineData(
+        "((S.StructLoad?)new S.StructLoad(true))?.OrElse(error => error switch { Missing => Ok(1) })!",
+        "FOAM310")]
     public async Task ChecksAHandlerCalledThroughConditionalAccess(string expression, string id)
     {
         var diagnostic = Assert.Single(await Make(expression, insideStep: false).Run().AnalyzeAsync());

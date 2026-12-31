@@ -10,7 +10,7 @@ public sealed class PlanTextTests
             PlanNode.Call<ReadTwice, Lookup, int>(
                 static (ref request, _) => new(request.Id),
                 static () =>
-                    PlanNode.CallAsync<Lookup, ReadNumber, int>(
+                    PlanNode.CallAsync<Lookup, Reads.ReadNumber, int>(
                         static (ref request, _) => new(request.Id),
                         location: new("/checkout/Lookup.cs", 10, 1))));
 
@@ -18,7 +18,7 @@ public sealed class PlanTextTests
         var text = plan.ToText();
 
         // assert
-        Assert.Equal("Call Foam.Testing.Tests.Lookup\n  Call Foam.Testing.Tests.ReadNumber\n", text);
+        Assert.Equal("Call Foam.Testing.Tests.Lookup\n  Call Foam.Testing.Tests.Reads+ReadNumber\n", text);
     }
 
     [Fact]

@@ -1,6 +1,4 @@
 using static Foam.Flow;
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 [Step]
@@ -8,23 +6,27 @@ internal sealed partial record NestedBefore(int Id, CancellationToken Token)
 {
     private IStep<int> Execute()
         => Using(
-                Hold(Id - 1),
+                ValueSteps.Hold(Id - 1),
                 lease =>
                     Provide(
                         WhenAll(
-                            Hold(lease).Do(Note("check")).Finally(Note("branch cleanup")),
-                            Hold(lease - 5)
+                            ValueSteps
+                                .Hold(lease)
+                                .Do(ValueSteps.Note("check"))
+                                .Finally(ValueSteps.Note("branch cleanup")),
+                            ValueSteps
+                                .Hold(lease - 5)
                                 .OrElse(error =>
                                     error switch
                                     {
-                                        Busy => Compute(0),
+                                        Busy => ValueSteps.Compute(0),
                                         _ => error
                                     }
                                 )),
                         Token,
                         () => Error(new AccessDenied(lease))),
-                _ => Note("release"))
-            .Then(pair => Compute(pair.Item1 + pair.Item2))
-            .Finally(Note("outside cleanup"))
-            .Then(total => Hold(total));
+                _ => ValueSteps.Note("release"))
+            .Then(pair => ValueSteps.Compute(pair.Item1 + pair.Item2))
+            .Finally(ValueSteps.Note("outside cleanup"))
+            .Then(total => ValueSteps.Hold(total));
 }

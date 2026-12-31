@@ -1,7 +1,10 @@
 namespace Foam.Tests.PlanExplanation;
 
-[Step]
-internal readonly partial record struct Note(string Name = "")
+internal static partial class ValueSteps
 {
-    private void Execute() { }
+    [Step]
+    internal readonly partial record struct Note(string Name = "")
+    {
+        private void Execute() { }
+    }
 }

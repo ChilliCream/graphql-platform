@@ -1,7 +1,5 @@
 using Foam.Tests.FixedExecution;
 using static Foam.Flow;
-using static Foam.Tests.FixedExecution.Steps;
-
 namespace Foam.Tests;
 
 [Step]
@@ -11,8 +9,8 @@ internal sealed partial record ReadOkBranch(int Value, bool Wrap, ExecutionProbe
         => Wrap
             ? Value == 0
                 ? Error(Probe.Error)
-                : Ok((IStep<int>)FixedAlternate(Value, Probe))
+                : Ok((IStep<int>)new FixedAlternate(Value, Probe))
             : Value == 0
                 ? Ok(17)
-                : FixedAlternate(Value, Probe);
+                : new FixedAlternate(Value, Probe);
 }

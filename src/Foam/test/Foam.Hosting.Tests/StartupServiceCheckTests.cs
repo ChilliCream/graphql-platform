@@ -218,7 +218,7 @@ public sealed class StartupServiceCheckTests
         // assert
         Assert.Contains(
             $"No service of type '{Namespace}AuditLog' is registered for '{Namespace}WriteAudit' at "
-                + "StartupSteps.cs(18,17). Register the services",
+                + "StartupSteps.cs(17,17). Register the services",
             error.Message);
         Assert.Equal("FOAM928", error.Data["foam.code"]);
     }
@@ -306,7 +306,7 @@ public sealed class StartupServiceCheckTests
         // assert
         Assert.Contains(
             $"not registered. No service of type '{Fixtures}Domain.IStock<{Namespace}Archive>' is registered for "
-                + $"'{Fixtures}Domain.CountStock<{Namespace}Archive>' at StartupSteps.cs(57,37). Register the services",
+                + $"'{Fixtures}Domain.CountStock<{Namespace}Archive>' at StartupSteps.cs(56,37). Register the services",
             error.Message);
         Assert.Equal("FOAM928", error.Data["foam.code"]);
     }
@@ -328,7 +328,7 @@ public sealed class StartupServiceCheckTests
         // assert
         Assert.Contains(
             $"not registered. No service of type '{Fixtures}Domain.IPriceList' is registered for "
-                + $"'{Fixtures}Domain.GetPrice' at StartupSteps.cs(63,37). Register the services",
+                + $"'{Fixtures}Domain.GetPrice' at StartupSteps.cs(62,37). Register the services",
             error.Message);
         Assert.Equal("FOAM928", error.Data["foam.code"]);
     }

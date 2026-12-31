@@ -78,5 +78,5 @@ internal readonly partial record struct AssignSeat(int Seat)
 [Step]
 internal sealed partial record GetSeatAssignment(int Seat) : IQuery<GetSeatAssignment.Result>
 {
-    private IStep<AssignSeat.Success> Execute() => Steps.AssignSeat(Seat);
+    private IStep<AssignSeat.Success> Execute() => new AssignSeat(Seat);
 }

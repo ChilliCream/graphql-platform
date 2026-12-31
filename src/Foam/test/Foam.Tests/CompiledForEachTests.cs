@@ -339,45 +339,51 @@ public sealed class CompiledForEachTests
     }
 }
 
-[Step]
-public readonly partial record struct DoubleItem(int Item)
+public static partial class CollectItems
 {
-    private int Execute() => Item * 2;
+    [Step]
+    public readonly partial record struct DoubleItem(int Item)
+    {
+        private int Execute() => Item * 2;
+    }
 }
 
 [Step]
 public readonly partial record struct CollectEach(int[] Lines)
 {
-    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines, line => Steps.DoubleItem(line));
+    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines, line => CollectItems.DoubleItem(line));
 }
 
 [Step]
 public readonly partial record struct CollectNullableEach(int[]? Lines)
 {
-    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines!, line => Steps.DoubleItem(line));
+    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines!, line => CollectItems.DoubleItem(line));
 }
 
 public sealed record LoopOrder(List<int> Lines);
 
-[Step]
-public readonly partial record struct ReadLoopOrder
+public static partial class CollectItems
 {
-    private LoopOrder Execute() => new([3, 1, 2]);
+    [Step]
+    public readonly partial record struct ReadLoopOrder
+    {
+        private LoopOrder Execute() => new([3, 1, 2]);
+    }
 }
 
 [Step]
 public readonly partial record struct CollectOrder
 {
     private IStep<ImmutableArray<int>> Execute()
-        => Steps.ReadLoopOrder().Then(order => ForEach(order.Lines, line => Steps.DoubleItem(line)));
+        => CollectItems.ReadLoopOrder().Then(order => ForEach(order.Lines, line => CollectItems.DoubleItem(line)));
 }
 
 [Step]
 public readonly partial record struct CollectQuery
 {
     private IStep<ImmutableArray<int>> Execute()
-        => from order in Steps.ReadLoopOrder()
-           from results in ForEach(order.Lines, line => Steps.DoubleItem(line))
+        => from order in CollectItems.ReadLoopOrder()
+           from results in ForEach(order.Lines, line => CollectItems.DoubleItem(line))
            select results;
 }
 
@@ -385,20 +391,20 @@ public readonly partial record struct CollectQuery
 public readonly partial record struct CollectShadowed
 {
     private IStep<ImmutableArray<int>> Execute()
-        => Steps
+        => CollectItems
             .ReadLoopOrder()
-            .Then(order => ForEach(order.Lines.Where(order => order > 1), line => Steps.DoubleItem(line)));
+            .Then(order => ForEach(order.Lines.Where(order => order > 1), line => CollectItems.DoubleItem(line)));
 }
 
 [Step]
 public readonly partial record struct CollectLinkedOk
 {
     private IStep<ImmutableArray<int>> Execute()
-        => Steps
+        => CollectItems
             .ReadLoopOrder()
             .Then(order =>
                 ForEach(order.Lines, line => Ok(line * order.Lines.Count))
-                    .Then(results => ForEach(results, result => Steps.DoubleItem(result)))
+                    .Then(results => ForEach(results, result => CollectItems.DoubleItem(result)))
             );
 }
 
@@ -406,13 +412,13 @@ public readonly partial record struct CollectLinkedOk
 public readonly partial record struct CollectNested(int[][] Lines)
 {
     private IStep<ImmutableArray<ImmutableArray<int>>> Execute()
-        => ForEach(Lines, row => ForEach(row, line => Steps.DoubleItem(line + row[0])));
+        => ForEach(Lines, row => ForEach(row, line => CollectItems.DoubleItem(line + row[0])));
 }
 
 [Step]
 public readonly partial record struct CollectUnit(int[] Lines)
 {
-    private IStep<Unit> Execute() => ForEach(Lines, line => Steps.DoubleItem(line).Then(_ => Ok()));
+    private IStep<Unit> Execute() => ForEach(Lines, line => CollectItems.DoubleItem(line).Then(_ => Ok()));
 }
 
 [Step]
@@ -481,60 +487,68 @@ public sealed class LoopRun(string action, int target, LoopError error, InvalidO
     public void Dispose() => _cancellation.Dispose();
 }
 
-[Step]
-public readonly partial record struct RunLoopItem(int Item, LoopRun Loop)
+public static partial class LoopItems
 {
-    private Result<int> Execute() => Loop.Execute(Item) is { IsOk: true } result ? Ok(result.Value) : Error(Loop.Error);
-}
-
-[Step]
-public readonly partial record struct RunLoopItemAsync(int Item, LoopRun Loop)
-{
-    private async ValueTask<Result<int>> Execute()
+    [Step]
+    public readonly partial record struct RunLoopItem(int Item, LoopRun Loop)
     {
-        Loop.StartedAsync.TrySetResult();
-        await Loop.Resume.Task.ConfigureAwait(false);
-        return Loop.Execute(Item) is { IsOk: true } result ? Ok(result.Value) : Error(Loop.Error);
+        private Result<int> Execute()
+            => Loop.Execute(Item) is { IsOk: true } result ? Ok(result.Value) : Error(Loop.Error);
+    }
+
+    [Step]
+    public readonly partial record struct RunLoopItemAsync(int Item, LoopRun Loop)
+    {
+        private async ValueTask<Result<int>> Execute()
+        {
+            Loop.StartedAsync.TrySetResult();
+            await Loop.Resume.Task.ConfigureAwait(false);
+            return Loop.Execute(Item) is { IsOk: true } result ? Ok(result.Value) : Error(Loop.Error);
+        }
     }
 }
 
 [Step]
 public sealed partial record CollectSyncRun(IEnumerable<int> Lines, LoopRun Loop)
 {
-    private IStep<ImmutableArray<int>> Execute() => ForEach(Lines, item => Steps.RunLoopItem(Loop.Start(item), Loop));
+    private IStep<ImmutableArray<int>> Execute()
+        => ForEach(Lines, item => LoopItems.RunLoopItem(Loop.Start(item), Loop));
 }
 
 [Step]
 public sealed partial record CollectAsyncRun(IEnumerable<int> Lines, LoopRun Loop)
 {
     private IStep<ImmutableArray<int>> Execute()
-        => ForEach(Lines, item => Steps.RunLoopItemAsync(Loop.Start(item), Loop));
+        => ForEach(Lines, item => LoopItems.RunLoopItemAsync(Loop.Start(item), Loop));
 }
 
-[Step]
-public readonly partial record struct RunLoopItemUnit(int Item, LoopRun Loop)
+public static partial class LoopItems
 {
-    private Result<Unit> Execute() => Loop.Execute(Item).IsOk ? Ok() : Error(Loop.Error);
-}
-
-[Step]
-public readonly partial record struct RunLoopItemAsyncUnit(int Item, LoopRun Loop)
-{
-    private async ValueTask<Result<Unit>> Execute()
+    [Step]
+    public readonly partial record struct RunLoopItemUnit(int Item, LoopRun Loop)
     {
-        await Task.Yield();
-        return Loop.Execute(Item).IsOk ? Ok() : Error(Loop.Error);
+        private Result<Unit> Execute() => Loop.Execute(Item).IsOk ? Ok() : Error(Loop.Error);
+    }
+
+    [Step]
+    public readonly partial record struct RunLoopItemAsyncUnit(int Item, LoopRun Loop)
+    {
+        private async ValueTask<Result<Unit>> Execute()
+        {
+            await Task.Yield();
+            return Loop.Execute(Item).IsOk ? Ok() : Error(Loop.Error);
+        }
     }
 }
 
 [Step]
 public sealed partial record CollectSyncRunUnit(IEnumerable<int> Lines, LoopRun Loop)
 {
-    private IStep<Unit> Execute() => ForEach(Lines, item => Steps.RunLoopItemUnit(Loop.Start(item), Loop));
+    private IStep<Unit> Execute() => ForEach(Lines, item => LoopItems.RunLoopItemUnit(Loop.Start(item), Loop));
 }
 
 [Step]
 public sealed partial record CollectAsyncRunUnit(IEnumerable<int> Lines, LoopRun Loop)
 {
-    private IStep<Unit> Execute() => ForEach(Lines, item => Steps.RunLoopItemAsyncUnit(Loop.Start(item), Loop));
+    private IStep<Unit> Execute() => ForEach(Lines, item => LoopItems.RunLoopItemAsyncUnit(Loop.Start(item), Loop));
 }

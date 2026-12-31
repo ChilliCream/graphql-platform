@@ -79,7 +79,6 @@ internal static partial class CompilerWorkload
         var plans = new StringBuilder(
             """
             using Foam;
-            using static Registrations.Steps;
             namespace Registrations;
             public sealed class Clock;
             [Step] public sealed partial record Fetch<T> { private int Execute(Clock clock) => 1; }
@@ -88,7 +87,7 @@ internal static partial class CompilerWorkload
         for (var i = 0; i < planCount; i++)
         {
             plans.AppendLine(
-                $"[Step] public sealed partial record Pick{i} {{ private IStep<int> Execute() => Fetch<int>(); }}");
+                $"[Step] public sealed partial record Pick{i} {{ private IStep<int> Execute() => new Fetch<int>(); }}");
         }
 
         return compilation
@@ -127,7 +126,7 @@ internal static partial class CompilerWorkload
             EditKind.Unrelated => ("Unused.cs", "1", "2"),
             EditKind.Signature => ("Unused.cs", "int A", "long A"),
             EditKind.LeafBody => ("Group0.cs", "Id == 0", "Id == 1"),
-            EditKind.CompositionBody => ("Group0.cs", "Execute() => Load8(Id)", "Execute() => Load8(Id + 1)"),
+            EditKind.CompositionBody => ("Group0.cs", "Execute() => new Load8(Id)", "Execute() => new Load8(Id + 1)"),
             EditKind.LeafContract => ("Group0.cs", "Error(new Missing0())", "Error(new Gone0())"),
             EditKind.PrivateContract => ("Group0.cs", "Error(new Missing0())", "Error(new Changed0())"),
             EditKind.SharedContract => ("Group0.cs", "Error(new Missing1())", "Error(new Changed1())"),
@@ -169,7 +168,7 @@ internal static partial class CompilerWorkload
     {
         var ns = single || deep ? "AllSteps" : "Area" + group * groupSize / 500;
         var b = new StringBuilder();
-        b.AppendLine($"using Foam; using static Foam.Flow; using static {ns}.Steps; namespace {ns};");
+        b.AppendLine($"using Foam; using static Foam.Flow; namespace {ns};");
         for (var i = group * groupSize; i < Math.Min((group + 1) * groupSize, count); i++)
         {
             if (i == 0)
@@ -182,22 +181,22 @@ internal static partial class CompilerWorkload
             if (deep && i > 0)
             {
                 b.AppendLine(
-                    $"[Step] public readonly partial record struct Load{i}(int Id) {{ private IStep<int> Execute() => Load{i - 1}(Id); }}");
+                    $"[Step] public readonly partial record struct Load{i}(int Id) {{ private IStep<int> Execute() => new Load{i - 1}(Id); }}");
             }
             else if (i % 10 == 9)
             {
                 // The private leaf reaches its root either directly or through a composition.
                 var tail = compareCallers
-                    ? (reusableCaller ? "" : $".Then(x => Load{i - 9}(x))") + ".Then(y => Area0.Steps.Load1(y))"
-                    : $".Then(x => Load{i - 2}(x))";
+                    ? (reusableCaller ? "" : $".Then(x => new Load{i - 9}(x))") + ".Then(y => new Area0.Load1(y))"
+                    : $".Then(x => new Load{i - 2}(x))";
                 b.AppendLine(
-                    $"[Step] public sealed partial record Read{i}(int Id) {{ private IStep<int> Execute() => Load{i - 1}(Id){tail}; }}");
+                    $"[Step] public sealed partial record Read{i}(int Id) {{ private IStep<int> Execute() => new Load{i - 1}(Id){tail}; }}");
             }
             else if (i % 10 == 8)
             {
                 var source = compareCallers && !reusableCaller ? i - 6 : i - 8;
                 b.AppendLine(
-                    $"[Step] public readonly partial record struct Load{i}(int Id) {{ private IStep<int> Execute() => Load{source}(Id).Then(x => Load{i - 1}(x)); }}");
+                    $"[Step] public readonly partial record struct Load{i}(int Id) {{ private IStep<int> Execute() => new Load{source}(Id).Then(x => new Load{i - 1}(x)); }}");
             }
             else
             {

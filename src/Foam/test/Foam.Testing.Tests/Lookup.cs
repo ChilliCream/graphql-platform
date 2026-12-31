@@ -1,12 +1,11 @@
-using static Foam.Testing.Tests.Steps;
-
 namespace Foam.Testing.Tests;
 
 [Step]
 internal sealed partial record Lookup(int Id)
 {
     private IStep<int> Execute()
-        => ReadNumber(Id)
+        => Reads
+            .ReadNumber(Id)
             .OrElse(failure =>
                 failure switch
                 {

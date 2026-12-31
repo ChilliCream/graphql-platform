@@ -14,21 +14,24 @@ public class ScopedIncrementalTests
         public sealed record Missing;
         public sealed record Gone;
 
-        [Step] public readonly partial record struct Leaf(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new Missing());
-        }
+            [Step] public readonly partial record struct Leaf(int Id)
+            {
+                private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new Missing());
+            }
 
-        [Step] public partial record Load(int Id)
-        {
-            private IStep<int> Execute() => global::Area.Steps.Leaf(Id);
+            [Step] public partial record Load(int Id)
+            {
+                private IStep<int> Execute() => global::Area.S.Leaf(Id);
+            }
         }
         """;
 
     [Theory]
-    [InlineData("global::Area.Steps.Load(Id)", false)]
-    [InlineData("new global::Area.Load(Id)", false)]
-    [InlineData("global::Area.Steps.Seed(Id).Wrap()", true)]
+    [InlineData("global::Area.S.Load(Id)", false)]
+    [InlineData("new global::Area.S.Load(Id)", false)]
+    [InlineData("global::Area.S.Seed(Id).Wrap()", true)]
     public void Generate_Should_ReuseOtherNamespaceBindings_When_AContractWithARepeatedNameChanges(
         string expression,
         bool withExtension)
@@ -45,9 +48,12 @@ public class ScopedIncrementalTests
         {
             source = "using AreaTransforms;\n" + source + """
 
-                [Step] public partial record Seed(int Id)
+                public static partial class S
                 {
-                    private Result<int> Execute() => Ok(Id);
+                    [Step] public partial record Seed(int Id)
+                    {
+                        private Result<int> Execute() => Ok(Id);
+                    }
                 }
                 """;
         }
@@ -57,11 +63,12 @@ public class ScopedIncrementalTests
         {
             const string wrapper = """
                 using Foam;
+                using Area;
                 namespace AreaTransforms;
 
                 [Step] public partial record Wrap(IStep<int> Child)
                 {
-                    private IStep<int> Execute() => Child.Then(id => global::Area.Steps.Load(id));
+                    private IStep<int> Execute() => Child.Then(id => global::Area.S.Load(id));
                 }
                 """;
             test.Add(wrapper, "AreaTransforms.cs");
@@ -89,14 +96,17 @@ public class ScopedIncrementalTests
             using Foam;
             namespace Area;
 
-            [Step] public partial record Next(int Id)
+            public static partial class S
             {
-                private IStep<int> Execute() => global::Area.Steps.Load(Id);
+                [Step] public partial record Next(int Id)
+                {
+                    private IStep<int> Execute() => global::Area.S.Load(Id);
+                }
             }
 
             [Step] public partial record Read(int Id)
             {
-                private IStep<int> Execute() => global::Area.Steps.Next(Id);
+                private IStep<int> Execute() => global::Area.S.Next(Id);
             }
             """;
         var other = Steps.Replace("Area", "Other", StringComparison.Ordinal);
@@ -135,15 +145,18 @@ public class ScopedIncrementalTests
         // arrange
         const string header = "using Foam; namespace Area;\n";
         const string next = """
-            [Step] public partial record Next(int Id)
+            public static partial class S
             {
-                private IStep<int> Execute() => global::Area.Steps.Load(Id);
+                [Step] public partial record Next(int Id)
+                {
+                    private IStep<int> Execute() => global::Area.S.Load(Id);
+                }
             }
             """;
         const string reader = """
             [Step] public partial record Read(int Id)
             {
-                private IStep<int> Execute() => global::Area.Steps.Next(Id);
+                private IStep<int> Execute() => global::Area.S.Next(Id);
             }
             """;
         var test = new CompilationTest(Steps);

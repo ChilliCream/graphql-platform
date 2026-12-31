@@ -10,10 +10,13 @@ public sealed class FoamCompilationTests
 
         namespace Sample;
 
-        [Step]
-        public sealed partial record ReadNumber(int Number)
+        public static partial class S
         {
-            private Result<int> Execute() => Flow.Ok(Number);
+            [Step]
+            public sealed partial record ReadNumber(int Number)
+            {
+                private Result<int> Execute() => Flow.Ok(Number);
+            }
         }
         """;
 
@@ -25,14 +28,13 @@ public sealed class FoamCompilationTests
         // arrange
         var source = $$"""
             using Foam;
-            using static Sample.Steps;
 
             namespace Sample;
 
             [Step]
             public {{declaration}} ReadTwice(int Number)
             {
-                private IStep<int> Execute() => ReadNumber(Number).Then(value => ReadNumber(value));
+                private IStep<int> Execute() => S.ReadNumber(Number).Then(value => S.ReadNumber(value));
             }
             """;
 
@@ -50,14 +52,13 @@ public sealed class FoamCompilationTests
         // arrange
         const string source = """
             using Foam;
-            using static Sample.Steps;
 
             namespace Sample;
 
             [Step]
             public sealed partial record Broken(int Number)
             {
-                private IStep<ReadNumber> Execute() => ReadNumber(Number).Map(value => ReadNumber(value));
+                private IStep<S.ReadNumber> Execute() => S.ReadNumber(Number).Map(value => S.ReadNumber(value));
             }
             """;
         var result = FoamCompilation.Verify(ReadNumberSource, source);

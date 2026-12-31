@@ -15,22 +15,25 @@ public sealed class SelfCallingMethodTests
 
         public sealed record Project(int Id, string Name);
 
-        [Step]
-        public sealed partial record RenameProject(int Id, string Name = "New")
+        public static partial class S
         {
-            private Result<Project> Execute() => Ok(new Project(Id, Name));
-        }
+            [Step]
+            public sealed partial record RenameProject(int Id, string Name = "New")
+            {
+                private Result<Project> Execute() => Ok(new Project(Id, Name));
+            }
 
-        [Step]
-        public sealed partial record Load(int Id)
-        {
-            private Result<int> Execute() => Ok(Id);
-        }
+            [Step]
+            public sealed partial record Load(int Id)
+            {
+                private Result<int> Execute() => Ok(Id);
+            }
 
-        [Step]
-        public sealed partial record Audited<T>(IStep<T> Next)
-        {
-            private IStep<T> Execute() => Next;
+            [Step]
+            public sealed partial record Audited<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next;
+            }
         }
         """;
 
@@ -38,10 +41,11 @@ public sealed class SelfCallingMethodTests
     public async Task Analyze_Should_NameBothRepairs_When_AMethodHasTheNameOfItsStep()
     {
         // arrange
-        var test = Create("public static RenameProject RenameProject(int id, string name) => RenameProject(id, name);");
-        var renamed = Create("public static RenameProject Rename(int id, string name) => RenameProject(id, name);");
+        var test = Create(
+            "public static S.RenameProject RenameProject(int id, string name) => RenameProject(id, name);");
+        var renamed = Create("public static S.RenameProject Rename(int id, string name) => RenameProject(id, name);");
         var qualified = Create(
-            "public static RenameProject RenameProject(int id, string name) => Projects.Steps.RenameProject(id, name);");
+            "public static S.RenameProject RenameProject(int id, string name) => Projects.S.RenameProject(id, name);");
 
         // act
         var run = test.Run();
@@ -53,12 +57,12 @@ public sealed class SelfCallingMethodTests
         Assert.Equal(DiagnosticSeverity.Error, issue.Severity);
         Assert.Equal(
             "'ProjectMutations.RenameProject' calls itself and never creates the step 'RenameProject'. "
-                + "Give the method another name, such as 'Rename', or write 'Projects.Steps.RenameProject(id, name)'."
+                + "Give the method another name, such as 'Rename', or write 'global::Projects.S.RenameProject(id, name)'."
                 + DiagnosticMessages.Docs("FOAM604"),
             issue.GetMessage());
         Assert.Equal("RenameProject(id, name)", ReportedCode(issue));
-        Assert.Equal("global::Projects.RenameProject", issue.Properties["foam.step"]);
-        Assert.Equal("Projects.Steps.RenameProject(id, name)", issue.Properties["foam.fix"]);
+        Assert.Equal("global::Projects.S.RenameProject", issue.Properties["foam.step"]);
+        Assert.Equal("global::Projects.S.RenameProject(id, name)", issue.Properties["foam.fix"]);
         Assert.Equal("docs/diagnostics/foam604.md", issue.Properties["foam.docs"]);
         await AssertSilent(renamed);
         await AssertSilent(qualified);
@@ -66,63 +70,63 @@ public sealed class SelfCallingMethodTests
 
     [Theory]
     [InlineData(
-        "public RenameProject RenameProject(int id, string name) => {0};",
+        "public S.RenameProject RenameProject(int id, string name) => {0};",
         "RenameProject(id, name)",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     [InlineData(
-        "public RenameProject RenameProject(int id, string name) => {0};",
+        "public S.RenameProject RenameProject(int id, string name) => {0};",
         "this.RenameProject(id, name)",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     [InlineData(
-        "public static RenameProject RenameProject(int id, string name) => {0};",
+        "public static S.RenameProject RenameProject(int id, string name) => {0};",
         "ProjectMutations.RenameProject(id, name)",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     [InlineData(
-        "public static RenameProject RenameProject(int id, string name) {{ return {0}; }}",
+        "public static S.RenameProject RenameProject(int id, string name) {{ return {0}; }}",
         "(RenameProject(id, name))",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     [InlineData(
-        "public static RenameProject RenameProject(int id, string name = \"New\") => {0};",
+        "public static S.RenameProject RenameProject(int id, string name = \"New\") => {0};",
         "RenameProject(id)",
-        "Projects.Steps.RenameProject(id)")]
+        "global::Projects.S.RenameProject(id)")]
     [InlineData(
-        "public static async Task<RenameProject> RenameProject(int id, string name) => {0};",
+        "public static async Task<S.RenameProject> RenameProject(int id, string name) => {0};",
         "await (RenameProject(id, name))",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     [InlineData(
-        "public static async ValueTask<RenameProject> RenameProject(int id, string name) {{ return {0}; }}",
+        "public static async ValueTask<S.RenameProject> RenameProject(int id, string name) {{ return {0}; }}",
         "await RenameProject(id, name)",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     [InlineData(
-        "public static Task<RenameProject> RenameProject(int id, string name) => {0};",
+        "public static Task<S.RenameProject> RenameProject(int id, string name) => {0};",
         "RenameProject(id, name)",
-        "Task.FromResult(Projects.Steps.RenameProject(id, name))")]
+        "Task.FromResult(global::Projects.S.RenameProject(id, name))")]
     [InlineData(
-        "public static Audited<T> Audited<T>(IStep<T> next) => {0};",
+        "public static S.Audited<T> Audited<T>(IStep<T> next) => {0};",
         "Audited<T>(next)",
-        "Projects.Steps.Audited<T>(next)")]
+        "global::Projects.S.Audited<T>(next)")]
     [InlineData(
-        "public static partial RenameProject RenameProject(int id, string name); "
-            + "public static partial RenameProject RenameProject(int id, string name) => {0};",
+        "public static partial S.RenameProject RenameProject(int id, string name); "
+            + "public static partial S.RenameProject RenameProject(int id, string name) => {0};",
         "RenameProject(id, name)",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     // The interface of the step.
     [InlineData(
         "public IStep<Project> RenameProject(int id, string name) {{ return {0}; }}",
         "this.RenameProject(id, name)",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     [InlineData(
         "public static Task<IStep<Project>> RenameProject(int id, string name) => {0};",
         "RenameProject(id, name)",
-        "Task.FromResult<IStep<Project>>(Projects.Steps.RenameProject(id, name))")]
+        "Task.FromResult<IStep<Project>>(global::Projects.S.RenameProject(id, name))")]
     [InlineData(
         "public static async ValueTask<IStep<Project>> RenameProject(int id, string name) => {0};",
         "await RenameProject(id, name)",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     [InlineData(
         "public static IStep<T> Audited<T>(IStep<T> next) => {0};",
         "Audited(next)",
-        "Projects.Steps.Audited(next)")]
+        "global::Projects.S.Audited(next)")]
     public async Task Analyze_Should_ReportTheReturnedCall_When_ItBindsToTheMethodItself(
         string member,
         string call,
@@ -198,8 +202,8 @@ public sealed class SelfCallingMethodTests
     // The record is visible, its factory is not imported.
     [InlineData("using Projects;")]
     // Only the factory is imported.
-    [InlineData("using static Projects.Steps;")]
-    [InlineData("global using static Projects.Steps;")]
+    [InlineData("using static Projects.SExtensions;")]
+    [InlineData("global using static Projects.SExtensions;")]
     public async Task Analyze_Should_NameTheFactory_When_TheMethodReturnsTheInterfaceOfTheStep(string import)
     {
         // arrange
@@ -216,23 +220,23 @@ public sealed class SelfCallingMethodTests
         Assert.Equal("FOAM604", issue.Id);
         Assert.Equal(
             "'ProjectMutations.RenameProject' calls itself and never creates the step 'RenameProject'. "
-                + "Give the method another name, such as 'Rename', or write 'Projects.Steps.RenameProject(id, name)'."
+                + "Give the method another name, such as 'Rename', or write 'global::Projects.S.RenameProject(id, name)'."
                 + DiagnosticMessages.Docs("FOAM604"),
             issue.GetMessage());
         Assert.Equal("RenameProject(id, name)", ReportedCode(issue));
-        Assert.Equal("global::Projects.RenameProject", issue.Properties["foam.step"]);
-        Assert.Equal("Projects.Steps.RenameProject(id, name)", issue.Properties["foam.fix"]);
+        Assert.Equal("global::Projects.S.RenameProject", issue.Properties["foam.step"]);
+        Assert.Equal("global::Projects.S.RenameProject(id, name)", issue.Properties["foam.fix"]);
     }
 
     [Theory]
     // No step is visible.
     [InlineData("", "Projects.Project", "int id, string name", "id, name")]
     // The step takes other arguments, or has another value.
-    [InlineData("using static Projects.Steps;", "Projects.Project", "string name", "name")]
-    [InlineData("using static Projects.Steps;", "int", "int id, string name", "id, name")]
+    [InlineData("using static Projects.SExtensions;", "Projects.Project", "string name", "name")]
+    [InlineData("using static Projects.SExtensions;", "int", "int id, string name", "id, name")]
     // Two steps fit.
     [InlineData(
-        "using static Archive.Steps; using static Projects.Steps;",
+        "using static Archive.SExtensions; using static Projects.SExtensions;",
         "Projects.Project",
         "int id, string name",
         "id, name")]
@@ -253,10 +257,13 @@ public sealed class SelfCallingMethodTests
 
             namespace Archive;
 
-            [Step]
-            public sealed partial record RenameProject(int Id, string Name)
+            public static partial class S
             {
-                private Result<Projects.Project> Execute() => Ok(new Projects.Project(Id, Name));
+                [Step]
+                public sealed partial record RenameProject(int Id, string Name)
+                {
+                    private Result<Projects.Project> Execute() => Ok(new Projects.Project(Id, Name));
+                }
             }
             """,
             "Archive.cs");
@@ -278,12 +285,12 @@ public sealed class SelfCallingMethodTests
 
     [Theory]
     // The name has one word.
-    [InlineData("public static Load Load(int id) => Load(id);", "Projects.Steps.Load(id)")]
+    [InlineData("public static S.Load Load(int id) => Load(id);", "global::Projects.S.Load(id)")]
     // The first word is taken.
     [InlineData(
-        "public static RenameProject RenameProject(int id, string name) => RenameProject(id, name); "
+        "public static S.RenameProject RenameProject(int id, string name) => RenameProject(id, name); "
             + "public static void Rename() { }",
-        "Projects.Steps.RenameProject(id, name)")]
+        "global::Projects.S.RenameProject(id, name)")]
     public async Task Analyze_Should_SuggestNoName_When_TheFirstWordOfTheStepIsNotFree(string members, string fix)
     {
         // act
@@ -298,33 +305,33 @@ public sealed class SelfCallingMethodTests
 
     [Theory]
     // Another name, or an overload.
-    [InlineData("public static RenameProject Rename(int id, string name) => RenameProject(id, name);")]
-    [InlineData("public static RenameProject Rename(int id, string name) => Rename(id, name);")]
+    [InlineData("public static S.RenameProject Rename(int id, string name) => RenameProject(id, name);")]
+    [InlineData("public static S.RenameProject Rename(int id, string name) => Rename(id, name);")]
     [InlineData(
-        "public static RenameProject RenameProject(int id) => RenameProject(id, \"New\"); "
-            + "public static RenameProject RenameProject(int id, string name) => Steps.RenameProject(id, name);")]
+        "public static S.RenameProject RenameProject(int id) => RenameProject(id, \"New\"); "
+            + "public static S.RenameProject RenameProject(int id, string name) => S.RenameProject(id, name);")]
     // The factory or the constructor.
-    [InlineData("public static RenameProject RenameProject(int id, string name) => Steps.RenameProject(id, name);")]
-    [InlineData("public static RenameProject RenameProject(int id, string name) => new(id, name);")]
+    [InlineData("public static S.RenameProject RenameProject(int id, string name) => S.RenameProject(id, name);")]
+    [InlineData("public static S.RenameProject RenameProject(int id, string name) => new(id, name);")]
     // The recursion can end.
     [InlineData(
-        "public static RenameProject RenameProject(int id, string name) "
-            + "=> id < 0 ? RenameProject(-id, name) : Steps.RenameProject(id, name);")]
+        "public static S.RenameProject RenameProject(int id, string name) "
+            + "=> id < 0 ? RenameProject(-id, name) : S.RenameProject(id, name);")]
     [InlineData(
-        "public static RenameProject RenameProject(int id, string name) "
-            + "{ if (id > 0) { return Steps.RenameProject(id, name); } return RenameProject(-id, name); }")]
+        "public static S.RenameProject RenameProject(int id, string name) "
+            + "{ if (id > 0) { return S.RenameProject(id, name); } return RenameProject(-id, name); }")]
     [InlineData(
         "public ProjectMutations Next { get; init; } = null!; "
-            + "public virtual RenameProject RenameProject(int id, string name) => Next.RenameProject(id, name);")]
+            + "public virtual S.RenameProject RenameProject(int id, string name) => Next.RenameProject(id, name);")]
     // The interface of the step, with an overload, another object, another method or the factory.
     [InlineData(
         "public static IStep<Project> RenameProject(int id) => RenameProject(id, \"New\"); "
-            + "public static IStep<Project> RenameProject(int id, string name) => Steps.RenameProject(id, name);")]
+            + "public static IStep<Project> RenameProject(int id, string name) => S.RenameProject(id, name);")]
     [InlineData(
         "public ProjectMutations Next { get; init; } = null!; "
             + "public virtual IStep<Project> RenameProject(int id, string name) => Next.RenameProject(id, name);")]
     [InlineData("public static IStep<Project> Rename(int id, string name) => RenameProject(id, name);")]
-    [InlineData("public static IStep<Project> RenameProject(int id, string name) => Steps.RenameProject(id, name);")]
+    [InlineData("public static IStep<Project> RenameProject(int id, string name) => S.RenameProject(id, name);")]
     // No step.
     [InlineData("public static int Count(int id) => Count(id);")]
     [InlineData("public sealed record Item(int Id); public static Item GetItem(int id) => GetItem(id);")]
@@ -349,7 +356,7 @@ public sealed class SelfCallingMethodTests
             {
                 private Result<int> Execute() => Ok(Id);
 
-                public static RenameProject RenameProject(int id, string name) => RenameProject(id, name);
+                public static S.RenameProject RenameProject(int id, string name) => RenameProject(id, name);
             }
             """,
             "CountProjects.cs");
@@ -365,7 +372,7 @@ public sealed class SelfCallingMethodTests
             $$"""
             using System.Threading.Tasks;
             using Foam;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             namespace Projects;
 

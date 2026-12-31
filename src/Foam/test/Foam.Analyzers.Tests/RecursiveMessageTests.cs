@@ -29,11 +29,14 @@ public sealed class RecursiveMessageTests
             }
             [Step] public partial record Read(int Depth) : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => Steps.Peer(Depth);
+                private IStep<int> Execute() => S.Peer(Depth);
             }
-            [Step] public partial record Peer(int Depth)
+            public static partial class S
             {
-                private IStep<int> Execute() => Depth == 0 ? new Handwritten() : Steps.Read(Depth - 1);
+                [Step] public partial record Peer(int Depth)
+                {
+                    private IStep<int> Execute() => Depth == 0 ? new Handwritten() : new Read(Depth - 1);
+                }
             }
             """,
             withMocha: true);
@@ -44,7 +47,7 @@ public sealed class RecursiveMessageTests
         // assert
         var issue = Assert.Single(await run.AnalyzeAsync());
         Assert.Equal("FOAM601", issue.Id);
-        Assert.Contains("Handle every error of 'Steps.Peer(Depth)'", issue.GetMessage());
+        Assert.Contains("Handle every error of 'S.Peer(Depth)'", issue.GetMessage());
         Assert.Null(run.Output.GetTypeByMetadataName("Recursion.Read+Handler"));
     }
 }

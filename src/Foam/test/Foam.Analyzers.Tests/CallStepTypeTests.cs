@@ -11,28 +11,34 @@ public sealed class CallStepTypeTests
         using Foam;
         namespace Library;
 
-        [Step] public sealed partial record Fetch
+        public static partial class S
         {
-            private async ValueTask<int> Execute() { await Task.Yield(); return 3; }
+            [Step] public sealed partial record Fetch
+            {
+                private async ValueTask<int> Execute() { await Task.Yield(); return 3; }
+            }
         }
         """;
 
     private const string Leaves = """
-        [Step] public sealed partial record Read
+        public static partial class S
         {
-            private async Task<int> Execute() { await Task.Yield(); return 1; }
-        }
+            [Step] public sealed partial record Read
+            {
+                private async Task<int> Execute() { await Task.Yield(); return 1; }
+            }
 
-        [Step] public sealed partial record Echo<T>(T Input)
-        {
-            private async Task<T> Execute() { await Task.Yield(); return Input; }
+            [Step] public sealed partial record Echo<T>(T Input)
+            {
+                private async Task<T> Execute() { await Task.Yield(); return Input; }
+            }
         }
         """;
 
     private const string AsyncLeaf = "async Task<int> Execute() { await Task.Yield(); return 1; }";
 
     [Theory]
-    [InlineData("new Read()", "new Echo<int>(2)", "new Fetch()")]
+    [InlineData("new S.Read()", "new S.Echo<int>(2)", "new Library.S.Fetch()")]
     [InlineData("Read()", "Echo<int>(2)", "Fetch()")]
     public void Generate_Should_RecordStepTypeAndLocation_When_ACompositionCallsAsyncLeaves(
         string read,
@@ -46,8 +52,8 @@ public sealed class CallStepTypeTests
             using System.Threading.Tasks;
             using Foam;
             using Library;
-            using static App.Steps;
-            using static Library.Steps;
+            using static App.SExtensions;
+            using static Library.SExtensions;
             namespace App;
 
             {{Leaves}}
@@ -67,7 +73,7 @@ public sealed class CallStepTypeTests
         var calls = ReadCalls(test, producer);
 
         // assert
-        Assert.Equal(["App.Read at 21", "App.Echo`1[System.Int32] at 22", "Library.Fetch at 23"], calls);
+        Assert.Equal(["App.S+Read at 24", "App.S+Echo`1[System.Int32] at 25", "Library.S+Fetch at 26"], calls);
     }
 
     [Theory]
@@ -102,14 +108,18 @@ public sealed class CallStepTypeTests
     }
 
     [Theory]
-    [InlineData("@class", AsyncLeaf, "new @class()", "App.class at 20")]
-    [InlineData("@class", AsyncLeaf, "@class()", "App.class at 20")]
-    [InlineData("@class<T>(T Input)", AsyncLeaf, "new @class<int>(1)", "App.class`1[System.Int32] at 20")]
-    [InlineData("@class", "int Execute() => 1;", "new @class()", "App.class at 20")]
-    [InlineData("@class", "int Execute() => 1;", "@class()", "App.class at 20")]
-    [InlineData("@class", "Task<int> Execute(IService service) => Task.FromResult(1);", "@class()", "App.class at 20")]
-    [InlineData("@class", "IStep<int> Execute() => new Read();", "new @class()", "App.class at 20, App.Read at 15")]
-    [InlineData("@class", "IStep<int> Execute() => new Read();", "@class()", "App.class at 20, App.Read at 15")]
+    [InlineData("@class", AsyncLeaf, "new S.@class()", "App.S+class at 23")]
+    [InlineData("@class", AsyncLeaf, "@class()", "App.S+class at 23")]
+    [InlineData("@class<T>(T Input)", AsyncLeaf, "new S.@class<int>(1)", "App.S+class`1[System.Int32] at 23")]
+    [InlineData("@class", "int Execute() => 1;", "new S.@class()", "App.S+class at 23")]
+    [InlineData("@class", "int Execute() => 1;", "@class()", "App.S+class at 23")]
+    [InlineData(
+        "@class",
+        "Task<int> Execute(IService service) => Task.FromResult(1);",
+        "@class()",
+        "App.S+class at 23")]
+    [InlineData("@class", "IStep<int> Execute() => new Read();", "new S.@class()", "App.S+class at 23, App.Read at 17")]
+    [InlineData("@class", "IStep<int> Execute() => new Read();", "@class()", "App.S+class at 23, App.Read at 17")]
     public void Generate_Should_RecordTheStepType_When_AStepIsNamedLikeAKeyword(
         string declaration,
         string execute,
@@ -121,7 +131,7 @@ public sealed class CallStepTypeTests
             $$"""
             using System.Threading.Tasks;
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
 
             public interface IService;
@@ -131,9 +141,12 @@ public sealed class CallStepTypeTests
                 private int Execute() => 1;
             }
 
-            [Step] public sealed partial record {{declaration}}
+            public static partial class S
             {
-                private {{execute}}
+                [Step] public sealed partial record {{declaration}}
+                {
+                    private {{execute}}
+                }
             }
 
             [Step] public sealed partial record Pipeline

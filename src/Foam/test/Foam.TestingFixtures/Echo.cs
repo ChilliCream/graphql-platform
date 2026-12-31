@@ -1,7 +1,10 @@
 namespace Foam.TestingFixtures;
 
-[Step]
-public readonly partial record struct Echo<T>([Requires<Writable>] T Value)
+public static partial class Conditions
 {
-    private T Execute() => Value;
+    [Step]
+    public readonly partial record struct Echo<T>([Requires<Writable>] T Value)
+    {
+        private T Execute() => Value;
+    }
 }

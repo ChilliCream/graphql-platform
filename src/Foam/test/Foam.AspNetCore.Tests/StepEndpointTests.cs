@@ -4,8 +4,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using static Foam.AspNetCore.Tests.Steps;
-
 namespace Foam.AspNetCore.Tests;
 
 public sealed class StepEndpointTests
@@ -15,7 +13,7 @@ public sealed class StepEndpointTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/products/{id:int}", (int id) => GetProductById(id))
+            app.MapGet("/products/{id:int}", (int id) => new GetProductById(id))
                 .MapError((ProductNotFound _) => TypedResults.NotFound())
         );
 
@@ -32,7 +30,7 @@ public sealed class StepEndpointTests
     public async Task MapGet_Should_WriteText_When_TheValueIsAString()
     {
         // arrange
-        await using var app = await TestApp.StartAsync(static app => app.MapGet("/", () => Echo("text")));
+        await using var app = await TestApp.StartAsync(static app => app.MapGet("/", () => TextResponses.Echo("text")));
 
         // act
         using var response = await GetAsync(app, "/");
@@ -55,8 +53,8 @@ public sealed class StepEndpointTests
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
         {
-            app.MapGet("/page", (int page = 3) => Echo($"page {page}"));
-            app.MapGet("/label", (string label = "draft") => Echo(label));
+            app.MapGet("/page", (int page = 3) => TextResponses.Echo($"page {page}"));
+            app.MapGet("/label", (string label = "draft") => TextResponses.Echo(label));
         });
 
         // act
@@ -73,7 +71,7 @@ public sealed class StepEndpointTests
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
         {
-            app.MapGet("/step", () => Echo(null));
+            app.MapGet("/step", () => TextResponses.Echo(null));
             app.MapGet("/value", () => (string?)null).AddEndpointFilter(static (context, next) => next(context));
         });
 
@@ -94,7 +92,7 @@ public sealed class StepEndpointTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapPut("/products/{id:int}", (int id) => AcceptProduct(id))
+            app.MapPut("/products/{id:int}", (int id) => new AcceptProduct(id))
         );
 
         // act
@@ -112,7 +110,7 @@ public sealed class StepEndpointTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapDelete("/products/{id:int}", (int id) => DeleteProduct(id))
+            app.MapDelete("/products/{id:int}", (int id) => new DeleteProduct(id))
         );
 
         // act
@@ -142,7 +140,7 @@ public sealed class StepEndpointTests
                         requestState = context.RequestServices.GetRequiredService<RequestState>();
                         return next(context);
                     });
-                app.MapGet("/", () => CaptureRequest())
+                app.MapGet("/", () => new CaptureRequest())
                     .AddEndpointFilter(
                         async (context, next) =>
                         {
@@ -169,7 +167,7 @@ public sealed class StepEndpointTests
         var listener = new CallListener();
         await using var app = await TestApp.StartAsync(
             static app =>
-                app.MapGet("/products/{id:int}", (int id) => GetProductById(id))
+                app.MapGet("/products/{id:int}", (int id) => new GetProductById(id))
                     .MapError((ProductNotFound _) => TypedResults.NotFound()),
             services => services.AddFoam().AddDiagnosticEventListener(listener));
 
@@ -187,7 +185,7 @@ public sealed class StepEndpointTests
         // arrange
         var counter = new RunCounter();
         await using var app = await TestApp.StartAsync(
-            static app => app.MapPost("/products", (Product product) => SaveProduct(product)),
+            static app => app.MapPost("/products", (Product product) => new SaveProduct(product)),
             services => services.AddSingleton(counter));
         using var malformed = new StringContent("{", Encoding.UTF8, "application/json");
         using var valid = new StringContent("""{"id":1,"name":"Desk"}""", Encoding.UTF8, "application/json");
@@ -217,7 +215,7 @@ public sealed class StepEndpointTests
             var group = app.MapGroup("/products");
             group.AddEndpointFilter(RecordAsync);
             group
-                .MapGet("/{id:int}", (int id) => GetProductById(id))
+                .MapGet("/{id:int}", (int id) => new GetProductById(id))
                 .MapError((ProductNotFound _) => TypedResults.NotFound())
                 .AddEndpointFilter(RecordAsync);
         });
@@ -244,7 +242,7 @@ public sealed class StepEndpointTests
         var listener = new CallListener();
         await using var app = await TestApp.StartAsync(
             static app =>
-                app.MapGet("/", () => Echo("step"))
+                app.MapGet("/", () => TextResponses.Echo("step"))
                     .AddEndpointFilter(static (context, next) => ValueTask.FromResult<object?>("short circuit")),
             services => services.AddFoam().AddDiagnosticEventListener(listener));
 
@@ -262,7 +260,7 @@ public sealed class StepEndpointTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/", () => Echo("step"))
+            app.MapGet("/", () => TextResponses.Echo("step"))
                 .AddEndpointFilter(static async (context, next) => $"changed {await next(context)}")
         );
 
@@ -278,7 +276,7 @@ public sealed class StepEndpointTests
     public async Task MapGet_Should_PassTheExceptionOn_When_TheStepThrows()
     {
         // arrange
-        await using var app = await TestApp.StartAsync(static app => app.MapGet("/", () => ThrowNotSupported()));
+        await using var app = await TestApp.StartAsync(static app => app.MapGet("/", () => new ThrowNotSupported()));
 
         // act
         var exception = await Assert.ThrowsAsync<NotSupportedException>(() => GetAsync(app, "/"));
@@ -292,7 +290,8 @@ public sealed class StepEndpointTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGroup("/group").MapGet("/products/{id:int}", (int id) => GetProductById(id))
+            app.MapGroup("/group")
+                .MapGet("/products/{id:int}", (int id) => new GetProductById(id))
                 .MapError((ProductNotFound _) => TypedResults.NotFound())
         );
 

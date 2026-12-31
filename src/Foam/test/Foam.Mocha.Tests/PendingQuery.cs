@@ -6,7 +6,7 @@ namespace Foam.Mocha.Tests;
 [Step]
 internal sealed partial record PendingQuery(int Id) : M.IQuery<int>
 {
-    private IStep<int> Execute() => Steps.WaitForQueryRelease(Id);
+    private IStep<int> Execute() => new WaitForQueryRelease(Id);
 }
 
 [Step]

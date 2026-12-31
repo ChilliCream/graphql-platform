@@ -1,7 +1,5 @@
 using System.Runtime.CompilerServices;
 using Foam.Testing;
-using static Foam.AotTests.Steps;
-
 namespace Foam.AotTests;
 
 [Step]
@@ -17,7 +15,7 @@ internal sealed partial record LookupPipeline(int Index)
 {
     private static readonly int[] s_values = [0];
 
-    private IStep<int> Execute() => Constant(Index).Map(index => s_values[index]);
+    private IStep<int> Execute() => new Constant(Index).Map(index => s_values[index]);
 }
 
 // Pins which frames optimized code leaves in a trace. "Stack traces" in docs/foam/architecture.md describes the limits.
@@ -28,7 +26,7 @@ internal static class StackFrameProbe
 
     public static async Task VerifyAsync()
     {
-        var source = Constant(0);
+        var source = new Constant(0);
 
         var trace = await TraceAsync(source.Map<int, int>(static _ => throw new InvalidOperationException()));
         Check("Map selector that throws", trace, Lambda, expected: true);
@@ -47,7 +45,7 @@ internal static class StackFrameProbe
         trace = await TraceAsync(source.Map([MethodImpl(MethodImplOptions.NoInlining)] static (_) => Reject<int>()));
         Check("Map selector marked NoInlining", trace, Lambda, expected: true);
 
-        var request = LookupPipeline(1);
+        var request = new LookupPipeline(1);
 
         trace = await TraceAsync(() => request.RunAsync(default));
         Check("Copied selector in a compiled method", trace, "LookupPipeline.Run", expected: true);
@@ -56,7 +54,7 @@ internal static class StackFrameProbe
         trace = await TraceAsync(() => StepRuntime.Default.ExecuteAsync(walked, request, default));
         Check("Copied selector in a plan walk", trace, "LookupPipeline", expected: false);
 
-        trace = await TraceAsync(LookupLeaf(1));
+        trace = await TraceAsync(new LookupLeaf(1));
         Check("Leaf on its own", trace, "LookupLeaf", expected: false);
 
         Console.WriteLine("Stack frames: throwing lambdas kept, tail calls and inlined code left no frame");

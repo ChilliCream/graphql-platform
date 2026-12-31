@@ -10,7 +10,6 @@ public sealed class GeneratedEntryTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Consumer.Steps;
 
         namespace Consumer;
 
@@ -65,13 +64,13 @@ public sealed class GeneratedEntryTests
         [Step]
         internal sealed partial record SyncComposition
         {
-            private IStep<int> Execute() => SyncSeed();
+            private IStep<int> Execute() => new SyncSeed();
         }
 
         [Step]
         internal sealed partial record AsyncComposition
         {
-            private IStep<int> Execute() => AsyncSeed();
+            private IStep<int> Execute() => new AsyncSeed();
         }
 
         public static class Probe

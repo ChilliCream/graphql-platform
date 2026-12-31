@@ -1,6 +1,5 @@
 using Foam.Tests.LeafPlanScenarios;
 using Foam.Tests.PlanBindingScenarios;
-using LeafSteps = Foam.Tests.LeafPlanScenarios.Steps;
 
 namespace Foam.Tests;
 
@@ -26,13 +25,16 @@ public class LeafPlanExecutionTests
     public void Definition_Should_DescribeTheAuthoredLeaf_When_InspectedThroughPlan()
     {
         // arrange
-        var definition = RejectNegative.Plan;
+        var definition = BoundSteps.RejectNegative.Plan;
 
         // act
-        var root = Assert.IsType<CallNode<RejectNegative, RejectNegative, int>>(definition.Root, exactMatch: false);
+        var root =
+            Assert.IsType<CallNode<BoundSteps.RejectNegative, BoundSteps.RejectNegative, int>>(
+                definition.Root,
+                exactMatch: false);
 
         // assert
-        Assert.Same(root, RejectNegative.Plan.Root);
+        Assert.Same(root, BoundSteps.RejectNegative.Plan.Root);
         Assert.Equal(typeof(int), root.Type);
         Assert.Equal([typeof(RejectedNumber)], root.DeclaredErrors);
         Assert.True(root.IsSynchronous);
@@ -47,7 +49,7 @@ public class LeafPlanExecutionTests
         var service = new LeafReadService();
         var cancellationToken = TestContext.Current.CancellationToken;
         var context = StepRuntime.Default.CreateContext(service, cancellationToken);
-        var request = LeafSteps.ReadLeafValue(4);
+        var request = new ReadLeafValue(4);
 
         // act
         var pending = bind
@@ -73,7 +75,7 @@ public class LeafPlanExecutionTests
         using var cancellation = new CancellationTokenSource();
         var service = new LeafReadService();
         var context = StepRuntime.Default.CreateContext(service, cancellation.Token);
-        var request = LeafSteps.ReadLeafValue(4);
+        var request = new ReadLeafValue(4);
 
         // act
         var pending = bind
@@ -93,15 +95,15 @@ public class LeafPlanExecutionTests
     public async Task RunAsync_Should_ApplyTheReplacement_When_AStandaloneLeafDefinitionIsRewritten()
     {
         // arrange
-        var conversions = new List<RejectNegative>();
+        var conversions = new List<BoundSteps.RejectNegative>();
         var rewritten =
-            PlanNode.CallAsync<RejectNegative, RejectBelowTen, int>(
-                (ref RejectNegative request, Scope _) =>
+            PlanNode.CallAsync<BoundSteps.RejectNegative, BoundSteps.RejectBelowTen, int>(
+                (ref BoundSteps.RejectNegative request, Scope _) =>
                 {
                     conversions.Add(request);
                     return new(request.Value);
                 });
-        var request = new RejectNegative(5);
+        var request = new BoundSteps.RejectNegative(5);
 
         // act
         var replacement = await PlanNode.RunAsync(rewritten, request);

@@ -15,11 +15,14 @@ public class ValueTests
         var test = new CompilationTest($$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
             public record Missing;
             public abstract record ErrorBase;
             public record Deleted : ErrorBase;
-            [Step] public partial record Lookup { private Result<int> Execute() => Error(new Missing()); }
+            public static partial class S
+            {
+                [Step] public partial record Lookup { private Result<int> Execute() => Error(new Missing()); }
+            }
             [Step] public partial record Read { private IStep<int> Execute() => Lookup().{{mapping}}; }
             """);
 
@@ -71,26 +74,29 @@ public class ValueTests
         var test = new CompilationTest("""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
             public record Assigned;
             public record AlreadyAssigned;
             public record Missing;
-            [Step]
-            public readonly partial record struct Assign(int Id)
+            public static partial class S
             {
-                public union Success(Assigned, AlreadyAssigned);
+                [Step]
+                public readonly partial record struct Assign(int Id)
+                {
+                    public union Success(Assigned, AlreadyAssigned);
 
-                private Result<Success> Execute()
-                    => Id switch
-                    {
-                        0 => Error(new Missing()),
-                        1 => Ok<Success>(new Assigned()),
-                        _ => Ok<Success>(new AlreadyAssigned())
-                    };
+                    private Result<Success> Execute()
+                        => Id switch
+                        {
+                            0 => Error(new Missing()),
+                            1 => Ok<Success>(new Assigned()),
+                            _ => Ok<Success>(new AlreadyAssigned())
+                        };
+                }
             }
             [Step] public sealed partial record Create(int Id)
             {
-                private IStep<Assign.Success> Execute() => Assign(Id);
+                private IStep<S.Assign.Success> Execute() => Assign(Id);
             }
             """);
 
@@ -99,10 +105,10 @@ public class ValueTests
 
         // assert
         run.AssertValid();
-        var result = run.Output.GetTypeByMetadataName("Create")!.AllInterfaces
-            .Single(type => type.Name == "IStep" && type.Arity == 2);
-        Assert.Equal(["Assign.Success", "Create.Error"],
-            result.TypeArguments.Select(type => type.ToDisplayString()));
+        var result = run
+            .Output.GetTypeByMetadataName("Create")!
+            .AllInterfaces.Single(type => type.Name == "IStep" && type.Arity == 2);
+        Assert.Equal(["S.Assign.Success", "Create.Error"], result.TypeArguments.Select(type => type.ToDisplayString()));
         await run.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 }

@@ -17,7 +17,7 @@ namespace B
 }
 namespace App
 {
-    [Step] public sealed partial record Read { private IStep<int> Execute() => B.Steps.Load(); }
+    [Step] public sealed partial record Read { private IStep<int> Execute() => new B.Load(); }
 }
 ```
 
@@ -431,8 +431,8 @@ partial record Read
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (15,80)-(15,93) 7 "Steps.cs"
-return B.Steps.Load();
+#line (15,80)-(15,91) 7 "Steps.cs"
+return new B.Load();
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618

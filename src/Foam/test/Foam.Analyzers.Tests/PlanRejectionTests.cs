@@ -10,11 +10,14 @@ public class PlanRejectionTests
             using Foam;
             using static Foam.Flow;
             public record Oops;
-            [Step] public partial record Seed(int Value) { private int Execute() => Value; }
-            [Step] public partial record Read { private Result<int> Execute() => Error(new Oops()); }
+            public static partial class S
+            {
+                [Step] public partial record Seed(int Value) { private int Execute() => Value; }
+                [Step] public partial record Read { private Result<int> Execute() => Error(new Oops()); }
+            }
             [Step] public partial record Composition
             {
-                private IStep<int> Execute() => Steps.Read().OrElse(failure => failure switch { Oops e => (Result<int>)Error((object)e), _ => failure }).Then(x => Steps.Seed(x++));
+                private IStep<int> Execute() => S.Read().OrElse(failure => failure switch { Oops e => (Result<int>)Error((object)e), _ => failure }).Then(x => S.Seed(x++));
             }
             """;
         var test = new CompilationTest(source);

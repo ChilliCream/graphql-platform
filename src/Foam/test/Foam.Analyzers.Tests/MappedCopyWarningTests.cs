@@ -12,7 +12,7 @@ public sealed class MappedCopyWarningTests
         [Step] public partial record Pipeline
         {
             private static string? MaybeNull(int x) => x == 0 ? "ok" : null;
-            private IStep<int> Execute() => Steps.Value(3).Map(x => MaybeNull(x).Length);
+            private IStep<int> Execute() => new Value(3).Map(x => MaybeNull(x).Length);
         }
         """;
 
@@ -64,17 +64,23 @@ public sealed class MappedCopyWarningTests
     public async Task Analyze_Should_KeepWarnings_When_CompiledPlumbingHasALineOnlyMapping()
     {
         // arrange
-        var library = new CompilationTest("namespace Probe; public record Old(int X);", "Lib436");
+        var library = new CompilationTest(
+            "namespace Probe; public static partial class S { public record Old(int X); }",
+            "Lib436");
         using var image = new MemoryStream();
         Assert.True(library.Compilation.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);
         var test = new CompilationTest("""
             using System.Threading.Tasks;
             using Foam;
+            using static Probe.SExtensions;
             namespace Probe;
-            [Step] public partial record Old(int X) { private async Task<int> Execute() { await Task.Yield(); return X; } }
+            public static partial class S
+            {
+                [Step] public partial record Old(int X) { private async Task<int> Execute() { await Task.Yield(); return X; } }
+            }
             [Step] public partial record Pipeline
             {
-                private IStep<int> Execute() => Steps.Old(3).Map(x => x + 1).Then(x => Steps.Old(x));
+                private IStep<int> Execute() => Old(3).Map(x => x + 1).Then(x => Old(x));
             }
             """, reference: MetadataReference.CreateFromImage(image.ToArray()));
         test.SetOptions(test.Compilation.Options.WithSyntaxTreeOptionsProvider(
@@ -121,7 +127,7 @@ public sealed class MappedCopyWarningTests
             }
             [Step] public partial record Pipeline
             {
-                private IStep<int> Execute() => Steps.Load(true).OrElse(e => e switch { Missing => Ok(1), _ => e });
+                private IStep<int> Execute() => new Load(true).OrElse(e => e switch { Missing => Ok(1), _ => e });
             }
             namespace System.Runtime.CompilerServices
             {
@@ -207,14 +213,14 @@ public sealed class MappedCopyWarningTests
 
     // Guard: the copy boundary must not lose suppression inside any lowered helper shape.
     [Theory]
-    [InlineData("Steps.Value(3).Map(x => { return MaybeNull(x).Length; })")]
-    [InlineData("Steps.Value(3).Then(x => Steps.Value(MaybeNull(x).Length))")]
-    [InlineData("Steps.Value(3).Then(x => Flow.When(MaybeNull(x).Length > 2, Flow.Ok())).Then(_ => Steps.Value(1))")]
-    [InlineData("from x in Steps.Value(3) let y = MaybeNull(x).Length select MaybeNull(y).Length")]
-    [InlineData("Steps.Load(3).OrElse(e => e switch { Missing m => Steps.Value(MaybeNull(m.Id).Length), _ => e })")]
-    [InlineData("Steps.Load(3).MapError(e => e switch { Missing m => new Gone(MaybeNull(m.Id).Length), _ => e })")]
-    [InlineData("Steps.Value(3).Finally(Steps.Close(MaybeNull(3).Length))")]
-    [InlineData("Steps.Value(3).Map(x => (N: x, L: MaybeNull(x).Length)).Then(t => Steps.Value(t.L))")]
+    [InlineData("new Value(3).Map(x => { return MaybeNull(x).Length; })")]
+    [InlineData("new Value(3).Then(x => new Value(MaybeNull(x).Length))")]
+    [InlineData("new Value(3).Then(x => Flow.When(MaybeNull(x).Length > 2, Flow.Ok())).Then(_ => new Value(1))")]
+    [InlineData("from x in new Value(3) let y = MaybeNull(x).Length select MaybeNull(y).Length")]
+    [InlineData("new Load(3).OrElse(e => e switch { Missing m => new Value(MaybeNull(m.Id).Length), _ => e })")]
+    [InlineData("new Load(3).MapError(e => e switch { Missing m => new Gone(MaybeNull(m.Id).Length), _ => e })")]
+    [InlineData("new Value(3).Finally(new Close(MaybeNull(3).Length))")]
+    [InlineData("new Value(3).Map(x => (N: x, L: MaybeNull(x).Length)).Then(t => new Value(t.L))")]
     public async Task Analyze_Should_SuppressTheWarning_When_AHelperCopiesTheExpression(string body)
     {
         // arrange

@@ -20,7 +20,7 @@ public sealed class PragmaWarningTests
             {
                 private static string? MaybeNull(int x) => x > 0 ? null : "ok";
             {{before}}
-                private IStep<int> Execute() => Steps.Value(3).Map(x => MaybeNull(x).Length);
+                private IStep<int> Execute() => new Value(3).Map(x => MaybeNull(x).Length);
             {{after}}
             }
             """);
@@ -49,7 +49,7 @@ public sealed class PragmaWarningTests
             {
                 private static string? MaybeNull(int x) => x > 0 ? null : "ok";
             {{directives}}
-                private IStep<int> Execute() => Steps.Value(3).Map(x => { return MaybeNull(x).Length; });
+                private IStep<int> Execute() => new Value(3).Map(x => { return MaybeNull(x).Length; });
             }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Error));
@@ -78,19 +78,22 @@ public sealed class PragmaWarningTests
         var test = new CompilationTest("""
             using Foam;
             public sealed record Missing;
-            [Step] public partial record Value<T>(T X) { private T Execute() => X; }
-            [Step] public partial record Load(int X)
+            public static partial class S
             {
-                private Result<int> Execute() => X == 0 ? Flow.Error(new Missing()) : Flow.Ok(X);
+                [Step] public partial record Value<T>(T X) { private T Execute() => X; }
+                [Step] public partial record Load(int X)
+                {
+                    private Result<int> Execute() => X == 0 ? Flow.Error(new Missing()) : Flow.Ok(X);
+                }
             }
             [Step] public partial record Pipeline
             {
             #nullable disable annotations
             #pragma warning disable
             #pragma warning restore CS8602
-                private IStep<int> Execute() => Steps.Load(1)
-                    .OrElse(error => error switch { Missing => Steps.Load(2), _ => error })
-                    .Then(_ => Steps.Value<string?>("ok"))
+                private IStep<int> Execute() => S.Load(1)
+                    .OrElse(error => error switch { Missing => S.Load(2), _ => error })
+                    .Then(_ => S.Value<string?>("ok"))
                     .Map(s => { return s?.Length ?? 0; });
             }
             """);
@@ -119,7 +122,7 @@ public sealed class PragmaWarningTests
                 [Obsolete("Use the replacement.")] private static int Old(int x) => x;
                 private static string? MaybeNull(int x) => x == 0 ? null : "ok";
             {{pragmas}}
-                private IStep<int> Execute() => Steps.Value(3).Map(x => {{projection}});
+                private IStep<int> Execute() => new Value(3).Map(x => {{projection}});
             }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Error));
@@ -140,12 +143,15 @@ public sealed class PragmaWarningTests
         var test = new CompilationTest($$"""
             using System;
             using Foam;
-            {{attribute}}
-            [Step] public partial record Old(int X) { private int Execute() => X; }
+            public static partial class S
+            {
+                {{attribute}}
+                [Step] public partial record Old(int X) { private int Execute() => X; }
+            }
             [Step] public partial record Pipeline
             {
             #pragma warning disable {{id}}
-                private IStep<int> Execute() => new Old(3).Map(x => x + 1).Then(x => Steps.Old(x));
+                private IStep<int> Execute() => new S.Old(3).Map(x => x + 1).Then(x => S.Old(x));
             }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Error));
@@ -202,7 +208,7 @@ public sealed class PragmaWarningTests
             #nullable disable annotations
             #pragma warning disable
             #pragma warning restore CS8669, CS8602
-                private IStep<int> Execute() => Steps.Value(3).Map(x => { string? label = null; return label?.Length ?? x; });
+                private IStep<int> Execute() => new Value(3).Map(x => { string? label = null; return label?.Length ?? x; });
             }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Error));
@@ -229,7 +235,7 @@ public sealed class PragmaWarningTests
             [Step] public partial record Report
             {
             #pragma warning disable CS8602
-                private IStep<int> Execute() => Steps.Read().MapError(error => error switch
+                private IStep<int> Execute() => new Read().MapError(error => error switch
                 {
                     Missing missing => new Gone(missing.Detail.Length),
                     _ => error
@@ -259,7 +265,7 @@ public sealed class PragmaWarningTests
             {
                 private static string? MaybeNull(int x) => x > 0 ? null : "ok";
             #pragma warning disable CS8602
-                private IStep<int> Execute() => Steps.Value(3).Map(x => MaybeNull(x).Length);
+                private IStep<int> Execute() => new Value(3).Map(x => MaybeNull(x).Length);
             }
             """;
         var test = new CompilationTest(source);
@@ -285,15 +291,18 @@ public sealed class PragmaWarningTests
         // arrange
         var test = new CompilationTest("""
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
-            [Step] public sealed partial record Load(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(Id);
+                [Step] public sealed partial record Load(int Id)
+                {
+                    private Result<int> Execute() => Flow.Ok(Id);
+                }
             }
             [Step] public sealed partial record Pipeline
             {
-                private static Load Load(int id) => new(id + 1);
+                private static S.Load Load(int id) => new(id + 1);
             #pragma warning disable CS8602
                 private IStep<int> Execute() => Load(1);
             }
@@ -325,8 +334,8 @@ public sealed class PragmaWarningTests
             {
                 private static string? MaybeNull(int x) => x > 0 ? null : "ok";
             {{pragma}}
-                private IStep<int> Execute() => Steps.Value(3)
-                    .Then(x => Flow.Provide(Steps.Value(x), MaybeNull(x)));
+                private IStep<int> Execute() => new Value(3)
+                    .Then(x => Flow.Provide(new Value(x), MaybeNull(x)));
             }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Error));

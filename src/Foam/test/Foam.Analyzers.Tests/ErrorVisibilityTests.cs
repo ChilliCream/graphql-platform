@@ -18,14 +18,17 @@ public sealed class ErrorVisibilityTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
             public static class Types { {{accessibility}} sealed record Oops; }
             public class Envelope<T> { public sealed record Case<U>; }
-            [Step] internal partial record Load(int X)
+            public static partial class S
             {
-                private Result<int> Execute() => X > 5
-                    ? Error(new Envelope<Types.Oops[]>.Case<int>())
-                    : Ok(X);
+                [Step] internal partial record Load(int X)
+                {
+                    private Result<int> Execute() => X > 5
+                        ? Error(new Envelope<Types.Oops[]>.Case<int>())
+                        : Ok(X);
+                }
             }
             [Step] public partial record Read(int X)
             {
@@ -33,7 +36,7 @@ public sealed class ErrorVisibilityTests
             }
             public static class Entry
             {
-                public static int Run() => new StepExecutor().ExecuteAsync<int>(Read(7)).AsTask().GetAwaiter().GetResult().Value;
+                public static int Run() => new StepExecutor().ExecuteAsync<int>(new Read(7)).AsTask().GetAwaiter().GetResult().Value;
             }
             """);
 
@@ -43,12 +46,12 @@ public sealed class ErrorVisibilityTests
         // assert
         const string errorName = "global::Envelope<global::Types.Oops[]>.Case<global::System.Int32>";
         var token = TestContext.Current.CancellationToken;
-        var leaf = run.Output.GetTypeByMetadataName("Load")!;
+        var leaf = run.Output.GetTypeByMetadataName("S+Load")!;
         var root = run.Output.GetTypeByMetadataName("Read")!;
         var contracts = root.GetAttributes().Where(static a => a.AttributeClass?.Name == "StepContractAttribute");
         var typedInterfaces = root.AllInterfaces.Where(static i => i is { Name: "IStep", Arity: 2 });
         Assert.Single(leaf.GetTypeMembers("Error"));
-        Assert.Contains($"typeof({errorName})", run.GetSource("Foam.Leaf.Load"));
+        Assert.Contains($"typeof({errorName})", run.GetSource("Foam.Leaf.S.Load"));
         Assert.Contains(root.AllInterfaces, static i => i is { Name: "IStep", Arity: 1 });
         if (accessibility == "internal" && !recover)
         {
@@ -112,11 +115,14 @@ public sealed class ErrorVisibilityTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
             public sealed record Missing;
-            [Step] public partial record Load
+            public static partial class S
             {
-                private Result<int> Execute() => Error(new Missing());
+                [Step] public partial record Load
+                {
+                    private Result<int> Execute() => Error(new Missing());
+                }
             }
             [Step] public partial record Read
             {
@@ -197,12 +203,15 @@ public sealed class ErrorVisibilityTests
             using Library;
             using static Foam.Flow;
             using static Library.Steps;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
 
-            [Step] internal sealed partial record Local
+            public static partial class S
             {
-                private Result<int> Execute() => Error(new Bound());
+                [Step] internal sealed partial record Local
+                {
+                    private Result<int> Execute() => Error(new Bound());
+                }
             }
 
             [Step] {{visibility}} sealed partial record Read(bool First)

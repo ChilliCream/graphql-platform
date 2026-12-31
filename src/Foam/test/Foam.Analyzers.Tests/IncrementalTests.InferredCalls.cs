@@ -10,11 +10,14 @@ public sealed partial class IncrementalTests
 {
     private const string InferredCallLeaves = """
         using Foam;
-        [Step] public partial record A(int X) { private int Execute() => X; }
-        [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
+        public static partial class S
+        {
+            [Step] public partial record A(int X) { private int Execute() => X; }
+            [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
+        }
         """;
     // Nothing in the call gives the type argument.
-    private const string GenericTail = "Then(x => Steps.Echo(default)).Map(y => y + 1)";
+    private const string GenericTail = "Then(x => S.Echo(default)).Map(y => y + 1)";
     // A write to the value of an earlier step is never a plan.
     private const string OkTail = "Then(x => Flow.Ok(x = 2)).Map(y => y + 2)";
 
@@ -85,9 +88,9 @@ public sealed partial class IncrementalTests
             [Step] public partial record Read
             {
                 private IStep<int> Execute() =>
-                    from x in Steps.A(1)
+                    from x in S.A(1)
                     let value = x.Project()
-                    from y in Steps.A((int)value)
+                    from y in S.A((int)value)
                     select y;
             }
             """, "Read.cs");
@@ -353,5 +356,5 @@ public sealed partial class IncrementalTests
     }
 
     private static string InferredCallComposition(string name, string tail, int value = 0)
-        => $"using Foam; [Step] public partial record {name} {{ private IStep<int> Execute() => Steps.A({value}).{tail}; }}";
+        => $"using Foam; [Step] public partial record {name} {{ private IStep<int> Execute() => S.A({value}).{tail}; }}";
 }

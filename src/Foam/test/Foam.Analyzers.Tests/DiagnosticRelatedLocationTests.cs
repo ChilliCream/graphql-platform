@@ -4,18 +4,22 @@ namespace Foam.Analyzers.Tests;
 
 public sealed class DiagnosticRelatedLocationTests
 {
-    [Fact]
-    public void Report_Should_ListNearestFactoriesFirst_When_TheCallIsAmbiguous()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Report_Should_ListNearestFactoriesFirst_When_TheCallIsAmbiguous(bool grouped)
     {
         // arrange
-        var test = new CompilationTest("""
+        var holder = grouped ? "SExtensions" : "Steps";
+        var test = new CompilationTest(
+            $$"""
             using Foam;
-            using static App.Near.Steps;
-            using static A.Steps;
-            using static B.Steps;
-            using static C.Steps;
-            using static D.Steps;
-            using static E.Steps;
+            using static App.Near.{{holder}};
+            using static A.{{holder}};
+            using static B.{{holder}};
+            using static C.{{holder}};
+            using static D.{{holder}};
+            using static E.{{holder}};
             namespace App;
             [Step] public partial record Run
             {
@@ -24,18 +28,26 @@ public sealed class DiagnosticRelatedLocationTests
             """);
         foreach (var scope in new[] { "A", "B", "C", "D", "E", "App.Near" })
         {
-            test.Add($"namespace {scope}; [Foam.Step] public partial record Load {{ private Foam.Result<int> Execute() => Foam.Flow.Ok(1); }}", scope + ".cs");
+            const string load =
+                "[Foam.Step] public partial record Load { private Foam.Result<int> Execute() => Foam.Flow.Ok(1); }";
+            var declaration = grouped ? $"public static partial class S {{ {load} }}" : load;
+            test.Add($"namespace {scope}; {declaration}", scope + ".cs");
         }
 
         // act
         var issue = Assert.Single(test.Run().GeneratorDiagnostics);
 
         // assert
-        AssertIssue(issue, "FOAM202", "'Load()' in 'App.Run' matches multiple steps. "
-            + "Candidates: 'App.Near.Load', 'A.Load', 'B.Load', 'C.Load', 'D.Load' and 1 more. "
-            + "Name the intended factory explicitly: 'global::App.Near.Steps.Load()', 'global::A.Steps.Load()', "
-            + "'global::B.Steps.Load()', 'global::C.Steps.Load()', 'global::D.Steps.Load()' and 1 more. Do not rely on import order.",
-            "App.Near.Load;A.Load;B.Load;C.Load;D.Load;E.Load");
+        var path = grouped ? "S.Load" : "Load";
+        var factory = grouped ? "S.Load()" : "Steps.Load()";
+        AssertIssue(
+            issue,
+            "FOAM202",
+            "'Load()' in 'App.Run' matches multiple steps. "
+                + $"Candidates: 'App.Near.{path}', 'A.{path}', 'B.{path}', 'C.{path}', 'D.{path}' and 1 more. "
+                + $"Name the intended factory explicitly: 'global::App.Near.{factory}', 'global::A.{factory}', "
+                + $"'global::B.{factory}', 'global::C.{factory}', 'global::D.{factory}' and 1 more. Do not rely on import order.",
+            $"App.Near.{path};A.{path};B.{path};C.{path};D.{path};E.{path}");
         Assert.Empty(issue.AdditionalLocations);
     }
 
@@ -54,9 +66,9 @@ public sealed class DiagnosticRelatedLocationTests
         AssertIssue(issue, "FOAM203", "'App.A' never returns. Every path calls 'A → B → C → A' again. "
             + "Add a path that returns without the recursive call.", "");
         Assert.Collection(issue.AdditionalLocations,
-            site => AssertSite(test, site, "Steps.cs", "Steps.B()"),
-            site => AssertSite(test, site, "B.cs", "Steps.C()"),
-            site => AssertSite(test, site, "C.cs", "Steps.A()"));
+            site => AssertSite(test, site, "Steps.cs", "new B()"),
+            site => AssertSite(test, site, "B.cs", "new C()"),
+            site => AssertSite(test, site, "C.cs", "new A()"));
     }
 
     [Fact]
@@ -70,24 +82,24 @@ public sealed class DiagnosticRelatedLocationTests
             namespace App;
             [Step] public partial record Entry(int Depth)
             {
-                private IStep<int> Execute() => Steps.Reader(Depth);
+                private IStep<int> Execute() => new Reader(Depth);
             }
             [Step] public partial record A(int Depth)
             {
-                private IStep<int> Execute() => Depth == 0 ? Steps.Done() : Steps.B(Depth - 1);
+                private IStep<int> Execute() => Depth == 0 ? new Done() : new B(Depth - 1);
             }
             [Step] public partial record B(int Depth)
             {
-                private IStep<int> Execute() => Depth == 0 ? Steps.Done() : Steps.Reader(Depth - 1);
+                private IStep<int> Execute() => Depth == 0 ? new Done() : new Reader(Depth - 1);
             }
             [Step] public partial record Reader(int Depth)
             {
-                private IStep<int> Execute() => Depth == 0 ? Steps.Done() : Depth % 2 == 0
-                    ? Steps.A(Depth - 1) : Steps.B(Depth - 1);
+                private IStep<int> Execute() => Depth == 0 ? new Done() : Depth % 2 == 0
+                    ? new A(Depth - 1) : new B(Depth - 1);
             }
             [Step] public partial record Control
             {
-                private IStep<int> Execute() => Steps.Done();
+                private IStep<int> Execute() => new Done();
             }
             [Step] public partial record Done
             {
@@ -126,7 +138,7 @@ public sealed class DiagnosticRelatedLocationTests
             }
             [Step] public partial record Run(bool Flag)
             {
-                private IStep<int> Execute() => Steps.Load(Flag).OrElse(failure => failure switch { Absent => Ok(0), _ => failure });
+                private IStep<int> Execute() => new Load(Flag).OrElse(failure => failure switch { Absent => Ok(0), _ => failure });
             }
             """);
 
@@ -149,11 +161,14 @@ public sealed class DiagnosticRelatedLocationTests
             using static Foam.Flow;
             namespace App;
             public record Proof;
-            [Step] public partial record Check([Proves<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
-            [Step] public partial record Read([Requires<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
+            public static partial class S
+            {
+                [Step] public partial record Check([Proves<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
+                [Step] public partial record Read([Requires<Proof>] int Value) { private Result<int> Execute() => Ok(Value); }
+            }
             [Step] public partial record Run(int Value, bool Flag)
             {
-                private IStep<int> Execute() => (Flag ? Steps.Check(Value) : Ok(0)).Then(_ => Steps.Read(Value));
+                private IStep<int> Execute() => (Flag ? S.Check(Value) : Ok(0)).Then(_ => S.Read(Value));
             }
             """);
         test.Add("namespace App; [Foam.Step] public partial record Wrong([Foam.Proves<Proof>] string Value) { private Foam.Result<string> Execute() => Foam.Flow.Ok(Value); }", "Wrong.cs");
@@ -162,16 +177,34 @@ public sealed class DiagnosticRelatedLocationTests
         var issue = Assert.Single(test.Run().GeneratorDiagnostics);
 
         // assert
-        AssertIssue(issue, "FOAM401", "'Steps.Read(Value)' requires 'Proof' on input 'Value' with value 'Value'. "
-            + "The path 'Ok(0) at line 9' reaches the call without that fact. "
-            + "Check the same value before the call using 'Check': 'global::Foam.Flow.Ok(Value).Do(checkedValue => global::App.Steps.Check(checkedValue)).Then(checkedValue => Steps.Read(checkedValue))'. "
-            + "Do not assign to the checked name in Execute. A written name carries no facts.", "App.Check");
+        AssertIssue(
+            issue,
+            "FOAM401",
+            "'S.Read(Value)' requires 'Proof' on input 'Value' with value 'Value'. "
+                + "The path 'Ok(0) at line 12' reaches the call without that fact. "
+                + "Check the same value before the call using 'App.S.Check': 'global::Foam.Flow.Ok(Value).Do(checkedValue => global::App.S.Check(checkedValue)).Then(checkedValue => S.Read(checkedValue))'. "
+                + "Do not assign to the checked name in Execute. A written name carries no facts.",
+            "App.S.Check");
         AssertSite(test, Assert.Single(issue.AdditionalLocations), "Steps.cs", "Ok(0)");
 
-        test.Add("namespace App; [Foam.Step] public partial record OtherCheck([Foam.Proves<Proof>] int Value) { private Foam.Result<int> Execute() => Foam.Flow.Ok(Value); }", "OtherCheck.cs");
+        test.Add(
+            """
+            namespace App;
+            public static partial class S
+            {
+                [Foam.Step] public partial record OtherCheck([Foam.Proves<Proof>] int Value)
+                {
+                    private Foam.Result<int> Execute() => Foam.Flow.Ok(Value);
+                }
+            }
+            """,
+            "OtherCheck.cs");
         var updated = test.Run();
-        Assert.Equal("App.Check;App.OtherCheck", Assert.Single(updated.GeneratorDiagnostics).Properties["foam.candidates"]);
-        Assert.All(updated.Result.TrackedSteps["Foam.Analyze.Root"].SelectMany(static step => step.Outputs),
+        Assert.Equal(
+            "App.S.Check;App.S.OtherCheck",
+            Assert.Single(updated.GeneratorDiagnostics).Properties["foam.candidates"]);
+        Assert.All(
+            updated.Result.TrackedSteps["Foam.Analyze.Root"].SelectMany(static step => step.Outputs),
             static output => Assert.Equal(IncrementalStepRunReason.Cached, output.Reason));
     }
 
@@ -188,7 +221,7 @@ public sealed class DiagnosticRelatedLocationTests
             [Step] public partial record Run(int Value, bool Flag)
             {
                 [return: Ensures<Proof>]
-                private IStep<int> Execute() => Flag ? Steps.Check(Value) : Ok(0);
+                private IStep<int> Execute() => Flag ? new Check(Value) : Ok(0);
             }
             """);
 
@@ -210,18 +243,25 @@ public sealed class DiagnosticRelatedLocationTests
             using Foam;
             using static Foam.Flow;
             namespace App;
-            [Step] public partial record Gate(IStep<int> Child) { private IStep<int> Execute() => Child; }
-            [Step, Requires<Gate>] public partial record Read { private Result<int> Execute() => Ok(1); }
-            [Step] public partial record Run { private IStep<int> Execute() => Steps.Read(); }
+            public static partial class S
+            {
+                [Step] public partial record Gate(IStep<int> Child) { private IStep<int> Execute() => Child; }
+                [Step, Requires<Gate>] public partial record Read { private Result<int> Execute() => Ok(1); }
+            }
+            [Step] public partial record Run { private IStep<int> Execute() => S.Read(); }
             """);
 
         // act
         var issue = Assert.Single(test.Run().GeneratorDiagnostics);
 
         // assert
-        AssertIssue(issue, "FOAM501", "'Steps.Read()' requires enclosing scope 'Gate'. The path 'around Steps.Read()' does not enter that scope. "
-            + "Place the call inside the required scope: 'global::App.Steps.Gate(Steps.Read())'.", "App.Gate");
-        Assert.Equal("global::App.Steps.Gate(Steps.Read())", issue.Properties["foam.fix"]);
+        AssertIssue(
+            issue,
+            "FOAM501",
+            "'S.Read()' requires enclosing scope 'Gate'. The path 'around S.Read()' does not enter that scope. "
+                + "Place the call inside the required scope: 'global::App.S.Gate(S.Read())'.",
+            "App.S.Gate");
+        Assert.Equal("global::App.S.Gate(S.Read())", issue.Properties["foam.fix"]);
         Assert.Empty(issue.AdditionalLocations);
     }
 
@@ -236,25 +276,30 @@ public sealed class DiagnosticRelatedLocationTests
             namespace App;
             public record Lease;
             [Step] public partial record Read { private Result<int> Execute([Scoped] Lease lease) => Ok(1); }
-            [Step] public partial record Run(Lease Lease) : IQuery<int> { private IStep<int> Execute() => Steps.Read(); }
+            [Step] public partial record Run(Lease Lease) : IQuery<int> { private IStep<int> Execute() => new Read(); }
             """, withMocha: true);
 
         // act
         var issue = Assert.Single(test.Run().GeneratorDiagnostics);
 
         // assert
-        AssertIssue(issue, "FOAM502", "'Read' requires scoped resource 'Lease'. The region 'around Steps.Read()' supplies 'none'. "
-            + "Supply the resource inside 'Run.Execute': 'Flow.Provide(Steps.Read(), this.Lease)'. "
-            + "Do not supply it only to a sibling branch.", "");
-        Assert.Equal("Flow.Provide(Steps.Read(), this.Lease)", issue.Properties["foam.fix"]);
+        AssertIssue(
+            issue,
+            "FOAM502",
+            "'Read' requires scoped resource 'Lease'. The region 'around new Read()' supplies 'none'. "
+                + "Supply the resource inside 'Run.Execute': 'Flow.Provide(new Read(), this.Lease)'. "
+                + "Do not supply it only to a sibling branch.",
+            "");
+        Assert.Equal("Flow.Provide(new Read(), this.Lease)", issue.Properties["foam.fix"]);
         Assert.Empty(issue.AdditionalLocations);
     }
 
-    private static string Composition(string step, string next) => $$"""
-        using Foam;
-        namespace App;
-        [Step] public partial record {{step}} { private IStep<int> Execute() => Steps.{{next}}(); }
-        """;
+    private static string Composition(string step, string next)
+        => $$"""
+            using Foam;
+            namespace App;
+            [Step] public partial record {{step}} { private IStep<int> Execute() => new {{next}}(); }
+            """;
 
     private static void AssertIssue(Diagnostic issue, string id, string message, string candidates)
     {

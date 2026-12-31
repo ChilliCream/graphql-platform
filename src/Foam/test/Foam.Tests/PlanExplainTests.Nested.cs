@@ -1,6 +1,4 @@
 using Foam.Testing;
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 public sealed partial class PlanExplainTests
@@ -20,7 +18,7 @@ public sealed partial class PlanExplainTests
         var log = new CallLog();
         var executor = new StepExecutor(new StepRuntime(log));
         var token = TestContext.Current.CancellationToken;
-        IStep<int> step = before ? NestedBefore(id, token) : NestedAfter(id, token);
+        IStep<int> step = before ? new NestedBefore(id, token) : new NestedAfter(id, token);
 
         // act
         var text = before ? NestedBefore.Plan.Explain() : NestedAfter.Plan.Explain();
@@ -30,24 +28,36 @@ public sealed partial class PlanExplainTests
         Assert.Equal<int?>(id == 3 ? 2 : null, result.IsOk ? result.Value : null);
         if (id < 0)
         {
-            Assert.Equal<IStep>(before ? [step, Hold(id - 1), Note("outside cleanup")] : [step, Hold(id)], log.Calls);
+            Assert.Equal<IStep>(
+                before
+                    ? [step, ValueSteps.Hold(id - 1), ValueSteps.Note("outside cleanup")]
+                    : [step, ValueSteps.Hold(id)],
+                log.Calls);
         }
         else if (id == 0)
         {
             Assert.Equal<IStep>(
-                before ? [step, Hold(-1), Note("outside cleanup")] : [step, Hold(0), Hold(-1), Note("outside cleanup")],
+                before
+                    ? [step, ValueSteps.Hold(-1), ValueSteps.Note("outside cleanup")]
+                    : [step, ValueSteps.Hold(0), ValueSteps.Hold(-1), ValueSteps.Note("outside cleanup")],
                 log.Calls);
         }
         else
         {
             Assert.Equal<IStep>(
                 before
-                    ? [Note("release"), Compute(2), Note("outside cleanup"), Hold(2)]
-                    : [Note("release"), Compute(2), Note("outside cleanup")],
+                    ?
+                    [
+                        ValueSteps.Note("release"),
+                        ValueSteps.Compute(2),
+                        ValueSteps.Note("outside cleanup"),
+                        ValueSteps.Hold(2)
+                    ]
+                    : [ValueSteps.Note("release"), ValueSteps.Compute(2), ValueSteps.Note("outside cleanup")],
                 log.Calls.Skip(log.Calls.Length - (before ? 4 : 3)));
             Assert.Equal(
                 ["branch cleanup", "check", "outside cleanup", "release"],
-                log.Calls.OfType<Note>().Select(note => note.Name).Order(StringComparer.Ordinal));
+                log.Calls.OfType<ValueSteps.Note>().Select(note => note.Name).Order(StringComparer.Ordinal));
         }
 
         var body = """
@@ -55,24 +65,24 @@ public sealed partial class PlanExplainTests
               with CancellationToken in scope
                 at the same time
                   group:
-                    Hold (uses lease)
+                    ValueSteps.Hold (uses lease)
                       can fail with: Busy
-                    Note
+                    ValueSteps.Note
                     at the end, always
-                      Note
+                      ValueSteps.Note
                   group:
-                    Hold (uses lease)
+                    ValueSteps.Hold (uses lease)
                       can fail with: Busy
                     on failure
                       one of (uses error)
                         case 1
-                          Compute
+                          ValueSteps.Compute
                         case 2
                           fail (uses error)
                 on cancellation
                   fail (uses lease)
               at the end, always
-                Note
+                ValueSteps.Note
             """;
         if (before)
         {
@@ -82,17 +92,17 @@ public sealed partial class PlanExplainTests
                   returns: int
                   can fail with: AccessDenied, Busy
 
-                  lease = Hold
+                  lease = ValueSteps.Hold
                     can fail with: Busy
                 """
                     + "\n"
                     + Indent(body, 2)
                     + "\n"
                     + """
-                      total = Compute (uses pair)
+                      total = ValueSteps.Compute (uses pair)
                       at the end, always
-                        Note
-                      Hold (uses total)
+                        ValueSteps.Note
+                      ValueSteps.Hold (uses total)
                         can fail with: Busy
                     """,
                 text);
@@ -105,19 +115,19 @@ public sealed partial class PlanExplainTests
                   returns: int
                   can fail with: AccessDenied, Busy
 
-                  a = Hold
+                  a = ValueSteps.Hold
                     can fail with: Busy
                   group:
-                    lease = Hold (uses a)
+                    lease = ValueSteps.Hold (uses a)
                       can fail with: Busy
                 """
                     + "\n"
                     + Indent(body, 4)
                     + "\n"
                     + """
-                        Compute (uses pair)
+                        ValueSteps.Compute (uses pair)
                         at the end, always
-                          Note
+                          ValueSteps.Note
                     """,
                 text);
         }
@@ -144,7 +154,7 @@ public sealed partial class PlanExplainTests
                 wraps:
                   Retry<int, Busy>
                     wraps:
-                      Hold
+                      ValueSteps.Hold
                         can fail with: Busy
                 steps:
                   TimeoutBody<int>

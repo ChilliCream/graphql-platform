@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using static Foam.Flow;
-using static Foam.Hosting.Tests.Steps;
 
 namespace Foam.Hosting.Tests;
 
@@ -34,13 +33,13 @@ internal sealed partial record CountArchive
 internal sealed partial record CountLedgers(ImmutableArray<int> Ids)
 {
     private IStep<ImmutableArray<int>> Execute()
-        => ParallelForEach(Ids, static _ => ReadStore<Ledger>(), maxDegreeOfParallelism: 2);
+        => ParallelForEach(Ids, static _ => new ReadStore<Ledger>(), maxDegreeOfParallelism: 2);
 }
 
 [Step]
 internal sealed partial record CountVaults
 {
-    private IStep<(int, int)> Execute() => Validate(ReadStore<Vault>(), CheckSeal());
+    private IStep<(int, int)> Execute() => Validate(new ReadStore<Vault>(), new CheckSeal());
 }
 
 internal sealed record SealBroken;
@@ -54,11 +53,11 @@ internal sealed partial record CheckSeal
 [Step]
 internal sealed partial record CountArchiveStock
 {
-    private IStep<int> Execute() => HostingFixtures.Domain.Steps.CountStock<Archive>();
+    private IStep<int> Execute() => new HostingFixtures.Domain.CountStock<Archive>();
 }
 
 [Step]
 internal sealed partial record ReadPrice
 {
-    private IStep<int> Execute() => HostingFixtures.Domain.Steps.GetPrice();
+    private IStep<int> Execute() => new HostingFixtures.Domain.GetPrice();
 }

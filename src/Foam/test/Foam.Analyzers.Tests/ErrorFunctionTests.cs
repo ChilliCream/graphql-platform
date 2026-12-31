@@ -128,19 +128,22 @@ public sealed class ErrorFunctionTests
         => new CompilationTest(
             $$"""
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             using static Foam.Flow;
 
             namespace App;
 
             public sealed record Missing(int Id);
 
-            [Step]
-            public sealed partial record Lookup(int Id)
+            public static partial class S
             {
-                public Missing Problem => new(Id);
+                [Step]
+                public sealed partial record Lookup(int Id)
+                {
+                    public Missing Problem => new(Id);
 
-                private Result<int> Execute() => Ok(Id);
+                    private Result<int> Execute() => Ok(Id);
+                }
             }
 
             [Step]

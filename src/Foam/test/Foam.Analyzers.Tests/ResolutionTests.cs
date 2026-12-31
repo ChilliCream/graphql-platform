@@ -223,10 +223,13 @@ public class ResolutionTests
         var test = new CompilationTest($$"""
             using Foam;
             public record Gone;
-            [Step] public partial record {{name}}(int Id) { private Result<int> Execute() => Flow.Error(new Gone()); }
+            public static partial class S
+            {
+                [Step] public partial record {{name}}(int Id) { private Result<int> Execute() => Flow.Error(new Gone()); }
+            }
             [Step] public partial record Read(int Id)
             {
-                private IStep<int> Execute() => Steps.{{name}}(Id);
+                private IStep<int> Execute() => S.{{name}}(Id);
             }
             """);
 

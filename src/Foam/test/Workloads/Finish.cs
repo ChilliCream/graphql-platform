@@ -2,10 +2,13 @@ using static Foam.Flow;
 
 namespace Foam.Workloads;
 
-[Step]
-internal readonly partial record struct Finish(Entry Entry)
+internal static partial class Entries
 {
-    private Result<Entry> Execute() => Ok(Complete(Entry));
+    [Step]
+    internal readonly partial record struct Finish(Entry Entry)
+    {
+        private Result<Entry> Execute() => Ok(Complete(Entry));
 
-    internal static Entry Complete(Entry entry) => entry;
+        internal static Entry Complete(Entry entry) => entry;
+    }
 }

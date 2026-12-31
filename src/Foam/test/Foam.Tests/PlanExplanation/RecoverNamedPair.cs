@@ -1,14 +1,12 @@
 using static Foam.Flow;
-using static Foam.Tests.PlanExplanation.Steps;
-
 namespace Foam.Tests.PlanExplanation;
 
 [Step]
 internal sealed partial record RecoverNamedPair(int Id)
 {
     private IStep<int> Execute()
-        => WhenAll(Compute(Id), Hold(Id))
-            .Do(pair => NoteNumber(pair.Item1))
+        => WhenAll(ValueSteps.Compute(Id), ValueSteps.Hold(Id))
+            .Do(pair => ValueSteps.NoteNumber(pair.Item1))
             .OrElse(error =>
                 error switch
                 {
@@ -16,5 +14,5 @@ internal sealed partial record RecoverNamedPair(int Id)
                     _ => error
                 }
             )
-            .Then((a, b) => Hold(a + b));
+            .Then((a, b) => ValueSteps.Hold(a + b));
 }

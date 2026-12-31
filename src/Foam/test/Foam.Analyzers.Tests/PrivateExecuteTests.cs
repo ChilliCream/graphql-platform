@@ -23,7 +23,7 @@ public sealed class PrivateExecuteTests
         string? accessibility,
         bool composition)
     {
-        var declaration = composition ? "IStep<int> Execute() => Steps.Load();" : "int Execute() => 1;";
+        var declaration = composition ? "IStep<int> Execute() => new Load();" : "int Execute() => 1;";
         var source = $$"""
             using Foam;
 

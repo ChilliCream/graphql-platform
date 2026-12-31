@@ -221,16 +221,19 @@ public class LeafOutcomeTests
             using Foam;
             using System.Threading.Tasks;
 
-            [Step]
-            public partial record Load(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(Id);
+                [Step]
+                public partial record Load(int Id)
+                {
+                    private Result<int> Execute() => Flow.Ok(Id);
+                }
             }
 
             [Step]
             public partial record Read
             {
-                private Task<Result<int>> Execute() => Task.FromResult(Flow.Ok(Steps.Load(1).Id));
+                private Task<Result<int>> Execute() => Task.FromResult(Flow.Ok(S.Load(1).Id));
             }
             """);
 

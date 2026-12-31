@@ -1,6 +1,5 @@
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
 using ExpectedNames = Foam.Tests.BranchNames;
 
 namespace Foam.Tests;
@@ -59,10 +58,13 @@ public sealed class BranchCopyTests
     }
 }
 
-[Step]
-public sealed partial record BranchLength(string Text)
+public static partial class BranchSteps
 {
-    private int Execute() => Text.Length;
+    [Step]
+    public sealed partial record BranchLength(string Text)
+    {
+        private int Execute() => Text.Length;
+    }
 }
 
 [Step]
@@ -72,8 +74,11 @@ public sealed partial record BranchTypeConstant(string? Text)
 
     private IStep<int> Execute()
         => Text is BranchTypeConstant.Expected
-            ? NullFactNumber(21)
-                .Then(BranchTypeConstant => BranchLength(Text).Map(length => BranchTypeConstant * 10 + length))
+            ? NullFactSteps
+                .NullFactNumber(21)
+                .Then(BranchTypeConstant =>
+                    BranchSteps.BranchLength(Text).Map(length => BranchTypeConstant * 10 + length)
+                )
             : Ok(0);
 }
 
@@ -84,7 +89,9 @@ public sealed partial record BranchConstant(string? Text)
 
     private IStep<int> Execute()
         => Text is Expected
-            ? NullFactNumber(21).Then(Expected => BranchLength(Text).Map(length => Expected * 10 + length))
+            ? NullFactSteps
+                .NullFactNumber(21)
+                .Then(Expected => BranchSteps.BranchLength(Text).Map(length => Expected * 10 + length))
             : Ok(0);
 }
 
@@ -98,7 +105,8 @@ public sealed partial record BranchBlockLocal(string? Text)
 {
     private IStep<int> Execute()
         => Text is ExpectedNames.First
-            ? NullFactNumber(21)
+            ? NullFactSteps
+                .NullFactNumber(21)
                 .Map(number =>
                 {
                     var ExpectedNames = 3;
@@ -112,7 +120,8 @@ public sealed partial record BranchExpressionLocal(string? Text, object Other)
 {
     private IStep<int> Execute()
         => Text is BranchNames.First
-            ? NullFactNumber(21)
+            ? NullFactSteps
+                .NullFactNumber(21)
                 .Map(number => number + (Other is string BranchNames ? BranchNames.Length : 0) + Text.Length)
             : Ok(0);
 }
@@ -125,10 +134,10 @@ public sealed partial record BranchThatNeverRuns(string? Text)
     private IStep<int> Execute()
         => Text is { } value
             ? UsesNumber
-                ? BranchLength(value).Then(length => NullFactNumber(length + value.Length))
-                : BranchLength(Text)
+                ? BranchSteps.BranchLength(value).Then(length => NullFactSteps.NullFactNumber(length + value.Length))
+                : BranchSteps.BranchLength(Text)
             : UsesNumber
-                ? BranchLength(Text)
+                ? BranchSteps.BranchLength(Text)
                 : Ok(-1);
 }
 
@@ -136,5 +145,5 @@ public sealed partial record BranchThatNeverRuns(string? Text)
 [Step]
 public sealed partial record BranchThatNamesAVariable(string Text)
 {
-    private IStep<int> Execute() => Text is { } length ? BranchLength(nameof(length)) : Ok(0);
+    private IStep<int> Execute() => Text is { } length ? BranchSteps.BranchLength(nameof(length)) : Ok(0);
 }

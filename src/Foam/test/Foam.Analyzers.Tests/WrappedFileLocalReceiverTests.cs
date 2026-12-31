@@ -64,10 +64,13 @@ public class WrappedFileLocalReceiverTests
         => new($$"""
             using Foam;
             {{declarations}}
-            [Step] public partial record Tx(int X) { private {{inputType}} Execute() => {{leaf}}; }
+            public static partial class S
+            {
+                [Step] public partial record Tx(int X) { private {{inputType}} Execute() => {{leaf}}; }
+            }
             [Step] public partial record Composition
             {
-                private IStep<int> Execute() => Steps.Tx(1).Map(s => {{expression}});
+                private IStep<int> Execute() => S.Tx(1).Map(s => {{expression}});
             }
             """);
 }

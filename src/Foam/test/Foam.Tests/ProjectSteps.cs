@@ -1,5 +1,4 @@
 using static Foam.Flow;
-using static Foam.Tests.Projects.Steps;
 
 namespace Foam.Tests.Projects;
 
@@ -50,50 +49,67 @@ internal readonly partial record struct Lookup(int Id)
     }
 }
 
-[Step]
-internal readonly partial record struct IsWritable([Proves<Writable>(When = true)] Project Project)
+internal static partial class Checks
 {
-    private bool Execute(Store store)
+    [Step]
+    internal readonly partial record struct IsWritable([Proves<Writable>(When = true)] Project Project)
     {
-        store.Log.Add("check");
-        return !store.Deny;
+        private bool Execute(Store store)
+        {
+            store.Log.Add("check");
+            return !store.Deny;
+        }
     }
 }
 
 [Step]
 internal sealed partial record CanWrite([Ensures<Writable>] Project Project)
 {
-    private IStep<Unit> Execute() => IsWritable(Project).Then(isWritable => isWritable ? Ok() : Error(new Denied()));
+    private IStep<Unit> Execute()
+        => Checks.IsWritable(Project).Then(isWritable => isWritable ? Ok() : Error(new Denied()));
 }
 
-[Step]
-internal readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+internal static partial class Checks
 {
-    private Result<Project> Execute(Store store)
+    [Step]
+    internal sealed partial record CanWrite([Ensures<Writable>] Project Project)
     {
-        store.Log.Add("rename");
-        if (store.ThrowOnRename)
-        {
-            throw store.RenameFault;
-        }
-        return Ok(Project with { Name = Name });
+        private IStep<Unit> Execute()
+            => Checks.IsWritable(Project).Then(isWritable => isWritable ? Ok() : Error(new Denied()));
     }
 }
 
-[Step]
-internal readonly partial record struct SaveChanges
+internal static partial class Writes
 {
-    private Result<Unit> Execute(Store store)
+    [Step]
+    internal readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
     {
-        store.Log.Add("save");
-        return store.Conflict ? Error(store.ConflictPayload) : Ok();
+        private Result<Project> Execute(Store store)
+        {
+            store.Log.Add("rename");
+            if (store.ThrowOnRename)
+            {
+                throw store.RenameFault;
+            }
+            return Ok(Project with { Name = Name });
+        }
+    }
+
+    [Step]
+    internal readonly partial record struct SaveChanges
+    {
+        private Result<Unit> Execute(Store store)
+        {
+            store.Log.Add("save");
+            return store.Conflict ? Error(store.ConflictPayload) : Ok();
+        }
     }
 }
 
 [Step]
 internal readonly partial record struct Checked(int Id)
 {
-    private IStep<Project> Execute() => Lookup(Id).Do(Steps.CanWrite);
+    private IStep<Project> Execute() => new Lookup(Id).Do(Steps.CanWrite);
 }
 
 [Step]
@@ -101,17 +117,18 @@ internal sealed partial record RenameWithOperators(int Id, string Name)
 {
     internal IStep<Project> BuildFluent() => Execute();
 
-    private IStep<Project> Execute() => Checked(Id).Then(project => Rename(project, Name)).Do(SaveChanges());
+    private IStep<Project> Execute()
+        => new Checked(Id).Then(project => Writes.Rename(project, Name)).Do(Writes.SaveChanges());
 }
 
 [Step]
 internal sealed partial record RenameWithLinq(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => from project in Lookup(Id)
-           where CanWrite(project)
-           from renamed in Rename(project, Name)
-           from _ in SaveChanges()
+        => from project in new Lookup(Id)
+           where Checks.CanWrite(project)
+           from renamed in Writes.Rename(project, Name)
+           from _ in Writes.SaveChanges()
            select renamed;
 }
 
@@ -119,17 +136,30 @@ internal sealed partial record RenameWithLinq(int Id, string Name)
 internal sealed partial record RenameWithMethods(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => Lookup(Id)
-            .Do(Steps.CanWrite)
-            .Then(project => Rename(project, Name))
-            .Do(SaveChanges());
+        => new Lookup(Id).Do(Steps.CanWrite).Then(project => Writes.Rename(project, Name)).Do(Writes.SaveChanges());
+}
+
+[Step]
+internal sealed partial record RenameWithGroupedLambda(int Id, string Name)
+{
+    private IStep<Project> Execute()
+        => new Lookup(Id)
+            .Do(project => Checks.CanWrite(project))
+            .Then(project => Writes.Rename(project, Name))
+            .Do(Writes.SaveChanges());
 }
 
 [Step]
 internal sealed partial record Title(int Id)
 {
     private IStep<string> Execute()
-        => from project in Lookup(Id).OrElse(failure => failure switch { Missing m => Ok(new Project(m.Id, "Default")), _ => failure })
+        => from project in new Lookup(Id).OrElse(failure =>
+            failure switch
+            {
+                Missing m => Ok(new Project(m.Id, "Default")),
+                _ => failure
+            }
+        )
            let title = project.Name
            select title;
 }

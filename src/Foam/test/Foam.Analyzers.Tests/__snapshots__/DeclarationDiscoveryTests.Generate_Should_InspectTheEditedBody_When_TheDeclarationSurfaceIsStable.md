@@ -7,7 +7,7 @@ using Foam;
 namespace Area;
 [Step] public partial record Read
 {
-    private IStep<int> Execute() => Steps.Load();
+    private IStep<int> Execute() => new Load();
 }
 ```
 
@@ -299,8 +299,8 @@ partial record Read
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (5,37)-(5,48) 7 "Message.cs"
-return Steps.Load();
+#line (5,37)-(5,46) 7 "Message.cs"
+return new Load();
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618

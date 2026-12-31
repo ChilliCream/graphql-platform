@@ -21,6 +21,24 @@ public sealed class UnknownStepTests
         }
         """;
 
+    private const string GroupedProjects = """
+        using Foam;
+        using static Foam.Flow;
+
+        namespace Projects;
+
+        public readonly record struct ProjectId(int Value);
+
+        public static partial class S
+        {
+            [Step]
+            public partial record LoadProject(ProjectId Id)
+            {
+                private Result<int> Execute() => Ok(Id.Value);
+            }
+        }
+        """;
+
     [Theory]
     [InlineData("LoadProjcet")]
     [InlineData("LOADPROJECT")]
@@ -127,7 +145,7 @@ public sealed class UnknownStepTests
         // arrange
         var test = new CompilationTest("""
             using Foam;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             [Step]
             public partial record Read
@@ -135,7 +153,7 @@ public sealed class UnknownStepTests
                 private IStep<int> Execute() => Unrelated();
             }
             """);
-        test.Add(Projects, "Projects.cs");
+        test.Add(GroupedProjects, "Projects.cs");
 
         // act
         var run = test.Run();
@@ -155,7 +173,7 @@ public sealed class UnknownStepTests
         var test = new CompilationTest("""
             using Foam;
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             [Step]
             public partial record Read
@@ -163,7 +181,7 @@ public sealed class UnknownStepTests
                 private IStep<int> Execute() => LoadProject(FromRequest());
             }
             """);
-        test.Add(Projects, "Projects.cs");
+        test.Add(GroupedProjects, "Projects.cs");
 
         // act
         var run = test.Run();
@@ -179,7 +197,7 @@ public sealed class UnknownStepTests
         // arrange
         var test = new CompilationTest("""
             using Foam;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             [Step]
             public partial record Read
@@ -190,7 +208,7 @@ public sealed class UnknownStepTests
         AssertUnknownStep(test.Run(), "LoadProject");
 
         // act
-        test.Add(Projects, "Projects.cs");
+        test.Add(GroupedProjects, "Projects.cs");
         var edited = test.Run();
         var fresh = test.RunFresh();
 

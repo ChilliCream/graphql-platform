@@ -1,7 +1,10 @@
 namespace Foam.Tests.PlanExplanation;
 
-[Step]
-internal readonly partial record struct ReleaseProject(int Id)
+internal static partial class ProjectCalls
 {
-    private void Execute() { }
+    [Step]
+    internal readonly partial record struct ReleaseProject(int Id)
+    {
+        private void Execute() { }
+    }
 }

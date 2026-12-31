@@ -329,7 +329,7 @@ public sealed class StepGroupTests
                         [Step] public sealed partial record Delete
                         {
                             private IStep<int> Execute()
-                                => (from value in Steps.Load(1) let box = new Box(value) select box).Map(box => 1);
+                                => (from value in new Load(1) let box = new Box(value) select box).Map(box => 1);
                         }
                     }
                 }

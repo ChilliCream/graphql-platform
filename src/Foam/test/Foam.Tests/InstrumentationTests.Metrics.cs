@@ -6,8 +6,6 @@ using System.Runtime.CompilerServices;
 using Foam.Tests.StepListeners;
 using Microsoft.Extensions.DependencyInjection;
 using static Foam.Flow;
-using static Foam.Tests.Instrumentation.Steps;
-
 namespace Foam.Tests.Instrumentation;
 
 public sealed partial class InstrumentationTests
@@ -25,7 +23,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        await ExecuteAsync(provider, MeasuredRun(Task.CompletedTask, "success"));
+        await ExecuteAsync(provider, new MeasuredRun(Task.CompletedTask, "success"));
 
         // assert
         var histogram = Assert.IsType<Histogram<double>>(Assert.Single(measurements.Instruments));
@@ -49,7 +47,7 @@ public sealed partial class InstrumentationTests
 
         // act
         var longest = Stopwatch.StartNew();
-        var pending = ExecuteAsync(provider, MeasuredRun(gate.Task, "success"));
+        var pending = ExecuteAsync(provider, new MeasuredRun(gate.Task, "success"));
         var shortest = Stopwatch.StartNew();
         await Task.Delay(20, TestContext.Current.CancellationToken);
         shortest.Stop();
@@ -86,7 +84,7 @@ public sealed partial class InstrumentationTests
         }
 
         // act
-        var pending = ExecuteAsync(provider, MeasuredRun(gate.Task, outcome));
+        var pending = ExecuteAsync(provider, new MeasuredRun(gate.Task, outcome));
         var completedAtOnce = pending.IsCompleted;
         gate.TrySetResult();
         await Record.ExceptionAsync(() => pending.AsTask());
@@ -108,7 +106,7 @@ public sealed partial class InstrumentationTests
         var never = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // act
-        var pending = ExecuteAsync(provider, MeasuredRun(never.Task, "success"), cancellation.Token).AsTask();
+        var pending = ExecuteAsync(provider, new MeasuredRun(never.Task, "success"), cancellation.Token).AsTask();
         await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
 
@@ -141,7 +139,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        var result = await ExecuteAsync(provider, MeasuredFallback());
+        var result = await ExecuteAsync(provider, new MeasuredFallback());
 
         // assert
         Assert.Equal(1, result.Value);
@@ -158,7 +156,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        var result = await ExecuteAsync(provider, MeasuredCaller("error"));
+        var result = await ExecuteAsync(provider, new MeasuredCaller("error"));
 
         // assert
         Assert.False(result.IsOk);
@@ -176,7 +174,7 @@ public sealed partial class InstrumentationTests
         const string level = "foam.step.type=Foam.Tests.Instrumentation.MeasuredLevel";
 
         // act
-        var result = await ExecuteAsync(provider, MeasuredLevel(2));
+        var result = await ExecuteAsync(provider, new MeasuredLevel(2));
 
         // assert
         Assert.Equal(1, result.Value);
@@ -194,7 +192,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        await ExecuteAsync(provider, TracedRetry(new StrongBox<int>()));
+        await ExecuteAsync(provider, new TracedRetry(new StrongBox<int>()));
 
         // assert
         const string flaky = "foam.step.type=Foam.Tests.Instrumentation.TracedFlaky";
@@ -220,7 +218,7 @@ public sealed partial class InstrumentationTests
             .Select(outcome =>
             {
                 var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                return (Gate: gate, Pending: ExecuteAsync(provider, MeasuredRun(gate.Task, outcome)).AsTask());
+                return (Gate: gate, Pending: ExecuteAsync(provider, new MeasuredRun(gate.Task, outcome)).AsTask());
             })
             .ToArray();
 
@@ -245,7 +243,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        var result = await ExecuteAsync(provider, MeasuredBranches(new Rendezvous(2)));
+        var result = await ExecuteAsync(provider, new MeasuredBranches(new Rendezvous(2)));
 
         // assert
         Assert.Equal((1, 1), result.Value);
@@ -262,7 +260,9 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
 
         // act
-        var result = await ExecuteAsync(provider, MeasuredItems(["error", "success", "refusal"], new Rendezvous(3)));
+        var result = await ExecuteAsync(
+            provider,
+            new MeasuredItems(["error", "success", "refusal"], new Rendezvous(3)));
 
         // assert
         Assert.Equal([1, 1, 1], result.Value);
@@ -331,8 +331,8 @@ public sealed partial class InstrumentationTests
         await Record.ExceptionAsync(() =>
             scenario switch
             {
-                "composition" => ExecuteAsync(provider, MeasuredFallback()).AsTask(),
-                "exception" => ExecuteAsync(provider, MeasuredCaller("exception")).AsTask(),
+                "composition" => ExecuteAsync(provider, new MeasuredFallback()).AsTask(),
+                "exception" => ExecuteAsync(provider, new MeasuredCaller("exception")).AsTask(),
                 "own activities" => ExecuteAsync(provider, new TracedByHand(false)).AsTask(),
                 _ => ExecuteWithoutFlowAsync(provider, "error")
             }
@@ -354,7 +354,7 @@ public sealed partial class InstrumentationTests
         );
 
         // act
-        await ExecuteAsync(provider, TracedOrder(Task.FromResult(1), Task.FromResult(2)));
+        await ExecuteAsync(provider, new TracedOrder(Task.FromResult(1), Task.FromResult(2)));
 
         // assert
         Assert.Equal(["foam.step.type=Foam.Tests.Instrumentation.TracedSum"], measurements.Tags);
@@ -368,7 +368,7 @@ public sealed partial class InstrumentationTests
         await using var provider = BuildProvider(foam => foam.AddInstrumentation().AddInstrumentation());
 
         // act
-        await ExecuteAsync(provider, MeasuredRun(Task.CompletedTask, "success"));
+        await ExecuteAsync(provider, new MeasuredRun(Task.CompletedTask, "success"));
 
         // assert
         Assert.Equal([RunTag], measurements.Tags);
@@ -429,7 +429,7 @@ public sealed partial class InstrumentationTests
         }
 
         // act
-        var pending = ExecuteAsync(provider, MeasuredRun(gate.Task, "success"));
+        var pending = ExecuteAsync(provider, new MeasuredRun(gate.Task, "success"));
         gate.TrySetResult();
         await Assert.ThrowsAsync<ListenerException>(() => pending.AsTask());
 
@@ -447,7 +447,7 @@ public sealed partial class InstrumentationTests
         // arrange
         await using var provider = BuildProvider(foam => foam.AddInstrumentation());
         var runtime = provider.GetRequiredService<StepRuntime>();
-        var step = TracedCompleted(1);
+        var step = new TracedCompleted(1);
         const int iterations = 1_000;
         using var activities = new ActivityListener
         {
@@ -489,7 +489,7 @@ public sealed partial class InstrumentationTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using (ExecutionContext.SuppressFlow())
         {
-            var pending = ExecuteAsync(provider, MeasuredRun(gate.Task, outcome)).AsTask();
+            var pending = ExecuteAsync(provider, new MeasuredRun(gate.Task, outcome)).AsTask();
             gate.SetResult();
             return pending;
         }
@@ -561,14 +561,14 @@ internal sealed partial record MeasuredRun(Task Gate, string Outcome)
 [Step]
 internal sealed partial record MeasuredCaller(string Outcome)
 {
-    private IStep<int> Execute() => MeasuredRun(Task.CompletedTask, Outcome);
+    private IStep<int> Execute() => new MeasuredRun(Task.CompletedTask, Outcome);
 }
 
 [Step]
 internal sealed partial record MeasuredFallback
 {
     private IStep<int> Execute()
-        => MeasuredRun(Task.CompletedTask, "error").OrElse(_ => MeasuredRun(Task.CompletedTask, "success"));
+        => new MeasuredRun(Task.CompletedTask, "error").OrElse(_ => new MeasuredRun(Task.CompletedTask, "success"));
 }
 
 [Step]
@@ -576,8 +576,8 @@ internal sealed partial record MeasuredLevel(int Level)
 {
     private IStep<int> Execute()
         => Level == 0
-            ? MeasuredRun(Task.CompletedTask, "error")
-            : MeasuredLevel(Level - 1).OrElse(_ => MeasuredRun(Task.CompletedTask, "success"));
+            ? new MeasuredRun(Task.CompletedTask, "error")
+            : new MeasuredLevel(Level - 1).OrElse(_ => new MeasuredRun(Task.CompletedTask, "success"));
 }
 
 [Step]
@@ -585,8 +585,10 @@ internal sealed partial record MeasuredBranches(Rendezvous Rendezvous)
 {
     private IStep<(int, int)> Execute()
         => WhenAll(
-            MeasuredRun(Rendezvous.ArriveAsync(), "error").OrElse(_ => MeasuredRun(Task.CompletedTask, "success")),
-            MeasuredRun(Rendezvous.ArriveAsync(), "success"));
+            new MeasuredRun(Rendezvous.ArriveAsync(), "error").OrElse(_ => new MeasuredRun(
+                Task.CompletedTask,
+                "success")),
+            new MeasuredRun(Rendezvous.ArriveAsync(), "success"));
 }
 
 [Step]
@@ -596,6 +598,8 @@ internal sealed partial record MeasuredItems(IReadOnlyList<string> Outcomes, Ren
         => ParallelForEach(
             Outcomes,
             outcome =>
-                MeasuredRun(Rendezvous.ArriveAsync(), outcome).OrElse(_ => MeasuredRun(Task.CompletedTask, "success")),
+                new MeasuredRun(Rendezvous.ArriveAsync(), outcome).OrElse(_ => new MeasuredRun(
+                    Task.CompletedTask,
+                    "success")),
             3);
 }

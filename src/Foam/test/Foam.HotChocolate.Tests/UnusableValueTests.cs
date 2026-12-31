@@ -20,7 +20,7 @@ public sealed class UnusableValueTests
         "public readonly partial record struct GetItem(int Id) { private Items.Item Execute() => new(Id); }";
 
     private const string Composition =
-        "public sealed partial record GetItem(int Id) { private IStep<Items.Item> Execute() => LoadItem(Id); } "
+        "public sealed partial record GetItem(int Id) { private IStep<Items.Item> Execute() => new LoadItem(Id); } "
             + "[Step] public sealed partial record LoadItem(int Id) { private Items.Item Execute() => new(Id); }";
 
     // The project of the query sees another version of the assembly 'Items' than the project of the step, or none.
@@ -92,7 +92,7 @@ public sealed class UnusableValueTests
             .Create(
                 "Shared",
                 [MetadataReference.CreateFromImage(EmitItems("public"))],
-                $"using Foam; using static Shared.Steps; namespace Shared; [Step] {step}")
+                $"using Foam; namespace Shared; [Step] {step}")
             .Emit();
 
     private static byte[] EmitItems(string modifiers)

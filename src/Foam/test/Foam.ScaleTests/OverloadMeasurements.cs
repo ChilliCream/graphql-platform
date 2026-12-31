@@ -105,7 +105,7 @@ internal static class OverloadMeasurements
         int version,
         int overloaded = 0)
     {
-        var text = new StringBuilder($"using Foam;\nnamespace {ns};\n");
+        var text = new StringBuilder($"using Foam;\nnamespace {ns};\npublic static partial class Leaves\n{{\n");
         for (var i = first; i < first + GroupSize; i++)
         {
             var record =
@@ -113,15 +113,16 @@ internal static class OverloadMeasurements
                 : i < overloaded ? "Get" : "Say";
             text.AppendLine(
                 CultureInfo.InvariantCulture,
-                $"[Step] public partial record {record}{i}({input} X) "
+                $"    [Step] public partial record {record}{i}({input} X) "
                     + $"{{ private Result<{input}> Execute() {{ var y = {version}; return Flow.Ok(X); }} }}");
         }
-        return text.ToString();
+        return text.AppendLine("}").ToString();
     }
 
     private static string DeclareCompositions(int first, int leaves, int overloaded, int version)
     {
-        var text = new StringBuilder("using Foam;\nusing static A.Steps;\nusing static B.Steps;\nnamespace C;\n");
+        var text = new StringBuilder(
+            "using Foam;\nusing static A.LeavesExtensions;\nusing static B.LeavesExtensions;\nnamespace C;\n");
         for (var i = first; i < first + GroupSize; i++)
         {
             var leaf = i % leaves;

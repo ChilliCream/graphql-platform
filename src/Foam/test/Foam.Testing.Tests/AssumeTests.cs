@@ -1,7 +1,5 @@
 using Foam.TestingFixtures;
 using static Foam.Flow;
-using static Foam.Testing.Tests.Steps;
-using static Foam.TestingFixtures.Steps;
 
 namespace Foam.Testing.Tests;
 
@@ -30,7 +28,7 @@ public sealed class AssumeTests
     {
         // act
         var result = await _executor.ExecuteAsync(
-            Rename(s_document, title).Assume<Writable>().Assume<Active>(),
+            new Rename(s_document, title).Assume<Writable>().Assume<Active>(),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -49,7 +47,7 @@ public sealed class AssumeTests
     {
         // act
         var result = await _executor.ExecuteAsync(
-            PublishDocument(s_document with { Id = id }).Assume<Active>().Assume<Writable>(),
+            new PublishDocument(s_document with { Id = id }).Assume<Active>().Assume<Writable>(),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -66,10 +64,10 @@ public sealed class AssumeTests
     {
         // act
         var referenced = await _executor.ExecuteAsync(
-            RenameTwice(s_document, "New").Assume<Writable>().Assume<Active>(),
+            new RenameTwice(s_document, "New").Assume<Writable>().Assume<Active>(),
             TestContext.Current.CancellationToken);
         var local = await _executor.ExecuteAsync(
-            PublishRenamed(s_document, "New").Assume<Writable>().Assume<Active>(),
+            new PublishRenamed(s_document, "New").Assume<Writable>().Assume<Active>(),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -85,10 +83,10 @@ public sealed class AssumeTests
 
         // act
         var referenced = await _executor.ExecuteAsync(
-            CopyTitle(s_document, other).Assume<Writable>(),
+            new CopyTitle(s_document, other).Assume<Writable>(),
             TestContext.Current.CancellationToken);
         var local = await _executor.ExecuteAsync(
-            JoinTitles(s_document, other).Assume<Writable>(),
+            new JoinTitles(s_document, other).Assume<Writable>(),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -101,10 +99,10 @@ public sealed class AssumeTests
     {
         // act
         var referenced = await _executor.ExecuteAsync(
-            Provide(WriteAudit("start").Assume<AuditScope>(), new AuditScope()),
+            Provide(new WriteAudit("start").Assume<AuditScope>(), new AuditScope()),
             TestContext.Current.CancellationToken);
         var local = await _executor.ExecuteAsync(
-            Provide(SignAudit().Assume<AuditScope>(), new AuditScope()),
+            Provide(new SignAudit().Assume<AuditScope>(), new AuditScope()),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -116,13 +114,17 @@ public sealed class AssumeTests
     public async Task Assume_Should_KeepTheTypeArguments_When_TheStepIsGeneric()
     {
         // act
-        var number = await _executor.ExecuteAsync(Echo(5).Assume<Writable>(), TestContext.Current.CancellationToken);
-        var nothing = await _executor.ExecuteAsync(
-            Echo<string?>(null).Assume<Writable>(),
+        var number = await _executor.ExecuteAsync(
+            Conditions.Echo(5).Assume<Writable>(),
             TestContext.Current.CancellationToken);
-        var text = await _executor.ExecuteAsync(Echo("text").Assume<Writable>(), TestContext.Current.CancellationToken);
+        var nothing = await _executor.ExecuteAsync(
+            Conditions.Echo<string?>(null).Assume<Writable>(),
+            TestContext.Current.CancellationToken);
+        var text = await _executor.ExecuteAsync(
+            Conditions.Echo("text").Assume<Writable>(),
+            TestContext.Current.CancellationToken);
         var pair = await _executor.ExecuteAsync(
-            Echo((Left: 1, Right: 2)).Assume<Writable>(),
+            Conditions.Echo((Left: 1, Right: 2)).Assume<Writable>(),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -137,10 +139,10 @@ public sealed class AssumeTests
     {
         // act
         var referenced = await _executor.ExecuteAsync(
-            UseChecked<int, Active>(6).Assume<Active>(),
+            new UseChecked<int, Active>(6).Assume<Active>(),
             TestContext.Current.CancellationToken);
         var local = await _executor.ExecuteAsync(
-            UseProven<string, Writable>("proven").Assume<Writable>(),
+            new UseProven<string, Writable>("proven").Assume<Writable>(),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -153,11 +155,14 @@ public sealed class AssumeTests
     {
         // act
         var referenced = await _executor.ExecuteAsync(
-            Guard(Rename(s_document, "Child").Assume<Writable>().Assume<Active>(), s_document).Assume<Writable>(),
+            Conditions
+                .Guard(new Rename(s_document, "Child").Assume<Writable>().Assume<Active>(), s_document)
+                .Assume<Writable>(),
             TestContext.Current.CancellationToken);
         var local = await _executor.ExecuteAsync(
-            WhileWritable(PublishDocument(s_document).Assume<Writable>().Assume<Active>(), s_document)
-                .Assume<Writable>(),
+            new WhileWritable<string>(
+                new PublishDocument(s_document).Assume<Writable>().Assume<Active>(),
+                s_document).Assume<Writable>(),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -170,14 +175,14 @@ public sealed class AssumeTests
     public async Task Assume_Should_WorkOnAReferencedWrapper_When_TheCallWritesTheTypeArgument()
     {
         // arrange
-        var stored = Echo(1L).Assume<Writable>();
+        var stored = Conditions.Echo(1L).Assume<Writable>();
 
         // act
         var local = await _executor.ExecuteAsync(
-            Guard<int>(ReadNumber(7), s_document).Assume<Writable>(),
+            Conditions.Guard<int>(Reads.ReadNumber(7), s_document).Assume<Writable>(),
             TestContext.Current.CancellationToken);
         var variable = await _executor.ExecuteAsync(
-            Guard<long>(stored, s_document).Assume<Writable>(),
+            Conditions.Guard<long>(stored, s_document).Assume<Writable>(),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -207,7 +212,7 @@ public sealed class AssumeTests
     {
         // act
         var result = await _executor.ExecuteAsync(
-            Archive(s_document).Assume<Writable>(),
+            new Archive(s_document).Assume<Writable>(),
             TestContext.Current.CancellationToken);
 
         // assert
@@ -223,13 +228,13 @@ public sealed class AssumeTests
 
         // act
         await executor.ExecuteAsync(
-            Rename(s_document, "New").Assume<Writable>().Assume<Active>(),
+            new Rename(s_document, "New").Assume<Writable>().Assume<Active>(),
             TestContext.Current.CancellationToken);
         await executor.ExecuteAsync(
-            PublishDocument(s_document).Assume<Writable>().Assume<Active>(),
+            new PublishDocument(s_document).Assume<Writable>().Assume<Active>(),
             TestContext.Current.CancellationToken);
 
         // assert
-        Assert.Equal([Rename(s_document, "New"), PublishDocument(s_document)], log.Calls);
+        Assert.Equal([new Rename(s_document, "New"), new PublishDocument(s_document)], log.Calls);
     }
 }

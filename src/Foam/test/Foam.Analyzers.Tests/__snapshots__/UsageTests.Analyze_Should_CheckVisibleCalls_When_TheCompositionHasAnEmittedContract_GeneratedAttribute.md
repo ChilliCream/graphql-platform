@@ -8,12 +8,12 @@ using Foam;
 [Step] public partial record Read
 {
     [System.CodeDom.Compiler.GeneratedCode("Fixture", "1")] private IStep<bool> Execute() => Flow.Ok(Scalar.Ok(Scalar.Error(Scalar.MapError(
-        ((IStep<int>?)Steps.Load())?.RunAsync(default).IsCompleted ?? false))));
+        ((IStep<int>?)new Load())?.RunAsync(default).IsCompleted ?? false))));
 }
 [Step] public partial record Leaf
 {
     private Result<bool> Execute()
-        => Flow.Ok(((IStep<int>?)Steps.Load())?.RunAsync(default).IsCompleted ?? false);
+        => Flow.Ok(((IStep<int>?)new Load())?.RunAsync(default).IsCompleted ?? false);
 }
 ```
 
@@ -39,7 +39,7 @@ public static class Scalar
     "Title": "Direct execution inside composition",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Read.cs: (5,36)-(5,45)",
+    "Location": "Read.cs: (5,34)-(5,43)",
     "MessageFormat": "{0}",
     "Message": "'Read' executes '.RunAsync(default)' directly. 'Foam.IStep<int>.RunAsync(Foam.StepContext)' runs work while Execute builds the plan. Replace the direct execution with a composed call. Move imperative work into a leaf. Do not wrap the execution call in Ok. See https://chillicream.com/docs/foam/diagnostics/foam207 or docs/diagnostics/foam207.md in the Foam package.",
     "Category": "Foam",
@@ -300,9 +300,9 @@ partial record Read
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (5,102)-(6,78) 9 "Read.cs"
+#line (5,102)-(6,76) 9 "Read.cs"
 return ((Scalar.Ok(Scalar.Error(Scalar.MapError(
-        ((IStep<int>?)Steps.Load())?.RunAsync(default).IsCompleted ?? false)))))!;
+        ((IStep<int>?)new Load())?.RunAsync(default).IsCompleted ?? false)))))!;
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618

@@ -1,6 +1,5 @@
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
 
 namespace Foam.Tests;
 
@@ -24,7 +23,7 @@ public sealed class CompiledCancellationSweepTests
         using var baseline = new CancellationSweepProbe(-1, null);
         if (scenario == "wrapper")
         {
-            Assert.True(SweepWrapper.Plan.Root.HasCompiledMethod);
+            Assert.True(CancellationSweep.SweepWrapper.Plan.Root.HasCompiledMethod);
         }
 
         // act
@@ -82,22 +81,32 @@ public sealed class CompiledCancellationSweepTests
 [Step]
 internal sealed partial record SweptRecovery(CancellationSweepProbe Probe)
 {
-    private IStep<int> Execute() => SweepFallible(Probe, Probe.Add("build source"))
-        .OrElse(failure => failure switch { string => SweepGated(Probe, Probe.Build("handler")), _ => failure })
-        .Then(value => Ok(Probe.Add("after", value)));
+    private IStep<int> Execute()
+        => CancellationSweep
+            .SweepFallible(Probe, Probe.Add("build source"))
+            .OrElse(failure =>
+                failure switch
+                {
+                    string => CancellationSweep.SweepGated(Probe, Probe.Build("handler")),
+                    _ => failure
+                }
+            )
+            .Then(value => Ok(Probe.Add("after", value)));
 }
 
 [Step]
 internal sealed partial record SweptMapError(CancellationSweepProbe Probe)
 {
-    private IStep<int> Execute() => SweepFallible(Probe, Probe.Add("build source"))
-        .MapError(failure =>
-            failure switch
-            {
-                string error => new SweptMapped(Probe.Add("map error", error.Length)),
-                _ => failure
-            }
-        );
+    private IStep<int> Execute()
+        => CancellationSweep
+            .SweepFallible(Probe, Probe.Add("build source"))
+            .MapError(failure =>
+                failure switch
+                {
+                    string error => new SweptMapped(Probe.Add("map error", error.Length)),
+                    _ => failure
+                }
+            );
 }
 
 internal sealed record SweptMapped(int Length);
@@ -105,77 +114,88 @@ internal sealed record SweptMapped(int Length);
 [Step]
 internal sealed partial record SweptConditional(CancellationSweepProbe Probe, bool Selected)
 {
-    private IStep<int> Execute() => Probe.Add("test", Selected)
-        ? SweepGated(Probe, Probe.Build("arm"))
-        : SweepGated(Probe, Probe.Build("other"));
+    private IStep<int> Execute()
+        => Probe.Add("test", Selected)
+            ? CancellationSweep.SweepGated(Probe, Probe.Build("arm"))
+            : CancellationSweep.SweepGated(Probe, Probe.Build("other"));
 }
 
 [Step]
 internal sealed partial record SweptSwitch(CancellationSweepProbe Probe, bool Selected)
 {
-    private IStep<int> Execute() => Probe.Add("select", Selected) switch
-    {
-        true => SweepGated(Probe, Probe.Build("arm")),
-        false => SweepGated(Probe, Probe.Build("other"))
-    };
+    private IStep<int> Execute()
+        => Probe.Add("select", Selected) switch
+        {
+            true => CancellationSweep.SweepGated(Probe, Probe.Build("arm")),
+            false => CancellationSweep.SweepGated(Probe, Probe.Build("other"))
+        };
 }
 
 [Step]
 internal sealed partial record SweptMapAndDo(CancellationSweepProbe Probe)
 {
-    private IStep<int> Execute() => SweepGated(Probe, Probe.Build("source"))
-        .Do(_ => SweepAction(Probe, Probe.Build("action")))
-        .Map(value => Probe.Add("map", value));
+    private IStep<int> Execute()
+        => CancellationSweep
+            .SweepGated(Probe, Probe.Build("source"))
+            .Do(_ => CancellationSweep.SweepAction(Probe, Probe.Build("action")))
+            .Map(value => Probe.Add("map", value));
 }
 
 [Step]
 internal sealed partial record SweptOk(CancellationSweepProbe Probe)
 {
-    private IStep<int> Execute() => SweepGated(Probe, Probe.Build("source"))
-        .Then(value => Ok(Probe.Add("ok", value)));
+    private IStep<int> Execute()
+        => CancellationSweep.SweepGated(Probe, Probe.Build("source")).Then(value => Ok(Probe.Add("ok", value)));
 }
 
 [Step]
 internal sealed partial record SweptFail(CancellationSweepProbe Probe)
 {
     private IStep<Unit> Execute()
-        => SweepGated(Probe, Probe.Build("source")).Then<int, Result<Unit>>(value => Error(Probe.Add("fail", value)));
+        => CancellationSweep
+            .SweepGated(Probe, Probe.Build("source"))
+            .Then<int, Result<Unit>>(value => Error(Probe.Add("fail", value)));
 }
 
 [Step]
 internal sealed partial record SweptWrapperCaller(CancellationSweepProbe Probe)
 {
-    private IStep<int> Execute() => SweepGated(Probe, Probe.Build("child")).SweepWrapper(Probe);
+    private IStep<int> Execute() => CancellationSweep.SweepGated(Probe, Probe.Build("child")).SweepWrapper(Probe);
 }
 
-[Step]
-internal sealed partial record SweepWrapper(IStep<int> Child, CancellationSweepProbe Probe)
+internal static partial class CancellationSweep
 {
-    private IStep<int> Execute() => SweepAction(Probe, Probe.Build("wrapper before"))
-        .Then(_ => Child)
-        .Do(_ => SweepAction(Probe, Probe.Build("wrapper after")));
-}
-
-[Step]
-internal sealed partial record SweepGated(CancellationSweepProbe Probe, string Name)
-{
-    private ValueTask<int> Execute(CancellationToken cancellationToken) => Probe.Run(Name, cancellationToken);
-}
-
-[Step]
-internal sealed partial record SweepFallible(CancellationSweepProbe Probe, string Build)
-{
-    private async ValueTask<Result<int>> Execute(CancellationToken cancellationToken)
+    [Step]
+    internal sealed partial record SweepWrapper(IStep<int> Child, CancellationSweepProbe Probe)
     {
-        await Probe.Run("source", cancellationToken).ConfigureAwait(false);
-        return Error("missing");
+        private IStep<int> Execute()
+            => CancellationSweep
+                .SweepAction(Probe, Probe.Build("wrapper before"))
+                .Then(_ => Child)
+                .Do(_ => CancellationSweep.SweepAction(Probe, Probe.Build("wrapper after")));
     }
-}
 
-[Step]
-internal sealed partial record SweepAction(CancellationSweepProbe Probe, string Name)
-{
-    private void Execute() => Probe.Add($"run {Name}");
+    [Step]
+    internal sealed partial record SweepGated(CancellationSweepProbe Probe, string Name)
+    {
+        private ValueTask<int> Execute(CancellationToken cancellationToken) => Probe.Run(Name, cancellationToken);
+    }
+
+    [Step]
+    internal sealed partial record SweepFallible(CancellationSweepProbe Probe, string Build)
+    {
+        private async ValueTask<Result<int>> Execute(CancellationToken cancellationToken)
+        {
+            await Probe.Run("source", cancellationToken).ConfigureAwait(false);
+            return Error("missing");
+        }
+    }
+
+    [Step]
+    internal sealed partial record SweepAction(CancellationSweepProbe Probe, string Name)
+    {
+        private void Execute() => Probe.Add($"run {Name}");
+    }
 }
 
 internal sealed class CancellationSweepProbe(int cancelAfter, string? suspendAt) : IDisposable

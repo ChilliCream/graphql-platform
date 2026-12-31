@@ -29,21 +29,24 @@ public sealed partial class IncrementalTests
         }
         public sealed record Box(Item First);
 
-        [Step] public sealed partial record LoadBox(int Id) { private Box Execute() => new(new(Id)); }
-        [Step] public sealed partial record CanRead([Ensures<Readable>] Item Item)
+        public static partial class S
         {
-            private static bool IsReadable([Proves<Readable>] Item item) => item.Id == 1;
+            [Step] public sealed partial record LoadBox(int Id) { private Box Execute() => new(new(Id)); }
+            [Step] public sealed partial record CanRead([Ensures<Readable>] Item Item)
+            {
+                private static bool IsReadable([Proves<Readable>] Item item) => item.Id == 1;
 
-            private IStep<Unit> Execute() => IsReadable(Item) ? Ok() : Error(new Denied());
+                private IStep<Unit> Execute() => IsReadable(Item) ? Ok() : Error(new Denied());
+            }
+            [Step] public sealed partial record Read([Requires<Readable>] Item Item) { private string Execute() => "read"; }
         }
-        [Step] public sealed partial record Read([Requires<Readable>] Item Item) { private string Execute() => "read"; }
         """;
 
     // The field matters: after one that is no constant, Roslyn's comparison of two files skips every other value.
     private const string SharedHeader = """
         using Foam;
         using static Foam.Flow;
-        using static Model.Steps;
+        using static Model.SExtensions;
 
         namespace Model;
 
@@ -56,7 +59,7 @@ public sealed partial class IncrementalTests
         get
         {
             const string ask =
-                "from b in LoadBox(Id) let i = b.First from ok in Ask(i) where ok ? Ok() : Error(new Denied()) "
+                "from b in LoadBox(Id) let i = b.First from ok in S.Ask(i) where ok ? Ok() : Error(new Denied()) "
                 + "from r in Read(i) select r";
             const string itemOfAny = "public static Item Of(object item) => (Item)item; ";
             const string aliasOfAny = "public static Alias Of(object item) => new(new Item(1)); ";
@@ -143,24 +146,24 @@ public sealed partial class IncrementalTests
                 Guard(
                     "Other",
                     Leaf("Use<T, P>([Requires(Shared.Fact)] Item Item)", "string", "\"used\""),
-                    call: "Use<Readable, Writable>(i)"),
+                    call: "S.Use<Readable, Writable>(i)"),
                 Shared("const string Fact = \"T\";"),
                 Shared("const string Fact = \"P\";"),
                 second: "FOAM403");
             Add(
                 "nameof in Requires",
-                Guard("Other", call: "Use<Readable, Writable>(i)"),
+                Guard("Other", call: "S.Use<Readable, Writable>(i)"),
                 Leaf("Use<T, P>([Requires(nameof(T))] Item Item)", "string", "\"used\""),
                 Leaf("Use<T, P>([Requires(nameof(P))] Item Item)", "string", "\"used\""),
                 second: "FOAM403");
             Add(
                 "Proves removed",
-                Guard("Other", check: "Check(i)"),
+                Guard("Other", check: "S.Check(i)"),
                 Leaf("Check([Proves<Readable>] Item Item)", "Result<Unit>", "Ok()"),
                 Leaf("Check(Item Item)", "Result<Unit>", "Ok()"));
             Add(
                 "Ensures removed",
-                Guard("Other", check: "Check(i)"),
+                Guard("Other", check: "S.Check(i)"),
                 Leaf("Check([Ensures<Readable>] Item Item)", "IStep<Unit>", "CanRead(Item)"),
                 Leaf("Check(Item Item)", "IStep<Unit>", "Ok()"));
             Add(
@@ -221,7 +224,7 @@ public sealed partial class IncrementalTests
             // C# reports the authored call and its copy in the generated code.
             Add(
                 "nullable annotation",
-                Plan("LoadBox(Id).Then(b => Show(Pick.Of(b.First)))", Leaf("Show(Item Item)", "string", "\"shown\"")),
+                Plan("LoadBox(Id).Then(b => S.Show(Pick.Of(b.First)))", Leaf("Show(Item Item)", "string", "\"shown\"")),
                 Pick("public static Item Of(Item item) => item;"),
                 Pick("public static Item? Of(Item item) => item;"),
                 second: "CS8604, CS8604");
@@ -243,7 +246,7 @@ public sealed partial class IncrementalTests
             static string Pick(string members) => $"public static class Pick {{ {members} }}";
 
             static string Leaf(string signature, string result, string body)
-                => $"[Step] public sealed partial record {signature} {{ private {result} Execute() => {body}; }}";
+                => $"public static partial class S {{ [Step] public sealed partial record {signature} {{ private {result} Execute() => {body}; }} }}";
 
             static string Prioritized(int priority)
                 => $"public const int Priority = {priority}; "
@@ -364,8 +367,7 @@ public sealed partial class IncrementalTests
             using Foam;
             using Model;
             using static Foam.Flow;
-            using static Model.Steps;
-            using static App.Steps;
+            using static Model.SExtensions;
 
             namespace App;
 

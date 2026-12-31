@@ -1,8 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks.Sources;
 using static Foam.Flow;
-using static Foam.Tests.ExecutionExpectations.Steps;
-
 namespace Foam.Tests.ExecutionExpectations;
 
 internal enum ReadTiming { Inline, Suspended }
@@ -148,14 +146,17 @@ internal sealed class PendingRead(Result<Item> result, Exception? fault) : IValu
     }
 }
 
-[Step]
-internal readonly partial record struct ReadItem(int Id)
+internal static partial class Parts
 {
-    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    private async ValueTask<Result<Item>> Execute(ReadService reads, CancellationToken cancellationToken)
+    [Step]
+    internal readonly partial record struct ReadItem(int Id)
     {
-        var result = await reads.ReadAsync(Id, cancellationToken).ConfigureAwait(false);
-        return Ok(result.Value);
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        private async ValueTask<Result<Item>> Execute(ReadService reads, CancellationToken cancellationToken)
+        {
+            var result = await reads.ReadAsync(Id, cancellationToken).ConfigureAwait(false);
+            return Ok(result.Value);
+        }
     }
 }
 
@@ -182,80 +183,86 @@ internal sealed class SuppliedRead : IStep<Item>
 [Step]
 internal sealed partial record FinishSuppliedRead(IStep<Item> Next, ExecutionTrace Trace)
 {
-    private IStep<Item> Execute() => Next.Then(value => FinishItem(Trace, value, value.Id));
+    private IStep<Item> Execute() => Next.Then(value => Parts.FinishItem(Trace, value, value.Id));
 }
 
-[Step]
-internal readonly partial record struct CheckItem(int Id)
+internal static partial class Parts
 {
-    private Result<Unit> Execute(ReadService reads)
+    [Step]
+    internal readonly partial record struct CheckItem(int Id)
     {
-        reads.Trace.Record("check", Id);
-        reads.Trace.Ambient.Value = 999;
-        return reads.Outcome == ReadOutcome.Rejected ? Error<ItemMissing>(reads.Trace.Missing) : Ok();
+        private Result<Unit> Execute(ReadService reads)
+        {
+            reads.Trace.Record("check", Id);
+            reads.Trace.Ambient.Value = 999;
+            return reads.Outcome == ReadOutcome.Rejected ? Error<ItemMissing>(reads.Trace.Missing) : Ok();
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct FinishItem(ExecutionTrace Trace, Item Item, int Id)
-{
-    private Result<Item> Execute()
+    [Step]
+    internal readonly partial record struct FinishItem(ExecutionTrace Trace, Item Item, int Id)
     {
-        Trace.Record("finish", Id);
-        return Ok(Item);
+        private Result<Item> Execute()
+        {
+            Trace.Record("finish", Id);
+            return Ok(Item);
+        }
     }
-}
 
-[Step]
-internal sealed partial record CheckedRead(ExecutionTrace Trace)
-{
-    private IStep<Item> Execute()
-        => ReadItem(Trace.Build("read", 4)).Do(value => CheckItem(Trace.Build("check", value.Id)));
+    [Step]
+    internal sealed partial record CheckedRead(ExecutionTrace Trace)
+    {
+        private IStep<Item> Execute()
+            => Parts.ReadItem(Trace.Build("read", 4)).Do(value => Parts.CheckItem(Trace.Build("check", value.Id)));
+    }
 }
 
 [Step]
 internal sealed partial record ReadWithMethods(ExecutionTrace Trace)
 {
     private IStep<Item> Execute()
-        => CheckedRead(Trace).Then(value => FinishItem(Trace, value, Trace.Build("finish", value.Id)));
+        => Parts.CheckedRead(Trace).Then(value => Parts.FinishItem(Trace, value, Trace.Build("finish", value.Id)));
 }
 
 [Step]
 internal sealed partial record ReadWithQuery(ExecutionTrace Trace)
 {
     private IStep<Item> Execute()
-        => from value in CheckedRead(Trace)
-           from result in FinishItem(Trace, value, Trace.Build("finish", value.Id))
+        => from value in Parts.CheckedRead(Trace)
+           from result in Parts.FinishItem(Trace, value, Trace.Build("finish", value.Id))
            select result;
 }
 
-[Step]
-internal readonly partial record struct LookupItem(ExecutionTrace Trace, int Id, LookupOutcome Outcome)
+internal static partial class Parts
 {
-    private Result<Item?> Execute()
+    [Step]
+    internal readonly partial record struct LookupItem(ExecutionTrace Trace, int Id, LookupOutcome Outcome)
     {
-        Trace.Record("lookup", Id);
-        if (Outcome == LookupOutcome.Found)
+        private Result<Item?> Execute()
         {
-            return Ok<Item?>(Trace.Item);
+            Trace.Record("lookup", Id);
+            if (Outcome == LookupOutcome.Found)
+            {
+                return Ok<Item?>(Trace.Item);
+            }
+
+            return Outcome == LookupOutcome.DerivedTag ? Error(Trace.Missing) : Error<ItemMissing>(Trace.Missing);
         }
-
-        return Outcome == LookupOutcome.DerivedTag ? Error(Trace.Missing) : Error<ItemMissing>(Trace.Missing);
     }
-}
 
-[Step]
-internal readonly partial record struct RecoverItem(
-    ExecutionTrace Trace,
-    int Id,
-    ItemMissing Missing,
-    RecoveryOutcome Outcome)
-{
-    private Result<Item?> Execute()
+    [Step]
+    internal readonly partial record struct RecoverItem(
+        ExecutionTrace Trace,
+        int Id,
+        ItemMissing Missing,
+        RecoveryOutcome Outcome)
     {
-        Trace.Record("recover", Id);
-        Trace.RecoveryInput = Missing;
-        return Outcome == RecoveryOutcome.Rejected ? Error(Trace.Denied) : Ok<Item?>(null);
+        private Result<Item?> Execute()
+        {
+            Trace.Record("recover", Id);
+            Trace.RecoveryInput = Missing;
+            return Outcome == RecoveryOutcome.Rejected ? Error(Trace.Denied) : Ok<Item?>(null);
+        }
     }
 }
 
@@ -263,16 +270,28 @@ internal readonly partial record struct RecoverItem(
 internal sealed partial record RecoverLookup(ExecutionTrace Trace, LookupOutcome Lookup, RecoveryOutcome Recovery)
 {
     private IStep<Item?> Execute()
-        => LookupItem(Trace, Trace.Build("primary", 4), Lookup)
-            .OrElse(failure => failure switch { ItemMissing missing => RecoverItem(Trace, Trace.Build("recovery", missing.Id), missing, Recovery), _ => failure });
+        => Parts
+            .LookupItem(Trace, Trace.Build("primary", 4), Lookup)
+            .OrElse(failure =>
+                failure switch
+                {
+                    ItemMissing missing => Parts.RecoverItem(
+                        Trace,
+                        Trace.Build("recovery", missing.Id),
+                        missing,
+                        Recovery),
+                    _ => failure
+                }
+            );
 }
 
 [Step]
 internal sealed partial record EagerLookup(ExecutionTrace Trace, LookupOutcome Primary)
 {
     private IStep<Item?> Execute()
-        => LookupItem(Trace, Trace.Build("primary", 4), Primary)
-            .Then(LookupItem(Trace, Trace.Build("secondary", 7), LookupOutcome.Found));
+        => Parts
+            .LookupItem(Trace, Trace.Build("primary", 4), Primary)
+            .Then(Parts.LookupItem(Trace, Trace.Build("secondary", 7), LookupOutcome.Found));
 }
 
 [Step]
@@ -280,39 +299,42 @@ internal sealed partial record ConditionalLookup(ExecutionTrace Trace, int Selec
 {
     private IStep<Item?> Execute()
         => Selected == 4
-            ? LookupItem(Trace, Trace.Build("primary", 4), LookupOutcome.Found)
-            : LookupItem(Trace, Trace.Build("secondary", 7), LookupOutcome.Found);
+            ? Parts.LookupItem(Trace, Trace.Build("primary", 4), LookupOutcome.Found)
+            : Parts.LookupItem(Trace, Trace.Build("secondary", 7), LookupOutcome.Found);
 }
 
-[Step]
-internal readonly partial record struct SeedAmbient(ExecutionTrace Trace)
+internal static partial class Parts
 {
-    private Result<int> Execute()
+    [Step]
+    internal readonly partial record struct SeedAmbient(ExecutionTrace Trace)
     {
-        Trace.Record("seed", 4);
-        Trace.Ambient.Value = 7;
-        return Ok(4);
+        private Result<int> Execute()
+        {
+            Trace.Record("seed", 4);
+            Trace.Ambient.Value = 7;
+            return Ok(4);
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct SetAmbient(ExecutionTrace Trace, int Input)
-{
-    private Result<Unit> Execute()
+    [Step]
+    internal readonly partial record struct SetAmbient(ExecutionTrace Trace, int Input)
     {
-        Trace.Record("set", Input);
-        Trace.Ambient.Value = 999;
-        return Ok();
+        private Result<Unit> Execute()
+        {
+            Trace.Record("set", Input);
+            Trace.Ambient.Value = 999;
+            return Ok();
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct ReadAmbient(ExecutionTrace Trace, int Input)
-{
-    private Result<int> Execute()
+    [Step]
+    internal readonly partial record struct ReadAmbient(ExecutionTrace Trace, int Input)
     {
-        Trace.Record("read", Input);
-        return Ok(Trace.Ambient.Value);
+        private Result<int> Execute()
+        {
+            Trace.Record("read", Input);
+            return Ok(Trace.Ambient.Value);
+        }
     }
 }
 
@@ -320,45 +342,54 @@ internal readonly partial record struct ReadAmbient(ExecutionTrace Trace, int In
 internal sealed partial record AmbientWithMethods(ExecutionTrace Trace)
 {
     private IStep<int> Execute()
-        => SeedAmbient(Trace).Do(value => SetAmbient(Trace, value)).Then(value => ReadAmbient(Trace, value));
+        => Parts
+            .SeedAmbient(Trace)
+            .Do(value => Parts.SetAmbient(Trace, value))
+            .Then(value => Parts.ReadAmbient(Trace, value));
 }
 
 [Step]
 internal sealed partial record AmbientWithQuery(ExecutionTrace Trace)
 {
     private IStep<int> Execute()
-        => from value in SeedAmbient(Trace)
-           where SetAmbient(Trace, value)
-           from result in ReadAmbient(Trace, value)
+        => from value in Parts.SeedAmbient(Trace)
+           where Parts.SetAmbient(Trace, value)
+           from result in Parts.ReadAmbient(Trace, value)
            select result;
 }
 
-[Step]
-internal readonly partial record struct RecordValue(ExecutionTrace Trace, string Name, int Value)
+internal static partial class Parts
 {
-    private Result<int> Execute()
+    [Step]
+    internal readonly partial record struct RecordValue(ExecutionTrace Trace, string Name, int Value)
     {
-        Trace.Record(Name, Value);
-        return Ok(Value);
+        private Result<int> Execute()
+        {
+            Trace.Record(Name, Value);
+            return Ok(Value);
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct SharedReceiver(ExecutionTrace Trace, VisitCounter Counter)
-{
-    private IStep<int> Execute()
-        => ReadShared(Trace, Counter)
-            .Then(static read => RecordValue(read.Trace, "continue", read.Trace.Build("continue", read.Value)));
-}
-
-[Step]
-internal readonly partial record struct ReadShared(ExecutionTrace Trace, VisitCounter Counter)
-{
-    private Result<(ExecutionTrace Trace, int Value)> Execute()
+    [Step]
+    internal readonly partial record struct SharedReceiver(ExecutionTrace Trace, VisitCounter Counter)
     {
-        var value = Counter.Next();
-        Trace.Record("read", value);
-        return Ok((Trace, value));
+        private IStep<int> Execute()
+            => Parts
+                .ReadShared(Trace, Counter)
+                .Then(static read =>
+                    Parts.RecordValue(read.Trace, "continue", read.Trace.Build("continue", read.Value))
+                );
+    }
+
+    [Step]
+    internal readonly partial record struct ReadShared(ExecutionTrace Trace, VisitCounter Counter)
+    {
+        private Result<(ExecutionTrace Trace, int Value)> Execute()
+        {
+            var value = Counter.Next();
+            Trace.Record("read", value);
+            return Ok((Trace, value));
+        }
     }
 }
 
@@ -373,10 +404,10 @@ internal sealed class VisitCounter
 internal sealed partial record SelectOuterRangeVariable(ExecutionTrace Trace)
 {
     private IStep<int> Execute()
-        => from outer in RecordValue(Trace, "outer", 11)
-           from inner in
-               (from first in RecordValue(Trace, "first", 12)
-                from last in RecordValue(Trace, "last", first + 2)
-                select outer)
+        => from outer in Parts.RecordValue(Trace, "outer", 11)
+           from inner in (
+               from first in Parts.RecordValue(Trace, "first", 12)
+               from last in Parts.RecordValue(Trace, "last", first + 2)
+               select outer)
            select inner;
 }

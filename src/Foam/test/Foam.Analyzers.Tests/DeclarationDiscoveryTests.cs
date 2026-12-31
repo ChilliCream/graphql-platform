@@ -103,7 +103,7 @@ public class DeclarationDiscoveryTests
             namespace Area;
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.Load();
+                private IStep<int> Execute() => new Load();
             }
             """, "Message.cs");
         var before = test.Run();
@@ -208,7 +208,7 @@ public class DeclarationDiscoveryTests
             namespace Host;
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Area.Steps.Load();
+                private IStep<int> Execute() => new Area.Load();
             }
             """, reference: before);
         test.Run().AssertValid();
@@ -297,7 +297,8 @@ public class DeclarationDiscoveryTests
         // arrange
         var source = Step.Replace("=> Flow.Error(new Missing());", body);
         var test = new CompilationTest(source);
-        test.Add("using Foam; [Step] partial record Read { private IStep<int> Execute() => Area.Steps.Load(); }",
+        test.Add(
+            "using Foam; [Step] partial record Read { private IStep<int> Execute() => new Area.Load(); }",
             "Read.cs");
         test.Run().AssertValid();
 

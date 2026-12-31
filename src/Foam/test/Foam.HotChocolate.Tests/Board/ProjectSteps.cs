@@ -1,5 +1,4 @@
 using Foam;
-using static Board.Steps;
 using static Foam.Flow;
 
 namespace Board;
@@ -57,8 +56,8 @@ public readonly partial record struct AddSuffix(Project Project, string Suffix)
 public sealed partial record GetMarkedProject(int Id)
 {
     private IStep<Project> Execute()
-        => from project in GetProjectById(Id)
-           from marked in AddSuffix(project, "!")
+        => from project in new GetProjectById(Id)
+           from marked in new AddSuffix(project, "!")
            select marked;
 }
 

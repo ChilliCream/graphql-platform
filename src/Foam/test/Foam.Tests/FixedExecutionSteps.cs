@@ -1,6 +1,4 @@
 using static Foam.Flow;
-using static Foam.Tests.FixedExecution.Steps;
-
 namespace Foam.Tests.FixedExecution;
 
 internal sealed class ExecutionProbe(bool suspend = false, bool reject = false)
@@ -32,46 +30,49 @@ internal sealed class ExecutionProbe(bool suspend = false, bool reject = false)
 
 internal sealed record FixedRejection;
 
-[Step]
-internal readonly partial record struct FixedSeed(ExecutionProbe Probe)
+internal static partial class Stages
 {
-    private readonly bool _built = Probe.Build("seed");
-
-    private Result<int> Execute()
+    [Step]
+    internal readonly partial record struct FixedSeed(ExecutionProbe Probe)
     {
-        Probe.Record("seed");
-        Probe.Ambient.Value = 7;
-        return Ok(_built ? 42 : 0);
-    }
-}
+        private readonly bool _built = Probe.Build("seed");
 
-[Step]
-internal readonly partial record struct FixedCheck(int Value, ExecutionProbe Probe)
-{
-    private readonly bool _built = Probe.Build("check");
-
-    private async ValueTask<Result<Unit>> Execute()
-    {
-        Probe.Record("check");
-        Probe.Ambient.Value = 999;
-        if (Probe.Suspend)
+        private Result<int> Execute()
         {
-            await Probe.Pending.ConfigureAwait(false);
+            Probe.Record("seed");
+            Probe.Ambient.Value = 7;
+            return Ok(_built ? 42 : 0);
         }
-
-        return _built && Value == 42 && !Probe.Reject ? Ok() : Error(Probe.Error);
     }
-}
 
-[Step]
-internal readonly partial record struct FixedFinish(int Value, ExecutionProbe Probe)
-{
-    private readonly bool _built = Probe.Build("finish");
-
-    private Result<int> Execute()
+    [Step]
+    internal readonly partial record struct FixedCheck(int Value, ExecutionProbe Probe)
     {
-        Probe.Record("finish");
-        return Ok(_built ? Value : 0);
+        private readonly bool _built = Probe.Build("check");
+
+        private async ValueTask<Result<Unit>> Execute()
+        {
+            Probe.Record("check");
+            Probe.Ambient.Value = 999;
+            if (Probe.Suspend)
+            {
+                await Probe.Pending.ConfigureAwait(false);
+            }
+
+            return _built && Value == 42 && !Probe.Reject ? Ok() : Error(Probe.Error);
+        }
+    }
+
+    [Step]
+    internal readonly partial record struct FixedFinish(int Value, ExecutionProbe Probe)
+    {
+        private readonly bool _built = Probe.Build("finish");
+
+        private Result<int> Execute()
+        {
+            Probe.Record("finish");
+            return Ok(_built ? Value : 0);
+        }
     }
 }
 
@@ -79,29 +80,33 @@ internal readonly partial record struct FixedFinish(int Value, ExecutionProbe Pr
 internal sealed partial record FixedFluent(ExecutionProbe Probe)
 {
     private IStep<int> Execute()
-        => FixedSeed(Probe).Do(value => FixedCheck(value, Probe)).Then(value => FixedFinish(value, Probe));
+        => Stages
+            .FixedSeed(Probe)
+            .Do(value => Stages.FixedCheck(value, Probe))
+            .Then(value => Stages.FixedFinish(value, Probe));
 }
 
 [Step]
 internal sealed partial record FixedQuery(ExecutionProbe Probe)
 {
     private IStep<int> Execute()
-        => from value in FixedSeed(Probe)
-           where FixedCheck(value, Probe)
-           from result in FixedFinish(value, Probe)
+        => from value in Stages.FixedSeed(Probe)
+           where Stages.FixedCheck(value, Probe)
+           from result in Stages.FixedFinish(value, Probe)
            select result;
 }
 
 [Step]
 internal sealed partial record FixedNested(ExecutionProbe Probe)
 {
-    private IStep<int> Execute() => FixedFluent(Probe);
+    private IStep<int> Execute() => new FixedFluent(Probe);
 }
 
 [Step]
 internal sealed partial record FixedEager(ExecutionProbe Probe, int Value = 42)
 {
-    private IStep<int> Execute() => FixedSeed(Probe).Then(FixedFinish(Value, Probe).Then(FixedFinish(Value, Probe)));
+    private IStep<int> Execute()
+        => Stages.FixedSeed(Probe).Then(Stages.FixedFinish(Value, Probe).Then(Stages.FixedFinish(Value, Probe)));
 }
 
 [Step]
@@ -120,10 +125,11 @@ internal readonly partial record struct EchoText(string Text)
 internal sealed partial record FixedOuterSelection(string Text, ExecutionProbe Probe)
 {
     private IStep<int> Execute()
-        => EchoText(Text).Then(outer =>
-            (from first in FixedSeed(Probe)
-             from second in FixedFinish(first, Probe)
-             select outer).Then(selected => LengthOf(selected)));
+        => new EchoText(Text).Then(outer =>
+            (from first in Stages.FixedSeed(Probe) from second in Stages.FixedFinish(first, Probe) select outer).Then(
+                selected => new LengthOf(selected)
+            )
+        );
 }
 
 [Step]
@@ -150,35 +156,46 @@ internal readonly partial record struct FixedAlternate(int Value, ExecutionProbe
 internal sealed partial record FixedInterfaceCast(ExecutionProbe Probe)
 {
     private IStep<int> Execute()
-        => FixedSeed(Probe).Then(value => FixedFinish(value, Probe).Do((IStep<Unit>)FixedAlternate(value, Probe)));
+        => Stages
+            .FixedSeed(Probe)
+            .Then(value => Stages.FixedFinish(value, Probe).Do((IStep<Unit>)new FixedAlternate(value, Probe)));
 }
 
 [Step]
 internal sealed partial record FixedExplicitType(ExecutionProbe Probe)
 {
     private IStep<int> Execute()
-        => FixedSeed(Probe).Then(value => FixedFinish(value, Probe).Do<int, Unit>(FixedAlternate(value, Probe)));
+        => Stages
+            .FixedSeed(Probe)
+            .Then(value => Stages.FixedFinish(value, Probe).Do<int, Unit>(new FixedAlternate(value, Probe)));
 }
 
 [Step]
 internal sealed partial record FixedWideEager(ExecutionProbe Probe, int Value = 42)
 {
     private IStep<int> Execute()
-        => FixedCheck(Value, Probe).Then(FixedFinish(Value, Probe)).Then(FixedFinish(Value, Probe))
-            .Then(FixedFinish(Value, Probe)).Then(FixedFinish(Value, Probe)).Then(FixedFinish(Value, Probe))
-            .Then(FixedFinish(Value, Probe)).Then(FixedFinish(Value, Probe));
+        => Stages
+            .FixedCheck(Value, Probe)
+            .Then(Stages.FixedFinish(Value, Probe))
+            .Then(Stages.FixedFinish(Value, Probe))
+            .Then(Stages.FixedFinish(Value, Probe))
+            .Then(Stages.FixedFinish(Value, Probe))
+            .Then(Stages.FixedFinish(Value, Probe))
+            .Then(Stages.FixedFinish(Value, Probe))
+            .Then(Stages.FixedFinish(Value, Probe));
 }
 
 [Step]
 internal sealed partial record FixedWideDeferred(ExecutionProbe Probe)
 {
     private IStep<int> Execute()
-        => FixedSeed(Probe)
-            .Then(value => FixedFinish(value, Probe))
-            .Then(value => FixedFinish(value, Probe))
-            .Then(value => FixedFinish(value, Probe))
-            .Then(value => FixedFinish(value, Probe))
-            .Then(value => FixedFinish(value, Probe))
-            .Then(value => FixedFinish(value, Probe))
-            .Then(value => FixedFinish(value, Probe));
+        => Stages
+            .FixedSeed(Probe)
+            .Then(value => Stages.FixedFinish(value, Probe))
+            .Then(value => Stages.FixedFinish(value, Probe))
+            .Then(value => Stages.FixedFinish(value, Probe))
+            .Then(value => Stages.FixedFinish(value, Probe))
+            .Then(value => Stages.FixedFinish(value, Probe))
+            .Then(value => Stages.FixedFinish(value, Probe))
+            .Then(value => Stages.FixedFinish(value, Probe));
 }

@@ -3,8 +3,6 @@ using Foam.HostingFixtures.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
-using static Foam.AspNetCore.Tests.Steps;
-using static Foam.HostingFixtures.Domain.Steps;
 
 namespace Foam.AspNetCore.Tests;
 
@@ -17,7 +15,7 @@ public sealed class MapErrorTests
         await using var app = await TestApp.StartAsync(static app =>
         {
             app.MapError((ProductNotFound error) => TypedResults.NotFound(error));
-            app.MapGet("/product", () => GetProductById(2));
+            app.MapGet("/product", () => new GetProductById(2));
         });
 
         // act
@@ -35,7 +33,7 @@ public sealed class MapErrorTests
         await using var app = await TestApp.StartAsync(static app =>
             app.MapGroup("/products")
                 .MapError((ProductNotFound _) => TypedResults.NotFound())
-                .MapGet("/one", () => GetProductById(2))
+                .MapGet("/one", () => new GetProductById(2))
         );
 
         // act
@@ -50,7 +48,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/product", () => GetProductById(2)).MapError((ProductNotFound _) => TypedResults.NotFound())
+            app.MapGet("/product", () => new GetProductById(2)).MapError((ProductNotFound _) => TypedResults.NotFound())
         );
 
         // act
@@ -67,7 +65,7 @@ public sealed class MapErrorTests
         await using var app = await TestApp.StartAsync(static app =>
         {
             var group = app.MapGroup("/products").MapError((ProductNotFound _) => TypedResults.Conflict());
-            group.MapGet("/one", () => GetProductById(2)).MapError((ProductNotFound _) => TypedResults.NotFound());
+            group.MapGet("/one", () => new GetProductById(2)).MapError((ProductNotFound _) => TypedResults.NotFound());
         });
 
         // act
@@ -87,7 +85,7 @@ public sealed class MapErrorTests
             outer
                 .MapGroup("/inner")
                 .MapError((ProductNotFound _) => TypedResults.NotFound())
-                .MapGet("/product", () => GetProductById(2));
+                .MapGet("/product", () => new GetProductById(2));
         });
 
         // act
@@ -106,7 +104,7 @@ public sealed class MapErrorTests
             app.MapError((ProductNotFound _) => TypedResults.Conflict());
             app.MapGroup("/products")
                 .MapError((ProductNotFound _) => TypedResults.NotFound())
-                .MapGet("/one", () => GetProductById(2));
+                .MapGet("/one", () => new GetProductById(2));
         });
 
         // act
@@ -123,7 +121,7 @@ public sealed class MapErrorTests
         await using var app = await TestApp.StartAsync(static app =>
         {
             var group = app.MapGroup("/products");
-            group.MapGet("/one", () => GetProductById(2));
+            group.MapGet("/one", () => new GetProductById(2));
             group.MapError((ProductNotFound _) => TypedResults.Conflict());
             group.MapError((ProductNotFound _) => TypedResults.NotFound());
         });
@@ -140,7 +138,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/product", () => GetProductById(2)).MapError((ProductError _) => TypedResults.NotFound())
+            app.MapGet("/product", () => new GetProductById(2)).MapError((ProductError _) => TypedResults.NotFound())
         );
 
         // act
@@ -155,7 +153,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/product", () => GetProductById(2))
+            app.MapGet("/product", () => new GetProductById(2))
                 .MapError((ProductNotFound _) => TypedResults.NotFound())
                 .MapError((ProductError _) => TypedResults.Conflict())
         );
@@ -174,7 +172,7 @@ public sealed class MapErrorTests
         await using var app = await TestApp.StartAsync(static app =>
         {
             app.MapError((ProductNotFound _) => TypedResults.Conflict());
-            app.MapGet("/product", () => GetProductById(2)).MapError((ProductError _) => TypedResults.NotFound());
+            app.MapGet("/product", () => new GetProductById(2)).MapError((ProductError _) => TypedResults.NotFound());
         });
 
         // act
@@ -191,7 +189,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/product/{id:int}", (int id) => FindUnchangedProduct(id))
+            app.MapGet("/product/{id:int}", (int id) => new FindUnchangedProduct(id))
                 .MapError((ProductNotFound _) => TypedResults.NotFound())
                 .MapError((ProductChanged _) => TypedResults.Conflict())
         );
@@ -208,7 +206,8 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/product", () => RejectValue("label")).MapError((ProductNotFound _) => TypedResults.NotFound())
+            app.MapGet("/product", () => new RejectValue<string>("label"))
+                .MapError((ProductNotFound _) => TypedResults.NotFound())
         );
 
         // act
@@ -223,7 +222,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/supplier", () => FindSupplierNumber(2))
+            app.MapGet("/supplier", () => new FindSupplierNumber(2))
                 .MapError((SupplierNotFound _) => TypedResults.NotFound())
         );
 
@@ -239,7 +238,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/product", () => GetProductById(2)).MapError((ProductNotFound _) => Results.NotFound())
+            app.MapGet("/product", () => new GetProductById(2)).MapError((ProductNotFound _) => Results.NotFound())
         );
 
         // act
@@ -254,7 +253,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/product", () => GetProductById(2)).MapError<ProductNotFound>(_ => TypedResults.NotFound())
+            app.MapGet("/product", () => new GetProductById(2)).MapError<ProductNotFound>(_ => TypedResults.NotFound())
         );
 
         // act
@@ -271,12 +270,12 @@ public sealed class MapErrorTests
         await using var first = await TestApp.StartAsync(static app =>
         {
             app.MapError((ProductNotFound _) => TypedResults.Conflict());
-            app.MapGet("/product", () => GetProductById(2));
+            app.MapGet("/product", () => new GetProductById(2));
         });
         await using var second = await TestApp.StartAsync(static app =>
         {
             app.MapError((ProductNotFound _) => TypedResults.NotFound());
-            app.MapGet("/product", () => GetProductById(2));
+            app.MapGet("/product", () => new GetProductById(2));
         });
 
         // act
@@ -293,7 +292,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = TestApp.Create();
-        IStep<Product> step = GetProductById(2);
+        IStep<Product> step = new GetProductById(2);
 
         // act
         var mappedStep = step.MapError(static error => error);
@@ -309,7 +308,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app => app.MapGet("/ordinary", () => "ordinary"));
-        app.MapGet("/late", () => GetProductById(2));
+        app.MapGet("/late", () => new GetProductById(2));
 
         // act
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => GetAsync(app, "/late"));
@@ -328,7 +327,7 @@ public sealed class MapErrorTests
         await using var app = await TestApp.StartAsync(app =>
         {
             app.MapError((ProductError _) => TypedResults.Conflict());
-            var route = app.MapGet("/product", () => RejectProduct());
+            var route = app.MapGet("/product", () => new RejectProduct());
             if (mapOnRoute)
             {
                 route.MapError((ProductNotFound _) => TypedResults.NotFound());
@@ -351,7 +350,7 @@ public sealed class MapErrorTests
     {
         // arrange
         await using var app = await TestApp.StartAsync(static app =>
-            app.MapGet("/product", () => GetProductById(2)).MapError((IErrorWithId _) => TypedResults.NotFound())
+            app.MapGet("/product", () => new GetProductById(2)).MapError((IErrorWithId _) => TypedResults.NotFound())
         );
 
         // act
@@ -371,7 +370,7 @@ public sealed class MapErrorTests
         // arrange
         await using var app = await TestApp.StartAsync(app =>
         {
-            var route = app.MapGet("/product", () => GetProductById(2));
+            var route = app.MapGet("/product", () => new GetProductById(2));
             if (reverse)
             {
                 route.MapError((IErrorWithId _) => TypedResults.NotFound());
@@ -398,7 +397,7 @@ public sealed class MapErrorTests
         await using var app = await TestApp.StartAsync(static app =>
         {
             app.MapError((IProductError _) => TypedResults.Conflict());
-            app.MapGet("/product", () => RejectWithDynamicError());
+            app.MapGet("/product", () => new RejectWithDynamicError());
         });
 
         // act

@@ -1,5 +1,4 @@
 using Foam.ForwardingFixtures;
-using static Foam.ForwardingFixtures.Steps;
 
 namespace Foam.Tests;
 
@@ -103,7 +102,7 @@ public sealed class LateLeafFaultTests
         var error = new OperationCanceledException(new CancellationToken(canceled: true));
         var source = new TaskCompletionSource<Result<int>>();
         var leaf = new LateFaultLeaf(source);
-        var plan = ForwardingFixtures.LateFaultLeaf.Plan;
+        var plan = LateFaultLeaf.Plan;
         var runtime = StepRuntime.Default;
 
         // act
@@ -128,5 +127,5 @@ public sealed class LateLeafFaultTests
 [Step]
 internal sealed partial record LateFaultComposition(TaskCompletionSource<Result<int>> Source)
 {
-    private IStep<int> Execute() => LateFaultLeaf(Source);
+    private IStep<int> Execute() => new LateFaultLeaf(Source);
 }

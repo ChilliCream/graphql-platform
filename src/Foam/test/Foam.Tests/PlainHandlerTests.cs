@@ -1,6 +1,6 @@
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.Tests.HandlerStepsExtensions;
 
 namespace Foam.Tests;
 
@@ -78,7 +78,7 @@ public sealed class PlainHandlerTests
 
         Assert.Equal(12, (await Execute(fluent)).Value);
         await AssertGenerated(
-            PlainHandlerRecover(12),
+            new PlainHandlerRecover(12),
             PlainHandlerRecover.Plan,
             result => Assert.Equal(12, result.Value));
     }
@@ -91,7 +91,7 @@ public sealed class PlainHandlerTests
 
         Assert.Equal(42, (await Execute(source.OrElse(_ => child))).Value);
         await AssertGenerated(
-            PlainHandlerRecoverStep(42),
+            new PlainHandlerRecoverStep(42),
             PlainHandlerRecoverStep.Plan,
             result => Assert.Equal(42, result.Value));
     }
@@ -123,11 +123,11 @@ public sealed class PlainHandlerTests
         Check(await Execute(step));
         if (wrap)
         {
-            await AssertGenerated(PlainHandlerOrElseWrap(payload), PlainHandlerOrElseWrap.Plan, Check);
+            await AssertGenerated(new PlainHandlerOrElseWrap(payload), PlainHandlerOrElseWrap.Plan, Check);
         }
         else
         {
-            await AssertGenerated(PlainHandlerPassOrElse(payload), PlainHandlerPassOrElse.Plan, Check);
+            await AssertGenerated(new PlainHandlerPassOrElse(payload), PlainHandlerPassOrElse.Plan, Check);
         }
 
         void Check(Result<int> result) => AssertFailure(result, payload, typeof(PlainHandlerBase));
@@ -147,7 +147,7 @@ public sealed class PlainHandlerTests
         );
 
         Check(await Execute(step));
-        await AssertGenerated(PlainHandlerOrElseAlias(payload), PlainHandlerOrElseAlias.Plan, Check);
+        await AssertGenerated(new PlainHandlerOrElseAlias(payload), PlainHandlerOrElseAlias.Plan, Check);
 
         void Check(Result<int> result) => AssertFailure(result, payload, typeof(PlainHandlerBase));
     }
@@ -166,7 +166,7 @@ public sealed class PlainHandlerTests
         );
 
         Check(await Execute(step));
-        await AssertGenerated(PlainHandlerMapAliasOfError(payload), PlainHandlerMapAliasOfError.Plan, Check);
+        await AssertGenerated(new PlainHandlerMapAliasOfError(payload), PlainHandlerMapAliasOfError.Plan, Check);
 
         void Check(Result<int> result) => AssertFailure(result, payload, typeof(PlainHandlerBase));
     }
@@ -185,7 +185,7 @@ public sealed class PlainHandlerTests
         );
 
         Check(await Execute(step));
-        await AssertGenerated(PlainHandlerOrElseBoxedAlias(payload), PlainHandlerOrElseBoxedAlias.Plan, Check);
+        await AssertGenerated(new PlainHandlerOrElseBoxedAlias(payload), PlainHandlerOrElseBoxedAlias.Plan, Check);
 
         void Check(Result<int> result) => AssertFailure(result, payload, typeof(PlainHandlerBase));
     }
@@ -204,7 +204,7 @@ public sealed class PlainHandlerTests
         );
 
         Check(await Execute(step));
-        await AssertGenerated(PlainHandlerMapBoxedAlias(payload), PlainHandlerMapBoxedAlias.Plan, Check);
+        await AssertGenerated(new PlainHandlerMapBoxedAlias(payload), PlainHandlerMapBoxedAlias.Plan, Check);
 
         void Check(Result<int> result) => AssertFailure(result, payload, typeof(PlainHandlerBase));
     }
@@ -225,7 +225,7 @@ public sealed class PlainHandlerTests
         );
 
         Check(await Execute(step));
-        await AssertGenerated(PlainHandlerOrElseAndAlias(payload), PlainHandlerOrElseAndAlias.Plan, Check);
+        await AssertGenerated(new PlainHandlerOrElseAndAlias(payload), PlainHandlerOrElseAndAlias.Plan, Check);
 
         void Check(Result<int> result)
         {
@@ -276,11 +276,17 @@ public sealed class PlainHandlerTests
         Check(await Execute(fluent));
         if (returnsAlias)
         {
-            await AssertGenerated(PlainHandlerOrElseNestedAlias(payload), PlainHandlerOrElseNestedAlias.Plan, Check);
+            await AssertGenerated(
+                new PlainHandlerOrElseNestedAlias(payload),
+                PlainHandlerOrElseNestedAlias.Plan,
+                Check);
         }
         else
         {
-            await AssertGenerated(PlainHandlerOrElseNestedValue(payload), PlainHandlerOrElseNestedValue.Plan, Check);
+            await AssertGenerated(
+                new PlainHandlerOrElseNestedValue(payload),
+                PlainHandlerOrElseNestedValue.Plan,
+                Check);
         }
 
         void Check(Result<int> result)
@@ -316,7 +322,7 @@ public sealed class PlainHandlerTests
         );
 
         Check(await Execute(fluent));
-        await AssertGenerated(PlainHandlerMapNestedAlias(payload), PlainHandlerMapNestedAlias.Plan, Check);
+        await AssertGenerated(new PlainHandlerMapNestedAlias(payload), PlainHandlerMapNestedAlias.Plan, Check);
 
         void Check(Result<int> result)
         {
@@ -338,7 +344,7 @@ public sealed class PlainHandlerTests
         IStep<int> source = (Result<int>)Error(new PlainHandlerMissing(1));
 
         Check(await Execute(source.OrElse(_ => Error(new PlainHandlerRejected(1)))));
-        await AssertGenerated(PlainHandlerOrElseNew(1), PlainHandlerOrElseNew.Plan, Check);
+        await AssertGenerated(new PlainHandlerOrElseNew(1), PlainHandlerOrElseNew.Plan, Check);
 
         void Check(Result<int> result) => AssertEqualFailure(result, expected, typeof(PlainHandlerRejected));
     }
@@ -350,7 +356,7 @@ public sealed class PlainHandlerTests
         IStep<int> source = (Result<int>)Error(new PlainHandlerCode(1));
 
         Check(await Execute(source.OrElse(_ => Error<PlainHandlerBase>(new PlainHandlerMissing(9)))));
-        await AssertGenerated(PlainHandlerOrElseTagged(1), PlainHandlerOrElseTagged.Plan, Check);
+        await AssertGenerated(new PlainHandlerOrElseTagged(1), PlainHandlerOrElseTagged.Plan, Check);
 
         void Check(Result<int> result) => AssertEqualFailure(result, expected, typeof(PlainHandlerBase));
     }
@@ -359,11 +365,11 @@ public sealed class PlainHandlerTests
     public async Task OrElse_Should_MixRecoveryAndErrorArms_When_TheHandlerSwitches()
     {
         await AssertGenerated(
-            PlainHandlerOrElseMixed(new PlainHandlerMissing(1)),
+            new PlainHandlerOrElseMixed(new PlainHandlerMissing(1)),
             PlainHandlerOrElseMixed.Plan,
             result => Assert.Equal(5, result.Value));
         await AssertGenerated(
-            PlainHandlerOrElseMixed(new PlainHandlerBase()),
+            new PlainHandlerOrElseMixed(new PlainHandlerBase()),
             PlainHandlerOrElseMixed.Plan,
             result => AssertEqualFailure(result, new PlainHandlerRejected(2), typeof(PlainHandlerRejected)));
     }
@@ -375,7 +381,7 @@ public sealed class PlainHandlerTests
         IStep<int> source = (Result<int>)Error(new PlainHandlerMissing(1));
 
         Check(await Execute(source.MapError(_ => Error(new PlainHandlerRejected(1)))));
-        await AssertGenerated(PlainHandlerMapNew(1), PlainHandlerMapNew.Plan, Check);
+        await AssertGenerated(new PlainHandlerMapNew(1), PlainHandlerMapNew.Plan, Check);
 
         void Check(Result<int> result) => AssertEqualFailure(result, expected, typeof(PlainHandlerRejected));
     }
@@ -387,7 +393,7 @@ public sealed class PlainHandlerTests
         IStep<int> source = (Result<int>)Error(new PlainHandlerCode(1));
 
         Check(await Execute(source.MapError(_ => Error<PlainHandlerBase>(new PlainHandlerMissing(9)))));
-        await AssertGenerated(PlainHandlerMapTagged(1), PlainHandlerMapTagged.Plan, Check);
+        await AssertGenerated(new PlainHandlerMapTagged(1), PlainHandlerMapTagged.Plan, Check);
 
         void Check(Result<int> result) => AssertEqualFailure(result, expected, typeof(PlainHandlerBase));
     }
@@ -397,11 +403,11 @@ public sealed class PlainHandlerTests
     {
         var payload = new PlainHandlerMissing(1);
         await AssertGenerated(
-            PlainHandlerMapMixed(payload),
+            new PlainHandlerMapMixed(payload),
             PlainHandlerMapMixed.Plan,
             result => AssertFailure(result, payload, typeof(PlainHandlerBase)));
         await AssertGenerated(
-            PlainHandlerMapMixed(new PlainHandlerBase()),
+            new PlainHandlerMapMixed(new PlainHandlerBase()),
             PlainHandlerMapMixed.Plan,
             result => AssertEqualFailure(result, new PlainHandlerRejected(3), typeof(PlainHandlerRejected)));
     }
@@ -425,7 +431,7 @@ public sealed class PlainHandlerTests
         var step = source.MapError(_ => expected);
 
         Check(await Execute(step));
-        await AssertGenerated(PlainHandlerMap(1), PlainHandlerMap.Plan, Check);
+        await AssertGenerated(new PlainHandlerMap(1), PlainHandlerMap.Plan, Check);
 
         void Check(Result<int> result)
         {
@@ -444,7 +450,7 @@ public sealed class PlainHandlerTests
         Check(await Execute(source.MapError(_ => failure)));
         // An opaque Failure value keeps its explicitly selected tag.
         await AssertGenerated(
-            PlainHandlerMapOpaque(new PlainHandlerMissing(1), failure),
+            new PlainHandlerMapOpaque(new PlainHandlerMissing(1), failure),
             PlainHandlerMapOpaque.Plan,
             Check);
 
@@ -468,15 +474,15 @@ public sealed class PlainHandlerTests
         Check(await Execute(step));
         if (wrap)
         {
-            await AssertGenerated(PlainHandlerMapWrap(payload), PlainHandlerMapWrap.Plan, Check);
+            await AssertGenerated(new PlainHandlerMapWrap(payload), PlainHandlerMapWrap.Plan, Check);
         }
         else
         {
-            await AssertGenerated(PlainHandlerPassMap(payload), PlainHandlerPassMap.Plan, Check);
+            await AssertGenerated(new PlainHandlerPassMap(payload), PlainHandlerPassMap.Plan, Check);
         }
 
         object opaque = wrap ? Error(payload) : payload;
-        await AssertGenerated(PlainHandlerMapOpaque(payload, opaque), PlainHandlerMapOpaque.Plan, Check);
+        await AssertGenerated(new PlainHandlerMapOpaque(payload, opaque), PlainHandlerMapOpaque.Plan, Check);
 
         void Check(Result<int> result) => AssertFailure(result, payload, typeof(PlainHandlerBase));
     }
@@ -488,7 +494,7 @@ public sealed class PlainHandlerTests
     {
         var payload = new PlainHandlerMissing(1);
         var replacement = alias ? payload : new PlainHandlerMissing(1);
-        var step = PlainHandlerMapAlias(payload, replacement);
+        var step = new PlainHandlerMapAlias(payload, replacement);
 
         await AssertGenerated(
             step,
@@ -509,7 +515,7 @@ public sealed class PlainHandlerTests
     public async Task MapError_Should_DeclareOnlyTheReplacement_When_TheSelectorCreatesAFreshError()
     {
         var payload = new PlainHandlerMissing(1);
-        var step = PlainHandlerMapFresh(payload);
+        var step = new PlainHandlerMapFresh(payload);
 
         await AssertGenerated(
             step,
@@ -550,7 +556,7 @@ public sealed class PlainHandlerTests
         object selected = differentResultType ? (object)Ok("not an int") : Ok(7);
         var payload = new PlainHandlerMissing(1);
         IStep<int> source = (Result<int>)Error<PlainHandlerBase>(payload);
-        var generated = PlainHandlerMapOpaque(payload, selected);
+        var generated = new PlainHandlerMapOpaque(payload, selected);
         var plan = PlainHandlerMapOpaque.Plan;
         Assert.True(plan.Root.HasCompiledMethod);
 
@@ -571,7 +577,7 @@ public sealed class PlainHandlerTests
     public async Task MapError_Should_DropTheStructTag_When_TheArmReturnsAnUnrelatedSealedClass()
     {
         var replacement = new PlainHandlerMissing(2);
-        var step = PlainHandlerStructToSealed(replacement);
+        var step = new PlainHandlerStructToSealed(replacement);
 
         await AssertGenerated(
             step,
@@ -594,7 +600,7 @@ public sealed class PlainHandlerTests
     public async Task MapError_Should_DropTheStructTag_When_ItDoesNotImplementTheArmInterface()
     {
         var replacement = new PlainHandlerBoth();
-        var step = PlainHandlerStructToInterface(replacement);
+        var step = new PlainHandlerStructToInterface(replacement);
 
         await AssertGenerated(
             step,
@@ -618,7 +624,7 @@ public sealed class PlainHandlerTests
     {
         var source = new PlainHandlerBoth();
         var replacement = new PlainHandlerMissing(2);
-        var step = PlainHandlerInterfaceToDisjointSealed(source, replacement);
+        var step = new PlainHandlerInterfaceToDisjointSealed(source, replacement);
 
         await AssertGenerated(
             step,
@@ -644,7 +650,7 @@ public sealed class PlainHandlerTests
     {
         var source = new PlainHandlerBoth();
         var selected = alias ? source : new PlainHandlerBoth();
-        var step = PlainHandlerInterfaceToSealed(source, selected);
+        var step = new PlainHandlerInterfaceToSealed(source, selected);
 
         await AssertGenerated(
             step,
@@ -668,7 +674,7 @@ public sealed class PlainHandlerTests
     {
         var source = new PlainHandlerBoth();
         var selected = alias ? source : new PlainHandlerOpenClass();
-        var step = PlainHandlerInterfaceToClass(source, selected);
+        var step = new PlainHandlerInterfaceToClass(source, selected);
 
         await AssertGenerated(
             step,
@@ -697,7 +703,7 @@ public sealed class PlainHandlerTests
     {
         IPlainHandlerLeft source = new PlainHandlerBothCode();
         var selected = alias ? (IPlainHandlerRight)source : new PlainHandlerBothCode();
-        var step = PlainHandlerInterfaceToInterface(source, selected);
+        var step = new PlainHandlerInterfaceToInterface(source, selected);
 
         await AssertGenerated(
             step,
@@ -718,7 +724,7 @@ public sealed class PlainHandlerTests
     public async Task MapError_Should_KeepTheStructTag_When_TheBoxImplementsAVariantInterface()
     {
         IPlainHandlerView<string> box = new PlainHandlerCovariantCode(2);
-        var step = PlainHandlerStructToVariantInterface(box);
+        var step = new PlainHandlerStructToVariantInterface(box);
 
         await AssertGenerated(
             step,
@@ -751,7 +757,7 @@ public sealed class PlainHandlerTests
 
         ValueType box = new PlainHandlerCode(2);
         await AssertGenerated(
-            PlainHandlerStructToValueType(box),
+            new PlainHandlerStructToValueType(box),
             PlainHandlerStructToValueType.Plan,
             result => AssertFailure(result, box, typeof(PlainHandlerCode)));
     }
@@ -762,11 +768,11 @@ public sealed class PlainHandlerTests
         var payload = new PlainHandlerMissing(7);
         ValueType box = Error(payload);
         await AssertGenerated(
-            PlainHandlerStructToValueType(box),
+            new PlainHandlerStructToValueType(box),
             PlainHandlerStructToValueType.Plan,
             result => AssertFailure(result, payload, typeof(PlainHandlerMissing)));
         await AssertGenerated(
-            PlainHandlerRecoverValueType(box),
+            new PlainHandlerRecoverValueType(box),
             PlainHandlerRecoverValueType.Plan,
             result => Assert.Equal(7, result.Value));
     }
@@ -780,7 +786,7 @@ public sealed class PlainHandlerTests
         var innerPayload = sharePayload ? outerPayload : new PlainHandlerMissing(3);
         var fluent = PlainHandlerSource(outerPayload)
             .OrElse(outer => PlainHandlerSource(innerPayload).MapError(_ => outer));
-        var step = PlainHandlerMapCapturedError(outerPayload, innerPayload);
+        var step = new PlainHandlerMapCapturedError(outerPayload, innerPayload);
 
         Check(await Execute(fluent));
         await AssertGenerated(step, PlainHandlerMapCapturedError.Plan, Check);
@@ -806,7 +812,7 @@ public sealed class PlainHandlerTests
         var innerPayload = sharePayload ? outerPayload : new PlainHandlerMissing(3);
         var fluent = PlainHandlerSource(outerPayload)
             .OrElse(outer => PlainHandlerSource(innerPayload).MapError(inner => useOuter ? outer : inner));
-        var step = PlainHandlerChooseCapturedError(outerPayload, innerPayload, useOuter);
+        var step = new PlainHandlerChooseCapturedError(outerPayload, innerPayload, useOuter);
 
         Check(await Execute(fluent));
         await AssertGenerated(step, PlainHandlerChooseCapturedError.Plan, Check);
@@ -830,7 +836,7 @@ public sealed class PlainHandlerTests
     public async Task MapError_Should_KeepTheEnumTag_When_TheArmTypeIsEnum()
     {
         Enum box = PlainHandlerStatus.Missing;
-        var step = PlainHandlerEnumToEnum(box);
+        var step = new PlainHandlerEnumToEnum(box);
 
         await AssertGenerated(
             step,
@@ -859,7 +865,7 @@ public sealed class PlainHandlerTests
 
         object box = new PlainHandlerCode(2);
         await AssertGenerated(
-            PlainHandlerStructToObject(box),
+            new PlainHandlerStructToObject(box),
             PlainHandlerStructToObject.Plan,
             result =>
             {
@@ -867,7 +873,7 @@ public sealed class PlainHandlerTests
                 Assert.Equal(2, ReadCode(result));
             });
         await AssertGenerated(
-            PlainHandlerStructToObject(new PlainHandlerMissing(3)),
+            new PlainHandlerStructToObject(new PlainHandlerMissing(3)),
             PlainHandlerStructToObject.Plan,
             result => Assert.Null(ReadCode(result)));
 
@@ -944,22 +950,25 @@ internal readonly record struct PlainHandlerCode(int Value);
 
 internal sealed record PlainHandlerRejected(int Id);
 
-[Step]
-internal sealed partial record PlainHandlerSource(PlainHandlerBase Payload)
+internal static partial class HandlerSteps
 {
-    private Result<int> Execute() => Error<PlainHandlerBase>(Payload);
-}
+    [Step]
+    internal sealed partial record PlainHandlerSource(PlainHandlerBase Payload)
+    {
+        private Result<int> Execute() => Error<PlainHandlerBase>(Payload);
+    }
 
-[Step]
-internal sealed partial record PlainHandlerCodeSource(int Value)
-{
-    private Result<int> Execute() => Error(new PlainHandlerCode(Value));
-}
+    [Step]
+    internal sealed partial record PlainHandlerCodeSource(int Value)
+    {
+        private Result<int> Execute() => Error(new PlainHandlerCode(Value));
+    }
 
-[Step]
-internal sealed partial record PlainHandlerValue(int Value)
-{
-    private int Execute() => Value;
+    [Step]
+    internal sealed partial record PlainHandlerValue(int Value)
+    {
+        private int Execute() => Value;
+    }
 }
 
 [Step]
@@ -1240,22 +1249,25 @@ internal enum PlainHandlerStatus
     Missing
 }
 
-[Step]
-internal sealed partial record PlainHandlerInterfaceSource(IPlainHandlerLeft Payload)
+internal static partial class HandlerSteps
 {
-    private Result<int> Execute() => Error(Payload);
-}
+    [Step]
+    internal sealed partial record PlainHandlerInterfaceSource(IPlainHandlerLeft Payload)
+    {
+        private Result<int> Execute() => Error(Payload);
+    }
 
-[Step]
-internal sealed partial record PlainHandlerVariantSource(PlainHandlerCovariantCode Payload)
-{
-    private Result<int> Execute() => Error(Payload);
-}
+    [Step]
+    internal sealed partial record PlainHandlerVariantSource(PlainHandlerCovariantCode Payload)
+    {
+        private Result<int> Execute() => Error(Payload);
+    }
 
-[Step]
-internal sealed partial record PlainHandlerEnumSource(PlainHandlerStatus Payload)
-{
-    private Result<int> Execute() => Error(Payload);
+    [Step]
+    internal sealed partial record PlainHandlerEnumSource(PlainHandlerStatus Payload)
+    {
+        private Result<int> Execute() => Error(Payload);
+    }
 }
 
 [Step]

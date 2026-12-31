@@ -1,6 +1,4 @@
 using static Foam.Flow;
-using static Foam.Tests.Transactions.Steps;
-
 namespace Foam.Tests.Transactions;
 
 internal sealed record Lease(int Id);
@@ -24,55 +22,59 @@ internal sealed class Database : IServiceProvider
     public object? GetService(Type type) => type == typeof(Database) ? this : null;
 }
 
-[Step]
-internal readonly partial record struct Begin(int Level)
+internal static partial class Writes
 {
-    private Result<Lease> Execute(Database db, CancellationToken cancellationToken)
+    [Step]
+    internal readonly partial record struct Begin(int Level)
     {
-        var lease = new Lease(++db.Count);
-        db.Operations.Add(($"begin:{Level}", lease, cancellationToken));
-        return Ok(lease);
+        private Result<Lease> Execute(Database db, CancellationToken cancellationToken)
+        {
+            var lease = new Lease(++db.Count);
+            db.Operations.Add(($"begin:{Level}", lease, cancellationToken));
+            return Ok(lease);
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct Commit(Lease Lease)
-{
-    private Result<Unit> Execute(Database db, CancellationToken cancellationToken)
+    [Step]
+    internal readonly partial record struct Commit(Lease Lease)
     {
-        db.Operations.Add(($"commit:{Lease.Id}", Lease, cancellationToken));
-        return db.FailCommit ? Error(new CommitFailed()) : Ok();
+        private Result<Unit> Execute(Database db, CancellationToken cancellationToken)
+        {
+            db.Operations.Add(($"commit:{Lease.Id}", Lease, cancellationToken));
+            return db.FailCommit ? Error(new CommitFailed()) : Ok();
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct Release(Lease Lease)
-{
-    private Result<Unit> Execute(Database db, CancellationToken cancellationToken)
+    [Step]
+    internal readonly partial record struct Release(Lease Lease)
     {
-        db.Operations.Add(($"release:{Lease.Id}", Lease, cancellationToken));
-        return Ok();
+        private Result<Unit> Execute(Database db, CancellationToken cancellationToken)
+        {
+            db.Operations.Add(($"release:{Lease.Id}", Lease, cancellationToken));
+            return Ok();
+        }
     }
-}
 
-[Step]
-internal readonly partial record struct Insert
-{
-    private Result<int> Execute(Database db, [Scoped] Lease lease, CancellationToken cancellationToken)
+    [Step]
+    internal readonly partial record struct Insert
     {
-        db.Operations.Add(($"insert:{lease.Id}", lease, cancellationToken));
-        return db.FailWrite ? Error(new WriteFailed()) : Ok(lease.Id);
+        private Result<int> Execute(Database db, [Scoped] Lease lease, CancellationToken cancellationToken)
+        {
+            db.Operations.Add(($"insert:{lease.Id}", lease, cancellationToken));
+            return db.FailWrite ? Error(new WriteFailed()) : Ok(lease.Id);
+        }
     }
-}
 
-[Step]
-internal sealed partial record Transaction<T>(IStep<T> Next, int Level = 3)
-{
-    private IStep<T> Execute() => Using(Begin(Level), tx => Provide(Next, tx).Do(Commit(tx)), tx => Release(tx));
+    [Step]
+    internal sealed partial record Transaction<T>(IStep<T> Next, int Level = 3)
+    {
+        private IStep<T> Execute()
+            => Using(Writes.Begin(Level), tx => Provide(Next, tx).Do(Writes.Commit(tx)), tx => Writes.Release(tx));
+    }
 }
 
 [Step]
 internal sealed partial record AddItem
 {
-    private IStep<int> Execute() => Transaction(Insert());
+    private IStep<int> Execute() => Writes.Transaction(Writes.Insert());
 }

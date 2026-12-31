@@ -126,7 +126,7 @@ public sealed class ErrorSwitchTests
     [Theory]
     [InlineData("OrElse(error => Ok(error.GetHashCode()))", "FOAM306", "uses the error 'error' directly")]
     [InlineData("MapError(error => error switch { var e => e.GetType() })", "FOAM306", "uses the error 'e' directly")]
-    [InlineData("MapError(error => error switch { _ => Steps.Load(Id) })", "FOAM307", "returns a step from MapError")]
+    [InlineData("MapError(error => error switch { _ => new Load(Id) })", "FOAM307", "returns a step from MapError")]
     [InlineData(
         "OrElse(error => error switch { Missing => error, _ => new Other() })",
         "FOAM308",
@@ -162,7 +162,7 @@ public sealed class ErrorSwitchTests
                     private IStep<int> Execute()
                     {
                         System.Console.WriteLine(Id);
-                        return Steps.Load(Id).OrElse(error => error switch { Missing => Ok(1) });
+                        return new Load(Id).OrElse(error => error switch { Missing => Ok(1) });
                     }
                 }
                 """);
@@ -207,7 +207,7 @@ public sealed class ErrorSwitchTests
                 }
                 [Step] public partial record Read
                 {
-                    private IStep<int> Execute() => Steps.Single().OrElse(Ok(1));
+                    private IStep<int> Execute() => new Single().OrElse(Ok(1));
                 }
                 """);
 
@@ -218,7 +218,7 @@ public sealed class ErrorSwitchTests
         var diagnostic = Assert.Single(diagnostics);
         Assert.Equal("FOAM304", diagnostic.Id);
         Assert.Equal(
-            "Steps.Single().OrElse(error => error switch { global::Demo.Missing => Ok(1), _ => error })",
+            "new Single().OrElse(error => error switch { global::Demo.Missing => Ok(1), _ => error })",
             diagnostic.Properties["foam.fix"]);
     }
 
@@ -254,11 +254,11 @@ public sealed class ErrorSwitchTests
 
                 [Step] public partial record Open(object Payload, int Id)
                 {
-                    private IStep<int> Execute() => Steps.Load(Id).MapError(_ => Payload);
+                    private IStep<int> Execute() => new Load(Id).MapError(_ => Payload);
                 }
                 [Step] public partial record Read(object Payload, int Id)
                 {
-                    private IStep<int> Execute() => Steps.Open(Payload, Id).OrElse(error => error switch { Missing => Ok(1) });
+                    private IStep<int> Execute() => new Open(Payload, Id).OrElse(error => error switch { Missing => Ok(1) });
                 }
                 """);
 
@@ -337,7 +337,7 @@ public sealed class ErrorSwitchTests
             }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.Load().OrElse(error => error switch { AL::External.Missing => Ok(1) });
+                private IStep<int> Execute() => new Load().OrElse(error => error switch { AL::External.Missing => Ok(1) });
             }
             """,
             reference: reference);
@@ -358,7 +358,6 @@ public sealed class ErrorSwitchTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Demo.Steps;
             namespace Demo;
             [Step] public partial record Load
             {
@@ -367,7 +366,7 @@ public sealed class ErrorSwitchTests
             }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Load().OrElse(error => error switch { _ => error });
+                private IStep<int> Execute() => new Load().OrElse(error => error switch { _ => error });
             }
             """);
 
@@ -440,7 +439,7 @@ public sealed class ErrorSwitchTests
 
     private const string HandwrittenCall = "new Handwritten()";
     private const string ImportedCall = "Producer.Steps.Opened()";
-    private const string WrapperCall = "Steps.PassThrough(new Handwritten())";
+    private const string WrapperCall = "new PassThrough(new Handwritten())";
 
     [Theory]
     [InlineData("MapError", false, HandwrittenCall)]
@@ -671,7 +670,7 @@ public sealed class ErrorSwitchTests
         // nested error switches in one MapError helper: inner in the discard arm (M3 -> inner unmatched E3), inner in a first arm
         [Step] public partial record ZN1(int M)
         {
-            private IStep<int> Execute() => Steps.Src(M).MapError(error =>
+            private IStep<int> Execute() => new Src(M).MapError(error =>
                 error switch
                 {
                     E1 => Shared.G,
@@ -684,7 +683,7 @@ public sealed class ErrorSwitchTests
         }
         [Step] public partial record ZN2(int M)
         {
-            private IStep<int> Execute() => Steps.Src(M).MapError(error =>
+            private IStep<int> Execute() => new Src(M).MapError(error =>
                 error switch
                 {
                     E1 => error
@@ -704,7 +703,7 @@ public sealed class ErrorSwitchTests
         // sequential error switches in one MapError helper (ternary on a non-error condition)
         [Step] public partial record ZS1(int M)
         {
-            private IStep<int> Execute() => Steps.Src(M).MapError(error => M > 1
+            private IStep<int> Execute() => new Src(M).MapError(error => M > 1
                 ? error
                     switch
                     {
@@ -731,7 +730,7 @@ public sealed class ErrorSwitchTests
             public sealed record Wrapped(int Value);
             [Step] public partial record UntrackedSwitch(int M)
             {
-                private IStep<int> Execute() => Steps.Src(M).MapError(error => M > 2
+                private IStep<int> Execute() => new Src(M).MapError(error => M > 2
                     ? new Wrapped(error switch { E1 => 1 })
                     : M > 1
                         ? error switch { E2 => Shared.G, _ when M < 0 => Shared.G }
@@ -790,7 +789,7 @@ public sealed class ErrorSwitchTests
             namespace Q;
             [Step] public partial record Single(int M)
             {
-                private IStep<int> Execute() => Steps.Src(M).{{operation}}(error => error
+                private IStep<int> Execute() => new Src(M).{{operation}}(error => error
                     switch
                     {
                         E1 => {{arm}}, _ when M < 0 => {{arm}},
@@ -1056,7 +1055,7 @@ public sealed class ErrorSwitchTests
                 {{directive}}
                 [Step] public partial record Read(int Id)
                 {
-                    private IStep<int> Execute() => Steps.Load(Id).{{handler}};
+                    private IStep<int> Execute() => new Load(Id).{{handler}};
                 }
                 """);
 

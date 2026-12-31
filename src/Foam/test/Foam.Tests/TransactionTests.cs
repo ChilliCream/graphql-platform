@@ -39,17 +39,17 @@ public sealed class TransactionTests
         var timeout = TimeSpan.FromSeconds(5);
         var db = new Database();
         var entered = new TaskCompletionSource();
-        var held = Commit.Replace(
+        var held = Writes.Commit.Replace(
             async (step, context) =>
             {
                 entered.SetResult();
                 await Task.Delay(Timeout.Infinite, context.CancellationToken);
-                return Commit.Result.From(await step.RunAsync(context));
+                return Writes.Commit.Result.From(await step.RunAsync(context));
             });
         var executor = new StepExecutor(new StepRuntime(held), db);
 
         // act
-        var pending = executor.ExecuteAsync(new Transaction<int>(new Insert()), callerToken).AsTask();
+        var pending = executor.ExecuteAsync(new Writes.Transaction<int>(new Writes.Insert()), callerToken).AsTask();
         await entered.Task.WaitAsync(timeout, testToken);
         requestCancellation.Cancel();
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(

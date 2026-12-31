@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Immutable;
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.GeneratedParallelForEach.Steps;
+using static Foam.Tests.GeneratedParallelForEach.ParallelItemsExtensions;
 
 // The parity tests run synchronous bodies on purpose, which FOAM226 reports.
 #pragma warning disable FOAM226
@@ -397,37 +397,45 @@ public sealed class LineGates(int count)
         ];
 }
 
-[Step]
-public readonly partial record struct TripleLine(int Line)
+public static partial class ParallelItems
 {
-    private int Execute() => Line * 3;
-}
+    [Step]
+    public readonly partial record struct TripleLine(int Line)
+    {
+        private int Execute() => Line * 3;
+    }
 
-[Step]
-public readonly partial record struct GateLine(int Line, LineGates Gates)
-{
-    private async ValueTask<Result<int>> Execute(CancellationToken cancellationToken)
-        => await Gates.Run(Line, cancellationToken).ConfigureAwait(false) is { } error ? Error(error) : Ok(Line * 10);
-}
+    [Step]
+    public readonly partial record struct GateLine(int Line, LineGates Gates)
+    {
+        private async ValueTask<Result<int>> Execute(CancellationToken cancellationToken)
+            => await Gates.Run(Line, cancellationToken).ConfigureAwait(false) is { } error
+                ? Error(error)
+                : Ok(Line * 10);
+    }
 
-[Step]
-public readonly partial record struct NoteLine(int Line, Trace Trace)
-{
-    private int Execute() => Trace.Read(Line.ToString(), Line);
+    [Step]
+    public readonly partial record struct NoteLine(int Line, Trace Trace)
+    {
+        private int Execute() => Trace.Read(Line.ToString(), Line);
+    }
 }
 
 public sealed record TripledOrder(List<int> Lines, int Width, int Offset);
 
-[Step]
-public readonly partial record struct ReadTripledOrder
+public static partial class ParallelItems
 {
-    private TripledOrder Execute() => new([3, 1, 2], 2, 10);
-}
+    [Step]
+    public readonly partial record struct ReadTripledOrder
+    {
+        private TripledOrder Execute() => new([3, 1, 2], 2, 10);
+    }
 
-[Step]
-public readonly partial record struct ReadLoopWidth
-{
-    private int Execute() => 2;
+    [Step]
+    public readonly partial record struct ReadLoopWidth
+    {
+        private int Execute() => 2;
+    }
 }
 
 [Step]
@@ -544,5 +552,5 @@ public sealed partial record PriceNode(Node Node)
     private IStep<int> Execute()
         => Node.Children.Length == 0
             ? Ok(Node.Cost)
-            : ParallelForEach(Node.Children, child => PriceNode(child)).Map(prices => Node.Cost + prices.Sum());
+            : ParallelForEach(Node.Children, child => new PriceNode(child)).Map(prices => Node.Cost + prices.Sum());
 }

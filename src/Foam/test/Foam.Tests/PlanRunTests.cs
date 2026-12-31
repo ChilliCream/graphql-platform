@@ -22,7 +22,7 @@ public class PlanRunTests
     public async Task ExecuteAsync_Should_RunAPlanWithAnotherStep()
     {
         var replacement = new Plan<IncrementTwice, int>(
-            PlanNode.CallAsync<IncrementTwice, AddOffset, int>(
+            PlanNode.CallAsync<IncrementTwice, BoundSteps.AddOffset, int>(
                 static (ref IncrementTwice request, Scope _) => new(request.Value + 1, request.Offset)));
         var request = new IncrementTwice(1, Task.FromResult(40));
         var context = default(StepContext);
@@ -34,10 +34,10 @@ public class PlanRunTests
     [Fact]
     public async Task Run_Should_ApplyTheSelectedLeafVersionWithoutChangingTheDefault()
     {
-        var request = new Increment(21, null);
-        var replacement = new Plan<Increment, int>(
-            PlanNode.CallAsync<Increment, DoubleNumber, int>(
-                static (ref Increment original, Scope _) => new(original.Value)));
+        var request = new BoundSteps.Increment(21, null);
+        var replacement = new Plan<BoundSteps.Increment, int>(
+            PlanNode.CallAsync<BoundSteps.Increment, BoundSteps.DoubleNumber, int>(
+                static (ref BoundSteps.Increment original, Scope _) => new(original.Value)));
 
         Assert.Equal(42, (await StepRuntime.Default.ExecuteAsync(replacement, request, default)).Value);
         Assert.Equal(22, (await request.RunAsync(default)).Value);
@@ -46,7 +46,7 @@ public class PlanRunTests
     [Fact]
     public async Task Run_Should_RespectCancellationAndTypedFailures()
     {
-        var request = new RejectNegative(-1);
+        var request = new BoundSteps.RejectNegative(-1);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         var context = StepRuntime.Default.CreateContext(null, cancellation.Token);

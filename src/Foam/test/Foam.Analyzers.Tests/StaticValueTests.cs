@@ -18,10 +18,13 @@ public sealed class StaticValueTests
         var test = new CompilationTest(
             $$"""
             using Foam;
-            using static Steps;
+            using static SExtensions;
             public sealed record Row(int Number, string? Name);
-            [Step] public partial record Take(int Value) { private int Execute() => Value; }
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Take(int Value) { private int Execute() => Value; }
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            }
             [Step] public partial record Report(string? Text)
             {
                 private IStep<int> Execute() => {{body}};

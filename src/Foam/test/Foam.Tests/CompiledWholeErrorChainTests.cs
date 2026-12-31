@@ -56,7 +56,7 @@ public partial record WholeErrorComputedChain(int Mode, bool MapError, WholeErro
 {
     private IStep<int> Execute()
         => MapError
-            ? Steps
+            ? WholeErrors
                 .WholeErrorLoad(Mode, Denied, new(false))
                 .Map(x => x + 2)
                 .MapError(error =>
@@ -67,7 +67,7 @@ public partial record WholeErrorComputedChain(int Mode, bool MapError, WholeErro
                     }
                 )
                 .Map(v => v * 10)
-            : Steps
+            : WholeErrors
                 .WholeErrorLoad(Mode, Denied, new(false))
                 .Map(x => x + 2)
                 .OrElse(error =>

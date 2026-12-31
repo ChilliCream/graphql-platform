@@ -1,6 +1,5 @@
 using System.Threading.Tasks.Sources;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
 
 namespace Foam.Tests;
 
@@ -62,14 +61,14 @@ public sealed class AsyncResultLeafEntryTests
         // arrange
         var source = new TaskCompletionSource<int>();
         var error = new OperationCanceledException(new CancellationToken(canceled: true));
-        var step = new AwaitSource(source.Task);
+        var step = new AsyncLeaves.AwaitSource(source.Task);
 
         // act
         Task<Result<int>>[] runs =
         [
             step.RunAsync(default).AsTask(),
             StepRuntime.Default.ExecuteAsync<int>(step, default).AsTask(),
-            StepRuntime.Default.ExecuteAsync(AwaitSource.Plan, step, default).AsTask(),
+            StepRuntime.Default.ExecuteAsync(AsyncLeaves.AwaitSource.Plan, step, default).AsTask(),
             StepRuntime
                 .Default.ExecuteAsync(AwaitSourceTwice.Plan, new AwaitSourceTwice(source.Task), default)
                 .AsTask(),
@@ -192,22 +191,25 @@ internal sealed class ReusableGate : IValueTaskSource<int>
 
 internal sealed record InjectedValue(int Value);
 
-[Step]
-internal sealed partial record ReadThroughGate(ReusableGate Gate)
+internal static partial class AsyncLeaves
 {
-    private async ValueTask<Result<int>> Execute() => Ok(await Gate.WaitAsync().ConfigureAwait(false));
+    [Step]
+    internal sealed partial record ReadThroughGate(ReusableGate Gate)
+    {
+        private async ValueTask<Result<int>> Execute() => Ok(await Gate.WaitAsync().ConfigureAwait(false));
+    }
 }
 
 [Step]
 internal sealed partial record ReadThroughGateOnce(ReusableGate Gate)
 {
-    private IStep<int> Execute() => ReadThroughGate(Gate);
+    private IStep<int> Execute() => AsyncLeaves.ReadThroughGate(Gate);
 }
 
 [Step]
 internal sealed partial record ReadThroughGateThen(ReusableGate Gate)
 {
-    private IStep<int> Execute() => ReadThroughGate(Gate).Then(static value => Ok(value));
+    private IStep<int> Execute() => AsyncLeaves.ReadThroughGate(Gate).Then(static value => Ok(value));
 }
 
 [Step]
@@ -220,14 +222,17 @@ internal sealed partial record ReadInjectedValue
     }
 }
 
-[Step]
-internal sealed partial record AwaitSource(Task<int> Source)
+internal static partial class AsyncLeaves
 {
-    private async ValueTask<Result<int>> Execute() => Ok(await Source.ConfigureAwait(false));
+    [Step]
+    internal sealed partial record AwaitSource(Task<int> Source)
+    {
+        private async ValueTask<Result<int>> Execute() => Ok(await Source.ConfigureAwait(false));
+    }
 }
 
 [Step]
 internal sealed partial record AwaitSourceTwice(Task<int> Source)
 {
-    private IStep<int> Execute() => AwaitSource(Source).Then(_ => AwaitSource(Source));
+    private IStep<int> Execute() => AsyncLeaves.AwaitSource(Source).Then(_ => AsyncLeaves.AwaitSource(Source));
 }

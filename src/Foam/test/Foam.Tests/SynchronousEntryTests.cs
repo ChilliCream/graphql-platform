@@ -1,5 +1,3 @@
-using static Foam.Tests.SynchronousEntries.Steps;
-
 namespace Foam.Tests.SynchronousEntries;
 
 // A synchronous step throws directly from its own RunAsync and leaves its AsyncLocal writes there. Code that hands the
@@ -19,7 +17,7 @@ public sealed class SynchronousEntryTests
         var context = CreateContext(observed);
 
         // act
-        var pending = Start(entry, ThrowAtOnce(), context);
+        var pending = Start(entry, new ThrowAtOnce(), context);
         var error = await Assert.ThrowsAsync<IOException>(() => pending.AsTask());
 
         // assert
@@ -40,7 +38,7 @@ public sealed class SynchronousEntryTests
         Ambient.Value = "caller";
 
         // act
-        var pending = Start(entry, WriteAmbient("step"), context);
+        var pending = Start(entry, new WriteAmbient("step"), context);
         var afterwards = Ambient.Value;
         var result = await pending;
 
@@ -56,7 +54,7 @@ public sealed class SynchronousEntryTests
 
         // act
         var pending = new StepExecutor()
-            .ExecuteAsync<string>(StartBoth(finish.Task), TestContext.Current.CancellationToken)
+            .ExecuteAsync<string>(new StartBoth(finish.Task), TestContext.Current.CancellationToken)
             .AsTask();
         var waits = !pending.IsCompleted;
         finish.SetResult("first");
@@ -78,7 +76,7 @@ public sealed class SynchronousEntryTests
         Ambient.Value = "caller";
 
         // act
-        var result = await StepRuntime.Default.RunAsync(plan, new RunUnknown(WriteAmbient("step")), default);
+        var result = await StepRuntime.Default.RunAsync(plan, new RunUnknown(new WriteAmbient("step")), default);
 
         // assert
         Assert.Equal("caller", result.Value);
@@ -127,8 +125,8 @@ internal sealed partial record StartBoth(Task<string> First)
 {
     private async Task<string> Execute(StepContext context)
     {
-        var first = context.InvokeAsync(WaitFor(First)).AsTask();
-        var second = context.InvokeAsync(ThrowAtOnce()).AsTask();
+        var first = context.InvokeAsync(new WaitFor(First)).AsTask();
+        var second = context.InvokeAsync(new ThrowAtOnce()).AsTask();
         await Task.WhenAll(first, second);
         return "both";
     }
@@ -137,5 +135,5 @@ internal sealed partial record StartBoth(Task<string> First)
 [Step]
 internal sealed partial record RunUnknown(IStep<string> Next)
 {
-    private IStep<string> Execute() => Next.Then(_ => ReadAmbient());
+    private IStep<string> Execute() => Next.Then(_ => new ReadAmbient());
 }

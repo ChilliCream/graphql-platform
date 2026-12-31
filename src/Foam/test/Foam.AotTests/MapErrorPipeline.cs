@@ -1,5 +1,4 @@
 using Foam.Testing;
-using static Foam.AotTests.Steps;
 using static Foam.Flow;
 
 namespace Foam.AotTests;
@@ -7,7 +6,7 @@ namespace Foam.AotTests;
 [Step]
 internal sealed partial record MapErrorPipeline(object Selected)
 {
-    private IStep<int> Execute() => RejectValue().MapError(_ => Selected);
+    private IStep<int> Execute() => Values.RejectValue().MapError(_ => Selected);
 }
 
 internal static class MapErrorMarkerProbe
@@ -24,8 +23,8 @@ internal static class MapErrorMarkerProbe
         var executor = new StepExecutor();
         foreach (var selected in new object[] { Ok("wrong result type"), new MarkerOnly() })
         {
-            var request = MapErrorPipeline(selected);
-            var fluent = RejectValue().MapError(_ => selected);
+            var request = new MapErrorPipeline(selected);
+            var fluent = Values.RejectValue().MapError(_ => selected);
             await Reject(() => executor.ExecuteAsync(fluent));
             await Reject(() => StepRuntime.Default.ExecuteAsync(plan, request, default));
             await Reject(() => StepRuntime.Default.ExecuteAsync(walked, request, default));

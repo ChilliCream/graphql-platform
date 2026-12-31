@@ -219,10 +219,10 @@ public sealed class OperandTests
 
     [Theory]
     [InlineData("Get<int, string>(x)", true, 1, 2, "int")]
-    [InlineData("Steps.Get<int?>(x)", true, 1, 1, "int?")]
+    [InlineData("S.Get<int?>(x)", true, 1, 1, "int?")]
     [InlineData("x.Get(y, z)", true, 2, 0, null)]
     [InlineData("new Get<string>(x)", false, 1, 1, "string")]
-    [InlineData("new Steps.Get<string>(x)", false, 1, 1, "string")]
+    [InlineData("new S.Get<string>(x)", false, 1, 1, "string")]
     [InlineData("new global::Get<string>(x)", false, 1, 1, "string")]
     [InlineData("new Get(x)", false, 1, 0, null)]
     [InlineData("new Get { Value = x }", false, 0, 0, null)]
@@ -1180,7 +1180,7 @@ public sealed class OperandTests
     [InlineData("Tagged(Load(Id), Tag)", false)]
     [InlineData("Labeled(Load(Id), Flow.Ok(1), 4)", true)]
     [InlineData("Labeled(Load(Id), Load(Id), 4)", true)]
-    [InlineData("Labeled(Load(Id), new Load(Id), 4)", true)]
+    [InlineData("Labeled(Load(Id), new S.Load(Id), 4)", true)]
     public void Inspect_Should_RequestFactoryDeclarations_When_AWrapperMayCaptureAnEarlierStep(
         string expression,
         bool expected)
@@ -1188,16 +1188,19 @@ public sealed class OperandTests
         // arrange
         var source = $$"""
             using Foam;
-            using static Steps;
+            using static SExtensions;
 
-            [Step] public partial record Load(int Id) { private int Execute() => Id; }
-            [Step] public partial record Tagged<T>(IStep<T> Next, string Tag)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
-            }
-            [Step] public partial record Labeled<T>(object Label, IStep<T> Next, int Number)
-            {
-                private IStep<T> Execute() => Next;
+                [Step] public partial record Load(int Id) { private int Execute() => Id; }
+                [Step] public partial record Tagged<T>(IStep<T> Next, string Tag)
+                {
+                    private IStep<T> Execute() => Next;
+                }
+                [Step] public partial record Labeled<T>(object Label, IStep<T> Next, int Number)
+                {
+                    private IStep<T> Execute() => Next;
+                }
             }
             [Step] public partial record Caller(int Id, string Tag)
             {

@@ -1,4 +1,5 @@
-using static Foam.Tests.PlanExplanation.Steps;
+using Foam.Tests.PlanExplanation.Files;
+using Foam.Tests.PlanExplanation.Folders;
 
 namespace Foam.Tests.PlanExplanation;
 
@@ -6,8 +7,18 @@ namespace Foam.Tests.PlanExplanation;
 internal sealed partial record ConfirmBoth(int Id)
 {
     private IStep<Project> Execute()
-        => GetProjectById(Id)
+        => new GetProjectById(Id)
             .Do(Folders.Steps.ConfirmFolder)
             .Do(Files.Steps.ConfirmFile)
-            .Then(item => Move(item, item));
+            .Then(item => ProjectCalls.Move(item, item));
+}
+
+[Step]
+internal sealed partial record ConfirmBothGrouped(int Id)
+{
+    private IStep<Project> Execute()
+        => new GetProjectById(Id)
+            .Do(item => Folders.Checks.ConfirmFolder(item))
+            .Do(item => Files.Checks.ConfirmFile(item))
+            .Then(item => ProjectCalls.Move(item, item));
 }

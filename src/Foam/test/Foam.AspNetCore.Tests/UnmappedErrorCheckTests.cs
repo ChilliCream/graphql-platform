@@ -5,8 +5,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using static Foam.AspNetCore.Tests.Steps;
-
 namespace Foam.AspNetCore.Tests;
 
 public sealed class UnmappedErrorCheckTests
@@ -19,7 +17,7 @@ public sealed class UnmappedErrorCheckTests
     {
         // arrange
         await using var app = TestApp.Create();
-        app.MapGet("/products/{id:int}", (int id) => GetProductById(id));
+        app.MapGet("/products/{id:int}", (int id) => new GetProductById(id));
 
         // act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(app));
@@ -42,7 +40,7 @@ public sealed class UnmappedErrorCheckTests
         await using var app = TestApp.Create();
         IApplicationBuilder pipeline = app;
         pipeline.UseRouting();
-        pipeline.UseEndpoints(endpoints => endpoints.MapGet("/product", () => GetProductById(1)));
+        pipeline.UseEndpoints(endpoints => endpoints.MapGet("/product", () => new GetProductById(1)));
         app.MapError((ProductChanged _) => TypedResults.Conflict());
 
         // act
@@ -58,7 +56,7 @@ public sealed class UnmappedErrorCheckTests
     {
         // arrange
         await using var app = TestApp.Create();
-        app.MapGroup("/group").MapGet("/product", () => GetProductById(1));
+        app.MapGroup("/group").MapGet("/product", () => new GetProductById(1));
         app.MapError((ProductChanged _) => TypedResults.Conflict());
 
         // act
@@ -75,7 +73,7 @@ public sealed class UnmappedErrorCheckTests
         // arrange
         using var log = new StartupLog();
         await using var app = TestApp.Create(services => services.AddLogging(builder => builder.AddProvider(log)));
-        app.MapGroup("/group").MapGet("/product", () => GetProductById(1));
+        app.MapGroup("/group").MapGet("/product", () => new GetProductById(1));
         var original = Environment.ExitCode;
 
         try
@@ -102,8 +100,8 @@ public sealed class UnmappedErrorCheckTests
     {
         // arrange
         await using var app = TestApp.Create();
-        app.MapGet("/b/{id:int}", (int id) => FindUnchangedProduct(id));
-        app.MapDelete("/a/{id:int}", (int id) => GetProductById(id));
+        app.MapGet("/b/{id:int}", (int id) => new FindUnchangedProduct(id));
+        app.MapDelete("/a/{id:int}", (int id) => new GetProductById(id));
 
         // act
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => StartAsync(app));
@@ -123,7 +121,7 @@ public sealed class UnmappedErrorCheckTests
     {
         // arrange
         await using var app = TestApp.Create();
-        app.MapGet("/product", () => FindUnchangedProduct(1))
+        app.MapGet("/product", () => new FindUnchangedProduct(1))
             .MapError((ProductNotFound _) => TypedResults.NotFound())
             .MapError((ProductChanged _) => TypedResults.Conflict());
         app.MapGet("/ordinary", () => "ordinary");
@@ -141,7 +139,7 @@ public sealed class UnmappedErrorCheckTests
     {
         // arrange
         await using var app = TestApp.Create();
-        app.MapGet("/", () => Echo("ok"));
+        app.MapGet("/", () => TextResponses.Echo("ok"));
 
         // act
         await StartAsync(app);
@@ -155,7 +153,7 @@ public sealed class UnmappedErrorCheckTests
     {
         // arrange
         await using var app = TestApp.Create();
-        app.MapGet("/product", () => GetProductById(1));
+        app.MapGet("/product", () => new GetProductById(1));
         app.MapError((ProductError _) => TypedResults.NotFound());
 
         // act
@@ -178,7 +176,9 @@ public sealed class UnmappedErrorCheckTests
         try
         {
             // act
-            group.MapGet("/missing", () => GetProductById(2)).MapError((ProductNotFound _) => TypedResults.NotFound());
+            group
+                .MapGet("/missing", () => new GetProductById(2))
+                .MapError((ProductNotFound _) => TypedResults.NotFound());
             using var client = app.GetTestClient();
             using var response = await client.GetAsync("/products/missing", TestContext.Current.CancellationToken);
 

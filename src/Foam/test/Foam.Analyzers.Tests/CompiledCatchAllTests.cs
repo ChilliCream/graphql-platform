@@ -39,7 +39,7 @@ public sealed class CompiledCatchAllTests
             [Step]
             internal sealed partial record CatchAll(List<string> Calls)
             {
-                private IStep<int> Execute() => Steps.Reject(Calls).OrElse(Steps.ReturnValue(Calls));
+                private IStep<int> Execute() => new Reject(Calls).OrElse(new ReturnValue(Calls));
 
                 public static async Task<(bool Compiled, int Original, int Walked)> Probe(
                     List<string> originalCalls, List<string> walkedCalls)

@@ -79,7 +79,7 @@ public partial class GuideTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
 
             public sealed record NotFound;
             public sealed record Gone;
@@ -97,9 +97,12 @@ public partial class GuideTests
                 private ValueTask<Result<int>> Execute() => new((Result<int>)Error(new NotFound()));
             }
 
-            [Step] public partial record Create
+            public static partial class S
             {
-                private int Execute() => 1;
+                [Step] public partial record Create
+                {
+                    private int Execute() => 1;
+                }
             }
 
             [Step] public partial record Read
@@ -251,19 +254,22 @@ public partial class GuideTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
 
             public sealed record NotFound(int Id);
             public readonly record struct MyError;
 
-            [Step] public partial record Load(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Error(new NotFound(Id));
-            }
+                [Step] public partial record Load(int Id)
+                {
+                    private Result<int> Execute() => Error(new NotFound(Id));
+                }
 
-            [Step] public partial record CreateFrom(object Error)
-            {
-                private int Execute() => 1;
+                [Step] public partial record CreateFrom(object Error)
+                {
+                    private int Execute() => 1;
+                }
             }
 
             [Step] public partial record Read(int Id)

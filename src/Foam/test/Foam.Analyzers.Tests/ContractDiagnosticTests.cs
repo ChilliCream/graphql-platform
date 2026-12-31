@@ -3,9 +3,11 @@ namespace Foam.Analyzers.Tests;
 public sealed class ContractDiagnosticTests
 {
     [Theory]
-    [InlineData("Steps.Load(Id).OrElse(failure => failure switch { Absent => Ok(0), _ => failure })")]
-    [InlineData("(from value in Steps.Load(Id) select value).OrElse(failure => failure switch { Absent => Ok(0), _ => failure })")]
-    [InlineData("Steps.Load(Id).Then(value => Ok(value)).OrElse(failure => failure switch { Absent => Ok(0), _ => failure })")]
+    [InlineData("new Load(Id).OrElse(failure => failure switch { Absent => Ok(0), _ => failure })")]
+    [InlineData(
+        "(from value in new Load(Id) select value).OrElse(failure => failure switch { Absent => Ok(0), _ => failure })")]
+    [InlineData(
+        "new Load(Id).Then(value => Ok(value)).OrElse(failure => failure switch { Absent => Ok(0), _ => failure })")]
     public void Report_Should_MapTheAuthoredPattern_When_TheHandlerCannotRun(string expression)
     {
         // arrange
@@ -40,10 +42,10 @@ public sealed class ContractDiagnosticTests
     }
 
     [Theory]
-    [InlineData("Ok(0).Finally(Steps.Release(Flag))", "Steps.Release(Flag)", "App.Busy, App.Missing")]
+    [InlineData("Ok(0).Finally(new Release(Flag))", "new Release(Flag)", "App.Busy, App.Missing")]
     [InlineData(
-        "Using(Ok(Flag), value => Ok(value), value => Steps.Release(\n    value))",
-        "Steps.Release(value)",
+        "Using(Ok(Flag), value => Ok(value), value => new Release(\n    value))",
+        "new Release(value)",
         "App.Busy, App.Missing")]
     [InlineData("Ok(0).Finally(new Opaque())", "new Opaque()", "unknown")]
     public void Report_Should_NameTheCleanupAndActualErrors_When_ReleaseCanFail(string expression, string cleanup, string errors)
@@ -130,17 +132,20 @@ public sealed class ContractDiagnosticTests
             using Foam;
             using static Foam.Flow;
             namespace App;
-            [Step] public partial record Gate(IStep<int> Next)
+            public static partial class S
             {
-                private IStep<int> Execute() => Next;
-            }
-            [Step, Requires<Gate>] public partial record Read(int Id)
-            {
-                private Result<int> Execute() => Ok(Id);
+                [Step] public partial record Gate(IStep<int> Next)
+                {
+                    private IStep<int> Execute() => Next;
+                }
+                [Step, Requires<Gate>] public partial record Read(int Id)
+                {
+                    private Result<int> Execute() => Ok(Id);
+                }
             }
             [Step] public partial record Run(int Id)
             {
-                private IStep<int> Execute() => Id == 0 ? Steps.Gate(Steps.Read(Id)) : Steps.Read(Id);
+                private IStep<int> Execute() => Id == 0 ? S.Gate(S.Read(Id)) : S.Read(Id);
             }
             """);
 
@@ -149,11 +154,13 @@ public sealed class ContractDiagnosticTests
 
         // assert
         Assert.Equal("FOAM501", diagnostic.Id);
-        Assert.Equal("'Steps.Read(Id)' requires enclosing scope 'Gate'. The path 'Steps.Read(Id) at line 14' does not enter that scope. Place the call inside the required scope: 'global::App.Steps.Gate(Steps.Read(Id))'."
-            + DiagnosticMessages.Docs("FOAM501"), diagnostic.GetMessage());
-        Assert.Equal("App.Read", diagnostic.Properties["foam.step"]);
-        Assert.Equal("global::App.Gate", diagnostic.Properties["foam.fact"]);
-        Assert.Equal("global::App.Steps.Gate(Steps.Read(Id))", diagnostic.Properties["foam.fix"]);
+        Assert.Equal(
+            "'S.Read(Id)' requires enclosing scope 'Gate'. The path 'S.Read(Id) at line 17' does not enter that scope. Place the call inside the required scope: 'global::App.S.Gate(S.Read(Id))'."
+                + DiagnosticMessages.Docs("FOAM501"),
+            diagnostic.GetMessage());
+        Assert.Equal("App.S.Read", diagnostic.Properties["foam.step"]);
+        Assert.Equal("global::App.S.Gate", diagnostic.Properties["foam.fact"]);
+        Assert.Equal("global::App.S.Gate(S.Read(Id))", diagnostic.Properties["foam.fix"]);
     }
 
     [Theory]
@@ -229,7 +236,7 @@ public sealed class ContractDiagnosticTests
             }
             [Step] public partial record Run
             {
-                private IStep<int> Execute() => Using(body: item => Ok(1), acquire: Steps.Open());
+                private IStep<int> Execute() => Using(body: item => Ok(1), acquire: new Open());
             }
             """);
 
@@ -238,10 +245,12 @@ public sealed class ContractDiagnosticTests
 
         // assert
         Assert.Equal("FOAM504", diagnostic.Id);
-        Assert.Equal("'Run' does not release resource 'Steps.Open()' in Using. "
-            + $"'{resource}' implements neither IDisposable nor IAsyncDisposable. "
-            + $"Declare an infallible 'Result<Unit>' leaf that releases '{resource}'. Supply its call as the third argument to Using."
-            + DiagnosticMessages.Docs("FOAM504"), diagnostic.GetMessage());
+        Assert.Equal(
+            "'Run' does not release resource 'new Open()' in Using. "
+                + $"'{resource}' implements neither IDisposable nor IAsyncDisposable. "
+                + $"Declare an infallible 'Result<Unit>' leaf that releases '{resource}'. Supply its call as the third argument to Using."
+                + DiagnosticMessages.Docs("FOAM504"),
+            diagnostic.GetMessage());
         Assert.Equal("App.Run", diagnostic.Properties["foam.step"]);
         Assert.Equal("", diagnostic.Properties["foam.fix"]);
     }

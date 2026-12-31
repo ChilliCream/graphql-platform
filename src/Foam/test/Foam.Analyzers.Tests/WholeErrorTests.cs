@@ -11,7 +11,7 @@ public sealed class WholeErrorTests
     private const string Source = """
         using Foam;
         using static Foam.Flow;
-        using static Demo.Steps;
+        using static Demo.SExtensions;
         namespace Demo;
 
         public interface IAbsent;
@@ -22,19 +22,22 @@ public sealed class WholeErrorTests
         public record CreateFailed;
         public record Gone;
 
-        [Step] public partial record Load(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Id switch
+            [Step] public partial record Load(int Id)
             {
-                1 => Error(new Hidden(Id)),
-                2 => Error(new Denied()),
-                _ => Error(new Offline(true))
-            };
-        }
+                private Result<int> Execute() => Id switch
+                {
+                    1 => Error(new Hidden(Id)),
+                    2 => Error(new Denied()),
+                    _ => Error(new Offline(true))
+                };
+            }
 
-        [Step] public partial record Create(int Id)
-        {
-            private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new CreateFailed());
+            [Step] public partial record Create(int Id)
+            {
+                private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new CreateFailed());
+            }
         }
         """;
 
@@ -49,16 +52,16 @@ public sealed class WholeErrorTests
             $$"""
             partial record Read
             {
-                private IStep<int> Execute() => from x in Steps.A().{{name}}(error => error) select x;
+                private IStep<int> Execute() => from x in S.A().{{name}}(error => error) select x;
             }
             """,
             cancellationToken: token);
         var site = tree.GetRoot(token)
             .DescendantNodes()
             .OfType<InvocationExpressionSyntax>()
-            .Single(call => call.Expression.ToString() == "Steps.A")
+            .Single(call => call.Expression.ToString() == "S.A")
             .GetLocation();
-        var fix = new FixSuggestion.KeepValue("Steps.B()", "value", "Steps.C(value)", "result");
+        var fix = new FixSuggestion.KeepValue("S.B()", "value", "S.C(value)", "result");
 
         // act
         var issue = FoamDiagnosticBuilder
@@ -68,7 +71,7 @@ public sealed class WholeErrorTests
             .BuildDiagnostic();
 
         // assert
-        const string expected = "Steps.B().Then(value => Steps.C(value))";
+        const string expected = "S.B().Then(value => S.C(value))";
         Assert.Equal(expected, issue.Properties["foam.fix"]);
         Assert.Contains($"Compose the step: '{expected}'.", issue.GetMessage(), StringComparison.Ordinal);
     }
@@ -120,7 +123,7 @@ public sealed class WholeErrorTests
 
             [Step] public sealed partial record Read(object? Replacement, bool Known)
             {
-                private IStep<int> Execute() => Steps.Load().MapError(error => error switch
+                private IStep<int> Execute() => new Load().MapError(error => error switch
                 {
                     Missing when Known => new Gone(),
                     _ => Replacement!
@@ -156,7 +159,6 @@ public sealed class WholeErrorTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Demo.Steps;
             namespace Demo;
 
             public record Root;
@@ -175,7 +177,7 @@ public sealed class WholeErrorTests
 
             [Step] public sealed partial record Read(bool Key)
             {
-                private IStep<int> Execute() => Load().MapError(error => error switch { _ when Key => {{arms}} });
+                private IStep<int> Execute() => new Load().MapError(error => error switch { _ when Key => {{arms}} });
             }
             """).Run();
         run.AssertValid();
@@ -223,7 +225,6 @@ public sealed class WholeErrorTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Demo.Steps;
             namespace Demo;
             [Step] public partial record Load
             {
@@ -231,7 +232,7 @@ public sealed class WholeErrorTests
             }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Load().OrElse(error => error switch { Base => Ok(1), _ => error });
+                private IStep<int> Execute() => new Load().OrElse(error => error switch { Base => Ok(1), _ => error });
             }
             """);
         test.Add("namespace Demo; public class Base; public class Derived : Base;", "Errors.cs");
@@ -288,10 +289,11 @@ public sealed class WholeErrorTests
             $$"""
             using Foam;
             using static Foam.Flow;
+            using Demo;
             namespace Client;
             [Step] public partial record Read(object Replacement)
             {
-                private IStep<int> Execute() => {{(open ? "Demo.Steps.Bridge(1, Replacement)" : "Demo.Steps.Load(1)")}}
+                private IStep<int> Execute() => {{(open ? "new Demo.Bridge(1, Replacement)" : "Demo.S.Load(1)")}}
                     .OrElse(e => e switch { Demo.Missing => Ok(42), _ => e });
             }
             """,
@@ -340,7 +342,6 @@ public sealed class WholeErrorTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Upstream.Steps;
             namespace Upstream;
 
             public sealed record Lease;
@@ -353,19 +354,18 @@ public sealed class WholeErrorTests
 
             [Step] public sealed partial record Open
             {
-                private IStep<int> Execute() => Load().MapError(_ => new object());
+                private IStep<int> Execute() => new Load().MapError(_ => new object());
             }
             """).Run();
         upstream.AssertValid();
         var consumer = new CompilationTest(
             """
             using Foam;
-            using static Upstream.Steps;
             namespace Client;
 
             [Step] public sealed partial record Read
             {
-                private IStep<int> Execute() => Open().OrElse(error => error);
+                private IStep<int> Execute() => new Upstream.Open().OrElse(error => error);
             }
             """,
             reference: upstream.EmitReference());
@@ -667,7 +667,7 @@ public sealed class WholeErrorTests
                 }
                 [Step] public partial record Read
                 {
-                    private IStep<int> Execute() => LoadDeclaredBase().OrElse(e => e switch { Hidden => Ok(42), _ => e });
+                    private IStep<int> Execute() => new LoadDeclaredBase().OrElse(e => e switch { Hidden => Ok(42), _ => e });
                 }
                 """);
 
@@ -705,15 +705,15 @@ public sealed class WholeErrorTests
     }
 
     [Theory]
-    [InlineData("Open(Replacement).OrElse(error => error switch { _ => Ok(1) })", false, "")]
-    [InlineData("Open(Replacement).OrElse(Create(0))", false, "CreateFailed", "FOAM304")]
-    [InlineData("Open(Replacement).MapError(_ => new Gone())", false, "Gone")]
-    [InlineData("Open(Replacement).OrElse(error => error)", true, "Denied,Failure,Hidden,Offline")]
+    [InlineData("new Open(Replacement).OrElse(error => error switch { _ => Ok(1) })", false, "")]
+    [InlineData("new Open(Replacement).OrElse(Create(0))", false, "CreateFailed", "FOAM304")]
+    [InlineData("new Open(Replacement).MapError(_ => new Gone())", false, "Gone")]
+    [InlineData("new Open(Replacement).OrElse(error => error)", true, "Denied,Failure,Hidden,Offline")]
     [InlineData(
-        "Open(Replacement).OrElse(error => error switch { _ when Handle => Ok(1), _ => error })",
+        "new Open(Replacement).OrElse(error => error switch { _ when Handle => Ok(1), _ => error })",
         true,
         "Denied,Failure,Hidden,Offline")]
-    [InlineData("Load(2).OrElse(_ => Open(Replacement))", true, "Denied,Failure,Hidden,Offline")]
+    [InlineData("Load(2).OrElse(_ => new Open(Replacement))", true, "Denied,Failure,Hidden,Offline")]
     [InlineData("new Handwritten().OrElse(error => error)", true, "Failure")]
     [InlineData("new Handwritten().OrElse(_ => Ok(1))", false, "")]
     [InlineData("Load(2).OrElse(_ => new Handwritten())", true, "Failure")]
@@ -772,12 +772,12 @@ public sealed class WholeErrorTests
     [Theory]
     [InlineData("Ok(1)", false, false)]
     [InlineData("Ok(1)", true, false)]
-    [InlineData("Always()", false, false)]
-    [InlineData("Always()", true, false)]
+    [InlineData("new Always()", false, false)]
+    [InlineData("new Always()", true, false)]
     [InlineData("Ok(1)", false, true)]
     [InlineData("Ok(1)", true, true)]
-    [InlineData("Always()", false, true)]
-    [InlineData("Always()", true, true)]
+    [InlineData("new Always()", false, true)]
+    [InlineData("new Always()", true, true)]
     [InlineData("Create(0).OrElse(_ => Ok(1))", false, false)]
     public async Task Analyze_Should_WarnFOAM309_When_TheSourceHasNoErrors(string source, bool map, bool query)
     {
@@ -824,11 +824,11 @@ public sealed class WholeErrorTests
 
     [Theory]
     [InlineData("Ok(1)")]
-    [InlineData("Steps.Always()")]
+    [InlineData("new Always()")]
     public async Task Analyze_Should_WarnFOAM309_When_ABareFallbackFollowsASourceWithoutErrors(string source)
     {
         // arrange
-        var call = $"{source}.OrElse(Steps.Create(2))";
+        var call = $"{source}.OrElse(S.Create(2))";
         var test = new CompilationTest(
             Source
                 + $$"""
@@ -893,7 +893,7 @@ public sealed class WholeErrorTests
 
                 [Step] public partial record Read
                 {
-                    private IStep<int> Execute() => Steps.Wrap().OrElse(Steps.Create(2));
+                    private IStep<int> Execute() => new Wrap().OrElse(S.Create(2));
                 }
                 """);
 
@@ -907,8 +907,8 @@ public sealed class WholeErrorTests
         Assert.Equal("FOAM304", issue.Id);
         Assert.Equal(DiagnosticSeverity.Warning, issue.Severity);
         Assert.Equal(
-            "Fallback 'Steps.Create(2)' in 'Demo.Read' handles every declared error. "
-                + "'Steps.Wrap()' can produce 'unknown'. Do not recover unrelated errors by default."
+            "Fallback 'S.Create(2)' in 'Demo.Read' handles every declared error. "
+                + "'new Wrap()' can produce 'unknown'. Do not recover unrelated errors by default."
                 + DiagnosticMessages.Docs("FOAM304"),
             issue.GetMessage());
         Assert.Equal("", issue.Properties["foam.fix"]);
@@ -960,20 +960,23 @@ public sealed class WholeErrorTests
 
     // Guards: the rejection at the source should remain the primary diagnostic.
     [Theory]
-    [InlineData("Steps.AlwaysTypo()", new[] { "FOAM210" })]
+    [InlineData("S.AlwaysTypo()", new[] { "FOAM210" })]
     [InlineData("Always()", new[] { "FOAM202" })]
     [InlineData("Unsupported()", new[] { "FOAM201", "FOAM206", "FOAM212" })]
     public async Task Analyze_Should_NotWarnFOAM309_When_TheSourceHasAnErrorDiagnostic(string source, string[] ids)
     {
         // arrange
         var test = new CompilationTest(
-            "using static Other.Steps;\n"
+            "using static Other.SExtensions;\n"
                 + Source
                 + $$"""
 
-                [Step] public partial record Always
+                public static partial class S
                 {
-                    private Result<int> Execute() => Ok(1);
+                    [Step] public partial record Always
+                    {
+                        private Result<int> Execute() => Ok(1);
+                    }
                 }
 
                 [Step] public partial record Read
@@ -987,9 +990,12 @@ public sealed class WholeErrorTests
             """
             using Foam;
             namespace Other;
-            [Step] public partial record Always
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(2);
+                [Step] public partial record Always
+                {
+                    private Result<int> Execute() => Flow.Ok(2);
+                }
             }
             """,
             "Other.cs");
@@ -1026,8 +1032,8 @@ public sealed class WholeErrorTests
     }
 
     [Theory]
-    [InlineData("Always(2)")]
-    [InlineData("_ => Always(2)")]
+    [InlineData("new Always(2)")]
+    [InlineData("_ => new Always(2)")]
     public async Task Analyze_Should_NotWarnFOAM304_When_ARecoveryOnAnOpenChildCannotFail(string fallback)
     {
         // arrange
@@ -1054,10 +1060,10 @@ public sealed class WholeErrorTests
     }
 
     [Theory]
-    [InlineData("Rec(2)", "Rec(N - 1)", 1)] // B13: self recursion
-    [InlineData("Rec(2)", "Other(N - 1)", 2)] // C17: mutual recursion
-    [InlineData("Other(2)", "Rec(N - 1)", 1)] // Transitive dependency
-    [InlineData("Steps.Wrap(Other(2))", "Rec(N - 1)", 1)] // Wrapper child
+    [InlineData("new Rec(2)", "new Rec(N - 1)", 1)] // B13: self recursion
+    [InlineData("new Rec(2)", "new Other(N - 1)", 2)] // C17: mutual recursion
+    [InlineData("new Other(2)", "new Rec(N - 1)", 1)] // Transitive dependency
+    [InlineData("new Wrap(new Other(2))", "new Rec(N - 1)", 1)] // Wrapper child
     public async Task Analyze_Should_NotWarnFOAM309_When_TheSourceDependsOnACycle(
         string source,
         string recursiveCall,
@@ -1075,7 +1081,7 @@ public sealed class WholeErrorTests
 
                 [Step] public partial record Other(int N)
                 {
-                    private IStep<int> Execute() => Rec(N);
+                    private IStep<int> Execute() => new Rec(N);
                 }
 
                 [Step] public partial record Wrap(IStep<int> Child)
@@ -1163,7 +1169,7 @@ public sealed class WholeErrorTests
 
                 [Step] public partial record Read
                 {
-                    private IStep<int> Execute() => Ok(1).OrElse(_ => Ok(2)).Then(_ => Steps.Typo());
+                    private IStep<int> Execute() => Ok(1).OrElse(_ => Ok(2)).Then(_ => S.Typo());
                 }
                 """);
 
@@ -1216,7 +1222,7 @@ public sealed class WholeErrorTests
         var handler = mapError
             ? "MapError(error => error switch { _ => new Gone() })"
             : "OrElse(error => error switch { _ => Ok(2) })";
-        const string source = "Library.Steps.Wrap()";
+        const string source = "new Library.Wrap()";
         using var libraryImage = new MemoryStream();
         MetadataReference? reference = null;
         var cancellationToken = TestContext.Current.CancellationToken;

@@ -5,10 +5,10 @@ namespace Foam.Analyzers.Tests;
 public sealed class BrokenAuthoredCodeTests
 {
     [Theory]
-    [InlineData("from q in Steps.Read() let let = stackalloc let[1] select let", "CS1575")]
-    [InlineData("Steps.Read().Map(value => (Missing)value)", "CS0246")]
-    [InlineData("Steps.Read().Map(value => value +", "CS1525")]
-    [InlineData("Steps.Read(); private IStep<int> Execute() => Steps.Read()", "CS0111")]
+    [InlineData("from q in new Read() let let = stackalloc let[1] select let", "CS1575")]
+    [InlineData("new Read().Map(value => (Missing)value)", "CS0246")]
+    [InlineData("new Read().Map(value => value +", "CS1525")]
+    [InlineData("new Read(); private IStep<int> Execute() => new Read()", "CS0111")]
     public async Task Run_Should_ReturnTheAuthoredErrors_When_TheyAreAllowed(string body, string expectedError)
     {
         // arrange

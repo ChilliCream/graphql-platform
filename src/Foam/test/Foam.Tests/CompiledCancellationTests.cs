@@ -1,6 +1,6 @@
 using Foam.Testing;
 using static Foam.Flow;
-using static Foam.Tests.Steps;
+using static Foam.Tests.CancellationActionsExtensions;
 
 // The items and branches are synchronous on purpose, which FOAM226 reports.
 #pragma warning disable FOAM226
@@ -109,25 +109,30 @@ internal sealed class CompiledCancellationProbe(CancellationTokenSource cancella
 [Step]
 internal sealed partial record SyncCancellationPlan(CompiledCancellationProbe Probe)
 {
-    private IStep<int> Execute() => CancelSynchronously(Probe).Then(_ => GeneratedCompiledValue(Probe.BuildNext()));
+    private IStep<int> Execute()
+        => CancelSynchronously(Probe).Then(_ => CompiledValues.GeneratedCompiledValue(Probe.BuildNext()));
 }
 
 [Step]
 internal sealed partial record AsyncCancellationPlan(CompiledCancellationProbe Probe)
 {
-    private IStep<int> Execute() => CancelAsynchronously(Probe).Then(_ => GeneratedCompiledValue(Probe.BuildNext()));
+    private IStep<int> Execute()
+        => CancelAsynchronously(Probe).Then(_ => CompiledValues.GeneratedCompiledValue(Probe.BuildNext()));
 }
 
-[Step]
-internal sealed partial record CancelSynchronously(CompiledCancellationProbe Probe)
+internal static partial class CancellationActions
 {
-    private int Execute() => Probe.Cancel();
-}
+    [Step]
+    internal sealed partial record CancelSynchronously(CompiledCancellationProbe Probe)
+    {
+        private int Execute() => Probe.Cancel();
+    }
 
-[Step]
-internal sealed partial record CancelAsynchronously(CompiledCancellationProbe Probe)
-{
-    private ValueTask<int> Execute() => new(Probe.Cancel());
+    [Step]
+    internal sealed partial record CancelAsynchronously(CompiledCancellationProbe Probe)
+    {
+        private ValueTask<int> Execute() => new(Probe.Cancel());
+    }
 }
 
 [Step]
@@ -150,7 +155,9 @@ internal sealed partial record ForeignCancellationInAsyncLoop(CancellationTokenS
 internal sealed partial record ForeignCancellationInGroup(CancellationTokenSource Caller)
 {
     private IStep<int> Execute()
-        => WhenAll(Using(Ok(1), _ => CancelForeign(), _ => CancelCaller(Caller)), GeneratedCompiledValue(1))
+        => WhenAll(
+                Using(Ok(1), _ => CancelForeign(), _ => CancelCaller(Caller)),
+                CompiledValues.GeneratedCompiledValue(1))
             .Map((first, second) => first + second);
 }
 
@@ -158,28 +165,33 @@ internal sealed partial record ForeignCancellationInGroup(CancellationTokenSourc
 internal sealed partial record ForeignCancellationInAsyncGroup(CancellationTokenSource Caller)
 {
     private IStep<int> Execute()
-        => WhenAll(Using(Ok(1), _ => CancelForeignAsync(), _ => CancelCaller(Caller)), GeneratedCompiledValue(1))
+        => WhenAll(
+                Using(Ok(1), _ => CancelForeignAsync(), _ => CancelCaller(Caller)),
+                CompiledValues.GeneratedCompiledValue(1))
             .Map((first, second) => first + second);
 }
 
-[Step]
-internal sealed partial record CancelForeign
+internal static partial class CancellationActions
 {
-    private int Execute() => throw new OperationCanceledException("foreign");
-}
-
-[Step]
-internal sealed partial record CancelForeignAsync
-{
-    private async Task<int> Execute()
+    [Step]
+    internal sealed partial record CancelForeign
     {
-        await Task.Yield();
-        throw new OperationCanceledException("foreign");
+        private int Execute() => throw new OperationCanceledException("foreign");
     }
-}
 
-[Step]
-internal sealed partial record CancelCaller(CancellationTokenSource Caller)
-{
-    private void Execute() => Caller.Cancel();
+    [Step]
+    internal sealed partial record CancelForeignAsync
+    {
+        private async Task<int> Execute()
+        {
+            await Task.Yield();
+            throw new OperationCanceledException("foreign");
+        }
+    }
+
+    [Step]
+    internal sealed partial record CancelCaller(CancellationTokenSource Caller)
+    {
+        private void Execute() => Caller.Cancel();
+    }
 }

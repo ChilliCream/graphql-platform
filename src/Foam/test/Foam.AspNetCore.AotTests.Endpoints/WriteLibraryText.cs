@@ -1,7 +1,10 @@
 namespace Foam.AspNetCore.AotTests.Endpoints;
 
-[Step]
-internal sealed partial record WriteLibraryText(string Value)
+internal static partial class Responses
 {
-    private string Execute() => Value;
+    [Step]
+    internal sealed partial record WriteLibraryText(string Value)
+    {
+        private string Execute() => Value;
+    }
 }

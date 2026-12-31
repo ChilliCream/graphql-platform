@@ -144,5 +144,5 @@ internal sealed partial record RunPlainAsyncLeaf(Func<ValueTask<int>> Call)
 [Step]
 internal sealed partial record RunPlainAsyncLeaves(Func<ValueTask<int>> First, Func<ValueTask<int>> Second)
 {
-    private IStep<int> Execute() => Steps.RunPlainAsyncLeaf(First).Then(_ => Steps.RunPlainAsyncLeaf(Second));
+    private IStep<int> Execute() => new RunPlainAsyncLeaf(First).Then(_ => new RunPlainAsyncLeaf(Second));
 }

@@ -11,13 +11,17 @@ public class MochaErrorContractTests
         using static Foam.Flow;
 
         namespace Demo;
+        public static partial class S { }
         """;
 
     private const string Load = """
         public record Missing;
-        [Step] public partial record Load
+        public static partial class S
         {
-            private Result<int> Execute() => Error(new Missing());
+            [Step] public partial record Load
+            {
+                private Result<int> Execute() => Error(new Missing());
+            }
         }
         """;
 
@@ -34,15 +38,18 @@ public class MochaErrorContractTests
 
             private ValueTask<Result<int>> Execute(StepContext context) => new(Error(new Missing()));
         }
-        [Step] public partial record Intermediate
+        public static partial class S
         {
-            private IStep<int> Execute() => new Handwritten();
+            [Step] public partial record Intermediate
+            {
+                private IStep<int> Execute() => new Handwritten();
+            }
         }
         """;
 
     [Theory]
     [InlineData("new Handwritten()")]
-    [InlineData("Steps.Intermediate()")]
+    [InlineData("S.Intermediate()")]
     public async Task Generate_Should_ReportFOAM601_When_AMessageRunsAHandwrittenStep(string call)
     {
         // arrange
@@ -70,7 +77,7 @@ public class MochaErrorContractTests
             $"Handle every error of '{call}' with OrElse or MapError, or call a step with known errors.",
             issue.GetMessage());
         Assert.Null(rejected.Output.GetTypeByMetadataName("Demo.Read+Handler"));
-        var intermediate = rejected.Output.GetTypeByMetadataName("Demo.Intermediate")!;
+        var intermediate = rejected.Output.GetTypeByMetadataName("Demo.S+Intermediate")!;
         Assert.Contains(
             intermediate.Interfaces,
             i => i.Name == "IStep" && i.Arity == 1 && i.TypeArguments[0].SpecialType == SpecialType.System_Int32);
@@ -88,7 +95,7 @@ public class MochaErrorContractTests
         // act
         var run = new CompilationTest(source, withMocha: true).Run();
         var repaired = new CompilationTest(
-            source.Replace("=> Steps.Recovery();", "=> Steps.Recovery().OrElse(_ => Ok(1));"),
+            source.Replace("=> new Recovery();", "=> new Recovery().OrElse(_ => Ok(1));"),
             withMocha: true).Run();
 
         // assert
@@ -123,7 +130,7 @@ public class MochaErrorContractTests
         // assert
         var issue = Assert.Single(await run.AnalyzeAsync());
         Assert.Equal("FOAM310", issue.Id);
-        Assert.Contains("'Steps.Intermediate()' can fail with errors that Foam does not know.", issue.GetMessage());
+        Assert.Contains("'S.Intermediate()' can fail with errors that Foam does not know.", issue.GetMessage());
         Assert.DoesNotContain(
             run.Result.GeneratedSources,
             source => source.HintName == "Foam.PlanNodes.Demo.Recovery.0.g.cs");
@@ -145,7 +152,7 @@ public class MochaErrorContractTests
             public record Gone;
             [Step] public partial record Read : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => Steps.Load().MapError(error => error switch { _ => (object)new Gone() });
+                private IStep<int> Execute() => S.Load().MapError(error => error switch { _ => (object)new Gone() });
             }
             """;
 
@@ -163,8 +170,8 @@ public class MochaErrorContractTests
     }
 
     [Theory]
-    [InlineData("Steps.Broken()")]
-    [InlineData("Steps.Indirect()")]
+    [InlineData("new Broken()")]
+    [InlineData("new Indirect()")]
     public async Task Generate_Should_ReportOnlyFOAM101_When_AMessageCallsAnInvalidDeclaration(string call)
     {
         // arrange
@@ -177,7 +184,7 @@ public class MochaErrorContractTests
             }
             [Step] public partial record Indirect
             {
-                private IStep<int> Execute() => Steps.Broken();
+                private IStep<int> Execute() => new Broken();
             }
             [Step] public partial record Read : IQuery<Read.Result>
             {
@@ -203,11 +210,11 @@ public class MochaErrorContractTests
             {{Usings}}
             [Step] public partial record Broken
             {
-                private IStep<int> Execute() => Steps.DoesNotExist();
+                private IStep<int> Execute() => S.DoesNotExist();
             }
             [Step] public partial record Read : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => Steps.Broken();
+                private IStep<int> Execute() => new Broken();
             }
             """,
             withMocha: true);
@@ -223,9 +230,9 @@ public class MochaErrorContractTests
     [Theory]
     // The original R18 bare constructor is now supported by m6x.15. Use an unsupported construction expression.
     [InlineData("R18", "private IStep<int> Execute() => new Handwritten() with { };", "FOAM201")]
-    [InlineData("R19", "private IStep<int> Execute() { var x = 1; return Steps.Load().Map(_ => x); }", "FOAM211")]
-    [InlineData("N09", "private IStep<int> Execute() => Steps.Nope().OrElse(_ => Ok(0));", "FOAM210")]
-    [InlineData("N10a", "private IStep<int> Execute() => Steps.Intermediate().OrElse(_ => new Gone());", "FOAM308")]
+    [InlineData("R19", "private IStep<int> Execute() { var x = 1; return S.Load().Map(_ => x); }", "FOAM211")]
+    [InlineData("N09", "private IStep<int> Execute() => S.Nope().OrElse(_ => Ok(0));", "FOAM210")]
+    [InlineData("N10a", "private IStep<int> Execute() => S.Intermediate().OrElse(_ => new Gone());", "FOAM308")]
     public async Task Generate_Should_EmitNoHandler_When_TheCalleeHasAPlanError(
         string row,
         string execute,
@@ -244,7 +251,7 @@ public class MochaErrorContractTests
             }
             [Step] public partial record Read : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => Steps.Broken();
+                private IStep<int> Execute() => new Broken();
             }
             """,
             name: row,
@@ -279,11 +286,11 @@ public class MochaErrorContractTests
             }
             [Step] public partial record Middle
             {
-                private IStep<int> Execute() => Steps.Broken();
+                private IStep<int> Execute() => new Broken();
             }
             [Step] public partial record Read : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => Steps.Middle();
+                private IStep<int> Execute() => new Middle();
             }
             """,
             withMocha: true).Run();
@@ -295,7 +302,7 @@ public class MochaErrorContractTests
 
     [Theory]
     [InlineData("private IStep<int> Execute() { var x = 1; return Ok(x); }", "FOAM211")]
-    [InlineData("private IStep<int> Execute() => Steps.Nope().OrElse(_ => Ok(0));", "FOAM210")]
+    [InlineData("private IStep<int> Execute() => S.Nope().OrElse(_ => Ok(0));", "FOAM210")]
     public async Task Generate_Should_EmitNoHandler_When_AMessageHasItsOwnPlanError(string execute, string expected)
     {
         // arrange
@@ -339,7 +346,7 @@ public class MochaErrorContractTests
             }
             [Step] public partial record Read : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => Steps.Warns();
+                private IStep<int> Execute() => new Warns();
             }
             """,
             withMocha: true);
@@ -375,7 +382,7 @@ public class MochaErrorContractTests
             }
             [Step] public partial record Read : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => Steps.Broken();
+                private IStep<int> Execute() => new Broken();
             }
             """,
             withMocha: true);
@@ -407,7 +414,7 @@ public class MochaErrorContractTests
             }
             [Step] public partial record Read(bool UseBroken) : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => UseBroken ? Steps.Broken() : new Handwritten();
+                private IStep<int> Execute() => UseBroken ? new Broken() : new Handwritten();
             }
             """,
             withMocha: true);
@@ -432,7 +439,7 @@ public class MochaErrorContractTests
             {{Usings}}
             [Step] public partial record Read : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => Steps.DoesNotExist();
+                private IStep<int> Execute() => S.DoesNotExist();
             }
             """,
             withMocha: true);
@@ -458,7 +465,7 @@ public class MochaErrorContractTests
             {{Load}}
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.Load().OrElse(Ok(1));
+                private IStep<int> Execute() => S.Load().OrElse(Ok(1));
             }
             """;
         var test = new CompilationTest(source);
@@ -495,12 +502,12 @@ public class MochaErrorContractTests
             #pragma warning disable FOAM304
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.Load().{{recovery}};
+                private IStep<int> Execute() => S.Load().{{recovery}};
             }
             #pragma warning restore FOAM304
             [Step] public partial record Unsuppressed
             {
-                private IStep<int> Execute() => Steps.Load().{{recovery}};
+                private IStep<int> Execute() => S.Load().{{recovery}};
             }
             """;
 
@@ -522,11 +529,11 @@ public class MochaErrorContractTests
             public record Gone;
             [Step] public partial record Recovery
             {
-                private IStep<int> Execute() => Steps.Intermediate().MapError({{selector}});
+                private IStep<int> Execute() => S.Intermediate().MapError({{selector}});
             }
             [Step] public partial record Read : IQuery<Read.Result>
             {
-                private IStep<int> Execute() => Steps.Recovery();
+                private IStep<int> Execute() => new Recovery();
             }
             """;
 }

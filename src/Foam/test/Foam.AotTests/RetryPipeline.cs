@@ -7,7 +7,7 @@ namespace Foam.AotTests;
 internal sealed partial record RetryPipeline
 {
     private IStep<int> Execute()
-        => Steps
+        => Values
             .RejectValue()
             .Retry(
                 On<Missing>(

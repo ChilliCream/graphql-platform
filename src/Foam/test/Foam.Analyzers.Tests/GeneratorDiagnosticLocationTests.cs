@@ -26,7 +26,7 @@ public class GeneratorDiagnosticLocationTests
     [Theory]
     [InlineData("string", "Result<int>", "Ok(1)", "Read")]
     [InlineData("int", "Result<int>", "Error(new Missing())", "Read")]
-    [InlineData("int", "IStep<int>", "Steps.Load()", "Read")]
+    [InlineData("int", "IStep<int>", "new Load()", "Read")]
     [InlineData("Read.Result", "IStep<int>", "new Handwritten()", "Read")]
     public void Generate_Should_ReportFOAM601InTheAuthoredTree_When_AResponseIsIncompatible(
         string response, string result, string expression, string site)

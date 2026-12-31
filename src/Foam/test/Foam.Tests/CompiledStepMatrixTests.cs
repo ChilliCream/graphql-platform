@@ -1,5 +1,4 @@
 using Foam.Testing;
-using static Foam.Tests.Steps;
 
 namespace Foam.Tests;
 
@@ -45,20 +44,28 @@ public sealed class CompiledStepMatrixTests
         var plan = GeneratedStepMatrix.Plan;
         var rewritten = step switch
         {
-            0 => plan.ReplaceAsync<MatrixHead, SyncEquivalent, int>(x => new(() => x.Probe.Call(0, 0))),
-            1 => plan.Replace(MatrixLeft.Plan.Root, PlanNode.CallAsync<MatrixLeft, AsyncEquivalent, int>(static (ref root, _) =>
-            {
-                var (probe, input) = root;
-                var index = probe.Build(1);
-                return new(ct => probe.CallAsync(index, input, ct));
-            })),
-            2 => plan.Replace(MatrixRight.Plan.Root, PlanNode.CallAsync<MatrixRight, AsyncEquivalent, int>(static (ref root, _) =>
-            {
-                var (probe, input) = root;
-                var index = probe.Build(2);
-                return new(ct => probe.CallAsync(index, input, ct));
-            })),
-            _ => plan.ReplaceAsync<MatrixTail, SyncEquivalent, int>(x => new(() => x.Probe.Call(3, x.Input)))
+            0 => plan.ReplaceAsync<MatrixSteps.MatrixHead, SyncEquivalent, int>(x => new(() => x.Probe.Call(0, 0))),
+            1 => plan.Replace(
+                MatrixSteps.MatrixLeft.Plan.Root,
+                PlanNode.CallAsync<MatrixSteps.MatrixLeft, AsyncEquivalent, int>(
+                    static (ref root, _) =>
+                    {
+                        var (probe, input) = root;
+                        var index = probe.Build(1);
+                        return new(ct => probe.CallAsync(index, input, ct));
+                    })),
+            2 => plan.Replace(
+                MatrixSteps.MatrixRight.Plan.Root,
+                PlanNode.CallAsync<MatrixSteps.MatrixRight, AsyncEquivalent, int>(
+                    static (ref root, _) =>
+                    {
+                        var (probe, input) = root;
+                        var index = probe.Build(2);
+                        return new(ct => probe.CallAsync(index, input, ct));
+                    })),
+            _ => plan.ReplaceAsync<MatrixSteps.MatrixTail, SyncEquivalent, int>(x =>
+                new(() => x.Probe.Call(3, x.Input))
+            )
         };
         using var original = new StepMatrixProbe();
         using var replacement = new StepMatrixProbe();
@@ -72,8 +79,8 @@ public sealed class CompiledStepMatrixTests
         Assert.False(rewritten.Root.HasCompiledMethod);
         var links = new MatrixLinks();
         links.Visit(rewritten.Root);
-        Assert.Equal(step != 1, links.Methods[typeof(MatrixLeft)]);
-        Assert.Equal(step != 2, links.Methods[typeof(MatrixRight)]);
+        Assert.Equal(step != 1, links.Methods[typeof(MatrixSteps.MatrixLeft)]);
+        Assert.Equal(step != 2, links.Methods[typeof(MatrixSteps.MatrixRight)]);
         report.EnsureEquivalent();
         Assert.All(new[] { original, replacement }, run =>
         {
@@ -88,7 +95,8 @@ public sealed class CompiledStepMatrixTests
 
         protected override PlanNode VisitCall<TRoot, TStep, TResult>(CallNode<TRoot, TStep, TResult> node)
         {
-            if (typeof(TStep) == typeof(MatrixLeft) || typeof(TStep) == typeof(MatrixRight))
+            if (typeof(TStep) == typeof(MatrixSteps.MatrixLeft)
+                || typeof(TStep) == typeof(MatrixSteps.MatrixRight))
             {
                 Methods.Add(typeof(TStep), node.Plan!.HasCompiledMethod);
             }
@@ -129,46 +137,50 @@ public sealed class CompiledStepMatrixTests
 internal sealed partial record GeneratedStepMatrix(StepMatrixProbe Probe)
 {
     private IStep<int> Execute()
-        => MatrixHead(Probe, Probe.Build(0))
-            .Then(value => MatrixLeft(Probe, value))
-            .Then(value => MatrixRight(Probe, value))
-            .Then(value => MatrixTail(Probe, value, Probe.Build(3)));
+        => MatrixSteps
+            .MatrixHead(Probe, Probe.Build(0))
+            .Then(value => MatrixSteps.MatrixLeft(Probe, value))
+            .Then(value => MatrixSteps.MatrixRight(Probe, value))
+            .Then(value => MatrixSteps.MatrixTail(Probe, value, Probe.Build(3)));
 }
 
-[Step]
-internal sealed partial record MatrixLeft(StepMatrixProbe Probe, int Input)
+internal static partial class MatrixSteps
 {
-    private IStep<int> Execute() => MatrixFirst(Probe, Input, Probe.Build(1));
-}
+    [Step]
+    internal sealed partial record MatrixLeft(StepMatrixProbe Probe, int Input)
+    {
+        private IStep<int> Execute() => MatrixSteps.MatrixFirst(Probe, Input, Probe.Build(1));
+    }
 
-[Step]
-internal sealed partial record MatrixRight(StepMatrixProbe Probe, int Input)
-{
-    private IStep<int> Execute() => MatrixSecond(Probe, Input, Probe.Build(2));
-}
+    [Step]
+    internal sealed partial record MatrixRight(StepMatrixProbe Probe, int Input)
+    {
+        private IStep<int> Execute() => MatrixSteps.MatrixSecond(Probe, Input, Probe.Build(2));
+    }
 
-[Step]
-internal readonly partial record struct MatrixHead(StepMatrixProbe Probe, int Index)
-{
-    private int Execute() => Probe.Call(Index, 0);
-}
+    [Step]
+    internal readonly partial record struct MatrixHead(StepMatrixProbe Probe, int Index)
+    {
+        private int Execute() => Probe.Call(Index, 0);
+    }
 
-[Step]
-internal readonly partial record struct MatrixFirst(StepMatrixProbe Probe, int Input, int Index)
-{
-    private ValueTask<int> Execute(CancellationToken ct) => Probe.CallAsync(Index, Input, ct);
-}
+    [Step]
+    internal readonly partial record struct MatrixFirst(StepMatrixProbe Probe, int Input, int Index)
+    {
+        private ValueTask<int> Execute(CancellationToken ct) => Probe.CallAsync(Index, Input, ct);
+    }
 
-[Step]
-internal readonly partial record struct MatrixSecond(StepMatrixProbe Probe, int Input, int Index)
-{
-    private ValueTask<int> Execute(CancellationToken ct) => Probe.CallAsync(Index, Input, ct);
-}
+    [Step]
+    internal readonly partial record struct MatrixSecond(StepMatrixProbe Probe, int Input, int Index)
+    {
+        private ValueTask<int> Execute(CancellationToken ct) => Probe.CallAsync(Index, Input, ct);
+    }
 
-[Step]
-internal readonly partial record struct MatrixTail(StepMatrixProbe Probe, int Input, int Index)
-{
-    private int Execute() => Probe.Call(Index, Input);
+    [Step]
+    internal readonly partial record struct MatrixTail(StepMatrixProbe Probe, int Input, int Index)
+    {
+        private int Execute() => Probe.Call(Index, Input);
+    }
 }
 
 internal sealed class StepMatrixProbe(int target = -1, bool during = false) : IDisposable

@@ -41,7 +41,9 @@ public class GeneratedTypeNameTests
             """);
         if (withCaller)
         {
-            test.Add("using Foam; [Step] internal partial record Caller { private IStep<int> Execute() => Steps.Read(); }", "Caller.cs");
+            test.Add(
+                "using Foam; [Step] internal partial record Caller { private IStep<int> Execute() => new Read(); }",
+                "Caller.cs");
         }
 
         // act
@@ -97,7 +99,7 @@ public class GeneratedTypeNameTests
             [Step] public partial record A(int X) { private int Execute() => X; }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => (from x in Steps.A(1) let t = {{projection}} select t).Map(t => 1);
+                private IStep<int> Execute() => (from x in new A(1) let t = {{projection}} select t).Map(t => 1);
             }
             """);
 
@@ -126,7 +128,7 @@ public class GeneratedTypeNameTests
             using Foam;
             using Box = Payload::Library.Box;
             [Step] internal partial record Read { private Box Execute() => new(); }
-            [Step] internal partial record Compose { private IStep<Box> Execute() => Steps.Read(); }
+            [Step] internal partial record Compose { private IStep<Box> Execute() => new Read(); }
             """, reference: PayloadReference());
 
         // act
@@ -150,7 +152,7 @@ public class GeneratedTypeNameTests
             [Step] public partial record A(int X) { private int Execute() => X; }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => (from x in Steps.A(1) let t = {{value}} select t).Map(t => {{projection}});
+                private IStep<int> Execute() => (from x in new A(1) let t = {{value}} select t).Map(t => {{projection}});
             }
             """);
 
@@ -205,7 +207,7 @@ public class GeneratedTypeNameTests
             }
             [Step] public partial record Compose(int X)
             {
-                private IStep<int> Execute() => Steps.Read(X).Map(x => {{source}})
+                private IStep<int> Execute() => new Read(X).Map(x => {{source}})
                     .OrElse(failure => failure switch { Missing => Ok({{fallback}}), _ => failure }).Map(value => {{projection}});
             }
             """);
@@ -220,7 +222,7 @@ public class GeneratedTypeNameTests
             [Step] public partial record A(int X) { private int Execute() => X; }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => from x in Steps.A(1) let d = (dynamic)x from y in Steps.A((int)d) select y;
+                private IStep<int> Execute() => from x in new A(1) let d = (dynamic)x from y in new A((int)d) select y;
             }
             """;
         var reference = MetadataReference.CreateFromFile(typeof(System.Runtime.CompilerServices.DynamicAttribute).Assembly.Location);
@@ -238,8 +240,8 @@ public class GeneratedTypeNameTests
     }
 
     [Theory]
-    [InlineData("Steps.Val(Payload::Library.Box.Create())")]
-    [InlineData("Steps.Val<Payload::Library.Box>(Payload::Library.Box.Create())")]
+    [InlineData("S.Val(Payload::Library.Box.Create())")]
+    [InlineData("S.Val<Payload::Library.Box>(Payload::Library.Box.Create())")]
     public void Generate_Should_UseTheAliasedResult_When_ACompositionCallsAGenericLeaf(string call)
     {
         // arrange
@@ -247,7 +249,10 @@ public class GeneratedTypeNameTests
             $$"""
             extern alias Payload;
             using Foam;
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            }
             [Step] public partial record Compose { private IStep<int> Execute() => {{call}}.Map(x => x.Value); }
             """, reference: PayloadReference());
 
@@ -270,9 +275,12 @@ public class GeneratedTypeNameTests
         test.Add("""
             extern alias Payload;
             using Foam;
-            [Step] public partial record Handle { private IStep<int> Execute() => Steps.Read().OrElse(failure => failure switch { Payload::Library.Box => Flow.Ok(1), _ => failure }); }
-            """, "Handle.cs");
-        test.Add("using Foam; [Step] public partial record Pass { private IStep<int> Execute() => Steps.Read(); }", "Pass.cs");
+            [Step] public partial record Handle { private IStep<int> Execute() => new Read().OrElse(failure => failure switch { Payload::Library.Box => Flow.Ok(1), _ => failure }); }
+            """,
+            "Handle.cs");
+        test.Add(
+            "using Foam; [Step] public partial record Pass { private IStep<int> Execute() => new Read(); }",
+            "Pass.cs");
 
         // act
         var run = test.Run();
@@ -308,9 +316,12 @@ public class GeneratedTypeNameTests
         var test = new CompilationTest("""
             using Foam;
             file record Row(int Value);
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Read { private IStep<int> Execute() => Steps.Val(new Row(1)).Map(row => row.Value); }
-            [Step] public partial record Caller { private IStep<int> Execute() => Steps.Read(); }
+            public static partial class S
+            {
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            }
+            [Step] public partial record Read { private IStep<int> Execute() => S.Val(new Row(1)).Map(row => row.Value); }
+            [Step] public partial record Caller { private IStep<int> Execute() => new Read(); }
             """);
 
         // act
@@ -319,9 +330,17 @@ public class GeneratedTypeNameTests
         // assert
         var issue = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("FOAM222", issue.Id);
-        Assert.Equal("Steps.Val(new Row(1))", issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(issue.Location.SourceSpan));
-        Assert.Contains("Foam.RejectedPlan.Read.0.g.cs", run.Result.GeneratedSources.Select(static output => output.HintName));
-        Assert.Empty(run.Output.GetDiagnostics(TestContext.Current.CancellationToken).Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning));
+        Assert.Equal(
+            "S.Val(new Row(1))",
+            issue
+                .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                .ToString(issue.Location.SourceSpan));
+        Assert.Contains(
+            "Foam.RejectedPlan.Read.0.g.cs",
+            run.Result.GeneratedSources.Select(static output => output.HintName));
+        Assert.Empty(
+            run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning));
     }
 
     [Theory]
@@ -370,7 +389,7 @@ public class GeneratedTypeNameTests
         test.AddReference(reverse ? first : second);
         test.Add("""
             using Foam;
-            [Step] public partial record Read { private IStep<int> Execute() => Steps.Leaf().Map(p => p.Value); }
+            [Step] public partial record Read { private IStep<int> Execute() => new Leaf().Map(p => p.Value); }
             """, "Read.cs");
 
         // act
@@ -390,14 +409,14 @@ public class GeneratedTypeNameTests
             using Foam;
             namespace Remote;
             [Step] public partial record Read(int X) { private int Execute() => X; }
-            [Step] public partial record Compose(int X) { private IStep<int> Execute() => Steps.Read(X).Map(x => x + 1); }
+            [Step] public partial record Compose(int X) { private IStep<int> Execute() => new Read(X).Map(x => x + 1); }
             """, name: "Imported").Run();
         var test = new CompilationTest("""
             extern alias Q;
             using Foam;
             [Step] public partial record Composition
             {
-                private IStep<int> Execute() => Q::Remote.Steps.Compose(3).Map(x => x + 1);
+                private IStep<int> Execute() => new Q::Remote.Compose(3).Map(x => x + 1);
             }
             """);
         test.AddReference(library.EmitReference().WithAliases(["P"]));
@@ -425,7 +444,7 @@ public class GeneratedTypeNameTests
         test.Add("""
             extern alias P;
             using Foam;
-            [Step] public partial record Handle { private IStep<int> Execute() => Steps.Read().OrElse(failure => failure switch { P::Library.Specific => Flow.Ok(1), _ => failure }); }
+            [Step] public partial record Handle { private IStep<int> Execute() => new Read().OrElse(failure => failure switch { P::Library.Specific => Flow.Ok(1), _ => failure }); }
             """, "Handle.cs");
 
         // act
@@ -476,7 +495,7 @@ public class GeneratedTypeNameTests
         var test = new CompilationTest("""
             using Foam;
             [Step] public partial record A(int X) { private int Execute() => X; }
-            [Step] public partial record Read { private IStep<int> Execute() => Steps.A(1).Then(x => Flow.Ok(new { V = x })).Map(row => row.V); }
+            [Step] public partial record Read { private IStep<int> Execute() => new A(1).Then(x => Flow.Ok(new { V = x })).Map(row => row.V); }
             """);
 
         // act
@@ -490,18 +509,21 @@ public class GeneratedTypeNameTests
     }
 
     [Theory]
-    [InlineData("Steps.A(1)")]
-    [InlineData("Steps.A(1).Map(x => x + 2)")]
+    [InlineData("S.A(1)")]
+    [InlineData("S.A(1).Map(x => x + 2)")]
     public async Task Generate_Should_InferTheTypeOfOk_When_AWrapperChildHasAnUnboundTuple(string source)
     {
         // arrange
         var test = new CompilationTest($$"""
             using Foam;
-            [Step] public partial record A(int X) { private int Execute() => X; }
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            public static partial class S
+            {
+                [Step] public partial record A(int X) { private int Execute() => X; }
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => {{source}}.Then(y => Steps.Echo(Flow.Ok((y, 1)))).Map(t => t.Item1);
+                private IStep<int> Execute() => {{source}}.Then(y => S.Echo(Flow.Ok((y, 1)))).Map(t => t.Item1);
             }
             """);
 
@@ -534,11 +556,14 @@ public class GeneratedTypeNameTests
                 public static T? Optional<T>(T value) where T : struct => value;
                 public static List<T> List<T>(T value) => new() { value };
             }
-            [Step] public partial record A(int X) { private int Execute() => X; }
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            public static partial class S
+            {
+                [Step] public partial record A(int X) { private int Execute() => X; }
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.A(1).Then(y => Steps.Echo(Flow.Ok({{value}}))).Map(t => {{projection}});
+                private IStep<int> Execute() => S.A(1).Then(y => S.Echo(Flow.Ok({{value}}))).Map(t => {{projection}});
             }
             """, reference: PayloadReference());
 
@@ -618,7 +643,7 @@ public class GeneratedTypeNameTests
             [Step] public partial record A(int X) { private int Execute() => X; }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.A(3).Then(x => Flow.Ok((V: x, W: 1))).Map(row => row.V);
+                private IStep<int> Execute() => new A(3).Then(x => Flow.Ok((V: x, W: 1))).Map(row => row.V);
             }
             """);
 
@@ -711,13 +736,12 @@ public class GeneratedTypeNameTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
             [Step] public partial record Read(int X)
             {
                 {{accessibility}} sealed record Oops(int Id);
                 private Result<int> Execute() => X > 5 ? Error(new Oops(X)) : Ok(X);
             }
-            [Step] public partial record Compose { private IStep<int> Execute() => Read(3).Map(x => x + 1); }
+            [Step] public partial record Compose { private IStep<int> Execute() => new Read(3).Map(x => x + 1); }
             """);
 
         // act
@@ -738,7 +762,6 @@ public class GeneratedTypeNameTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Steps;
             public abstract record Scope { protected sealed record Oops(int Id); }
             [Step] public partial record Read(int X) : Scope
             {
@@ -746,7 +769,7 @@ public class GeneratedTypeNameTests
             }
             [Step] public partial record Compose : Scope
             {
-                private IStep<int> Execute() => Read(7).Map(x => x + 1);
+                private IStep<int> Execute() => new Read(7).Map(x => x + 1);
             }
             """);
 
@@ -786,7 +809,6 @@ public class GeneratedTypeNameTests
             using Foam;
             using Library;
             using static Foam.Flow;
-            using static Steps;
             [Step] internal partial record Load(int X) : Base
             {
                 private Result<int> Execute() => X > 5 ? Error({{error}}) : Ok(X);
@@ -828,12 +850,11 @@ public class GeneratedTypeNameTests
             using Foam;
             using Library;
             using static Foam.Flow;
-            using static Steps;
             [Step] internal partial record Load(int X) : Base
             {
                 private Result<int> Execute() => X > 5 ? Error(new Oops(X)) : Ok(X);
             }
-            [Step] internal partial record Read(int X) { private IStep<int> Execute() => Load(X); }
+            [Step] internal partial record Read(int X) { private IStep<int> Execute() => new Load(X); }
             """,
             "App",
             producer.EmitReference());
@@ -849,12 +870,12 @@ public class GeneratedTypeNameTests
     }
 
     [Theory]
-    [InlineData("Load(X)", "Load(X)", null)]
-    [InlineData("Load(X).OrElse(error => error)", "Load(X)", null)]
-    [InlineData("Load(0).OrElse(_ => Load(X))", "Load(X)", null)]
-    [InlineData("Load(X).OrElse(_ => Ok(0))", null, null)]
-    [InlineData("Load(X).MapError(_ => new PublicError())", null, "global::PublicError")]
-    [InlineData("Load(X).MapError(_ => new InternalError())", "new InternalError()", null)]
+    [InlineData("new Load(X)", "new Load(X)", null)]
+    [InlineData("new Load(X).OrElse(error => error)", "new Load(X)", null)]
+    [InlineData("new Load(0).OrElse(_ => new Load(X))", "new Load(X)", null)]
+    [InlineData("new Load(X).OrElse(_ => Ok(0))", null, null)]
+    [InlineData("new Load(X).MapError(_ => new PublicError())", null, "global::PublicError")]
+    [InlineData("new Load(X).MapError(_ => new InternalError())", "new InternalError()", null)]
     public void Generate_Should_CheckOnlyErrorsThatEscapeAComposition(
         string expression,
         string? site,
@@ -865,7 +886,6 @@ public class GeneratedTypeNameTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
             internal sealed record InternalError;
             public sealed record PublicError;
             [Step] internal partial record Load(int X)
@@ -951,7 +971,7 @@ public class GeneratedTypeNameTests
             using Foam;
             [Step] public partial record Compose
             {
-                private IStep<int> Execute() => Wrappers.Steps.Pair(Steps.Read(), Steps.Read()).Map(box => box.Value);
+                private IStep<int> Execute() => Wrappers.Steps.Pair(new Read(), new Read()).Map(box => box.Value);
             }
             """, "Compose.cs");
 
