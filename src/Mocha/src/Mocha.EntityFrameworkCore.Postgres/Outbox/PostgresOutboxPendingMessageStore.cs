@@ -31,6 +31,8 @@ internal sealed class PostgresOutboxPendingMessageStore(
         var command = connection.CreateCommand();
         await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = options.Queries.DeleteAllEvents;
+        // Only the token ends the wait for a relay that is sending.
+        command.CommandTimeout = 0;
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }

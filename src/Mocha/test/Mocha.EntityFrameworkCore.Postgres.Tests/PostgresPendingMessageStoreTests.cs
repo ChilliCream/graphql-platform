@@ -22,6 +22,10 @@ namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
     : IClassFixture<PostgresFixture>
 {
+    // Makes the server tell a session that it waits for a lock, once it waited for 1.5 seconds.
+    private const string LockWaitOptions =
+        "-c log_lock_waits=on -c client_min_messages=log -c deadlock_timeout=1500";
+
     private const string CountsSql =
         """
         SELECT format(
@@ -87,7 +91,7 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
 
         // act
         var clear = host.ClearAsync(TestToken);
-        await host.WaitUntilDeleteIsBlockedAsync();
+        await host.WaitUntilDeleteIsBlockedAsync(clear);
         send.Release();
         await clear;
         var counts = await host.ReadCountsAsync();
@@ -112,7 +116,7 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
         await send.WaitUntilEnteredAsync();
         using var cancellation = new CancellationTokenSource();
         var clear = host.ClearAsync(cancellation.Token);
-        await host.WaitUntilDeleteIsBlockedAsync();
+        await host.WaitUntilDeleteIsBlockedAsync(clear);
 
         // act
         await cancellation.CancelAsync();
@@ -122,6 +126,27 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
 
         // assert
         Assert.Equal("outbox=2,scheduled=0,saga=0,inbox=0", counts);
+    }
+
+    [Fact]
+    public async Task ClearMessagesAsync_Should_WaitPastTheCommandTimeout_When_RelayIsSending()
+    {
+        // arrange
+        await using var host = await StartAsync(commandTimeout: 1);
+        var send = new HeldSend(host, "first", sendFails: false);
+        await host.InsertTransactionAsync(host.Envelope("first"), host.Envelope("second"));
+        await host.StartWorkersAsync();
+        await send.WaitUntilEnteredAsync();
+
+        // act
+        var clear = host.ClearAsync(TestToken);
+        // The server reports the wait only after the command timeout has passed.
+        await host.WaitUntilDeleteIsBlockedAsync(clear);
+        send.Release();
+        await clear;
+
+        // assert
+        Assert.Equal("outbox=0,scheduled=0,saga=0,inbox=0", await host.ReadCountsAsync());
     }
 
     [Fact]
@@ -138,7 +163,7 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
 
         // act
         var clear = host.ClearAsync(TestToken);
-        await host.WaitUntilDeleteIsBlockedAsync();
+        await host.WaitUntilDeleteIsBlockedAsync(clear);
         send.Release();
         await clear;
 
@@ -240,9 +265,22 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 
-    private async Task<Host> StartAsync()
+    private async Task<Host> StartAsync(int commandTimeout = 30)
     {
         var connectionString = await fixture.CreateDatabaseAsync();
+        var schema = new DbContextOptionsBuilder<TestDbContext>().UseTestNpgsql(connectionString);
+        await using (var context = new TestDbContext(schema.Options))
+        {
+            await context.Database.EnsureCreatedAsync(TestToken);
+        }
+
+        var hostConnectionString = new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            CommandTimeout = commandTimeout,
+            Options = LockWaitOptions
+        }.ConnectionString;
+        var deleteIsBlocked =
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var logs = FakeLogging.CreateProvider<PostgresOutboxProcessor>();
         var deliveries = new DeliveryRecorder();
         var probe = new Probe();
@@ -250,7 +288,7 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
         services.AddLogging(logging => logging.AddProvider(logs));
         services.AddSingleton(probe);
         services.AddSingleton<IMessagingDiagnosticEventListener>(deliveries);
-        services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
+        services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(hostConnectionString));
         var builder = services.AddMessageBus();
         builder.AddEntityFramework<TestDbContext>(ef =>
         {
@@ -263,15 +301,38 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
         builder.ConfigureMessageBus(
             bus => bus.AddTransport(new InMemoryMessagingTransport(static _ => { })));
 
+        // Only the delete of the outbox can wait for a lock on these connections.
+        services.PostConfigure<PostgresMessageOutboxOptions>(
+            typeof(TestDbContext).FullName,
+            options =>
+            {
+                var createConnection = options.CreateConnection;
+                options.CreateConnection = scoped =>
+                {
+                    var connection = createConnection(scoped);
+                    connection.Notice += (_, args) =>
+                    {
+                        var message = args.Notice.MessageText;
+
+                        if (message.Contains("still waiting for", StringComparison.Ordinal))
+                        {
+                            deleteIsBlocked.TrySetResult();
+                        }
+                    };
+                    return connection;
+                };
+            });
+
         var provider = services.BuildServiceProvider(
             new ServiceProviderOptions { ValidateScopes = true });
-        await using (var scope = provider.CreateAsyncScope())
-        {
-            var context = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-            await context.Database.EnsureCreatedAsync(TestToken);
-        }
 
-        var host = new Host(provider, connectionString, probe, deliveries, logs.Collector);
+        var host = new Host(
+            provider,
+            connectionString,
+            probe,
+            deliveries,
+            logs.Collector,
+            deleteIsBlocked.Task);
         await host.StartAsync(MessagingWorkers.Runtime);
         return host;
     }
@@ -370,7 +431,8 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
         string connectionString,
         Probe probe,
         DeliveryRecorder deliveries,
-        FakeLogCollector logs) : IAsyncDisposable
+        FakeLogCollector logs,
+        Task deleteIsBlocked) : IAsyncDisposable
     {
         private readonly List<IHostedService> _workers = [];
 
@@ -451,26 +513,11 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
             await context.SaveChangesAsync(TestToken);
         }
 
-        public async Task WaitUntilDeleteIsBlockedAsync()
+        public async Task WaitUntilDeleteIsBlockedAsync(Task clear)
         {
-            await using var connection = new NpgsqlConnection(connectionString);
-            await connection.OpenAsync(TestToken);
-            await using var command = new NpgsqlCommand(
-                """
-                SELECT EXISTS (
-                    SELECT 1 FROM pg_stat_activity
-                    WHERE datname = current_database()
-                        AND wait_event_type = 'Lock' AND query LIKE 'DELETE FROM%')
-                """,
-                connection);
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
-            timeout.CancelAfter(s_timeout);
-
-            // PostgreSQL does not notify when a statement starts to wait for a lock.
-            while (!(bool)(await command.ExecuteScalarAsync(timeout.Token))!)
-            {
-                await Task.Delay(20, timeout.Token);
-            }
+            // A clear that fails instead of waiting fails the test with its own error.
+            var first = await Task.WhenAny(deleteIsBlocked, clear).WaitAsync(s_timeout, TestToken);
+            await first;
         }
 
         public async Task<string> ReadCountsAsync()

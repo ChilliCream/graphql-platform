@@ -31,6 +31,8 @@ internal sealed class PostgresScheduledPendingMessageStore(
         var command = connection.CreateCommand();
         await using var commandDisposal = command.ConfigureAwait(false);
         command.CommandText = options.Queries.DeleteAllMessages;
+        // Only the token ends the wait for a dispatcher that is sending.
+        command.CommandTimeout = 0;
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }

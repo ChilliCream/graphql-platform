@@ -516,6 +516,8 @@ public sealed class PostgresMessageStore
               AND q.name = ANY(@queue_names)
             RETURNING m.transport_message_id, q.name::text;
             """;
+        // Only the token ends the wait for a row that another transaction locks.
+        command.CommandTimeout = 0;
 
         command.Parameters.Add(
             new NpgsqlParameter("queue_names", NpgsqlDbType.Array | NpgsqlDbType.Text)

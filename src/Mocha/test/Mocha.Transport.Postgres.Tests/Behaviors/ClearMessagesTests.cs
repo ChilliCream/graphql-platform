@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Transactions;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Transport.Postgres.Tests.Helpers;
 using Npgsql;
@@ -313,6 +314,25 @@ public sealed class ClearMessagesTests(PostgresFixture fixture)
         // assert
         Assert.Equal(1, await host.CountAsync($"{CountMessagesSql} WHERE consumer_id IS NULL"));
         Assert.Empty(host.Deliveries.Of(Discarded));
+    }
+
+    [Fact]
+    public async Task ClearMessagesAsync_Should_DeleteTheRows_When_CallerRollsBackItsTransactionScope()
+    {
+        // arrange
+        await using var host = await StartAsync();
+        await host.SendAsync("audited", UnconsumedQueue);
+        var rows = await host.CountAsync(CountMessagesSql);
+
+        // act
+        using (new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await host.ClearAsync();
+        }
+
+        // assert
+        Assert.Equal(1, rows);
+        Assert.Equal(0, await host.CountAsync(CountMessagesSql));
     }
 
     [Fact]
