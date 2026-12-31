@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 
 namespace Foam.Analyzers.Tests;
 
-public sealed class ReferencedConditionIdentityTests
+public sealed partial class ReferencedConditionIdentityTests
 {
     private const string Imports = """
         using Foam;
@@ -137,7 +137,7 @@ public sealed class ReferencedConditionIdentityTests
         var run = test.Run();
 
         // assert
-        AssertRejected(run, "FOAM222");
+        AssertNameCollision(run, "Lib.May", "Library", "Consumer");
     }
 
     [Fact]

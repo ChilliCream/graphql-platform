@@ -7,6 +7,8 @@ internal sealed record UnknownOperationInfo(
     string DescriptorId,
     EquatableArray<string> Arguments) : PlanOperationInfo(Location)
 {
+    public string? ConditionNameCollision { get; init; }
+
     public bool MissingMapErrorSwitchType { get; init; }
 
     public bool HasFailingPattern { get; init; }

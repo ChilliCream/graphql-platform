@@ -1,3 +1,4 @@
+using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using static Foam.Analyzers.AnalyzerResources;
 
@@ -5,7 +6,6 @@ namespace Foam.Analyzers.Helpers;
 
 internal static class TypeNameDiagnostic
 {
-    public const string Ambiguous = "ambiguous generated type";
     public const string Inaccessible = "inaccessible generated type";
     public const string FileLocal = "file-local computed type";
     public const string Anonymous = "anonymous computed value";
@@ -21,14 +21,14 @@ internal static class TypeNameDiagnostic
             _ => FileLocal
         };
 
+    public static FoamDiagnosticBuilder BuildCollision(LocationInfo location, string step, string message)
+        => FoamDiagnosticBuilder.Create(Errors.UnrecognizedPlanConstruct, location).Step(step).What(message);
+
     public static FoamDiagnosticBuilder Build(Location location, string step, string reason, string? name)
     {
         var diagnostic = FoamDiagnosticBuilder.Create(Errors.TypeCannotBeNamed, location).Step(step);
         return reason switch
         {
-            Ambiguous => diagnostic
-                .What(string.Format(TypeNameDiagnostic_Build_WhatAmbiguousType, name, step))
-                .Guide(TypeNameDiagnostic_Build_GuideAmbiguousType),
             Inaccessible => diagnostic
                 .What(string.Format(TypeNameDiagnostic_Build_What, name, step))
                 .Guide(TypeNameDiagnostic_Build_Guide),

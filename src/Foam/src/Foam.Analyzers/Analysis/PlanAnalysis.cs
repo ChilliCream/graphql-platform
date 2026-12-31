@@ -924,6 +924,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         }
         if (operation.DescriptorId == Errors.UnrecognizedPlanConstruct.Id)
         {
+            if (operation.ConditionNameCollision is { } collision)
+            {
+                return _state.Reject(TypeNameDiagnostic.BuildCollision(operation.Location, step, collision));
+            }
             return operation.MissingMapErrorSwitchType
                 ? _state.Reject(
                     FoamDiagnosticBuilder

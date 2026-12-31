@@ -1017,9 +1017,9 @@ internal sealed partial class PlanInspector(
         var suppliedChild = SymbolExtensions.ArgumentFor(args, 0, "child");
         var resourceFirst = resource.SpanStart < suppliedChild.SpanStart;
         var type = FindResourceType(call, resource);
-        if (type is not null && _imports.FindConditionNameCollision(type) is not null)
+        if (type is not null && _imports.FindConditionNameCollision(type) is { } collision)
         {
-            return Unsupported(call);
+            return Unsupported(call) with { ConditionNameCollision = collision.Message };
         }
         return new ProvideOperationInfo(
             site,

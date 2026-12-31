@@ -58,8 +58,18 @@ internal sealed class InspectionContext(
             && condition
             && ImportedStepContracts.For(compilation).FindConditionNameCollision(type) is { } collision)
         {
-            unavailable = collision;
-            reason = TypeNameDiagnostic.Ambiguous;
+            if (!HasUnnameableType)
+            {
+                HasUnnameableType = true;
+                Diagnostics.Add(
+                    TypeNameDiagnostic
+                        .BuildCollision(
+                            LocationInfo.At(site.GetLocation()),
+                            Type.GetStepIdentity().DisplayName,
+                            collision.Message)
+                        .Build());
+            }
+            return null;
         }
         if (unavailable is null
             && FindInaccessible(type, signature) is { } inaccessible

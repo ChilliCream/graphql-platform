@@ -105,6 +105,7 @@ public sealed class PlanBuilderTests
         "RecoveryOperationInfo.SourceCode",
         "SequenceOperationInfo.Operands",
         "UnknownOperationInfo.Arguments",
+        "UnknownOperationInfo.ConditionNameCollision",
         "UnknownOperationInfo.DescriptorId",
         "UnknownOperationInfo.FailingFrom",
         "UnknownOperationInfo.HasFailingPattern",

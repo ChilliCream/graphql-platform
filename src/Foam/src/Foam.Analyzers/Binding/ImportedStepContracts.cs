@@ -24,7 +24,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         assembly.Modules.Any(static module => module.ReferencedAssemblies.Any(static r => r.Name == "Foam"))
     );
     private readonly ConcurrentDictionary<INamedTypeSymbol, bool> _globalTypes = new(SymbolEqualityComparer.Default);
-    private readonly ConcurrentDictionary<INamedTypeSymbol, bool> _conditionNameCollisions = new(
+    private readonly ConcurrentDictionary<INamedTypeSymbol, IAssemblySymbol?> _conditionNameCollisions = new(
         SymbolEqualityComparer.Default);
     private ConcurrentDictionary<INamedTypeSymbol, bool>? _globalErrorTypes;
     private readonly ConcurrentDictionary<string, bool> _sourceSteps = new(StringComparer.Ordinal);
@@ -68,7 +68,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 && CanNameType(type, NameKind.Type, owner)
                 && PrivateConditionScopes.IsVisibleInside(type, owner, compilation));
 
-    public INamedTypeSymbol? FindConditionNameCollision(ITypeSymbol type)
+    public (string Message, bool InSource)? FindConditionNameCollision(ITypeSymbol type)
     {
         if (type is IArrayTypeSymbol array)
         {
@@ -80,9 +80,15 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         }
         named = named.TupleUnderlyingType ?? named;
         if (!SymbolEqualityComparer.Default.Equals(named.ContainingAssembly, compilation.Assembly)
-            && _conditionNameCollisions.GetOrAdd(named.OriginalDefinition, HasConditionNameCollision))
+            && _conditionNameCollisions.GetOrAdd(named.OriginalDefinition, FindConflictingAssembly) is { } other)
         {
-            return named;
+            return (
+                string.Format(
+                    AnalyzerResources.ImportedStepContracts_ConditionNameCollision,
+                    named.ToDisplayString(),
+                    named.ContainingAssembly.Name,
+                    other.Name),
+                SymbolEqualityComparer.Default.Equals(other, compilation.Assembly));
         }
         for (var part = named; part is not null; part = part.ContainingType)
         {
@@ -97,33 +103,39 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         return null;
     }
 
-    private bool HasConditionNameCollision(INamedTypeSymbol type)
+    private IAssemblySymbol? FindConflictingAssembly(INamedTypeSymbol type)
     {
         var names = GeneratedTypeNames.For(compilation);
         var alias = GetAlias(type);
+        // The hidden side must still reject when read from a contract. Only the visible side can ignore it.
+        var visible =
+            type.DeclaredAccessibility == Accessibility.Public
+            && compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
         // A nested type and a type in a namespace can have the same C# spelling.
         var name = type.GetQualifiedMetadataName().Replace('+', '.');
+        IAssemblySymbol? conflict = null;
         while (true)
         {
-            if (HasOtherType(name))
+            if (alias is null && compilation.Assembly.GetTypeByMetadataName(name) is not null)
             {
-                return true;
+                return compilation.Assembly;
             }
+            conflict ??= compilation.SourceModule.ReferencedAssemblySymbols.FirstOrDefault(assembly =>
+                !SymbolEqualityComparer.Default.Equals(assembly, type.ContainingAssembly)
+                && assembly.GetTypeByMetadataName(name) is { } other
+                && GetAlias(other) == alias
+                && (
+                    !visible
+                    || other.DeclaredAccessibility != Accessibility.Internal
+                    || compilation.IsSymbolAccessibleWithin(other, compilation.Assembly))
+            );
             var separator = name.LastIndexOf('.');
             if (separator < 0)
             {
-                return false;
+                return conflict;
             }
             name = name.Substring(0, separator) + "+" + name.Substring(separator + 1);
         }
-
-        bool HasOtherType(string metadataName)
-            => alias is null && compilation.Assembly.GetTypeByMetadataName(metadataName) is not null
-            || compilation.SourceModule.ReferencedAssemblySymbols.Any(assembly =>
-                !SymbolEqualityComparer.Default.Equals(assembly, type.ContainingAssembly)
-                && assembly.GetTypeByMetadataName(metadataName) is { } other
-                && GetAlias(other) == alias
-            );
 
         string? GetAlias(INamedTypeSymbol candidate)
             => names.HasReferenceAliases && candidate.SpecialType == SpecialType.None
@@ -942,7 +954,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                                     && method.ReturnType is INamedTypeSymbol record
                                     && record.HasAttribute(_symbols.StepContractAttribute)
                                     && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
-                        && ReadFactoryContract(method) is { } contract)
+                        && ReadFactoryContract(method) is { IsInvalid: false } contract)
                     {
                         contracts.Add(contract);
                     }
@@ -1095,20 +1107,26 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             return null;
         }
 
+        var conditionCollision = full
+            ? ReadTypes(args[2])
+                .Select(resource => FindConditionNameCollision(resource)?.Message)
+                .FirstOrDefault(static message => message is not null)
+            : null;
         if (ReadValueName(step.TypeArguments[0], owner) is not { } valueName
             || !CanNameTypes(args[0], NameKind.Error)
-            || full && (!declared && !CanNameTypes(args[1]) || !CanNameTypes(args[2]))
+            || full && (!declared && !CanNameTypes(args[1]) || conditionCollision is null && !CanNameTypes(args[2]))
             || factory.Parameters.Any(parameter => ReadValueName(parameter.Type, owner) is null)
             || !declared
                 && (
-                    !CanNameConditions(attributes)
-                    || factory.Parameters.Any(parameter => !CanNameConditions(parameter.GetAttributes()))))
+                    !CanNameConditions(attributes, ref conditionCollision)
+                    || factory.Parameters.Any(parameter =>
+                        !CanNameConditions(parameter.GetAttributes(), ref conditionCollision)
+                    )))
         {
             hasUnrepresentableTypes = true;
             return null;
         }
 
-        var hasConditionNameCollision = false;
         HashSet<(string Fact, string Scope)>? privateConditions = null;
         HashSet<(string Fact, string Scope)>? callerPrivateConditions = null;
         var forwardsValidatedInputs =
@@ -1172,7 +1190,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 }));
         var scope =
             !type.IsGenericType && inputs.Any(static input => input.IsChild) && CanNameType(type)
-                ? type.TypeName()
+                ? GeneratedTypeNames.For(compilation).Format(type, runtime: true)
                 : null;
         var open = data.NamedArguments.Any(static argument =>
             argument.Key == "HasOpenErrors" && argument.Value.Value is true
@@ -1201,18 +1219,22 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         var supplies = full
             ? new EquatableArray<string>(ReadTypes(args[3]).Where(CanReadSupply).Select(ReadSupply))
             : default;
-        if (hasConditionNameCollision
-            || full && (ReadTypes(args[2]).Any(HasCollision) || ReadTypes(args[3]).Any(HasCollision)))
-        {
-            hasUnrepresentableTypes = true;
-            return null;
-        }
-        if (scope is not null && HasCollision(type))
+        if (scope is not null && FindConditionNameCollision(type) is not null)
         {
             scope = null;
         }
         var grouped = declared && type.ContainingType is not null;
         var stepNamespace = grouped ? type.GetStepIdentity().Namespace : type.NamespaceName();
+        if (conditionCollision is not null)
+        {
+            return new(stepNamespace, type.Name, type.Arity, valueName, default)
+            {
+                IsGrouped = grouped,
+                IsInvalid = true,
+                ConditionNameCollision = conditionCollision
+            };
+        }
+
         return new StepContract(stepNamespace, type.Name, type.Arity, valueName, inputs)
         {
             IsGrouped = grouped,
@@ -1282,9 +1304,19 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         };
 
         bool CanReadSupply(ITypeSymbol resource)
-            => CanNameType(resource)
-            || FindInaccessibleType(resource)
-                is { ContainingType: null, DeclaredAccessibility: Accessibility.Internal };
+        {
+            if (FindConditionNameCollision(resource) is { } clash)
+            {
+                if (clash.InSource || !declared || !inputs.Any(static input => input.IsChild))
+                {
+                    conditionCollision ??= clash.Message;
+                }
+                return false;
+            }
+            return CanNameType(resource)
+                || FindInaccessibleType(resource)
+                    is { ContainingType: null, DeclaredAccessibility: Accessibility.Internal };
+        }
 
         string ReadSupply(ITypeSymbol resource)
         {
@@ -1298,7 +1330,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
         string? ReadNamedCondition(ITypeSymbol condition)
         {
-            hasConditionNameCollision |= HasCollision(condition);
+            conditionCollision ??= FindConditionNameCollision(condition)?.Message;
             var fact = OpenConditions.FindFact(condition, compilation, owner);
             if (fact is not null)
             {
@@ -1312,7 +1344,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
         void Track(ITypeSymbol condition, string fact)
         {
-            hasConditionNameCollision |= HasCollision(condition);
+            conditionCollision ??= FindConditionNameCollision(condition)?.Message;
             foreach (var privateScope in PrivateConditionScopes.Read(condition, compilation))
             {
                 (privateConditions ??= []).Add((fact, privateScope));
@@ -1666,15 +1698,19 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         || value.IsNull
         || value.Values.All(item => item.Value is not ITypeSymbol type || CanNameType(type, kind));
 
-    private bool CanNameConditions(ImmutableArray<AttributeData> attributes)
+    private bool CanNameConditions(ImmutableArray<AttributeData> attributes, ref string? collision)
     {
         foreach (var attribute in attributes)
         {
             var type = attribute.AttributeClass;
-            if ((type.IsDefinition(_symbols.RequiresAttribute) || type.IsDefinition(_symbols.EnsuringAttributes))
-                && (!CanNameType(type!.TypeArguments[0]) || HasCollision(type.TypeArguments[0])))
+            if (type.IsDefinition(_symbols.RequiresAttribute) || type.IsDefinition(_symbols.EnsuringAttributes))
             {
-                return false;
+                var condition = type!.TypeArguments[0];
+                collision ??= FindConditionNameCollision(condition)?.Message;
+                if (collision is null && !CanNameType(condition))
+                {
+                    return false;
+                }
             }
         }
         return true;
@@ -1740,9 +1776,16 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     }
 
     private bool HasGlobalName(INamedTypeSymbol definition)
-        => SymbolEqualityComparer.Default.Equals(
-            definition,
-            _symbols.FindVisibleType(definition.GetQualifiedMetadataName()));
+    {
+        var selected = _symbols.FindVisibleType(definition.GetQualifiedMetadataName());
+        // GetTypeByMetadataName includes inaccessible internal duplicates in its ambiguity check.
+        return SymbolEqualityComparer.Default.Equals(definition, selected)
+            || selected is null
+                && definition.DeclaredAccessibility == Accessibility.Public
+                && compilation.GetMetadataReference(definition.ContainingAssembly)?.Properties.Aliases is { } aliases
+                && (aliases.IsDefaultOrEmpty || aliases.Contains("global"))
+                && !HasCollision(definition);
+    }
 
     private bool CanNameErrorDefinition(INamedTypeSymbol type, INamedTypeSymbol definition)
     {

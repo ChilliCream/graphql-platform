@@ -46,6 +46,14 @@ internal sealed class CallAnalysis(
         }
 
         analysis.HasUnreliableErrors |= contract.HasUnreliableErrors;
+        if (contract.ConditionNameCollision is { } collision)
+        {
+            return analysis.Reject(
+                TypeNameDiagnostic.BuildCollision(
+                    operation.Location,
+                    analysis.Plan.Owner.Contract.DisplayName,
+                    collision));
+        }
         if (contract.IsPlanUnavailable)
         {
             return AnalyzeInvalidCall(operation, contract, state);
