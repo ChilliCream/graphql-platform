@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Transport.InMemory;
 using static Mocha.MessageDeliveryKind;
@@ -61,6 +62,37 @@ public sealed class MessagingRuntimeClearTests
         // assert
         Assert.True(waited);
         Assert.IsType<OperationCanceledException>(error, exactMatch: false);
+    }
+
+    [Fact]
+    public async Task ClearMessagesAsync_Should_EmptyTheQueue_When_CancellationCallbackThrows()
+    {
+        // arrange
+        var handler = new HandlerProbe();
+        var deliveries = new DeliveryRecorder();
+        await using var provider = await StartAsync(
+            handler,
+            b => b.AddEventHandler<ThrowingCallbackHandler>(),
+            s => s.AddSingleton<IMessagingDiagnosticEventListener>(deliveries).AddFakeLogging(),
+            t => t.Endpoint("tickets").Handler<ThrowingCallbackHandler>().MaxConcurrency(1));
+        await PublishAsync(provider);
+        await handler.Started.Task.WaitAsync(s_timeout, TestToken);
+        await PublishAsync(provider);
+
+        // act
+        await ClearAsync(provider, TestToken).WaitAsync(s_timeout, TestToken);
+
+        // assert
+        Assert.True(handler.Ended);
+        // Both messages have ended, and the queued one did not reach the handler.
+        Assert.Equal((1, 2), (handler.Starts, deliveries.Of(Acknowledged, SettlementSkipped).Count));
+        var error = Assert.Single(
+            provider.GetFakeLogCollector().GetSnapshot(),
+            record => record.Level == LogLevel.Error);
+        Assert.Equal(
+            "A cancellation callback of a handler failed while the messages of the bus were cleared.",
+            error.Message);
+        Assert.Equal("callback failed", error.Exception?.GetBaseException().Message);
     }
 
     [Fact]
@@ -187,7 +219,7 @@ public sealed class MessagingRuntimeClearTests
         var services = new ServiceCollection()
             .AddSingleton<IPendingMessageStore>(new RecordingStore(1, handler, cleared));
         var builder = services.AddMessageBus();
-        builder.ConfigureMessageBus(bus => bus.AddTransport(new UnclearableTransport()));
+        builder.ConfigureMessageBus(bus => bus.AddTransport(new UnclearableTransport(handler)));
         await using var provider = services.BuildServiceProvider();
 
         // act
@@ -202,10 +234,11 @@ public sealed class MessagingRuntimeClearTests
     {
         // arrange
         var handler = new HandlerProbe();
+        var transport = new UnclearableTransport(handler);
         await using var provider = await StartAsync(
             handler,
             b => b.AddEventHandler<WaitingHandler>()
-                .ConfigureMessageBus(bus => bus.AddTransport(new UnclearableTransport())));
+                .ConfigureMessageBus(bus => bus.AddTransport(transport)));
         await PublishAsync(provider);
         await handler.Started.Task.WaitAsync(s_timeout, TestToken);
 
@@ -216,6 +249,30 @@ public sealed class MessagingRuntimeClearTests
         // assert
         Assert.Equal("The transport 'unclearable' cannot empty its queues.", error.Message);
         Assert.False(handler.Token.IsCancellationRequested);
+        Assert.Empty(transport.Clears);
+    }
+
+    [Fact]
+    public async Task ClearMessagesAsync_Should_ClearTransportOnce_When_HandlersHaveEnded()
+    {
+        // arrange
+        var handler = new HandlerProbe();
+        var transport = new ClearableTransport(handler);
+        await using var provider = await StartAsync(
+            handler,
+            b => b.AddEventHandler<IgnoringHandler>()
+                .ConfigureMessageBus(bus => bus.AddTransport(transport)));
+        await PublishAsync(provider);
+        await handler.Started.Task.WaitAsync(s_timeout, TestToken);
+
+        // act
+        var clear = ClearAsync(provider, TestToken);
+        await handler.Cancelled.Task.WaitAsync(s_timeout, TestToken);
+        handler.Release.SetResult();
+        await clear.WaitAsync(s_timeout, TestToken);
+
+        // assert
+        Assert.Equal([true], transport.Clears);
     }
 
     [Fact]
@@ -335,13 +392,14 @@ public sealed class MessagingRuntimeClearTests
     private static async Task<ServiceProvider> StartAsync(
         HandlerProbe handler,
         Action<IMessageBusHostBuilder> configure,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        Action<IInMemoryMessagingTransportDescriptor>? configureTransport = null)
     {
         var services = new ServiceCollection().AddSingleton(handler);
         configureServices?.Invoke(services);
         var builder = services.AddMessageBus();
         configure(builder);
-        builder.AddInMemory();
+        builder.AddInMemory(t => configureTransport?.Invoke(t));
         var provider = services.BuildServiceProvider();
         await provider.GetMessagingRuntime().StartAsync(TestToken);
         return provider;
@@ -411,6 +469,27 @@ public sealed class MessagingRuntimeClearTests
         }
     }
 
+    public sealed class ThrowingCallbackHandler(HandlerProbe probe) : IEventHandler<Ticket>
+    {
+        public async ValueTask HandleAsync(Ticket message, CancellationToken cancellationToken)
+        {
+            var wait = Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            // Callbacks run last registered first, so this one runs before the wait ends.
+            await using var registration = cancellationToken.Register(
+                static () => throw new InvalidOperationException("callback failed"));
+            probe.Start(cancellationToken);
+
+            try
+            {
+                await wait;
+            }
+            finally
+            {
+                probe.Ended = true;
+            }
+        }
+    }
+
     public sealed class FailingHandler(HandlerProbe probe) : IEventHandler<Ticket>
     {
         public ValueTask HandleAsync(Ticket message, CancellationToken cancellationToken)
@@ -463,14 +542,28 @@ public sealed class MessagingRuntimeClearTests
         }
     }
 
-    private sealed class UnclearableTransport : MessagingTransport
+    private class UnclearableTransport : MessagingTransport
     {
-        public UnclearableTransport()
+        private readonly HandlerProbe _handler;
+
+        public UnclearableTransport(HandlerProbe handler)
         {
+            _handler = handler;
             Topology = new UnclearableTopology(this);
         }
 
         public override MessagingTopology Topology { get; }
+
+        /// <summary>
+        /// Whether the handler had ended, for each call of <see cref="ClearMessagesAsync"/>.
+        /// </summary>
+        public ConcurrentQueue<bool> Clears { get; } = new();
+
+        public override ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
+        {
+            Clears.Enqueue(_handler.Ended);
+            return ValueTask.CompletedTask;
+        }
 
         public override bool TryGetDispatchEndpoint(Uri address, [NotNullWhen(true)] out DispatchEndpoint? endpoint)
         {
@@ -489,6 +582,11 @@ public sealed class MessagingRuntimeClearTests
         protected override ReceiveEndpoint CreateReceiveEndpoint() => throw new NotSupportedException();
 
         protected override DispatchEndpoint CreateDispatchEndpoint() => throw new NotSupportedException();
+    }
+
+    private sealed class ClearableTransport(HandlerProbe handler) : UnclearableTransport(handler)
+    {
+        public override bool CanClearMessages => true;
     }
 
     private sealed class UnclearableTransportConfiguration : MessagingTransportConfiguration;

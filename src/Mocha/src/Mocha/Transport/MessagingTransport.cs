@@ -97,9 +97,10 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     public virtual bool ReportsQueueDeliveries => false;
 
     /// <summary>
-    /// Whether <see cref="ClearMessagesAsync"/> of this transport empties its queues.
+    /// Gets a value indicating whether <see cref="ClearMessagesAsync"/> of this transport empties
+    /// its queues.
     /// </summary>
-    internal virtual bool CanClearMessages => false;
+    public virtual bool CanClearMessages => false;
 
     /// <summary>
     /// The convention registry scoped to this transport, applied during routing and endpoint configuration.
@@ -346,6 +347,9 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     /// queues that it only sends to. On a broker that hosts share, this also removes what the host
     /// sent to a queue of another host.
     /// </summary>
+    /// <remarks>
+    /// An override also returns <c>true</c> from <see cref="CanClearMessages"/>.
+    /// </remarks>
     /// <param name="cancellationToken">
     /// A token to stop waiting. What was not yet removed stays.
     /// </param>

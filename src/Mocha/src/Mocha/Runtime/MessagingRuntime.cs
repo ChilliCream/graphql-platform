@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using Mocha.Middlewares;
 
@@ -133,20 +134,28 @@ public sealed class MessagingRuntime(
             {
                 if (transport is { IsStarted: true, CanClearMessages: false })
                 {
-                    // The transport throws here, before a handler is cancelled.
-                    await transport.ClearMessagesAsync(cancellationToken).ConfigureAwait(false);
+                    throw ThrowHelper.TransportCannotClearMessages(transport.Name);
                 }
             }
 
             var endpoints = transports.SelectMany(static t => t.ReceiveEndpoints).ToArray();
-            var cancellations = Array.ConvertAll(endpoints, static e => e.BeginDiscardAsync());
+            var cancellation = Task.WhenAll(
+                Array.ConvertAll(endpoints, static e => e.BeginDiscardAsync()));
 
             try
             {
-                await Task
-                    .WhenAll(cancellations)
-                    .WaitAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                try
+                {
+                    await cancellation.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception) when (cancellation.IsFaulted)
+                {
+                    // A callback of a handler threw. The handlers are cancelled all the same.
+                    services
+                        .GetRequiredService<ILogger<MessagingRuntime>>()
+                        .CancellationCallbackFailed(cancellation.Exception);
+                }
+
                 await WaitForDeliveriesAsync(endpoints, cancellationToken).ConfigureAwait(false);
 
                 // Each step only feeds the ones after it, so one pass removes everything.
@@ -323,4 +332,12 @@ public sealed class MessagingRuntime(
         _changeTokenSource?.Dispose();
         failure?.Throw();
     }
+}
+
+internal static partial class MessagingRuntimeLogs
+{
+    [LoggerMessage(
+        LogLevel.Error,
+        "A cancellation callback of a handler failed while the messages of the bus were cleared.")]
+    public static partial void CancellationCallbackFailed(this ILogger logger, Exception exception);
 }

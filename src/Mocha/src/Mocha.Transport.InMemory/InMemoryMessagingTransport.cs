@@ -39,7 +39,7 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
 
     public override bool ReportsQueueDeliveries => true;
 
-    internal override bool CanClearMessages => true;
+    public override bool CanClearMessages => true;
 
     internal MessageDeliveryObservers? Observers { get; private set; }
 
