@@ -360,7 +360,7 @@ internal sealed class CallAnalysis(
         FlowResult result,
         bool imported)
     {
-        var nested = new Region(region, default, contract.Supplies, contract.ScopeType);
+        var nested = new Region(region, default, contract.Supplies, contract.ScopeType, contract.AmbiguousSupply);
         var recovers = contract.RecoversChild || contract.HandledChildErrors.Count != 0;
         var diagnosticStart = analysis.Diagnostics.Count;
         var path = recovers ? state.Fork() : state;
@@ -460,7 +460,7 @@ internal sealed class CallAnalysis(
         }
 
         state.VisitChild();
-        resources.RecordChildSupplies(region);
+        resources.RecordChildSupplies(region, operation.Location);
         var next = FlowResult.Leaf(PlanOperationKind.Variable, operation.Name?.Name, analysis.ChildResult);
         next.HasOpenErrors = true;
         next.HasOpenChildErrors = true;

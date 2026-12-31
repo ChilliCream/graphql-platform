@@ -780,6 +780,15 @@
   <data name="ImportedStepContracts_ConditionNameCollision" xml:space="preserve">
     <value>Type '{0}' is defined in both '{1}' and '{2}'. Give the types different names.</value>
   </data>
+  <data name="ImportedStepContracts_ConditionNamespaceCollision" xml:space="preserve">
+    <value>Type '{0}' in '{1}' has the same name as a namespace in '{2}'. Rename the type or the namespace.</value>
+  </data>
+  <data name="ImportedStepContracts_UnresolvedCondition" xml:space="preserve">
+    <value>Cannot resolve type '{0}'. Add a reference to assembly '{1}'.</value>
+  </data>
+  <data name="ImportedStepContracts_UnresolvedContractCondition" xml:space="preserve">
+    <value>Cannot resolve type '{0}' used by a step in assembly '{1}'. Reference the assembly that defines the type.</value>
+  </data>
   <data name="LanguageVersionInspector_Inspect_Found" xml:space="preserve">
     <value>The code that Foam generates for its steps needs C# 15.</value>
   </data>

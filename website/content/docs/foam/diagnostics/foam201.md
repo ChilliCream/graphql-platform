@@ -18,6 +18,46 @@ Foam must turn the single expression in a composition's `Execute` into a static 
 
 # How to fix it
 
+## Two assemblies define the same condition type name
+
+Foam cannot use a condition or scope when another assembly defines a different type with the same full name.
+
+```text wrap
+Type 'Shared.Writable' is defined in both 'Orders' and 'Projects'. Give the types different names. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.
+```
+
+Use one shared type if the two steps mean the same condition. If the conditions differ, rename one type and update the steps that use it. Here the order steps use `OrderWritable`:
+
+```csharp
+using Foam;
+
+namespace Shared;
+
+public sealed class OrderWritable;
+
+public static partial class OrderSteps
+{
+    [Step]
+    public sealed partial record Read(int Id)
+    {
+        [return: Proves<OrderWritable>]
+        private int Execute() => Id;
+    }
+
+    [Step]
+    public sealed partial record Save([Requires<OrderWritable>] int Id)
+    {
+        private int Execute() => Id;
+    }
+}
+
+[Step]
+public sealed partial record SaveOrder(int Id)
+{
+    private IStep<int> Execute() => new OrderSteps.Read(Id).Then(id => new OrderSteps.Save(id));
+}
+```
+
 ## The expression has no plan node
 
 This composition uses `??` to select a step. Foam cannot represent null coalescing between steps in the plan.

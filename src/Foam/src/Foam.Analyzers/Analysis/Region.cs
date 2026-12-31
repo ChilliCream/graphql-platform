@@ -9,7 +9,8 @@ internal sealed record Region(
     Region? Parent,
     EquatableArray<string> Facts,
     EquatableArray<string> Resources,
-    string? ScopeType = null)
+    string? ScopeType = null,
+    string? AmbiguousSupply = null)
 {
     public bool Has(string fact)
     {

@@ -7,6 +7,12 @@ namespace Foam.Analyzers.Analyzers;
 
 internal readonly record struct StepRequirement(ITypeSymbol Condition, string? Input)
 {
+    public static bool HasContract(INamedTypeSymbol step, Compilation compilation, KnownTypeSymbols symbols)
+        => step.HasAttribute(symbols.StepAttribute)
+        || step.HasAttribute(symbols.StepContractAttribute)
+            && !SymbolEqualityComparer.Default.Equals(step.ContainingAssembly, compilation.Assembly)
+            && step.AllInterfaces.Any(item => item.IsDefinition(symbols.Step));
+
     public static List<StepRequirement>? Read(
         INamedTypeSymbol step,
         KnownTypeSymbols symbols,
@@ -16,6 +22,19 @@ internal readonly record struct StepRequirement(ITypeSymbol Condition, string? I
         foreach (var (_, attribute) in StepScopeRequirements.Read(step, symbols))
         {
             Add(attribute.AttributeClass!.TypeArguments[0], input: null);
+        }
+
+        if (!step.HasAttribute(symbols.StepAttribute) && step.HasAttribute(symbols.StepContractAttribute))
+        {
+            // A stored value does not identify the constructor that supplied its inputs.
+            foreach (var constructor in step.InstanceConstructors)
+            {
+                foreach (var input in constructor.Parameters)
+                {
+                    Read(input, input.Name);
+                }
+            }
+            return requirements;
         }
 
         var canonical = step.HasAttribute(symbols.StepAttribute)

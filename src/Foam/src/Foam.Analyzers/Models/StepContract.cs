@@ -20,6 +20,8 @@ internal record StepContract(
 
     public string? ConditionNameCollision { get; init; }
 
+    public string? AmbiguousSupply { get; init; }
+
     // An invalid plan can still have an authored declaration and a publishable error contract.
     internal bool HasRejectedPlan { get; init; }
 

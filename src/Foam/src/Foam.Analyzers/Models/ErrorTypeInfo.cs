@@ -1,3 +1,4 @@
+using System.Text;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
 
@@ -83,14 +84,22 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
 
     public readonly record struct ErrorAccessScope(string DeclaringType, bool AllowsDerived);
 
-    public bool Covers(ErrorTypeInfo error) => Name == error.Name || IsBaseOf(error);
+    public bool Covers(ErrorTypeInfo error) => HasSameType(error) || IsBaseOf(error);
 
     // The bases of an interface do not list object.
-    public bool IsBaseOf(ErrorTypeInfo error) => Name != error.Name && (IsObject || error.Bases.Contains(Name));
+    public bool IsBaseOf(ErrorTypeInfo error)
+        => !HasSameType(error) && (IsObject || error.Bases.Contains(InterfaceIdentity ?? Name));
+
+    private bool HasSameType(ErrorTypeInfo other)
+        => InterfaceIdentity is not null || other.InterfaceIdentity is not null
+            ? InterfaceIdentity == other.InterfaceIdentity
+            : Name == other.Name;
 
     public bool CanMatch(ErrorTypeInfo error) => !IsClass || !error.IsClass || Covers(error) || error.Covers(this);
 
     private IdentityKind Identity { get; init; }
+
+    private string? InterfaceIdentity { get; init; }
 
     private string? InterfaceDefinition { get; init; }
 
@@ -98,7 +107,7 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
 
     public bool CanShareInstanceWith(ErrorTypeInfo other)
     {
-        if (Name == other.Name
+        if (HasSameType(other)
             || Identity == IdentityKind.Unknown
             || other.Identity == IdentityKind.Unknown)
         {
@@ -148,8 +157,24 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
 
     private static string? ReadInterfaceDefinition(ITypeSymbol type)
         => type is INamedTypeSymbol { TypeKind: TypeKind.Interface, IsGenericType: true } named
-            ? named.OriginalDefinition.GetQualifiedMetadataName()
+            ? $"{named.ContainingAssembly.Identity}:{named.OriginalDefinition.GetQualifiedMetadataName()}"
             : null;
+
+    private static string ReadInterfaceIdentity(ITypeSymbol type, Compilation compilation)
+    {
+        var identity = new StringBuilder(type.RuntimeTypeName());
+        foreach (var part in type.ToDisplayParts(SymbolExtensions.s_runtimeTypeFormat))
+        {
+            var symbol = part.Symbol is IDynamicTypeSymbol
+                ? compilation.GetSpecialType(SpecialType.System_Object)
+                : part.Symbol;
+            if (symbol is INamedTypeSymbol { ContainingAssembly: { } assembly })
+            {
+                identity.Append('[').Append(assembly.Identity).Append(']');
+            }
+        }
+        return identity.ToString();
+    }
 
     private static EquatableArray<ErrorAccessScope> ReadAccessScopes(ITypeSymbol type, Compilation compilation)
     {
@@ -301,7 +326,7 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
         var identity = ReadIdentity(type);
         foreach (var @interface in type.AllInterfaces)
         {
-            bases.Add(names.Format(@interface, runtime: true));
+            bases.Add(ReadInterfaceIdentity(@interface, compilation));
             if (identity == IdentityKind.Exact
                 && ReadInterfaceDefinition(@interface) is { } definition)
             {
@@ -322,6 +347,7 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             AccessScopes = ReadAccessScopes(type, compilation),
             Visibility = ReadVisibility(type, compilation),
             Identity = identity,
+            InterfaceIdentity = type.TypeKind == TypeKind.Interface ? ReadInterfaceIdentity(type, compilation) : null,
             CanContainBoxedFailure =
                 compilation.GetTypeByMetadataName("Foam.Failure") is { } failure
                 && compilation.ClassifyCommonConversion(failure, type) is { IsImplicit: true, IsUserDefined: false },

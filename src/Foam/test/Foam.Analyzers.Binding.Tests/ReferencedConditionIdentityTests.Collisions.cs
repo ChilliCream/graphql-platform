@@ -262,6 +262,91 @@ public sealed partial class ReferencedConditionIdentityTests
         AssertNameCollision(run, "Shared.Transaction", "Library", "OtherLibrary");
     }
 
+    [Theory]
+    [InlineData("namespace Shared; public class Access { internal sealed class May; }", false)]
+    [InlineData("namespace Shared.Access; internal sealed class May; public sealed class Other;", true)]
+    public void Link_Should_ReportFoam201_When_AConditionContainerIsAmbiguous(string otherSource, bool isNamespace)
+    {
+        // arrange
+        var library = Library(NestedCheckLibrary());
+        var other = Library(otherSource, "OtherLibrary");
+        var test = Consumer(library, "reference", "", Application("new Shop.Check(Id).Then(_ => new Shop.Save(Id))"));
+        test.AddReference(Reference(other, "reference", ""));
+
+        // act
+        var run = test.Run();
+
+        // assert
+        AssertRejected(run, "FOAM201");
+        if (isNamespace)
+        {
+            const string message =
+                "Type 'Shared.Access' in 'Library' has the same name as a namespace in 'OtherLibrary'. "
+                + "Rename the type or the namespace. See https://chillicream.com/docs/foam/diagnostics/foam201 "
+                + "or docs/diagnostics/foam201.md in the Foam package.";
+            Assert.Contains(run.GeneratorDiagnostics, issue => issue.Id == "FOAM201" && issue.GetMessage() == message);
+        }
+        else
+        {
+            AssertNameCollision(run, "Shared.Access", "Library", "OtherLibrary");
+        }
+    }
+
+    [Fact]
+    public async Task Link_Should_RunTheCheckedStep_When_TheOtherConditionHasAnInternalContainer()
+    {
+        // arrange
+        var library = Library(NestedCheckLibrary());
+        var other = Library("namespace Shared; internal class Access { public sealed class May; }", "OtherLibrary");
+        var test = Consumer(library, "reference", "", Application("new Shop.Check(Id).Then(_ => new Shop.Save(Id))"));
+        test.AddReference(Reference(other, "reference", ""));
+
+        // act
+        var run = test.Run();
+        run.AssertValid();
+        var value = await ExecuteAsync(run, "App.Probe", library, other);
+
+        // assert
+        Assert.Equal(7, value);
+    }
+
+    [Fact]
+    public void Link_Should_RejectTheForwardingWrapper_When_ItsChildWouldLoseTheAmbiguousScope()
+    {
+        // arrange
+        var library = Library(
+            ScopeLibrary.Replace("internal sealed class", "public sealed class", StringComparison.Ordinal));
+        var other = Library("namespace Shared; public sealed class Transaction;", "OtherLibrary");
+        var test = Consumer(
+            library,
+            "reference",
+            "",
+            """
+            namespace Forwarding;
+
+            [Step]
+            public sealed partial record Forward<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => new Shop.Scope<T>(Next);
+            }
+            """);
+        test.AddReference(Reference(other, "reference", ""));
+
+        // act
+        var run = test.Run();
+
+        // assert
+        AssertNameCollision(run, "Shared.Transaction", "Library", "OtherLibrary");
+    }
+
+    private static string NestedCheckLibrary()
+        => PublicCheckLibrary
+            .Replace(
+                "public sealed class May;",
+                "public class Access { public sealed class May; }",
+                StringComparison.Ordinal)
+            .Replace("Shared.May", "Shared.Access.May", StringComparison.Ordinal);
+
     private static void AssertNameCollision(RunResult run, string type, string firstAssembly, string secondAssembly)
     {
         AssertRejected(run, "FOAM201");

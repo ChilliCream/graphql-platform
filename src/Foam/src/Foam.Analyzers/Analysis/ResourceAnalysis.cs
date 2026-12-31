@@ -262,11 +262,18 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         public SortedSet<string>? Resources { get; set; }
     }
 
-    public void RecordChildSupplies(Region region)
+    public void RecordChildSupplies(Region region, LocationInfo site)
     {
         var resources = new HashSet<string>(StringComparer.Ordinal);
         for (var current = region; current is not null; current = current.Parent)
         {
+            if (current.AmbiguousSupply is { } collision)
+            {
+                analysis.Diagnostics.Add(
+                    TypeNameDiagnostic
+                        .BuildCollision(site, analysis.Plan.Owner.Contract.DisplayName, collision)
+                        .Build());
+            }
             resources.UnionWith(current.Resources);
         }
         if (analysis.Supplied is null)

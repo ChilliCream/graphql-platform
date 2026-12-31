@@ -136,9 +136,7 @@ internal static partial class GuardedStepUse
 
     private static bool IsStepRun(IMethodSymbol method, IOperation? instance, KnownTypeSymbols symbols)
     {
-        if (method.Name != "RunAsync"
-            || instance?.Type is not INamedTypeSymbol receiver
-            || !receiver.HasAttribute(symbols.StepAttribute))
+        if (method.Name != "RunAsync" || instance?.Type is not INamedTypeSymbol receiver)
         {
             return false;
         }
@@ -180,7 +178,7 @@ internal static partial class GuardedStepUse
         bool direct)
     {
         if (UnwrapNullable(type) is not INamedTypeSymbol step
-            || !step.HasAttribute(symbols.StepAttribute)
+            || !StepRequirement.HasContract(step, context.Compilation, symbols)
             || IsCompositionExecute(context, site, symbols)
             || context.IsGeneratedCode
                 && GeneratedTree.IsFromFoam(site.SyntaxTree, "Foam.PlanNodes.", context.CancellationToken)

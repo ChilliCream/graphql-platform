@@ -52,11 +52,7 @@ internal sealed class GuardedValueCheck(
             step = nullable.TypeArguments[0];
         }
         if (step is not INamedTypeSymbol named
-            || !named.HasAttribute(symbols.StepAttribute)
-                // A referenced step can have a handwritten contract. The plan enforces its conditions too.
-                && (
-                    !named.HasAttribute(symbols.StepContractAttribute)
-                    || SymbolEqualityComparer.Default.Equals(named.ContainingAssembly, context.Compilation.Assembly)))
+            || !StepRequirement.HasContract(named, context.Compilation, symbols))
         {
             return;
         }

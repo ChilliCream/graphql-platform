@@ -68,6 +68,43 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 && CanNameType(type, NameKind.Type, owner)
                 && PrivateConditionScopes.IsVisibleInside(type, owner, compilation));
 
+    private string? FindUnresolvedCondition(ITypeSymbol type, IAssemblySymbol contractAssembly)
+    {
+        if (type.TypeKind == TypeKind.Error)
+        {
+            var missing =
+                type.ContainingAssembly is { } assembly
+                && !SymbolEqualityComparer.Default.Equals(assembly, compilation.Assembly)
+                && compilation.GetMetadataReference(assembly) is null
+                    ? assembly.Name
+                    : null;
+            return string.Format(
+                missing is null
+                    ? AnalyzerResources.ImportedStepContracts_UnresolvedContractCondition
+                    : AnalyzerResources.ImportedStepContracts_UnresolvedCondition,
+                type.ToDisplayString(),
+                missing ?? contractAssembly.Name);
+        }
+        if (type is IArrayTypeSymbol array)
+        {
+            return FindUnresolvedCondition(array.ElementType, contractAssembly);
+        }
+        if (type is INamedTypeSymbol named)
+        {
+            for (var part = named; part is not null; part = part.ContainingType)
+            {
+                foreach (var argument in part.TypeArguments)
+                {
+                    if (FindUnresolvedCondition(argument, contractAssembly) is { } message)
+                    {
+                        return message;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     public (string Message, bool InSource)? FindConditionNameCollision(ITypeSymbol type)
     {
         if (type is IArrayTypeSymbol array)
@@ -79,19 +116,40 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             return null;
         }
         named = named.TupleUnderlyingType ?? named;
-        if (!SymbolEqualityComparer.Default.Equals(named.ContainingAssembly, compilation.Assembly)
-            && _conditionNameCollisions.GetOrAdd(named.OriginalDefinition, FindConflictingAssembly) is { } other)
-        {
-            return (
-                string.Format(
-                    AnalyzerResources.ImportedStepContracts_ConditionNameCollision,
-                    named.ToDisplayString(),
-                    named.ContainingAssembly.Name,
-                    other.Name),
-                SymbolEqualityComparer.Default.Equals(other, compilation.Assembly));
-        }
+        var imported = !SymbolEqualityComparer.Default.Equals(named.ContainingAssembly, compilation.Assembly);
+        var visible = imported && compilation.IsSymbolAccessibleWithin(named.OriginalDefinition, compilation.Assembly);
         for (var part = named; part is not null; part = part.ContainingType)
         {
+            var other =
+                imported && (visible || SymbolEqualityComparer.Default.Equals(part, named))
+                    ? _conditionNameCollisions.GetOrAdd(part.OriginalDefinition, FindConflictingAssembly)
+                    : null;
+            string? message = null;
+            if (other is null
+                && visible
+                && named.ContainingType is not null
+                && part is { Arity: 0, ContainingType: null }
+                && GeneratedTypeNames.For(compilation).AliasFor(part.ContainingAssembly) is null)
+            {
+                other = compilation
+                    .GetCompilationNamespace(part.ContainingNamespace)
+                    ?.GetMembers(part.Name)
+                    .OfType<INamespaceSymbol>()
+                    .SelectMany(static scope => scope.ConstituentNamespaces)
+                    .FirstOrDefault()
+                    ?.ContainingAssembly;
+                message = AnalyzerResources.ImportedStepContracts_ConditionNamespaceCollision;
+            }
+            if (other is not null)
+            {
+                return (
+                    string.Format(
+                        message ?? AnalyzerResources.ImportedStepContracts_ConditionNameCollision,
+                        part.ToDisplayString(),
+                        part.ContainingAssembly.Name,
+                        other.Name),
+                    SymbolEqualityComparer.Default.Equals(other, compilation.Assembly));
+            }
             foreach (var argument in part.TypeArguments)
             {
                 if (FindConditionNameCollision(argument) is { } collision)
@@ -108,9 +166,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         var names = GeneratedTypeNames.For(compilation);
         var alias = GetAlias(type);
         // The hidden side must still reject when read from a contract. Only the visible side can ignore it.
-        var visible =
-            type.DeclaredAccessibility == Accessibility.Public
-            && compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
+        var visible = compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
         // A nested type and a type in a namespace can have the same C# spelling.
         var name = type.GetQualifiedMetadataName().Replace('+', '.');
         IAssemblySymbol? conflict = null;
@@ -124,10 +180,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 !SymbolEqualityComparer.Default.Equals(assembly, type.ContainingAssembly)
                 && assembly.GetTypeByMetadataName(name) is { } other
                 && GetAlias(other) == alias
-                && (
-                    !visible
-                    || other.DeclaredAccessibility != Accessibility.Internal
-                    || compilation.IsSymbolAccessibleWithin(other, compilation.Assembly))
+                && (!visible || compilation.IsSymbolAccessibleWithin(other, compilation.Assembly))
             );
             var separator = name.LastIndexOf('.');
             if (separator < 0)
@@ -817,7 +870,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                     && method.HasAttribute(_symbols.StepFactoryAttribute)
                     && method.ReturnType is INamedTypeSymbol record
                     && record.Name == name
-                    && record.Arity == method.Arity
+                    && (
+                        record.Arity == method.Arity
+                        || record.Arity > 0 && !record.HasAttribute(_symbols.StepAttribute))
                     && SymbolEqualityComparer.Default.Equals(record.ContainingNamespace, type.ContainingNamespace)
                     && SymbolEqualityComparer.Default.Equals(record.ContainingAssembly, type.ContainingAssembly)
                     && record.HasAttribute(_symbols.StepContractAttribute)
@@ -1070,7 +1125,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             return null;
         }
 
-        var attributes = type.GetAttributes();
+        var attributes = type.OriginalDefinition.GetAttributes();
         AttributeData? data = null;
         foreach (var attribute in attributes)
         {
@@ -1092,36 +1147,71 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         var args = data.ConstructorArguments;
         var full = args.Length == 5;
         var declared = type.HasAttribute(_symbols.StepAttribute);
-        var positional = declared ? FindDeconstructedConstructor(type) : null;
+        var grouped = declared && type.ContainingType is not null;
+        var stepNamespace = grouped ? type.GetStepIdentity().Namespace : type.NamespaceName();
+        var positional = FindDeconstructedConstructor(type);
         var canonical = declared ? FindConstructorFactory(type, _symbols, positional) : null;
         var constructor = canonical?.Constructor ?? positional;
         var matched = constructor is not null && MatchesInputs(constructor, factory) ? constructor : null;
-        if (declared
-            && matched is null
+        if (matched is null
             && (
-                constructor is null
-                    ? type.InstanceConstructors.Any(candidate => HasInputRequirements(candidate, type.TypeParameters))
-                    : HasInputRequirements(constructor, type.TypeParameters)
-                        || canonical is { Factory: var guard } && HasInputRequirements(guard, guard.TypeParameters)))
+                (
+                    !declared || constructor is null
+                        ? type.InstanceConstructors.Any(candidate =>
+                            HasInputRequirements(candidate, type.TypeParameters)
+                        )
+                        : HasInputRequirements(constructor, type.TypeParameters))
+                || canonical is { Factory: var guard } && HasInputRequirements(guard, guard.TypeParameters)
+                || !declared && HasInputRequirements(factory, factory.TypeParameters)))
         {
             return null;
         }
 
+        var definition = factory.OriginalDefinition.ReturnType as INamedTypeSymbol ?? type.OriginalDefinition;
+        var forwardsValidatedInputs =
+            canonical is { Factory: var generated }
+            && (
+                SymbolEqualityComparer.Default.Equals(generated.OriginalDefinition, factory.OriginalDefinition)
+                || IsChainedFactoryOf(type, factory) && IsGeneratedFactory(factory, _symbols));
+        // Read declaration errors before filling in the caller's type arguments.
+        string? unresolved = null;
+        if (full)
+        {
+            foreach (var condition in ReadTypes(args[1]).Concat(ReadTypes(args[2])).Concat(ReadTypes(args[3])))
+            {
+                CheckDefinition(condition);
+            }
+        }
+        foreach (var item in StepScopeRequirements.Read(definition, _symbols))
+        {
+            CheckDefinition(item.Attribute.AttributeClass!.TypeArguments[0]);
+        }
+        ReadEnsuredTypeParameters(definition, data, CheckDefinition);
+        CheckParameterDefinitions(factory.OriginalDefinition, guarantees: !declared);
+        if (matched is not null)
+        {
+            CheckParameterDefinitions(matched.OriginalDefinition, guarantees: false);
+            CheckParameterDefinitions(canonical?.Factory.OriginalDefinition, guarantees: forwardsValidatedInputs);
+        }
+        if (unresolved is not null)
+        {
+            return Reject(unresolved, step.TypeArguments[0].TypeName());
+        }
+
         var conditionCollision = full
-            ? ReadTypes(args[2])
-                .Select(resource => FindConditionNameCollision(resource)?.Message)
+            ? ReadTypes(args[1])
+                .Concat(ReadTypes(args[2]))
+                .Select(condition => FindConditionNameCollision(condition)?.Message)
                 .FirstOrDefault(static message => message is not null)
             : null;
         if (ReadValueName(step.TypeArguments[0], owner) is not { } valueName
             || !CanNameTypes(args[0], NameKind.Error)
-            || full && (!declared && !CanNameTypes(args[1]) || conditionCollision is null && !CanNameTypes(args[2]))
+            || full && conditionCollision is null && (!declared && !CanNameTypes(args[1]) || !CanNameTypes(args[2]))
             || factory.Parameters.Any(parameter => ReadValueName(parameter.Type, owner) is null)
             || !declared
-                && (
-                    !CanNameConditions(attributes, ref conditionCollision)
-                    || factory.Parameters.Any(parameter =>
-                        !CanNameConditions(parameter.GetAttributes(), ref conditionCollision)
-                    )))
+                && factory.Parameters.Any(parameter =>
+                    !CanNameGuarantees(parameter.GetAttributes(), ref conditionCollision)
+                ))
         {
             hasUnrepresentableTypes = true;
             return null;
@@ -1129,29 +1219,40 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
         HashSet<(string Fact, string Scope)>? privateConditions = null;
         HashSet<(string Fact, string Scope)>? callerPrivateConditions = null;
-        var forwardsValidatedInputs =
-            canonical is { Factory: var generated }
-            && (
-                SymbolEqualityComparer.Default.Equals(generated.OriginalDefinition, factory.OriginalDefinition)
-                || IsChainedFactoryOf(type, factory) && IsGeneratedFactory(factory, _symbols));
+        var hasUnresolvedRecordRequirements = false;
         var inputs = new EquatableArray<StepInputInfo>(
             factory.Parameters.Select(
                 (parameter, index) =>
                 {
                     var input = ReadInput(parameter);
-                    if (!declared)
-                    {
-                        return input;
-                    }
-
                     TrackInputRequirements(parameter);
-                    StepInputInfo? required = null;
+                    EquatableArray<string> required = default;
+                    EquatableArray<string> openRequired = default;
                     StepInputInfo? canonicalInput = null;
                     if (matched is not null)
                     {
                         var recordInput = matched.Parameters[index];
                         TrackInputRequirements(recordInput);
-                        required = ReadInput(recordInput);
+                        if (declared)
+                        {
+                            var record = ReadInput(recordInput);
+                            required = record.Requires;
+                            openRequired = record.OpenRequires;
+                        }
+                        else
+                        {
+                            var (namedRequired, unresolved) = OpenConditions.Read(
+                                recordInput.ContainingSymbol,
+                                recordInput.GetAttributes(),
+                                _symbols.RequiresNameAttribute,
+                                compilation,
+                                writeFact: ReadNamedCondition);
+                            hasUnresolvedRecordRequirements |= unresolved.Count != 0;
+                            required = new(
+                                StepInputInspector
+                                    .ReadConditions(recordInput, _symbols.RequiresAttribute, compilation)
+                                    .Concat(namedRequired));
+                        }
                         if (canonical is { Factory: var canonicalFactory })
                         {
                             var canonicalParameter = canonicalFactory.Parameters[index];
@@ -1168,26 +1269,35 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                             }
                         }
                     }
+                    var guarantees =
+                        !declared ? input
+                        : forwardsValidatedInputs ? canonicalInput : null;
                     return input with
                     {
                         Requires = new(
                             input
-                                .Requires.Concat(required?.Requires ?? default)
+                                .Requires.Concat(required)
                                 .Concat(canonicalInput?.Requires ?? default)
                                 .Distinct(StringComparer.Ordinal)),
                         OpenRequires = new(
                             input
                                 .OpenRequires.Concat(
-                                    (required?.OpenRequires ?? default).Where(name =>
+                                    openRequired.Where(name =>
                                         type.TypeParameters.Any(parameter => parameter.Name == name)
                                     ))
                                 .Concat(canonicalInput?.OpenRequires ?? default)
                                 .Distinct(StringComparer.Ordinal)),
-                        Ensures = forwardsValidatedInputs ? canonicalInput?.Ensures ?? default : default,
-                        OpenEnsures = forwardsValidatedInputs ? canonicalInput?.OpenEnsures ?? default : default,
-                        AnswerProofs = forwardsValidatedInputs ? canonicalInput?.AnswerProofs ?? default : default
+                        Ensures = guarantees?.Ensures ?? default,
+                        OpenEnsures = guarantees?.OpenEnsures ?? default,
+                        AnswerProofs = guarantees?.AnswerProofs ?? default
                     };
                 }));
+        if (hasUnresolvedRecordRequirements)
+        {
+            // An open record parameter name can refer to a different type in the factory.
+            return null;
+        }
+
         var scope =
             !type.IsGenericType && inputs.Any(static input => input.IsChild) && CanNameType(type)
                 ? GeneratedTypeNames.For(compilation).Format(type, runtime: true)
@@ -1197,18 +1307,16 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         );
         var alias = GetExternAlias(type);
         var named = ReadEnsuredTypeParameters(type, data, ReadNamedCondition);
-        var requires = declared
-            ? new EquatableArray<string>(
-                StepScopeRequirements
-                    .Read(type, _symbols)
-                    .Select(item =>
-                    {
-                        var condition = item.Attribute.AttributeClass!.TypeArguments[0];
-                        var fact = GeneratedTypeNames.For(compilation).Format(condition, runtime: true);
-                        Track(condition, fact);
-                        return fact;
-                    }))
-            : StepInputInspector.ReadConditions(type, _symbols.RequiresAttribute, compilation, runtime: true);
+        var requires = new EquatableArray<string>(
+            StepScopeRequirements
+                .Read(type, _symbols)
+                .Select(item =>
+                {
+                    var condition = item.Attribute.AttributeClass!.TypeArguments[0];
+                    var fact = GeneratedTypeNames.For(compilation).Format(condition, runtime: true);
+                    Track(condition, fact);
+                    return fact;
+                }));
         if (full)
         {
             foreach (var condition in ReadTypes(args[1]))
@@ -1216,6 +1324,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 Track(condition, GeneratedTypeNames.For(compilation).Format(condition));
             }
         }
+        string? ambiguousSupply = null;
         var supplies = full
             ? new EquatableArray<string>(ReadTypes(args[3]).Where(CanReadSupply).Select(ReadSupply))
             : default;
@@ -1223,16 +1332,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         {
             scope = null;
         }
-        var grouped = declared && type.ContainingType is not null;
-        var stepNamespace = grouped ? type.GetStepIdentity().Namespace : type.NamespaceName();
         if (conditionCollision is not null)
         {
-            return new(stepNamespace, type.Name, type.Arity, valueName, default)
-            {
-                IsGrouped = grouped,
-                IsInvalid = true,
-                ConditionNameCollision = conditionCollision
-            };
+            return Reject(conditionCollision, valueName);
         }
 
         return new StepContract(stepNamespace, type.Name, type.Arity, valueName, inputs)
@@ -1286,6 +1388,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             ScopeType = scope,
             Resources = full ? RuntimeTypes(args[2]) : default,
             Supplies = supplies,
+            AmbiguousSupply = ambiguousSupply,
             PreservesChildValue = full && args[4].Value is true,
             HandledChildErrors = data
                 .NamedArguments.FirstOrDefault(static argument => argument.Key == "HandledChildErrors")
@@ -1303,6 +1406,50 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             HasImplicitConversion = type.HasImplicitConversion()
         };
 
+        StepContract Reject(string message, string value)
+            => new(stepNamespace, type.Name, type.Arity, value, default)
+            {
+                IsGrouped = grouped,
+                IsInvalid = true,
+                ConditionNameCollision = message
+            };
+
+        string? CheckDefinition(ITypeSymbol condition)
+        {
+            unresolved ??= FindUnresolvedCondition(condition, type.ContainingAssembly);
+            return null;
+        }
+
+        void CheckParameterDefinitions(IMethodSymbol? method, bool guarantees)
+        {
+            if (method is null || unresolved is not null)
+            {
+                return;
+            }
+
+            var conditionOwner = method.MethodKind == MethodKind.Constructor ? (ISymbol)definition : method;
+            foreach (var parameter in method.Parameters)
+            {
+                foreach (var attribute in parameter.GetAttributes())
+                {
+                    var attributeType = attribute.AttributeClass;
+                    if (attributeType.IsDefinition(_symbols.RequiresAttribute)
+                        || guarantees && attributeType.IsDefinition(_symbols.EnsuringAttributes))
+                    {
+                        CheckDefinition(attributeType!.TypeArguments[0]);
+                    }
+                    else if ((
+                            attributeType.IsDefinition(_symbols.RequiresNameAttribute)
+                            || guarantees && attributeType.IsDefinition(_symbols.ProvesNameAttribute))
+                        && OpenConditions.ReadName(attribute) is { } name
+                        && OpenConditions.FindArgument(conditionOwner, name) is { } condition)
+                    {
+                        CheckDefinition(condition);
+                    }
+                }
+            }
+        }
+
         bool CanReadSupply(ITypeSymbol resource)
         {
             if (FindConditionNameCollision(resource) is { } clash)
@@ -1310,6 +1457,10 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 if (clash.InSource || !declared || !inputs.Any(static input => input.IsChild))
                 {
                     conditionCollision ??= clash.Message;
+                }
+                else
+                {
+                    ambiguousSupply ??= clash.Message;
                 }
                 return false;
             }
@@ -1517,8 +1668,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             );
 
     internal static IMethodSymbol? FindMetadataPositionalConstructor(INamedTypeSymbol type, KnownTypeSymbols symbols)
-        => FindConstructorFactory(type, symbols)?.Constructor
-        ?? (type.HasAttribute(symbols.StepAttribute) ? FindDeconstructedConstructor(type) : null);
+        => type.HasAttribute(symbols.StepAttribute)
+            ? FindConstructorFactory(type, symbols)?.Constructor ?? FindDeconstructedConstructor(type)
+        : type.HasAttribute(symbols.StepContractAttribute) ? FindDeconstructedConstructor(type) : null;
 
     private static IMethodSymbol? FindDeconstructedConstructor(INamedTypeSymbol type)
     {
@@ -1698,12 +1850,12 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         || value.IsNull
         || value.Values.All(item => item.Value is not ITypeSymbol type || CanNameType(type, kind));
 
-    private bool CanNameConditions(ImmutableArray<AttributeData> attributes, ref string? collision)
+    private bool CanNameGuarantees(ImmutableArray<AttributeData> attributes, ref string? collision)
     {
         foreach (var attribute in attributes)
         {
             var type = attribute.AttributeClass;
-            if (type.IsDefinition(_symbols.RequiresAttribute) || type.IsDefinition(_symbols.EnsuringAttributes))
+            if (type.IsDefinition(_symbols.EnsuringAttributes))
             {
                 var condition = type!.TypeArguments[0];
                 collision ??= FindConditionNameCollision(condition)?.Message;

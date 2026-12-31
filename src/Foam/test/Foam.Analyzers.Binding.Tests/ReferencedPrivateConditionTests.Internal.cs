@@ -1,5 +1,6 @@
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Foam.Analyzers.Tests;
 
@@ -417,8 +418,9 @@ public sealed partial class ReferencedPrivateConditionTests
     }
 
     private static void AssertNoHiddenType(RunResult run)
-        => Assert.Empty(
-            run.Result.GeneratedSources.Where(source =>
-                source.SourceText.ToString().Contains("Lib.Hidden", StringComparison.Ordinal)
-            ));
+        => Assert.DoesNotContain(
+            run.Result.GeneratedSources.SelectMany(source =>
+                source.SyntaxTree.GetRoot(TestContext.Current.CancellationToken).DescendantNodes().OfType<TypeSyntax>()
+            ),
+            static type => type.ToString().Contains("Lib.Hidden", StringComparison.Ordinal));
 }

@@ -168,7 +168,7 @@ internal static partial class GuardedStepUse
         KnownTypeSymbols symbols)
     {
         if (UnwrapNullable(step) is not INamedTypeSymbol type
-            || !type.HasAttribute(symbols.StepAttribute))
+            || !StepRequirement.HasContract(type, context.Compilation, symbols))
         {
             return;
         }
