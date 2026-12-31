@@ -940,6 +940,56 @@ public sealed class RuntimeConsumerTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task DisposeAsync_Should_LeaveTheQueueAsItWas_When_TemporaryEndpointReadIt()
+    {
+        // arrange
+        await using var host = await StartAsync(
+            bus => bus.AddMessage<ShipOrder>(
+                message => message.Send(route => route.ToPostgresQueue("warehouse"))));
+        var before = host.Snapshot();
+        var rowBefore = await host.ReadQueueRowAsync("warehouse");
+        var added = await host.AddAsync(
+            Receiver("Receiver", new Inbox()),
+            configuration => configuration.IsTemporary = true);
+
+        // act
+        await added.DisposeAsync();
+        await host.EvictAndRecoverAsync();
+
+        // assert
+        Assert.Equal(rowBefore, await host.ReadQueueRowAsync("warehouse"));
+        Assert.Equal(before, host.Snapshot());
+    }
+
+    [Fact]
+    public async Task AddConsumerAsync_Should_LeaveTheQueueAsItWas_When_TemporaryAddFails()
+    {
+        // arrange
+        await using var host = await StartAsync(
+            bus => bus.AddMessage<ShipOrder>(
+                message => message.Send(route => route.ToPostgresQueue("warehouse"))));
+        var before = host.Snapshot();
+        var rowBefore = await host.ReadQueueRowAsync("warehouse");
+
+        // act
+        var exception = await Record.ExceptionAsync(
+            async () => await host.AddAsync(
+                Receiver("Receiver", new Inbox()),
+                configuration =>
+                {
+                    configuration.IsTemporary = true;
+                    configuration.ReceivePipelineModifiers.Add(
+                        _ => throw new NotImplementedException());
+                }));
+        await host.EvictAndRecoverAsync();
+
+        // assert
+        Assert.IsType<NotImplementedException>(exception);
+        Assert.Equal(rowBefore, await host.ReadQueueRowAsync("warehouse"));
+        Assert.Equal(before, host.Snapshot());
+    }
+
+    [Fact]
     public async Task AddConsumerAsync_Should_WriteTheDeclaredSubscriptions_When_NotAutoProvisioned()
     {
         // arrange
@@ -1511,6 +1561,12 @@ public sealed class RuntimeConsumerTests(PostgresFixture fixture)
                 ORDER BY 1
                 """);
 
+        /// <summary>
+        /// Returns the row of a queue, without the time of its last change.
+        /// </summary>
+        public async Task<string> ReadQueueRowAsync(string queueName)
+            => (await ReadRowsAsync()).Single(row => row.Contains($"\"{queueName}\""));
+
         public async Task<long> CountMessagesAsync(string queueName)
         {
             await using var connection = new NpgsqlConnection(connectionString);
@@ -1568,7 +1624,7 @@ public sealed class RuntimeConsumerTests(PostgresFixture fixture)
                     Outbound = Runtime.Router.OutboundRoutes.Select(route => route.Describe()),
                     transport.ReceiveEndpoints,
                     transport.DispatchEndpoints,
-                    Queues = Topology.Queues.Select(queue => queue.Name),
+                    Queues = Topology.Queues.Select(queue => new { queue.Name, queue.AutoDelete }),
                     transport.Topology!.Links,
                     Router = Runtime.Endpoints.Endpoints
                         .Select(endpoint => endpoint.Address.ToString())

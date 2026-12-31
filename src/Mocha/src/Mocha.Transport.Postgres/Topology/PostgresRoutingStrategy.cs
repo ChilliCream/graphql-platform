@@ -233,7 +233,10 @@ public sealed class PostgresRoutingStrategy : RoutingStrategy<PostgresMessagingT
                     + $"'{postgresConfiguration.QueueName}' is explicitly configured with AutoDelete(false).");
         }
 
-        if (postgresConfiguration.IsTemporary && queue.AutoDelete is null)
+        // An added endpoint does not change a queue that already exists.
+        if (postgresConfiguration.IsTemporary
+            && queue.AutoDelete is null
+            && runtimeEndpoint is null)
         {
             queue.MarkTemporary();
         }
