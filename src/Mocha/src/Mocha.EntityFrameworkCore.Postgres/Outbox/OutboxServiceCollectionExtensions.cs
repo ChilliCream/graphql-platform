@@ -114,6 +114,13 @@ public static class OutboxServiceCollectionExtensions
             MessagingWorkers.Outbox,
             contextType);
 
+        builder.Services.AddSingleton<IPendingMessageStore>(sp =>
+        {
+            var optionsMonitor = sp
+                .GetRequiredService<IOptionsMonitor<PostgresMessageOutboxOptions>>();
+            return new PostgresOutboxPendingMessageStore(sp, optionsMonitor.Get(builder.Name));
+        });
+
         builder.Services.TryAddScoped<IMessageOutbox>(sp =>
             PostgresMessageOutbox.Create(contextType, builder.Name, sp)
         );

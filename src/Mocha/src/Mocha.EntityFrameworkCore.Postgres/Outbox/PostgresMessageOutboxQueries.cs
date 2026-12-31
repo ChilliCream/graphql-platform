@@ -67,6 +67,13 @@ internal sealed class PostgresMessageOutboxQueries
     /// </summary>
     public string RescheduleEvent { get; set; } = null!;
 
+    /// <summary>
+    /// Gets or sets the SQL statement that deletes every message. It locks the messages in
+    /// identifier order before it deletes, so it waits for a message that is being sent and cannot
+    /// deadlock.
+    /// </summary>
+    public string DeleteAllEvents { get; set; } = null!;
+
     public string ReadEvents { get; set; } = null!;
 
     /// <summary>
@@ -181,6 +188,12 @@ internal sealed class PostgresMessageOutboxQueries
                 SET "{t.TimesSent}" = @TimesSent,
                     "{t.CreatedAt}" = clock_timestamp() + INTERVAL '{RetryDelaySeconds} seconds'
                 WHERE "{t.Id}" = @EventId;
+                """,
+
+            // A sender locks the first message of a transaction, which has the smallest identifier.
+            DeleteAllEvents = $"""
+                DELETE FROM {table}
+                WHERE "{t.Id}" IN (SELECT "{t.Id}" FROM {table} ORDER BY "{t.Id}" FOR UPDATE);
                 """,
 
             ReadEvents = $"""

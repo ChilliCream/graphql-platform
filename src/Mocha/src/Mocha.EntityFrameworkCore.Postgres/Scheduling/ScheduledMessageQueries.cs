@@ -46,6 +46,12 @@ internal sealed class ScheduledMessageQueries
     public string CancelMessage { get; set; } = null!;
 
     /// <summary>
+    /// Gets or sets the SQL statement that deletes every scheduled message. It locks the messages
+    /// in identifier order before it deletes, and waits for a message that is being dispatched.
+    /// </summary>
+    public string DeleteAllMessages { get; set; } = null!;
+
+    /// <summary>
     /// Creates a new <see cref="ScheduledMessageQueries"/> instance with SQL queries built from the provided table metadata.
     /// </summary>
     /// <param name="t">The scheduled message table info containing column and table names.</param>
@@ -97,6 +103,12 @@ internal sealed class ScheduledMessageQueries
                 DELETE FROM {t.QualifiedTableName}
                 WHERE "{t.Id}" = @id
                 RETURNING "{t.Id}";
+                """,
+
+            DeleteAllMessages = $"""
+                DELETE FROM {t.QualifiedTableName}
+                WHERE "{t.Id}" IN (
+                    SELECT "{t.Id}" FROM {t.QualifiedTableName} ORDER BY "{t.Id}" FOR UPDATE);
                 """
         };
     }

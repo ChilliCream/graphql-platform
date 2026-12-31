@@ -73,6 +73,22 @@ public static class SchedulingServiceCollectionExtensions
 
         builder.Services.AddMessagingHostedService<ScheduledMessageWorker>(MessagingWorkers.Scheduler);
 
+        // Unlike a repeated dispatcher, a repeated store would be cleared once per registration.
+        if (!builder.Services.Any(descriptor =>
+            descriptor.ServiceType == typeof(PostgresScheduledPendingMessageStore)
+            && Equals(descriptor.ServiceKey, contextType)))
+        {
+            builder.Services.AddKeyedSingleton(contextType, (sp, _) =>
+            {
+                var optionsMonitor = sp
+                    .GetRequiredService<IOptionsMonitor<PostgresScheduledMessageOptions>>();
+                var options = optionsMonitor.Get(builder.Name);
+                return new PostgresScheduledPendingMessageStore(sp, options);
+            });
+            builder.Services.AddSingleton<IPendingMessageStore>(sp =>
+                sp.GetRequiredKeyedService<PostgresScheduledPendingMessageStore>(contextType));
+        }
+
         builder.Services.TryAddScoped(sp =>
             EfCoreScheduledMessageStore.Create(contextType, builder.Name, sp)
         );
