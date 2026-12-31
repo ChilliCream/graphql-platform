@@ -654,11 +654,6 @@ internal sealed class OutboxDeliveryNotifications
             }
         }
 
-        if (_isExternalTransaction)
-        {
-            _state.ForgetInquiry();
-        }
-
         ClearTransaction();
     }
 

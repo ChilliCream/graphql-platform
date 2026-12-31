@@ -122,12 +122,6 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         return inquiry;
     }
 
-    /// <summary>
-    /// Discards the last inquiry, so that its answer is not used again after the context released
-    /// the transaction.
-    /// </summary>
-    public void ForgetInquiry() => _lastInquiry = null;
-
     public void ObserveEntry(
         EntityEntry entry,
         Guid rowId,
