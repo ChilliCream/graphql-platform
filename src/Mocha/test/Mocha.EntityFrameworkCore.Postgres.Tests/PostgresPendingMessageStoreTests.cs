@@ -518,6 +518,8 @@ public sealed class PostgresPendingMessageStoreTests(PostgresFixture fixture)
             // A clear that fails instead of waiting fails the test with its own error.
             var first = await Task.WhenAny(deleteIsBlocked, clear).WaitAsync(s_timeout, TestToken);
             await first;
+            // A clear that ended without having waited fails the test.
+            Assert.Same(deleteIsBlocked, first);
         }
 
         public async Task<string> ReadCountsAsync()
