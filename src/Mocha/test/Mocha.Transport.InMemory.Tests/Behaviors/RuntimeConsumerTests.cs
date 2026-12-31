@@ -340,7 +340,6 @@ public sealed class RuntimeConsumerTests
 
     [Fact]
     public async Task DisposeAsync_Should_LeaveOnlyTheHostHandler_When_EventIsPublished()
-
     {
         // arrange
         await using var host = await TestHost.StartAsync();
@@ -968,7 +967,6 @@ public sealed class RuntimeConsumerTests
     }
 
     public sealed class Inbox
-
     {
         private readonly Channel<string> _added = Channel.CreateUnbounded<string>();
         private readonly List<string> _received = [];
