@@ -6,6 +6,26 @@ public sealed class HarnessListenerTests
 {
     private static CancellationToken CT => TestContext.Current.CancellationToken;
 
+    // The wait of a cancelled request can end after the cancellation has returned, and until
+    // then the request is still open.
+    [Fact]
+    public void AwaitedBy_Should_BeFalse_When_TheTokenIsCancelledAndTheRequestIsStillOpen()
+    {
+        // arrange
+        var responses = new DeferredResponseManager(TimeProvider.System);
+        responses.AddPromise("r1", CancellationToken.None);
+        using var cancellation = new CancellationTokenSource();
+        var isAwaited = HarnessListener.AwaitedBy(responses, "r1", cancellation.Token);
+        var before = isAwaited();
+
+        // act
+        cancellation.Cancel();
+
+        // assert
+        Assert.True(before);
+        Assert.False(isAwaited());
+    }
+
     [Fact]
     public async Task OnDelivery_Should_ReportWorkUntilAcknowledged_When_HandlerRuns()
     {

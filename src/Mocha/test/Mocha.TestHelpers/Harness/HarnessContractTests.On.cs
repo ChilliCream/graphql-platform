@@ -264,39 +264,6 @@ public abstract partial class HarnessContractTests
     }
 
     [Fact]
-    public async Task NeverReply_Should_CountTheHandlerAsBusy_When_ItsTokenIsBeingCancelled()
-    {
-        // arrange
-        var gates = new Gates();
-        gates.Release("o1");
-        var host = await StartHostAsync(
-                ContractTopology.Conventions,
-                builder =>
-                {
-                    builder.Services.AddSingleton(gates);
-                    builder.Services.AddSingleton<TimeProvider>(
-                        new FakeTimeProvider(DateTimeOffset.UtcNow));
-                    builder.AddEventHandler<ChargingOrderHandler>();
-                })
-            .ConfigureAwait(false);
-        await using var hostDisposal = host.ConfigureAwait(false);
-        host.Harness.On<ChargeCardRequest>().NeverReply();
-        await PublishOrderAsync(host, "o1").ConfigureAwait(false);
-        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
-        Exception? busy = null;
-
-        // Registered last, so it runs before the request of the handler hears of the cancel.
-        using var registration = gates.RequestToken.Register(
-            () => busy = Record.Exception(host.Harness.Verify));
-
-        // act
-        await gates.CancelRequestsAsync().ConfigureAwait(false);
-
-        // assert
-        Assert.Contains("ChargingOrderHandler", busy?.Message);
-    }
-
-    [Fact]
     public async Task Acknowledge_Should_CompleteTheRequest_When_ItDeclaresNoResponse()
     {
         // arrange
