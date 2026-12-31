@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Mocha.Middlewares;
 
@@ -44,6 +45,11 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     internal void AddBinding(InMemoryBinding binding)
     {
         ImmutableInterlocked.Update(ref _bindings, (current) => current.Add(binding));
+    }
+
+    internal void RemoveBinding(InMemoryBinding binding)
+    {
+        ImmutableInterlocked.Update(ref _bindings, (current) => current.Remove(binding));
     }
 
     /// <summary>
@@ -129,9 +135,19 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
     /// </summary>
     /// <param name="cancellationToken">A token to stop consuming.</param>
     /// <returns>An async enumerable of <see cref="InMemoryQueueItem"/> instances that must be disposed after processing.</returns>
-    public IAsyncEnumerable<InMemoryQueueItem> ConsumeAsync(CancellationToken cancellationToken)
+    public async IAsyncEnumerable<InMemoryQueueItem> ConsumeAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        return _channel.Reader.ReadAllAsync(cancellationToken);
+        while (await _channel.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // A cancelled reader takes no further item. Otherwise a stopped endpoint takes and
+            // drops messages that are meant for the next reader of the queue.
+            while (!cancellationToken.IsCancellationRequested
+                && _channel.Reader.TryRead(out var item))
+            {
+                yield return item;
+            }
+        }
     }
 }
 

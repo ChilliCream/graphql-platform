@@ -33,6 +33,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
 
     private ImmutableHashSet<ReceiveEndpoint> _receiveEndpoints = [];
     private ImmutableHashSet<DispatchEndpoint> _dispatchEndpoints = [];
+    private readonly ChangeTokenSource _changeTokens = new();
 
     /// <summary>
     /// The set of receive endpoints registered on this transport, each consuming messages from a source.
@@ -193,7 +194,7 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     /// <summary>
     /// Gets a change token that fires when the transport topology may have changed.
     /// </summary>
-    public virtual IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+    public virtual IChangeToken GetChangeToken() => _changeTokens.Current;
 
     /// <summary>
     /// Attempts to retrieve an existing dispatch endpoint for the specified address.
@@ -475,6 +476,68 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
 
         return endpoint;
     }
+
+    /// <summary>
+    /// Removes a receive endpoint from this transport. It does not stop the endpoint, and removing
+    /// an unknown endpoint does nothing.
+    /// </summary>
+    /// <param name="endpoint">The receive endpoint to remove.</param>
+    public void RemoveEndpoint(ReceiveEndpoint endpoint)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+
+        if (ImmutableInterlocked.Update(
+            ref _receiveEndpoints,
+            static (set, e) => set.Remove(e),
+            endpoint))
+        {
+            NotifyEndpointsChanged();
+        }
+    }
+
+    internal void NotifyEndpointsChanged() => _changeTokens.Rotate();
+
+    /// <summary>
+    /// Makes the configuration of a receive endpoint read the explicit destination of the outbound
+    /// route when that destination is a queue.
+    /// </summary>
+    internal virtual void UseExplicitQueue(
+        IMessagingConfigurationContext context,
+        OutboundRoute route,
+        ReceiveEndpointConfiguration configuration)
+    { }
+
+    internal ValueTask ProvisionAsync(ReceiveEndpoint endpoint, CancellationToken cancellationToken)
+        => ProvisionEndpointAsync(endpoint, cancellationToken);
+
+    internal ValueTask DeprovisionAsync(
+        ReceiveEndpoint endpoint,
+        CancellationToken cancellationToken)
+        => DeprovisionEndpointAsync(endpoint, cancellationToken);
+
+    /// <summary>
+    /// Creates what a receive endpoint that is added to a running bus needs, before it starts.
+    /// </summary>
+    /// <param name="endpoint">The completed endpoint that is added.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <exception cref="NotSupportedException">
+    /// The transport cannot add a receive endpoint to a running bus.
+    /// </exception>
+    protected virtual ValueTask ProvisionEndpointAsync(
+        ReceiveEndpoint endpoint,
+        CancellationToken cancellationToken)
+        => ValueTask.FromException(ThrowHelper.TransportCannotAddReceiveEndpoint(Name));
+
+    /// <summary>
+    /// Removes what was created for a receive endpoint that was added to a running bus. It is also
+    /// called, with an endpoint that is not started, when the add fails.
+    /// </summary>
+    /// <param name="endpoint">The endpoint that is removed.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    protected virtual ValueTask DeprovisionEndpointAsync(
+        ReceiveEndpoint endpoint,
+        CancellationToken cancellationToken)
+        => ValueTask.CompletedTask;
 
     // TODO can we consolidate this as EndpointId?
     /// <summary>

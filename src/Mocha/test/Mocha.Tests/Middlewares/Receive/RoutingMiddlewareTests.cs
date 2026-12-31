@@ -353,6 +353,8 @@ public sealed class RoutingMiddlewareTests : ReceiveMiddlewareTestBase
         public void AddOrUpdate(InboundRoute route) { }
 
         public void AddOrUpdate(OutboundRoute route) { }
+
+        public void Remove(InboundRoute route) { }
     }
 
     private sealed class StubConsumer : Consumer

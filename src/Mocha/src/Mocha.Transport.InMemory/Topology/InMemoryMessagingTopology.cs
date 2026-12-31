@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Mocha.Transport.InMemory;
 
 /// <summary>
@@ -12,9 +14,13 @@ public sealed class InMemoryMessagingTopology(InMemoryMessagingTransport transpo
     : MessagingTopology<InMemoryMessagingTransport>(transport, baseAddress)
 {
     private readonly Lock _lock = new();
-    private readonly List<InMemoryTopic> _topics = [];
-    private readonly List<InMemoryQueue> _queues = [];
-    private readonly List<InMemoryBinding> _bindings = [];
+    // Immutable, because a consumer is added and removed while messages are dispatched.
+    private ImmutableArray<InMemoryTopic> _topics = [];
+    private ImmutableArray<InMemoryQueue> _queues = [];
+    private ImmutableArray<InMemoryBinding> _bindings = [];
+
+    // The endpoints added to the running bus that need a binding which such an add created.
+    private readonly Dictionary<InMemoryBinding, HashSet<ReceiveEndpoint>> _runtimeBindings = [];
 
     /// <summary>
     /// Gets all topics currently registered in this topology.
@@ -95,7 +101,7 @@ public sealed class InMemoryMessagingTopology(InMemoryMessagingTransport transpo
         configuration.Topology = this;
         topic.Initialize(configuration);
 
-        _topics.Add(topic);
+        _topics = _topics.Add(topic);
 
         topic.Complete();
 
@@ -146,7 +152,7 @@ public sealed class InMemoryMessagingTopology(InMemoryMessagingTransport transpo
         var queue = new InMemoryQueue();
         queue.Initialize(configuration);
 
-        _queues.Add(queue);
+        _queues = _queues.Add(queue);
 
         queue.Complete();
 
@@ -214,11 +220,62 @@ public sealed class InMemoryMessagingTopology(InMemoryMessagingTransport transpo
             binding.SetSource(source);
             source.AddBinding(binding);
 
-            _bindings.Add(binding);
+            _bindings = _bindings.Add(binding);
 
             binding.Complete();
 
             return binding;
+        }
+    }
+
+    /// <summary>
+    /// Records that an endpoint that is added to the running bus needs the binding. A binding of
+    /// the bus build is not recorded, so it is never removed.
+    /// </summary>
+    internal void UseRuntimeBinding(InMemoryBinding binding, ReceiveEndpoint endpoint, bool isNew)
+    {
+        lock (_lock)
+        {
+            if (isNew)
+            {
+                _runtimeBindings.Add(binding, [endpoint]);
+            }
+            else if (_runtimeBindings.TryGetValue(binding, out var endpoints))
+            {
+                endpoints.Add(endpoint);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes the bindings that only this added endpoint still needs.
+    /// </summary>
+    internal void RemoveRuntimeBindings(ReceiveEndpoint endpoint)
+    {
+        lock (_lock)
+        {
+            foreach (var (binding, endpoints) in _runtimeBindings)
+            {
+                if (!endpoints.Remove(endpoint) || endpoints.Count > 0)
+                {
+                    continue;
+                }
+
+                _runtimeBindings.Remove(binding);
+                _bindings = _bindings.Remove(binding);
+                binding.Source.RemoveBinding(binding);
+
+                switch (binding)
+                {
+                    case InMemoryQueueBinding queueBinding:
+                        queueBinding.Destination.RemoveBinding(binding);
+                        break;
+
+                    case InMemoryTopicBinding topicBinding:
+                        topicBinding.Destination.RemoveBinding(binding);
+                        break;
+                }
+            }
         }
     }
 

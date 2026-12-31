@@ -471,6 +471,12 @@ public sealed class MessageBusChangeTokenSourceTests
 
         public MessagingTransport? GetTransport(Uri address) => throw new NotSupportedException();
 
+        public ValueTask<RuntimeConsumer> AddConsumerAsync(
+            Consumer consumer,
+            Action<ReceiveEndpointConfiguration>? configure,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
         public ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
             => throw new NotSupportedException();
     }

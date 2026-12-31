@@ -799,6 +799,12 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
 
         public MessagingTransport? GetTransport(Uri address) => null;
 
+        public ValueTask<RuntimeConsumer> AddConsumerAsync(
+            Consumer consumer,
+            Action<ReceiveEndpointConfiguration>? configure,
+            CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
         public ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
             => throw new NotSupportedException();
     }

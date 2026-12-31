@@ -128,6 +128,35 @@ internal static class ThrowHelper
                 MochaResources.MessagingTransport_ClearMessagesAsync_NotSupported,
                 transportName));
 
+    public static Exception TransportCannotAddReceiveEndpoint(string transportName)
+        => new NotSupportedException(
+            string.Format(
+                MochaResources.MessagingTransport_ProvisionEndpointAsync_NotSupported,
+                transportName));
+
+    public static Exception ConsumerAddedToStoppedRuntime()
+        => new InvalidOperationException(
+            MochaResources.MessagingRuntime_AddConsumerAsync_NotRunning);
+
+    public static Exception ConsumerRoutesNotOfOneKind(string consumerName)
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.MessagingRuntime_AddConsumerAsync_RoutesNotOfOneKind,
+                consumerName));
+
+    public static Exception ConsumerNeedsMultipleEndpoints(string consumerName)
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.MessagingRuntime_AddConsumerAsync_MultipleEndpoints,
+                consumerName));
+
+    public static Exception ReceiveEndpointAlreadyExists(string endpointName, string transportName)
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.MessagingRuntime_AddConsumerAsync_EndpointExists,
+                endpointName,
+                transportName));
+
     public static Exception TransportCannotRedeliver(string transportName)
         => new NotSupportedException(
             string.Format(MochaResources.ReceiveEndpoint_RedeliverAsync_NotSupported, transportName));

@@ -67,8 +67,23 @@
   <data name="MessageBusBuilder_Build_SagaFactoryReturnedNull" xml:space="preserve">
     <value>A saga factory returned null.</value>
   </data>
+  <data name="MessagingRuntime_AddConsumerAsync_EndpointExists" xml:space="preserve">
+    <value>The transport '{1}' already has a receive endpoint with the name '{0}'.</value>
+  </data>
+  <data name="MessagingRuntime_AddConsumerAsync_MultipleEndpoints" xml:space="preserve">
+    <value>The routes of the consumer '{0}' need more than one receive endpoint.</value>
+  </data>
+  <data name="MessagingRuntime_AddConsumerAsync_NotRunning" xml:space="preserve">
+    <value>A consumer cannot be added because the bus is not running.</value>
+  </data>
+  <data name="MessagingRuntime_AddConsumerAsync_RoutesNotOfOneKind" xml:space="preserve">
+    <value>The routes of the consumer '{0}' must all be of one kind: subscribe, send or request.</value>
+  </data>
   <data name="MessagingTransport_ClearMessagesAsync_NotSupported" xml:space="preserve">
     <value>The transport '{0}' cannot empty its queues.</value>
+  </data>
+  <data name="MessagingTransport_ProvisionEndpointAsync_NotSupported" xml:space="preserve">
+    <value>The transport '{0}' cannot add a receive endpoint to a running bus.</value>
   </data>
   <data name="ReceiveEndpoint_RedeliverAsync_ConsumerNotRouted" xml:space="preserve">
     <value>The consumer '{0}' has no route at the receive endpoint '{1}'.</value>

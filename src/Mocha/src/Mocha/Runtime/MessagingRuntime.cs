@@ -27,7 +27,7 @@ namespace Mocha;
 /// <param name="router">Router that resolves outbound message types to dispatch endpoints.</param>
 /// <param name="endpointRouter">Router that resolves or creates dispatch endpoints by URI address.</param>
 /// <param name="features">Feature collection shared across the runtime scope.</param>
-public sealed class MessagingRuntime(
+public sealed partial class MessagingRuntime(
     IServiceProvider services,
     IReadOnlyMessagingOptions options,
     IBusNamingConventions naming,
@@ -40,8 +40,9 @@ public sealed class MessagingRuntime(
     IEndpointRouter endpointRouter,
     IFeatureCollection features) : IMessagingRuntime, IAsyncDisposable
 {
-    private readonly SemaphoreSlim _clearLock = new(1, 1);
-    private bool _stopped;
+    // Held while the messages are cleared and while a consumer is added or removed.
+    private readonly SemaphoreSlim _endpointsLock = new(1, 1);
+    private volatile bool _stopped;
     private bool _disposed;
 
     /// <inheritdoc />
@@ -126,7 +127,7 @@ public sealed class MessagingRuntime(
     /// <inheritdoc />
     public async ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
     {
-        await _clearLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _endpointsLock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -184,7 +185,7 @@ public sealed class MessagingRuntime(
         }
         finally
         {
-            _clearLock.Release();
+            _endpointsLock.Release();
         }
     }
 

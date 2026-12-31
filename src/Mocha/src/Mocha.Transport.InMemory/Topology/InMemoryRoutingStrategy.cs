@@ -225,6 +225,10 @@ public sealed class InMemoryRoutingStrategy : RoutingStrategy<InMemoryMessagingT
                 continue;
             }
 
+            // The bus runs only when the endpoint is added to it, and its bindings are removed
+            // with it.
+            var runtimeEndpoint = inMemoryEndpoint.Transport.IsStarted ? inMemoryEndpoint : null;
+
             var explicitPublishRoute = context.Router.GetOutboundByMessageType(route.MessageType)
                 .FirstOrDefault(r => r is { HasExplicitDestination: true, Kind: OutboundRouteKind.Publish });
             if (explicitPublishRoute is not null)
@@ -237,7 +241,11 @@ public sealed class InMemoryRoutingStrategy : RoutingStrategy<InMemoryMessagingT
                 }
 
                 EnsureTopic(_topology, destination.Name);
-                EnsureQueueBinding(_topology, destination.Name, inMemoryConfiguration.QueueName);
+                EnsureQueueBinding(
+                    _topology,
+                    destination.Name,
+                    inMemoryConfiguration.QueueName,
+                    runtimeEndpoint);
 
                 continue;
             }
@@ -249,10 +257,14 @@ public sealed class InMemoryRoutingStrategy : RoutingStrategy<InMemoryMessagingT
             if (sendTopicName != publishTopicName)
             {
                 EnsureTopic(_topology, sendTopicName);
-                EnsureTopicBinding(_topology, publishTopicName, sendTopicName);
+                EnsureTopicBinding(_topology, publishTopicName, sendTopicName, runtimeEndpoint);
             }
 
-            EnsureQueueBinding(_topology, sendTopicName, inMemoryConfiguration.QueueName);
+            EnsureQueueBinding(
+                _topology,
+                sendTopicName,
+                inMemoryConfiguration.QueueName,
+                runtimeEndpoint);
         }
     }
 
@@ -296,40 +308,52 @@ public sealed class InMemoryRoutingStrategy : RoutingStrategy<InMemoryMessagingT
     private static void EnsureTopicBinding(
         InMemoryMessagingTopology topology,
         string sourceTopicName,
-        string destinationTopicName)
+        string destinationTopicName,
+        ReceiveEndpoint? runtimeEndpoint)
     {
-        if (topology.Bindings.FirstOrDefault(b =>
-                b.Source.Name == sourceTopicName
-                && b is InMemoryTopicBinding topicBinding
-                && topicBinding.Destination.Name == destinationTopicName) is null)
-        {
-            topology.AddBinding(
+        var existing = topology.Bindings.FirstOrDefault(b =>
+            b.Source.Name == sourceTopicName
+            && b is InMemoryTopicBinding topicBinding
+            && topicBinding.Destination.Name == destinationTopicName);
+
+        var binding = existing
+            ?? topology.AddBinding(
                 new InMemoryBindingConfiguration
                 {
                     Source = sourceTopicName,
                     Destination = destinationTopicName,
                     DestinationKind = InMemoryDestinationKind.Topic
                 });
+
+        if (runtimeEndpoint is not null)
+        {
+            topology.UseRuntimeBinding(binding, runtimeEndpoint, existing is null);
         }
     }
 
     private static void EnsureQueueBinding(
         InMemoryMessagingTopology topology,
         string sourceTopicName,
-        string queueName)
+        string queueName,
+        ReceiveEndpoint? runtimeEndpoint)
     {
-        if (topology.Bindings.FirstOrDefault(b =>
-                b.Source.Name == sourceTopicName
-                && b is InMemoryQueueBinding queueBinding
-                && queueBinding.Destination.Name == queueName) is null)
-        {
-            topology.AddBinding(
+        var existing = topology.Bindings.FirstOrDefault(b =>
+            b.Source.Name == sourceTopicName
+            && b is InMemoryQueueBinding queueBinding
+            && queueBinding.Destination.Name == queueName);
+
+        var binding = existing
+            ?? topology.AddBinding(
                 new InMemoryBindingConfiguration
                 {
                     Source = sourceTopicName,
                     Destination = queueName,
                     DestinationKind = InMemoryDestinationKind.Queue
                 });
+
+        if (runtimeEndpoint is not null)
+        {
+            topology.UseRuntimeBinding(binding, runtimeEndpoint, existing is null);
         }
     }
 }

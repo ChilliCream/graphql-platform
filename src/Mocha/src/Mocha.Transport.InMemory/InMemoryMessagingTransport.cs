@@ -281,6 +281,47 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
         return new InMemoryDispatchEndpoint(this);
     }
 
+    /// <inheritdoc />
+    protected override ValueTask ProvisionEndpointAsync(
+        ReceiveEndpoint endpoint,
+        CancellationToken cancellationToken)
+        => ValueTask.CompletedTask;
+
+    /// <summary>
+    /// Removes the bindings that were created for the endpoint and, when it runs, drops what is
+    /// left in its queue. The queue and the topics stay.
+    /// </summary>
+    /// <inheritdoc />
+    protected override ValueTask DeprovisionEndpointAsync(
+        ReceiveEndpoint endpoint,
+        CancellationToken cancellationToken)
+    {
+        _topology.RemoveRuntimeBindings(endpoint);
+
+        // An endpoint that never started took nothing over, so what waits in its queue stays.
+        if (endpoint is InMemoryReceiveEndpoint { IsStarted: true, Queue: { } queue })
+        {
+            // The items that a handler still holds are not waited for.
+            _ = queue.DropQueuedItems(Observers);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    internal override void UseExplicitQueue(
+        IMessagingConfigurationContext context,
+        OutboundRoute route,
+        ReceiveEndpointConfiguration configuration)
+    {
+        var destination = InMemoryDestinations.Resolve(Schema, context.Naming, route);
+
+        if (destination.Kind == InMemoryDestinationKind.Queue
+            && configuration is InMemoryReceiveEndpointConfiguration inMemoryConfiguration)
+        {
+            inMemoryConfiguration.QueueName = destination.Name;
+        }
+    }
+
     /// <summary>
     /// Removes the scheduled messages and every message from every queue of the topology of this
     /// transport, including the queues that it only sends to. The call also waits for the messages
