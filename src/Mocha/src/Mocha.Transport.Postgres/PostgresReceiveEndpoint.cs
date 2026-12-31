@@ -93,7 +93,11 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         });
 
         transport.AddReceiver(Queue.Name);
-        _observers?.Report(new(MessageDeliveryKind.ReceiverStarted, Address: Queue.Address));
+        _observers?.Report(
+            new(MessageDeliveryKind.ReceiverStarted, Address: Queue.Address)
+            {
+                Broker = transport.Broker
+            });
 
         _pollingTask = PollMessagesAsync(logger, _cts.Token);
 
@@ -223,6 +227,8 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                         feature.MessageItem = state.message;
                         feature.TransportMessageId = state.message.TransportMessageId;
                         feature.Settlement = state.settlement;
+                        context.Features.GetOrSet<ReceiveDeliveryFeature>().DeliveryId =
+                            state.message.TransportMessageId.ToString("D");
                     },
                     (message, settlement),
                     cancellationToken)
@@ -246,20 +252,18 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             await transport.MessageStore
                 .DeleteMessageAsync(message.TransportMessageId, CancellationToken.None)
                 .ConfigureAwait(false);
-            _observers?.Report(
-                new(
-                    MessageDeliveryKind.Acknowledged,
-                    Envelope: settlement?.Value,
-                    Address: Queue.Address));
+            ReportSettlement(
+                MessageDeliveryKind.Acknowledged,
+                message.TransportMessageId,
+                settlement?.Value);
         }
         catch (Exception ex)
         {
-            _observers?.Report(
-                new(
-                    MessageDeliveryKind.SettlementFailed,
-                    Envelope: settlement?.Value,
-                    Exception: ex,
-                    Address: Queue.Address));
+            ReportSettlement(
+                MessageDeliveryKind.SettlementFailed,
+                message.TransportMessageId,
+                settlement?.Value,
+                ex);
             await ReleaseFailedMessageAsync(message, ex, logger, settlement?.Value).ConfigureAwait(false);
         }
     }
@@ -289,7 +293,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                         CancellationToken.None)
                     .ConfigureAwait(false))
             {
-                ReportMoved(envelope, exception, errorQueue);
+                ReportMoved(message.TransportMessageId, envelope, exception, errorQueue);
                 logger.MessageMovedToErrorQueue(message.TransportMessageId, Queue.Name, errorQueue.Name);
                 return;
             }
@@ -297,12 +301,11 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             await transport.MessageStore
                 .ReleaseMessageAsync(message.TransportMessageId, errorInfo, CancellationToken.None)
                 .ConfigureAwait(false);
-            _observers?.Report(
-                new(
-                    MessageDeliveryKind.Released,
-                    Envelope: envelope,
-                    Exception: exception,
-                    Address: Queue.Address));
+            ReportSettlement(
+                MessageDeliveryKind.Released,
+                message.TransportMessageId,
+                envelope,
+                exception);
 
             if (message.ExceededMaxDelivery)
             {
@@ -311,17 +314,29 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         }
         catch (Exception releaseEx)
         {
-            _observers?.Report(
-                new(
-                    MessageDeliveryKind.SettlementFailed,
-                    Envelope: envelope,
-                    Exception: releaseEx,
-                    Address: Queue.Address));
+            ReportSettlement(
+                MessageDeliveryKind.SettlementFailed,
+                message.TransportMessageId,
+                envelope,
+                releaseEx);
             logger.MessageReleaseFailed(releaseEx, message.TransportMessageId);
         }
     }
 
+    private void ReportSettlement(
+        MessageDeliveryKind kind,
+        Guid transportMessageId,
+        MessageEnvelope? envelope,
+        Exception? exception = null)
+        => _observers?.Report(
+            new(kind, Envelope: envelope, Exception: exception, Address: Queue.Address)
+            {
+                DeliveryId = transportMessageId.ToString("D"),
+                Broker = transport.Broker
+            });
+
     private void ReportMoved(
+        Guid transportMessageId,
         MessageEnvelope? envelope,
         Exception? exception,
         PostgresQueue errorQueue)
@@ -331,10 +346,17 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             return;
         }
 
+        // The move updates the row in place, so the copy in the error queue has the same id.
+        var deliveryId = transportMessageId.ToString("D");
+
         if (envelope is not null && transport.ReportsEnqueued(errorQueue.Name))
         {
             observers.Report(
-                new(MessageDeliveryKind.Enqueued, Envelope: envelope, Address: errorQueue.Address));
+                new(MessageDeliveryKind.Enqueued, Envelope: envelope, Address: errorQueue.Address)
+                {
+                    DeliveryId = deliveryId,
+                    Broker = transport.Broker
+                });
         }
 
         observers.Report(
@@ -342,9 +364,12 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 MessageDeliveryKind.DeadLettered,
                 Envelope: envelope,
                 Exception: exception,
-                Address: errorQueue.Address));
-        observers.Report(
-            new(MessageDeliveryKind.Acknowledged, Envelope: envelope, Address: Queue.Address));
+                Address: errorQueue.Address)
+            {
+                DeliveryId = deliveryId,
+                Broker = transport.Broker
+            });
+        ReportSettlement(MessageDeliveryKind.Acknowledged, transportMessageId, envelope);
     }
 
     private async Task ReleaseLeasedMessagesAsync(PostgresMessageBatch batch, ILogger logger)
@@ -357,12 +382,17 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
 
         try
         {
-            await transport.MessageStore
+            var released = await transport.MessageStore
                 .ReleaseLeasedMessagesAsync(
                     transportMessageIds,
                     _consumerId,
                     CancellationToken.None)
                 .ConfigureAwait(false);
+
+            foreach (var transportMessageId in released)
+            {
+                ReportSettlement(MessageDeliveryKind.Released, transportMessageId, envelope: null);
+            }
         }
         catch (Exception ex)
         {
@@ -391,7 +421,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
             var envelope = message.MessageId is null
                 ? null
                 : new MessageEnvelope { MessageId = message.MessageId };
-            ReportMoved(envelope, exception: null, errorQueue);
+            ReportMoved(message.TransportMessageId, envelope, exception: null, errorQueue);
             logger.MessageMovedToErrorQueue(message.TransportMessageId, Queue.Name, errorQueue.Name);
         }
 
@@ -464,7 +494,11 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         }
 
         transport.RemoveReceiver(Queue.Name);
-        _observers?.Report(new(MessageDeliveryKind.ReceiverStopped, Address: Queue.Address));
+        _observers?.Report(
+            new(MessageDeliveryKind.ReceiverStopped, Address: Queue.Address)
+            {
+                Broker = transport.Broker
+            });
 
         if (_delayedTrigger is not null)
         {

@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Mocha.Middlewares;
 using Mocha.Transport.Postgres.Middlewares;
 using Mocha.Transport.Postgres.Tasks;
 using Mocha.Transport.Postgres.Tests.Helpers;
@@ -245,7 +247,10 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             settlement);
         Assert.IsType<PostgresException>(failed.Exception);
         Assert.Same(failed.Exception, recorder.Of(Released).Single().Exception);
-        Assert.Single(recorder.Of(Enqueued));
+        var copy = Assert.Single(recorder.Of(Enqueued));
+        Assert.Equal(
+            [(copy.DeliveryId, Broker(db))],
+            CopyReports(recorder).Select(f => (f.DeliveryId, f.Broker)).Distinct());
     }
 
     [Fact]
@@ -332,8 +337,11 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         var acknowledged = recorder.Of(Acknowledged).Single();
         Assert.Equal((token, due), (enqueued.Token, enqueued.ScheduledTime!.Value));
         Assert.Equal(
-            (enqueued.MessageId, enqueued.Address),
-            (acknowledged.MessageId, acknowledged.Address));
+            PostgresTransportScheduledMessageStore.TokenPrefix + enqueued.DeliveryId,
+            token);
+        Assert.Equal(
+            (enqueued.MessageId, enqueued.Address, enqueued.DeliveryId),
+            (acknowledged.MessageId, acknowledged.Address, acknowledged.DeliveryId));
         Assert.Equal([token], recorder.Of(Scheduled).Select(f => f.Token));
         Assert.Empty(recorder.Of(ScheduleReleased));
     }
@@ -412,6 +420,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             ("oldest", "NULL", "NULL"),
             ("leased", "gen_random_uuid()", "NULL"),
             ("newest", "NULL", "NULL"));
+        var deliveryId = await ReadDeliveryIdAsync(db, "oldest");
         var task = new QueueOverflowCleanupTask(
             transport.ConnectionManager,
             new PostgresSchemaOptions(),
@@ -426,6 +435,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         var discarded = recorder.Of(Discarded).Single();
         Assert.Equal("oldest", discarded.MessageId);
         Assert.Equal($"/q/{UnconsumedQueue}", discarded.Queue);
+        Assert.Equal((deliveryId, Broker(db)), (discarded.DeliveryId, discarded.Broker));
         Assert.Equal([(UnconsumedQueue, 0)], await ReadQueuedAsync(db));
     }
 
@@ -446,6 +456,7 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
             db,
             ("expired", "NULL", "now() - INTERVAL '1 hour'"),
             ("current", "NULL", "NULL"));
+        var deliveryId = await ReadDeliveryIdAsync(db, "expired");
         var task = new MessageCleanupTask(
             transport.ConnectionManager,
             new PostgresSchemaOptions(),
@@ -459,7 +470,261 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         var discarded = recorder.Of(Discarded).Single();
         Assert.Equal("expired", discarded.MessageId);
         Assert.Equal($"/q/{UnconsumedQueue}", discarded.Queue);
+        Assert.Equal((deliveryId, Broker(db)), (discarded.DeliveryId, discarded.Broker));
         Assert.Equal([(UnconsumedQueue, 0)], await ReadQueuedAsync(db));
+    }
+
+    [Fact]
+    public async Task SchedulePublishAsync_Should_ReportOwnDeliveryIdPerCopy_When_TwoQueuesSubscribe()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartScheduledAsync(db, recorder);
+        var due = TimeProvider.System.GetUtcNow().AddDays(1);
+        var message = new OrderCreated { OrderId = "scheduled" };
+        string? token = null;
+
+        // act
+        await bus.DispatchAsync(
+            async b => token = (await b.SchedulePublishAsync(message, due, TestToken)).Token);
+
+        // assert
+        var ids = recorder.Of(Enqueued).Select(f => f.DeliveryId!).Order().ToArray();
+        Assert.Equal(2, ids.Distinct().Count());
+        Assert.Equal(
+            token![PostgresTransportScheduledMessageStore.TokenPrefix.Length..].Split(',').Order(),
+            ids);
+    }
+
+    [Fact]
+    public async Task SchedulePublishAsync_Should_ReportInsideTheDispatchScope_When_MessageIsStored()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var listener = new DispatchScopeListener();
+        await using var bus = CreateBus(
+            db,
+            b => b.AddDiagnosticEventListener(listener)
+                .AddEventHandler<FirstOrderHandler>()
+                .AddEventHandler<SecondOrderHandler>(),
+            static _ => { },
+            static () => default);
+        await bus.Runtime.StartAsync(TestToken);
+        var due = TimeProvider.System.GetUtcNow().AddDays(1);
+        var message = new OrderCreated { OrderId = "scheduled" };
+
+        // act
+        await bus.DispatchAsync(async b => await b.SchedulePublishAsync(message, due, TestToken));
+
+        // assert
+        Assert.Equal(["Open", "Enqueued", "Enqueued", "Scheduled", "Close"], listener.Entries);
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_ReportReleasedWithTheDeliveryId_When_HandlerIsInterrupted()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var gate = new BatchGate();
+        await using var bus = await StartBatchAsync(db, recorder, gate, maxConcurrency: 1);
+        await PublishAsync(bus, "blocked");
+        await gate.Blocked.Task.WaitAsync(s_timeout, TestToken);
+
+        // act
+        await bus.Runtime.StopAsync(TestToken);
+        await recorder.WaitAsync(Released, Queue, 1, TestToken);
+
+        // assert
+        var enqueued = recorder.Of(Enqueued).Single();
+        var released = Assert.Single(recorder.Of(Released));
+        Assert.Equal(
+            (enqueued.DeliveryId, Broker(db), enqueued.Address),
+            (released.DeliveryId, released.Broker, released.Address));
+        Assert.Null(released.MessageId);
+        Assert.Empty(recorder.Of(SettlementSkipped, Acknowledged));
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_ReportReleasedForEveryLeasedCopy_When_CopyWaitsBehindTheHandler()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var gate = new BatchGate();
+        await using var bus = await StartBatchAsync(db, recorder, gate, maxConcurrency: 1);
+        // both copies are queued while the first one is handled, so they are read as one batch
+        await PublishAsync(bus, "first");
+        await gate.First.Task.WaitAsync(s_timeout, TestToken);
+        await PublishAsync(bus, "blocked");
+        await PublishAsync(bus, "blocked");
+        gate.Open.SetResult();
+        await gate.Blocked.Task.WaitAsync(s_timeout, TestToken);
+
+        // act
+        await bus.Runtime.StopAsync(TestToken);
+        await recorder.WaitAsync(Released, Queue, 2, TestToken);
+
+        // assert
+        var copies = recorder.Of(Enqueued).Select(f => f.DeliveryId).ToArray();
+        Assert.Equal(copies[1..].Order(), recorder.Of(Released).Select(f => f.DeliveryId).Order());
+        Assert.Equal([(OrdersQueue, 0), (OrdersQueue, 0)], await ReadQueuedAsync(db));
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_ReportNoSecondSettlement_When_TheBatchHoldsSettledCopies()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var gate = new BatchGate();
+        await using var bus = await StartBatchAsync(db, recorder, gate, maxConcurrency: 3);
+        // the three copies are queued while the first one is handled, so they are read as one batch
+        await PublishAsync(bus, "first");
+        await gate.First.Task.WaitAsync(s_timeout, TestToken);
+        await PublishAsync(bus, "handled");
+        await PublishAsync(bus, Poison);
+        await PublishAsync(bus, "blocked");
+        gate.Open.SetResult();
+        await gate.Blocked.Task.WaitAsync(s_timeout, TestToken);
+        await recorder.WaitAsync(Acknowledged, Queue, 2, TestToken);
+        await recorder.WaitAsync(Released, Queue, 1, TestToken);
+
+        // act
+        await bus.Runtime.StopAsync(TestToken);
+        await recorder.WaitAsync(Released, Queue, 2, TestToken);
+
+        // assert
+        var copies = recorder.Of(Enqueued).Select(f => f.DeliveryId).ToArray();
+        Assert.Equal(copies[..2], recorder.Of(Acknowledged).Select(f => f.DeliveryId));
+        Assert.Equal(copies[2..], recorder.Of(Released).Select(f => f.DeliveryId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Receive_Should_ReportOneDeliveryId_When_CopyMovesToAConsumedErrorQueue(bool swept)
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var recorder = new DeliveryRecorder();
+        var middleware = new PoisonMiddleware();
+        await using var bus = await StartAsync(db, recorder, middleware, ErrorQueueMode.Consumed);
+        await SetMaxDeliveryCountAsync(db, 1);
+
+        // act
+        // the swept copy has used up its deliveries, the published one does so in the endpoint
+        await (swept ? InsertExhaustedMessageAsync(db, "swept") : PublishAsync(bus, Poison));
+        await recorder.WaitAsync(Acknowledged, ErrorQueue, 1, TestToken);
+        await recorder.WaitAsync(Acknowledged, Queue, 1, TestToken);
+
+        // assert
+        var reports = CopyReports(recorder);
+        var copy = Assert.Single(reports.Select(f => (f.DeliveryId, f.Broker)).Distinct());
+        Assert.True(Guid.TryParseExact(copy.DeliveryId, "D", out _));
+        Assert.Equal(Broker(db), copy.Broker);
+        Assert.Single(reports, f => f.Kind is Enqueued && f.Queue == ErrorQueue);
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportTheSameIdAndBrokerOnBothHosts_When_HostsShareTheDatabase()
+    {
+        // arrange
+        await using var db = await CreateDatabaseAsync();
+        var consumerFacts = new DeliveryRecorder();
+        var publisherFacts = new DeliveryRecorder();
+        await using var consumer = await StartAsync(
+            db,
+            consumerFacts,
+            new PoisonMiddleware(failures: 0),
+            ErrorQueueMode.Default);
+        await using var publisher = CreateBus(
+            db,
+            b => b.AddDiagnosticEventListener(publisherFacts),
+            static _ => { },
+            static () => default);
+        await publisher.Runtime.StartAsync(TestToken);
+
+        // act
+        await PublishAsync(publisher, "shared");
+        await consumerFacts.WaitAsync(Acknowledged, Queue, 1, TestToken);
+
+        // assert
+        var enqueued = publisherFacts.Of(Enqueued).Single();
+        var acknowledged = consumerFacts.Of(Acknowledged).Single();
+        Assert.NotNull(enqueued.DeliveryId);
+        Assert.Equal(
+            (enqueued.DeliveryId, enqueued.Broker),
+            (acknowledged.DeliveryId, acknowledged.Broker));
+        Assert.Equal(Broker(db), acknowledged.Broker);
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportOwnBrokerPerDatabase_When_AddressesAreEqual()
+    {
+        // arrange
+        await using var firstDb = await CreateDatabaseAsync();
+        await using var secondDb = await CreateDatabaseAsync();
+        var first = new DeliveryRecorder();
+        var second = new DeliveryRecorder();
+        var middleware = new PoisonMiddleware(failures: 0);
+        await using var firstBus =
+            await StartAsync(firstDb, first, middleware, ErrorQueueMode.Default);
+        await using var secondBus =
+            await StartAsync(secondDb, second, middleware, ErrorQueueMode.Default);
+
+        // act
+        await PublishAsync(firstBus, "first");
+        await PublishAsync(secondBus, "second");
+
+        // assert
+        var firstCopy = first.Of(Enqueued).Single();
+        var secondCopy = second.Of(Enqueued).Single();
+        Assert.Equal(firstCopy.Address, secondCopy.Address);
+        Assert.Equal(Broker(firstDb), firstCopy.Broker);
+        Assert.Equal(Broker(secondDb), secondCopy.Broker);
+    }
+
+    [Theory]
+    [InlineData(
+        "Host=db.internal;Port=6432;Database=orders;Username=admin;Password=secret",
+        "postgres://db.internal:6432/orders?schema=public&prefix=mocha_")]
+    [InlineData(
+        "Server=db.internal;User Id=admin;Password='p@ss;Database=other';DB=orders",
+        "postgres://db.internal:5432/orders?schema=public&prefix=mocha_")]
+    [InlineData(
+        "Host=db.internal;Username=admin;Password=secret",
+        "postgres://db.internal:5432/?schema=public&prefix=mocha_")]
+    public void Broker_Should_NameServerAndDatabaseWithoutCredentials_When_ConnectionStringIsRead(
+        string connectionString,
+        string expected)
+    {
+        // arrange & act
+        var (_, transport, _) = PostgresBusFixture.CreateTopologyWithTransport(
+            t => t.ConnectionString(connectionString));
+
+        // assert
+        Assert.Equal(expected, transport.Broker);
+    }
+
+    [Fact]
+    public void Broker_Should_NameSchemaAndTablePrefix_When_TheyAreConfigured()
+    {
+        // arrange & act
+        var (_, transport, _) = PostgresBusFixture.CreateTopologyWithTransport(
+            t =>
+            {
+                var descriptor = (IMessagingDescriptor<PostgresTransportConfiguration>)t;
+                var options = descriptor.Extend().Configuration.SchemaOptions;
+                options.Schema = "billing";
+                options.TablePrefix = "bus_";
+            });
+
+        // assert
+        Assert.Equal(
+            "postgres://localhost:5432/mocha_test?schema=billing&prefix=bus_",
+            transport.Broker);
     }
 
     private Task<DatabaseContext> CreateDatabaseAsync()
@@ -518,6 +783,57 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
 
         await bus.Runtime.StartAsync(TestToken);
         return bus;
+    }
+
+    private static async Task<ContractBus> StartBatchAsync(
+        DatabaseContext db,
+        DeliveryRecorder recorder,
+        BatchGate gate,
+        int maxConcurrency)
+    {
+        var middleware = new PoisonMiddleware(failures: 1);
+        var bus = CreateBus(
+            db,
+            b =>
+            {
+                b.Services.AddSingleton(gate);
+                b.AddDiagnosticEventListener(recorder).AddEventHandler<BatchOrderHandler>();
+            },
+            t =>
+            {
+                t.UseReceive(middleware.Create(), after: PostgresReceiveMiddlewares.Parsing.Key);
+                t.Endpoint(OrdersQueue).Handler<BatchOrderHandler>().MaxConcurrency(maxConcurrency);
+            },
+            static () => default);
+
+        await bus.Runtime.StartAsync(TestToken);
+        return bus;
+    }
+
+    private static DeliveryFact[] CopyReports(DeliveryRecorder recorder)
+        =>
+        [
+            .. recorder.Facts
+                .Where(f => f.Address is not null)
+                .Where(f => f.Kind is not (ReceiverStarted or ReceiverStopped))
+        ];
+
+    private static string Broker(DatabaseContext db)
+    {
+        var connection = new NpgsqlConnectionStringBuilder(db.ConnectionString);
+        return $"postgres://{connection.Host}:{connection.Port}/{db.DatabaseName}"
+            + "?schema=public&prefix=mocha_";
+    }
+
+    private static async Task<string> ReadDeliveryIdAsync(DatabaseContext db, string messageId)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT transport_message_id FROM mocha_message WHERE headers ->> 'messageId' = @id";
+        command.Parameters.AddWithValue("id", messageId);
+        return ((Guid)(await command.ExecuteScalarAsync(TestToken))!).ToString("D");
     }
 
     private static ContractBus CreateBus(
@@ -696,6 +1012,64 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         {
             gate.Entered.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+    }
+
+    public sealed class BatchGate
+    {
+        public TaskCompletionSource First { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Open { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Blocked { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    public sealed class BatchOrderHandler(BatchGate gate) : IEventHandler<OrderCreated>
+    {
+        public async ValueTask HandleAsync(
+            OrderCreated message,
+            CancellationToken cancellationToken)
+        {
+            if (message.OrderId == "first")
+            {
+                gate.First.TrySetResult();
+                await gate.Open.Task.WaitAsync(cancellationToken);
+            }
+            else if (message.OrderId == "blocked")
+            {
+                gate.Blocked.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+        }
+    }
+
+    private sealed class DispatchScopeListener
+        : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly ConcurrentQueue<string> _entries = new();
+
+        public string[] Entries => [.. _entries];
+
+        public override IDisposable Dispatch(IDispatchContext context)
+        {
+            _entries.Enqueue("Open");
+            return new Scope(_entries);
+        }
+
+        public void OnDelivery(in MessageDeliveryEvent delivery)
+        {
+            if (delivery.Kind is Enqueued or Scheduled)
+            {
+                _entries.Enqueue(delivery.Kind.ToString());
+            }
+        }
+
+        private sealed class Scope(ConcurrentQueue<string> entries) : IDisposable
+        {
+            public void Dispose() => entries.Enqueue("Close");
         }
     }
 

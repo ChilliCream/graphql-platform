@@ -148,17 +148,7 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
     {
         // arrange
         var recorder = new DeliveryRecorder();
-        var gate = new HandlerGate();
-        await using var bus = await StartBusAsync(
-            recorder,
-            ContractTopology.Conventions,
-            b =>
-            {
-                b.Services.AddSingleton(gate);
-                b.AddEventHandler<BlockingOrderHandler>();
-            });
-        await PublishAsync(bus, "blocked");
-        await gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(60), TestToken);
+        await using var bus = await StartWithBlockedHandlerAsync(recorder);
         var queue = bus.ConsumedQueues.Single(q => q != bus.ReplyQueue).AbsolutePath;
 
         // act
@@ -173,6 +163,20 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
         Assert.IsAssignableFrom<OperationCanceledException>(
             recorder.Of(SettlementSkipped).Single().Exception);
         Assert.Single(recorder.Of(ReceiverStopped), f => f.Queue == queue);
+    }
+
+    [Fact]
+    public async Task StopAsync_Should_ReportTheDeliveryIdOfTheCopy_When_HandlerIsInterrupted()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartWithBlockedHandlerAsync(recorder);
+
+        // act
+        await bus.Runtime.StopAsync(TestToken);
+        await recorder.WaitAsync(SettlementSkipped, 1, TestToken);
+
+        // assert
         var copy = Assert.Single(recorder.Of(Enqueued));
         Assert.NotNull(copy.DeliveryId);
         Assert.Equal(
@@ -253,33 +257,6 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
     }
 
     [Fact]
-    public async Task PublishAsync_Should_ReportOneDeliveryIdPerCopy_When_TwoQueuesSubscribe()
-    {
-        // arrange
-        var recorder = new DeliveryRecorder();
-        await using var bus = await StartBusAsync(
-            recorder,
-            ContractTopology.Conventions,
-            b => b.AddEventHandler<FirstOrderHandler>().AddEventHandler<SecondOrderHandler>());
-
-        // act
-        await PublishAsync(bus, "fan-out");
-        await recorder.WaitAsync(Acknowledged, 2, TestToken);
-
-        // assert
-        var enqueued = recorder.Of(Enqueued);
-        var copies = enqueued.Select(f => (f.Queue!, f.DeliveryId)).Order().ToArray();
-        Assert.All(enqueued, f => Assert.True(Guid.TryParseExact(f.DeliveryId, "D", out _)));
-        Assert.Equal(2, enqueued.Select(f => f.DeliveryId).Distinct().Count());
-        Assert.Equal(
-            copies,
-            recorder.Of(Acknowledged).Select(f => (f.Queue!, f.DeliveryId)).Order());
-        Assert.Equal(
-            enqueued.Select(f => f.DeliveryId).Order(),
-            recorder.Of(HandlerStarted).Select(f => f.DeliveryId).Order());
-    }
-
-    [Fact]
     public async Task SendAsync_Should_ReportNewDeliveryId_When_SameEnvelopeIsEnqueuedTwice()
     {
         // arrange
@@ -303,66 +280,36 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
     }
 
     [Fact]
-    public async Task PublishAsync_Should_ReportNewDeliveryId_When_MessageIsRedelivered()
+    public async Task StartAsync_Should_ReportGuidBroker_When_RuntimeStarts()
     {
         // arrange
         var recorder = new DeliveryRecorder();
+
+        // act
         await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b => b.AddEventHandler<FirstOrderHandler>());
+
+        // assert
+        var broker = Assert.Single(Brokers(recorder));
+        Assert.Matches("^in-memory:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", broker);
+    }
+
+    private async Task<ContractBus> StartWithBlockedHandlerAsync(DeliveryRecorder recorder)
+    {
+        var gate = new HandlerGate();
+        var bus = await StartBusAsync(
             recorder,
             ContractTopology.Conventions,
             b =>
             {
-                b.Services.AddSingleton(new FailureBudget(1));
-                b.AddResilience(p => p.On<InvalidOperationException>().Redeliver([TimeSpan.Zero]))
-                    .AddEventHandler<FlakyOrderHandler>();
+                b.Services.AddSingleton(gate);
+                b.AddEventHandler<BlockingOrderHandler>();
             });
-
-        // act
-        await PublishAsync(bus, "redelivered");
-        await recorder.WaitAsync(Acknowledged, 2, TestToken);
-
-        // assert
-        var copies = recorder.Of(Enqueued).Select(f => f.DeliveryId).ToArray();
-        Assert.Equal(2, copies.Distinct().Count());
-        Assert.Equal(copies, recorder.Of(HandlerStarted).Select(f => f.DeliveryId));
-        Assert.Equal(copies.Order(), recorder.Of(Acknowledged).Select(f => f.DeliveryId).Order());
-    }
-
-    [Fact]
-    public async Task StartAsync_Should_ReportOwnBrokerPerHost_When_HostsShareServiceName()
-    {
-        // arrange
-        var first = new DeliveryRecorder();
-        var second = new DeliveryRecorder();
-        await using var firstBus =
-            await StartBusAsync(first, ContractTopology.Conventions, Configure);
-        await using var secondBus =
-            await StartBusAsync(second, ContractTopology.Conventions, Configure);
-
-        // act
-        await PublishAsync(firstBus, "first");
-        await PublishAsync(secondBus, "second");
-        await first.WaitAsync(Acknowledged, 1, TestToken);
-        await second.WaitAsync(Acknowledged, 1, TestToken);
-        await firstBus.Runtime.StopAsync(TestToken);
-        await secondBus.Runtime.StopAsync(TestToken);
-
-        // assert
-        Assert.Equal(
-            Assert.Single(first.Of(Enqueued)).Address,
-            Assert.Single(second.Of(Enqueued)).Address);
-        var firstBroker = Assert.Single(Brokers(first));
-        var secondBroker = Assert.Single(Brokers(second));
-        Assert.Matches("^in-memory:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", firstBroker);
-        Assert.NotEqual(firstBroker, secondBroker);
-
-        static void Configure(IMessageBusHostBuilder builder)
-            => builder
-                .Host(h => h.ServiceName("orders"))
-                .AddEventHandler<FirstOrderHandler>();
-
-        static IEnumerable<string?> Brokers(DeliveryRecorder recorder)
-            => recorder.Facts.Where(f => f.Address is not null).Select(f => f.Broker).Distinct();
+        await PublishAsync(bus, "blocked");
+        await gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(60), TestToken);
+        return bus;
     }
 
     private static (MessageDeliveryKind, string?, string?)[] QueueReports(DeliveryRecorder recorder)

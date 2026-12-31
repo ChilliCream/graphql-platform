@@ -198,7 +198,13 @@ public abstract class TransportContractTests
         // assert
         var messageId = recorder.Of(TransportSending).Single().MessageId!;
         Assert.Equal([$"Acknowledged {queue}", $"Enqueued {queue}"], QueueFacts(recorder, messageId));
-        Assert.True(recorder.Of(Enqueued).Single().Sequence < recorder.Of(TransportSent).Single().Sequence);
+        var enqueued = recorder.Of(Enqueued).Single();
+        var acknowledged = recorder.Of(Acknowledged).Single();
+        Assert.True(enqueued.Sequence < recorder.Of(TransportSent).Single().Sequence);
+        Assert.True(Guid.TryParseExact(enqueued.DeliveryId, "D", out _));
+        Assert.Equal(
+            (enqueued.DeliveryId, enqueued.Broker),
+            (acknowledged.DeliveryId, acknowledged.Broker));
     }
 
     [Fact]
@@ -408,6 +414,98 @@ public abstract class TransportContractTests
         Assert.Single(recorder.Of(Redelivered));
         Assert.Equal(2, recorder.Of(HandlerStarted).Count);
     }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportOneDeliveryIdPerCopy_When_TwoQueuesSubscribe()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b => b.AddEventHandler<FirstOrderHandler>().AddEventHandler<SecondOrderHandler>())
+            .ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+
+        // act
+        await PublishAsync(bus, "fan-out").ConfigureAwait(false);
+        await recorder.WaitAsync(Acknowledged, 2, TestToken).ConfigureAwait(false);
+
+        // assert
+        var enqueued = recorder.Of(Enqueued);
+        var copies = enqueued.Select(f => (f.Queue!, f.DeliveryId, f.Broker)).Order().ToArray();
+        Assert.All(enqueued, f => Assert.True(Guid.TryParseExact(f.DeliveryId, "D", out _)));
+        Assert.Equal(2, enqueued.Select(f => f.DeliveryId).Distinct().Count());
+        Assert.Equal(
+            copies,
+            recorder.Of(Acknowledged).Select(f => (f.Queue!, f.DeliveryId, f.Broker)).Order());
+        Assert.Equal(
+            enqueued.Select(f => f.DeliveryId).Order(),
+            recorder.Of(HandlerStarted).Select(f => f.DeliveryId).Order());
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportNewDeliveryId_When_MessageIsRedelivered()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b =>
+            {
+                b.Services.AddSingleton(new FailureBudget(1));
+                b.AddResilience(p => p.On<InvalidOperationException>().Redeliver([TimeSpan.Zero]))
+                    .AddEventHandler<FlakyOrderHandler>();
+            }).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+
+        // act
+        await PublishAsync(bus, "redelivered").ConfigureAwait(false);
+        await recorder.WaitAsync(Acknowledged, 2, TestToken).ConfigureAwait(false);
+
+        // assert
+        var copies = recorder.Of(Enqueued).Select(f => f.DeliveryId).ToArray();
+        Assert.Equal(2, copies.Distinct().Count());
+        Assert.Equal(copies, recorder.Of(HandlerStarted).Select(f => f.DeliveryId));
+        Assert.Equal(copies.Order(), recorder.Of(Acknowledged).Select(f => f.DeliveryId).Order());
+    }
+
+    [Fact]
+    public async Task StartAsync_Should_ReportOwnBrokerPerHost_When_HostsShareServiceName()
+    {
+        // arrange
+        var first = new DeliveryRecorder();
+        var second = new DeliveryRecorder();
+        var firstBus = await StartBusAsync(first, ContractTopology.Conventions, Configure)
+            .ConfigureAwait(false);
+        await using var firstBusDisposal = firstBus.ConfigureAwait(false);
+        var secondBus = await StartBusAsync(second, ContractTopology.Conventions, Configure)
+            .ConfigureAwait(false);
+        await using var secondBusDisposal = secondBus.ConfigureAwait(false);
+
+        // act
+        await PublishAsync(firstBus, "first").ConfigureAwait(false);
+        await PublishAsync(secondBus, "second").ConfigureAwait(false);
+        await first.WaitAsync(Acknowledged, 1, TestToken).ConfigureAwait(false);
+        await second.WaitAsync(Acknowledged, 1, TestToken).ConfigureAwait(false);
+        await firstBus.Runtime.StopAsync(TestToken).ConfigureAwait(false);
+        await secondBus.Runtime.StopAsync(TestToken).ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(first.Of(Enqueued).Single().Address, second.Of(Enqueued).Single().Address);
+        var firstBroker = Assert.Single(Brokers(first));
+        var secondBroker = Assert.Single(Brokers(second));
+        Assert.NotEqual(firstBroker, secondBroker);
+
+        static void Configure(IMessageBusHostBuilder builder)
+            => builder
+                .Host(h => h.ServiceName("orders"))
+                .AddEventHandler<FirstOrderHandler>();
+    }
+
+    protected static IEnumerable<string?> Brokers(DeliveryRecorder recorder)
+        => recorder.Facts.Where(f => f.Address is not null).Select(f => f.Broker).Distinct();
 
     protected static Task PublishAsync(ContractBus bus, string orderId)
         => bus.DispatchAsync(b => b.PublishAsync(new OrderCreated { OrderId = orderId }, TestToken));

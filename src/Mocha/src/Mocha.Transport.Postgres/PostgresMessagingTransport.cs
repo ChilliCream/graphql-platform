@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Mocha.Features;
 using Mocha.Middlewares;
 using Mocha.Transport.Postgres.Tasks;
+using Npgsql;
 
 namespace Mocha.Transport.Postgres;
 
@@ -40,6 +41,8 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     public override bool ReportsQueueDeliveries => true;
 
     internal MessageDeliveryObservers? Observers { get; private set; }
+
+    internal string Broker { get; private set; } = null!;
 
     /// <summary>
     /// Gets the connection manager responsible for providing PostgreSQL connections.
@@ -91,6 +94,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             configuration.SchemaOptions,
             listenerLogger);
 
+        Broker = CreateBroker(configuration.ConnectionString, configuration.SchemaOptions);
         MessageStore = new PostgresMessageStore(ConnectionManager, configuration.SchemaOptions);
         ConsumerManager = new PostgresConsumerManager(
             configuration.Name ?? PostgresTransportConfiguration.DefaultName,
@@ -124,6 +128,17 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         {
             _topology.AddSubscription(subscription);
         }
+    }
+
+    private static string CreateBroker(
+        string connectionString,
+        IReadOnlyPostgresSchemaOptions schemaOptions)
+    {
+        // Only these parts of the connection string are read, so no credential gets into the value.
+        var connection = new NpgsqlConnectionStringBuilder(connectionString);
+
+        return $"postgres://{connection.Host}:{connection.Port}/{connection.Database}"
+            + $"?schema={schemaOptions.Schema}&prefix={schemaOptions.TablePrefix}";
     }
 
     /// <summary>
@@ -464,7 +479,7 @@ public sealed class PostgresMessagingTransport : MessagingTransport
         => _receivers.AddOrUpdate(queueName, 0, static (_, count) => Math.Max(0, count - 1));
 
     internal void ReportEnqueued(
-        IReadOnlyList<string> queueNames,
+        IReadOnlyList<PostgresMessageCopy> copies,
         MessageEnvelope envelope,
         string? token)
     {
@@ -473,16 +488,20 @@ public sealed class PostgresMessagingTransport : MessagingTransport
             return;
         }
 
-        foreach (var queueName in queueNames)
+        foreach (var copy in copies)
         {
-            if (ReportsEnqueued(queueName))
+            if (ReportsEnqueued(copy.QueueName))
             {
                 observers.Report(
                     new(
                         MessageDeliveryKind.Enqueued,
                         Envelope: envelope,
                         Token: token,
-                        Address: GetQueueAddress(queueName)));
+                        Address: GetQueueAddress(copy.QueueName))
+                    {
+                        DeliveryId = copy.TransportMessageId.ToString("D"),
+                        Broker = Broker
+                    });
             }
         }
     }

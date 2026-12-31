@@ -51,7 +51,7 @@ public sealed class PostgresDispatchEndpoint(PostgresMessagingTransport transpor
         var body = envelope.Body;
         var target = PostgresDispatchTargetResolver.Resolve(this, envelope);
 
-        var queues = transport.Observers is null ? null : new List<string>();
+        var copies = transport.Observers is null ? null : new List<PostgresMessageCopy>();
 
         if (target.IsTopic)
         {
@@ -61,7 +61,7 @@ public sealed class PostgresDispatchEndpoint(PostgresMessagingTransport transpor
                     headers,
                     target.Name,
                     scheduledTime: null,
-                    queues,
+                    copies,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -73,14 +73,14 @@ public sealed class PostgresDispatchEndpoint(PostgresMessagingTransport transpor
                     headers,
                     target.Name,
                     scheduledTime: null,
-                    queues,
+                    copies,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
 
-        if (queues is not null)
+        if (copies is not null)
         {
-            transport.ReportEnqueued(queues, envelope, token: null);
+            transport.ReportEnqueued(copies, envelope, token: null);
         }
     }
 

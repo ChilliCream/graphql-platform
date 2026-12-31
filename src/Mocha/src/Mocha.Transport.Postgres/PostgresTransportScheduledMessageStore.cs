@@ -38,7 +38,7 @@ internal sealed class PostgresTransportScheduledMessageStore(PostgresMessagingTr
         var headers = PostgresMessageHeadersWriter.Write(feature, envelope);
         var target = PostgresDispatchTargetResolver.Resolve(endpoint, envelope);
 
-        var queues = transport.Observers is null ? null : new List<string>();
+        var copies = transport.Observers is null ? null : new List<PostgresMessageCopy>();
         string token;
 
         if (target.IsTopic)
@@ -49,7 +49,7 @@ internal sealed class PostgresTransportScheduledMessageStore(PostgresMessagingTr
                     headers,
                     target.Name,
                     scheduledTime,
-                    queues,
+                    copies,
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -68,16 +68,16 @@ internal sealed class PostgresTransportScheduledMessageStore(PostgresMessagingTr
                     headers,
                     target.Name,
                     scheduledTime,
+                    copies,
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            queues?.Add(target.Name);
             token = TokenPrefix + id;
         }
 
-        if (queues is not null)
+        if (copies is not null)
         {
-            transport.ReportEnqueued(queues, envelope, token);
+            transport.ReportEnqueued(copies, envelope, token);
         }
 
         return token;
