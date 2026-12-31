@@ -511,37 +511,51 @@ public class ProvidedScopeTests
     }
 
     [Fact]
-    public void Link_Should_FindTheScope_When_TheCallerIsRecursive()
+    public async Task Link_Should_FindTheScope_When_TheCallerIsRecursive()
     {
         // arrange
         var test = new CompilationTest(
             Header
                 + """
-                using static App.Steps;
+                using static App.SExtensions;
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Requires<Scope>] public readonly partial record struct Read(int Id) { private Result<int> Execute() => Ok(Id); }
-                [Step] public sealed partial record Open<T>(IStep<T> Next)
+
+                public static partial class S
                 {
-                    private IStep<T> Execute() => Provide(Next, Scope.Instance);
+                    [Step, Requires<Scope>]
+                    public readonly partial record struct Read(int Id)
+                    {
+                        private Result<int> Execute() => Ok(Id);
+                    }
+
+                    [Step]
+                    public sealed partial record Open<T>(IStep<T> Next)
+                    {
+                        private IStep<T> Execute() => Provide(Next, Scope.Instance);
+                    }
                 }
+
                 [Step] public sealed partial record Count(int Left)
                 {
-                    private IStep<int> Execute() => Left == 0 ? Ok(0) : Open(Read(Left)).Then(left => Count(left - 1));
+                    private IStep<int> Execute() => Left == 0
+                        ? Ok(0)
+                        : Open(Read(Left)).Then(left => new App.Count(left - 1));
                 }
                 [Step] public sealed partial record Descend(int Left)
                 {
                     private IStep<int> Execute() => Left == 0
                         ? Provide(Read(Left), Scope.Instance)
-                        : Provide(Read(Left).Then(left => Descend(left - 1)), Scope.Instance);
+                        : Provide(Read(Left).Then(left => new Descend(left - 1)), Scope.Instance);
                 }
                 """);
 
         // act
-        var issues = test.Run().GeneratorDiagnostics;
+        var run = test.Run();
 
         // assert
-        Assert.Equal([], issues.Select(d => $"{d.Id} {d.GetMessage()}"));
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
     }
 
     [Theory]

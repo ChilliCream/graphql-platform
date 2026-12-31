@@ -16,8 +16,11 @@ internal static class StepConstructorInspector
         INamedTypeSymbol owner,
         SemanticModel model,
         KnownTypeSymbols symbols,
-        CancellationToken cancellationToken)
+        OverloadBinder overloads,
+        CancellationToken cancellationToken,
+        out IMethodSymbol? selected)
     {
+        selected = null;
         if (creation.Initializer is not null
             || model.GetTypeInfo(creation.Type, cancellationToken).Type is not INamedTypeSymbol type
             || !type.HasAttribute(symbols.StepAttribute))
@@ -45,27 +48,49 @@ internal static class StepConstructorInspector
         }
 
         var info = model.GetSymbolInfo(creation, cancellationToken);
-        var selected = info.Symbol as IMethodSymbol;
-        if (selected is null
-            && info.CandidateReason == CandidateReason.OverloadResolutionFailure)
+        selected = info.Symbol as IMethodSymbol;
+        if (selected is not null
+            || info.CandidateReason != CandidateReason.OverloadResolutionFailure)
         {
-            // A generated step interface can make the conversion valid later, but
-            // the struct's parameterless constructor cannot accept any arguments.
-            var hasArguments = creation.ArgumentList is { Arguments.Count: > 0 };
-            foreach (var candidate in info.CandidateSymbols)
+            return IsSameConstructor(positional, selected) ? new(type, imported) : null;
+        }
+
+        // A generated step interface can make the conversion valid later, but
+        // the struct's parameterless constructor cannot accept any arguments.
+        var hasArguments = creation.ArgumentList is { Arguments.Count: > 0 };
+        IMethodSymbol? possible = null;
+        foreach (var candidate in info.CandidateSymbols)
+        {
+            if (candidate is not IMethodSymbol constructor)
             {
-                if (candidate is IMethodSymbol { Parameters.IsEmpty: true } && hasArguments)
-                {
-                    continue;
-                }
-                if (selected is not null || candidate is not IMethodSymbol constructor)
+                return null;
+            }
+            if (constructor.Parameters.IsEmpty && hasArguments)
+            {
+                continue;
+            }
+            if (possible is not null)
+            {
+                // A generated factory can give the argument a type that disambiguates the primary and copy constructors.
+                if (imported is not null
+                    || !info.CandidateSymbols.Any(item => IsSameConstructor(positional, item as IMethodSymbol))
+                    || FindPrimaryDeclaration(positional, cancellationToken) is not { } declaration)
                 {
                     return null;
                 }
-                selected = constructor;
+
+                selected = overloads.BindOther(creation, cancellationToken) as IMethodSymbol;
+                return
+                    selected is not null
+                    && FindPrimaryDeclaration(selected, cancellationToken) is { } rebound
+                    && declaration.SyntaxTree == rebound.SyntaxTree
+                    && declaration.Span == rebound.Span
+                    ? new(type, imported)
+                    : null;
             }
+            possible = constructor;
         }
-        return IsSameConstructor(positional, selected) ? new(type, imported) : null;
+        return IsSameConstructor(positional, possible) ? new(type, imported) : null;
     }
 
     public static RecordDeclarationSyntax? FindPrimaryDeclaration(

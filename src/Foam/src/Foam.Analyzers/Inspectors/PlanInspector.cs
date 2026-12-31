@@ -558,7 +558,15 @@ internal sealed partial class PlanInspector(
                 ExpressionOperands = ReadOperands(creation)
             };
         }
-        if (StepConstructorInspector.Inspect(creation, Owner, Model, Symbols, CancellationToken) is not { } binding)
+        if (StepConstructorInspector.Inspect(
+                creation,
+                Owner,
+                Model,
+                Symbols,
+                overloads,
+                CancellationToken,
+                out var actual)
+            is not { } binding)
         {
             if (Model.GetTypeInfo(creation.Type, CancellationToken).Type is INamedTypeSymbol targetType
                 && targetType.HasAttribute(Symbols.StepAttribute))
@@ -578,7 +586,7 @@ internal sealed partial class PlanInspector(
                     ? StepConstructorInspector.FindSourceConstructor(targetType, CancellationToken)
                     : _imports.ReadPositionalConstructor(targetType, Owner)?.Constructor;
                 if (expected is not null
-                    && Model.GetSymbolInfo(creation, CancellationToken).Symbol is IMethodSymbol actual
+                    && actual is not null
                     && !StepConstructorInspector.IsSameConstructor(expected, actual))
                 {
                     return Unsupported(
