@@ -46,18 +46,21 @@ public sealed class UnhandledReceiveExceptionTests
 
         // act
         await bus.PublishAsync(new OrderCreated { OrderId = Poison }, ct);
-        await probe.Failed.Task.WaitAsync(s_timeout, ct);
+        // The consumer of the error queue can settle before, between or after the events of the
+        // source, so the test waits for both queues and orders only the events of the source.
+        await probe.SourceSettled.Task.WaitAsync(s_timeout, ct);
         await probe.ErrorQueueSettled.Task.WaitAsync(s_timeout, ct);
 
         // assert
         var deliveries = probe.Deliveries.Where(d => d.Kind is DeadLettered or Acknowledged or Discarded).ToArray();
+        var errorQueueSettlement = (Acknowledged, "/q/handler-q_error", false);
         Assert.Equal(
             [
                 (DeadLettered, "/q/handler-q_error", true),
-                (Acknowledged, "/q/handler-q", false),
-                (Acknowledged, "/q/handler-q_error", false)
+                (Acknowledged, "/q/handler-q", false)
             ],
-            deliveries);
+            deliveries.Where(d => d != errorQueueSettlement));
+        Assert.Single(deliveries, d => d == errorQueueSettlement);
     }
 
     [Fact]
@@ -126,6 +129,9 @@ public sealed class UnhandledReceiveExceptionTests
         public TaskCompletionSource<string> FirstHandled { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public TaskCompletionSource SourceSettled { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public TaskCompletionSource ErrorQueueSettled { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -137,6 +143,11 @@ public sealed class UnhandledReceiveExceptionTests
         {
             var path = delivery.Address?.AbsolutePath;
             Deliveries.Enqueue((delivery.Kind, path, delivery.Exception is not null));
+
+            if (delivery.Kind is Acknowledged && path == "/q/handler-q")
+            {
+                SourceSettled.TrySetResult();
+            }
 
             if (delivery.Kind is Acknowledged && path == "/q/handler-q_error")
             {
