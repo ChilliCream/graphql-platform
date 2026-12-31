@@ -364,6 +364,53 @@ public sealed class HandlerRuleTests
     }
 
     [Theory]
+    [InlineData("OrElse", "IOther", "Ok(70)", false)]
+    [InlineData("OrElse", "IOther", "Ok(70)", true)]
+    [InlineData("OrElse", "Derived", "Ok(70)", false)]
+    [InlineData("OrElse", "Derived", "Ok(70)", true)]
+    [InlineData("MapError", "IOther", "new Other()", false)]
+    [InlineData("MapError", "Derived", "new Other()", true)]
+    public async Task Analyze_Should_ReportFOAM310_When_AnArmCannotCoverTheConcreteError(
+        string handler,
+        string pattern,
+        string replacement,
+        bool insideStep)
+    {
+        // arrange
+        var test = MakeConcreteErrorSwitch(handler, $"{pattern} => {replacement}", insideStep);
+
+        // act
+        var diagnostics = await test.Run().AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(diagnostics);
+        Assert.Equal("FOAM310", issue.Id);
+        Assert.Equal(
+            $"The switch in '{handler}' has no arm for 'Bad'. 'new Fail()' can fail with 'Bad'. "
+                + "Add a last arm: '_ => error'. See https://chillicream.com/docs/foam/diagnostics/foam310 "
+                + "or docs/diagnostics/foam310.md in the Foam package.",
+            issue.GetMessage());
+    }
+
+    [Theory]
+    [InlineData("Bad => Ok(70)")]
+    [InlineData("Root => Ok(70)")]
+    [InlineData("ICommon => Ok(70)")]
+    [InlineData("Derived => Ok(70), _ => error")]
+    public async Task Analyze_Should_AcceptTheSwitch_When_AnArmCoversTheConcreteError(string arms)
+    {
+        // arrange
+        var test = MakeConcreteErrorSwitch("OrElse", arms, insideStep: true);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task LeavesPartiallyCoveredCasesToTheCompiler(bool insideStep)
@@ -467,6 +514,33 @@ public sealed class HandlerRuleTests
             run.Result.GeneratedSources,
             source => source.HintName == "Foam.PlanNodes.Demo.Recover.0.g.cs");
     }
+
+    private static CompilationTest MakeConcreteErrorSwitch(string handler, string arms, bool insideStep)
+        => new(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+            #pragma warning disable CS8509
+
+            public interface ICommon;
+            public interface IOther;
+            public record Root;
+            public record Bad(int Id) : Root, ICommon;
+            public record Derived(int Id) : Bad(Id), IOther;
+            public sealed record Other;
+
+            [Step] public sealed partial record Fail
+            {
+                private Result<int> Execute() => Error(new Bad(1));
+            }
+
+            {{(insideStep ? "[Step]" : "")}}
+            public sealed partial record Run
+            {
+                {{(insideStep ? "private" : "public")}} IStep<int> Execute()
+                    => new Fail().{{handler}}(error => error switch { {{arms}} });
+            }
+            """);
 
     private static CompilationTest Make(string expression, bool insideStep, string resultType = "int")
         => new(

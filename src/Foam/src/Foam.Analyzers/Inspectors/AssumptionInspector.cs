@@ -91,7 +91,7 @@ internal static class AssumptionInspector
     private static bool IsGuarded(INamedTypeSymbol step, KnownTypeSymbols symbols)
         => (step.HasAttribute(symbols.StepAttribute) || step.HasAttribute(symbols.StepContractAttribute))
         && (
-            step.HasAttribute(symbols.RequiresAttribute)
+            StepScopeRequirements.Read(step, symbols).Any()
             || step.InstanceConstructors.Any(constructor =>
                 constructor.Parameters.Any(parameter =>
                     parameter.HasAttribute(symbols.RequiresAttribute)

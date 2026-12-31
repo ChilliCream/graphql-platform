@@ -103,9 +103,10 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
 
     private EquatableArray<string> ImplementedVariantInterfaces { get; init; }
 
-    // A variant interface of the same definition may overlap without covering an exact error.
+    // A concrete class can occur itself, not just as a subclass that matches another pattern.
     public bool CanMatchDeclaredCase(ErrorTypeInfo pattern)
-        => Identity == IdentityKind.Exact && pattern.VariantInterfaceDefinition is not null
+        => Identity == IdentityKind.ConcreteClass
+        || Identity == IdentityKind.Exact && pattern.VariantInterfaceDefinition is not null
             ? pattern.Covers(this)
             : CanShareInstanceWith(pattern);
 
@@ -144,7 +145,8 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
     {
         Unknown,
         Exact,
-        Class,
+        ConcreteClass,
+        AbstractClass,
         Interface
     }
 
@@ -154,7 +156,8 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             : type.TypeKind switch
             {
                 TypeKind.Struct or TypeKind.Enum => IdentityKind.Exact,
-                TypeKind.Class => type.IsSealed ? IdentityKind.Exact : IdentityKind.Class,
+                TypeKind.Class when type.IsSealed => IdentityKind.Exact,
+                TypeKind.Class => type.IsAbstract ? IdentityKind.AbstractClass : IdentityKind.ConcreteClass,
                 TypeKind.Interface => IdentityKind.Interface,
                 _ => IdentityKind.Unknown
             };

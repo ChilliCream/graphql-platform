@@ -71,18 +71,22 @@ public sealed class GenericErrorPatternTests
     }
 
     [Theory]
-    [InlineData("out", "string", "object", true)]
-    [InlineData("in", "object", "string", true)]
-    [InlineData("out", "string", "object", false)]
+    [InlineData("out", "string", "object", true, true)]
+    [InlineData("in", "object", "string", true, true)]
+    [InlineData("out", "string", "object", false, true)]
+    [InlineData("out", "string", "object", true, false)]
+    [InlineData("out", "string", "object", false, false)]
     public async Task OrElse_Should_ReportTheUnmatchedError_When_OnlyAVariantConversionCouldCoverIt(
         string variance,
         string actual,
         string pattern,
-        bool inPlan)
+        bool inPlan,
+        bool sealedError)
     {
         // arrange
         var test = new CompilationTest(
-            Variant(variance, actual) + Consumer(inPlan, "new Fail(Value)", $"IFault<{pattern}> fault => Ok(70)"));
+            Variant(variance, actual, sealedError)
+                + Consumer(inPlan, "new Fail(Value)", $"IFault<{pattern}> fault => Ok(70)"));
 
         // act
         var diagnostics = await test.Run().AnalyzeAsync();
@@ -91,12 +95,15 @@ public sealed class GenericErrorPatternTests
         AssertMissing(diagnostics, "new Fail(Value)", "Bad");
     }
 
-    [Fact]
-    public async Task OrElse_Should_RunTheVariantArm_When_ThereIsADiscardFallback()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OrElse_Should_RunTheVariantArm_When_ThereIsADiscardFallback(bool sealedError)
     {
         // arrange
         var test = new CompilationTest(
-            Variant("out", "string") + Consumer(true, "new Fail(Value)", "IFault<object> fault => Ok(70), _ => error"),
+            Variant("out", "string", sealedError)
+                + Consumer(true, "new Fail(Value)", "IFault<object> fault => Ok(70), _ => error"),
             withImplementationOutput: true);
         var context = new AssemblyLoadContext(nameof(GenericErrorPatternTests), isCollectible: true);
 
@@ -158,12 +165,12 @@ public sealed class GenericErrorPatternTests
             name,
             reference).Run().EmitReference(metadataOnly);
 
-    private static string Variant(string variance, string argument)
+    private static string Variant(string variance, string argument, bool sealedError)
         => Imports
         + $$"""
             #pragma warning disable CS8509
             public interface IFault<{{variance}} T>;
-            public sealed record Bad : IFault<{{argument}}>;
+            public {{(sealedError ? "sealed " : "")}}record Bad : IFault<{{argument}}>;
             [Step] public sealed partial record Fail(int Value)
             {
                 private Result<int> Execute() => Error(new Bad());

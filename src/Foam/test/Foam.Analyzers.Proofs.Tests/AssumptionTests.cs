@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Reflection;
+using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -177,6 +179,7 @@ public sealed class AssumptionTests
     [InlineData("CanWrite(project).Then(_ => Echo(1)).Assume<Writable>()")]
     [InlineData("project.Assume<Writable>()")]
     [InlineData("new Trim(\"x\").Assume<Writable>()")]
+    [InlineData("new Group.Inner.Trim(\"x\").Assume<Writable>()")]
     public void Generate_Should_WriteNothing_When_NoStepRequiresACondition(string expression)
     {
         // arrange
@@ -186,6 +189,13 @@ public sealed class AssumptionTests
             using static Projects.SExtensions;
             namespace Tests;
             [Step] public sealed partial record Trim(string Text) { private string Execute() => Text.Trim(); }
+            public static partial class Group
+            {
+                public static partial class Inner
+                {
+                    [Step] public sealed partial record Trim(string Text) { private string Execute() => Text.Trim(); }
+                }
+            }
             public static class Test { public static object Run(Project project) => {{expression}}; }
             """);
 
@@ -248,6 +258,76 @@ public sealed class AssumptionTests
         // assert
         run.AssertValid();
         Assert.Empty(await run.AnalyzeAsync());
+    }
+
+    [Theory]
+    [InlineData(false, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, true, true, true)]
+    public async Task Assume_Should_RunTheStep_When_TheGroupRequiresTheCondition(
+        bool referenced,
+        bool handwritten,
+        bool nested,
+        bool repeated)
+    {
+        // arrange
+        var (test, library) = CreateGroupedStepTest(referenced, handwritten, nested, repeated, assume: true);
+        var run = test.Run();
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+        var context = new AssemblyLoadContext(nameof(AssumptionTests), isCollectible: true);
+
+        try
+        {
+            if (library is not null)
+            {
+                Load(library);
+            }
+
+            var entry = Load(run).GetType("Test", throwOnError: true)!.GetMethod("Run")!;
+
+            // act
+            var value = await (Task<int>)entry.Invoke(null, null)!;
+
+            // assert
+            Assert.Equal(1, value);
+        }
+        finally
+        {
+            context.Unload();
+        }
+
+        Assembly Load(RunResult compilation)
+        {
+            using var image = new MemoryStream();
+            var emitted = compilation.Output.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
+            Assert.True(emitted.Success, string.Join('\n', emitted.Diagnostics));
+            image.Position = 0;
+            return context.LoadFromStream(image);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Analyze_Should_ReportFOAM410_When_TheGroupRequirementIsNotAssumed(
+        bool referenced,
+        bool handwritten)
+    {
+        // arrange
+        var (test, _) = CreateGroupedStepTest(referenced, handwritten, nested: false, repeated: false, assume: false);
+        var run = test.Run();
+        run.AssertValid();
+
+        // act
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Equal("FOAM410", Assert.Single(issues).Id);
     }
 
     [Fact]
@@ -902,6 +982,67 @@ public sealed class AssumptionTests
 
         // assert
         run.AssertValid();
+    }
+
+    private static (CompilationTest Test, RunResult? Library) CreateGroupedStepTest(
+        bool referenced,
+        bool handwritten,
+        bool nested,
+        bool repeated,
+        bool assume)
+    {
+        var step = handwritten
+            ? """
+                [StepContract]
+                public sealed record Commit(int Value) : IStep<int>
+                {
+                    private static readonly Plan<Commit, int> s_plan = new(
+                        PlanNode.LeafAsync<Commit, int>(static (ref step, _) => new(Flow.Ok(step.Value)),
+                            CallContract.Empty, []));
+
+                    public IPlan<int> Plan => s_plan;
+                }
+                """
+            : """
+                [Step]
+                public sealed partial record Commit(int Value)
+                {
+                    private int Execute() => Value;
+                }
+                """;
+        var group = $$"""
+            using Foam;
+            public sealed class Tx;
+
+            [Requires<Tx>]
+            public static partial class G
+            {
+                {{(nested ? "public static partial class Inner {" : "")}}
+                {{(repeated ? "[Requires<Tx>]" : "")}}
+                {{step}}
+                {{(nested ? "}" : "")}}
+            }
+            """;
+        var library = referenced ? new CompilationTest(group, "Library", withImplementationOutput: true).Run() : null;
+        var test = new CompilationTest(
+            referenced ? "" : group,
+            reference: library?.EmitReference(),
+            withTesting: true,
+            withImplementationOutput: true);
+        test.Add(
+            $$"""
+            using Foam;
+            using Foam.Testing;
+            using System.Threading.Tasks;
+            public static class Test
+            {
+                public static async Task<int> Run()
+                    => (await new StepExecutor().ExecuteAsync(
+                        new G{{(nested ? ".Inner" : "")}}.Commit(1){{(assume ? ".Assume<Tx>()" : "")}})).Value;
+            }
+            """,
+            "Test.cs");
+        return (test, library);
     }
 
     private static bool IsAssumptionFile(GeneratedSourceResult source)

@@ -77,7 +77,7 @@ For this reason, Foam reports the build warning [FOAM304](../diagnostics/foam304
 
 Keep the `switch` with the `_ => error` arm, so that any new expected error reaches the caller until you decide how to handle it.
 
-If you leave out that arm, the switch has to name every expected error. This operation can return `AccessDenied` as well, so the build fails with [FOAM310](../diagnostics/foam310.md):
+If you leave out that arm, the switch has to cover every expected error. This operation can return `AccessDenied` as well, so the build fails with [FOAM310](../diagnostics/foam310.md):
 
 ```csharp
 Projects.GetById(Id)

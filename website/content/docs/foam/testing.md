@@ -116,7 +116,7 @@ public class GetByIdTests
 
 # Test a guarded step on its own
 
-A test that runs a step with `Requires` on its own must name each condition it takes for granted. Reference `Foam.Testing` and call `Assume<TCondition>()` for each condition before passing the step to the executor. If the step gains a requirement, the test fails to build until it names that condition too.
+A test that runs a step with `Requires` on its own must name each condition it takes for granted. Reference `Foam.Testing` and call `Assume<TCondition>()` for each condition before passing the step to the executor. This includes requirements declared on any of the step's enclosing groups. If the step gains a requirement, the test fails to build until it names that condition too.
 
 This example uses a public condition type, `Writable`. If the condition is private to `Projects`, test the whole operation instead. This test checks that `Projects.Write.Rename` saves the new name. The `CanWriteTests` above test the check itself.
 
