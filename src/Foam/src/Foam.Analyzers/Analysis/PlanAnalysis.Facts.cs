@@ -15,6 +15,13 @@ internal sealed partial class PlanAnalysis
     {
         var node = result.Node;
         var owner = _state.Plan.Owner;
+        if (result.ConflictingErrorName is { } conflict && !_hasErrorNameConflict)
+        {
+            _state.Diagnostics.Add(
+                TypeNameDiagnostic.ErrorNameCollision(operation.Location, owner.Contract.DisplayName, conflict));
+            _hasErrorNameConflict = true;
+        }
+
         var authored = owner.Body?.Authored;
         var syntax = operation.Syntax;
         result.Node = operation with

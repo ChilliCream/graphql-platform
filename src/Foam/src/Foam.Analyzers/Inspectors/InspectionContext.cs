@@ -43,6 +43,16 @@ internal sealed class InspectionContext(
 
     public bool HasUnnameableType { get; private set; }
 
+    public void ReportErrorNameCollision(SyntaxNode site, string name)
+    {
+        HasUnnameableType = true;
+        Diagnostics.Add(
+            TypeNameDiagnostic.ErrorNameCollision(
+                LocationInfo.At(site.GetLocation()),
+                Type.GetStepIdentity().DisplayName,
+                name));
+    }
+
     public string? WriteType(
         ITypeSymbol type,
         SyntaxNode site,

@@ -1398,7 +1398,12 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                     handled
                         .Values.Select(static item => item.Value)
                         .OfType<ITypeSymbol>()
-                        .Select(item => ErrorTypeInfo.From(item, compilation)))
+                        .Select(item =>
+                            ErrorTypeInfo.From(item, compilation) with
+                            {
+                                CannotExportHandledType = !CanNameErrorType(item)
+                            }
+                        ))
                 : default,
             RecoversChild = data.NamedArguments.Any(static argument =>
                 argument.Key == "RecoversChild" && argument.Value.Value is true

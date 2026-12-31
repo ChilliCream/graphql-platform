@@ -37,10 +37,18 @@ internal sealed class FlowResult(FlowValue value, PlanOperationInfo node)
 
     public bool CanSucceed { get; set; } = true;
 
+    public string? ConflictingErrorName { get; private set; }
+
     public void AddErrorType(ErrorTypeInfo type)
     {
         var types = ErrorTypes ??= [with(StringComparer.Ordinal)];
-        types[type.Name] = types.TryGetValue(type.Name, out var previous) ? previous.Join(type) : type;
+        if (types.TryGetValue(type.Name, out var previous) && !previous.HasSameType(type))
+        {
+            ConflictingErrorName ??= type.Name;
+            return;
+        }
+
+        types[type.Name] = previous is null ? type : previous.Join(type);
     }
 
     public void AddHandledChildErrors(IEnumerable<ErrorTypeInfo> types)

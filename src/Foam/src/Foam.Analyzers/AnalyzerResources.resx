@@ -1788,6 +1788,12 @@
   <data name="TypeNameDiagnostic_Build_WhatFileLocalType" xml:space="preserve">
     <value>Generated code cannot name the file-local type '{0}' used in '{1}'.</value>
   </data>
+  <data name="TypeNameDiagnostic_ErrorNameCollision_Guide" xml:space="preserve">
+    <value>Give one of the error types a distinct name or use an assembly alias.</value>
+  </data>
+  <data name="TypeNameDiagnostic_ErrorNameCollision_What" xml:space="preserve">
+    <value>Generated code cannot distinguish the error types named '{0}'.</value>
+  </data>
   <data name="UnknownStepSuggestions_Build_Fix" xml:space="preserve">
     <value>Call the step as '{0}(...)'. Step signature: '{1}'.</value>
   </data>

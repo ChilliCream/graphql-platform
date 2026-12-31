@@ -457,7 +457,8 @@ public class GeneratedTypeNameTests
         var library = Assert.IsType<IAssemblySymbol>(run.Input.GetAssemblyOrModuleSymbol(reference), exactMatch: false);
         var error = ErrorTypeInfo.From(library.GetTypeByMetadataName("Library.Specific")!, run.Input);
         Assert.Equal("P::Library.Specific", error.Name);
-        Assert.Contains("P::Library.BaseError", error.Bases);
+        var baseError = ErrorTypeInfo.From(library.GetTypeByMetadataName("Library.BaseError")!, run.Input);
+        Assert.True(baseError.IsBaseOf(error));
     }
 
     [Theory]

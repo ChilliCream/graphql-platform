@@ -22,6 +22,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private readonly CallAnalysis _calls;
     private readonly ForEachSourceBinding? _linkedTypes;
     private bool _hasInvalidRecovery;
+    private bool _hasErrorNameConflict;
 
     public PlanAnalysis(
         BoundPlan plan,
@@ -55,14 +56,20 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
 
         var conditions = _conditions.CheckPostconditions(contract, inputs, state, result);
         _state.IncludeDiagnostics(conditions.Diagnostics);
-        var hasInaccessibleErrors = ReportInaccessibleErrors(contract, result);
-        var hasRejectedPlan = _recovery.HasNonExhaustiveErrorSwitch || _hasInvalidRecovery || hasInaccessibleErrors;
+        var hasUnnameableErrors = ReportUnnameableErrors(contract, result, body.Location) || _hasErrorNameConflict;
+        var hasRejectedPlan = _recovery.HasNonExhaustiveErrorSwitch || _hasInvalidRecovery || hasUnnameableErrors;
         var tree =
             hasRejectedPlan || hasReservedError ? null : PlanBuilder.Build(PlanNormalizer.Normalize(result.Node));
         var linked = CompleteContract(contract, body, result, conditions) with { HasRejectedPlan = hasRejectedPlan };
-        if (hasInaccessibleErrors || hasReservedError)
+        if (hasUnnameableErrors || hasReservedError)
         {
-            linked = linked with { IsInvalid = true, Errors = default, ErrorTypes = default };
+            linked = linked with
+            {
+                IsInvalid = true,
+                Errors = default,
+                ErrorTypes = default,
+                HandledChildErrors = default
+            };
         }
 
         MessageContractValidator.Validate(
@@ -77,6 +84,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         foreach (var error in linked.Errors)
         {
             GeneratedAliasMap.Collect(error, ref aliases);
+        }
+        foreach (var handled in linked.HandledChildErrors)
+        {
+            GeneratedAliasMap.Collect(handled.Name, ref aliases);
         }
         foreach (var service in linked.Services)
         {
@@ -199,9 +210,32 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         return hasReservedError;
     }
 
-    private bool ReportInaccessibleErrors(StepContract contract, FlowResult result)
+    private bool ReportUnnameableErrors(StepContract contract, FlowResult result, LocationInfo exportSite)
     {
         var rejected = false;
+        foreach (var group in result.HandledChildErrors.GroupBy(static error => error.Name, StringComparer.Ordinal))
+        {
+            var first = group.First();
+            if (group.Any(error => !first.HasSameType(error)))
+            {
+                _state.Diagnostics.Add(
+                    TypeNameDiagnostic.ErrorNameCollision(exportSite, contract.DisplayName, first.Name));
+                rejected = true;
+            }
+            else if (group.Any(static error => error.CannotExportHandledType))
+            {
+                _state.Diagnostics.Add(
+                    TypeNameDiagnostic
+                        .Build(
+                            exportSite.ToLocation(),
+                            contract.DisplayName,
+                            TypeNameDiagnostic.Inaccessible,
+                            first.Name)
+                        .Build());
+                rejected = true;
+            }
+        }
+
         if (result.ErrorTypes is { } types)
         {
             foreach (var name in result.Errors.OrderBy(static name => name, StringComparer.Ordinal))

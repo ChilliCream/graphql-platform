@@ -20,6 +20,6 @@ internal sealed record ErrorPatternInfo(
     public bool CanMatchDeclaredCase(ErrorTypeInfo error)
         => CoversAll
         || HasUnclassifiedAlternative
-        || Types.Any(type => type.CanShareInstanceWith(error))
-        || PartialTypes.Any(type => type.CanShareInstanceWith(error));
+        || Types.Any(error.CanMatchDeclaredCase)
+        || PartialTypes.Any(error.CanMatchDeclaredCase);
 }

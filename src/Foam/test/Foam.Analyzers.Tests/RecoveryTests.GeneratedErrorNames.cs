@@ -78,10 +78,15 @@ public partial class RecoveryTests
                 Assert.Empty(diagnostics);
                 Assert.Equal("External", RejectedRecoveryPattern(run));
                 var declared = DeclaredRecoveryErrors(run, "App.Collision");
-                // The rejected switch has no executable contract. Keep the source identity and runtime pass-through checks.
-                Assert.Equal("Store.Outer+Missing", source.FullName);
-                Assert.Equal(expression.Contains("MapError(", StringComparison.Ordinal) ? ["App.Replacement"] : [],
-                    declared.Select(static error => error.ToDisplayString()));
+                // The other assembly's pattern does not consume the nested error.
+                var nestedError = run.Output.GetTypeByMetadataName("Store.Outer+Missing")!;
+                var replacement = run.Output.GetTypeByMetadataName("App.Replacement")!;
+                Assert.Equal<ITypeSymbol>(
+                    expression.Contains("MapError(", StringComparison.Ordinal)
+                        ? [replacement, nestedError]
+                        : [nestedError],
+                    declared,
+                    SymbolEqualityComparer.Default);
                 Assert.Equal(source, outcome.Error.Type);
             }
             else

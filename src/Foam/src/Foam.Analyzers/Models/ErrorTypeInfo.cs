@@ -13,13 +13,15 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
     /// </summary>
     public static ErrorTypeInfo Object { get; } = new(ObjectName, default, IsClass: true);
 
-    public bool IsObject => Name == ObjectName;
+    public bool IsObject => TypeKey == ObjectName;
 
     public EquatableArray<ErrorAccessScope> AccessScopes { get; init; }
 
     public bool IsRuntimeTagBound { get; init; }
 
     public bool CanContainBoxedFailure { get; init; }
+
+    public bool CannotExportHandledType { get; init; }
 
     /// <summary>
     /// Gets the name of the type without its namespace, its containing types and its type arguments.
@@ -87,23 +89,25 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
     public bool Covers(ErrorTypeInfo error) => HasSameType(error) || IsBaseOf(error);
 
     // The bases of an interface do not list object.
-    public bool IsBaseOf(ErrorTypeInfo error)
-        => !HasSameType(error) && (IsObject || error.Bases.Contains(InterfaceIdentity ?? Name));
+    public bool IsBaseOf(ErrorTypeInfo error) => !HasSameType(error) && (IsObject || error.Bases.Contains(TypeKey));
 
-    private bool HasSameType(ErrorTypeInfo other)
-        => InterfaceIdentity is not null || other.InterfaceIdentity is not null
-            ? InterfaceIdentity == other.InterfaceIdentity
-            : Name == other.Name;
+    public bool HasSameType(ErrorTypeInfo other) => TypeKey == other.TypeKey;
 
     public bool CanMatch(ErrorTypeInfo error) => !IsClass || !error.IsClass || Covers(error) || error.Covers(this);
 
     private IdentityKind Identity { get; init; }
 
-    private string? InterfaceIdentity { get; init; }
+    private string TypeKey { get; init; } = Name;
 
-    private string? InterfaceDefinition { get; init; }
+    private string? VariantInterfaceDefinition { get; init; }
 
-    private EquatableArray<string> ImplementedInterfaceDefinitions { get; init; }
+    private EquatableArray<string> ImplementedVariantInterfaces { get; init; }
+
+    // A variant interface of the same definition may overlap without covering an exact error.
+    public bool CanMatchDeclaredCase(ErrorTypeInfo pattern)
+        => Identity == IdentityKind.Exact && pattern.VariantInterfaceDefinition is not null
+            ? pattern.Covers(this)
+            : CanShareInstanceWith(pattern);
 
     public bool CanShareInstanceWith(ErrorTypeInfo other)
     {
@@ -134,7 +138,7 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
     private bool IsAssignableTo(ErrorTypeInfo other)
         => other.Covers(this)
         // Constructed interface names alone cannot rule out variance.
-        || other.InterfaceDefinition is { } definition && ImplementedInterfaceDefinitions.Contains(definition);
+        || other.VariantInterfaceDefinition is { } definition && ImplementedVariantInterfaces.Contains(definition);
 
     private enum IdentityKind
     {
@@ -155,19 +159,24 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
                 _ => IdentityKind.Unknown
             };
 
-    private static string? ReadInterfaceDefinition(ITypeSymbol type)
-        => type is INamedTypeSymbol { TypeKind: TypeKind.Interface, IsGenericType: true } named
+    private static string? ReadVariantInterfaceDefinition(ITypeSymbol type)
+        => type is INamedTypeSymbol { TypeKind: TypeKind.Interface } named
+        && named.OriginalDefinition.TypeParameters.Any(static parameter => parameter.Variance != VarianceKind.None)
             ? $"{named.ContainingAssembly.Identity}:{named.OriginalDefinition.GetQualifiedMetadataName()}"
             : null;
 
-    private static string ReadInterfaceIdentity(ITypeSymbol type, Compilation compilation)
+    private static string ReadTypeKey(ITypeSymbol type, Compilation compilation)
     {
+        if (type.SpecialType is SpecialType.System_Object or SpecialType.System_ValueType)
+        {
+            return type.RuntimeTypeName();
+        }
+
         var identity = new StringBuilder(type.RuntimeTypeName());
         foreach (var part in type.ToDisplayParts(SymbolExtensions.s_runtimeTypeFormat))
         {
-            var symbol = part.Symbol is IDynamicTypeSymbol
-                ? compilation.GetSpecialType(SpecialType.System_Object)
-                : part.Symbol;
+            var symbol =
+                part.Symbol is IDynamicTypeSymbol ? compilation.GetSpecialType(SpecialType.System_Object) : part.Symbol;
             if (symbol is INamedTypeSymbol { ContainingAssembly: { } assembly })
             {
                 identity.Append('[').Append(assembly.Identity).Append(']');
@@ -320,17 +329,17 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
         var bases = new SortedSet<string>(StringComparer.Ordinal);
         for (var parent = type.BaseType; parent is not null; parent = parent.BaseType)
         {
-            bases.Add(names.Format(parent, runtime: true));
+            bases.Add(ReadTypeKey(parent, compilation));
         }
-        SortedSet<string>? interfaceDefinitions = null;
+        SortedSet<string>? variantInterfaces = null;
         var identity = ReadIdentity(type);
         foreach (var @interface in type.AllInterfaces)
         {
-            bases.Add(ReadInterfaceIdentity(@interface, compilation));
+            bases.Add(ReadTypeKey(@interface, compilation));
             if (identity == IdentityKind.Exact
-                && ReadInterfaceDefinition(@interface) is { } definition)
+                && ReadVariantInterfaceDefinition(@interface) is { } definition)
             {
-                (interfaceDefinitions ??= [with(StringComparer.Ordinal)]).Add(definition);
+                (variantInterfaces ??= [with(StringComparer.Ordinal)]).Add(definition);
             }
         }
         var message = FindMessage(type, compilation);
@@ -347,12 +356,12 @@ internal sealed record ErrorTypeInfo(string Name, EquatableArray<string> Bases, 
             AccessScopes = ReadAccessScopes(type, compilation),
             Visibility = ReadVisibility(type, compilation),
             Identity = identity,
-            InterfaceIdentity = type.TypeKind == TypeKind.Interface ? ReadInterfaceIdentity(type, compilation) : null,
+            TypeKey = ReadTypeKey(type, compilation),
             CanContainBoxedFailure =
                 compilation.GetTypeByMetadataName("Foam.Failure") is { } failure
                 && compilation.ClassifyCommonConversion(failure, type) is { IsImplicit: true, IsUserDefined: false },
-            InterfaceDefinition = ReadInterfaceDefinition(type),
-            ImplementedInterfaceDefinitions = interfaceDefinitions is null ? default : new(interfaceDefinitions),
+            VariantInterfaceDefinition = ReadVariantInterfaceDefinition(type),
+            ImplementedVariantInterfaces = variantInterfaces is null ? default : new(variantInterfaces),
             ShortName = ReadShortName(type),
             HasDescriptiveName = ReadHasDescriptiveName(type),
             IsInterface = type.TypeKind == TypeKind.Interface,

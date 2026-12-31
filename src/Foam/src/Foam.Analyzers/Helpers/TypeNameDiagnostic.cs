@@ -24,6 +24,11 @@ internal static class TypeNameDiagnostic
     public static FoamDiagnosticBuilder BuildCollision(LocationInfo location, string step, string message)
         => FoamDiagnosticBuilder.Create(Errors.UnrecognizedPlanConstruct, location).Step(step).What(message);
 
+    public static DiagnosticInfo ErrorNameCollision(LocationInfo location, string step, string name)
+        => BuildCollision(location, step, string.Format(TypeNameDiagnostic_ErrorNameCollision_What, name))
+            .Guide(TypeNameDiagnostic_ErrorNameCollision_Guide)
+            .Build();
+
     public static FoamDiagnosticBuilder Build(Location location, string step, string reason, string? name)
     {
         var diagnostic = FoamDiagnosticBuilder.Create(Errors.TypeCannotBeNamed, location).Step(step);

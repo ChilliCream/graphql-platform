@@ -66,13 +66,23 @@ internal sealed class LeafInspector : ISyntaxInspector
                 var name = context is null
                     ? type.RuntimeTypeName()
                     : context.WriteType(type, outcome, runtime: true, signature: true);
-                if (name is not null && !errors.ContainsKey(name))
-                {
-                    errors.Add(name, ErrorTypeInfo.From(type, model.Compilation));
-                }
                 if (name is null)
                 {
                     break;
+                }
+
+                var metadata = ErrorTypeInfo.From(type, model.Compilation);
+                if (errors.TryGetValue(name, out var previous))
+                {
+                    if (!previous.HasSameType(metadata))
+                    {
+                        context?.ReportErrorNameCollision(outcome, name);
+                        break;
+                    }
+                }
+                else
+                {
+                    errors.Add(name, metadata);
                 }
             }
             else if (outcome is not InvocationExpressionSyntax success

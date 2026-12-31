@@ -368,9 +368,9 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
     // Retry compares the tag of a failure exactly. A tag that is only bounded is the runtime type of the
     // value: the listed type or a type below it, never a base of the listed type.
     private static bool CanRetry(FlowResult retry, string name, ErrorTypeInfo error)
-        => name == error.Name
-        || retry.ErrorTypes is not { } types
+        => retry.ErrorTypes is not { } types
         || !types.TryGetValue(name, out var listed)
+        || listed.HasSameType(error)
         || listed.IsRuntimeTagBound && !error.IsBaseOf(listed) && listed.CanShareInstanceWith(error);
 
     private DiagnosticInfo RetryThatNeverRetries(CallOperationInfo operation, FlowResult retry, ErrorTypeInfo error)
@@ -465,6 +465,7 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
     private static void ClearErrors(FlowResult flow)
     {
         flow.Errors.Clear();
+        flow.ErrorTypes?.Clear();
         flow.HasUnknownCalleeErrors = false;
         flow.HasOpenErrors = false;
         flow.HasOpenErrorContract = false;
@@ -572,11 +573,18 @@ internal sealed class RecoveryAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         {
             ClearErrors(child);
         }
-        else
+        else if (child.ErrorTypes is { } types)
         {
             child.Errors.RemoveWhere(name =>
-                child.ErrorTypes?.TryGetValue(name, out var type) == true && handled.Any(error => error.Covers(type))
-            );
+            {
+                if (types.TryGetValue(name, out var type) && handled.Any(error => error.Covers(type)))
+                {
+                    types.Remove(name);
+                    return true;
+                }
+
+                return false;
+            });
         }
         if (child.HasOpenChildErrors)
         {
