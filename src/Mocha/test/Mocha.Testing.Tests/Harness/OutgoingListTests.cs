@@ -30,6 +30,55 @@ public sealed class OutgoingListTests
     }
 
     [Fact]
+    public void Outgoing_Should_KeepTheOrderOfTheCalls_When_ALaterCallIsScheduledFirst()
+    {
+        // arrange
+        var recorder = new HarnessRecorder();
+        var first = new object();
+        var second = new object();
+        recorder.Record(Schedule(HarnessStage.DispatchStarted, first, "o1"));
+        recorder.Record(Schedule(HarnessStage.DispatchStarted, second, "o2"));
+        recorder.Record(Schedule(HarnessStage.Delivery, second, "o2"));
+        recorder.Record(Schedule(HarnessStage.Delivery, first, "o1"));
+        recorder.Record(Schedule(HarnessStage.DispatchEnded, second, "o2"));
+        recorder.Record(Schedule(HarnessStage.DispatchEnded, first, "o1"));
+
+        // act
+        var scheduled = recorder.Outgoing(OutgoingKind.Scheduled, "harness.Scheduled");
+
+        // assert
+        Assert.Equal(
+            [new OrderPlaced("o1"), new OrderPlaced("o2")],
+            scheduled.Select(m => m.Message));
+    }
+
+    [Fact]
+    public void Outgoing_Should_KeepNoPlace_When_TheSchedulingFails()
+    {
+        // arrange
+        var recorder = new HarnessRecorder();
+        var reused = new object();
+        var other = new object();
+        recorder.Record(Schedule(HarnessStage.DispatchStarted, reused, "o1"));
+        recorder.Record(Schedule(HarnessStage.DispatchEnded, reused, "o1"));
+        recorder.Record(Schedule(HarnessStage.DispatchStarted, other, "o2"));
+        // The context of the failed call serves the next one.
+        recorder.Record(Schedule(HarnessStage.DispatchStarted, reused, "o3"));
+        recorder.Record(Schedule(HarnessStage.Delivery, reused, "o3"));
+        recorder.Record(Schedule(HarnessStage.Delivery, other, "o2"));
+        recorder.Record(Schedule(HarnessStage.DispatchEnded, reused, "o3"));
+        recorder.Record(Schedule(HarnessStage.DispatchEnded, other, "o2"));
+
+        // act
+        var scheduled = recorder.Outgoing(OutgoingKind.Scheduled, "harness.Scheduled");
+
+        // assert
+        Assert.Equal(
+            [new OrderPlaced("o2"), new OrderPlaced("o3")],
+            scheduled.Select(m => m.Message));
+    }
+
+    [Fact]
     public void Lists_Should_Throw_When_ATransportDoesNotReportQueueDeliveries()
     {
         // arrange
@@ -77,6 +126,21 @@ public sealed class OutgoingListTests
             MessageId = orderId,
             Envelope = new MessageEnvelope { MessageId = orderId },
             Origin = new MessageOrigin(new OrderPlaced(orderId), MessageKind.Publish, false, false)
+        };
+
+    /// <summary>
+    /// The events of a call that schedules a message: its start, the scheduling and its end.
+    /// </summary>
+    private static HarnessEvent Schedule(HarnessStage stage, object call, string orderId)
+        => new()
+        {
+            Stage = stage,
+            Delivery = stage == HarnessStage.Delivery ? MessageDeliveryKind.Scheduled : null,
+            Work = call,
+            Call = call,
+            MessageId = orderId,
+            Envelope = new MessageEnvelope { MessageId = orderId },
+            Origin = new MessageOrigin(new OrderPlaced(orderId), MessageKind.Publish, true, false)
         };
 
     public sealed record Wrapper<T>(T Value);

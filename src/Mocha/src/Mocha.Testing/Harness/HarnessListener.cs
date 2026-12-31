@@ -15,6 +15,7 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             {
                 Stage = HarnessStage.DispatchStarted,
                 Work = new object(),
+                Call = context,
                 // A forward to another queue gets a new id, but sends the message of the envelope.
                 MessageId = context.Envelope?.MessageId ?? context.MessageId,
                 Origin = OriginOf(context),
@@ -50,6 +51,7 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
                 or MessageDeliveryKind.ScheduleReleased
                     ? context
                     : null,
+            Call = context as IDispatchContext,
             MessageId = delivery.Envelope?.MessageId
                 ?? (context as IMessageContext)?.MessageId
                 ?? (context as IDispatchContext)?.MessageId,

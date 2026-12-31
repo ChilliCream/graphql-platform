@@ -293,6 +293,10 @@ public sealed class HarnessWaitTests
 
         // act
         recording.Start();
+        // The event is recorded, or waits for the lock that the check holds. A check outside the
+        // lock therefore never sees the event and fails every time.
+        SpinWait.SpinUntil(
+            () => (recording.ThreadState & (ThreadState.Stopped | ThreadState.WaitSleepJoin)) != 0);
         clock.Release();
         waiting.Join();
         recording.Join();

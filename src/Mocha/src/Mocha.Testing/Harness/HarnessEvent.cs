@@ -28,6 +28,11 @@ internal sealed record HarnessEvent
     /// </summary>
     public object? Work { get; init; }
 
+    /// <summary>
+    /// The dispatch context of a bus call, on the events of that call.
+    /// </summary>
+    public object? Call { get; init; }
+
     public string? MessageId { get; init; }
 
     public MessageEnvelope? Envelope { get; init; }

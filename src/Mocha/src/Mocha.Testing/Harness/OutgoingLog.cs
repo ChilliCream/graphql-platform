@@ -12,10 +12,26 @@ internal sealed class OutgoingLog
     // A message takes its place when its send starts. A consumer can send its own message before
     // that send has returned, and the consumed message still has to come first.
     private readonly Dictionary<object, int> _sending = [];
+
+    // A scheduled message takes its place when its bus call starts. It can be due and handled
+    // before the scheduling is reported, and the handler can schedule its own message.
+    private readonly Dictionary<object, int> _calls = [];
     private int _places;
 
     public void Observe(HarnessEvent item)
     {
+        switch (item.Stage)
+        {
+            case HarnessStage.DispatchStarted when item is { Origin: not null, Call: { } call }:
+                _calls.TryAdd(call, _places++);
+                break;
+
+            // A call that scheduled nothing leaves no place behind.
+            case HarnessStage.DispatchEnded when item.Call is { } call:
+                _calls.Remove(call);
+                break;
+        }
+
         switch (item.Delivery)
         {
             case MessageDeliveryKind.TransportSending
@@ -32,8 +48,9 @@ internal sealed class OutgoingLog
                 _sending.Remove(send);
                 break;
 
-            case MessageDeliveryKind.Scheduled:
-                Add(_places++, OutgoingKind.Scheduled, item);
+            case MessageDeliveryKind.Scheduled
+                when item.Call is { } call && _calls.Remove(call, out var place):
+                Add(place, OutgoingKind.Scheduled, item);
                 break;
         }
     }
