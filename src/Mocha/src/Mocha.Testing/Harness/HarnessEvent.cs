@@ -62,4 +62,11 @@ internal sealed record HarnessEvent
     public Consumer? Sender { get; init; }
 
     public int? Attempt { get; init; }
+
+    /// <summary>
+    /// What application code sent, on the events of a bus call only.
+    /// </summary>
+    public MessageOrigin? Origin { get; init; }
 }
+
+internal sealed record MessageOrigin(Type Type, string? Kind, bool IsScheduled);

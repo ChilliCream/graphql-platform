@@ -1,0 +1,189 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+
+namespace Mocha.Testing;
+
+/// <summary>
+/// Describes the messages of a host and renders its pending work: one entry per message, with one
+/// line per handler or other thing that keeps it pending.
+/// </summary>
+internal sealed class HarnessTree
+{
+    private const string BeingSent = "being sent";
+
+    private readonly Dictionary<string, Message> _messages = [];
+
+    // A delivery without an attempt waits for its next retry.
+    private readonly Dictionary<DeliveryKey, Attempt?> _attempts = [];
+
+    public void Observe(HarnessEvent item)
+    {
+        Describe(item);
+
+        if (item is not { Source: { } source, DeliveryId: { } id })
+        {
+            return;
+        }
+
+        var delivery = new DeliveryKey(source, id);
+
+        if (item.Stage == HarnessStage.ReceiveEnded)
+        {
+            _attempts.Remove(delivery);
+            return;
+        }
+
+        switch (item.Delivery)
+        {
+            case MessageDeliveryKind.AttemptStarted:
+                // The time in the text is real time, so it is not read from the clock of the host.
+                _attempts[delivery] =
+                    new Attempt(item.Consumer?.Name, item.Attempt, Stopwatch.GetTimestamp());
+                break;
+
+            case MessageDeliveryKind.AttemptSucceeded or MessageDeliveryKind.AttemptFailed:
+                _attempts.Remove(delivery);
+                break;
+
+            case MessageDeliveryKind.Retrying when item.Parked == ParkedDeliveryKind.Retry:
+                _attempts[delivery] = null;
+                break;
+        }
+    }
+
+    public Message MessageOf(HarnessEvent item)
+        => _messages.GetValueOrDefault(KeyOf(item))
+            ?? new Message(int.MaxValue, "unknown message", "sent", Sender: null);
+
+    public string Render(IReadOnlyList<PendingWork> pending)
+    {
+        var received = pending
+            .Where(p => p.Kind == PendingWorkKind.Receive)
+            .Select(p => (p.Event.Source, p.Event.DeliveryId))
+            .ToHashSet();
+
+        var messages = pending
+            // The line of the running receive covers the copy that it took from the queue.
+            .Where(p => p.Kind != PendingWorkKind.QueuedCopy
+                || !received.Contains((p.Event.Address, p.Event.DeliveryId)))
+            .GroupBy(p => KeyOf(p.Event))
+            .OrderBy(g => MessageOf(g.First().Event).Order);
+
+        var text = new StringBuilder();
+
+        foreach (var work in messages)
+        {
+            var message = MessageOf(work.First().Event);
+            var sender = message.Sender is null ? "outside a handler" : $"by {message.Sender}";
+            text.Append($"\n  {message.Type}  {message.Verb} {sender}");
+
+            var all = work.Select(LineOf).ToList();
+            var lines = all.Where(l => l != BeingSent).Order(StringComparer.Ordinal).ToList();
+
+            // A dispatch and the send of its transport are one line.
+            if (all.Contains(BeingSent))
+            {
+                lines.Add(BeingSent);
+            }
+
+            for (var i = 0; i < lines.Count; i++)
+            {
+                text.Append(i < lines.Count - 1 ? "\n  ├─ " : "\n  └─ ").Append(lines[i]);
+            }
+        }
+
+        return text.ToString().TrimStart('\n');
+    }
+
+    private void Describe(HarnessEvent item)
+    {
+        var key = KeyOf(item);
+        var known = _messages.GetValueOrDefault(key);
+        var order = known?.Order ?? _messages.Count;
+
+        if (item.Origin is { } origin)
+        {
+            _messages[key] = new Message(
+                order,
+                MessageTypeName.Format(origin.Type),
+                VerbOf(origin.Kind, origin.IsScheduled),
+                item.Sender?.Name);
+        }
+        else if (known is null && item.Envelope is { MessageType: { } identity } envelope)
+        {
+            // No bus call of this host sent the message, so only the envelope describes it.
+            _messages[key] = new Message(
+                order,
+                identity,
+                VerbOf(envelope.Headers?.GetMessageKind(), envelope.ScheduledTime is not null),
+                Sender: null);
+        }
+    }
+
+    private string LineOf(PendingWork work)
+    {
+        var item = work.Event;
+
+        return work.Kind switch
+        {
+            PendingWorkKind.Dispatch or PendingWorkKind.Send => BeingSent,
+            PendingWorkKind.Outbox => "committed to the outbox, not sent",
+            PendingWorkKind.Receive => ReceiveLineOf(item),
+            _ => item.DueTime is { } due
+                ? $"due since {due.UtcDateTime:O}, not delivered"
+                : QueuedOn(item.Address)
+        };
+    }
+
+    private string ReceiveLineOf(HarnessEvent item)
+    {
+        if (item is not { Source: { } source, DeliveryId: { } id }
+            || !_attempts.TryGetValue(new(source, id), out var attempt))
+        {
+            return QueuedOn(item.Source);
+        }
+
+        if (attempt is null)
+        {
+            return "retry waiting";
+        }
+
+        var seconds = Stopwatch
+            .GetElapsedTime(attempt.StartedAt)
+            .TotalSeconds
+            .ToString("0.0", CultureInfo.InvariantCulture);
+
+        return $"{attempt.Handler}  running for {seconds} s, attempt {attempt.Number}";
+    }
+
+    private static string QueuedOn(string? address)
+        => $"queued on '{Uri.UnescapeDataString(address?.Split('/')[^1] ?? "")}'";
+
+    private static string KeyOf(HarnessEvent item) => item.MessageId ?? item.DeliveryId ?? "";
+
+    private static string VerbOf(string? kind, bool isScheduled)
+    {
+        if (isScheduled)
+        {
+            return "scheduled";
+        }
+
+        return kind switch
+        {
+            MessageKind.Publish => "published",
+            MessageKind.Request => "requested",
+            MessageKind.Reply or MessageKind.Fault => "replied",
+            _ => "sent"
+        };
+    }
+
+    /// <summary>
+    /// What the text says about one message. A null sender means that no handler sent it.
+    /// </summary>
+    internal sealed record Message(int Order, string Type, string Verb, string? Sender);
+
+    private sealed record Attempt(string? Handler, int? Number, long StartedAt);
+
+    private readonly record struct DeliveryKey(string Source, string DeliveryId);
+}

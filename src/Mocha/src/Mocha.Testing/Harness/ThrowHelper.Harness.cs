@@ -6,4 +6,28 @@ internal static partial class ThrowHelper
         => new(
             "The message bus of this host is already running. Call harness.StartAsync once, "
             + "and only for a bare service container. A real host starts the bus itself.");
+
+    public static MessageBusTestHarnessException QueueDeliveriesNotReported(
+        string call,
+        string transport)
+        => new(
+            $"{call} is not supported on {transport}: "
+            + "the transport does not report its queue deliveries.\n"
+            + "Run this test on a transport that does (in-memory, PostgreSQL).");
+
+    public static MessageBusTestHarnessException NothingAnswers(UnansweredRequest request)
+    {
+        var sender = request.Sender is null ? "outside a handler" : $"by {request.Sender}";
+
+        return new(
+            $"{request.Type} was sent {sender}, but nothing answers it:\n"
+            + $"no handler in '{request.Host}', and no harness.On<{request.Type}>() in this test.");
+    }
+
+    public static OperationCanceledException WaitCancelled(
+        string busy,
+        CancellationToken cancellationToken)
+        => new(
+            $"The wait was cancelled while the host was still busy.\n\n{busy}",
+            cancellationToken);
 }

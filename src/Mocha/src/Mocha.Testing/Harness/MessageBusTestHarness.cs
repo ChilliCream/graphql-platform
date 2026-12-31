@@ -37,4 +37,46 @@ public sealed class MessageBusTestHarness
         var lifetime = _services.GetRequiredService<HarnessBusLifetime>();
         await lifetime.StartAsync(workers, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Waits until the host has no messaging work left: nothing queued, running, due, or committed
+    /// to the outbox and unsent. A message scheduled for later and a retry delay on a test clock do
+    /// not count.
+    /// </summary>
+    /// <remarks>
+    /// Work that a handler starts outside messaging and does not await is not seen. Only the token
+    /// ends the wait for a host that stays busy.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// A transport does not report its queue deliveries, or a request was sent that nothing in the
+    /// host can answer.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The token was cancelled while the host was busy. The message lists the pending work.
+    /// </exception>
+    public async Task WaitUntilIdleAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfQueueDeliveriesAreNotReported("harness.WaitUntilIdleAsync");
+
+        await _services
+            .GetRequiredService<HarnessRecorder>()
+            .WaitUntilIdleAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Refuses a call that needs to see every queue delivery, on a transport that does not report
+    /// them.
+    /// </summary>
+    internal void ThrowIfQueueDeliveriesAreNotReported(string call)
+    {
+        foreach (var transport in _services.GetRequiredService<IMessagingRuntime>().Transports)
+        {
+            if (!transport.ReportsQueueDeliveries)
+            {
+                throw ThrowHelper.QueueDeliveriesNotReported(call, transport.Name);
+            }
+        }
+    }
 }

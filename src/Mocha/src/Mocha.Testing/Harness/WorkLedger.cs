@@ -66,6 +66,14 @@ internal sealed class WorkLedger(TimeProvider clock)
     }
 
     /// <summary>
+    /// Whether a copy of the message went to a queue that the host consumes.
+    /// </summary>
+    public bool HasConsumedCopy(string? messageId)
+        => _opened.Any(
+            c => c.Value.MessageId == messageId
+                && _receivers.ContainsKey(new(c.Key.Broker, c.Key.Address)));
+
+    /// <summary>
     /// The work that has not finished in the hosts of the ledgers. The hosts are idle when the list
     /// is empty.
     /// </summary>

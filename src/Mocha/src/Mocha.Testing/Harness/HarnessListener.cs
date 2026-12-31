@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Mocha.Middlewares;
 
 namespace Mocha.Testing;
@@ -14,7 +15,10 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             {
                 Stage = HarnessStage.DispatchStarted,
                 Work = new object(),
-                MessageId = context.MessageId
+                // A forward to another queue gets a new id, but sends the message of the envelope.
+                MessageId = context.Envelope?.MessageId ?? context.MessageId,
+                Origin = OriginOf(context),
+                Sender = SenderOf(context)
             },
             HarnessStage.DispatchEnded);
 
@@ -63,8 +67,37 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             Host = delivery.Host,
             Consumer = delivery.Consumer,
             Sender = delivery.Sender,
-            Attempt = delivery.Attempt
+            Attempt = delivery.Attempt,
+            Origin = context is IDispatchContext dispatch ? OriginOf(dispatch) : null
         });
+    }
+
+    // Only a bus call sets the message. A forward or a relay has only the envelope.
+    private static MessageOrigin? OriginOf(IDispatchContext context)
+        => context.Message is { } message
+            ? new MessageOrigin(
+                message.GetType(),
+                context.Headers.GetMessageKind(),
+                context.ScheduledTime is not null)
+            : null;
+
+    private static Consumer? SenderOf(IDispatchContext context)
+    {
+        if (context.Message is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var accessor = context.Services.GetService<ConsumeContextAccessor>();
+            return accessor?.Context?.Features.Get<ReceiveConsumerFeature>()?.CurrentConsumer;
+        }
+        catch (ObjectDisposedException)
+        {
+            // The caller disposed its scope while the send ran. Observing must not fail the send.
+            return null;
+        }
     }
 
     private Scope Open(HarnessEvent started, HarnessStage ended)

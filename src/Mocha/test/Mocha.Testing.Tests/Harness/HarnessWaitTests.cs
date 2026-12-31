@@ -1,0 +1,246 @@
+using Microsoft.Extensions.Time.Testing;
+using Mocha.Middlewares;
+
+namespace Mocha.Testing.Tests.Harness;
+
+public sealed class HarnessWaitTests
+{
+    private const string Busy = "The wait was cancelled while the host was still busy.\n\n";
+
+    private static CancellationToken CT => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_KeepWaiting_When_ScheduledMessageBecomesDue()
+    {
+        // arrange
+        // The events are recorded by hand, so that no scheduler delivers the message once it is due.
+        var clock = new FakeTimeProvider();
+        var recorder = new HarnessRecorder(clock);
+        var scheduled = new MessageOrigin(typeof(OrderPlaced), MessageKind.Publish, true);
+        recorder.Record(
+            Event(MessageDeliveryKind.Scheduled, "m1", origin: scheduled) with
+            {
+                Token = "t1",
+                DueTime = clock.GetUtcNow().AddHours(1)
+            });
+        var send = new object();
+        recorder.Record(Event(MessageDeliveryKind.TransportSending, "m2") with { Work = send });
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(CT);
+        var wait = recorder.WaitUntilIdleAsync(cancellation.Token);
+
+        // act
+        clock.Advance(TimeSpan.FromHours(2));
+        recorder.Record(Event(MessageDeliveryKind.TransportSent, "m2") with { Work = send });
+        await cancellation.CancelAsync();
+
+        // assert
+        var error = await Assert.ThrowsAsync<OperationCanceledException>(() => wait);
+        Assert.Equal(
+            Busy
+            + "  OrderPlaced  scheduled outside a handler\n"
+            + "  └─ due since 2000-01-01T01:00:00.0000000Z, not delivered",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_ListRealTime_When_TheHostClockMovesOn()
+    {
+        // arrange
+        var clock = new FakeTimeProvider();
+        await using var host = await HarnessTestHost.StartAsync(CT, clock);
+        host.Script.Holds = true;
+        await host.SendAsync(bus => bus.PublishAsync(new OrderPlaced("o1"), CT));
+        await host.Script.EnteredAsync(CT);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(CT);
+        var wait = host.Recorder.WaitUntilIdleAsync(cancellation.Token);
+        clock.Advance(TimeSpan.FromHours(1));
+
+        // act
+        await cancellation.CancelAsync();
+
+        // assert
+        var error = await Assert.ThrowsAsync<OperationCanceledException>(() => wait);
+        // Less than a minute of real time passed.
+        Assert.Matches(
+            "^The wait was cancelled while the host was still busy\\.\n\n"
+            + "  OrderPlaced  published outside a handler\n"
+            + "  └─ OrderPlacedHandler  running for [1-5]?\\d\\.\\d s, attempt 1$",
+            error.Message);
+        host.Script.Release();
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_ListTheRetry_When_ItWaitsOnTheSystemClock()
+    {
+        // arrange
+        await using var host = await HarnessTestHost.StartAsync(
+            CT,
+            configure: bus => bus.AddResilience(
+                policy => policy
+                    .On<InvalidOperationException>()
+                    .Retry(1, TimeSpan.FromHours(1), RetryBackoffType.Constant)));
+        host.Script.Failures = 1;
+        await host.SendAsync(bus => bus.PublishAsync(new OrderPlaced("o1"), CT));
+        await host.Signals.SeenAsync(MessageDeliveryKind.Retrying, CT);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(CT);
+        var wait = host.Recorder.WaitUntilIdleAsync(cancellation.Token);
+
+        // act
+        await cancellation.CancelAsync();
+
+        // assert
+        var error = await Assert.ThrowsAsync<OperationCanceledException>(() => wait);
+        Assert.Equal(
+            Busy + "  OrderPlaced  published outside a handler\n  └─ retry waiting",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_NameTheSender_When_AHandlerMessageIsBeingSent()
+    {
+        // arrange
+        var sending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var host = await HarnessTestHost.StartAsync(
+            CT,
+            configure: bus => bus
+                .AddEventHandler<ShipOrderHandler>()
+                .UseDispatch(
+                    new DispatchMiddlewareConfiguration(
+                        (_, next) => async context =>
+                        {
+                            if (context.Message is OrderPlaced)
+                            {
+                                sending.TrySetResult();
+                                await release.Task;
+                            }
+
+                            await next(context);
+                        },
+                        "Hold"),
+                    after: "Instrumentation"));
+        await host.SendAsync(bus => bus.PublishAsync(new ShipOrder("o1"), CT));
+        await sending.Task.WaitAsync(CT);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(CT);
+        var wait = host.Recorder.WaitUntilIdleAsync(cancellation.Token);
+
+        // act
+        await cancellation.CancelAsync();
+        var error = await Assert.ThrowsAsync<OperationCanceledException>(() => wait);
+        // Released before the assertions, so that a failing one does not leave the send held.
+        release.SetResult();
+
+        // assert
+        Assert.Matches(
+            "^The wait was cancelled while the host was still busy\\.\n\n"
+            + "  HarnessWaitTests\\.ShipOrder  published outside a handler\n"
+            + "  └─ ShipOrderHandler  running for \\d+\\.\\d s, attempt 1\n"
+            + "  OrderPlaced  published by ShipOrderHandler\n"
+            + "  └─ being sent$",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_ListEveryMessageInOrder_When_WorkIsNotRunning()
+    {
+        // arrange
+        var recorder = new HarnessRecorder();
+        const string billing = "memory://h/q/billing";
+        const string shipping = "memory://h/q/shipping";
+        recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: shipping));
+        recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: billing));
+        var published = new MessageOrigin(typeof(OrderPlaced), MessageKind.Publish, false);
+        var sent = new MessageOrigin(typeof(ShipOrder), MessageKind.Send, false);
+        recorder.Record(Event(MessageDeliveryKind.OutboxStaged, "m1", origin: published));
+        recorder.Record(Event(MessageDeliveryKind.OutboxCommitted, "m1"));
+        recorder.Record(Event(MessageDeliveryKind.OutboxStaged, "m2", origin: sent));
+        recorder.Record(Event(MessageDeliveryKind.Enqueued, "m3", shipping, "d1", sent));
+        recorder.Record(Event(MessageDeliveryKind.Enqueued, "m3", billing, "d2"));
+
+        // act
+        var error = await Assert.ThrowsAsync<OperationCanceledException>(
+            () => recorder.WaitUntilIdleAsync(new CancellationToken(canceled: true)));
+
+        // assert
+        Assert.Equal(
+            Busy
+            + "  OrderPlaced  published outside a handler\n"
+            + "  └─ committed to the outbox, not sent\n"
+            + "  HarnessWaitTests.ShipOrder  sent outside a handler\n"
+            + "  ├─ queued on 'billing'\n"
+            + "  └─ queued on 'shipping'",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Succeed_When_ACopyIsSettledBeforeItsEnqueueReport()
+    {
+        // arrange
+        const string queue = "postgres://h/q/charge";
+        var request = new MessageEnvelope { MessageId = "m1", Headers = new Headers() };
+        request.Headers.SetMessageKind(MessageKind.Request);
+        var recorder = new HarnessRecorder();
+        recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: queue));
+        recorder.Record(Event(MessageDeliveryKind.Acknowledged, "m1", queue, "d1"));
+        recorder.Record(Event(MessageDeliveryKind.Enqueued, "m1", queue, "d1"));
+
+        // act
+        recorder.Record(
+            Event(MessageDeliveryKind.TransportSent, "m1") with { Envelope = request });
+
+        // assert
+        await recorder.WaitUntilIdleAsync(CT);
+    }
+
+    [Fact]
+    public async Task WaitUntilIdleAsync_Should_Fail_When_ARequestCreatesNoCopy()
+    {
+        // arrange
+        await using var host = await HarnessTestHost.StartAsync(
+            CT,
+            configure: bus => bus.Host(info => info.ServiceName("orders")));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(CT);
+        var request = host.SendAsync(
+            async bus => await bus.RequestAsync(
+                new ShipOrder("o1"),
+                new SendOptions { Endpoint = new Uri("memory:///t/unbound") },
+                cancellation.Token));
+
+        // act
+        var error = await Assert.ThrowsAsync<MessageBusTestHarnessException>(
+            () => host.Recorder.WaitUntilIdleAsync(CT));
+
+        // assert
+        Assert.Equal(
+            "HarnessWaitTests.ShipOrder was sent outside a handler, but nothing answers it:\n"
+            + "no handler in 'orders', and no harness.On<HarnessWaitTests.ShipOrder>() in "
+            + "this test.",
+            error.Message);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+    }
+
+    private static HarnessEvent Event(
+        MessageDeliveryKind kind,
+        string? messageId = null,
+        string? address = null,
+        string? deliveryId = null,
+        MessageOrigin? origin = null)
+        => new()
+        {
+            Stage = HarnessStage.Delivery,
+            Delivery = kind,
+            MessageId = messageId,
+            Address = address,
+            DeliveryId = deliveryId,
+            Origin = origin
+        };
+
+    public sealed record ShipOrder(string Id);
+
+    public sealed class ShipOrderHandler(IMessageBus bus) : IEventHandler<ShipOrder>
+    {
+        public async ValueTask HandleAsync(ShipOrder message, CancellationToken cancellationToken)
+            => await bus.PublishAsync(new OrderPlaced(message.Id), cancellationToken);
+    }
+}
