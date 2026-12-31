@@ -2,6 +2,8 @@ using System.Collections.Immutable;
 using System.Globalization;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Foam.Analyzers.Generators;
 
@@ -13,6 +15,65 @@ internal sealed record SourceBatch(string Hint, EquatableArray<RecordGenerationI
     private const int IndividualFileLimit = 128;
     private const int RecordsPerGroup = 64;
     private const int MaxFiles = 1024;
+
+    public SourceBatch FilterScopeExports(Compilation? compilation, CancellationToken cancellationToken)
+    {
+        if (compilation is null)
+        {
+            return this;
+        }
+
+        RecordGenerationInfo[]? filtered = null;
+        for (var i = 0; i < Items.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var record = Items[i];
+            var supplies = record.Contract.Supplies;
+            if (supplies.Count == 0
+                || compilation.FindSourceStep(record.Contract.Identity) is not { } owner
+                || owner.GetMembers("Execute").FirstOrDefault()?.DeclaringSyntaxReferences.FirstOrDefault()
+                    is not { } method)
+            {
+                continue;
+            }
+
+            // These supplies remain available to plans in this compilation. Only typeof in the exported contract needs access.
+            var model = compilation.GetSemanticModel(method.SyntaxTree, ignoreAccessibility: true);
+            var exports = new EquatableArray<string>(
+                supplies.Where(scope =>
+                    !IsInaccessible(
+                        model
+                            .GetSpeculativeTypeInfo(
+                                method.Span.Start,
+                                SyntaxFactory.ParseTypeName(scope),
+                                SpeculativeBindingOption.BindAsTypeOrNamespace)
+                            .Type,
+                        owner,
+                        compilation)
+                ));
+            if (exports.Count != supplies.Count)
+            {
+                (filtered ??= Items.ToArray())[i] = record with
+                {
+                    Contract = record.Contract with { Supplies = exports }
+                };
+            }
+        }
+
+        return filtered is null ? this : this with { Items = new(filtered) };
+    }
+
+    private static bool IsInaccessible(ITypeSymbol? type, INamedTypeSymbol owner, Compilation compilation)
+        => type switch
+        {
+            IArrayTypeSymbol array => IsInaccessible(array.ElementType, owner, compilation),
+            IErrorTypeSymbol error => error.CandidateReason == CandidateReason.Inaccessible
+                || error.TypeArguments.Any(argument => IsInaccessible(argument, owner, compilation)),
+            INamedTypeSymbol named => !compilation.IsSymbolAccessibleWithin(named, owner)
+                || IsInaccessible(named.ContainingType, owner, compilation)
+                || named.TypeArguments.Any(argument => IsInaccessible(argument, owner, compilation)),
+            _ => false
+        };
 
     public static ImmutableArray<SourceBatch> Partition(
         string prefix,

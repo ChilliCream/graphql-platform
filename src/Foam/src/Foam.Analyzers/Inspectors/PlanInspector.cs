@@ -126,6 +126,7 @@ internal sealed partial class PlanInspector(
             if (orElseResult
                 && expression is not (SwitchExpressionSyntax or ConditionalExpressionSyntax)
                 && type.TypeKind != TypeKind.Error
+                && !(expression is ObjectCreationExpressionSyntax && IsSourceStep(type))
                 && !HandlerRules.IsOrElseResult(type, value: null, Symbols, Model.Compilation))
             {
                 return Unsupported(expression, Errors.ErrorFromOrElse.Id, Source(expression));

@@ -236,11 +236,18 @@ internal sealed class RecordGenerator(
         HotChocolateGenerator.Register(context, records, isUnsupportedVersion);
         StepListGenerator.Register(context, records);
 
+        var scopeCompilation = records
+            .Select(static (batch, _) => batch.Any(static item => item.Record.Contract.Supplies.Count != 0))
+            .Combine(context.CompilationProvider)
+            .Select(static (pair, _) => pair.Left ? pair.Right : null);
         var files = records
             .SelectMany((batch, token) => SourceBatch.Partition(prefix, batch, token))
             .WithTrackingName(prefix + ".Files");
+        var exported = files
+            .Combine(scopeCompilation)
+            .Select(static (pair, token) => pair.Left.FilterScopeExports(pair.Right, token));
 
-        context.RegisterSourceOutput(files, s_sourceGenerator.Generate);
+        context.RegisterSourceOutput(exported, s_sourceGenerator.Generate);
     }
 
     public void AddDiagnostics(IncrementalValuesProvider<EquatableArray<DiagnosticInfo>> diagnostics)
