@@ -386,6 +386,11 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
                 await consumer.ProcessAsync(context).ConfigureAwait(false);
                 feature.MessageConsumed = true;
             }
+            catch
+            {
+                feature.FailedConsumer = consumer;
+                throw;
+            }
             finally
             {
                 feature.CurrentConsumer = null;

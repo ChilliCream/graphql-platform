@@ -6,15 +6,28 @@ namespace Mocha;
 
 internal sealed partial class MessageDeliveryObservers(
     IMessageDeliveryObserver[] observers,
+    IHostInfo host,
     ILogger<MessageDeliveryObservers> logger)
 {
     public void Report(in MessageDeliveryEvent delivery)
     {
+        var features = delivery.Context?.Features;
+        var consumers = features?.Get<ReceiveConsumerFeature>();
+        var attempt = features?.Get<RetryFeature>()?.CurrentAttempt;
+        var reported = delivery with
+        {
+            Host = delivery.Host ?? host,
+            Consumer = delivery.Consumer
+                ?? consumers?.CurrentConsumer
+                ?? consumers?.FailedConsumer,
+            Attempt = delivery.Attempt ?? (attempt == 0 ? null : attempt)
+        };
+
         foreach (var observer in observers)
         {
             try
             {
-                observer.OnDelivery(delivery);
+                observer.OnDelivery(reported);
             }
             catch (Exception ex)
             {

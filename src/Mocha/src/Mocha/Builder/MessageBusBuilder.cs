@@ -308,6 +308,7 @@ public partial class MessageBusBuilder : IMessageBusBuilder
         {
             services.AddSingleton(sp => new MessageDeliveryObservers(
                 observers,
+                sp.GetRequiredService<IHostInfo>(),
                 sp.GetRequiredService<ILogger<MessageDeliveryObservers>>()));
         }
 

@@ -531,6 +531,8 @@ public class PaymentConsumer(ILogger<PaymentConsumer> logger) : IConsumer<Proces
 | `ImmediateRetryCount` | `int` | Number of immediate retries so far in this delivery round. `0` on the initial attempt.     |
 | `DelayedRetryCount`   | `int` | Number of redelivery rounds completed. Read from the `delayed-retry-count` message header. |
 
+A redelivered message also carries the `attempt-count` header: the number of the last handler attempt, counted across retries and redeliveries.
+
 ## Retry and sagas
 
 [Sagas](./sagas.md) are consumers, so retry and redelivery apply automatically - no special configuration needed. Each saga handler invocation runs inside a saga transaction. If the handler throws, the transaction is never committed and all state changes are discarded. On the next retry attempt, the saga state is loaded fresh from the store.

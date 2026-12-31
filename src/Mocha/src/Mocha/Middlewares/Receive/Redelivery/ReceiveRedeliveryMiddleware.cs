@@ -12,9 +12,10 @@ namespace Mocha;
 /// </summary>
 /// <remarks>
 /// This middleware implements Tier 2 (delayed redelivery) of the retry model. On failure it
-/// increments the <c>delayed-retry-count</c> header and dispatches the original envelope back
-/// to the same endpoint with a scheduled delivery time. Request/reply messages are excluded
-/// because the caller would time out waiting for a response.
+/// increments the <c>delayed-retry-count</c> header, records the number of the failed attempt in
+/// the <c>attempt-count</c> header and dispatches the original envelope back to the same endpoint
+/// with a scheduled delivery time. Request/reply messages are excluded because the caller would
+/// time out waiting for a response.
 /// </remarks>
 internal sealed class ReceiveRedeliveryMiddleware(
     ImmutableArray<ExceptionPolicyRule> exceptionPolicyRules,
@@ -101,6 +102,11 @@ internal sealed class ReceiveRedeliveryMiddleware(
         }
 
         envelope.Headers.Set(MessageHeaders.Retry.DelayedRetryCount.Key, delayedRetryCount + 1);
+
+        if (context.Features.Get<RetryFeature>() is { CurrentAttempt: > 0 } retry)
+        {
+            envelope.Headers.Set(MessageHeaders.Retry.AttemptCount.Key, retry.CurrentAttempt);
+        }
 
         // Dispatch the envelope back to the same endpoint with the scheduled time.
         // Use the Source address (queue/topic) rather than the endpoint address, because

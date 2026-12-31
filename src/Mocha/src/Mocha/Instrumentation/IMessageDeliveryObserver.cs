@@ -25,7 +25,24 @@ public readonly record struct MessageDeliveryEvent(
     string? Token = null,
     Guid? TransactionId = null,
     TimeSpan? Delay = null,
-    Uri? Address = null);
+    Uri? Address = null)
+{
+    /// <summary>
+    /// The host information of the bus that reports the event.
+    /// </summary>
+    public IHostInfo? Host { get; init; }
+
+    /// <summary>
+    /// The consumer that runs or that failed, or <c>null</c> when the event has no such consumer.
+    /// </summary>
+    public Consumer? Consumer { get; init; }
+
+    /// <summary>
+    /// The number of the consumer attempt, counted from 1 across retries and redeliveries, or
+    /// <c>null</c> when no attempt has run in the context of the event.
+    /// </summary>
+    public int? Attempt { get; init; }
+}
 
 /// <summary>
 /// The delivery stage or decision observed by the messaging runtime.
@@ -119,5 +136,14 @@ public enum MessageDeliveryKind
     DeadLettered,
 
     /// <summary>The receive pipeline replied with a fault.</summary>
-    Faulted
+    Faulted,
+
+    /// <summary>One attempt of a consumer starts.</summary>
+    AttemptStarted,
+
+    /// <summary>The consumer and every consumer middleware inside the retry returned.</summary>
+    AttemptSucceeded,
+
+    /// <summary>The consumer or a consumer middleware around it threw an exception.</summary>
+    AttemptFailed
 }

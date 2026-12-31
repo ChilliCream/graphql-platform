@@ -93,10 +93,23 @@ internal sealed class ConsumerRetryMiddleware(
 
                 attempt.CancellationToken = cancellationToken;
                 accessor.Context = attempt;
+
+                context.Headers.TryGetValue(
+                    MessageHeaders.Retry.AttemptCount.Key,
+                    out var previousAttempts);
+                retryState.CurrentAttempt =
+                    RedeliveryExecutor.ParseDelayedRetryCount(previousAttempts)
+                    + retryState.ImmediateRetryCount
+                    + 1;
+
+                attempt.ReportDelivery(MessageDeliveryKind.AttemptStarted);
                 await next(attempt).ConfigureAwait(false);
+                attempt.ReportDelivery(MessageDeliveryKind.AttemptSucceeded);
             }
-            catch
+            catch (Exception ex)
             {
+                attempt.ReportDelivery(MessageDeliveryKind.AttemptFailed, ex);
+
                 // Counts every failed attempt, including the ones the execution strategy repeats.
                 retryState.ImmediateRetryCount++;
                 throw;

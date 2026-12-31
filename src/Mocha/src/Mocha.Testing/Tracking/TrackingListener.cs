@@ -31,6 +31,13 @@ internal sealed class TrackingListener(MessageTracker tracker, string host, stri
 
     public void OnDelivery(in MessageDeliveryEvent delivery)
     {
+        if (delivery.Kind is MessageDeliveryKind.AttemptStarted
+            or MessageDeliveryKind.AttemptSucceeded
+            or MessageDeliveryKind.AttemptFailed)
+        {
+            return;
+        }
+
         Attempt? attempt = null;
         if (delivery.Context is { } context)
         {

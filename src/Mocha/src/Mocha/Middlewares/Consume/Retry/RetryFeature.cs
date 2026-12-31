@@ -20,4 +20,10 @@ public sealed class RetryFeature
     /// Read from the delayed-retry-count header.
     /// </summary>
     public int DelayedRetryCount { get; internal set; }
+
+    /// <summary>
+    /// The number of the current or last attempt, counted across retries and redeliveries, or 0
+    /// when no attempt has started.
+    /// </summary>
+    internal int CurrentAttempt { get; set; }
 }
