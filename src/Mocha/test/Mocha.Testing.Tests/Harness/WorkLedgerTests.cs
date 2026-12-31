@@ -705,6 +705,40 @@ public sealed class WorkLedgerTests
     }
 
     [Fact]
+    public void Pending_Should_FollowTheRelay_When_ItFailsAfterItSentTheRow()
+    {
+        // arrange
+        var ledger = Committed(TimeProvider.System);
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+        var sent = Kinds(ledger);
+
+        // act
+        ledger.Account(RelayFailed(new InvalidOperationException()));
+        var failed = Kinds(ledger);
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+
+        // assert
+        Assert.Empty(sent);
+        Assert.Equal([PendingWorkKind.Outbox], failed);
+        Assert.Empty(Pending(ledger));
+    }
+
+    [Fact]
+    public void Unknown_Should_StayEmpty_When_TheRelayFailsAfterItSentTheRow()
+    {
+        // arrange
+        var ledger = Staged(TimeProvider.System);
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxOutcomeUnknown));
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+
+        // act
+        ledger.Account(RelayFailed(new InvalidOperationException()));
+
+        // assert
+        Assert.Empty(Unknown(ledger));
+    }
+
+    [Fact]
     public void Unknown_Should_ListTheRow_When_ItsOutcomeIsUnknown()
     {
         // arrange

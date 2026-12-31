@@ -34,6 +34,11 @@ public sealed class OutboxRecordingTests
         MessageDeliveryKind.OutboxOutcomeUnknown,
         MessageDeliveryKind.OutboxCommitted,
         MessageDeliveryKind.OutboxRelayed)]
+    [InlineData(
+        MessageDeliveryKind.OutboxCommitted,
+        MessageDeliveryKind.OutboxRelayed,
+        MessageDeliveryKind.OutboxRelayFailed,
+        MessageDeliveryKind.OutboxRelayed)]
     public void Outgoing_Should_HoldOneEntry_When_TheRowIsSent(params MessageDeliveryKind[] events)
     {
         // arrange

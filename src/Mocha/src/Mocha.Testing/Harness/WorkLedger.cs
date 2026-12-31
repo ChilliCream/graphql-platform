@@ -222,6 +222,13 @@ internal sealed class WorkLedger(TimeProvider clock)
 
             // The relay read the row, so it is committed.
             case MessageDeliveryKind.OutboxRelayFailed:
+                // The newest report of the relay counts. It can fail a row that it sent before,
+                // when it could not remove the row. That send already showed the row as committed.
+                if (_relayed.Remove(row))
+                {
+                    _unknown.Remove(row);
+                }
+
                 var failed = _committed.GetValueOrDefault(row)
                     ?? _staged.GetValueOrDefault(row)
                     ?? item;
