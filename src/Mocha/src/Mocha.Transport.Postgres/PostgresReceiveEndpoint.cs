@@ -38,6 +38,9 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     /// </summary>
     internal SemaphoreSlim QueueGate { get; } = new(1, 1);
 
+    /// <inheritdoc />
+    protected override bool SupportsRedelivery => true;
+
     private CancellationTokenSource? _cts;
     private Task? _pollingTask;
     private IDisposable? _notificationSubscription;

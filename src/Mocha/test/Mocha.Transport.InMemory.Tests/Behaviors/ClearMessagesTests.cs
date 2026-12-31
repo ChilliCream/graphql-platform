@@ -166,6 +166,68 @@ public sealed class ClearMessagesTests
             () => request.WaitAsync(s_timeout, TestToken));
     }
 
+    [Fact]
+    public async Task ClearMessagesAsync_Should_CancelARedelivery_When_ItsHandlerWaitsOnItsToken()
+    {
+        // arrange
+        await using var bus = await TestBus.StartAsync();
+        var envelope = await bus.CreateOrderAsync("block-redelivered");
+        var redelivery = bus.RedeliverAsync(envelope);
+        await bus.Probe.WaitForHandledAsync(1);
+
+        // act
+        await bus.ClearAsync();
+
+        // assert
+        var error = await Assert.ThrowsAsync<OperationCanceledException>(
+            () => redelivery.WaitAsync(s_timeout, TestToken));
+        Assert.Equal("ClearMessagesAsync discarded the redelivery.", error.Message);
+    }
+
+    [Fact]
+    public async Task ClearMessagesAsync_Should_WaitForARedelivery_When_ItsHandlerIgnoresItsToken()
+    {
+        // arrange
+        await using var bus = await TestBus.StartAsync();
+        var envelope = await bus.CreateOrderAsync("ignore-redelivered");
+        var redelivery = bus.RedeliverAsync(envelope);
+        await bus.Probe.WaitForHandledAsync(1);
+
+        // act
+        var clear = bus.ClearAsync();
+        var waited = !clear.IsCompleted;
+        bus.Probe.Released.TrySetResult();
+        await clear;
+
+        // assert
+        Assert.True(waited);
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => redelivery.WaitAsync(s_timeout, TestToken));
+    }
+
+    [Fact]
+    public async Task ClearMessagesAsync_Should_NotRunHandler_When_RedeliveryStartsDuringTheCall()
+    {
+        // arrange
+        await using var bus = await TestBus.StartAsync();
+        var envelope = await bus.CreateOrderAsync("redelivered");
+        await bus.SendAsync("held", new Uri("queue:" + UnconsumedQueue));
+        var held = await TakeAsync(bus.Queue(UnconsumedQueue));
+        var clear = bus.ClearAsync();
+        var clearing = !clear.IsCompleted;
+
+        // act
+        var redelivery = bus.RedeliverAsync(envelope);
+
+        // assert
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => redelivery.WaitAsync(s_timeout, TestToken));
+        held.Dispose();
+        await clear;
+        Assert.True(clearing);
+        Assert.Equal([], bus.Probe.Handled);
+    }
+
     private static MessageEnvelope CreateEnvelope() => new() { MessageId = Guid.NewGuid().ToString("D") };
 
     private static async Task<InMemoryQueueItem> TakeAsync(InMemoryQueue queue)
@@ -236,6 +298,27 @@ public sealed class ClearMessagesTests
 
         public ReceiveEndpoint Endpoint(string name)
             => Transport.ReceiveEndpoints.Single(e => e.Name == name);
+
+        /// <summary>
+        /// Returns the envelope of an order that was sent but never delivered.
+        /// </summary>
+        public async Task<MessageEnvelope> CreateOrderAsync(string orderId)
+        {
+            await SendAsync(orderId, new Uri("queue:" + UnconsumedQueue));
+            using var item = await TakeAsync(Queue(UnconsumedQueue));
+            return MessageEnvelope.CopyWithOwnedBody(item.Envelope);
+        }
+
+        public Task RedeliverAsync(MessageEnvelope envelope)
+            => Endpoint("orders")
+                .RedeliverAsync(
+                    envelope,
+                    services
+                        .GetRequiredService<IMessagingRuntime>()
+                        .Consumers.Single(c => c.Identity == typeof(OrderHandler)),
+                    "again",
+                    TestToken)
+                .AsTask();
 
         public Task ClearAsync()
             => services
@@ -316,6 +399,9 @@ public sealed class ClearMessagesTests
 
         public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public TaskCompletionSource Released { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public void Record(string orderId)
         {
             _orders.Enqueue(orderId);
@@ -346,6 +432,11 @@ public sealed class ClearMessagesTests
             if (message.OrderId.StartsWith("block", StringComparison.Ordinal))
             {
                 await probe.BlockAsync(cancellationToken);
+            }
+
+            if (message.OrderId.StartsWith("ignore", StringComparison.Ordinal))
+            {
+                await probe.Released.Task.WaitAsync(s_timeout, TestToken);
             }
 
             if (message.OrderId.StartsWith("fail", StringComparison.Ordinal))

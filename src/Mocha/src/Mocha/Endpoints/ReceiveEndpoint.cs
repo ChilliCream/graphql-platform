@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mocha.Features;
@@ -92,6 +93,12 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     public IFeatureCollection Features { get; } = new FeatureCollection();
 
     /// <summary>
+    /// Gets a value indicating whether this endpoint can run its pipeline for a message that it did
+    /// not take from its source.
+    /// </summary>
+    protected virtual bool SupportsRedelivery => false;
+
+    /// <summary>
     /// Processes a single incoming message through the receive pipeline.
     /// </summary>
     /// <remarks>
@@ -109,15 +116,91 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     /// </param>
     /// <param name="state">Caller-provided state forwarded to <paramref name="configure"/>.</param>
     /// <param name="cancellationToken">Token to signal cancellation of message processing.</param>
-    public async ValueTask ExecuteAsync<TState>(
+    public ValueTask ExecuteAsync<TState>(
         Action<ReceiveContext, TState> configure,
         TState state,
+        CancellationToken cancellationToken)
+        => RunDeliveryAsync(configure, state, discarded: null, cancellationToken);
+
+    /// <summary>
+    /// Runs the receive pipeline of this endpoint once more for a message, for one consumer only.
+    /// </summary>
+    /// <param name="envelope">The message, which is not changed.</param>
+    /// <param name="consumer">The only consumer that receives the message.</param>
+    /// <param name="deliveryId">The id of this delivery in the delivery events.</param>
+    /// <param name="cancellationToken">Token to signal cancellation of message processing.</param>
+    /// <returns>A task that completes when the pipeline has ended.</returns>
+    /// <exception cref="NotSupportedException">
+    /// The transport cannot deliver a message to one consumer again.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The endpoint is not started.</exception>
+    /// <exception cref="ArgumentException">The consumer has no route at this endpoint.</exception>
+    /// <exception cref="OperationCanceledException">
+    /// The token was cancelled, or <see cref="IMessagingRuntime.ClearMessagesAsync"/> skipped or
+    /// cancelled the delivery.
+    /// </exception>
+    public async ValueTask RedeliverAsync(
+        MessageEnvelope envelope,
+        Consumer consumer,
+        string deliveryId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(consumer);
+        ArgumentNullException.ThrowIfNull(deliveryId);
+
+        if (!SupportsRedelivery)
+        {
+            throw ThrowHelper.TransportCannotRedeliver(Transport.Name);
+        }
+
+        if (!IsStarted)
+        {
+            throw ThrowHelper.ReceiveEndpointNotStarted(Name);
+        }
+
+        var router = _runtimeState!.LazyRuntime.Runtime.Router;
+
+        if (!router.GetInboundByEndpoint(this).Any(route => route.Consumer == consumer))
+        {
+            throw ThrowHelper.ConsumerNotRoutedToEndpoint(consumer.Name, Name, nameof(consumer));
+        }
+
+        var discarded = new StrongBox<bool>();
+
+        await RunDeliveryAsync(
+                static (context, state) =>
+                {
+                    // The pipeline writes into the headers of its envelope.
+                    context.SetEnvelope(new MessageEnvelope(state.envelope));
+                    context.Features.GetOrSet<ReceiveDeliveryFeature>().DeliveryId =
+                        state.deliveryId;
+                    context.Features.GetOrSet<ReceiveConsumerFeature>().TargetConsumer =
+                        state.consumer;
+                },
+                (envelope, consumer, deliveryId),
+                discarded,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (discarded.Value)
+        {
+            throw ThrowHelper.RedeliveryDiscarded();
+        }
+    }
+
+    private async ValueTask RunDeliveryAsync<TState>(
+        Action<ReceiveContext, TState> configure,
+        TState state,
+        StrongBox<bool>? discarded,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!TryBeginDelivery(cancellationToken, out var delivery))
         {
+            discarded?.Value = true;
+
             return;
         }
 
@@ -177,6 +260,8 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
         }
         finally
         {
+            discarded?.Value = delivery.IsDiscarded;
+
             EndDelivery(delivery);
         }
     }

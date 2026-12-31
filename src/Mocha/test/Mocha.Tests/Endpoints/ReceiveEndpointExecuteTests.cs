@@ -52,6 +52,31 @@ public sealed class ReceiveEndpointExecuteTests
         Assert.Equal(Failure, error.Message);
     }
 
+    [Fact]
+    public async Task RedeliverAsync_Should_ThrowNotSupported_When_EndpointDoesNotSupportIt()
+    {
+        // arrange
+        await using var provider = CreateProvider(_ => { });
+        var supported = await StartEndpointAsync(provider);
+        var endpoint = new UnsupportedEndpoint(supported.Transport);
+        var consumer = provider.GetMessagingRuntime().Consumers.First();
+
+        // act
+        var redeliver = () => endpoint
+            .RedeliverAsync(
+                new MessageEnvelope(),
+                consumer,
+                "again",
+                TestContext.Current.CancellationToken)
+            .AsTask();
+
+        // assert
+        var error = await Assert.ThrowsAsync<NotSupportedException>(redeliver);
+        Assert.Equal(
+            "The transport 'memory' cannot deliver a message to one handler again.",
+            error.Message);
+    }
+
     private static ServiceProvider CreateProvider(Action<IMessageBusHostBuilder> configure)
     {
         var builder = new ServiceCollection().AddMessageBus().AddEventHandler<TicketHandler>();
@@ -65,6 +90,25 @@ public sealed class ReceiveEndpointExecuteTests
         var runtime = provider.GetMessagingRuntime();
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         return runtime.Transports.Single().ReceiveEndpoints.Single(e => e.Kind == ReceiveEndpointKind.Default);
+    }
+
+    private sealed class UnsupportedEndpoint(MessagingTransport transport)
+        : ReceiveEndpoint(transport)
+    {
+        protected override void OnInitialize(
+            IMessagingConfigurationContext context,
+            ReceiveEndpointConfiguration configuration)
+        { }
+
+        protected override ValueTask OnStartAsync(
+            IMessagingRuntimeContext context,
+            CancellationToken cancellationToken)
+            => default;
+
+        protected override ValueTask OnStopAsync(
+            IMessagingRuntimeContext context,
+            CancellationToken cancellationToken)
+            => default;
     }
 
     public sealed record Ticket(int Id);

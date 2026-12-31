@@ -20,6 +20,12 @@ public sealed class ReceiveConsumerFeature : IPooledFeature
     public Consumer? CurrentConsumer { get; set; }
 
     /// <summary>
+    /// Gets or sets the only consumer that receives the message, or <c>null</c> when every matching
+    /// consumer receives it.
+    /// </summary>
+    public Consumer? TargetConsumer { get; set; }
+
+    /// <summary>
     /// Gets the consumer that failed to process the current message, or <c>null</c> when none did.
     /// </summary>
     public Consumer? FailedConsumer { get; internal set; }
@@ -34,6 +40,7 @@ public sealed class ReceiveConsumerFeature : IPooledFeature
     {
         Consumers.Clear();
         CurrentConsumer = null;
+        TargetConsumer = null;
         FailedConsumer = null;
         MessageConsumed = false;
     }
@@ -42,6 +49,7 @@ public sealed class ReceiveConsumerFeature : IPooledFeature
     {
         Consumers.Clear();
         CurrentConsumer = null;
+        TargetConsumer = null;
         FailedConsumer = null;
         MessageConsumed = false;
     }

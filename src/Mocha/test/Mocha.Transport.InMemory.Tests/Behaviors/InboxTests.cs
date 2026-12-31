@@ -59,6 +59,50 @@ public sealed class InboxTests
     }
 
     [Fact]
+    public async Task Inbox_Should_NotRunHandlerAgain_When_MessageIsRedelivered()
+    {
+        // arrange
+        var recorder = new MessageRecorder();
+        var deliveries = new DeliveryRecorder();
+        var runs = new HandlerRuns();
+
+        await using var provider = await CreateBusWithInboxAsync(
+            new InMemoryMessageInbox(),
+            b =>
+            {
+                b.Services.AddSingleton(recorder);
+                b.AddDiagnosticEventListener(deliveries).AddDiagnosticEventListener(runs);
+                b.AddEventHandler<InboxEventHandler>();
+            });
+
+        using var scope = provider.CreateScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var runtime = provider.GetRequiredService<IMessagingRuntime>();
+        var endpoint = ((MessagingRuntime)runtime).Transports.Single().ReceiveEndpoints
+            .Single(e => e.Kind == ReceiveEndpointKind.Default);
+        var consumer = runtime.Consumers.Single(c => c.Identity == typeof(InboxEventHandler));
+
+        await bus.PublishAsync(
+            new InboxEvent { Payload = "once" },
+            TestContext.Current.CancellationToken);
+        await deliveries.WaitAsync(
+            MessageDeliveryKind.Acknowledged,
+            1,
+            TestContext.Current.CancellationToken);
+
+        // act
+        await endpoint.RedeliverAsync(
+            runs.Of<InboxEventHandler>()[0].Envelope,
+            consumer,
+            "again",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Contains(deliveries.Facts, f => f.DeliveryId == "again");
+        Assert.Single(recorder.Messages);
+    }
+
+    [Fact]
     public async Task Inbox_Should_ProcessBothMessages_When_DifferentMessageIds()
     {
         // arrange

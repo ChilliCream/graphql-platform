@@ -895,6 +895,17 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
                     .Kind(ReceiveEndpointKind.Error)
                     .Consumer<OrderErrorConsumer>();
                 break;
+
+            case ContractTopology.SharedQueue:
+                transport
+                    .Endpoint(OrdersQueue)
+                    .Handler<FirstOrderHandler>()
+                    .Handler<OutageOrderHandler>();
+                transport
+                    .Queue(OrdersErrorQueue)
+                    .Kind(ReceiveEndpointKind.Error)
+                    .Consumer<OrderErrorConsumer>();
+                break;
         }
     }
 

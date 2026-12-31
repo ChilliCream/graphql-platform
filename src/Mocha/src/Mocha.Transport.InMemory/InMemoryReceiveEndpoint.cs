@@ -32,6 +32,9 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
     /// </summary>
     public InMemoryQueue Queue { get; private set; } = null!;
 
+    /// <inheritdoc />
+    protected override bool SupportsRedelivery => true;
+
     protected override void OnInitialize(
         IMessagingConfigurationContext context,
         InMemoryReceiveEndpointConfiguration configuration)

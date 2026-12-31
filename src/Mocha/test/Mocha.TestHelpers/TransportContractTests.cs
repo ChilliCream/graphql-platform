@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Mocha.Middlewares;
 using Xunit;
 using static Mocha.MessageDeliveryKind;
 
@@ -13,7 +15,38 @@ public enum ContractTopology
     NoErrorQueue,
     UnconsumedErrorQueue,
     ConsumedErrorQueue,
-    ReturningHandlerErrorQueue
+    ReturningHandlerErrorQueue,
+    SharedQueue
+}
+
+public sealed record HandlerRun(
+    Type Consumer,
+    MessageEnvelope Envelope,
+    string? DeliveryId,
+    int? Attempt);
+
+/// <summary>
+/// Records every run of a handler with a copy of the envelope it got.
+/// </summary>
+public sealed class HandlerRuns : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+{
+    private readonly ConcurrentQueue<HandlerRun> _runs = new();
+
+    public IReadOnlyList<HandlerRun> Of<THandler>()
+        => [.. _runs.Where(r => r.Consumer == typeof(THandler))];
+
+    public void OnDelivery(in MessageDeliveryEvent delivery)
+    {
+        if (delivery.Kind == MessageDeliveryKind.HandlerStarted)
+        {
+            _runs.Enqueue(
+                new HandlerRun(
+                    delivery.Consumer!.Identity,
+                    MessageEnvelope.CopyWithOwnedBody(delivery.Envelope!),
+                    delivery.DeliveryId,
+                    delivery.Attempt));
+        }
+    }
 }
 
 public sealed class ContractBus(ServiceProvider provider, Func<ValueTask> cleanup) : IAsyncDisposable
@@ -561,6 +594,272 @@ public abstract class TransportContractTests
                 .AddEventHandler<FirstOrderHandler>();
     }
 
+    [Fact]
+    public async Task RedeliverAsync_Should_RunOnlyTheNamedHandler_When_TwoShareTheEndpoint()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var runs = new HandlerRuns();
+        var bus = await StartSharedQueueAsync(recorder, runs, new Outage()).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+        var envelope = await HandleOnceAsync(bus, recorder, runs).ConfigureAwait(false);
+
+        // act
+        await OrdersEndpoint(bus)
+            .RedeliverAsync(envelope, ConsumerOf<FirstOrderHandler>(bus), "again", TestToken)
+            .ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(
+            [envelope.MessageId, envelope.MessageId],
+            runs.Of<FirstOrderHandler>().Select(r => r.Envelope.MessageId));
+        Assert.Single(runs.Of<OutageOrderHandler>());
+    }
+
+    [Fact]
+    public async Task RedeliverAsync_Should_LeaveTheNextMessageToEveryHandler_When_ItReturned()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var runs = new HandlerRuns();
+        var bus = await StartSharedQueueAsync(recorder, runs, new Outage()).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+        var envelope = await HandleOnceAsync(bus, recorder, runs).ConfigureAwait(false);
+        await OrdersEndpoint(bus)
+            .RedeliverAsync(envelope, ConsumerOf<FirstOrderHandler>(bus), "again", TestToken)
+            .ConfigureAwait(false);
+
+        // act
+        // Two messages, so that one of them gets the pooled context of the redelivery again.
+        await PublishAsync(bus, "next").ConfigureAwait(false);
+        await recorder
+            .WaitAsync(Acknowledged, $"/q/{OrdersQueue}", 2, TestToken)
+            .ConfigureAwait(false);
+        await PublishAsync(bus, "last").ConfigureAwait(false);
+        await recorder
+            .WaitAsync(Acknowledged, $"/q/{OrdersQueue}", 3, TestToken)
+            .ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(4, runs.Of<FirstOrderHandler>().Count);
+        Assert.Equal(3, runs.Of<OutageOrderHandler>().Count);
+    }
+
+    [Fact]
+    public async Task RedeliverAsync_Should_ReportTheGivenDeliveryId_When_TheHandlerSucceeds()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var runs = new HandlerRuns();
+        var bus = await StartSharedQueueAsync(recorder, runs, new Outage()).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+        var envelope = await HandleOnceAsync(bus, recorder, runs).ConfigureAwait(false);
+
+        // act
+        await OrdersEndpoint(bus)
+            .RedeliverAsync(envelope, ConsumerOf<FirstOrderHandler>(bus), "again", TestToken)
+            .ConfigureAwait(false);
+
+        // assert
+        var reported = recorder.Facts.Where(f => f.DeliveryId == "again").ToArray();
+        Assert.Equal(
+            [AttemptStarted, HandlerStarted, HandlerSucceeded, AttemptSucceeded],
+            reported.Select(f => f.Kind));
+        Assert.All(reported, f => Assert.Equal(envelope.MessageId, f.MessageId));
+        Assert.Equal(1, runs.Of<FirstOrderHandler>()[1].Attempt);
+    }
+
+    [Fact]
+    public async Task RedeliverAsync_Should_RetryAndMoveToTheErrorQueue_When_TheHandlerFails()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var runs = new HandlerRuns();
+        var outage = new Outage();
+        var bus = await StartSharedQueueAsync(recorder, runs, outage).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+        var envelope = await HandleOnceAsync(bus, recorder, runs).ConfigureAwait(false);
+        outage.IsOn = true;
+
+        // act
+        await OrdersEndpoint(bus)
+            .RedeliverAsync(envelope, ConsumerOf<OutageOrderHandler>(bus), "again", TestToken)
+            .ConfigureAwait(false);
+        await recorder
+            .WaitAsync(Acknowledged, $"/q/{OrdersErrorQueue}", 1, TestToken)
+            .ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(
+            [("again", 1), ("again", 2)],
+            runs.Of<OutageOrderHandler>().Skip(1).Select(r => (r.DeliveryId, r.Attempt!.Value)));
+        Assert.Equal("again", Assert.Single(recorder.Of(DeadLettered)).DeliveryId);
+        Assert.Equal(envelope.MessageId, runs.Of<OrderErrorConsumer>().Single().Envelope.MessageId);
+        Assert.Single(runs.Of<FirstOrderHandler>());
+    }
+
+    [Fact]
+    public async Task RedeliverAsync_Should_NotChangeTheEnvelope_When_ThePipelineWritesHeaders()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var runs = new HandlerRuns();
+        var outage = new Outage();
+        var bus = await StartSharedQueueAsync(recorder, runs, outage).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+        var envelope = await HandleOnceAsync(bus, recorder, runs).ConfigureAwait(false);
+        var headers = envelope.Headers!.Select(h => (h.Key, h.Value)).ToArray();
+        var body = envelope.Body.ToArray();
+        outage.IsOn = true;
+
+        // act
+        await OrdersEndpoint(bus)
+            .RedeliverAsync(envelope, ConsumerOf<OutageOrderHandler>(bus), "again", TestToken)
+            .ConfigureAwait(false);
+
+        // assert
+        Assert.Single(recorder.Of(DeadLettered));
+        Assert.Equal(headers, envelope.Headers!.Select(h => (h.Key, h.Value)));
+        Assert.Equal(body, envelope.Body.ToArray());
+    }
+
+    [Fact]
+    public async Task RedeliverAsync_Should_AnswerTheRequestAgain_When_TheMessageIsARequest()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var runs = new HandlerRuns();
+        var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b => b.AddDiagnosticEventListener(runs).AddRequestHandler<GetOrderStatusHandler>())
+            .ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+        var endpoint = bus.Transport.ReceiveEndpoints
+            .Single(e => e.Source.Address != bus.ReplyQueue);
+        var replyQueue = bus.ReplyQueue.AbsolutePath;
+        await RequestStatusAsync(bus, "first").ConfigureAwait(false);
+        var envelope = runs.Of<GetOrderStatusHandler>()[0].Envelope;
+
+        // act
+        await endpoint
+            .RedeliverAsync(envelope, ConsumerOf<GetOrderStatusHandler>(bus), "again", TestToken)
+            .ConfigureAwait(false);
+        await recorder.WaitAsync(Acknowledged, replyQueue, 2, TestToken).ConfigureAwait(false);
+        var later = await RequestStatusAsync(bus, "later").ConfigureAwait(false);
+
+        // assert
+        Assert.Equal("later", later.OrderId);
+        Assert.Equal(3, runs.Of<GetOrderStatusHandler>().Count);
+    }
+
+    [Fact]
+    public async Task RedeliverAsync_Should_ThrowInvalidOperation_When_TheEndpointIsStopped()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var runs = new HandlerRuns();
+        var bus = await StartSharedQueueAsync(recorder, runs, new Outage()).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+        var envelope = await HandleOnceAsync(bus, recorder, runs).ConfigureAwait(false);
+        var endpoint = OrdersEndpoint(bus);
+        await bus.Runtime.StopAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        var redeliver = () => endpoint
+            .RedeliverAsync(envelope, ConsumerOf<FirstOrderHandler>(bus), "again", TestToken)
+            .AsTask();
+
+        // assert
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(redeliver)
+            .ConfigureAwait(false);
+        Assert.Equal($"The receive endpoint '{endpoint.Name}' is not started.", error.Message);
+        Assert.Single(runs.Of<FirstOrderHandler>());
+    }
+
+    [Fact]
+    public async Task RedeliverAsync_Should_ThrowArgument_When_TheConsumerHasNoRouteAtTheEndpoint()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var runs = new HandlerRuns();
+        var bus = await StartSharedQueueAsync(recorder, runs, new Outage()).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+        var envelope = await HandleOnceAsync(bus, recorder, runs).ConfigureAwait(false);
+        var endpoint = OrdersEndpoint(bus);
+        var consumer = ConsumerOf<OrderErrorConsumer>(bus);
+
+        // act
+        var redeliver = () => endpoint
+            .RedeliverAsync(envelope, consumer, "again", TestToken)
+            .AsTask();
+
+        // assert
+        var error = await Assert.ThrowsAsync<ArgumentException>(redeliver).ConfigureAwait(false);
+        Assert.Equal(
+            $"The consumer '{consumer.Name}' has no route at the receive endpoint "
+                + $"'{endpoint.Name}'. (Parameter 'consumer')",
+            error.Message);
+        Assert.Empty(runs.Of<OrderErrorConsumer>());
+        Assert.Single(runs.Of<FirstOrderHandler>());
+    }
+
+    private Task<ContractBus> StartSharedQueueAsync(
+        DeliveryRecorder recorder,
+        HandlerRuns runs,
+        Outage outage)
+        => StartBusAsync(
+            recorder,
+            ContractTopology.SharedQueue,
+            builder =>
+            {
+                builder.Services.AddSingleton(outage);
+                builder.AddDiagnosticEventListener(runs);
+                builder
+                    .AddResilience(
+                        policy => policy
+                            .On<InvalidOperationException>()
+                            .Retry(1, TimeSpan.Zero, RetryBackoffType.Constant))
+                    .AddEventHandler<FirstOrderHandler>()
+                    .AddEventHandler<OutageOrderHandler>()
+                    .AddConsumer<OrderErrorConsumer>();
+            });
+
+    private static async Task<MessageEnvelope> HandleOnceAsync(
+        ContractBus bus,
+        DeliveryRecorder recorder,
+        HandlerRuns runs)
+    {
+        await PublishAsync(bus, "once").ConfigureAwait(false);
+        await recorder
+            .WaitAsync(Acknowledged, $"/q/{OrdersQueue}", 1, TestToken)
+            .ConfigureAwait(false);
+
+        return runs.Of<FirstOrderHandler>()[0].Envelope;
+    }
+
+    private static async Task<OrderStatusResponse> RequestStatusAsync(
+        ContractBus bus,
+        string orderId)
+    {
+        OrderStatusResponse? response = null;
+        await bus
+            .DispatchAsync(
+                async b => response = await b
+                    .RequestAsync(new GetOrderStatus { OrderId = orderId }, TestToken)
+                    .ConfigureAwait(false))
+            .ConfigureAwait(false);
+
+        return response!;
+    }
+
+    private static ReceiveEndpoint OrdersEndpoint(ContractBus bus)
+        => bus.Transport.ReceiveEndpoints
+            .Single(e => e.Source.Address.AbsolutePath == $"/q/{OrdersQueue}");
+
+    private static Consumer ConsumerOf<THandler>(ContractBus bus)
+        => bus.Runtime.Consumers.Single(c => c.Identity == typeof(THandler));
+
     protected static IEnumerable<string?> Brokers(DeliveryRecorder recorder)
         => recorder.Facts.Where(f => f.Address is not null).Select(f => f.Broker).Distinct();
 
@@ -618,6 +917,19 @@ public abstract class TransportContractTests
     {
         public ValueTask HandleAsync(OrderCreated message, CancellationToken cancellationToken)
             => budget.TryConsume()
+                ? throw new InvalidOperationException("The contract handler failed.")
+                : default;
+    }
+
+    public sealed class Outage
+    {
+        public bool IsOn { get; set; }
+    }
+
+    public sealed class OutageOrderHandler(Outage outage) : IEventHandler<OrderCreated>
+    {
+        public ValueTask HandleAsync(OrderCreated message, CancellationToken cancellationToken)
+            => outage.IsOn
                 ? throw new InvalidOperationException("The contract handler failed.")
                 : default;
     }

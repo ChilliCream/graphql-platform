@@ -401,6 +401,18 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
                     .Consumer<OrderErrorConsumer>()
                     .Kind(ReceiveEndpointKind.Error);
                 break;
+
+            case ContractTopology.SharedQueue:
+                transport
+                    .Queue(OrdersQueue)
+                    .Handler<FirstOrderHandler>()
+                    .Handler<OutageOrderHandler>()
+                    .FaultEndpoint(new Uri($"memory:///q/{OrdersErrorQueue}"));
+                transport
+                    .Queue(OrdersErrorQueue)
+                    .Consumer<OrderErrorConsumer>()
+                    .Kind(ReceiveEndpointKind.Error);
+                break;
         }
     }
 

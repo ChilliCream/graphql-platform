@@ -126,6 +126,24 @@ internal static class ThrowHelper
     public static Exception TransportCannotClearMessages(string transportName)
         => new NotSupportedException($"The transport '{transportName}' cannot empty its queues.");
 
+    public static Exception TransportCannotRedeliver(string transportName)
+        => new NotSupportedException(
+            $"The transport '{transportName}' cannot deliver a message to one handler again.");
+
+    public static Exception ReceiveEndpointNotStarted(string endpointName)
+        => new InvalidOperationException($"The receive endpoint '{endpointName}' is not started.");
+
+    public static Exception ConsumerNotRoutedToEndpoint(
+        string consumerName,
+        string endpointName,
+        string paramName)
+        => new ArgumentException(
+            $"The consumer '{consumerName}' has no route at the receive endpoint '{endpointName}'.",
+            paramName);
+
+    public static Exception RedeliveryDiscarded()
+        => new OperationCanceledException("ClearMessagesAsync discarded the redelivery.");
+
     public static Exception RuntimeStopped()
         => new InvalidOperationException("Messaging runtime is stopped and cannot be started again");
 
