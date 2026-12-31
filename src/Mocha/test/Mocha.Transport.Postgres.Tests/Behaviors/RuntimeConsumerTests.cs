@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
@@ -890,6 +891,259 @@ public sealed class RuntimeConsumerTests(PostgresFixture fixture)
         Assert.Equal(["1"], spy.Received);
     }
 
+    [Fact]
+    public async Task DisposeAsync_Should_KeepTheEmptyQueue_When_AnotherHostCreatedIt()
+    {
+        // arrange
+        await using var database = await CreateDatabaseAsync();
+        await using var other = await StartAsync(
+            database,
+            configureTransport: transport => transport.DeclareQueue("warehouse"));
+        await using var host = await StartAsync(
+            database,
+            bus => bus.AddMessage<ShipOrder>(
+                message => message.Send(route => route.ToPostgresQueue("warehouse"))));
+        var rowsBefore = await host.ReadRowsAsync();
+        var added = await host.AddAsync(Receiver("Receiver", new Inbox()));
+        await host.SendAsync(new ShipOrder("later"), DateTimeOffset.UtcNow.AddHours(1));
+        var waiting = await host.CountMessagesAsync("warehouse");
+
+        // act
+        await added.DisposeAsync();
+
+        // assert
+        Assert.Equal(1, waiting);
+        Assert.Equal(0, await host.CountMessagesAsync("warehouse"));
+        Assert.Equal(rowsBefore, await host.ReadRowsAsync());
+        Assert.Single(host.Deliveries.Of(MessageDeliveryKind.Discarded));
+    }
+
+    [Fact]
+    public async Task AddConsumerAsync_Should_KeepTheWaitingMessage_When_ItFailsBeforeTheStart()
+    {
+        // arrange
+        await using var host = await StartAsync(
+            bus => bus.AddMessage<ShipOrder>(
+                message => message.Send(route => route.ToPostgresQueue("warehouse"))));
+        await host.SendAsync(new ShipOrder("1"));
+
+        // act
+        var exception = await Record.ExceptionAsync(
+            async () => await host.AddAsync(
+                Receiver("Receiver", new Inbox()),
+                configuration => configuration.ReceivePipelineModifiers.Add(
+                    _ => throw new NotImplementedException())));
+
+        // assert
+        Assert.IsType<NotImplementedException>(exception);
+        Assert.Equal(1, await host.CountMessagesAsync("warehouse"));
+    }
+
+    [Fact]
+    public async Task AddConsumerAsync_Should_WriteTheDeclaredSubscriptions_When_NotAutoProvisioned()
+    {
+        // arrange
+        await using var host = await StartAsync(
+            bus => bus.AddMessage<ShipOrder>(
+                message => message.Send(route => route.ToPostgresQueue("warehouse"))),
+            transport =>
+            {
+                transport.AutoProvision(false);
+                transport.DeclareTopic("news");
+                transport.DeclareQueue("warehouse");
+                transport.DeclareSubscription("news", "warehouse");
+            });
+        var namesBefore = await host.ReadNamesAsync();
+        var added = await host.AddAsync(Receiver("Receiver", new Inbox()));
+        var namesDuring = await host.ReadNamesAsync();
+
+        // act
+        await added.DisposeAsync();
+
+        // assert
+        Assert.Contains("subscription news > warehouse", namesDuring);
+        Assert.Equal(namesBefore, await host.ReadNamesAsync());
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_NotLetTheQueueComeBack_When_EvictionRecoveryFollows()
+    {
+        // arrange
+        await using var host = await StartAsync();
+        var before = host.Snapshot();
+        var namesBefore = await host.ReadNamesAsync();
+        var added = await host.AddAsync(Subscriber<OrderPlaced>("Spy", new Inbox()));
+        await added.DisposeAsync();
+
+        // act
+        await host.EvictAndRecoverAsync();
+
+        // assert
+        Assert.Equal(before, host.Snapshot());
+        Assert.Equal(namesBefore, await host.ReadNamesAsync());
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_NotLetTheQueueComeBack_When_RecoveryRunsAtTheSameTime()
+    {
+        // arrange
+        await using var host = await StartAsync();
+        var namesBefore = await host.ReadNamesAsync();
+        var hostQueue = host.HandlerQueueName();
+        var added = await host.AddAsync(Receiver("Receiver", new Inbox()));
+        // The removal discards this message, which is where the gate holds it.
+        await host.SendAsync(new ShipOrder("1"), DateTimeOffset.UtcNow.AddHours(1));
+        // The recovery stops at this row, before it reaches what was added.
+        await using var rowLock = await host.LockQueueRowAsync(hostQueue);
+        host.Gate.Close();
+        var removal = Task.Run(async () => await added.DisposeAsync(), TestToken);
+        await host.Gate.WaitUntilEnteredAsync();
+
+        // act
+        var recovery = host.Transport.RecoverFromEvictionAsync(TestToken);
+        host.Gate.Open();
+        await removal.WaitAsync(s_timeout, TestToken);
+        await rowLock.DisposeAsync();
+        await recovery.WaitAsync(s_timeout, TestToken);
+
+        // assert
+        Assert.Equal(namesBefore, await host.ReadNamesAsync());
+    }
+
+    [Fact]
+    public async Task RecoverFromEvictionAsync_Should_RestoreTheAddedRows_When_NotAutoProvisioned()
+    {
+        // arrange
+        await using var host = await StartAsync(
+            configureTransport: transport => transport.AutoProvision(false));
+        var inbox = new Inbox();
+        await using var added = await host.AddAsync(
+            Receiver("Receiver", inbox),
+            configuration => configuration.IsTemporary = true);
+        var namesBefore = await host.ReadNamesAsync();
+        // The queue of a temporary endpoint and its subscription go with the eviction.
+        await host.ExecuteAsync("DELETE FROM mocha_consumers");
+        var namesEvicted = await host.ReadNamesAsync();
+
+        // act
+        await host.Transport.RecoverFromEvictionAsync(TestToken);
+        await host.SendAsync(new ShipOrder("1"));
+        await inbox.WaitAsync();
+
+        // assert
+        Assert.NotEqual(namesBefore, namesEvicted);
+        Assert.Equal(namesBefore, await host.ReadNamesAsync());
+        Assert.Equal(["1"], inbox.Received);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_Should_DeleteTheRows_When_RecoveryInsertedThemAgain()
+    {
+        // arrange
+        await using var host = await StartAsync();
+        var namesBefore = await host.ReadNamesAsync();
+        var added = await host.AddAsync(
+            Receiver("Receiver", new Inbox()),
+            configuration => configuration.IsTemporary = true);
+        await host.EvictAndRecoverAsync();
+
+        // act
+        await added.DisposeAsync();
+
+        // assert
+        Assert.Equal(namesBefore, await host.ReadNamesAsync());
+    }
+
+    [Fact]
+    public async Task AddConsumerAsync_Should_ApplyTheEndpointDefaults_When_TransportSetsThem()
+    {
+        // arrange
+        await using var host = await StartAsync(
+            configureTransport: transport => transport.ConfigureDefaults(
+                defaults => defaults.Endpoint.MaxConcurrency = 3));
+
+        // act
+        await using var added = await host.AddAsync(Receiver("Receiver", new Inbox()));
+
+        // assert
+        var maxConcurrency = typeof(PostgresReceiveEndpoint)
+            .GetField("_maxConcurrency", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(added.Endpoint);
+        Assert.Equal(3, maxConcurrency);
+    }
+
+    [Fact]
+    public void AddQueue_Should_LeaveTheReadListsAsTheyWere_When_TheyAreEnumerated()
+    {
+        // arrange
+        var (_, _, topology) = PostgresBusFixture.CreateTopology(_ => { });
+        topology.AddTopic(new PostgresTopicConfiguration { Name = "orders" });
+        topology.AddQueue(new PostgresQueueConfiguration { Name = "orders" });
+        topology.AddSubscription(
+            new PostgresSubscriptionConfiguration { Source = "orders", Destination = "orders" });
+
+        // act
+        var exception = Record.Exception(
+            () =>
+            {
+                foreach (var queue in topology.Queues)
+                {
+                    topology.AddQueue(
+                        new PostgresQueueConfiguration { Name = queue.Name + "-added" });
+                }
+
+                foreach (var topic in topology.Topics)
+                {
+                    topology.AddTopic(
+                        new PostgresTopicConfiguration { Name = topic.Name + "-added" });
+                }
+
+                foreach (var subscription in topology.Subscriptions)
+                {
+                    topology.AddSubscription(
+                        new PostgresSubscriptionConfiguration
+                        {
+                            Source = subscription.Source.Name + "-added",
+                            Destination = subscription.Destination.Name + "-added"
+                        });
+                }
+            });
+
+        // assert
+        Assert.Null(exception);
+    }
+
+    [Fact]
+    public async Task ClearMessagesAsync_Should_Complete_When_QueuesAreAddedAndRemovedMeanwhile()
+    {
+        // arrange
+        await using var host = await StartAsync();
+        var namesBefore = await host.ReadNamesAsync();
+        var changes = Task.Run(
+            async () =>
+            {
+                for (var i = 0; i < 20; i++)
+                {
+                    await using var added =
+                        await host.AddAsync(Receiver("Receiver", new Inbox()));
+                }
+            },
+            TestToken);
+
+        // act
+        // The call of the transport does not wait for an add or a remove, unlike the runtime.
+        do
+        {
+            await host.Transport.ClearMessagesAsync(TestToken);
+        }
+        while (!changes.IsCompleted);
+
+        await changes.WaitAsync(s_timeout, TestToken);
+
+        // assert
+        Assert.Equal(namesBefore, await host.ReadNamesAsync());
+    }
+
     private static void ForwardFailures(ReceiveEndpointConfiguration configuration)
     {
         configuration.Features.GetOrSet<ReceiveFaultEndpointFeature>().Address =
@@ -1096,6 +1350,16 @@ public sealed class RuntimeConsumerTests(PostgresFixture fixture)
         }
     }
 
+    private sealed class RowLock(NpgsqlConnection connection, NpgsqlTransaction transaction)
+        : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            await transaction.DisposeAsync();
+            await connection.DisposeAsync();
+        }
+    }
+
     /// <summary>
     /// Once closed, holds back whoever reports a discarded message until it is opened.
     /// </summary>
@@ -1264,19 +1528,29 @@ public sealed class RuntimeConsumerTests(PostgresFixture fixture)
         }
 
         /// <summary>
-        /// Locks the row of a queue until the returned connection is disposed.
+        /// Gets the queue of the handler that the host itself has.
         /// </summary>
-        public async Task<NpgsqlConnection> LockQueueRowAsync(string queueName)
+        public string HandlerQueueName()
+            => Transport.ReceiveEndpoints
+                .OfType<PostgresReceiveEndpoint>()
+                .Single(endpoint => endpoint.Kind == ReceiveEndpointKind.Default)
+                .Queue.Name;
+
+        /// <summary>
+        /// Locks the row of a queue until the returned lock is disposed.
+        /// </summary>
+        public async Task<IAsyncDisposable> LockQueueRowAsync(string queueName)
         {
             var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync(TestToken);
+            var transaction = await connection.BeginTransactionAsync(TestToken);
             await using var command = new NpgsqlCommand(
-                "BEGIN; SELECT id FROM mocha_queue WHERE name = @name FOR UPDATE",
+                "SELECT id FROM mocha_queue WHERE name = @name FOR UPDATE",
                 connection);
             command.Parameters.AddWithValue("name", queueName);
             await command.ExecuteNonQueryAsync(TestToken);
 
-            return connection;
+            return new RowLock(connection, transaction);
         }
 
         /// <summary>
