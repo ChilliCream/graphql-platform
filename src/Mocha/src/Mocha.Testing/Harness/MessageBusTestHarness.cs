@@ -146,6 +146,8 @@ public sealed class MessageBusTestHarness
             return Task.FromCanceled(cancellationToken);
         }
 
+        // Completed asynchronously, so that the caller does not continue inside the pipeline.
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var redelivery = new HarnessEvent
         {
             Stage = HarnessStage.Delivery,
@@ -153,21 +155,17 @@ public sealed class MessageBusTestHarness
             Envelope = attempt.Envelope,
             Source = endpoint.Source.Address?.ToString(),
             DeliveryId = Guid.NewGuid().ToString("D"),
-            Consumer = consumer
+            Consumer = consumer,
+            Started = started
         };
         var generation = _recorder.StartRedelivery(redelivery);
 
-        // The endpoint counts the delivery before this call returns, so a later reset sees it.
-        // The token of the caller covers the start only.
-        var running = endpoint.RedeliverAsync(
-            attempt.Envelope,
-            consumer,
-            redelivery.DeliveryId,
+        // The handler must not run on the thread of the caller, which it could block.
+        _ = Task.Run(
+            () => RunRedeliveryAsync(endpoint, redelivery, generation),
             CancellationToken.None);
 
-        _ = ObserveRedeliveryAsync(running, redelivery, generation);
-
-        return Task.CompletedTask;
+        return started.Task;
     }
 
     /// <summary>
@@ -452,13 +450,24 @@ public sealed class MessageBusTestHarness
     }
 
     // Never fails: the recorder keeps the exception for the test.
-    private async Task ObserveRedeliveryAsync(
-        ValueTask running,
+    private async Task RunRedeliveryAsync(
+        ReceiveEndpoint endpoint,
         HarnessEvent redelivery,
         int generation)
     {
         try
         {
+            // The token of the caller covers the start only.
+            var running = endpoint.RedeliverAsync(
+                redelivery.Envelope!,
+                redelivery.Consumer!,
+                redelivery.DeliveryId!,
+                CancellationToken.None);
+
+            // The endpoint has counted the delivery, so a later reset sees it. This also starts
+            // a redelivery that waits before its receive scope opens.
+            redelivery.Started!.TrySetResult();
+
             await running.ConfigureAwait(false);
             _recorder.EndRedelivery(redelivery, generation, exception: null);
         }

@@ -91,6 +91,11 @@ internal sealed record HarnessEvent
     /// What application code sent, on the events of a bus call only.
     /// </summary>
     public MessageOrigin? Origin { get; init; }
+
+    /// <summary>
+    /// Completed once a redelivery has started, on the event of that redelivery.
+    /// </summary>
+    public TaskCompletionSource? Started { get; init; }
 }
 
 /// <summary>

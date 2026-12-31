@@ -46,6 +46,7 @@ internal sealed class WorkLedger(TimeProvider clock)
             case HarnessStage.ReceiveStarted:
                 _scopes[item.Work!] = item;
                 Start(item);
+                CompleteStarted(item.DeliveryId);
                 break;
 
             case HarnessStage.DispatchEnded:
@@ -61,6 +62,15 @@ internal sealed class WorkLedger(TimeProvider clock)
                 AccountOutbox(item);
                 AccountDelivery(item);
                 break;
+        }
+    }
+
+    // A redelivery has started once its receive scope opens.
+    private void CompleteStarted(string? deliveryId)
+    {
+        if (deliveryId is not null && _redeliveries.TryGetValue(deliveryId, out var redelivery))
+        {
+            redelivery.Started?.TrySetResult();
         }
     }
 

@@ -131,6 +131,33 @@ public abstract partial class HarnessContractTests
     }
 
     [Fact]
+    public async Task RedeliverAsync_Should_Return_When_TheHandlerBlocksItsThread()
+    {
+        // arrange
+        var gates = new Gates();
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder =>
+                {
+                    builder.Services.AddSingleton(gates);
+                    builder.Services.AddSingleton(new CallCounter());
+                    builder.AddEventHandler<BlockingAgainOrderHandler>();
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var first = await ConsumeOrderAsync(host, "o1").ConfigureAwait(false);
+
+        // act
+        await host.Harness.RedeliverAsync(first, TestToken).ConfigureAwait(false);
+        await gates.Started("again").WaitAsync(TestToken).ConfigureAwait(false);
+        gates.Release("again");
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(["held o1"], gates.Handled);
+    }
+
+    [Fact]
     public async Task RedeliverAsync_Should_AddAFailedEntry_When_TheHandlerFailsTheSecondTime()
     {
         // arrange
@@ -476,6 +503,26 @@ public abstract partial class HarnessContractTests
                     .HoldAsync("again", $"held {message.OrderId}", cancellationToken)
                     .ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <summary>
+    /// Blocks the thread of its second call until the test releases "again".
+    /// </summary>
+    public sealed class BlockingAgainOrderHandler(Gates gates, CallCounter calls)
+        : IEventHandler<OrderPlaced>
+    {
+        public ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken)
+        {
+            if (calls.Next() == 2)
+            {
+                gates
+                    .HoldAsync("again", $"held {message.OrderId}", cancellationToken)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+
+            return default;
         }
     }
 
