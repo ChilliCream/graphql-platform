@@ -134,7 +134,7 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
                 readsRows);
             var rows = OutboxRowQuery.Read(command);
 
-            return readsRows ? (rows, null) : AnswerWithoutReading(notifications, rowIds);
+            return readsRows ? (rows, null) : AnswerWithoutReading(notifications);
         }
         catch (PostgresException exception)
             when (exception.SqlState == PostgresErrorCodes.InFailedSqlTransaction)
@@ -179,7 +179,7 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
                 .ReadAsync(command, cancellationToken)
                 .ConfigureAwait(false);
 
-            return readsRows ? (rows, null) : AnswerWithoutReading(notifications, rowIds);
+            return readsRows ? (rows, null) : AnswerWithoutReading(notifications);
         }
         catch (PostgresException exception)
             when (exception.SqlState == PostgresErrorCodes.InFailedSqlTransaction)
@@ -201,14 +201,13 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
         }
     }
 
-    // A transaction that accepts statements holds every tracked row, unless that is uncertain.
+    // A transaction that accepts statements holds the written rows, unless that is uncertain.
     private static (HashSet<Guid>? Rows, Exception? Failure) AnswerWithoutReading(
-        OutboxDeliveryNotifications notifications,
-        Guid[] rowIds)
-        => notifications.HasUncertainRows
-            ? (null, new InvalidOperationException(
-                "The outbox rows cannot be read under SERIALIZABLE isolation."))
-            : ([.. rowIds], null);
+        OutboxDeliveryNotifications notifications)
+        => notifications.GetRowsWithoutReading() is { } rows
+            ? (rows, null)
+            : (null, new InvalidOperationException(
+                "The outbox rows cannot be read under SERIALIZABLE isolation."));
 
     private static DbCommand CreateCommand(
         TransactionEventData eventData,

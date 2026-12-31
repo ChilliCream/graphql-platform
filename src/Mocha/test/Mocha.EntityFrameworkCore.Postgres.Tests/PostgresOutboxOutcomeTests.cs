@@ -1529,6 +1529,35 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         Assert.Equal(3, await harness.CountRowsAsync());
     }
 
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportNoCommit_When_SerializableSaveWasStopped()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        MessageDeliveryKind[][] afterCommit;
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            await using var transaction = await db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                TestToken);
+            await StageAsync(db, bus, stageWithContext: false, 1);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(2), TestToken);
+            harness.SaveStopper.IsStopping = true;
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => db.SaveChangesAsync(TestToken));
+            await transaction.CommitAsync(TestToken);
+            afterCommit = harness.Observer.ByMessage();
+        }
+
+        // assert
+        Assert.Equal([[Staged, Committed], [Staged]], afterCommit);
+        Assert.Equal([[Staged, Committed], [Staged, RolledBack]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

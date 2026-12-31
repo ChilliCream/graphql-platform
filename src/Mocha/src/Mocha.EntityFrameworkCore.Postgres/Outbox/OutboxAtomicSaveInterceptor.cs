@@ -87,6 +87,26 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
     }
 
     /// <inheritdoc />
+    public override InterceptionResult ThrowingConcurrencyException(
+        ConcurrencyExceptionEventData eventData,
+        InterceptionResult result)
+    {
+        // EF Core reports a concurrency conflict only here, not as a failed save.
+        FailSave(eventData.Context, eventData.Exception);
+        return result;
+    }
+
+    /// <inheritdoc />
+    public override ValueTask<InterceptionResult> ThrowingConcurrencyExceptionAsync(
+        ConcurrencyExceptionEventData eventData,
+        InterceptionResult result,
+        CancellationToken cancellationToken = default)
+    {
+        FailSave(eventData.Context, eventData.Exception);
+        return new(result);
+    }
+
+    /// <inheritdoc />
     public override void SaveChangesCanceled(DbContextEventData eventData)
     {
         if (CancelSave(eventData.Context) is not { } notifications)

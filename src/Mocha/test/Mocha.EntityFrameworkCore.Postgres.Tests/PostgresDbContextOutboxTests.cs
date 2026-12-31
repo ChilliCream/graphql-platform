@@ -169,27 +169,30 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
     }
 
     [Theory]
-    [InlineData("savepoint rollback", false)]
-    [InlineData("savepoint rollback", true)]
-    [InlineData("cancelled insert", false)]
-    [InlineData("stopped save", false)]
+    [InlineData("savepoint rollback", false, 1)]
+    [InlineData("savepoint rollback", true, 1)]
+    [InlineData("cancelled insert", false, 1)]
+    [InlineData("cancelled save", false, 1)]
+    [InlineData("conflicting save", false, 2)]
+    [InlineData("conflicting save", true, 2)]
     public async Task PublishAsync_Should_ReportOutcomeUnknown_When_SerializableRowsAreUncertain(
         string cause,
-        bool synchronously)
+        bool synchronously,
+        int expectedRows)
     {
         // arrange
         var connectionString = await CreateDatabaseAsync();
         var listener = new OutboxObserver();
-        var stopper = new SaveStopper();
         await using var provider = await CreateProviderAsync(
             connectionString,
             new StubOutboxSignal(),
-            interceptor: stopper,
             configureBus: b => b.AddDiagnosticEventListener(listener));
         await EnsureCreatedAsync(provider);
         await using var scope = provider.CreateAsyncScope();
         var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+        // Without its savepoint, a failed save raises no rollback of one.
+        db.Database.AutoSavepointsEnabled = false;
         await using var transaction = await db.Database.BeginTransactionAsync(
             IsolationLevel.Serializable,
             TestToken);
@@ -214,12 +217,27 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
             await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
                 await bus.PublishAsync(new OrderPlaced { OrderId = 2 }, cancellation.Token));
         }
-        else
+        else if (cause == "cancelled save")
         {
             await db.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = 2 }, TestToken);
-            stopper.IsStopping = true;
-            await Assert.ThrowsAsync<InvalidOperationException>(
-                () => db.SaveChangesAsync(TestToken));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => db.SaveChangesAsync(new CancellationToken(canceled: true)));
+        }
+        else
+        {
+            await bus.PublishAsync(new OrderPlaced { OrderId = 2 }, TestToken);
+            db.Orders.Remove(new Order { Id = 1 });
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(async () =>
+            {
+                if (synchronously)
+                {
+                    db.SaveChanges();
+                }
+                else
+                {
+                    await db.SaveChangesAsync(TestToken);
+                }
+            });
         }
 
         // act
@@ -243,11 +261,56 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
             ],
             listener.Events.Select(e => e.Kind));
         Assert.Equal([null, null, message, message], listener.Exceptions.Select(e => e?.Message));
-        Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
+        Assert.Equal(expectedRows, await CountOutboxRowsAsync(connectionString));
     }
 
     [Fact]
-    public async Task SaveChangesAsync_Should_ReportWhyOutcomeIsUnknown_When_SaveIsStopped()
+    public async Task PublishAsync_Should_ReportOutcomeUnknown_When_SerializableInsertIsRejected()
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var listener = new OutboxObserver();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new StubOutboxSignal(),
+            configureBus: b => b.AddDiagnosticEventListener(listener));
+        await EnsureCreatedAsync(provider);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            TestToken);
+        await bus.PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
+        // EF Core does not see this savepoint, so only the failed insert leaves a trace.
+        await db.Database.ExecuteSqlRawAsync("SAVEPOINT raw", TestToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE outbox_messages ADD CONSTRAINT reject_rows CHECK (false) NOT VALID",
+            TestToken);
+        await Assert.ThrowsAsync<PostgresException>(
+            async () => await bus.PublishAsync(new OrderPlaced { OrderId = 2 }, TestToken));
+        await db.Database.ExecuteSqlRawAsync("ROLLBACK TO SAVEPOINT raw", TestToken);
+
+        // act
+        await transaction.CommitAsync(TestToken);
+
+        // assert
+        Assert.Equal(
+            [
+                MessageDeliveryKind.OutboxStaged,
+                MessageDeliveryKind.OutboxStaged,
+                MessageDeliveryKind.OutboxRolledBack,
+                MessageDeliveryKind.OutboxOutcomeUnknown
+            ],
+            listener.Events.Select(e => e.Kind));
+        Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
+    }
+
+    [Theory]
+    [InlineData("stopped")]
+    [InlineData("conflicting")]
+    public async Task SaveChangesAsync_Should_ReportWhyOutcomeIsUnknown_When_SaveDoesNotSucceed(
+        string save)
     {
         // arrange
         var connectionString = await CreateDatabaseAsync();
@@ -260,24 +323,42 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
             configureBus: b => b.AddDiagnosticEventListener(listener));
         await EnsureCreatedAsync(provider);
 
+        Exception? failure;
+
         // act
         await using (var scope = provider.CreateAsyncScope())
         {
             var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
             var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
             await db.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
-            stopper.IsStopping = true;
-            await Assert.ThrowsAsync<InvalidOperationException>(
-                () => db.SaveChangesAsync(TestToken));
+            if (save == "stopped")
+            {
+                stopper.IsStopping = true;
+            }
+            else
+            {
+                db.Orders.Remove(new Order { Id = 1 });
+            }
+
+            failure = await Record.ExceptionAsync(() => db.SaveChangesAsync(TestToken));
         }
 
         // assert
         Assert.Equal(
             [MessageDeliveryKind.OutboxStaged, MessageDeliveryKind.OutboxOutcomeUnknown],
             listener.Events.Select(e => e.Kind));
-        Assert.Equal(
-            "The save was stopped before it reported an outcome.",
-            listener.Exceptions[^1]?.Message);
+        if (save == "stopped")
+        {
+            Assert.Equal(
+                "The save was stopped before it reported an outcome.",
+                listener.Exceptions[^1]?.Message);
+        }
+        else
+        {
+            Assert.IsType<DbUpdateConcurrencyException>(failure);
+            Assert.Same(failure, listener.Exceptions[^1]);
+        }
+
         Assert.Equal(0, await CountOutboxRowsAsync(connectionString));
     }
 

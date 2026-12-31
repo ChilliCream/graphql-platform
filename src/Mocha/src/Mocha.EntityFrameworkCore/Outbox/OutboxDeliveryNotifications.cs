@@ -37,13 +37,6 @@ internal sealed class OutboxDeliveryNotifications
 
     public bool IsSavingRows => _saving.Count > 0;
 
-    /// <summary>
-    /// Gets whether the current transaction may not hold every tracked row. A rollback to a
-    /// savepoint, a failed insert or a save that did not succeed leaves that open.
-    /// </summary>
-    public bool HasUncertainRows
-        => _uncertainTransactionId == _transactionId || _written.Any(IsStaged);
-
     public Guid[] GetSavingRowIds() => [.. _saving.Select(entry => entry.RowId)];
 
     public void Stage(
@@ -127,6 +120,11 @@ internal sealed class OutboxDeliveryNotifications
     public void SaveFailed(DbContext context, Exception? exception, bool rejected)
     {
         ResolveReplacedTransaction(context);
+
+        if (context.Database.CurrentTransaction is { } transaction)
+        {
+            MarkUncertain(transaction.TransactionId);
+        }
 
         foreach (var entry in _saving)
         {
@@ -222,8 +220,14 @@ internal sealed class OutboxDeliveryNotifications
         => _written.Count > 0 && _transactionId == transactionId;
 
     /// <summary>
-    /// Records that a rollback to a savepoint or a failed insert may have discarded tracked rows.
+    /// Records that a rollback to a savepoint, or an insert or save that did not succeed, may have
+    /// discarded tracked rows.
     /// </summary>
+    /// <remarks>
+    /// A savepoint rollback by raw SQL or directly on the <c>NpgsqlTransaction</c> raises no
+    /// EF Core event and is missed. Under SERIALIZABLE, where the rows are not read, a row that
+    /// such a rollback discarded is reported as committed.
+    /// </remarks>
     public void MarkUncertain(Guid transactionId)
     {
         if (IsTracking(transactionId))
@@ -244,6 +248,16 @@ internal sealed class OutboxDeliveryNotifications
 
         return [.. _asked];
     }
+
+    /// <summary>
+    /// Returns the rows the current transaction holds when its table cannot be read, or <c>null</c>
+    /// when that is uncertain. A staged entry needs an answer about its id, so it is not among
+    /// them.
+    /// </summary>
+    public HashSet<Guid>? GetRowsWithoutReading()
+        => _uncertainTransactionId == _transactionId
+            ? null
+            : [.. _written.Where(entry => !IsStaged(entry)).Select(entry => entry.RowId)];
 
     /// <summary>
     /// Records what the database answered before the commit.
@@ -471,7 +485,7 @@ internal sealed class OutboxDeliveryNotifications
             Unstage(entry);
             entry.Report(
                 MessageDeliveryKind.OutboxOutcomeUnknown,
-                entry.Failure ?? SaveStopped());
+                entry.Failure ?? entry.CommitFailure ?? SaveStopped());
         }
 
         _saving.Clear();

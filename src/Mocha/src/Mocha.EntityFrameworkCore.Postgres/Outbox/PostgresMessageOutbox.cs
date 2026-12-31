@@ -176,13 +176,14 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                                 ex)
                             .ConfigureAwait(false);
                     }
-                    else if (ex is PostgresException)
+                    else if (state.Notifications is { } notifications)
                     {
-                        state.Notifications?.InsertRejected(id);
-                    }
-                    else
-                    {
-                        state.Notifications?.MarkUncertain(transactionId);
+                        notifications.MarkUncertain(transactionId);
+
+                        if (ex is PostgresException)
+                        {
+                            notifications.InsertRejected(id);
+                        }
                     }
 
                     throw;
