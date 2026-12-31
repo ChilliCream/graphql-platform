@@ -854,7 +854,9 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
         return new ContractBus(builder.Services.BuildServiceProvider(), cleanup);
     }
 
-    private static void Configure(IPostgresMessagingTransportDescriptor transport, ContractTopology topology)
+    internal static void Configure(
+        IPostgresMessagingTransportDescriptor transport,
+        ContractTopology topology)
     {
         switch (topology)
         {

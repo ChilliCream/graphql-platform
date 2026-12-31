@@ -347,7 +347,9 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
     private static bool IsPoison(IReceiveContext context)
         => Encoding.UTF8.GetString(context.Envelope!.Body.Span).Contains(Poison, StringComparison.Ordinal);
 
-    private static void Configure(IInMemoryMessagingTransportDescriptor transport, ContractTopology topology)
+    internal static void Configure(
+        IInMemoryMessagingTransportDescriptor transport,
+        ContractTopology topology)
     {
         switch (topology)
         {
