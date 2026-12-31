@@ -61,6 +61,15 @@ internal sealed class AttemptLog
         }
     }
 
+    public void Clear()
+    {
+        _entries.Clear();
+        _unread.Clear();
+        _lost.Clear();
+        _running.Clear();
+        _ended.Clear();
+    }
+
     public AttemptEntry[] Of(AttemptKind kind) => [.. _entries.Where(e => e.Kind == kind)];
 
     /// <summary>

@@ -78,6 +78,15 @@ internal sealed class OutgoingLog
         }
     }
 
+    public void Clear()
+    {
+        _entries.Clear();
+        _sending.Clear();
+        _calls.Clear();
+        _stored.Clear();
+        _places = 0;
+    }
+
     public OutgoingMessage[] Of(OutgoingKind kind) => [.. All().Where(e => e.Kind == kind)];
 
     /// <summary>

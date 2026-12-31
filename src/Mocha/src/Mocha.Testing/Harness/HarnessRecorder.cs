@@ -81,6 +81,42 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
+    /// The pending work as a text, which is empty when the host has none.
+    /// </summary>
+    public string RenderPending()
+    {
+        lock (_sync)
+        {
+            return _tree.Render(PendingCore());
+        }
+    }
+
+    /// <summary>
+    /// Forgets everything recorded and completes the running waits. The consumed queues stay.
+    /// </summary>
+    public void Clear()
+    {
+        TaskCompletionSource[] ended;
+
+        lock (_sync)
+        {
+            _ledger.Clear();
+            _tree.Clear();
+            _outgoing.Clear();
+            _attempts.Clear();
+            _candidates.Clear();
+            _unanswered = null;
+            ended = [.. _waiters];
+            _waiters.Clear();
+        }
+
+        foreach (var waiter in ended)
+        {
+            waiter.SetResult();
+        }
+    }
+
+    /// <summary>
     /// The messages of one outgoing list. Fails while the outcome of an outbox row is unknown, and
     /// with the list of the pending work while the host has some.
     /// </summary>

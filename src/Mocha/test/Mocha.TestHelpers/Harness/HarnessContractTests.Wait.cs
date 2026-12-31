@@ -626,6 +626,8 @@ public abstract partial class HarnessContractTests
 
         public Task Started(string key) => Get(key).Started.Task;
 
+        public void MarkStarted(string key) => Get(key).Started.TrySetResult();
+
         public void Release(string key) => Get(key).Release.TrySetResult();
 
         public void Record(string entry)

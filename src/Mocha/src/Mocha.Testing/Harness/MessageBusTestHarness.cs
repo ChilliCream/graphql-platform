@@ -7,10 +7,15 @@ namespace Mocha.Testing;
 /// <see cref="MessageBusTestHarnessServiceCollectionExtensions.AddMessageBusTestHarness"/> and
 /// get it from the container of the host.
 /// </summary>
+/// <remarks>
+/// After a <see cref="ResetAsync"/> that did not finish, every method except
+/// <see cref="ToString"/> throws <see cref="MessageBusTestHarnessException"/>.
+/// </remarks>
 public sealed class MessageBusTestHarness
 {
     private readonly IServiceProvider _services;
     private readonly HarnessRecorder _recorder;
+    private volatile bool _isUnusable;
 
     // The runtime is built on first use, so it is not resolved here.
     internal MessageBusTestHarness(IServiceProvider services, HarnessRecorder recorder)
@@ -27,6 +32,8 @@ public sealed class MessageBusTestHarness
     /// <exception cref="InvalidOperationException">The message bus is already running.</exception>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        ThrowIfUnusable("harness.StartAsync");
+
         var runtime = _services.GetRequiredService<IMessagingRuntime>();
         if (runtime is MessagingRuntime { IsStarted: true })
         {
@@ -59,6 +66,7 @@ public sealed class MessageBusTestHarness
     /// </exception>
     public async Task WaitUntilIdleAsync(CancellationToken cancellationToken)
     {
+        ThrowIfUnusable("harness.WaitUntilIdleAsync");
         ThrowIfQueueDeliveriesAreNotReported("harness.WaitUntilIdleAsync");
 
         await _recorder.WaitUntilIdleAsync(cancellationToken).ConfigureAwait(false);
@@ -85,10 +93,55 @@ public sealed class MessageBusTestHarness
     /// </exception>
     public void Verify()
     {
+        ThrowIfUnusable("harness.Verify");
         ThrowIfQueueDeliveriesAreNotReported("harness.Verify");
 
         var options = _services.GetRequiredService<MessageBusTestHarnessOptions>();
         _recorder.Verify(options.UnreadFailuresAllowed);
+    }
+
+    /// <summary>
+    /// Cleans the host for the next test: cancels the running handlers, waits until they have
+    /// ended, removes the waiting messages and forgets everything recorded. It checks nothing, so
+    /// call <see cref="Verify"/> before it.
+    /// </summary>
+    /// <remarks>
+    /// The bus keeps running, and saga state, inbox records and business data stay. Await your own
+    /// bus calls first, because a message that code outside a handler publishes during the reset
+    /// can survive it. An open circuit breaker survives a reset. When the reset fails for another
+    /// reason than the ones below, its exception is thrown and the harness cannot be used any more.
+    /// </remarks>
+    /// <param name="cancellationToken">
+    /// Stops waiting for work that does not end. The harness cannot be used any more then.
+    /// </param>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// The token was cancelled before the reset finished, or a transport cannot empty its queues.
+    /// Nothing was changed in the latter case.
+    /// </exception>
+    public async Task ResetAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfUnusable("harness.ResetAsync");
+
+        var runtime = _services.GetRequiredService<IMessagingRuntime>();
+        ThrowIfQueuesCannotBeEmptied(runtime);
+
+        try
+        {
+            await runtime.ClearMessagesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _isUnusable = true;
+            throw ThrowHelper.ResetCancelled(_recorder.RenderPending());
+        }
+        catch
+        {
+            _isUnusable = true;
+            throw;
+        }
+
+        // After the messages, because a cancelled handler still reports its end.
+        _recorder.Clear();
     }
 
     /// <summary>
@@ -300,6 +353,17 @@ public sealed class MessageBusTestHarness
         => ReadDeadLettered<object>("harness.DeadLettered", static _ => true);
 
     /// <summary>
+    /// Refuses a call after a reset that left the host unclean.
+    /// </summary>
+    internal void ThrowIfUnusable(string call)
+    {
+        if (_isUnusable)
+        {
+            throw ThrowHelper.Unusable(call);
+        }
+    }
+
+    /// <summary>
     /// Refuses a call that needs to see every queue delivery, on a transport that does not report
     /// them.
     /// </summary>
@@ -310,6 +374,18 @@ public sealed class MessageBusTestHarness
             if (!transport.ReportsQueueDeliveries)
             {
                 throw ThrowHelper.QueueDeliveriesNotReported(call, transport.Name);
+            }
+        }
+    }
+
+    // A transport that is not started is not cleared, so it cannot refuse.
+    private static void ThrowIfQueuesCannotBeEmptied(IMessagingRuntime runtime)
+    {
+        foreach (var transport in runtime.Transports)
+        {
+            if (transport is { IsStarted: true, CanClearMessages: false })
+            {
+                throw ThrowHelper.ResetNotSupported(transport.Name);
             }
         }
     }
@@ -387,6 +463,7 @@ public sealed class MessageBusTestHarness
         Func<AttemptEntry, object?> messageOf,
         Func<T, AttemptEntry, TEntry> entry)
     {
+        ThrowIfUnusable($"{call}()");
         ThrowIfQueueDeliveriesAreNotReported(call);
 
         var attempts = covers is null
@@ -410,6 +487,7 @@ public sealed class MessageBusTestHarness
         string call,
         Func<T, OutgoingMessage, TEntry> entry)
     {
+        ThrowIfUnusable($"{call}()");
         ThrowIfQueueDeliveriesAreNotReported(call);
 
         var entries = new List<TEntry>();

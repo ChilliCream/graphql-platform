@@ -15,6 +15,27 @@ internal static partial class ThrowHelper
             + "the transport does not report its queue deliveries.\n"
             + "Run this test on a transport that does (in-memory, PostgreSQL).");
 
+    public static MessageBusTestHarnessException ResetNotSupported(string transport)
+        => new(
+            $"harness.ResetAsync is not supported on {transport}: "
+            + "the transport cannot empty its queues.\n"
+            + "Run this test on a transport that does (in-memory, PostgreSQL).");
+
+    public static MessageBusTestHarnessException ResetCancelled(string busy)
+    {
+        const string message =
+            "harness.ResetAsync was cancelled while work was still running. "
+            + "This host cannot be used any more.\nBuild a new host.";
+
+        // Nothing is listed when only the removal of the stored messages was left.
+        return new(busy.Length == 0 ? message : $"{message}\n\n{busy}");
+    }
+
+    public static MessageBusTestHarnessException Unusable(string call)
+        => new(
+            $"{call} cannot be used: an earlier harness.ResetAsync did not finish.\n"
+            + "Build a new host.");
+
     public static MessageBusTestHarnessException NothingAnswers(UnansweredRequest request)
     {
         var sender = request.Sender is null ? "outside a handler" : $"by {request.Sender}";

@@ -52,6 +52,12 @@ internal sealed class HarnessTree
         }
     }
 
+    public void Clear()
+    {
+        _messages.Clear();
+        _attempts.Clear();
+    }
+
     public Message MessageOf(HarnessEvent item)
         => _messages.GetValueOrDefault(KeyOf(item))
             ?? new Message(int.MaxValue, "unknown message", "sent", Sender: null, IsReceived: true);

@@ -372,6 +372,47 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
         Assert.Single(host.Harness.Consumed<OrderPlaced>());
     }
 
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task ResetAsync_Should_RemoveTheRows_When_TheyAreNotSent(Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(
+            transport,
+            bus =>
+            {
+                HandleOrders(bus);
+                bus.AddEventHandler<OrderShippedHandler>();
+            });
+        // One committed row whose send fails, and one whose outcome is unknown.
+        FailDispatches(host, attempts: int.MaxValue);
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        await host.Events.SeenAsync(MessageDeliveryKind.OutboxRelayFailed, TestToken);
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var transaction = await connection.BeginTransactionAsync(TestToken);
+        await PublishAsync(host, connection, transaction, new OrderPlaced(2));
+        await transaction.CommitAsync(TestToken);
+        var unknown = await Record.ExceptionAsync(
+            () => host.Harness.WaitUntilIdleAsync(TestToken));
+        var before = await MessageRows.CountOutboxAsync(host.ConnectionString, TestToken);
+
+        // act
+        await host.Harness.ResetAsync(TestToken);
+
+        // assert
+        var after = await MessageRows.CountOutboxAsync(host.ConnectionString, TestToken);
+        Assert.IsType<MessageBusTestHarnessException>(unknown);
+        Assert.Equal((2L, 0L), (before, after));
+        // The sends of this message do not fail.
+        await PublishInTransactionAsync(host, new OrderShipped(3));
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+        host.Harness.Verify();
+        Assert.Equal([new OrderShipped(3)], host.Harness.Published().Select(p => p.Message));
+        Assert.Equal([new OrderShipped(3)], host.Harness.Consumed().Select(c => c.Message));
+    }
+
     private async Task<Host> StartAsync(
         Transport transport,
         Action<IMessageBusHostBuilder> configure,
@@ -429,7 +470,8 @@ public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<
             scope.ServiceProvider.GetRequiredService<TestDbContext>(),
             scope.ServiceProvider.GetRequiredService<IMessageBus>());
 
-    private static async Task PublishInTransactionAsync(Host host, OrderPlaced message)
+    private static async Task PublishInTransactionAsync<T>(Host host, T message)
+        where T : notnull
     {
         await using var scope = host.Services.CreateAsyncScope();
         var (db, bus) = Resolve(scope);
