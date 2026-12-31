@@ -66,15 +66,137 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
     public override void RolledBackToSavepoint(
         DbTransaction transaction,
         TransactionEventData eventData)
-        => FindNotifications(eventData)?.MarkUncertain(eventData.TransactionId);
+    {
+        if (MarkRolledBack(eventData) is { } notifications)
+        {
+            var (rows, failure) = SelectKeptRows(eventData, transaction, notifications);
+            notifications.RolledBackToSavepoint(rows, failure);
+        }
+    }
 
     public override Task RolledBackToSavepointAsync(
         DbTransaction transaction,
         TransactionEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        RolledBackToSavepoint(transaction, eventData);
-        return Task.CompletedTask;
+        return MarkRolledBack(eventData) is { } notifications
+            ? RolledBackToSavepointAsync(notifications, transaction, eventData)
+            : Task.CompletedTask;
+    }
+
+    // Returns the notifications when the kept rows have to be looked up now, because the
+    // application can commit the transaction without EF Core.
+    private static OutboxDeliveryNotifications? MarkRolledBack(TransactionEventData eventData)
+    {
+        var notifications = FindNotifications(eventData);
+        notifications?.MarkUncertain(eventData.TransactionId);
+
+        return notifications?.IsTrackingExternal(eventData.TransactionId) == true
+            ? notifications
+            : null;
+    }
+
+    private static async Task RolledBackToSavepointAsync(
+        OutboxDeliveryNotifications notifications,
+        DbTransaction transaction,
+        TransactionEventData eventData)
+    {
+        var (rows, failure) = await SelectKeptRowsAsync(eventData, transaction, notifications)
+            .ConfigureAwait(false);
+        notifications.RolledBackToSavepoint(rows, failure);
+    }
+
+    private static (HashSet<Guid>? Rows, Exception? Failure) SelectKeptRows(
+        TransactionEventData eventData,
+        DbTransaction transaction,
+        OutboxDeliveryNotifications notifications)
+    {
+        if (transaction.Connection is not { } connection
+            || transaction.IsolationLevel == IsolationLevel.Serializable)
+        {
+            return (null, CannotReadRows());
+        }
+
+        try
+        {
+            using var command = CreateKeptRowsCommand(
+                eventData,
+                transaction,
+                connection,
+                notifications);
+
+            return (OutboxRowQuery.Read(command), null);
+        }
+        catch (DbException exception)
+        {
+            try
+            {
+                transaction.Rollback(Savepoint);
+            }
+            catch (Exception ex) when (ex is DbException or InvalidOperationException)
+            {
+                // The transaction cannot commit anymore.
+            }
+
+            return (null, exception);
+        }
+    }
+
+    private static async ValueTask<(HashSet<Guid>? Rows, Exception? Failure)> SelectKeptRowsAsync(
+        TransactionEventData eventData,
+        DbTransaction transaction,
+        OutboxDeliveryNotifications notifications)
+    {
+        if (transaction.Connection is not { } connection
+            || transaction.IsolationLevel == IsolationLevel.Serializable)
+        {
+            return (null, CannotReadRows());
+        }
+
+        try
+        {
+            var command = CreateKeptRowsCommand(eventData, transaction, connection, notifications);
+            await using var commandDisposal = command.ConfigureAwait(false);
+
+            // The savepoint is rolled back, so the question runs even when the caller cancels.
+            var rows = await OutboxRowQuery
+                .ReadAsync(command, CancellationToken.None)
+                .ConfigureAwait(false);
+
+            return (rows, null);
+        }
+        catch (DbException exception)
+        {
+            try
+            {
+                await transaction
+                    .RollbackAsync(Savepoint, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is DbException or InvalidOperationException)
+            {
+                // The transaction cannot commit anymore.
+            }
+
+            return (null, exception);
+        }
+    }
+
+    private static DbCommand CreateKeptRowsCommand(
+        TransactionEventData eventData,
+        DbTransaction transaction,
+        DbConnection connection,
+        OutboxDeliveryNotifications notifications)
+    {
+        var command = CreateCommand(
+            eventData,
+            transaction,
+            connection,
+            notifications.GetWrittenRowIds(),
+            readsRows: true);
+        command.CommandText = $"{command.CommandText}; RELEASE SAVEPOINT {Savepoint}";
+
+        return command;
     }
 
     private static OutboxDeliveryNotifications? FindNotifications(TransactionEventData eventData)
@@ -206,8 +328,10 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
         OutboxDeliveryNotifications notifications)
         => notifications.GetRowsWithoutReading() is { } rows
             ? (rows, null)
-            : (null, new InvalidOperationException(
-                "The outbox rows cannot be read under SERIALIZABLE isolation."));
+            : (null, CannotReadRows());
+
+    private static InvalidOperationException CannotReadRows()
+        => new("The outbox rows cannot be read under SERIALIZABLE isolation.");
 
     private static DbCommand CreateCommand(
         TransactionEventData eventData,

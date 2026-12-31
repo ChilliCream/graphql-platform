@@ -156,12 +156,28 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                 var isInTransaction = _originalDbContext.Database.CurrentTransaction
                     ?.GetDbTransaction() is NpgsqlTransaction;
 
+                // Read before the insert, so that a cancelled insert can still be asked about.
+                var inquiry = observers is not null
+                    && PostgresTransactionInquiry.IsNeeded(
+                        _originalDbContext,
+                        state?.ExternalTransactionId)
+                        ? await PostgresTransactionInquiry
+                            .CreateAsync(connection)
+                            .ConfigureAwait(false)
+                        : null;
+
                 // The row is tracked before the insert runs, so that the commit decides what became
                 // of an insert that was cancelled.
                 if (isInTransaction && observers is not null && state is not null)
                 {
                     state.HasUncommittedMessages = true;
-                    state.ObserveWrite(_originalDbContext, observers, envelope, id, transactionId);
+                    state.ObserveWrite(
+                        _originalDbContext,
+                        observers,
+                        envelope,
+                        id,
+                        transactionId,
+                        inquiry);
                 }
 
                 try
@@ -189,6 +205,10 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                         {
                             notifications.InsertRejected(id);
                         }
+                        else
+                        {
+                            notifications.InsertUnanswered(id, ex);
+                        }
                     }
 
                     throw;
@@ -207,7 +227,8 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                             envelope,
                             id,
                             transactionId,
-                            _originalDbContext.GetSystemTransaction());
+                            _originalDbContext.GetSystemTransaction(),
+                            inquiry);
                     }
 
                     _signal.SetAfterAmbientTransaction();

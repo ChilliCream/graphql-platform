@@ -42,6 +42,8 @@ internal sealed class OutboxDeliveryNotifications
 
     public bool IsSavingRows => _saving.Count > 0;
 
+    public bool HasStagedEntries => _staged.Count > 0;
+
     public Guid[] GetSavingRowIds() => [.. _saving.Select(entry => entry.RowId)];
 
     public void Stage(
@@ -83,6 +85,7 @@ internal sealed class OutboxDeliveryNotifications
         }
 
         entry.TransactionId = transactionId;
+        entry.Inquiry = _state.SaveInquiry;
         _saving.Add(entry);
 
         // Tracked before the save writes it, because a save that is stopped or cancelled may not
@@ -194,13 +197,15 @@ internal sealed class OutboxDeliveryNotifications
         MessageEnvelope envelope,
         Guid rowId,
         Guid transactionId,
-        Guid? externalTransactionId)
+        Guid? externalTransactionId,
+        OutboxTransactionInquiry? inquiry)
     {
         ResolveReplacedTransaction(context);
 
         var entry = new Entry(observers, MessageEnvelope.CopyWithOwnedBody(envelope), rowId, null)
         {
-            TransactionId = transactionId
+            TransactionId = transactionId,
+            Inquiry = inquiry
         };
 
         Track(entry, transactionId, externalTransactionId);
@@ -221,8 +226,71 @@ internal sealed class OutboxDeliveryNotifications
         }
     }
 
+    /// <summary>
+    /// Records that an insert failed without an answer, so a transaction that commits may not
+    /// hold its row.
+    /// </summary>
+    public void InsertUnanswered(Guid rowId, Exception exception)
+    {
+        if (_written.Find(entry => entry.RowId == rowId) is { } written)
+        {
+            written.RowFailure = exception;
+        }
+    }
+
     public bool IsTracking(Guid transactionId)
         => _written.Count > 0 && _transactionId == transactionId;
+
+    /// <summary>
+    /// Returns whether rows are tracked in a transaction that the application can end without
+    /// EF Core.
+    /// </summary>
+    public bool IsTrackingExternal(Guid transactionId)
+        => IsTracking(transactionId) && _isExternalTransaction;
+
+    public Guid[] GetWrittenRowIds() => [.. _written.Select(entry => entry.RowId)];
+
+    /// <summary>
+    /// Records which tracked rows of an external transaction a rollback to a savepoint kept.
+    /// </summary>
+    /// <param name="foundRows">The rows the transaction holds, or <c>null</c> when unknown.</param>
+    /// <param name="failure">Why the rows cannot be read.</param>
+    public void RolledBackToSavepoint(HashSet<Guid>? foundRows, Exception? failure)
+    {
+        foreach (var entry in _written.ToArray())
+        {
+            if (foundRows is null)
+            {
+                entry.RowFailure = failure;
+            }
+            else if (foundRows.Contains(entry.RowId))
+            {
+                continue;
+            }
+            else if (IsStaged(entry))
+            {
+                // A later save can still write the staged entity.
+                entry.IsDiscarded = true;
+            }
+            else
+            {
+                _written.Remove(entry);
+                entry.Report(MessageDeliveryKind.OutboxRolledBack);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Releases the rows of a transaction that the context no longer uses.
+    /// </summary>
+    /// <param name="transactionId">The identifier of the transaction that replaces it.</param>
+    public void Replaced(Guid transactionId)
+    {
+        if (_written.Count > 0 && _transactionId != transactionId)
+        {
+            AbandonTransaction();
+        }
+    }
 
     /// <summary>
     /// Records that a rollback to a savepoint, or an insert or save that did not succeed, may have
@@ -397,7 +465,8 @@ internal sealed class OutboxDeliveryNotifications
         MessageEnvelope envelope,
         Guid rowId,
         Guid? transactionId,
-        Transaction? ambient)
+        Transaction? ambient,
+        OutboxTransactionInquiry? inquiry)
     {
         var entry = new Entry(
             observers,
@@ -405,7 +474,8 @@ internal sealed class OutboxDeliveryNotifications
             rowId,
             null)
         {
-            TransactionId = transactionId
+            TransactionId = transactionId,
+            Inquiry = inquiry
         };
 
         AfterSave(entry, ambient);
@@ -419,14 +489,40 @@ internal sealed class OutboxDeliveryNotifications
             return;
         }
 
-        ambient.TransactionCompleted += (_, args) => entry.Report(
-            args.Transaction?.TransactionInformation.Status switch
+        ambient.TransactionCompleted += (_, args) =>
+        {
+            var (kind, failure) = args.Transaction?.TransactionInformation.Status switch
             {
-                TransactionStatus.Committed => MessageDeliveryKind.OutboxCommitted,
-                TransactionStatus.Aborted => MessageDeliveryKind.OutboxRolledBack,
-                _ => MessageDeliveryKind.OutboxOutcomeUnknown
-            });
+                TransactionStatus.Committed => AskAfterCommit(entry),
+                TransactionStatus.Aborted => (MessageDeliveryKind.OutboxRolledBack, null),
+                _ => (
+                    MessageDeliveryKind.OutboxOutcomeUnknown,
+                    new InvalidOperationException("The transaction ended in doubt."))
+            };
+
+            entry.Report(kind, failure);
+        };
     }
+
+    // The database can have rolled back a transaction that completes as committed.
+    private static (MessageDeliveryKind Kind, Exception? Failure) AskAfterCommit(Entry entry)
+    {
+        var (kind, failure) = Ask(entry);
+
+        if (kind == MessageDeliveryKind.OutboxOutcomeUnknown)
+        {
+            failure ??= new InvalidOperationException(
+                "The database reports the committed transaction as in progress.");
+        }
+
+        return (kind, failure);
+    }
+
+    private static (MessageDeliveryKind Kind, Exception? Failure) Ask(Entry entry)
+        => entry.Inquiry?.Invoke()
+            ?? (
+                MessageDeliveryKind.OutboxOutcomeUnknown,
+                new InvalidOperationException("The id of the transaction was not read."));
 
     private void FailSaving(Guid? transactionId, Exception? exception, bool rejected)
     {
@@ -505,6 +601,8 @@ internal sealed class OutboxDeliveryNotifications
     {
         _transactionId = transactionId;
         _isExternalTransaction = transactionId == externalTransactionId;
+        entry.IsDiscarded = false;
+        entry.RowFailure = null;
         _written.Add(entry);
         _asked.Remove(entry.RowId);
     }
@@ -519,27 +617,47 @@ internal sealed class OutboxDeliveryNotifications
     }
 
     // A transaction that ends unobserved rolled back, unless the application owns it outside
-    // EF Core. A staged entry is reported by its next save or with the disposal of the context.
+    // EF Core, where the database is asked. A staged entry is reported by its next save or with
+    // the disposal of the context.
     private void AbandonTransaction()
     {
         SettleConflict(_transactionId);
 
         foreach (var entry in _written)
         {
-            if (!IsStaged(entry))
+            if (_isExternalTransaction)
             {
-                entry.Report(
-                    _isExternalTransaction
-                        ? MessageDeliveryKind.OutboxOutcomeUnknown
-                        : MessageDeliveryKind.OutboxRolledBack);
+                ReleaseExternal(entry);
             }
-            else if (_isExternalTransaction)
+            else if (!IsStaged(entry))
             {
-                entry.IsOutcomeUnknown = true;
+                entry.Report(MessageDeliveryKind.OutboxRolledBack);
             }
         }
 
         ClearTransaction();
+    }
+
+    private void ReleaseExternal(Entry entry)
+    {
+        var (kind, failure) = Ask(entry);
+
+        // The transaction can have committed without the row.
+        if (kind != MessageDeliveryKind.OutboxRolledBack && entry.RowFailure is not null)
+        {
+            (kind, failure) = (MessageDeliveryKind.OutboxOutcomeUnknown, entry.RowFailure);
+        }
+
+        if (!IsStaged(entry))
+        {
+            entry.Report(kind, failure);
+        }
+        else if (kind != MessageDeliveryKind.OutboxRolledBack && !entry.IsDiscarded)
+        {
+            entry.IsOutcomeUnknown = true;
+            // A commit does not tell whether the save that did not succeed wrote the row.
+            entry.Failure ??= kind == MessageDeliveryKind.OutboxCommitted ? SaveStopped() : failure;
+        }
     }
 
     private void ClearTransaction()
@@ -585,6 +703,21 @@ internal sealed class OutboxDeliveryNotifications
         public object? Entity => entity;
 
         public Guid? TransactionId { get; set; }
+
+        /// <summary>
+        /// Gets or sets how the database is asked about an ambient or external transaction.
+        /// </summary>
+        public OutboxTransactionInquiry? Inquiry { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether a savepoint rollback discarded the row of the staged entity.
+        /// </summary>
+        public bool IsDiscarded { get; set; }
+
+        /// <summary>
+        /// Gets or sets why it is unknown whether the external transaction holds the row.
+        /// </summary>
+        public Exception? RowFailure { get; set; }
 
         /// <summary>
         /// Gets or sets whether a failed save left unknown whether it wrote the staged entity.

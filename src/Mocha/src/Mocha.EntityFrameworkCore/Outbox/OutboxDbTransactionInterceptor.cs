@@ -52,6 +52,27 @@ internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
         return Task.CompletedTask;
     }
 
+    public override DbTransaction TransactionStarted(
+        DbConnection connection,
+        TransactionEndEventData eventData,
+        DbTransaction result)
+    {
+        if (eventData.Context is { } context)
+        {
+            context.GetService<DbContextOutboxState>().Notifications?
+                .Replaced(eventData.TransactionId);
+        }
+
+        return result;
+    }
+
+    public override ValueTask<DbTransaction> TransactionStartedAsync(
+        DbConnection connection,
+        TransactionEndEventData eventData,
+        DbTransaction result,
+        CancellationToken cancellationToken = default)
+        => new(TransactionStarted(connection, eventData, result));
+
     public override DbTransaction TransactionUsed(
         DbConnection connection,
         TransactionEventData eventData,
@@ -60,6 +81,7 @@ internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
         if (eventData.Context is { } context)
         {
             var state = context.GetService<DbContextOutboxState>();
+            state.Notifications?.Replaced(eventData.TransactionId);
             state.ExternalTransactionId = eventData.TransactionId;
         }
 

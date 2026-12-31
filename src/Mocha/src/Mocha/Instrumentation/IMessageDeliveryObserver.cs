@@ -129,11 +129,23 @@ public enum MessageDeliveryKind
     OutboxStaged,
 
     /// <summary>The provider observed the outbox transaction commit.</summary>
+    /// <remarks>
+    /// A context that lives on after its external transaction was committed reports no outcome
+    /// until it lets go of that transaction. A row is still reported as committed when a savepoint
+    /// rollback that EF Core does not see discards it, on the <c>DbTransaction</c> of the
+    /// application or with SQL inside a <c>TransactionScope</c>.
+    /// </remarks>
     OutboxCommitted,
 
     /// <summary>The provider observed the outbox transaction roll back.</summary>
     OutboxRolledBack,
 
+    /// <summary>The provider cannot tell whether the outbox transaction committed.</summary>
+    /// <remarks>
+    /// The event has no exception when an external transaction is still open as its context lets go
+    /// of it, and no later event reports how that transaction ended. In every other case the
+    /// exception says why the outcome is unknown.
+    /// </remarks>
     OutboxOutcomeUnknown,
 
     /// <summary>The scheduling store accepted the envelope.</summary>

@@ -70,6 +70,12 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
 
     public Guid? ExternalTransactionId { get; set; }
 
+    /// <summary>
+    /// Gets or sets how the database is asked about the ambient or external transaction of the
+    /// save in progress.
+    /// </summary>
+    public OutboxTransactionInquiry? SaveInquiry { get; set; }
+
     public void ObserveEntry(
         EntityEntry entry,
         Guid rowId,
@@ -89,7 +95,8 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         MessageDeliveryObservers observers,
         MessageEnvelope envelope,
         Guid rowId,
-        Guid transactionId)
+        Guid transactionId,
+        OutboxTransactionInquiry? inquiry)
     {
         Notifications ??= new OutboxDeliveryNotifications(this);
         Notifications.Written(
@@ -98,7 +105,8 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
             envelope,
             rowId,
             transactionId,
-            ExternalTransactionId);
+            ExternalTransactionId,
+            inquiry);
     }
 
     /// <summary>
@@ -112,6 +120,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         IsSaving = true;
         SaveDatabaseTransactionId = context.Database.CurrentTransaction?.TransactionId;
         _saveTransactionId = null;
+        SaveInquiry = null;
     }
 
     /// <summary>
@@ -187,6 +196,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         HasUnsignaledCommit = false;
         IsSaving = false;
         SaveDatabaseTransactionId = null;
+        SaveInquiry = null;
         _saveTransactionId = null;
         _systemTransaction = null;
         _systemTransactionId = Guid.Empty;

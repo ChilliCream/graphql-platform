@@ -42,18 +42,22 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
         DbContextEventData eventData,
         InterceptionResult<int> result)
     {
-        PrepareSave(eventData.Context);
+        PrepareSave(eventData.Context, CreateInquiry(eventData.Context));
         return result;
     }
 
     /// <inheritdoc />
-    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
         CancellationToken cancellationToken = default)
     {
-        PrepareSave(eventData.Context);
-        return new(result);
+        var inquiry = NeedsInquiry(eventData.Context)
+            ? await CreateInquiryAsync(eventData.Context!).ConfigureAwait(false)
+            : null;
+        PrepareSave(eventData.Context, inquiry);
+
+        return result;
     }
 
     /// <inheritdoc />
@@ -236,7 +240,70 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
         }
     }
 
-    private static void PrepareSave(DbContext? context)
+    // The database is asked later about observed rows that the save writes in a transaction that
+    // the application ends without EF Core.
+    private static bool NeedsInquiry(DbContext? context)
+    {
+        var state = context?.GetService<DbContextOutboxState>();
+
+        return state is { Notifications.HasStagedEntries: true }
+            && PostgresTransactionInquiry.IsNeeded(context!, state.ExternalTransactionId);
+    }
+
+    private static OutboxTransactionInquiry? CreateInquiry(DbContext? context)
+    {
+        if (!NeedsInquiry(context))
+        {
+            return null;
+        }
+
+        try
+        {
+            context!.Database.OpenConnection();
+
+            try
+            {
+                return PostgresTransactionInquiry.Create(
+                    (NpgsqlConnection)context.Database.GetDbConnection());
+            }
+            finally
+            {
+                context.Database.CloseConnection();
+            }
+        }
+        catch (Exception exception)
+        {
+            return PostgresTransactionInquiry.Failed(exception);
+        }
+    }
+
+    private static async ValueTask<OutboxTransactionInquiry> CreateInquiryAsync(DbContext context)
+    {
+        try
+        {
+            // The id is read for the observer, so the cancellation of the save does not stop it.
+            await context.Database
+                .OpenConnectionAsync(CancellationToken.None)
+                .ConfigureAwait(false);
+
+            try
+            {
+                return await PostgresTransactionInquiry
+                    .CreateAsync((NpgsqlConnection)context.Database.GetDbConnection())
+                    .ConfigureAwait(false);
+            }
+            finally
+            {
+                await context.Database.CloseConnectionAsync().ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception)
+        {
+            return PostgresTransactionInquiry.Failed(exception);
+        }
+    }
+
+    private static void PrepareSave(DbContext? context, OutboxTransactionInquiry? inquiry)
     {
         if (context is null)
         {
@@ -246,6 +313,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
         var isAtomic = IsSaveAtomic(context);
         var state = context.GetService<DbContextOutboxState>();
         state.BeginSave(context);
+        state.SaveInquiry = inquiry;
 
         if (isAtomic && !state.HasStagedMessages)
         {
