@@ -147,6 +147,8 @@ public sealed class HarnessListenerTests
         var delivering = host.Recorder.Pending();
         host.Script.Release();
         await host.Signals.SeenAsync(MessageDeliveryKind.Acknowledged, CT);
+        // The worker sends beside the test, so the delivery can finish before the send returns.
+        await host.Signals.SeenAsync(MessageDeliveryKind.TransportSent, CT);
 
         // assert
         Assert.Empty(parked);
