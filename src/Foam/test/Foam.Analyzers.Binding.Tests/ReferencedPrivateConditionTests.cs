@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Foam.Analyzers.Tests;
 
-public sealed class ReferencedPrivateConditionTests
+public sealed partial class ReferencedPrivateConditionTests
 {
     private const string Imports = """
         using Foam;

@@ -1198,6 +1198,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                 Track(condition, GeneratedTypeNames.For(compilation).Format(condition));
             }
         }
+        var supplies = full
+            ? new EquatableArray<string>(ReadTypes(args[3]).Where(CanReadSupply).Select(ReadSupply))
+            : default;
         if (hasConditionNameCollision
             || full && (ReadTypes(args[2]).Any(HasCollision) || ReadTypes(args[3]).Any(HasCollision)))
         {
@@ -1260,8 +1263,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                         .ThenBy(static pair => pair.Scope, StringComparer.Ordinal)),
             ScopeType = scope,
             Resources = full ? RuntimeTypes(args[2]) : default,
-            // RuntimeTypes leaves out the types that this project cannot name. No step that it can call needs one.
-            Supplies = full ? RuntimeTypes(args[3]) : default,
+            Supplies = supplies,
             PreservesChildValue = full && args[4].Value is true,
             HandledChildErrors = data
                 .NamedArguments.FirstOrDefault(static argument => argument.Key == "HandledChildErrors")
@@ -1278,6 +1280,18 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             ),
             HasImplicitConversion = type.HasImplicitConversion()
         };
+
+        bool CanReadSupply(ITypeSymbol resource)
+            => CanNameType(resource)
+            || FindInaccessibleType(resource)
+                is { ContainingType: null, DeclaredAccessibility: Accessibility.Internal };
+
+        string ReadSupply(ITypeSymbol resource)
+        {
+            var fact = GeneratedTypeNames.For(compilation).Format(resource, runtime: true);
+            Track(resource, fact);
+            return fact;
+        }
 
         StepInputInfo ReadInput(IParameterSymbol parameter)
             => StepInputInspector.CreateInput(parameter, compilation, _symbols, writeTypeArgument: ReadNamedCondition);

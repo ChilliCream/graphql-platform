@@ -33,6 +33,12 @@ internal static class PrivateConditionScopes
                     yield return scope;
                 }
             }
+            else if (consumer is not null
+                && named.DeclaredAccessibility == Accessibility.Internal
+                && !named.IsInternalVisibleTo(consumer))
+            {
+                yield return Global + named.ContainingAssembly.Name;
+            }
             foreach (var argument in named.TypeArguments)
             {
                 foreach (var scope in Read(argument, consumer))

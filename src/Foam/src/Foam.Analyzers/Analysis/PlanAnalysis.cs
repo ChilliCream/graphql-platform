@@ -274,7 +274,9 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             Services = _state.Services is null ? default : new(_state.Services),
             OptionalResources = _state.OptionalResources is null ? default : new(_state.OptionalResources),
             HasUnknownServices = _state.HasUnknownServices,
-            Supplies = _state.Supplied is null ? default : PlanAnalysisState.Sorted(_state.Supplied),
+            Supplies = _state.Supplied is null
+                ? default
+                : PlanAnalysisState.Sorted(_state.Supplied.Where(fact => inaccessible?.Contains(fact) != true)),
             PreservesChildValue = result.Value.Identity == _state.ChildResult,
             HandledChildErrors = result.HandledChildErrors,
             RecoversChild = _state.RecoversChild
@@ -328,7 +330,8 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         bool Include((string Fact, string Scope) condition)
         {
             if (!postconditions.Returns.Contains(condition.Fact)
-                && !postconditions.Inputs.Any(input => input.Ensures.Contains(condition.Fact)))
+                && !postconditions.Inputs.Any(input => input.Ensures.Contains(condition.Fact))
+                && _state.Supplied?.Contains(condition.Fact) != true)
             {
                 return false;
             }
