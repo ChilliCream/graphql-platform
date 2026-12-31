@@ -4,6 +4,7 @@
     <Project Path="src/Foam.AspNetCore/Foam.AspNetCore.csproj" />
     <Project Path="src/Foam.Resilience/Foam.Resilience.csproj" />
     <Project Path="src/Foam.Testing/Foam.Testing.csproj" />
+    <Project Path="src/Foam.Testing/Compilation/Foam.Testing.Compilation.csproj" />
     <Project Path="src/Foam.Analyzers/Foam.Analyzers.csproj" />
     <Project Path="src/Foam.CodeFixes/Foam.CodeFixes.csproj" />
   </Folder>
