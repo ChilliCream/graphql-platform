@@ -93,10 +93,10 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     public IFeatureCollection Features { get; } = new FeatureCollection();
 
     /// <summary>
-    /// Gets a value indicating whether this endpoint can run its pipeline for a message that it did
-    /// not take from its source.
+    /// Gets a value indicating whether <see cref="RedeliverAsync"/> of this endpoint can run its
+    /// pipeline for a message that it did not take from its source.
     /// </summary>
-    protected virtual bool SupportsRedelivery => false;
+    public virtual bool SupportsRedelivery => false;
 
     /// <summary>
     /// Processes a single incoming message through the receive pipeline.

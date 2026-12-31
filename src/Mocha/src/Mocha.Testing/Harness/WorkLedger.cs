@@ -25,6 +25,16 @@ internal sealed class WorkLedger(TimeProvider clock)
     private readonly Dictionary<Guid, HarnessEvent> _unknown = [];
     private readonly HashSet<Guid> _relayed = [];
 
+    // The redeliveries of the harness that have not ended, by their delivery id.
+    private readonly Dictionary<string, HarnessEvent> _redeliveries = [];
+
+    /// <summary>
+    /// Counts a redelivery as work until <see cref="EndRedelivery"/>.
+    /// </summary>
+    public void StartRedelivery(HarnessEvent item) => _redeliveries[item.DeliveryId!] = item;
+
+    public void EndRedelivery(string deliveryId) => _redeliveries.Remove(deliveryId);
+
     public void Account(HarnessEvent item)
     {
         switch (item.Stage)
@@ -72,6 +82,7 @@ internal sealed class WorkLedger(TimeProvider clock)
         _committed.Clear();
         _unknown.Clear();
         _relayed.Clear();
+        _redeliveries.Clear();
     }
 
     /// <summary>
@@ -159,6 +170,16 @@ internal sealed class WorkLedger(TimeProvider clock)
                 if (!relayed.Contains(row) && ledger.IsDue(committed))
                 {
                     pending.Add(new(PendingWorkKind.Outbox, committed));
+                }
+            }
+
+            foreach (var (deliveryId, redelivery) in ledger._redeliveries)
+            {
+                // While its receive scope is open, the scope stands for the redelivery. Before
+                // that and after it, an exception can still leave the pipeline.
+                if (!ledger._scopes.Values.Any(s => s.DeliveryId == deliveryId))
+                {
+                    pending.Add(new(PendingWorkKind.Redelivery, redelivery));
                 }
             }
         }

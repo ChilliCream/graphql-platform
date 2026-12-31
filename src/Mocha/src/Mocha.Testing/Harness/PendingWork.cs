@@ -10,7 +10,8 @@ internal enum PendingWorkKind
     Send,
     QueuedCopy,
     Scheduled,
-    Outbox
+    Outbox,
+    Redelivery
 }
 
 /// <summary>

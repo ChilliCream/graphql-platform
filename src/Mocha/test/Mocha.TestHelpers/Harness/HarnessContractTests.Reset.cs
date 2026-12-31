@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Mocha.Middlewares;
 using Mocha.Sagas;
 using Mocha.Testing;
 using Xunit;
@@ -391,6 +392,16 @@ public abstract partial class HarnessContractTests
             ("harness.StartAsync", () => harness.StartAsync(TestToken)),
             ("harness.WaitUntilIdleAsync", () => harness.WaitUntilIdleAsync(TestToken)),
             ("harness.ResetAsync", () => harness.ResetAsync(TestToken)),
+            (
+                "harness.RedeliverAsync",
+                () => harness.RedeliverAsync(
+                    new Consumed<OrderPlaced>(
+                        new OrderPlaced("o1"),
+                        new MessageEnvelope(),
+                        typeof(IgnoringOrderHandler),
+                        1),
+                    TestToken)
+            ),
             ("harness.Verify", () => Task.Run(harness.Verify, TestToken)),
             ("harness.Published" + order, Read(harness.Published<OrderPlaced>)),
             ("harness.Sent" + order, Read(harness.Sent<OrderPlaced>)),

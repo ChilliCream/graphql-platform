@@ -21,6 +21,26 @@ internal static partial class ThrowHelper
             + "the transport cannot empty its queues.\n"
             + "Run this test on a transport that does (in-memory, PostgreSQL).");
 
+    public static MessageBusTestHarnessException RedeliveryNotRecorded(string messageType)
+        => new(
+            $"harness.RedeliverAsync needs an entry from harness.Consumed<{messageType}>() "
+            + "of this host.");
+
+    public static MessageBusTestHarnessException RedeliveryNotSupported(string transport)
+        => new(
+            $"harness.RedeliverAsync is not supported on {transport}: "
+            + "the transport cannot deliver a message to one handler again.\n"
+            + "Run this test on a transport that does (in-memory, PostgreSQL).");
+
+    public static MessageBusTestHarnessException RedeliveryFailed(
+        string messageType,
+        string handler,
+        Exception exception)
+        => new(
+            $"harness.RedeliverAsync of {messageType} to {handler} failed. "
+            + "The inner exception says why.",
+            exception);
+
     public static MessageBusTestHarnessException ResetCancelled(string busy)
     {
         const string message =

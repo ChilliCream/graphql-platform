@@ -78,6 +78,11 @@ internal sealed record HarnessEvent
 
     public Consumer? Consumer { get; init; }
 
+    /// <summary>
+    /// The receive endpoint that accepted the message, on the events of a received message.
+    /// </summary>
+    public ReceiveEndpoint? Endpoint { get; init; }
+
     public Consumer? Sender { get; init; }
 
     public int? Attempt { get; init; }

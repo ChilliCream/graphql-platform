@@ -197,6 +197,7 @@ internal sealed class HarnessTree
                     + HarnessText.OneLine(failure)
                 : "committed to the outbox, not sent",
             PendingWorkKind.Receive => ReceiveLineOf(item),
+            PendingWorkKind.Redelivery => "being delivered again",
             _ => item.DueTime is { } due
                 ? $"due since {due.UtcDateTime:O}, not delivered"
                 : QueuedOn(item.Address)

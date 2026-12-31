@@ -80,6 +80,7 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             OutboxRowId = delivery.OutboxRowId,
             Host = delivery.Host,
             Consumer = delivery.Consumer,
+            Endpoint = (context as IMessageContext)?.Endpoint,
             Sender = delivery.Sender,
             Attempt = delivery.Attempt,
             Origin = context is IDispatchContext dispatch ? OriginOf(dispatch) : null

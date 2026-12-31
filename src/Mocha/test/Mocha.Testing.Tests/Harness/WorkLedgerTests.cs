@@ -217,6 +217,36 @@ public sealed class WorkLedgerTests
         Assert.Empty(Pending(ledger));
     }
 
+    [Fact]
+    public void Pending_Should_ListTheRedelivery_When_NoReceiveScopeOfItIsOpen()
+    {
+        // arrange
+        var ledger = new WorkLedger(TimeProvider.System);
+        var received = new HarnessEvent
+        {
+            Stage = HarnessStage.ReceiveStarted,
+            Work = new object(),
+            DeliveryId = "d1"
+        };
+
+        // act
+        ledger.StartRedelivery(
+            new HarnessEvent { Stage = HarnessStage.Delivery, DeliveryId = "d1" });
+        var started = Kinds(ledger);
+        ledger.Account(received);
+        var open = Kinds(ledger);
+        // An exception can still leave the pipeline after the scope.
+        ledger.Account(received with { Stage = HarnessStage.ReceiveEnded });
+        var closed = Kinds(ledger);
+        ledger.EndRedelivery("d1");
+
+        // assert
+        Assert.Equal([PendingWorkKind.Redelivery], started);
+        Assert.Equal([PendingWorkKind.Receive], open);
+        Assert.Equal([PendingWorkKind.Redelivery], closed);
+        Assert.Empty(Pending(ledger));
+    }
+
     [Theory]
     [InlineData(MessageDeliveryKind.TransportSending, MessageDeliveryKind.TransportSent)]
     [InlineData(MessageDeliveryKind.TransportSending, MessageDeliveryKind.TransportFailed)]
@@ -839,6 +869,8 @@ public sealed class WorkLedgerTests
         ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
         ledger.Account(
             Outbox(MessageDeliveryKind.OutboxOutcomeUnknown) with { OutboxRowId = s_otherRow });
+        ledger.StartRedelivery(
+            new HarnessEvent { Stage = HarnessStage.Delivery, DeliveryId = "d2" });
         var before = Kinds(ledger);
 
         // act

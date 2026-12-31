@@ -16,6 +16,12 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     private readonly List<(string? MessageId, UnansweredRequest Request)> _candidates = [];
     private UnansweredRequest? _unanswered;
 
+    // The redeliveries that failed with an exception that no wait has thrown yet.
+    private readonly Queue<(HarnessEvent Redelivery, Exception Exception)> _failedRedeliveries = [];
+
+    // Raised when the redeliveries that are running can no longer fail the test.
+    private int _generation;
+
     /// <summary>
     /// The number of waits that have not been completed yet.
     /// </summary>
@@ -43,32 +49,58 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
             // A receiver that started since the send makes the copy count as pending.
             _candidates.RemoveAll(c => _ledger.HasConsumedCopy(c.MessageId));
             JudgeRequest(item);
-
-            if (_waiters.Count == 0)
-            {
-                return;
-            }
-
-            if (WaitFailure() is null && PendingCore().Count > 0)
-            {
-                return;
-            }
-
-            // Each waiter gets an exception of its own.
-            ended = [.. _waiters.Select(w => (w, WaitFailure()))];
-            _waiters.Clear();
+            ended = TakeEndedWaiters();
         }
 
-        foreach (var (waiter, failure) in ended)
+        Complete(ended);
+    }
+
+    /// <summary>
+    /// Counts a redelivery as work until it is ended. Returns what
+    /// <see cref="EndRedelivery"/> needs.
+    /// </summary>
+    public int StartRedelivery(HarnessEvent redelivery)
+    {
+        lock (_sync)
         {
-            if (failure is null)
+            _ledger.StartRedelivery(redelivery);
+            _tree.Observe(redelivery);
+            return _generation;
+        }
+    }
+
+    /// <summary>
+    /// Ends a redelivery. Its exception is kept, unless <see cref="DiscardRedeliveries"/> or
+    /// <see cref="Clear"/> was called since it started.
+    /// </summary>
+    public void EndRedelivery(HarnessEvent redelivery, int generation, Exception? exception)
+    {
+        (TaskCompletionSource Waiter, MessageBusTestHarnessException? Failure)[] ended;
+
+        lock (_sync)
+        {
+            _ledger.EndRedelivery(redelivery.DeliveryId!);
+
+            if (exception is not null && generation == _generation)
             {
-                waiter.SetResult();
+                _failedRedeliveries.Enqueue((redelivery, exception));
             }
-            else
-            {
-                waiter.SetException(failure);
-            }
+
+            ended = TakeEndedWaiters();
+        }
+
+        Complete(ended);
+    }
+
+    /// <summary>
+    /// Forgets the exceptions of the redeliveries, also of those that are still running.
+    /// </summary>
+    public void DiscardRedeliveries()
+    {
+        lock (_sync)
+        {
+            _generation++;
+            _failedRedeliveries.Clear();
         }
     }
 
@@ -106,6 +138,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
             _attempts.Clear();
             _candidates.Clear();
             _unanswered = null;
+            DiscardRedeliveries();
             ended = [.. _waiters];
             _waiters.Clear();
         }
@@ -159,8 +192,9 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// Fails while the outcome of an outbox row is unknown or the host has pending work, and then,
-    /// unless unread failures are allowed, for the failures that were not read. Changes nothing.
+    /// Fails while the outcome of an outbox row is unknown or the host has pending work, then for
+    /// a failed redelivery, and then, unless unread failures are allowed, for the failures that
+    /// were not read. Changes nothing.
     /// </summary>
     public void Verify(bool unreadFailuresAllowed)
     {
@@ -173,6 +207,8 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
             {
                 throw ThrowHelper.EndedWhileBusy(_tree.Render(pending));
             }
+
+            ThrowIfRedeliveryFailed();
 
             if (!unreadFailuresAllowed && _attempts.Unread() is { Length: > 0 } unread)
             {
@@ -198,9 +234,23 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     /// <summary>
     /// Completes when the host has no pending work. Fails for a request that nothing can answer
     /// and for an outbox row with an unknown outcome, and with the list of the pending work when
-    /// the token is cancelled first.
+    /// the token is cancelled first. An idle host fails once for each failed redelivery.
     /// </summary>
     public async Task WaitUntilIdleAsync(CancellationToken cancellationToken)
+    {
+        await WaitForNoPendingWorkAsync(cancellationToken).ConfigureAwait(false);
+
+        lock (_sync)
+        {
+            // The wait that throws it has read it.
+            if (_failedRedeliveries.TryDequeue(out var failed))
+            {
+                throw RedeliveryFailure(failed);
+            }
+        }
+    }
+
+    private async Task WaitForNoPendingWorkAsync(CancellationToken cancellationToken)
     {
         var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -249,7 +299,54 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
         }
     }
 
+    // Called under the lock. The waiters that can be completed, each with its failure.
+    private (TaskCompletionSource Waiter, MessageBusTestHarnessException? Failure)[]
+        TakeEndedWaiters()
+    {
+        if (_waiters.Count == 0 || (WaitFailure() is null && PendingCore().Count > 0))
+        {
+            return [];
+        }
+
+        // Each waiter gets an exception of its own.
+        (TaskCompletionSource, MessageBusTestHarnessException?)[] ended =
+            [.. _waiters.Select(w => (w, WaitFailure()))];
+        _waiters.Clear();
+        return ended;
+    }
+
+    private static void Complete(
+        (TaskCompletionSource Waiter, MessageBusTestHarnessException? Failure)[] ended)
+    {
+        foreach (var (waiter, failure) in ended)
+        {
+            if (failure is null)
+            {
+                waiter.SetResult();
+            }
+            else
+            {
+                waiter.SetException(failure);
+            }
+        }
+    }
+
     private IReadOnlyList<PendingWork> PendingCore() => WorkLedger.Pending([_ledger]);
+
+    private void ThrowIfRedeliveryFailed()
+    {
+        if (_failedRedeliveries.TryPeek(out var failed))
+        {
+            throw RedeliveryFailure(failed);
+        }
+    }
+
+    private MessageBusTestHarnessException RedeliveryFailure(
+        (HarnessEvent Redelivery, Exception Exception) failed)
+        => ThrowHelper.RedeliveryFailed(
+            _tree.MessageOf(failed.Redelivery).Type,
+            failed.Redelivery.Consumer!.Name,
+            failed.Exception);
 
     private void ThrowIfBusy(string call)
     {
@@ -260,6 +357,8 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
         {
             throw ThrowHelper.ReadWhileBusy(call, _tree.Render(pending));
         }
+
+        ThrowIfRedeliveryFailed();
     }
 
     private void ThrowIfWaitCannotSucceed()

@@ -12,4 +12,7 @@ namespace Mocha.Testing;
 /// <param name="Attempt">
 /// The number of the attempt, counted from 1 across retries and redeliveries.
 /// </param>
-public sealed record Consumed<T>(T Message, MessageEnvelope Envelope, Type Handler, int Attempt);
+public sealed record Consumed<T>(T Message, MessageEnvelope Envelope, Type Handler, int Attempt)
+{
+    internal RecordedDelivery Recorded { get; init; }
+}

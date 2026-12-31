@@ -9,7 +9,9 @@ namespace Mocha.Testing;
 /// </summary>
 /// <remarks>
 /// After a <see cref="ResetAsync"/> that did not finish, every method except
-/// <see cref="ToString"/> throws <see cref="MessageBusTestHarnessException"/>.
+/// <see cref="ToString"/> throws <see cref="MessageBusTestHarnessException"/>. After a failed
+/// <see cref="RedeliverAsync{T}"/>, <see cref="Verify"/> and the lists throw it until
+/// <see cref="WaitUntilIdleAsync"/> has thrown it or <see cref="ResetAsync"/> was called.
 /// </remarks>
 public sealed class MessageBusTestHarness
 {
@@ -59,7 +61,8 @@ public sealed class MessageBusTestHarness
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <exception cref="MessageBusTestHarnessException">
     /// A transport does not report its queue deliveries, a request was sent that nothing in the
-    /// host can answer, or the outcome of an outbox transaction is unknown.
+    /// host can answer, the outcome of an outbox transaction is unknown, or an exception left the
+    /// receive pipeline of a <see cref="RedeliverAsync{T}"/>.
     /// </exception>
     /// <exception cref="OperationCanceledException">
     /// The token was cancelled while the host was busy. The message lists the pending work.
@@ -74,8 +77,8 @@ public sealed class MessageBusTestHarness
 
     /// <summary>
     /// The check at the end of a test: throws while the host still has messaging work, when a
-    /// handler failed and the test did not read it, or when a message was lost without a failed
-    /// handler. It does not wait and changes nothing.
+    /// handler failed and the test did not read it, when a message was lost without a failed
+    /// handler, or when a redelivery failed. It does not wait and changes nothing.
     /// </summary>
     /// <remarks>
     /// A failed attempt is read once <see cref="Failed{T}"/> or <see cref="DeadLettered{T}"/> was
@@ -87,9 +90,9 @@ public sealed class MessageBusTestHarness
     /// <see cref="MessageBusTestHarnessOptions.AllowUnreadFailures"/> turns off these checks only.
     /// </remarks>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, a failure was not read, a message was lost without a failed handler, the
-    /// outcome of an outbox transaction is unknown, or a transport does not report its queue
-    /// deliveries.
+    /// The host is busy, a failure was not read, a message was lost without a failed handler, a
+    /// redelivery failed, the outcome of an outbox transaction is unknown, or a transport does
+    /// not report its queue deliveries.
     /// </exception>
     public void Verify()
     {
@@ -98,6 +101,73 @@ public sealed class MessageBusTestHarness
 
         var options = _services.GetRequiredService<MessageBusTestHarnessOptions>();
         _recorder.Verify(options.UnreadFailuresAllowed);
+    }
+
+    /// <summary>
+    /// Delivers the message of a consumed entry once more, to the handler of that entry only, as
+    /// a broker does that delivers a message twice. It returns when the delivery has started, so
+    /// await <see cref="WaitUntilIdleAsync"/> for its end.
+    /// </summary>
+    /// <remarks>
+    /// The delivery adds an entry to <see cref="Consumed{T}"/> or <see cref="Failed{T}"/> with
+    /// the same message id, unless an inbox finds the duplicate and the handler does not run.
+    /// </remarks>
+    /// <typeparam name="T">The type that the list of the entry was read as.</typeparam>
+    /// <param name="delivery">An entry that this harness returned.</param>
+    /// <param name="cancellationToken">
+    /// Cancels the start. A handler that runs is cancelled by <see cref="ResetAsync"/>.
+    /// </param>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// This harness did not record the entry, or the transport cannot deliver a message to one
+    /// handler again. An exception that leaves the receive pipeline is the inner exception of
+    /// what the next <see cref="WaitUntilIdleAsync"/> throws.
+    /// </exception>
+    public Task RedeliverAsync<T>(Consumed<T> delivery, CancellationToken cancellationToken)
+    {
+        ThrowIfUnusable("harness.RedeliverAsync");
+        ArgumentNullException.ThrowIfNull(delivery);
+
+        if (delivery.Recorded.Recorder != _recorder)
+        {
+            throw ThrowHelper.RedeliveryNotRecorded(MessageTypeName.Format(typeof(T)));
+        }
+
+        var attempt = delivery.Recorded.Attempt;
+        var endpoint = attempt.Event.Endpoint!;
+        var consumer = attempt.Event.Consumer!;
+
+        if (!endpoint.SupportsRedelivery)
+        {
+            throw ThrowHelper.RedeliveryNotSupported(endpoint.Transport.Name);
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
+
+        var redelivery = new HarnessEvent
+        {
+            Stage = HarnessStage.Delivery,
+            MessageId = attempt.Envelope!.MessageId,
+            Envelope = attempt.Envelope,
+            Source = endpoint.Source.Address?.ToString(),
+            DeliveryId = Guid.NewGuid().ToString("D"),
+            Consumer = consumer
+        };
+        var generation = _recorder.StartRedelivery(redelivery);
+
+        // The endpoint counts the delivery before this call returns, so a later reset sees it.
+        // The token of the caller covers the start only.
+        var running = endpoint.RedeliverAsync(
+            attempt.Envelope,
+            consumer,
+            redelivery.DeliveryId,
+            CancellationToken.None);
+
+        _ = ObserveRedeliveryAsync(running, redelivery, generation);
+
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -124,6 +194,9 @@ public sealed class MessageBusTestHarness
 
         var runtime = _services.GetRequiredService<IMessagingRuntime>();
         ThrowIfQueuesCannotBeEmptied(runtime);
+
+        // The reset cancels the running redeliveries, which is no failure.
+        _recorder.DiscardRedeliveries();
 
         try
         {
@@ -378,6 +451,23 @@ public sealed class MessageBusTestHarness
         }
     }
 
+    // Never fails: the recorder keeps the exception for the test.
+    private async Task ObserveRedeliveryAsync(
+        ValueTask running,
+        HarnessEvent redelivery,
+        int generation)
+    {
+        try
+        {
+            await running.ConfigureAwait(false);
+            _recorder.EndRedelivery(redelivery, generation, exception: null);
+        }
+        catch (Exception ex)
+        {
+            _recorder.EndRedelivery(redelivery, generation, ex);
+        }
+    }
+
     // A transport that is not started is not cleared, so it cannot refuse.
     private static void ThrowIfQueuesCannotBeEmptied(IMessagingRuntime runtime)
     {
@@ -427,8 +517,11 @@ public sealed class MessageBusTestHarness
             call,
             covers: null,
             static ended => ended.Message,
-            static (message, ended)
-                => new(message, ended.Envelope!, ended.Handler!, ended.Attempt!.Value));
+            (message, ended)
+                => new(message, ended.Envelope!, ended.Handler!, ended.Attempt!.Value)
+                {
+                    Recorded = new(_recorder, ended)
+                });
 
     private Failed<T>[] ReadFailed<T>(
         string call,
