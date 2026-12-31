@@ -383,7 +383,7 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
         try
         {
             var released = await transport.MessageStore
-                .ReleaseLeasedMessagesAsync(
+                .ReleaseLeasedMessagesAndReturnIdsAsync(
                     transportMessageIds,
                     _consumerId,
                     CancellationToken.None)

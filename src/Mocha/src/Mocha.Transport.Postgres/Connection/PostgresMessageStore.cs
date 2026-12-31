@@ -545,9 +545,17 @@ public sealed class PostgresMessageStore
     /// Releases the messages that are still leased by the specified consumer back to the queue
     /// without counting the interrupted delivery, so they are eligible for delivery immediately.
     /// Messages that were deleted or already released are not affected.
-    /// Returns the transport message identifiers of the released messages.
     /// </summary>
-    public async Task<IReadOnlyList<Guid>> ReleaseLeasedMessagesAsync(
+    public Task ReleaseLeasedMessagesAsync(
+        Guid[] transportMessageIds,
+        Guid consumerId,
+        CancellationToken cancellationToken)
+        => ReleaseLeasedMessagesAndReturnIdsAsync(
+            transportMessageIds,
+            consumerId,
+            cancellationToken);
+
+    internal async Task<IReadOnlyList<Guid>> ReleaseLeasedMessagesAndReturnIdsAsync(
         Guid[] transportMessageIds,
         Guid consumerId,
         CancellationToken cancellationToken)
