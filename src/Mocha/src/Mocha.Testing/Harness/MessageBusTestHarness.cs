@@ -464,6 +464,28 @@ public sealed class MessageBusTestHarness
     }
 
     /// <summary>
+    /// Takes the requests of the type and never answers them. A handler of the host that waits for
+    /// one is parked until the request is due.
+    /// </summary>
+    internal void PlayWithoutReply(Type requestType)
+    {
+        var timeout = _services
+            .GetRequiredService<IMessagingRuntime>()
+            .Services
+            .GetRequiredService<DeferredResponseManager>()
+            .DefaultTimeout;
+
+        Play(
+            requestType,
+            context =>
+            {
+                // A request has a message id and a send time once it was received.
+                _recorder.LeaveUnanswered(context.MessageId!, context.SentAt!.Value + timeout);
+                return ValueTask.CompletedTask;
+            });
+    }
+
+    /// <summary>
     /// Refuses a call after a reset that left the host unclean.
     /// </summary>
     internal void ThrowIfUnusable(string call)

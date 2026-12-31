@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.Events;
 using Mocha.Testing;
 using Xunit;
@@ -164,6 +165,37 @@ public abstract partial class HarnessContractTests
         await Assert
             .ThrowsAnyAsync<OperationCanceledException>(() => request)
             .ConfigureAwait(false);
+    }
+
+    [Fact]
+    public async Task NeverReply_Should_ParkTheHandlerOfTheHost_When_TheClockIsATestClock()
+    {
+        // arrange
+        var gates = new Gates();
+        gates.Release("o1");
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder =>
+                {
+                    builder.Services.AddSingleton(gates);
+                    builder.Services.AddSingleton<TimeProvider>(
+                        new FakeTimeProvider(DateTimeOffset.UtcNow));
+                    builder.AddEventHandler<ChargingOrderHandler>();
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        host.Harness.On<ChargeCardRequest>().NeverReply();
+        await PublishOrderAsync(host, "o1").ConfigureAwait(false);
+
+        // act
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(["held o1"], gates.Handled);
+        Assert.Single(host.Harness.Requested<ChargeCardRequest>());
+        Assert.Empty(host.Harness.Consumed());
+        host.Harness.Verify();
+        await gates.CancelRequestsAsync().ConfigureAwait(false);
     }
 
     [Fact]

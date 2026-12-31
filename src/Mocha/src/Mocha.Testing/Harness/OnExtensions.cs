@@ -68,13 +68,17 @@ public static class OnExtensions
     /// The harness takes every request of this type and never answers, so its caller waits until
     /// its timeout or cancellation.
     /// </summary>
+    /// <remarks>
+    /// On a test clock, a handler of the host that waits for such a request does not keep the host
+    /// busy before the request has timed out.
+    /// </remarks>
     /// <param name="on">The request type that the harness handles.</param>
     public static void NeverReply<TRequest>(this IOn<TRequest, IEventRequest> on)
     {
         ArgumentNullException.ThrowIfNull(on);
 
         var request = (On<TRequest>)(object)on;
-        request.Harness.Play(typeof(TRequest), static _ => ValueTask.CompletedTask);
+        request.Harness.PlayWithoutReply(typeof(TRequest));
     }
 
     /// <summary>

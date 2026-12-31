@@ -579,6 +579,53 @@ public sealed class WorkLedgerTests
     }
 
     [Fact]
+    public void Pending_Should_ParkTheRequester_When_ItsRequestGetsNoAnswerBeforeItIsDue()
+    {
+        // arrange
+        var clock = new FakeTimeProvider(s_now);
+        var ledger = Delivering(clock);
+        Request(ledger, "r1");
+        ledger.LeaveUnanswered("r1", s_later);
+        var parked = Kinds(ledger);
+
+        // act
+        clock.Advance(TimeSpan.FromHours(1));
+
+        // assert
+        Assert.Empty(parked);
+        Assert.Equal([PendingWorkKind.Receive, PendingWorkKind.QueuedCopy], Kinds(ledger));
+    }
+
+    [Fact]
+    public void Pending_Should_KeepTheRequester_When_NoAnswerIsAwaitedOnTheSystemClock()
+    {
+        // arrange
+        var ledger = Delivering(TimeProvider.System);
+        Request(ledger, "r1");
+
+        // act
+        ledger.LeaveUnanswered("r1", DateTimeOffset.MaxValue);
+
+        // assert
+        Assert.Equal([PendingWorkKind.Receive, PendingWorkKind.QueuedCopy], Kinds(ledger));
+    }
+
+    [Fact]
+    public void Pending_Should_KeepTheRequester_When_ItsNextAttemptStarts()
+    {
+        // arrange
+        var ledger = Delivering(new FakeTimeProvider(s_now));
+        Request(ledger, "r1");
+        ledger.LeaveUnanswered("r1", s_later);
+
+        // act
+        ledger.Account(Retrying() with { Delivery = MessageDeliveryKind.AttemptStarted });
+
+        // assert
+        Assert.Equal([PendingWorkKind.Receive, PendingWorkKind.QueuedCopy], Kinds(ledger));
+    }
+
+    [Fact]
     public void Pending_Should_BeEmpty_When_AMessageIsOnlyStaged()
     {
         // arrange
@@ -1092,6 +1139,21 @@ public sealed class WorkLedgerTests
         ledger.Account(Copy(MessageDeliveryKind.Enqueued, Orders));
         ledger.Account(Receive(HarnessStage.ReceiveStarted, new object()));
         return ledger;
+    }
+
+    // The handler of the delivery "d1" sends a request, and the dispatch of it ends.
+    private static void Request(WorkLedger ledger, string requestId)
+    {
+        var work = new object();
+        ledger.Account(
+            new HarnessEvent
+            {
+                Stage = HarnessStage.DispatchStarted,
+                Work = work,
+                MessageId = requestId,
+                Requester = (Orders, "d1")
+            });
+        ledger.Account(new HarnessEvent { Stage = HarnessStage.DispatchEnded, Work = work });
     }
 
     private static IReadOnlyList<PendingWork> Pending(params WorkLedger[] ledgers)

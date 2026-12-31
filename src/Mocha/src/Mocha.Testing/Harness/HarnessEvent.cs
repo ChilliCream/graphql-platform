@@ -60,6 +60,12 @@ internal sealed record HarnessEvent
 
     public string? DeliveryId { get; init; }
 
+    /// <summary>
+    /// The queue and the delivery of the handler that sends a request, on the start of that
+    /// dispatch, or null when no handler sends it.
+    /// </summary>
+    public (string Source, string DeliveryId)? Requester { get; init; }
+
     public string? Token { get; init; }
 
     public ParkedDeliveryKind? Parked { get; init; }

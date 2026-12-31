@@ -28,6 +28,12 @@ internal sealed class WorkLedger(TimeProvider clock)
     // The redeliveries of the harness that have not ended, by their delivery id.
     private readonly Dictionary<string, HarnessEvent> _redeliveries = [];
 
+    // The deliveries whose handler sent a request, by the message id of that request.
+    private readonly Dictionary<string, DeliveryKey> _requesters = [];
+
+    // The requests that get no answer, each with the time at which its caller gives up.
+    private readonly Dictionary<string, DateTimeOffset> _unanswered = [];
+
     /// <summary>
     /// Counts a redelivery as work until <see cref="EndRedelivery"/>.
     /// </summary>
@@ -35,12 +41,29 @@ internal sealed class WorkLedger(TimeProvider clock)
 
     public void EndRedelivery(string deliveryId) => _redeliveries.Remove(deliveryId);
 
+    /// <summary>
+    /// Does not count a handler that waits for this request as work before the request is due.
+    /// On the system clock the time out comes by itself, so the handler stays work.
+    /// </summary>
+    public void LeaveUnanswered(string requestId, DateTimeOffset due)
+    {
+        if (clock != TimeProvider.System)
+        {
+            _unanswered[requestId] = due;
+        }
+    }
+
     public void Account(HarnessEvent item)
     {
         switch (item.Stage)
         {
             case HarnessStage.DispatchStarted:
                 _scopes[item.Work!] = item;
+                if (item is { MessageId: { } requestId, Requester: var (source, deliveryId) })
+                {
+                    _requesters[requestId] = new(source, deliveryId);
+                }
+
                 break;
 
             case HarnessStage.ReceiveStarted:
@@ -93,6 +116,8 @@ internal sealed class WorkLedger(TimeProvider clock)
         _unknown.Clear();
         _relayed.Clear();
         _redeliveries.Clear();
+        _requesters.Clear();
+        _unanswered.Clear();
     }
 
     /// <summary>
@@ -125,6 +150,10 @@ internal sealed class WorkLedger(TimeProvider clock)
             .ToHashSet();
         var consumed = ledgers.SelectMany(l => l._receivers.Keys).ToHashSet();
         var parked = ledgers.SelectMany(l => l._parkedRetries).ToHashSet();
+        var unanswered = ledgers
+            .SelectMany(l => l._unanswered)
+            .ToLookup(u => u.Key, u => u.Value);
+        parked.UnionWith(ledgers.SelectMany(l => l.WaitingForNoAnswer(unanswered)));
         var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
         var pending = new List<PendingWork>();
 
@@ -137,7 +166,7 @@ internal sealed class WorkLedger(TimeProvider clock)
                     pending.Add(new(PendingWorkKind.Dispatch, scope));
                 }
                 else if (scope is not { Source: { } source, DeliveryId: { } id }
-                    || !ledger._parkedRetries.Contains(new(source, id)))
+                    || !parked.Contains(new(source, id)))
                 {
                     pending.Add(new(PendingWorkKind.Receive, scope));
                 }
@@ -213,6 +242,13 @@ internal sealed class WorkLedger(TimeProvider clock)
                 .Select(u => u.Value)
         ];
     }
+
+    // The deliveries whose handler waits for a request that gets no answer and is not due.
+    private IEnumerable<DeliveryKey> WaitingForNoAnswer(
+        ILookup<string, DateTimeOffset> unanswered)
+        => _requesters
+            .Where(r => unanswered[r.Key].Any(due => due > clock.GetUtcNow()))
+            .Select(r => r.Value);
 
     private void AccountOutbox(HarnessEvent item)
     {
@@ -381,7 +417,17 @@ internal sealed class WorkLedger(TimeProvider clock)
     {
         if (item is { Source: { } source, DeliveryId: { } id })
         {
-            _parkedRetries.Remove(new(source, id));
+            var delivery = new DeliveryKey(source, id);
+            _parkedRetries.Remove(delivery);
+
+            // The handler has ended or starts again, so it does not wait for a request any more.
+            foreach (var (requestId, requester) in _requesters)
+            {
+                if (requester == delivery)
+                {
+                    _requesters.Remove(requestId);
+                }
+            }
         }
     }
 

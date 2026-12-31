@@ -56,6 +56,17 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
+    /// Does not count a handler that waits for this request as work before the request is due.
+    /// </summary>
+    public void LeaveUnanswered(string requestId, DateTimeOffset due)
+    {
+        lock (_sync)
+        {
+            _ledger.LeaveUnanswered(requestId, due);
+        }
+    }
+
+    /// <summary>
     /// Counts a redelivery as work until it is ended. Returns what
     /// <see cref="EndRedelivery"/> needs.
     /// </summary>

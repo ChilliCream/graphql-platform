@@ -19,7 +19,10 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
                 // A forward to another queue gets a new id, but sends the message of the envelope.
                 MessageId = context.Envelope?.MessageId ?? context.MessageId,
                 Origin = OriginOf(context),
-                Sender = SenderOf(context)
+                Sender = SenderOf(context),
+                Requester = context.Headers.GetMessageKind() == MessageKind.Request
+                    ? RequesterOf(context)
+                    : null
             },
             HarnessStage.DispatchEnded);
 
@@ -104,16 +107,23 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             : null;
 
     private static Consumer? SenderOf(IDispatchContext context)
-    {
-        if (context.Message is null)
-        {
-            return null;
-        }
+        => context.Message is null
+            ? null
+            : HandledBy(context)?.Features.Get<ReceiveConsumerFeature>()?.CurrentConsumer;
 
+    private static (string Source, string DeliveryId)? RequesterOf(IDispatchContext context)
+        => HandledBy(context) is IReceiveContext handled
+            && SourceOf(handled) is { } source
+            && handled.Features.Get<ReceiveDeliveryFeature>()?.DeliveryId is { } id
+                ? (source, id)
+                : null;
+
+    // The context of the message whose handler makes the bus call.
+    private static IConsumeContext? HandledBy(IDispatchContext context)
+    {
         try
         {
-            var accessor = context.Services.GetService<ConsumeContextAccessor>();
-            return accessor?.Context?.Features.Get<ReceiveConsumerFeature>()?.CurrentConsumer;
+            return context.Services.GetService<ConsumeContextAccessor>()?.Context;
         }
         catch (ObjectDisposedException)
         {
