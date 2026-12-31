@@ -37,62 +37,33 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
         });
     }
 
-    internal static void AnalyzeMethod(
+    private static void AnalyzeMethod(
         SyntaxNodeAnalysisContext context,
         KnownTypeSymbols symbols,
         INamedTypeSymbol marker)
     {
-        if (StepExecution.FindMethod(context, marker) is { } method)
+        if (StepExecution.FindMethod(context, marker) is not { } method)
         {
-            var step = method.ContainingType.ToDisplayString() + ".Execute";
-            if (StepExecution.FindLeafContract(method, symbols) is { } contract)
-            {
-                foreach (var outcome in BoundLeafOutcomes.Read(context, contract, symbols))
-                {
-                    ReportUnclear(context, outcome, step, method.ContainingType.TypeName(), method.ReturnType, symbols);
-                }
-            }
-            else if (!StepExecution.IsComposition(context, method, symbols)
-                && method.ContainingType.HasAttribute(symbols.StepContractAttribute)
-                && !LeafOutcomes.ReturnsOutcome(method.ReturnType, symbols)
-                && context.Node is MethodDeclarationSyntax syntax
-                && FailingPattern.Find(context.SemanticModel, syntax, context.CancellationToken) is null)
-            {
-                ReportDropped(
-                    context,
-                    syntax,
-                    step,
-                    method.ReturnType,
-                    ValueOf(method.ReturnType, marker, symbols),
-                    symbols);
-            }
+            return;
         }
-        else if (StepExecution.FindPrivateLeaf(context, symbols, out method) is
-        { FailingPattern: null, Lambda: var lambda, ReturnsResult: { } returnsResult })
+
+        if (StepExecution.FindLeafContract(method, symbols) is { } contract)
         {
-            var step = method.ContainingType.GetStepIdentity().DisplayName + "." + method.Name;
-            if (context.SemanticModel.GetSymbolInfo(lambda, context.CancellationToken).Symbol
-                is not IMethodSymbol callback)
-            {
-                return;
-            }
-            if (returnsResult)
-            {
-                foreach (var outcome in BoundLeafOutcomes.Read(context, lambda, symbols))
-                {
-                    ReportUnclear(context, outcome, step, step, callback.ReturnType, symbols);
-                }
-            }
-            else
-            {
-                ReportDropped(
-                    context,
-                    lambda,
-                    step,
-                    callback.ReturnType,
-                    ((INamedTypeSymbol)method.ReturnType).TypeArguments[0],
-                    symbols);
-            }
+            ReportUnclear(context, method, contract, symbols);
+        }
+        else if (!StepExecution.IsComposition(context, method, symbols)
+            && method.ContainingType.HasAttribute(symbols.StepContractAttribute)
+            && !LeafOutcomes.ReturnsOutcome(method.ReturnType, symbols)
+            && context.Node is MethodDeclarationSyntax syntax
+            && FailingPattern.Find(context.SemanticModel, syntax, context.CancellationToken) is null)
+        {
+            ReportDropped(
+                context,
+                syntax,
+                method.ContainingType.ToDisplayString() + ".Execute",
+                method.ReturnType,
+                ValueOf(method.ReturnType, marker, symbols),
+                symbols);
         }
     }
 
@@ -110,7 +81,7 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
 
     private static void ReportDropped(
         SyntaxNodeAnalysisContext context,
-        SyntaxNode body,
+        MethodDeclarationSyntax body,
         string step,
         ITypeSymbol returnType,
         ITypeSymbol? value,
@@ -168,20 +139,12 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
 
         var signature = ResultTypeFor(context, dropped, droppedType, returnType, value, symbols)
             .ToMinimalDisplayString(model, body.SpanStart);
-        var format =
-            body is not LambdaExpressionSyntax ? LeafOutcomeAnalyzer_DroppedResult_Execute
-            : body.FirstAncestorOrSelf<InvocationExpressionSyntax>()?.Expression
-                is GenericNameSyntax
-                    or MemberAccessExpressionSyntax { Name: GenericNameSyntax }
-                ? PrivateStepUsage_DroppedErrorWithTypeArguments : PrivateStepUsage_DroppedError;
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.UnclearLeafOutcome, dropped.GetLocation())
             .Step(step)
-            .What(string.Format(format, step, dropped, signature));
-        var expressionBody = body is MethodDeclarationSyntax method
-            ? method.ExpressionBody?.Expression
-            : ((LambdaExpressionSyntax)body).ExpressionBody;
-        if (returnType.SpecialType == SpecialType.System_Void && expressionBody is not null)
+            .What(string.Format(LeafOutcomeAnalyzer_DroppedResult_Execute, step, dropped, signature));
+        if (returnType.SpecialType == SpecialType.System_Void
+            && body.ExpressionBody?.Expression is { } expressionBody)
         {
             diagnostic.Guide(string.Format(LeafOutcomeAnalyzer_DroppedResult_Discard, expressionBody));
         }
@@ -286,14 +249,17 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
 
     private static void ReportUnclear(
         SyntaxNodeAnalysisContext context,
-        BoundLeafOutcomes.Outcome outcome,
-        string step,
-        string diagnosticStep,
-        ITypeSymbol returnType,
+        IMethodSymbol method,
+        AttributeData contract,
         KnownTypeSymbols symbols)
     {
-        if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.Unclear)
+        foreach (var outcome in BoundLeafOutcomes.Read(context, contract, symbols))
         {
+            if (outcome.Kind != BoundLeafOutcomes.OutcomeKind.Unclear)
+            {
+                continue;
+            }
+            var step = method.ContainingType.ToDisplayString();
             var expression = outcome.Expression;
             var found =
                 expression.FirstAncestorOrSelf<SwitchExpressionArmSyntax>() is { } arm
@@ -312,11 +278,11 @@ public sealed class LeafOutcomeAnalyzer : DiagnosticAnalyzer
                     expression);
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.UnclearLeafOutcome, expression.GetLocation())
-                .Step(diagnosticStep)
+                .Step(method.ContainingType.TypeName())
                 .What(string.Format(LeafOutcomeAnalyzer_AnalyzeMethod_What, step))
                 .Found(found);
             var type = context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type;
-            var result = returnType as INamedTypeSymbol;
+            var result = method.ReturnType as INamedTypeSymbol;
             if (result?.IsTask() == true)
             {
                 result = result.TypeArguments[0] as INamedTypeSymbol;

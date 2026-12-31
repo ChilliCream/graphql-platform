@@ -19,8 +19,7 @@ namespace Foam.Analyzers.Inspectors;
 internal sealed partial class PlanInspector(
     InspectionContext context,
     FactoryUsingResolver usingResolver,
-    OverloadBinder overloads,
-    Dictionary<ISymbol, PrivateStepInfo>? privateSteps = null) : ISyntaxInspector
+    OverloadBinder overloads) : ISyntaxInspector
 {
     private SemanticModel Model => context.SemanticModel;
     private KnownTypeSymbols Symbols => context.Symbols;
@@ -785,10 +784,6 @@ internal sealed partial class PlanInspector(
         var site = At(call);
         var args = call.ArgumentList.Arguments;
         var name = SymbolExtensions.NameOf(call.Expression);
-        if (FindPrivateStep(call) is { } privateStep)
-        {
-            return ReadCall(call, call.Expression.ToString(), args, new() { PrivateStep = privateStep });
-        }
         if (name == "ForEach" && ReadCollectionForEach(call) is { } collectionForEach)
         {
             return collectionForEach;
@@ -1276,17 +1271,12 @@ internal sealed partial class PlanInspector(
             }
             var name = SymbolExtensions.NameOf(expression);
             var qualified = _factories.HasFactoryQualifier(expression, out var receiver);
-            var privateStep = FindPrivateStep(expression);
-            var canBindFactory =
-                privateStep is null && (qualified ? receiver is not null : expression is SimpleNameSyntax);
+            var canBindFactory = qualified ? receiver is not null : expression is SimpleNameSyntax;
             var arity = FindFactoryArity(expression);
             var (imported, ambiguous, _, inaccessibleError, overload) = canBindFactory
                 ? ReadFactory(expression, receiver, name, arity, readChildValue: null)
                 : default;
-            var otherTarget =
-                privateStep is null && overload is null && ambiguous.Count == 0
-                    ? ReadOtherTarget(expression, imported)
-                    : null;
+            var otherTarget = overload is null && ambiguous.Count == 0 ? ReadOtherTarget(expression, imported) : null;
             // A method group of a wrapper is rewritten around its child like a call.
             var factoryOperands = OperandInspector.ReadCall(expression, _methodStart);
             var input = Declare(expression.GetFirstToken(), "$input", PlanRole.Source, 1);
@@ -1298,7 +1288,6 @@ internal sealed partial class PlanInspector(
             {
                 ExpressionOperands = factoryOperands,
                 Imported = imported,
-                PrivateStep = privateStep,
                 FactoryName = canBindFactory ? name : null,
                 FactoryReceiver = receiver,
                 FactoryArity = arity,
@@ -1468,9 +1457,7 @@ internal sealed partial class PlanInspector(
             constructorTypes is not null ? new EquatableArray<ConstructedCallInfo>([constructorTypes])
             : receiver is null && factoryName is not null && call is InvocationExpressionSyntax factoryCall
                 ? ReadConstructedFactoryTypes(factoryCall, factory, factoryName, arity, ReadChildValue) : default;
-        var method = binding.PrivateStep is null
-            ? Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol
-            : null;
+        var method = Model.GetSymbolInfo(call, CancellationToken).Symbol as IMethodSymbol;
         var isStepHelper =
             method?.HasAttribute(Symbols.StepFactoryAttribute) == false
             && (
@@ -1479,7 +1466,6 @@ internal sealed partial class PlanInspector(
         return new CallOperationInfo(At(call), name, new(arguments), _calls++)
         {
             Imported = imported,
-            PrivateStep = binding.PrivateStep,
             Constructor = constructor,
             FactoryName = factoryName,
             FactoryReceiver = factory,
@@ -1496,7 +1482,7 @@ internal sealed partial class PlanInspector(
             BindingDiagnostic =
                 otherTarget
                 ?? (
-                    binding.PrivateStep is null && imported is null && ambiguous.Count == 0
+                    imported is null && ambiguous.Count == 0
                         ? ReadUnboundCallDiagnostic(call, method, extensionBinding, factory, inaccessibleError)
                         : null),
             BoundStepHelper = isStepHelper ? method!.Name : null,
@@ -2219,22 +2205,10 @@ internal sealed partial class PlanInspector(
 
     private static LocationInfo At(SyntaxNode node) => LocationInfo.AtPlanSite(node.GetLocation());
 
-    public static DiagnosticInfo ReadFailure(SyntaxNode failing, string owner)
+    public static PlanOperationInfo Reject(SyntaxNode failing)
         => failing is FromClauseSyntax from
-            ? FailingPattern
-                .Reject(
-                    from.Expression.GetLocation(),
-                    owner,
-                    Source(from.Expression),
-                    (Source(from.Type!), from.Identifier.Text))
-                .Build()
-            : FailingPattern.Reject(failing.GetLocation(), owner, Source(failing)).Build();
-
-    public static PlanOperationInfo Reject(DiagnosticInfo issue, string owner)
-        => new UnknownOperationInfo(issue.Location, issue.DescriptorId, default)
-        {
-            RejectionDiagnostic = issue with { Properties = issue.Properties.WithComposition(owner) }
-        };
+            ? Unsupported(from.Expression) with { FailingFrom = (Source(from.Type!), from.Identifier.Text) }
+            : Unsupported(failing) with { HasFailingPattern = true };
 
     private static UnknownOperationInfo Unsupported(SyntaxNode node)
         => Unsupported(node, Errors.UnrecognizedPlanConstruct.Id, Source(node), node.Kind().ToString());
@@ -2244,28 +2218,8 @@ internal sealed partial class PlanInspector(
 
     private static string Source(SyntaxNode node) => FoamMessage.SingleLine(node.ToString());
 
-    private StepContract? FindPrivateStep(ExpressionSyntax expression)
-    {
-        if (privateSteps is null)
-        {
-            return null;
-        }
-
-        var info = Model.GetSymbolInfo(expression, CancellationToken);
-        var symbol = info.Symbol ?? (info.CandidateSymbols.Length == 1 ? info.CandidateSymbols[0] : null);
-        if (symbol is null && expression is SimpleNameSyntax or MemberAccessExpressionSyntax)
-        {
-            var group = Model.GetMemberGroup(expression, CancellationToken);
-            symbol = group.Length == 1 ? group[0] : null;
-        }
-        return symbol is IMethodSymbol method && privateSteps.TryGetValue(method.OriginalDefinition, out var step)
-            ? step.Contract
-            : null;
-    }
-
     private readonly record struct CallTarget
     {
-        public StepContract? PrivateStep { get; init; }
         public StepContract? ImportedConstructor { get; init; }
         public StepIdentityInfo? Constructor { get; init; }
         public ConstructedCallInfo? ConstructorTypes { get; init; }

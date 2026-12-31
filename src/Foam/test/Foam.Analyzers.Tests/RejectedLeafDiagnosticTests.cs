@@ -40,47 +40,6 @@ public class RejectedLeafDiagnosticTests
         """;
 
     [Theory]
-    [InlineData("Create().OrElse(Pure())", "Validate()")]
-    [InlineData("Flow.Validate(Create(), Pure()).Map((a, b) => a + b)", "Validate()")]
-    [InlineData("Create().Retry(On<Stale>(Recurs(1)))", "Validate()")]
-    [InlineData("Outer().OrElse(Pure())", "Validate()")]
-    [InlineData("Create().OrElse(Pure())", "42")]
-    public void Generate_Should_AvoidRecoveryWarnings_When_AResultOutcomeIsUnreliable(string body, string outcome)
-    {
-        // arrange
-        var test = new CompilationTest(
-            $$"""
-            using Foam;
-            using Foam.Resilience;
-            using static Foam.Resilience.Schedule;
-            using static Foam.Flow;
-            using static App.Steps;
-            namespace App;
-            public sealed record Stale;
-            [Step] public sealed partial record Pure { private int Execute() => 2; }
-            [Step] public sealed partial record Run
-            {
-                private IStep<int> Execute() => {{body}};
-                private static IStep<int> Create() => Step(() => {{outcome}});
-                private static Result<int> Validate() => Error(new Stale());
-            }
-            [Step] public sealed partial record Outer
-            {
-                private IStep<int> Execute() => Create();
-                private static IStep<int> Create() => Step(() => Validate());
-                private static Result<int> Validate() => Error(new Stale());
-            }
-            """,
-            withResilience: true);
-
-        // act
-        var run = test.Run();
-
-        // assert
-        Assert.Equal(outcome == "42" ? ["FOAM309"] : Array.Empty<string>(), run.GeneratorDiagnostics.Select(d => d.Id));
-    }
-
-    [Theory]
     // FOAM309
     [InlineData("Helped().OrElse(Pure())")]
     [InlineData("Untyped().OrElse(Pure())")]

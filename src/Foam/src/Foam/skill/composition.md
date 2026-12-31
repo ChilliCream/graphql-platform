@@ -2,8 +2,6 @@
 
 A [composition](../composition/index.md) returns one expression from `Execute`. Keep calls to other steps there, not in a helper that builds part of the plan ([FOAM212](../diagnostics/foam212.md)). The examples use the `Projects` model from [SKILL.md](SKILL.md).
 
-A [private step](../writing-steps.md#write-a-step-as-a-private-method) does its own work. The method takes inputs and the lambda takes services. With the `Outbox` below: `private IStep<Unit> Send(Project project) => Step((Outbox outbox) => outbox.Messages.Add(project.Name));`
-
 ## Pick the shape
 
 | The use case                                                              | Shape                                                            | Steps run                                                | Errors of the result                         |

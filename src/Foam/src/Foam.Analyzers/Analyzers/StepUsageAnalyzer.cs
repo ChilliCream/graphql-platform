@@ -44,10 +44,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         Errors.MissingOk,
         Errors.ReservedStepMember,
         Errors.SelfCallingMethod,
-        Errors.ProofWithoutAnswer,
-        Errors.InvalidExecuteResult,
-        Errors.PrivateStepUsage,
-        Errors.WrongConditionAttribute
+        Errors.ProofWithoutAnswer
     ];
 
     /// <inheritdoc />
@@ -90,16 +87,6 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             if (symbols.StepMarker is { } marker)
             {
                 start.RegisterSyntaxNodeAction(
-                    context => PrivateStepUsage.AnalyzeFlowCall(context, symbols),
-                    SyntaxKind.InvocationExpression);
-                start.RegisterSyntaxNodeAction(
-                    context => PrivateStepUsage.AnalyzeReference(context, symbols),
-                    SyntaxKind.IdentifierName,
-                    SyntaxKind.GenericName);
-                start.RegisterSyntaxNodeAction(
-                    context => PrivateStepUsage.AnalyzeRequires(context, symbols),
-                    SyntaxKind.Attribute);
-                start.RegisterSyntaxNodeAction(
                     context => AnalyzeMethod(context, symbols, marker),
                     SyntaxKind.MethodDeclaration);
                 start.RegisterSyntaxNodeAction(
@@ -123,15 +110,6 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
     {
         if (StepExecution.FindMethod(context, marker) is not { } method)
         {
-            if (StepExecution.FindPrivateLeaf(context, symbols, out var leaf) is
-                { FailingPattern: null, Lambda: var lambda, ReturnsResult: true })
-            {
-                CheckLeafProjections(
-                    context,
-                    BoundLeafOutcomes.Read(context, lambda, symbols),
-                    symbols,
-                    leaf.ContainingType.GetStepIdentity().DisplayName + "." + leaf.Name);
-            }
             return;
         }
 
@@ -165,24 +143,15 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         }
         else if (StepExecution.FindLeafContract(method, symbols) is { } contract)
         {
-            CheckLeafProjections(context, BoundLeafOutcomes.Read(context, contract, symbols), symbols);
-        }
-    }
-
-    private static void CheckLeafProjections(
-        SyntaxNodeAnalysisContext context,
-        ImmutableArray<BoundLeafOutcomes.Outcome> outcomes,
-        KnownTypeSymbols symbols,
-        string? leafName = null)
-    {
-        foreach (var outcome in outcomes)
-        {
-            if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.Valid
-                && outcome.Expression is InvocationExpressionSyntax { ArgumentList.Arguments: { Count: 1 } args }
-                && outcome.Method is { } target
-                && !CompositionOperations.IsOkOfStep(target, symbols))
+            foreach (var outcome in BoundLeafOutcomes.Read(context, contract, symbols))
             {
-                CheckProjection(context, args[0].Expression, target.Name, symbols, leafName: leafName);
+                if (outcome.Kind == BoundLeafOutcomes.OutcomeKind.Valid
+                    && outcome.Expression is InvocationExpressionSyntax { ArgumentList.Arguments: { Count: 1 } args }
+                    && outcome.Method is { } target
+                    && !CompositionOperations.IsOkOfStep(target, symbols))
+                {
+                    CheckProjection(context, args[0].Expression, target.Name, symbols);
+                }
             }
         }
     }
@@ -939,8 +908,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         string kind,
         KnownTypeSymbols symbols,
         bool allowResultAdvice = false,
-        Action<Diagnostic>? reportProjection = null,
-        string? leafName = null)
+        Action<Diagnostic>? reportProjection = null)
     {
         expression = SymbolExtensions.Unwrap(expression);
         while (
@@ -962,12 +930,8 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             var step = ((IMethodSymbol)context.ContainingSymbol!).ContainingType;
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.UnexecutedStep, expression.GetLocation())
-                .Step(leafName ?? step.TypeName())
-                .What(
-                    string.Format(
-                        StepUsageAnalyzer_CheckProjection_What,
-                        expression,
-                        leafName ?? step.ToDisplayString()))
+                .Step(step.TypeName())
+                .What(string.Format(StepUsageAnalyzer_CheckProjection_What, expression, step))
                 .Found(string.Format(StepUsageAnalyzer_CheckProjection_Found, kind, stepType));
             AddProjectionFix(
                 diagnostic,

@@ -25,11 +25,11 @@ internal sealed class LeafInspector : ISyntaxInspector
             return false;
         }
 
-        info = ReadMethod(symbols, method, model, cancellationToken);
+        info = Read(symbols, method, model, cancellationToken);
         return true;
     }
 
-    internal static LeafSyntaxInfo ReadMethod(
+    internal static LeafSyntaxInfo Read(
         KnownTypeSymbols symbols,
         MethodDeclarationSyntax method,
         SemanticModel model,
@@ -41,42 +41,19 @@ internal sealed class LeafInspector : ISyntaxInspector
             return new(default, default, CanFail: false, HasRejectedOutcome: true);
         }
 
-        var outcomes = new LeafOutcomes(model, symbols, cancellationToken).ReadProvisional(method);
-        return Read(symbols, outcomes, model, cancellationToken, context, requireConcreteError: false);
-    }
-
-    internal static LeafSyntaxInfo Read(
-        KnownTypeSymbols symbols,
-        List<ExpressionSyntax> outcomes,
-        SemanticModel model,
-        CancellationToken cancellationToken,
-        InspectionContext? context,
-        bool requireConcreteError)
-    {
         var errors = new SortedDictionary<string, ErrorTypeInfo>(StringComparer.Ordinal);
         var canFail = false;
         var hasRejectedOutcome = false;
         string? openErrorType = null;
-        LocationInfo? unresolvedErrorLocation = null;
-        foreach (var outcome in outcomes)
+        foreach (var outcome in new LeafOutcomes(model, symbols, cancellationToken).ReadProvisional(method))
         {
             // A parameter named Error hides Flow.Error, so a call named Error counts even when it does not bind to it.
             canFail |=
                 outcome is InvocationExpressionSyntax failure && SymbolExtensions.NameOf(failure.Expression) == "Error";
-            var error =
-                outcome is InvocationExpressionSyntax failureCall && IsFlowCall(failureCall, "Error")
-                    ? failureCall
+            var type =
+                outcome is InvocationExpressionSyntax error && IsFlowCall(error, "Error")
+                    ? SymbolExtensions.FindFailureType(model, error, cancellationToken)
                     : null;
-            var type = error is not null ? SymbolExtensions.FindFailureType(model, error, cancellationToken) : null;
-            if (requireConcreteError
-                && error is not null
-                && (
-                    type is null
-                    || SymbolExtensions.HasOpenType(type)
-                    || type.FindPart(static part => part.TypeKind == TypeKind.Error) is not null))
-            {
-                unresolvedErrorLocation ??= LocationInfo.At(error.GetLocation());
-            }
             if (type is not null && SymbolExtensions.HasOpenType(type))
             {
                 // The annotation is the null state of the argument, which the author did not write.
@@ -106,8 +83,7 @@ internal sealed class LeafInspector : ISyntaxInspector
         }
         return new(new(errors.Keys), new(errors.Values), canFail, hasRejectedOutcome)
         {
-            OpenErrorType = openErrorType,
-            UnresolvedErrorLocation = unresolvedErrorLocation
+            OpenErrorType = openErrorType
         };
 
         bool IsFlowCall(InvocationExpressionSyntax call, string name)

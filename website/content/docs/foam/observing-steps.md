@@ -42,8 +42,6 @@ By default, Foam selects steps that do async work for both traces and metrics, a
 
 ## What a span records
 
-A [private step](./writing-steps.md#write-a-step-as-a-private-method) selected for tracing gets its own span inside the span of its operation. The span uses the method name, such as `Rename`, and its `foam.step.type` tag holds the full name, `Projects.RenameProject.Rename`.
-
 A span also tells you how its step ended:
 
 | The step                    | The span                                                  |

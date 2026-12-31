@@ -391,27 +391,6 @@ public sealed class StartupServiceCheckTests
     }
 
     [Fact]
-    public async Task ValidateOnStart_Should_NameEachPrivateStep_When_ItsServiceIsMissing()
-    {
-        // arrange
-        var builder = Host.CreateApplicationBuilder();
-        builder.Services.AddFoam().ValidateOnStart();
-        AddStepServices(builder.Services, typeof(IKeyStore));
-        using var host = builder.Build();
-
-        // act
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            host.StartAsync(TestContext.Current.CancellationToken)
-        );
-
-        // assert
-        Assert.Equal("FOAM928", error.Data["foam.code"]);
-        Assert.Contains($"No service of type '{Fixtures}IKeyStore' is registered for ", error.Message);
-        Assert.Contains($"'{Namespace}ReadKey.Read' at ", error.Message);
-        Assert.Contains($"'{Fixtures}AddKey.Create' at ", error.Message);
-    }
-
-    [Fact]
     public async Task ValidateOnStart_Should_Start_When_EveryServiceOfTheAssemblyIsRegistered()
     {
         // arrange
@@ -589,7 +568,6 @@ public sealed class StartupServiceCheckTests
             typeof(IStore<Ledger>),
             typeof(IStore<Vault>),
             typeof(IOrderBook),
-            typeof(IKeyStore),
             typeof(IPriceList),
             typeof(IStock<Archive>),
             typeof(IWarehouse)
@@ -660,14 +638,6 @@ public sealed class StartupServiceCheckTests
 internal sealed class Catalog
 {
     public int Count => 3;
-}
-
-[Step]
-internal sealed partial record ReadKey
-{
-    private IStep<int> Execute() => Read();
-
-    private static IStep<int> Read() => Flow.Step((IKeyStore store) => 1);
 }
 
 internal sealed class Clock;

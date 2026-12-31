@@ -22,8 +22,6 @@ The generator reads the composition's `Execute()` expression to build the plan. 
 
 ## A helper on the composition record
 
-A method that does its own work, such as reading from a store, can be a [private step](../writing-steps.md#write-a-step-as-a-private-method) with `=> Step(...)`. A helper that combines steps still hides those calls from Foam.
-
 Suppose `ReadProject` defines `private IStep<Project> BuildLookup() => Steps.LoadProject(Id);` and its `Execute()` returns `BuildLookup().Map(project => project.Id)`. The build reports [FOAM201](./foam201.md) instead of `FOAM212`, with `cannot compose 'BuildLookup()'` in its message. If the helper call is the whole expression, as in `=> BuildLookup()`, the build reports both. A helper on another type reports the same when you call it by its short name through `using static`. The suggestion in `FOAM201` to move work into a leaf does not apply to `BuildLookup`: it only calls another step.
 
 Call `LoadProject(Id)` directly and keep the `Map` in place. If the helper call is inside a conditional branch, replace it inside that branch.
@@ -78,7 +76,7 @@ public sealed partial record ReadProject(int Id)
 
 # What not to do
 
-Do not move the calls into another helper or a `Step(...)` lambda. Keep them in the composition's `Execute` method.
+Do not replace the helper with another method that returns a step. The calls are still hidden from the generator.
 
 # Related
 

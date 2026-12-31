@@ -95,11 +95,6 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
         return GeneratedTypeNames.For(model.Compilation).Write(type, out _, out _);
     }
 
-    public System.Collections.Immutable.ImmutableArray<ISymbol> ReadMemberGroup(
-        InvocationExpressionSyntax call,
-        CancellationToken cancellationToken)
-        => GetModel(call)?.GetMemberGroup(call.Expression, cancellationToken) ?? [];
-
     public bool RunsSelectedStep(SelectClauseSyntax select, CancellationToken cancellationToken)
         => GetModel(select.Expression) is { } model
         && CompositionOperations.RunsSelectedStep(

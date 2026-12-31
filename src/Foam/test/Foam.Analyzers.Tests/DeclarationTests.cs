@@ -22,6 +22,31 @@ public class DeclarationTests
         """;
 
     [Fact]
+    public void Compile_Should_ReportAnUnknownName_When_ACompositionCallsStepWithALambda()
+    {
+        // arrange
+        var test = new CompilationTest(
+            """
+            using Foam;
+            using static Foam.Flow;
+
+            [Step]
+            public sealed partial record Read
+            {
+                private IStep<int> Execute() => Step(() => 1);
+            }
+            """);
+        var token = TestContext.Current.CancellationToken;
+
+        // act
+        var diagnostics = test.Run(allowAuthoredErrors: true).Output.GetDiagnostics(token);
+
+        // assert
+        var error = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "CS0103");
+        Assert.Equal("Step", error.Location.SourceTree!.GetText(token).ToString(error.Location.SourceSpan));
+    }
+
+    [Fact]
     public async Task Inspect_Should_IgnoreForeignMarkers_When_OnlyOnePartIsAStep()
     {
         // arrange

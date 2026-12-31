@@ -200,7 +200,6 @@ public partial class GuideTests
     }
 
     [Theory]
-    [InlineData("FOAM103", "record ReadNumber(Task<Task<int>> Pending)")]
     [InlineData("FOAM201", "bool Validate)")]
     [InlineData("FOAM201", "bool Validate, string Email)")]
     [InlineData("FOAM201", "public sealed partial record Validate(string Name, string City)")]
@@ -216,7 +215,6 @@ public partial class GuideTests
     [InlineData("FOAM210", "public sealed partial record CheckProject(")]
     [InlineData("FOAM229", "public sealed partial record Job(string? Name)")]
     [InlineData("FOAM230", "public sealed partial record ReadProject(int Id)")]
-    [InlineData("FOAM231", "public sealed partial record ReadProject(int Id)")]
     [InlineData("FOAM301", "public sealed partial record CheckProjectArchive(bool Archived)")]
     [InlineData("FOAM505", "public sealed partial record Echo<T>(")]
     [InlineData("FOAM505", "public sealed partial record CheckOwner<T>(")]

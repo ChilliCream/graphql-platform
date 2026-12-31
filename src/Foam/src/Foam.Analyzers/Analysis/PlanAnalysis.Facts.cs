@@ -47,12 +47,7 @@ internal sealed partial class PlanAnalysis
                 authored is not null && operation is CallOperationInfo call
                     ? ReadBoundArgumentTypes(call, node, authored.Start)
                     : default,
-            Call = target is not null
-                ? ReadCall(target, node, authored is not null) with
-                {
-                    IsPrivateStep = operation is CallOperationInfo { PrivateStep: not null }
-                }
-                : null
+            Call = target is not null ? ReadCall(target, node, authored is not null) : null
         };
         return result;
     }

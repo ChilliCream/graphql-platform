@@ -1,8 +1,3 @@
-using Foam.Analyzers.Analyzers;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Diagnostics;
-
 namespace Foam.Analyzers.Tests;
 
 /// <summary>
@@ -77,66 +72,18 @@ public sealed class FailingPatternTests
                 .ToString(diagnostic.Location.SourceSpan));
     }
 
-    [Fact]
-    public void Analyze_Should_OnlyNameThePattern_When_RoslynCannotAnalyzeAPrivateStep()
+    [Theory]
+    [InlineData(
+        $"Ok(new Either(4)).Then(d => d is {Pattern} ? Steps.Take(1) : Steps.Take(2))",
+        "The C# compiler fails when it analyzes a pattern in this expression.")]
+    [InlineData(
+        "from prior in Steps.Take(7).Map(value => value is { } number ? number : 0) from int value in new(1) select value",
+        "C# finds no type for the source of 'from int value' yet.")]
+    public void Generate_Should_NotWarnAboutRecovery_When_TheCalleeHasAFailingPattern(string body, string message)
     {
         // arrange
         var test = new CompilationTest(
-            $$"""
-            {{Compose("Steps.Take(1)")}}
-            [Step] public sealed partial record Run(Either Value)
-            {
-                private IStep<int> Execute() => Read();
-                private IStep<int> Read() => Step(() => Value is {{Pattern}} ? Ok(1) : Ok(0));
-            }
-            """);
-
-        // act
-        var run = test.Run();
-        var token = TestContext.Current.CancellationToken;
-        var tree = test.Compilation.SyntaxTrees.Single();
-        var method = tree.GetRoot(token)
-            .DescendantNodes()
-            .OfType<MethodDeclarationSyntax>()
-            .Single(m => m.Identifier.ValueText == "Read");
-        var model = run.Output.GetSemanticModel(tree);
-        var symbols = KnownTypeSymbols.GetOrCreate(run.Output);
-        var analyzed = new List<Diagnostic>();
-        // Roslyn's analyzer driver binds method bodies before dispatching this action.
-#pragma warning disable CS0618
-        LeafOutcomeAnalyzer.AnalyzeMethod(
-            new SyntaxNodeAnalysisContext(
-                method,
-                model,
-                new AnalyzerOptions([]),
-                analyzed.Add,
-                static _ => true,
-                token),
-            symbols,
-            symbols.StepMarker!);
-#pragma warning restore CS0618
-
-        // assert
-        Assert.Empty(analyzed);
-        var factory = run.Output.GetTypeByMetadataName("Steps");
-        Assert.NotNull(factory);
-        Assert.Single(factory.GetMembers("Run"));
-        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM201", diagnostic.Id);
-        Assert.Equal(
-            Pattern,
-            test.Compilation.SyntaxTrees.Single()
-                .GetText(TestContext.Current.CancellationToken)
-                .ToString(diagnostic.Location.SourceSpan));
-    }
-
-    [Fact]
-    public void Generate_Should_NotWarnAboutRecovery_When_TheCalleeHasAFailingPattern()
-    {
-        // arrange
-        var source = Compose($"Ok(new Either(4)).Then(d => d is {Pattern} ? Steps.Take(1) : Steps.Take(2))");
-        var test = new CompilationTest(
-            source
+            Compose(body)
                 + "\n"
                 + """
                 [Step] public sealed partial record Caller
@@ -149,7 +96,9 @@ public sealed class FailingPatternTests
         var run = test.Run();
 
         // assert
-        Assert.Equal("FOAM201", Assert.Single(run.GeneratorDiagnostics).Id);
+        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal("FOAM201", diagnostic.Id);
+        Assert.Contains(message, diagnostic.GetMessage(), StringComparison.Ordinal);
     }
 
     [Fact]

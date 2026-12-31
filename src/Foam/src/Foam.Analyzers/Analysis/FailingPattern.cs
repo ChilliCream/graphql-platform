@@ -34,28 +34,27 @@ internal static class FailingPattern
                     ? string.Format(FailingPattern_UntypedFrom_Guide, range.Name)
                     : FailingPattern_Reject_Guide);
 
-    public static (SyntaxNode Node, SemanticModel Model, MethodDeclarationSyntax Method)? Find(
+    public static SyntaxNode? FindCompositionFailure(
         SemanticModel model,
         MethodDeclarationSyntax method,
-        CancellationToken cancellationToken,
-        BlockSyntax? body = null,
-        bool inspectQuerySources = false)
-    {
-        if (FindPattern(model, method, cancellationToken, body) is { } pattern)
-        {
-            return pattern;
-        }
+        CancellationToken cancellationToken)
+        => (SyntaxNode?)Find(model, method, cancellationToken)
+        ?? OperationBinding.FindUntypedSource(model, method, cancellationToken);
 
-        return inspectQuerySources && OperationBinding.FindUntypedSource(model, method, cancellationToken) is { } source
-            ? (source, model, method)
-            : null;
-    }
-
-    private static (SyntaxNode Node, SemanticModel Model, MethodDeclarationSyntax Method)? FindPattern(
+    public static PatternSyntax? Find(
         SemanticModel model,
         MethodDeclarationSyntax method,
-        CancellationToken cancellationToken,
-        BlockSyntax? body)
+        CancellationToken cancellationToken)
+        => Find(model, method, body: null, cancellationToken);
+
+    /// <summary>
+    /// Finds the pattern in a body that is bound in place of the one that the method has.
+    /// </summary>
+    public static PatternSyntax? Find(
+        SemanticModel model,
+        MethodDeclarationSyntax method,
+        BlockSyntax? body,
+        CancellationToken cancellationToken)
     {
         var patterns = ReadCandidates((SyntaxNode?)body ?? method);
         if (patterns.Length == 0)
@@ -80,7 +79,7 @@ internal static class FailingPattern
             if (copy.Model.GetTypeInfo(value, cancellationToken).Type is { TypeKind: not TypeKind.Error } type
                 && Fails(model, method, type, patterns[i], cancellationToken))
             {
-                return (patterns[i], copy.Model, copy.Method);
+                return patterns[i];
             }
         }
         return null;

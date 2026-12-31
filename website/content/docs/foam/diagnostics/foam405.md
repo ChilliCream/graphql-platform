@@ -131,12 +131,6 @@ public sealed partial record PrepareProject([Ensures<Writable>] Project Project)
 
 `[Proves(nameof(T))]`, which names a type parameter, has no counterpart for a composition. Remove it there.
 
-## A method that is not a step declares a scope requirement
-
-A scope requirement belongs on the private step method whose body is `Step(...)` or on the `[Step]` record that needs the scope. A requirement on an ordinary helper does not put a scope check in the plan.
-
-For a condition on an input, put `[Requires<Condition>]` on the parameter of the private method that takes the value. Do not put either kind of requirement on the lambda or its parameters.
-
 # What not to do
 
 Use `Proves` only where the code checks the condition. A method that always returns `true` would let callers rely on a check that never happened.

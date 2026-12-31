@@ -4,152 +4,121 @@ namespace Foam.Analyzers.Tests;
 
 public sealed class LeafOutcomeDroppedResultTests
 {
-    public static MatrixTheoryData<
-        (string Return, string Value, string Body, string? Outcome, string? Repair),
-        bool
-    > Rows
-        => new(
-            [
-                (
-                    "Task",
-                    "Unit",
-                    "=> Task.FromResult(Bad ? Error(new Denied()) : Ok());",
-                    "Error(new Denied())",
-                    "Task<Result<Unit>>"),
-                ("Task", "Unit", "=> SaveAsync();", "SaveAsync()", "Task<Result<Unit>>"),
-                (
-                    "async ValueTask",
-                    "Unit",
-                    "=> await ValueTask.FromResult(Bad ? Error(new Denied()) : Ok());",
-                    "Error(new Denied())",
-                    "ValueTask<Result<Unit>>"),
-                (
-                    "async ValueTask",
-                    "Unit",
-                    "=> await SaveValueAsync();",
-                    "await SaveValueAsync()",
-                    "ValueTask<Result<Unit>>"),
-                ("void", "Unit", "=> Error(new Denied());", "Error(new Denied())", "Result<Unit>"),
-                ("void", "Unit", "=> Write();", "Write()", "Result<Unit>"),
-                ("object", "object", "=> Bad ? Error(new Denied()) : 1;", "Error(new Denied())", "Result<object>"),
-                (
-                    "Task<object>",
-                    "object",
-                    "=> Task.FromResult<object>(Bad ? Error(new Denied()) : 1);",
-                    "Error(new Denied())",
-                    "Task<Result<object>>"),
-                (
-                    "object",
-                    "object",
-                    "=> Bad switch { true => Error(new Denied()), _ => 1 };",
-                    "Error(new Denied())",
-                    "Result<object>"),
-                ("object", "object", "=> Write();", "Write()", "Result<object>"),
-                ("object", "object", "{ Result<Unit> result = Write(); return result; }", "result", "Result<object>"),
-                ("object", "object", "=> (object)Error(new Denied());", "Error(new Denied())", "Result<object>"),
-                (
-                    "object",
-                    "object",
-                    "=> (object?)null ?? Error(new Denied());",
-                    "Error(new Denied())",
-                    "Result<object>"),
-                (
-                    "object",
-                    "object",
-                    "{ Result<Unit>? result = Write(); return result ?? default; }",
-                    "result ?? default",
-                    "Result<object>"),
-                ("Task", "Unit", "=> store.SaveAsync();", null, null),
-                ("ValueTask", "Unit", "=> ValueTask.CompletedTask;", null, null),
-                ("async Task", "Unit", "{ await store.SaveAsync(); await SaveAsync(); }", null, null),
-                (
-                    "async ValueTask",
-                    "Unit",
-                    "{ await store.SaveAsync(); await store.SaveAsync(); await SaveAsync(); Write(); }",
-                    null,
-                    null),
-                ("void", "Unit", "=> store.Touch();", null, null),
-                ("void", "Unit", "=> _ = Write();", null, null),
-                ("object", "object", "=> Bad ? 1 : 2;", null, null),
-                ("Task<object>", "object", "=> Task.FromResult<object>(Bad ? 1 : 2);", null, null),
-                ("object", "object", "=> Handle(Error(new Denied()));", null, null),
-                ("object", "object", "=> Write() switch { { IsOk: true } => 1, _ => 2 };", null, null),
-                ("object", "object", "=> Hide(Write());", null, null),
-                ("Failure", "Failure", "=> Error(new Denied());", null, null),
-                ("void", "Unit", "=> store.Last = Write();", null, null),
-                ("async Task", "Unit", "=> store.Last = await SaveAsync();", null, null),
-                ("async ValueTask", "Unit", "=> store.Last = await SaveAsync();", null, null),
-                ("void", "Unit", "=> store.Maybe ??= Write();", null, null),
-                ("object", "object", "=> store.Last = Write();", "store.Last = Write()", "Result<object>"),
-                ("Reply", "Reply", "=> Write();", null, null),
-                ("Reply", "Reply", "=> (Reply)Write();", null, null),
-                ("async Task<Reply>", "Reply", "=> await SaveAsync();", null, null),
-                ("Task<Reply>", "Reply", "=> Task.FromResult<Reply>(Write());", null, null),
-                ("object", "object", "=> Task.FromResult<Reply>(Write());", null, null),
-                ("Answer", "Answer", "=> Write();", null, null),
-                ("object", "object", "=> Bad ? Write() : new Answer(\"x\");", null, null),
-                ("async Task<object>", "object", "=> await Task.FromResult<Answer>(Write());", null, null),
-                ("Result<Unit>?", "Result<Unit>?", "=> Write();", null, null),
-                ("Result<Unit>[]", "Result<Unit>[]", "=> new[] { Write() };", null, null),
-                ("(Result<Unit>, int)", "(Result<Unit>, int)", "=> (Write(), 1);", null, null),
-                (
-                    "Task<object>",
-                    "object",
-                    "=> Task.FromResult<object>(Bad ? Error(new Denied()) : Ok());",
-                    "Error(new Denied())",
-                    "Task<Result<object>>"),
-                (
-                    "async Task",
-                    "Unit",
-                    "=> await new StepExecutor().ExecuteAsync(new Load(1));",
-                    "await new StepExecutor().ExecuteAsync(new Load(1))",
-                    "Task<Result<Unit>>"),
-                ("void", "Unit", "=> MaybeStore?.Write();", "MaybeStore?.Write()", "Result<Unit>"),
-                ("object?", "object?", "=> MaybeStore?.Write();", "MaybeStore?.Write()", "Result<object?>"),
-                ("ValueTask", "Unit", "=> new ValueTask(SaveAsync());", "SaveAsync()", "ValueTask<Result<Unit>>"),
-                ("ValueTask", "Unit", "=> new(SaveAsync());", "SaveAsync()", "ValueTask<Result<Unit>>"),
-                (
-                    "Task",
-                    "Unit",
-                    "=> Task.WhenAll(SaveAsync(), SaveAsync());",
-                    "Task.WhenAll(SaveAsync(), SaveAsync())",
-                    "Task<Result<Unit>>"),
-                (
-                    "async Task",
-                    "Unit",
-                    "=> await Task.WhenAll(SaveAsync(), SaveAsync());",
-                    "await Task.WhenAll(SaveAsync(), SaveAsync())",
-                    "Task<Result<Unit>>"),
-                (
-                    "async Task",
-                    "Unit",
-                    "=> await Task.WhenAll(SaveAsync(), SaveAsync()).ConfigureAwait(false);",
-                    "await Task.WhenAll(SaveAsync(), SaveAsync()).ConfigureAwait(false)",
-                    "Task<Result<Unit>>"),
-                (
-                    "Task",
-                    "Unit",
-                    "=> Task.WhenAll(SaveAsync(), SaveAsync()).WaitAsync(TimeSpan.FromSeconds(5));",
-                    "Task.WhenAll(SaveAsync(), SaveAsync()).WaitAsync(TimeSpan.FromSeconds(5))",
-                    "Task<Result<Unit>>"),
-                ("Task", "Unit", "=> Task.WhenAll(store.SaveAsync(), store.SaveAsync());", null, null),
-                ("Task<Result<Unit>[]>", "Result<Unit>[]", "=> Task.WhenAll(SaveAsync(), SaveAsync());", null, null),
-                ("ValueTask", "Unit", "=> new(store.SaveAsync());", null, null)
-            ],
-            [false, true]);
+    public static TheoryData<(string Return, string Body, string? Outcome, string? Repair)> Rows
+        => [
+            (
+                "Task",
+                "=> Task.FromResult(Bad ? Error(new Denied()) : Ok());",
+                "Error(new Denied())",
+                "Task<Result<Unit>>"),
+            ("Task", "=> SaveAsync();", "SaveAsync()", "Task<Result<Unit>>"),
+            (
+                "async ValueTask",
+                "=> await ValueTask.FromResult(Bad ? Error(new Denied()) : Ok());",
+                "Error(new Denied())",
+                "ValueTask<Result<Unit>>"),
+            ("async ValueTask", "=> await SaveValueAsync();", "await SaveValueAsync()", "ValueTask<Result<Unit>>"),
+            ("void", "=> Error(new Denied());", "Error(new Denied())", "Result<Unit>"),
+            ("void", "=> Write();", "Write()", "Result<Unit>"),
+            ("object", "=> Bad ? Error(new Denied()) : 1;", "Error(new Denied())", "Result<object>"),
+            (
+                "Task<object>",
+                "=> Task.FromResult<object>(Bad ? Error(new Denied()) : 1);",
+                "Error(new Denied())",
+                "Task<Result<object>>"),
+            (
+                "object",
+                "=> Bad switch { true => Error(new Denied()), _ => 1 };",
+                "Error(new Denied())",
+                "Result<object>"),
+            ("object", "=> Write();", "Write()", "Result<object>"),
+            ("object", "{ Result<Unit> result = Write(); return result; }", "result", "Result<object>"),
+            ("object", "=> (object)Error(new Denied());", "Error(new Denied())", "Result<object>"),
+            ("object", "=> (object?)null ?? Error(new Denied());", "Error(new Denied())", "Result<object>"),
+            (
+                "object",
+                "{ Result<Unit>? result = Write(); return result ?? default; }",
+                "result ?? default",
+                "Result<object>"),
+            ("Task", "=> store.SaveAsync();", null, null),
+            ("ValueTask", "=> ValueTask.CompletedTask;", null, null),
+            ("async Task", "{ await store.SaveAsync(); await SaveAsync(); }", null, null),
+            (
+                "async ValueTask",
+                "{ await store.SaveAsync(); await store.SaveAsync(); await SaveAsync(); Write(); }",
+                null,
+                null),
+            ("void", "=> store.Touch();", null, null),
+            ("void", "=> _ = Write();", null, null),
+            ("object", "=> Bad ? 1 : 2;", null, null),
+            ("Task<object>", "=> Task.FromResult<object>(Bad ? 1 : 2);", null, null),
+            ("object", "=> Handle(Error(new Denied()));", null, null),
+            ("object", "=> Write() switch { { IsOk: true } => 1, _ => 2 };", null, null),
+            ("object", "=> Hide(Write());", null, null),
+            ("Failure", "=> Error(new Denied());", null, null),
+            ("void", "=> store.Last = Write();", null, null),
+            ("async Task", "=> store.Last = await SaveAsync();", null, null),
+            ("async ValueTask", "=> store.Last = await SaveAsync();", null, null),
+            ("void", "=> store.Maybe ??= Write();", null, null),
+            ("object", "=> store.Last = Write();", "store.Last = Write()", "Result<object>"),
+            ("Reply", "=> Write();", null, null),
+            ("Reply", "=> (Reply)Write();", null, null),
+            ("async Task<Reply>", "=> await SaveAsync();", null, null),
+            ("Task<Reply>", "=> Task.FromResult<Reply>(Write());", null, null),
+            ("object", "=> Task.FromResult<Reply>(Write());", null, null),
+            ("Answer", "=> Write();", null, null),
+            ("object", "=> Bad ? Write() : new Answer(\"x\");", null, null),
+            ("async Task<object>", "=> await Task.FromResult<Answer>(Write());", null, null),
+            ("Result<Unit>?", "=> Write();", null, null),
+            ("Result<Unit>[]", "=> new[] { Write() };", null, null),
+            ("(Result<Unit>, int)", "=> (Write(), 1);", null, null),
+            (
+                "Task<object>",
+                "=> Task.FromResult<object>(Bad ? Error(new Denied()) : Ok());",
+                "Error(new Denied())",
+                "Task<Result<object>>"),
+            (
+                "async Task",
+                "=> await new StepExecutor().ExecuteAsync(new Load(1));",
+                "await new StepExecutor().ExecuteAsync(new Load(1))",
+                "Task<Result<Unit>>"),
+            ("void", "=> MaybeStore?.Write();", "MaybeStore?.Write()", "Result<Unit>"),
+            ("object?", "=> MaybeStore?.Write();", "MaybeStore?.Write()", "Result<object?>"),
+            ("ValueTask", "=> new ValueTask(SaveAsync());", "SaveAsync()", "ValueTask<Result<Unit>>"),
+            ("ValueTask", "=> new(SaveAsync());", "SaveAsync()", "ValueTask<Result<Unit>>"),
+            (
+                "Task",
+                "=> Task.WhenAll(SaveAsync(), SaveAsync());",
+                "Task.WhenAll(SaveAsync(), SaveAsync())",
+                "Task<Result<Unit>>"),
+            (
+                "async Task",
+                "=> await Task.WhenAll(SaveAsync(), SaveAsync());",
+                "await Task.WhenAll(SaveAsync(), SaveAsync())",
+                "Task<Result<Unit>>"),
+            (
+                "async Task",
+                "=> await Task.WhenAll(SaveAsync(), SaveAsync()).ConfigureAwait(false);",
+                "await Task.WhenAll(SaveAsync(), SaveAsync()).ConfigureAwait(false)",
+                "Task<Result<Unit>>"),
+            (
+                "Task",
+                "=> Task.WhenAll(SaveAsync(), SaveAsync()).WaitAsync(TimeSpan.FromSeconds(5));",
+                "Task.WhenAll(SaveAsync(), SaveAsync()).WaitAsync(TimeSpan.FromSeconds(5))",
+                "Task<Result<Unit>>"),
+            ("Task", "=> Task.WhenAll(store.SaveAsync(), store.SaveAsync());", null, null),
+            ("Task<Result<Unit>[]>", "=> Task.WhenAll(SaveAsync(), SaveAsync());", null, null),
+            ("ValueTask", "=> new(store.SaveAsync());", null, null)
+        ];
 
     [Theory]
     [MemberData(nameof(Rows))]
     public async Task Analyze_Should_ReportOnlyDroppedOutcomes_When_TheStepDoesNotReturnAResult(
-        (string Return, string Value, string Body, string? Outcome, string? Repair) row,
-        bool privateStep)
+        (string Return, string Body, string? Outcome, string? Repair) row)
     {
         // arrange
-        var (returns, value, body, outcome, repair) = row;
-        var code = privateStep
-            ? $"private IStep<{value}> Execute() => Save(); private IStep<{value}> Save() => Step({returns} (Store store) => {LambdaBody(body)});"
-            : $"private {returns} Execute(Store store) {body}";
-        var test = new CompilationTest(Source(code));
+        var (returns, body, outcome, repair) = row;
+        var test = new CompilationTest(Source($"private {returns} Execute(Store store) {body}"));
 
         // act
         var run = test.Run();
@@ -171,9 +140,7 @@ public sealed class LeafOutcomeDroppedResultTests
                 issue
                     .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
                     .ToString(issue.Location.SourceSpan));
-            Assert.Contains(
-                $"'App.SaveRecord.{(privateStep ? "Save" : "Execute")}' drops '{outcome}'",
-                issue.GetMessage());
+            Assert.Contains($"'App.SaveRecord.Execute' drops '{outcome}'", issue.GetMessage());
             Assert.Contains($"'{repair}'", issue.GetMessage());
             if (returns == "void")
             {
@@ -185,66 +152,18 @@ public sealed class LeafOutcomeDroppedResultTests
     }
 
     [Theory]
-    [InlineData("Step<Store>((Store store) => SaveAsync())", "and remove the type arguments from 'Step'")]
-    [InlineData("Step<object>(() => Write())", "and remove the type arguments from 'Step'", "object", "Result<object>")]
-    [InlineData("Step(() => SaveAsync())", null, "Unit", "returns an unclear outcome")]
-    [InlineData("Step<Result<Unit>>(() => Write())", null, "Result<Unit>", null)]
-    public async Task Analyze_Should_ExplainTheSelectedOverload_When_AStepHasOrOmitsTypeArguments(
-        string call,
-        string? advice,
-        string value = "Unit",
-        string? repair = "Task<Result<Unit>>")
+    [InlineData("Result<Result<Unit>>", "Ok<Result<Unit>>(Write())")]
+    [InlineData("object", "Ok(Write())")]
+    [InlineData("object", "Ok(Note())")]
+    public async Task Analyze_Should_KeepOnlyTheDataDiagnostic_When_OkWrapsAComputation(
+        string returns,
+        string expression)
     {
         // arrange
-        var test = new CompilationTest(
-            Source($"private IStep<{value}> Execute() => Save(); private IStep<{value}> Save() => {call};"));
+        var test = new CompilationTest(Source($"private {returns} Execute() => {expression};"));
 
         // act
         var run = test.Run();
-        var issues = await run.AnalyzeAsync();
-
-        // assert
-        run.AssertValid();
-        if (repair is null)
-        {
-            Assert.Empty(issues);
-        }
-        else
-        {
-            var issue = Assert.Single(issues);
-            Assert.Equal("FOAM301", issue.Id);
-            if (advice is not null)
-            {
-                Assert.Contains($"'{repair}'", issue.GetMessage());
-                Assert.Contains(advice, issue.GetMessage());
-            }
-            else
-            {
-                Assert.Contains(repair, issue.GetMessage());
-            }
-        }
-    }
-
-    [Theory]
-    [InlineData("Result<Result<Unit>>", "Result<Unit>", "Ok<Result<Unit>>(Write())", false)]
-    [InlineData("Result<Result<Unit>>", "Result<Unit>", "Ok<Result<Unit>>(Write())", true)]
-    [InlineData("object", "object", "Ok(Write())", false)]
-    [InlineData("object", "object", "Ok(Write())", true)]
-    [InlineData("object", "object", "Ok(Note())", false)]
-    [InlineData("object", "object", "Ok(Note())", true)]
-    public async Task Analyze_Should_KeepOnlyTheDataDiagnostic_When_OkWrapsAComputation(
-        string returns,
-        string value,
-        string expression,
-        bool privateStep)
-    {
-        // arrange
-        var code = privateStep
-            ? $"private IStep<{value}> Execute() => Save(); private IStep<{value}> Save() => Step({returns} () => {expression});"
-            : $"private {returns} Execute() => {expression};";
-        var run = new CompilationTest(Source(code)).Run();
-
-        // act
         var issues = await run.AnalyzeAsync();
 
         // assert
@@ -253,39 +172,27 @@ public sealed class LeafOutcomeDroppedResultTests
     }
 
     [Theory]
-    [InlineData("Task<Result<Unit>>", "Unit", "=> Task.FromResult(Bad ? Error(new Denied()) : Ok());")]
-    [InlineData("ValueTask<Result<Unit>>", "Unit", "=> ValueTask.FromResult(Bad ? Error(new Denied()) : Ok());")]
-    [InlineData("Result<Unit>", "Unit", "=> Error(new Denied());")]
-    [InlineData("Result<object>", "object", "=> Bad ? Error(new Denied()) : Ok<object>(1);")]
-    [InlineData("Task<Result<object>>", "object", "=> Task.FromResult(Bad ? Error(new Denied()) : Ok<object>(1));")]
+    [InlineData("Task<Result<Unit>>", "=> Task.FromResult(Bad ? Error(new Denied()) : Ok());")]
+    [InlineData("ValueTask<Result<Unit>>", "=> ValueTask.FromResult(Bad ? Error(new Denied()) : Ok());")]
+    [InlineData("Result<Unit>", "=> Error(new Denied());")]
+    [InlineData("Result<object>", "=> Bad ? Error(new Denied()) : Ok<object>(1);")]
+    [InlineData("Task<Result<object>>", "=> Task.FromResult(Bad ? Error(new Denied()) : Ok<object>(1));")]
     [InlineData(
         "Result<Unit>",
-        "Unit",
         "{ var result = Write(); return result.IsOk ? Ok() : result.Error.Value switch { Denied error => Error(error), _ => throw new System.InvalidOperationException() }; }")]
-    public async Task Analyze_Should_AcceptTheWrittenReturnType_When_EachOutcomeIsExplicit(
-        string returns,
-        string value,
-        string body)
+    public async Task Analyze_Should_AcceptTheWrittenReturnType_When_EachOutcomeIsExplicit(string returns, string body)
     {
         // arrange
-        var leaf = new CompilationTest(Source($"private {returns} Execute(Store store) {body}"));
-        var privateStep = new CompilationTest(
-            Source(
-                $"private IStep<{value}> Execute() => Save(); private IStep<{value}> Save() => Step({returns} (Store store) => {LambdaBody(body)});"));
+        var test = new CompilationTest(Source($"private {returns} Execute(Store store) {body}"));
 
         // act
-        var leafRun = leaf.Run();
-        var privateRun = privateStep.Run();
+        var run = test.Run();
+        var issues = await run.AnalyzeAsync();
 
         // assert
-        leafRun.AssertValid();
-        privateRun.AssertValid();
-        Assert.Empty(await leafRun.AnalyzeAsync());
-        Assert.Empty(await privateRun.AnalyzeAsync());
+        run.AssertValid();
+        Assert.Empty(issues);
     }
-
-    private static string LambdaBody(string body)
-        => body.StartsWith("=> ", StringComparison.Ordinal) ? body[3..^1] : body;
 
     private static string Source(string execute)
         => $$"""

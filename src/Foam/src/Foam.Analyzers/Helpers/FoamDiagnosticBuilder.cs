@@ -174,7 +174,7 @@ internal sealed class FoamDiagnosticBuilder
 
     public FoamDiagnosticBuilder Fact(string identity)
     {
-        _fact = OpenConditions.TypeParameterName(identity) ?? identity;
+        _fact = identity;
         return this;
     }
 

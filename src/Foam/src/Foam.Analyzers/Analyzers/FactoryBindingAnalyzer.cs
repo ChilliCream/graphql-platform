@@ -46,89 +46,31 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         KnownTypeSymbols symbols,
         INamedTypeSymbol marker)
     {
-        var syntax = (MethodDeclarationSyntax)context.Node;
         if (StepExecution.FindMethod(context, marker) is not { } method)
         {
-            if (StepExecution.FindPrivateLeaf(context, symbols, out var leaf)
-                    is { FailingPattern: null, Lambda: var lambda, ReturnsResult: { } returnsResult }
-                && ReadPrivateErrors(context, leaf) is { } declared)
-            {
-                var outcomes = BoundLeafOutcomes.Read(context, lambda, symbols);
-                var name = leaf.ContainingType.GetStepIdentity().DisplayName + "." + leaf.Name;
-                if (returnsResult)
-                {
-                    CheckLeafBindings(context, syntax, outcomes, declared, name);
-                }
-                else if (declared.Length != 0
-                    && !outcomes.Any(static outcome => outcome.Method?.Name == "Error"))
-                {
-                    CheckLeafBindings(context, syntax, [], declared, name);
-                }
-            }
             return;
         }
+
+        var syntax = (MethodDeclarationSyntax)context.Node;
         if (StepExecution.IsComposition(context, method, symbols))
         {
             CheckComposition(context, syntax, symbols, marker, method.ContainingType);
         }
         else if (StepExecution.FindLeafContract(method, symbols) is { } contract)
         {
-            CheckLeafBindings(
-                context,
-                syntax,
-                BoundLeafOutcomes.Read(context, contract, symbols),
-                contract
-                    .ConstructorArguments[0]
-                    .Values.Select(static item => item.Value)
-                    .OfType<ITypeSymbol>()
-                    .ToArray(),
-                StepName(context));
+            CheckLeafBindings(context, syntax, contract, symbols);
         }
-    }
-
-    private static ITypeSymbol[]? ReadPrivateErrors(SyntaxNodeAnalysisContext context, IMethodSymbol method)
-    {
-        var token = context.CancellationToken;
-        var reference = method
-            .ContainingType.GetTypeMembers(PrivateStepInfo.GeneratedName(method.Name), 0)
-            .SelectMany(static type => type.DeclaringSyntaxReferences)
-            .FirstOrDefault(item => GeneratedTree.IsFromFoam(item.SyntaxTree, "Foam.", token));
-        if (reference?.GetSyntax(token) is not StructDeclarationSyntax declaration)
-        {
-            return null;
-        }
-        var plan = declaration
-            .Members.OfType<PropertyDeclarationSyntax>()
-            .FirstOrDefault(static property => property.Identifier.ValueText == "Plan");
-        var types = plan
-            ?.Initializer?.Value.DescendantNodes()
-            .OfType<ArgumentSyntax>()
-            .FirstOrDefault(static argument => argument.NameColon?.Name.Identifier.ValueText == "declaredErrors");
-        if (types is null)
-        {
-            return null;
-        }
-#pragma warning disable RS1030 // The plan declaration is in a generated tree, not the author's method tree.
-        var model = context.Compilation.GetSemanticModel(reference.SyntaxTree);
-#pragma warning restore RS1030
-        return types
-            .Expression.DescendantNodes()
-            .OfType<TypeOfExpressionSyntax>()
-            .Select(item => model.GetTypeInfo(item.Type, token).Type)
-            .OfType<ITypeSymbol>()
-            .ToArray();
     }
 
     private static void CheckLeafBindings(
         SyntaxNodeAnalysisContext context,
         MethodDeclarationSyntax syntax,
-        ImmutableArray<BoundLeafOutcomes.Outcome> outcomes,
-        ITypeSymbol[] declared,
-        string name)
+        AttributeData contract,
+        KnownTypeSymbols symbols)
     {
         var errors = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
         var canCompare = true;
-        foreach (var outcome in outcomes)
+        foreach (var outcome in BoundLeafOutcomes.Read(context, contract, symbols))
         {
             switch (outcome.Kind)
             {
@@ -146,8 +88,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                             call.Expression.GetLocation(),
                             call.ToString(),
                             target.ToDisplayString(),
-                            $"Foam.Flow.{target.Name}",
-                            name);
+                            $"Foam.Flow.{target.Name}");
                     }
                     canCompare = false;
                     break;
@@ -156,10 +97,10 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         ErrorTypeDiagnostic
                             .At(
                                 outcome.Expression.GetLocation(),
-                                name,
+                                StepName(context),
                                 outcome.Expression.ToString(),
                                 outcome.Method?.TypeArguments[0].ToDisplayString(),
-                                ErrorNames(declared))
+                                ExpectedErrors())
                             .BuildDiagnostic());
                     canCompare = false;
                     break;
@@ -168,19 +109,23 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                     break;
             }
         }
-        if (canCompare && !MatchesRuntimeErrors(errors, declared))
+        if (canCompare && !MatchesRuntimeErrors(errors, contract.ConstructorArguments[0]))
         {
             context.ReportDiagnostic(
                 ErrorTypeDiagnostic
                     .At(
                         syntax.Identifier.GetLocation(),
-                        name,
+                        StepName(context),
                         syntax.Identifier.Text,
                         ErrorNames(errors),
-                        ErrorNames(declared))
+                        ExpectedErrors())
                     .Guide(FactoryBindingAnalyzer_CheckLeafBindings_Guide)
                     .BuildDiagnostic());
         }
+
+        string ExpectedErrors()
+            => ErrorNames(
+                contract.ConstructorArguments[0].Values.Select(static item => item.Value).OfType<ITypeSymbol>());
     }
 
     private static string ErrorNames(IEnumerable<ITypeSymbol> errors)
@@ -199,42 +144,41 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         Location location,
         string call,
         string actual,
-        string expected,
-        string? step = null)
+        string expected)
         => ReportMismatch(
             context,
             location,
             call,
             string.Format(FactoryBindingAnalyzer_ReportUnexpected_Found, actual, expected),
-            FactoryBindingAnalyzer_ReportUnexpected_Guide,
-            step);
+            FactoryBindingAnalyzer_ReportUnexpected_Guide);
 
     private static void ReportMismatch(
         SyntaxNodeAnalysisContext context,
         Location location,
         string call,
         string found,
-        string guide,
-        string? step = null)
+        string guide)
         => context.ReportDiagnostic(
             FoamDiagnosticBuilder
                 .Create(Errors.UnexpectedOperation, location)
-                .Step(step ?? StepName(context))
-                .What(string.Format(FactoryBindingAnalyzer_ReportMismatch_What, call, step ?? StepName(context)))
+                .Step(StepName(context))
+                .What(string.Format(FactoryBindingAnalyzer_ReportMismatch_What, call, StepName(context)))
                 .Found(found)
                 .Guide(guide)
                 .BuildDiagnostic());
 
-    private static bool MatchesRuntimeErrors(HashSet<ITypeSymbol> errors, ITypeSymbol[] emitted)
+    private static bool MatchesRuntimeErrors(HashSet<ITypeSymbol> errors, TypedConstant emittedErrors)
     {
+        var emitted = emittedErrors.Values.Select(static tag => tag.Value).OfType<ITypeSymbol>();
         if (errors.SetEquals(emitted))
         {
             return true;
         }
 
         // Roslyn can distinguish different annotations on the same CLR tag.
-        return errors.All(error => emitted.Any(tag => SymbolExtensions.HaveSameRuntimeErrorType(error, tag)))
-            && emitted.All(tag => errors.Any(error => SymbolExtensions.HaveSameRuntimeErrorType(tag, error)));
+        var tags = emitted.ToArray();
+        return errors.All(error => tags.Any(tag => SymbolExtensions.HaveSameRuntimeErrorType(error, tag)))
+            && tags.All(tag => errors.Any(error => SymbolExtensions.HaveSameRuntimeErrorType(tag, error)));
     }
 
     private static void CheckComposition(
@@ -878,16 +822,6 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         var name = method.Name;
         if (CompositionOperations.IsUnexpectedInvocation(context, call, method, marker, symbols))
         {
-            if (PrivateStepDeclaration.ReadInvalidCall(
-                    method,
-                    context.SemanticModel,
-                    symbols,
-                    context.CancellationToken,
-                    overloads: null)
-                is not null)
-            {
-                return;
-            }
             if (CompositionOperations.IsAssumption(method, symbols, context.CancellationToken))
             {
                 var suffix =
@@ -965,15 +899,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         var method = context.SemanticModel.GetSymbolInfo(expression, context.CancellationToken).Symbol as IMethodSymbol;
         if (method is not null
             && !CompositionFactoryCheck.IsFactory(method, context.Compilation, symbols)
-            && CompositionOperations.IsComputation(method.ReturnType, symbols)
-            && !CompositionOperations.IsPrivateStep(context, method, symbols)
-            && PrivateStepDeclaration.ReadInvalidCall(
-                method,
-                context.SemanticModel,
-                symbols,
-                context.CancellationToken,
-                overloads: null)
-                is null)
+            && CompositionOperations.IsComputation(method.ReturnType, symbols))
         {
             ReportUnexpected(
                 context,

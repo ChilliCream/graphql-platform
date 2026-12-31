@@ -4,8 +4,6 @@ internal sealed record PlanCallInfo(StepIdentityInfo Step, string? ExternAlias, 
 {
     public bool IsReferenced { get; init; }
 
-    public bool IsPrivateStep { get; init; }
-
     public string? ImportedMetadataName { get; init; }
 
     public string? ImportedTypeName { get; init; }

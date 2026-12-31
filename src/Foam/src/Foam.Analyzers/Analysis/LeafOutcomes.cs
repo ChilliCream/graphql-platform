@@ -31,20 +31,13 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
     }
 
     public List<ExpressionSyntax> ReadProvisional(MethodDeclarationSyntax syntax)
-        => Read(syntax.ExpressionBody?.Expression, syntax.Body, BindingPhase.Provisional);
+        => Read(syntax, BindingPhase.Provisional);
 
-    public List<ExpressionSyntax> ReadProvisional(LambdaExpressionSyntax syntax)
-        => Read(syntax.ExpressionBody, syntax.Block, BindingPhase.Provisional);
-
-    public List<ExpressionSyntax> ReadBound(SyntaxNode syntax, bool droppingResult = false, bool noValue = false)
-        => syntax is LambdaExpressionSyntax lambda
-            ? Read(lambda.ExpressionBody, lambda.Block, BindingPhase.Final, droppingResult, noValue)
-            : Read(
-                ((MethodDeclarationSyntax)syntax).ExpressionBody?.Expression,
-                ((MethodDeclarationSyntax)syntax).Body,
-                BindingPhase.Final,
-                droppingResult,
-                noValue);
+    public List<ExpressionSyntax> ReadBound(
+        MethodDeclarationSyntax syntax,
+        bool droppingResult = false,
+        bool noValue = false)
+        => Read(syntax, BindingPhase.Final, droppingResult, noValue);
 
     // A generated instance method can replace an extension that binds successfully in the first pass.
     public bool MayChangeBinding(ExpressionSyntax outcome)
@@ -85,18 +78,17 @@ internal sealed class LeafOutcomes(SemanticModel model, KnownTypeSymbols symbols
     }
 
     private List<ExpressionSyntax> Read(
-        ExpressionSyntax? expression,
-        BlockSyntax? body,
+        MethodDeclarationSyntax syntax,
         BindingPhase phase,
         bool droppingResult = false,
         bool noValue = false)
     {
         var outcomes = new List<ExpressionSyntax>();
-        if (expression is not null)
+        if (syntax.ExpressionBody is { } expression)
         {
-            Collect(expression);
+            Collect(expression.Expression);
         }
-        else if (body is not null)
+        else if (syntax.Body is { } body)
         {
             foreach (
                 var node in body.DescendantNodes(static n =>

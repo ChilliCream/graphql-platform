@@ -7,11 +7,7 @@ namespace Foam.Analyzers.Tests;
 public sealed class CompositionOperationTableTests
 {
     // The public operations that no composition site names, with the reason.
-    private static readonly string[] s_excluded =
-    [
-        // The body of a private step and not an operation of a plan. FOAM231 reports it anywhere else.
-        "Step"
-    ];
+    private static readonly string[] s_excluded = [];
 
     [Fact]
     public void Table_Should_NameEveryPublicOperation_When_AnOperatorOrFlowFunctionExists()

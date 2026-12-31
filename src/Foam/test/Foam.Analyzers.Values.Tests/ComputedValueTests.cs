@@ -151,7 +151,7 @@ public class ComputedValueTests
     [Theory]
     [InlineData("A.cs", Leaf)]
     [InlineData("Other.cs", "using Foam; [Step] public partial record Other(int X) { private int Execute() => X; }")]
-    public void Generate_Should_CacheThePlanDraft_When_OnlyAnotherStepBodyChanges(string path, string source)
+    public void Generate_Should_CacheThePlanDraft_When_AnotherLeafImplementationChanges(string path, string source)
     {
         // arrange
         var test = new CompilationTest(

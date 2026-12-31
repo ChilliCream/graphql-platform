@@ -18,12 +18,7 @@ internal sealed record ConstructedCallInfo(
     /// Gets the type arguments as facts if a condition of the step names a type parameter. A fact is null if the call
     /// does not decide it.
     /// </summary>
-    public EquatableArray<(
-        string Name,
-        string? Fact,
-        bool IsErrorType,
-        string? LocalParameter)> TypeArguments
-    { get; init; }
+    public EquatableArray<(string Name, string? Fact, bool IsErrorType)> TypeArguments { get; init; }
 
     public FlowTypeInfo? FindInput(string name)
     {

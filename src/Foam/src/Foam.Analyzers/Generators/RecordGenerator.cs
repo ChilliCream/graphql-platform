@@ -94,9 +94,8 @@ internal sealed class RecordGenerator(
                     static (plan, _) =>
                         plan.Output with
                         {
-                            BindingErrors =
-                                plan.Output.BindingErrors.Count != 0 ? plan.Output.BindingErrors
-                                : plan.Output.Contract.IsInvalid ? plan.Diagnostics
+                            BindingErrors = plan.Output.Contract.IsInvalid
+                                ? plan.Diagnostics
                                 : new(
                                     plan.Diagnostics.Where(static issue =>
                                         Errors.IsPlanBindingError(issue.DescriptorId)

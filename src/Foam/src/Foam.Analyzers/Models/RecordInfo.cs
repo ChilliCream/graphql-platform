@@ -20,8 +20,6 @@ internal sealed record RecordInfo(
 
     public EquatableArray<ExecutionParameterInfo> ExecutionParameters { get; init; }
 
-    public EquatableArray<PrivateStepInfo> PrivateSteps { get; init; }
-
     public MediatorMessageInfo? Message { get; init; }
 
     public LocationInfo? PlanLocation { get; init; }

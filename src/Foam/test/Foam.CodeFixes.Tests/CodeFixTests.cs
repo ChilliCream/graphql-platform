@@ -92,7 +92,6 @@ public sealed class CodeFixTests
     [Theory]
     [InlineData("private Result<Unit> Execute() => default;")]
     [InlineData("private void Execute() => Write();")]
-    [InlineData("private IStep<Unit> Execute() => Save(); private IStep<Unit> Save() => Step(void () => Write());")]
     public async Task RegisterCodeFixes_Should_OfferNoEdit_When_AnOutcomeNeedsFOAM301(string execute)
     {
         // arrange

@@ -465,12 +465,6 @@
   <data name="Errors_NonPrivateExecute_What" xml:space="preserve">
     <value>'{0}.Execute' is not private.</value>
   </data>
-  <data name="Errors_PrivateStepUsage_Description" xml:space="preserve">
-    <value>A private step is declared or used outside its composition plan.</value>
-  </data>
-  <data name="Errors_PrivateStepUsage_Title" xml:space="preserve">
-    <value>Step(...) in the wrong place</value>
-  </data>
   <data name="ErrorTypeDiagnostic_At_Avoid" xml:space="preserve">
     <value>Do not use 'object' as the error type.</value>
   </data>
@@ -793,7 +787,7 @@
     <value>Return an explicit Foam outcome: use 'Ok(value)' for success or 'Error(error)' for failure, with the actual payload.</value>
   </data>
   <data name="LeafOutcomeAnalyzer_AnalyzeMethod_What" xml:space="preserve">
-    <value>'{0}' returns an unclear outcome.</value>
+    <value>'{0}.Execute' returns an unclear outcome.</value>
   </data>
   <data name="LeafOutcomeAnalyzer_DroppedResult_Discard" xml:space="preserve">
     <value>Return 'Ok()' on success and 'Error(error)' with the concrete error on failure. If a call returns a result, check it before returning either outcome. To ignore the result intentionally, write '_ = {0}'.</value>
@@ -1253,75 +1247,6 @@
   </data>
   <data name="PlanInspector_ReadOtherTarget_What" xml:space="preserve">
     <value>'{0}' cannot compose '{1}'.</value>
-  </data>
-  <data name="PrivateStepDeclaration_Accessibility" xml:space="preserve">
-    <value>'{0}.{1}' is {2}, but only '{0}' can run it. Make it private, or declare a '[Step]' record to share it.</value>
-  </data>
-  <data name="PrivateStepDeclaration_ByReference" xml:space="preserve">
-    <value>'{0}.{1}' takes '{2}' by reference. Take it by value.</value>
-  </data>
-  <data name="PrivateStepDeclaration_Generic" xml:space="preserve">
-    <value>'{0}.{1}' has type parameters. Declare a generic '[Step]' record instead.</value>
-  </data>
-  <data name="PrivateStepDeclaration_Lambda" xml:space="preserve">
-    <value>'Step(...)' in '{0}.{1}' gets '{2}' instead of a lambda, so the build cannot read its services and errors. Write the lambda there.</value>
-  </data>
-  <data name="PrivateStepDeclaration_Name" xml:space="preserve">
-    <value>'{0}' has another member named '{1}'. Give the step its own name.</value>
-  </data>
-  <data name="PrivateStepDeclaration_OutsideExecute" xml:space="preserve">
-    <value>'{0}.{1}' runs only as a step of '{0}'. Call it in 'Execute'.</value>
-  </data>
-  <data name="PrivateStepDeclaration_ParameterType" xml:space="preserve">
-    <value>The lambda of 'Step(...)' in '{0}.{1}' does not name the type of '{2}'. Write the type, so that the build can read the services.</value>
-  </data>
-  <data name="PrivateStepDeclaration_PassedAsValue" xml:space="preserve">
-    <value>'{0}.{1}' is passed on as a value here. It runs only as a step of '{0}' itself. Call it directly in the composition, or declare a '[Step]' record.</value>
-  </data>
-  <data name="PrivateStepDeclaration_Placement" xml:space="preserve">
-    <value>'Step(...)' is not the whole body of a private method of a composition. Move it into one, such as 'private IStep&lt;Client&gt; CreateClient(Api api) =&gt; Step(...)', and call that method.</value>
-  </data>
-  <data name="PrivateStepDeclaration_ServiceLimit" xml:space="preserve">
-    <value>The lambda of 'Step(...)' in '{0}.{1}' takes {2} services. A private step can take at most {3}. Declare a '[Step]' record instead.</value>
-  </data>
-  <data name="PrivateStepDeclaration_StepInput" xml:space="preserve">
-    <value>'{0}.{1}' takes the step '{2}'. A method with 'Step(...)' takes only values. Declare a wrapper as a '[Step]' record.</value>
-  </data>
-  <data name="PrivateStepReturn_AsyncVoid" xml:space="preserve">
-    <value>Write an async lambda that returns 'Task' or 'ValueTask', not 'void'.</value>
-  </data>
-  <data name="PrivateStepReturn_Dynamic" xml:space="preserve">
-    <value>Write a concrete value type instead of 'dynamic' in the lambda return type and 'IStep&lt;T&gt;'.</value>
-  </data>
-  <data name="PrivateStepReturn_NestedTask" xml:space="preserve">
-    <value>Return one task and await any inner task in the lambda. Use the awaited value type in 'IStep&lt;T&gt;'.</value>
-  </data>
-  <data name="PrivateStepReturn_Step" xml:space="preserve">
-    <value>Return a value or 'Result&lt;T&gt;' from the lambda. Compose the other step in 'Execute'.</value>
-  </data>
-  <data name="PrivateStepReturn_Unsupported" xml:space="preserve">
-    <value>Return a non-ref-like value by value, using a type such as 'int' or 'Memory&lt;T&gt;' in the lambda and 'IStep&lt;T&gt;'.</value>
-  </data>
-  <data name="PrivateStepReturn_What" xml:space="preserve">
-    <value>'{0}' has an unsupported return type '{1}'.</value>
-  </data>
-  <data name="PrivateStepUsage_DroppedError" xml:space="preserve">
-    <value>'{0}' drops '{1}' because its lambda does not return a result. Write '{2}' as the return type of the lambda.</value>
-  </data>
-  <data name="PrivateStepUsage_DroppedErrorWithTypeArguments" xml:space="preserve">
-    <value>'{0}' drops '{1}' because its lambda does not return a result. Write '{2}' as the return type of the lambda and remove the type arguments from 'Step'.</value>
-  </data>
-  <data name="PrivateStepUsage_RequiresOnLambda" xml:space="preserve">
-    <value>A lambda cannot declare a Foam scope requirement. Declare the requirement on the private method whose body is 'Step(...)', or on a '[Step]' record.</value>
-  </data>
-  <data name="PrivateStepUsage_RequiresOnLambdaParameter" xml:space="preserve">
-    <value>A lambda parameter cannot declare a Foam condition. Put the attribute on the parameter of the private method that takes the value. For a scope requirement, put it on the private method itself or on a '[Step]' record.</value>
-  </data>
-  <data name="PrivateStepUsage_RequiresOnOtherMethod" xml:space="preserve">
-    <value>'{0}' is not a private step. Declare the scope requirement on a '[Step]' record or on a private method whose body is 'Step(...)'.</value>
-  </data>
-  <data name="PrivateStepUsage_UnknownError" xml:space="preserve">
-    <value>Foam cannot determine the concrete error type. Specify it with Error&lt;TError&gt;(...).</value>
   </data>
   <data name="RecoveryAnalysis_CollectedChildErrors_Guide" xml:space="preserve">
     <value>Handle the error after calling '{0}', where the child's errors are known.</value>

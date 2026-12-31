@@ -15,11 +15,9 @@ internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, strin
         WriteHeader("#nullable enable");
         foreach (var issue in record.BindingErrors)
         {
-            if (issue.DescriptorId == Errors.ErrorSwitchWithoutCatchAll.Id
-                || issue.DescriptorId == Errors.PrivateStepUsage.Id
-                || issue.DescriptorId == Errors.InvalidExecuteResult.Id)
+            if (issue.DescriptorId == Errors.ErrorSwitchWithoutCatchAll.Id)
             {
-                Writer.Line(DiagnosticMarker(issue.DescriptorId, issue.Location.Path, issue.Location.Span.Start));
+                Writer.Line(ErrorSwitchMarker(issue.Location.Path, issue.Location.Span.Start));
             }
         }
         foreach (var alias in record.Shape.ExternAliases)
@@ -43,12 +41,7 @@ internal sealed class RejectedPlanFileBuilder(RecordGenerationInfo record, strin
     }
 
     internal static string ErrorSwitchMarker(string path, int position)
-        => DiagnosticMarker(Errors.ErrorSwitchWithoutCatchAll.Id, path, position);
-
-    internal static string DiagnosticMarker(string id, string path, int position)
-        => "// "
-        + id
-        + " "
+        => "// FOAM310 "
         + position.ToString(CultureInfo.InvariantCulture)
         + " "
         + Convert.ToBase64String(Encoding.UTF8.GetBytes(path));

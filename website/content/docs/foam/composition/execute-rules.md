@@ -95,4 +95,4 @@ This table lists code that causes an error or a warning in an operation. Each li
 | `Select` that creates steps (a warning)                           | [FOAM220](../diagnostics/foam220.md) |
 | `list.ForEach(...)` that creates steps (use `ForEach(list, ...)`) | [FOAM221](../diagnostics/foam221.md) |
 
-Foam cannot see the steps inside an ordinary helper method. Keep calls to other steps in `Execute`. A method that does its own work can be a [private step](../writing-steps.md#write-a-step-as-a-private-method). See [Best Practices](../best-practices.md) for guidance on deciding what to make a step.
+Foam cannot see the steps inside an ordinary helper method. See [Best Practices](../best-practices.md) for guidance on deciding what to make a step.

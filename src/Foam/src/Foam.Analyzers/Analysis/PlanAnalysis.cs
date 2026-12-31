@@ -93,9 +93,6 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var output = new RecordGenerationInfo(shape, linked, tree)
         {
             Authored = body.Authored,
-            BindingErrors = body.Root is UnknownOperationInfo { RejectionDiagnostic: { } rejection }
-                ? new([rejection])
-                : default,
             CountedAnswers = new(_state.CountedAnswers),
             SelectedSteps = _state.SelectedSteps is { } selections ? new(selections) : default
         };
@@ -146,10 +143,6 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
             if (!state.IsWrittenInput(input.Name, inputs[i]))
             {
                 state.Establish(inputs[i], input.Requires);
-                if (_state.KeepLocalFacts && input.OpenRequires.Count != 0)
-                {
-                    state.Establish(inputs[i], new(input.OpenRequires.Select(OpenConditions.TypeParameterFact)));
-                }
             }
         }
         return inputs;
@@ -237,7 +230,10 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         return contract with
         {
             HasUnreliableErrors =
-                _state.HasUnreliableErrors || body.Root is UnknownOperationInfo { RejectionDiagnostic: not null },
+                _state.HasUnreliableErrors
+                || body.Root
+                    is UnknownOperationInfo { HasFailingPattern: true }
+                        or UnknownOperationInfo { FailingFrom: not null },
             IsSynchronous =
                 _state is not RecursivePlanAnalysisState
                 && !contract.HasChild
@@ -317,12 +313,7 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
         var result = AnalyzeCore(operation, state, region);
         result.SuccessEnd ??= operation.Location;
         var target = operation is CallOperationInfo call
-            ? OpenConditions.Close(
-                call,
-                _state.Plan.GetBinding(call),
-                state,
-                out _,
-                keepLocalFacts: _state.KeepLocalFacts)
+            ? OpenConditions.Close(call, _state.Plan.GetBinding(call), state, out _)
             : null;
         return RecordSite(operation, result, target);
     }
@@ -845,10 +836,14 @@ internal sealed partial class PlanAnalysis : PlanOperationVisitor<FlowSite, Flow
     private FlowResult AnalyzeUnsupported(UnknownOperationInfo operation)
     {
         var step = _state.Plan.Owner.Contract.DisplayName;
-        if (operation.RejectionDiagnostic is { } rejection)
+        if (operation.HasFailingPattern || operation.FailingFrom is not null)
         {
-            _state.Diagnostics.Add(rejection);
-            return FlowResult.Leaf(Unknown);
+            return _state.Reject(
+                FailingPattern.Reject(
+                    operation.Location.ToLocation(),
+                    step,
+                    operation.Arguments[0],
+                    operation.FailingFrom));
         }
         if (operation.DescriptorId == Errors.UnrecognizedPlanConstruct.Id)
         {

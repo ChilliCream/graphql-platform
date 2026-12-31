@@ -10,24 +10,22 @@ namespace Foam.Analyzers.Inspectors;
 /// <summary>
 /// Reports condition attributes that do not fit the kind of the step, its type parameters or its value.
 /// </summary>
-internal sealed class ConditionAttributeInspector(
-    InspectionContext context,
-    bool isComposition,
-    ITypeSymbol value,
-    string? privateMethod = null)
+internal sealed class ConditionAttributeInspector(InspectionContext context, bool isComposition, ITypeSymbol value)
 {
-    private string Name => privateMethod is null ? context.Type.Name : context.Type.Name + "." + privateMethod;
-
     private bool HasAnswer => !isComposition && value.SpecialType == SpecialType.System_Boolean;
 
     /// <summary>
     /// Checks the attributes of the inputs, and drops the conditions that no caller can use.
     /// </summary>
-    public EquatableArray<StepInputInfo> InspectInputs(
-        ImmutableArray<IParameterSymbol> parameters,
-        EquatableArray<StepInputInfo> inputs)
+    public EquatableArray<StepInputInfo> InspectInputs(EquatableArray<StepInputInfo> inputs)
     {
-        foreach (var parameter in parameters)
+        if (StepConstructorInspector.FindSourceConstructor(context.Type, context.CancellationToken)
+            is not { } constructor)
+        {
+            return inputs;
+        }
+
+        foreach (var parameter in constructor.Parameters)
         {
             Inspect(parameter.GetAttributes(), parameter.Name);
             InspectAnswers(parameter.GetAttributes(), parameter.Name);
@@ -76,7 +74,7 @@ internal sealed class ConditionAttributeInspector(
                     WrongKind(attribute, $"Ensures<{fact}>", target)
                         .FixWithMessage(
                             $"Proves<{fact}>",
-                            string.Format(ConditionAttributeInspector_Inspect_Fix, fact, Name)));
+                            string.Format(ConditionAttributeInspector_Inspect_Fix, fact, context.Type.Name)));
             }
             else if (isComposition && type.IsDefinition(symbols.ProvesAttribute))
             {
@@ -129,10 +127,10 @@ internal sealed class ConditionAttributeInspector(
                     Create(Errors.ProofWithoutAnswer, attribute)
                         .What(
                             input is null
-                                ? string.Format(ConditionAttributeInspector_InspectAnswers_What, Name)
+                                ? string.Format(ConditionAttributeInspector_InspectAnswers_What, context.Type.Name)
                                 : string.Format(
                                     ConditionAttributeInspector_InspectAnswers_WhatInputWithoutAnswer,
-                                    Name,
+                                    context.Type.Name,
                                     input,
                                     value.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)))
                         .Guide(
@@ -147,7 +145,7 @@ internal sealed class ConditionAttributeInspector(
                         .What(
                             string.Format(
                                 ConditionAttributeInspector_InspectAnswers_WhatProofIgnoresAnswer,
-                                Name,
+                                context.Type.Name,
                                 fact,
                                 input))
                         .Guide(ConditionAttributeInspector_InspectAnswers_Guide));
@@ -169,7 +167,7 @@ internal sealed class ConditionAttributeInspector(
                     isComposition
                         ? ConditionAttributeInspector_WrongKind_Composition
                         : ConditionAttributeInspector_WrongKind_Leaf,
-                    Name,
+                    context.Type.Name,
                     declared,
                     target ?? ConditionAttributeInspector_WrongKind_Result));
 
@@ -177,7 +175,7 @@ internal sealed class ConditionAttributeInspector(
     {
         var parameters = context.Type.TypeParameters;
         return Create(Errors.UnknownConditionName, attribute)
-            .What(string.Format(ConditionAttributeInspector_UnknownName_What, Name, name))
+            .What(string.Format(ConditionAttributeInspector_UnknownName_What, context.Type.Name, name))
             .Guide(
                 parameters.IsEmpty
                     ? ConditionAttributeInspector_UnknownName_Guide
@@ -193,7 +191,7 @@ internal sealed class ConditionAttributeInspector(
                 attribute.ApplicationSyntaxReference is { } syntax
                     ? LocationInfo.At(Location.Create(syntax.SyntaxTree, syntax.Span))
                     : context.Site)
-            .Step(context.Type.GetStepIdentity().DisplayName + (privateMethod is null ? "" : "." + privateMethod));
+            .Step(context.Type.GetStepIdentity().DisplayName);
 
     private void Report(FoamDiagnosticBuilder diagnostic) => context.Diagnostics.Add(diagnostic.Build());
 

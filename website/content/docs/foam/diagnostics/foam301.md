@@ -20,7 +20,7 @@ When a leaf declares a `Result<T>` return (including inside `Task` or `ValueTask
 
 ## Drop an outcome through the return type
 
-A leaf or private step can lose an outcome by discarding its value, boxing it, or widening it to a broader reference type. Here `Task` can carry a `Task<Result<Unit>>`, but Foam treats a plain `Task` as completion without an outcome.
+A leaf can lose an outcome by discarding its value, boxing it, or widening it to a broader reference type. Here `Task` can carry a `Task<Result<Unit>>`, but Foam treats a plain `Task` as completion without an outcome.
 
 ```csharp
 using System.Threading.Tasks;
@@ -55,8 +55,6 @@ public sealed partial record CheckProjectArchive(bool Archived)
     private Task<Result<Unit>> Execute() => Task.FromResult(Archived ? Error(new ProjectArchived()) : Ok());
 }
 ```
-
-For a private step, write the return type on the lambda, including `Task` or `ValueTask` when needed. Remove any type arguments written on `Step` so C# can pick the overload from the lambda's signature.
 
 If you mean to ignore the result in a `void` expression body, use an explicit discard such as `_ = Write()`.
 

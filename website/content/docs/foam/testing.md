@@ -194,8 +194,6 @@ To change the behavior of a step within the operation, replace the service it us
 
 Foam generates a static `Replace` method for each `[Step]` record. You pass it a function that runs instead of the step in your test. The operation itself does not change.
 
-You can't replace a [private step](./writing-steps.md#write-a-step-as-a-private-method). Substitute its services in the test or make the step a record.
-
 This test replaces the lookup and the permission check of `RenameProject`. It needs no store, because neither step runs:
 
 ```csharp

@@ -1,4 +1,3 @@
-using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 
 namespace Foam.Analyzers.Analysis;
@@ -16,8 +15,6 @@ internal abstract record ContractRepair(string Namespace, string Fact, string Wh
         Requirement Input) : ContractRepair(Namespace, Fact, Message.What, Message.Found)
     {
         public bool IsOmitted { get; init; }
-
-        public EquatableArray<StepContract> PrivateProofSteps { get; init; }
     }
 
     public readonly record struct ConditionMessage(string What, string? Found);

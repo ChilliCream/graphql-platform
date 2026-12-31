@@ -123,11 +123,7 @@ public sealed partial record Flush(Task Pending)
 
 ## The leaf returns a nested task
 
-Expose one task. Await the outer operation and then await the inner task in `Execute`. For a private step, do this in the `Step(...)` lambda and use the awaited value type in `IStep<T>`.
-
-```text wrap
-'ReadNumber.Execute' has an unsupported signature. Found 'System.Threading.Tasks.Task<System.Threading.Tasks.Task<int>> Execute()'. Use 'System.Threading.Tasks.Task<int> Execute()'. Return one task and await any inner task in Execute. See https://chillicream.com/docs/foam/diagnostics/foam103 or docs/diagnostics/foam103.md in the Foam package.
-```
+Expose one task. Await the outer operation and then await the inner task in `Execute`.
 
 ```csharp
 using System.Threading.Tasks;

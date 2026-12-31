@@ -23,7 +23,6 @@ These errors are missing from such a build:
 | [FOAM205](./foam205.md) | A step is created but never runs, or a guarded step stored in a value runs without its check. |
 | [FOAM207](./foam207.md) | A step runs outside the plan, for example an unchecked write.                                 |
 | [FOAM209](./foam209.md) | Other code can call `Execute` directly.                                                       |
-| [FOAM231](./foam231.md) | A private step is used somewhere that its composition cannot run it.                          |
 | [FOAM301](./foam301.md) | A step fails with an error that its callers do not see.                                       |
 | [FOAM410](./foam410.md) | A guarded step runs outside a composition without a check.                                    |
 | [FOAM504](./foam504.md) | A resource is never released.                                                                 |

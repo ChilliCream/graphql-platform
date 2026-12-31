@@ -48,41 +48,6 @@ public sealed class UnderscoreInputTests
         Assert.Equal([expected, expected], result);
     }
 
-    [Theory]
-    [InlineData("new[] { 2 }.Select(_ => 7).Single()", 7)]
-    [InlineData("Apply((_, _) => _)", 9)]
-    [InlineData("_ = 2", 2)]
-    [InlineData("_ + 1", 10)]
-    public async Task Generate_Should_PreserveBinding_When_APrivateStepInputIsAnUnderscore(string body, int expected)
-    {
-        // arrange
-        var test = new CompilationTest(
-            Header
-                + $$"""
-
-                [Step] public sealed partial record Read
-                {
-                    private IStep<int> Execute() => Load(2)
-                        .Then(_ => ReadValue(9))
-                        .Map(value => { _ = value; return value; });
-                    private static IStep<int> ReadValue(int _) => Step(() => {{body}});
-                    private static int Apply(System.Func<int, int, int> map) => map(2, 3);
-
-                    public static async Task<int[]> Probe()
-                        => [
-                            (await StepRuntime.Default.RunAsync(Plan, new Read(), default)).Value,
-                            (await StepRuntime.Default.RunAsync(Plan.RewriteWithoutCompiledMethods(), new Read(), default)).Value
-                        ];
-                }
-                """);
-
-        // act
-        var result = await RunAsync(test);
-
-        // assert
-        Assert.Equal([expected, expected], result);
-    }
-
     [Fact]
     public void Generate_Should_KeepThePlanCached_When_AnUnrelatedStepChanges()
     {

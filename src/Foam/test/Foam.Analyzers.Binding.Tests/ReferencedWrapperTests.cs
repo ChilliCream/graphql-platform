@@ -494,34 +494,12 @@ public sealed class ReferencedWrapperTests
     [InlineData("Labeled(Ok(Id), Load(Id), 4)")]
     [InlineData("Labeled(next: Load(Id), label: Ok(Id), number: 4)")]
     [InlineData("Labeled(number: 4, label: Ok(Id), next: Load(Id))")]
-    [InlineData("Labeled(FindText(Id), ReadPrivately(Id), 4)")]
-    [InlineData("Labeled(next: ReadPrivately(Id), label: FindText(Id), number: 4)")]
-    [InlineData("Labeled(number: 4, label: FindText(Id), next: ReadPrivately(Id))")]
     [InlineData("Labeled(FindText(Id), Load(Id), 4)")]
     [InlineData("Labeled(next: Load(Id), label: FindText(Id), number: 4)")]
     [InlineData("Labeled(number: 4, label: FindText(Id), next: Load(Id))")]
     [InlineData("Between<int, FindName>(first: FindName(Id), next: Load(Id), last: FindName(Id))")]
     public Task Generate_Should_PreserveValueInputs_When_AWrapperTakesAStepAsAValue(string body)
         => AssertSameResultAsync(body, leaves: s_leaves[..1]);
-
-    [Theory]
-    [InlineData(false, "Labeled(ReadPrivately(Id), Load(Id), 4)")]
-    [InlineData(true, "Labeled(ReadPrivately(Id), Load(Id), 4)")]
-    [InlineData(false, "Labeled(next: Load(Id), label: ReadPrivately(Id), number: 4)")]
-    [InlineData(true, "Labeled(next: Load(Id), label: ReadPrivately(Id), number: 4)")]
-    [InlineData(false, "Labeled(number: 4, label: ReadPrivately(Id), next: Load(Id))")]
-    [InlineData(true, "Labeled(number: 4, label: ReadPrivately(Id), next: Load(Id))")]
-    public async Task Analyze_Should_ReportFOAM231_When_AWrapperTakesAPrivateStepAsAValue(bool referenced, string body)
-    {
-        // arrange
-        var test = Create(body, s_leaves[..1], referenced);
-
-        // act
-        var diagnostics = await test.Run().AnalyzeAsync();
-
-        // assert
-        Assert.Equal("FOAM231", Assert.Single(diagnostics).Id);
-    }
 
     [Theory]
     [InlineData(false, "Labeled((string?)null, Load(Id), FindName(Id))", 3)]
@@ -617,9 +595,6 @@ public sealed class ReferencedWrapperTests
         bool isReferenced,
         string result = "int")
     {
-        var privateStep = body.Contains("ReadPrivately", StringComparison.Ordinal)
-            ? "private IStep<int> ReadPrivately(int id) => Step(() => id + 7);"
-            : "";
         var compositions = leaves.Select(leaf =>
             $$"""
             namespace App.{{leaf.Name}}
@@ -630,7 +605,6 @@ public sealed class ReferencedWrapperTests
                 [Step] public sealed partial record Run(int Id)
                 {
                     private IStep<{{result}}> Execute() => {{body}};
-                    {{privateStep}}
                 }
             }
 
