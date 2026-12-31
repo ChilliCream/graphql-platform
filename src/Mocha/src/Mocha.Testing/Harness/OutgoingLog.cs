@@ -3,7 +3,8 @@ using Mocha.Middlewares;
 namespace Mocha.Testing;
 
 /// <summary>
-/// Holds one entry for each bus call whose message left the host or was scheduled.
+/// Holds one entry for each bus call whose message left the host or was scheduled. A message
+/// that goes through the outbox has left once its transaction committed.
 /// </summary>
 internal sealed class OutgoingLog
 {
@@ -16,6 +17,9 @@ internal sealed class OutgoingLog
     // A scheduled message takes its place when its bus call starts. It can be due and handled
     // before the scheduling is reported, and the handler can schedule its own message.
     private readonly Dictionary<object, int> _calls = [];
+
+    // The messages in the outbox that have no entry yet, by row, with the event of their bus call.
+    private readonly Dictionary<Guid, (int Place, HarnessEvent Staged)> _stored = [];
     private int _places;
 
     public void Observe(HarnessEvent item)
@@ -41,16 +45,35 @@ internal sealed class OutgoingLog
 
             case MessageDeliveryKind.TransportSent
                 when item.Work is { } send && _sending.Remove(send, out var place):
-                Add(place, KindOf(item.Origin?.Kind), item);
+                Add(place, KindOf(item.Origin?.Kind), item, viaOutbox: false);
                 break;
 
             case MessageDeliveryKind.TransportFailed when item.Work is { } send:
                 _sending.Remove(send);
                 break;
 
+            case MessageDeliveryKind.OutboxStaged
+                when item is { Origin: not null, OutboxRowId: { } row }:
+                _stored[row] = (_places++, item);
+                break;
+
+            // A scheduled message gets its entry from the relay, which hands it to the scheduling
+            // store, or sends it when it is due by then.
+            case MessageDeliveryKind.OutboxCommitted
+                when item.OutboxRowId is { } row
+                    && _stored.TryGetValue(row, out var stored)
+                    && !stored.Staged.Origin!.IsScheduled:
+                AddStored(row);
+                break;
+
+            case MessageDeliveryKind.OutboxRelayed or MessageDeliveryKind.Scheduled
+                when item.OutboxRowId is { } row:
+                AddStored(row);
+                break;
+
             case MessageDeliveryKind.Scheduled
                 when item.Call is { } call && _calls.Remove(call, out var place):
-                Add(place, OutgoingKind.Scheduled, item);
+                Add(place, OutgoingKind.Scheduled, item, viaOutbox: false);
                 break;
         }
     }
@@ -62,14 +85,31 @@ internal sealed class OutgoingLog
     /// </summary>
     public OutgoingMessage[] All() => [.. _entries.OrderBy(e => e.Place)];
 
-    private void Add(int place, OutgoingKind kind, HarnessEvent item)
+    private void AddStored(Guid row)
+    {
+        if (_stored.Remove(row, out var stored))
+        {
+            var origin = stored.Staged.Origin!;
+            var kind = origin.IsScheduled ? OutgoingKind.Scheduled : KindOf(origin.Kind);
+            Add(stored.Place, kind, stored.Staged, viaOutbox: true);
+        }
+    }
+
+    private void Add(int place, OutgoingKind kind, HarnessEvent item, bool viaOutbox)
     {
         // Without an origin no application code sent the message. An internal reply is an
         // acknowledgement, which the bus gives by itself.
         if (item is { Origin: { } origin, Envelope: { } envelope }
             && !(kind == OutgoingKind.Replied && origin.IsInternal))
         {
-            _entries.Add(new OutgoingMessage(place, kind, origin.Message, envelope, item.Sender));
+            _entries.Add(
+                new OutgoingMessage(
+                    place,
+                    kind,
+                    origin.Message,
+                    envelope,
+                    item.Sender,
+                    viaOutbox));
         }
     }
 
@@ -104,4 +144,5 @@ internal sealed record OutgoingMessage(
     OutgoingKind Kind,
     object Message,
     MessageEnvelope Envelope,
-    Consumer? Sender);
+    Consumer? Sender,
+    bool ViaOutbox);

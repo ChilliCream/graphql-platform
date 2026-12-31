@@ -11,6 +11,8 @@ public sealed class WorkLedgerTests
 
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset s_later = s_now.AddHours(1);
+    private static readonly Guid s_row = new("0199a000-0000-7000-8000-000000000001");
+    private static readonly Guid s_otherRow = new("0199a000-0000-7000-8000-000000000002");
 
     [Fact]
     public void Pending_Should_ListTheCopy_When_ItIsEnqueued()
@@ -575,46 +577,203 @@ public sealed class WorkLedgerTests
     }
 
     [Theory]
-    [InlineData(MessageDeliveryKind.OutboxRolledBack)]
-    [InlineData(MessageDeliveryKind.OutboxOutcomeUnknown)]
-    [InlineData(MessageDeliveryKind.TransportSent)]
-    [InlineData(MessageDeliveryKind.Scheduled)]
-    [InlineData(MessageDeliveryKind.Expired)]
-    public void Pending_Should_BeEmpty_When_TheOutboxMessageEnds(MessageDeliveryKind ending)
+    [InlineData(MessageDeliveryKind.OutboxRelayed, false)]
+    [InlineData(MessageDeliveryKind.OutboxRelayed, true)]
+    [InlineData(MessageDeliveryKind.OutboxRolledBack, false)]
+    public void Pending_Should_BeEmpty_When_TheOutboxRowIsDone(
+        MessageDeliveryKind ending,
+        bool endFirst)
     {
         // arrange
-        var afterCommit = new WorkLedger(TimeProvider.System);
-        var beforeCommit = new WorkLedger(TimeProvider.System);
-        afterCommit.Account(Outbox(MessageDeliveryKind.OutboxStaged));
-        afterCommit.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
-        beforeCommit.Account(Outbox(MessageDeliveryKind.OutboxStaged));
+        var ledger = Staged(TimeProvider.System);
+        var commit = () => ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
+        var end = () => ledger.Account(Outbox(ending));
+        var (first, second) = endFirst ? (end, commit) : (commit, end);
+        first();
 
         // act
-        afterCommit.Account(Outbox(ending));
-        beforeCommit.Account(Outbox(ending));
-        beforeCommit.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
+        second();
 
         // assert
-        Assert.Empty(Pending(afterCommit));
-        Assert.Empty(Pending(beforeCommit));
+        Assert.Empty(Pending(ledger));
     }
 
     [Fact]
-    public void Pending_Should_KeepTheOutboxMessage_When_TheRelayFails()
+    public void Pending_Should_BeEmpty_When_AnotherLedgerRelaysTheRow()
     {
         // arrange
-        var ledger = new WorkLedger(TimeProvider.System);
-        var context = new object();
-        ledger.Account(Outbox(MessageDeliveryKind.OutboxStaged));
-        ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
-        ledger.Account(Send(MessageDeliveryKind.TransportSending, context));
+        var sender = Committed(TimeProvider.System);
+        var relay = new WorkLedger(TimeProvider.System);
 
         // act
-        ledger.Account(
-            Send(MessageDeliveryKind.TransportFailed, context) with { MessageId = "m1" });
+        relay.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+
+        // assert
+        Assert.Empty(Pending(sender, relay));
+    }
+
+    [Fact]
+    public void Pending_Should_KeepTheOtherRow_When_OneRowOfTheSameMessageIsDone()
+    {
+        // arrange
+        var ledger = Committed(TimeProvider.System);
+        var other = Outbox(MessageDeliveryKind.OutboxStaged) with { OutboxRowId = s_otherRow };
+        ledger.Account(other);
+        ledger.Account(other with { Delivery = MessageDeliveryKind.OutboxCommitted });
+
+        // act
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+
+        // assert
+        Assert.Equal([other], Pending(ledger).Select(p => p.Event));
+    }
+
+    [Theory]
+    [InlineData(MessageDeliveryKind.TransportSent)]
+    [InlineData(MessageDeliveryKind.TransportFailed)]
+    [InlineData(MessageDeliveryKind.Scheduled)]
+    [InlineData(MessageDeliveryKind.Expired)]
+    public void Pending_Should_KeepTheOutboxRow_When_TheSendOfTheRelayEnds(
+        MessageDeliveryKind ending)
+    {
+        // arrange
+        var ledger = Committed(TimeProvider.System);
+
+        // act
+        ledger.Account(Outbox(ending));
 
         // assert
         Assert.Equal([PendingWorkKind.Outbox], Kinds(ledger));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Pending_Should_KeepTheRowWithTheFailure_When_TheRelayFailsOnAnyClock(
+        bool testClock,
+        bool failFirst)
+    {
+        // arrange
+        // The system clock ignores what parks the row, and a test clock gets no parked kind.
+        var ledger = Staged(testClock ? new FakeTimeProvider(s_now) : TimeProvider.System);
+        var failure = new InvalidOperationException("The broker is unreachable.");
+        var failed = RelayFailed(failure) with
+        {
+            Parked = testClock ? null : ParkedDeliveryKind.Retry,
+            DueTime = DateTimeOffset.MaxValue
+        };
+        var commit = () => ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
+        var fail = () => ledger.Account(failed);
+        var (first, second) = failFirst ? (fail, commit) : (commit, fail);
+        first();
+
+        // act
+        second();
+
+        // assert
+        var pending = Assert.Single(Pending(ledger));
+        Assert.Same(failure, pending.Event.Exception);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pending_Should_ListTheRowFromItsDueTime_When_TheRelayIsParkedOnATestClock(
+        bool failFirst)
+    {
+        // arrange
+        var clock = new FakeTimeProvider(s_now);
+        var ledger = Staged(clock);
+        var commit = () => ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
+        var fail = () => ledger.Account(ParkedRelayFailed(new InvalidOperationException()));
+        var (first, second) = failFirst ? (fail, commit) : (commit, fail);
+        first();
+        second();
+        var parked = Kinds(ledger);
+
+        // act
+        clock.Advance(TimeSpan.FromHours(1));
+        var due = Kinds(ledger);
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+
+        // assert
+        Assert.Empty(parked);
+        Assert.Equal([PendingWorkKind.Outbox], due);
+        Assert.Empty(Pending(ledger));
+    }
+
+    [Fact]
+    public void Unknown_Should_ListTheRow_When_ItsOutcomeIsUnknown()
+    {
+        // arrange
+        var ledger = Committed(TimeProvider.System);
+        var unknown = Outbox(MessageDeliveryKind.OutboxOutcomeUnknown);
+
+        // act
+        ledger.Account(unknown);
+
+        // assert
+        Assert.Equal([unknown], Unknown(ledger));
+        Assert.Empty(Pending(ledger));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void Unknown_Should_BeEmpty_When_TheRelaySendsTheRow(
+        bool relayedFirst,
+        bool otherLedger)
+    {
+        // arrange
+        var ledger = Staged(TimeProvider.System);
+        var relay = otherLedger ? new WorkLedger(TimeProvider.System) : ledger;
+        var lose = () => ledger.Account(Outbox(MessageDeliveryKind.OutboxOutcomeUnknown));
+        var send = () => relay.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+        var (first, second) = relayedFirst ? (send, lose) : (lose, send);
+        first();
+
+        // act
+        second();
+
+        // assert
+        Assert.Empty(Unknown(ledger, relay));
+        Assert.Empty(Pending(ledger, relay));
+    }
+
+    [Theory]
+    [InlineData(MessageDeliveryKind.OutboxCommitted, 1)]
+    [InlineData(MessageDeliveryKind.OutboxRolledBack, 0)]
+    public void Pending_Should_FollowTheNewestOutcome_When_ItComesAfterAnUnknownOne(
+        MessageDeliveryKind outcome,
+        int pending)
+    {
+        // arrange
+        var ledger = Staged(TimeProvider.System);
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxOutcomeUnknown));
+
+        // act
+        ledger.Account(Outbox(outcome));
+
+        // assert
+        Assert.Empty(Unknown(ledger));
+        Assert.Equal(pending, Pending(ledger).Count);
+    }
+
+    [Fact]
+    public void Unknown_Should_KeepTheRow_When_ItsRelayFails()
+    {
+        // arrange
+        var ledger = Staged(TimeProvider.System);
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxOutcomeUnknown));
+
+        // act
+        ledger.Account(RelayFailed(new InvalidOperationException()));
+
+        // assert
+        Assert.Single(Unknown(ledger));
     }
 
     [Fact]
@@ -631,22 +790,6 @@ public sealed class WorkLedgerTests
     }
 
     [Fact]
-    public void Pending_Should_ListTheMessage_When_ItIsStagedAgainAfterARollback()
-    {
-        // arrange
-        var ledger = new WorkLedger(TimeProvider.System);
-        ledger.Account(Outbox(MessageDeliveryKind.OutboxStaged));
-        ledger.Account(Outbox(MessageDeliveryKind.OutboxRolledBack));
-
-        // act
-        ledger.Account(Outbox(MessageDeliveryKind.OutboxStaged));
-        ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
-
-        // assert
-        Assert.Equal([PendingWorkKind.Outbox], Kinds(ledger));
-    }
-
-    [Fact]
     public void Clear_Should_ForgetAllWork_When_WorkOfEveryKindIsPending()
     {
         // arrange
@@ -660,6 +803,8 @@ public sealed class WorkLedgerTests
         ledger.Account(Scheduled("t1", s_later));
         ledger.Account(Outbox(MessageDeliveryKind.OutboxStaged));
         ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
+        ledger.Account(
+            Outbox(MessageDeliveryKind.OutboxOutcomeUnknown) with { OutboxRowId = s_otherRow });
         var before = Kinds(ledger);
 
         // act
@@ -668,6 +813,7 @@ public sealed class WorkLedgerTests
         // assert
         Assert.Equal(Enum.GetValues<PendingWorkKind>().Order(), before.Order());
         Assert.Empty(Pending(ledger));
+        Assert.Empty(Unknown(ledger));
     }
 
     [Fact]
@@ -689,6 +835,22 @@ public sealed class WorkLedgerTests
         Assert.Equal(
             [PendingWorkKind.QueuedCopy, PendingWorkKind.QueuedCopy, PendingWorkKind.Scheduled],
             Kinds(ledger));
+    }
+
+    [Fact]
+    public void Clear_Should_ForgetRelayedRows_When_ARowIdIsStagedAgain()
+    {
+        // arrange
+        var ledger = Committed(TimeProvider.System);
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxRelayed));
+
+        // act
+        ledger.Clear();
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxStaged));
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
+
+        // assert
+        Assert.Equal([PendingWorkKind.Outbox], Kinds(ledger));
     }
 
     [Fact]
@@ -932,7 +1094,41 @@ public sealed class WorkLedgerTests
         };
 
     private static HarnessEvent Outbox(MessageDeliveryKind kind)
-        => new() { Stage = HarnessStage.Delivery, Delivery = kind, MessageId = "m1" };
+        => new()
+        {
+            Stage = HarnessStage.Delivery,
+            Delivery = kind,
+            MessageId = "m1",
+            OutboxRowId = s_row
+        };
+
+    private static HarnessEvent RelayFailed(Exception exception)
+        => Outbox(MessageDeliveryKind.OutboxRelayFailed) with { Exception = exception };
+
+    // The bus sets no parked kind for a relay retry yet, so any kind stands for it.
+    private static HarnessEvent ParkedRelayFailed(Exception exception)
+        => RelayFailed(exception) with
+        {
+            Parked = ParkedDeliveryKind.Retry,
+            DueTime = s_later
+        };
+
+    private static WorkLedger Staged(TimeProvider clock)
+    {
+        var ledger = new WorkLedger(clock);
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxStaged));
+        return ledger;
+    }
+
+    private static WorkLedger Committed(TimeProvider clock)
+    {
+        var ledger = Staged(clock);
+        ledger.Account(Outbox(MessageDeliveryKind.OutboxCommitted));
+        return ledger;
+    }
+
+    private static IReadOnlyList<HarnessEvent> Unknown(params WorkLedger[] ledgers)
+        => WorkLedger.Unknown([.. ledgers.Distinct()]);
 
     private sealed record Step(string Name, string[] After, bool IsReceived, HarnessEvent Event);
 }

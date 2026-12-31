@@ -32,8 +32,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
 
     public void Record(HarnessEvent item)
     {
-        TaskCompletionSource[] waiters;
-        UnansweredRequest? unanswered;
+        (TaskCompletionSource Waiter, MessageBusTestHarnessException? Failure)[] ended;
 
         lock (_sync)
         {
@@ -50,25 +49,25 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
                 return;
             }
 
-            unanswered = Verdict();
-            if (unanswered is null && PendingCore().Count > 0)
+            if (WaitFailure() is null && PendingCore().Count > 0)
             {
                 return;
             }
 
-            waiters = [.. _waiters];
+            // Each waiter gets an exception of its own.
+            ended = [.. _waiters.Select(w => (w, WaitFailure()))];
             _waiters.Clear();
         }
 
-        foreach (var waiter in waiters)
+        foreach (var (waiter, failure) in ended)
         {
-            if (unanswered is null)
+            if (failure is null)
             {
                 waiter.SetResult();
             }
             else
             {
-                waiter.SetException(ThrowHelper.NothingAnswers(unanswered));
+                waiter.SetException(failure);
             }
         }
     }
@@ -82,8 +81,8 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// The messages of one outgoing list. Fails with the list of the pending work while the host
-    /// has some.
+    /// The messages of one outgoing list. Fails while the outcome of an outbox row is unknown, and
+    /// with the list of the pending work while the host has some.
     /// </summary>
     public OutgoingMessage[] Outgoing(OutgoingKind kind, string call)
     {
@@ -96,8 +95,8 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// The entries of one list of attempts or dead letters. Fails with the list of the pending
-    /// work while the host has some.
+    /// The entries of one list of attempts or dead letters. Fails while the outcome of an outbox
+    /// row is unknown, and with the list of the pending work while the host has some.
     /// </summary>
     public AttemptEntry[] Attempts(AttemptKind kind, string call)
     {
@@ -124,13 +123,15 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// Fails while the host has pending work, and then, unless unread failures are allowed, for
-    /// the failures that were not read. Changes nothing.
+    /// Fails while the outcome of an outbox row is unknown or the host has pending work, and then,
+    /// unless unread failures are allowed, for the failures that were not read. Changes nothing.
     /// </summary>
     public void Verify(bool unreadFailuresAllowed)
     {
         lock (_sync)
         {
+            ThrowIfOutcomeUnknown("harness.Verify");
+
             var pending = PendingCore();
             if (pending.Count > 0)
             {
@@ -159,8 +160,9 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// Completes when the host has no pending work. Fails for a request that nothing can answer,
-    /// and with the list of the pending work when the token is cancelled first.
+    /// Completes when the host has no pending work. Fails for a request that nothing can answer
+    /// and for an outbox row with an unknown outcome, and with the list of the pending work when
+    /// the token is cancelled first.
     /// </summary>
     public async Task WaitUntilIdleAsync(CancellationToken cancellationToken)
     {
@@ -168,7 +170,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
 
         lock (_sync)
         {
-            ThrowIfUnanswered();
+            ThrowIfWaitCannotSucceed();
 
             if (PendingCore().Count == 0)
             {
@@ -188,7 +190,7 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
 
             lock (_sync)
             {
-                ThrowIfUnanswered();
+                ThrowIfWaitCannotSucceed();
                 var pending = PendingCore();
 
                 // The last work can finish between the cancellation and this lock.
@@ -215,6 +217,8 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
 
     private void ThrowIfBusy(string call)
     {
+        ThrowIfOutcomeUnknown($"{call}()");
+
         var pending = PendingCore();
         if (pending.Count > 0)
         {
@@ -222,12 +226,42 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
         }
     }
 
-    private void ThrowIfUnanswered()
+    private void ThrowIfWaitCannotSucceed()
     {
-        if (Verdict() is { } unanswered)
+        if (WaitFailure() is { } failure)
         {
-            throw ThrowHelper.NothingAnswers(unanswered);
+            throw failure;
         }
+    }
+
+    private MessageBusTestHarnessException? WaitFailure()
+        => Verdict() is { } unanswered
+            ? ThrowHelper.NothingAnswers(unanswered)
+            : UnknownOutcome("harness.WaitUntilIdleAsync");
+
+    private void ThrowIfOutcomeUnknown(string call)
+    {
+        if (UnknownOutcome(call) is { } failure)
+        {
+            throw failure;
+        }
+    }
+
+    private MessageBusTestHarnessException? UnknownOutcome(string call)
+    {
+        var unknown = WorkLedger.Unknown([_ledger]);
+
+        if (unknown.Count == 0)
+        {
+            return null;
+        }
+
+        return ThrowHelper.OutcomeUnknown(
+            call,
+            unknown
+                .Select(e => (Message: _tree.MessageOf(e), Cause: e.Exception))
+                .OrderBy(row => row.Message.Order),
+            unknown.Count == 1 ? unknown[0].Exception : null);
     }
 
     // A candidate becomes the verdict only when a wait fails for it, and the verdict stays.

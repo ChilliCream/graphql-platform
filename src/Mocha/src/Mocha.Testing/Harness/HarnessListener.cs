@@ -77,6 +77,7 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
             Delay = delivery.Delay,
             Exception = delivery.Exception,
             TransactionId = delivery.TransactionId,
+            OutboxRowId = delivery.OutboxRowId,
             Host = delivery.Host,
             Consumer = delivery.Consumer,
             Sender = delivery.Sender,

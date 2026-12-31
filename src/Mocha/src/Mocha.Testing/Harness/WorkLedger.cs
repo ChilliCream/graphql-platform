@@ -15,8 +15,15 @@ internal sealed class WorkLedger(TimeProvider clock)
     private readonly HashSet<string> _cancelledTokens = [];
     private readonly HashSet<DeliveryKey> _startedDeliveries = [];
     private readonly HashSet<DeliveryKey> _parkedRetries = [];
-    private readonly Dictionary<string, HarnessEvent> _staged = [];
-    private readonly Dictionary<string, HarnessEvent> _committed = [];
+
+    // The outbox rows that bus calls staged, each with the event that describes its message.
+    private readonly Dictionary<Guid, HarnessEvent> _staged = [];
+
+    // The committed rows, each with the last failure of its relay.
+    private readonly Dictionary<Guid, HarnessEvent> _committed = [];
+
+    private readonly Dictionary<Guid, HarnessEvent> _unknown = [];
+    private readonly HashSet<Guid> _relayed = [];
 
     public void Account(HarnessEvent item)
     {
@@ -63,6 +70,8 @@ internal sealed class WorkLedger(TimeProvider clock)
         _parkedRetries.Clear();
         _staged.Clear();
         _committed.Clear();
+        _unknown.Clear();
+        _relayed.Clear();
     }
 
     /// <summary>
@@ -95,6 +104,7 @@ internal sealed class WorkLedger(TimeProvider clock)
             .ToHashSet();
         var consumed = ledgers.SelectMany(l => l._receivers.Keys).ToHashSet();
         var parked = ledgers.SelectMany(l => l._parkedRetries).ToHashSet();
+        var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
         var pending = new List<PendingWork>();
 
         foreach (var ledger in ledgers)
@@ -144,18 +154,38 @@ internal sealed class WorkLedger(TimeProvider clock)
                 }
             }
 
-            foreach (var committed in ledger._committed.Values)
+            foreach (var (row, committed) in ledger._committed)
             {
-                pending.Add(new(PendingWorkKind.Outbox, committed));
+                if (!relayed.Contains(row) && ledger.IsDue(committed))
+                {
+                    pending.Add(new(PendingWorkKind.Outbox, committed));
+                }
             }
         }
 
         return pending;
     }
 
+    /// <summary>
+    /// The outbox rows of which nobody can tell whether they will be sent, each with the event
+    /// that said so.
+    /// </summary>
+    public static IReadOnlyList<HarnessEvent> Unknown(IReadOnlyList<WorkLedger> ledgers)
+    {
+        var relayed = ledgers.SelectMany(l => l._relayed).ToHashSet();
+
+        return
+        [
+            .. ledgers
+                .SelectMany(l => l._unknown)
+                .Where(u => !relayed.Contains(u.Key))
+                .Select(u => u.Value)
+        ];
+    }
+
     private void AccountOutbox(HarnessEvent item)
     {
-        if (item.MessageId is not { } id)
+        if (item.OutboxRowId is not { } row)
         {
             return;
         }
@@ -163,20 +193,46 @@ internal sealed class WorkLedger(TimeProvider clock)
         switch (item.Delivery)
         {
             case MessageDeliveryKind.OutboxStaged:
-                _staged[id] = item;
+                _staged[row] = item;
                 break;
 
-            case MessageDeliveryKind.OutboxCommitted when _staged.Remove(id, out var staged):
-                _committed[id] = staged;
+            case MessageDeliveryKind.OutboxCommitted:
+                _unknown.Remove(row);
+                if (_staged.TryGetValue(row, out var staged))
+                {
+                    // A relay can report a failure before the commit is reported.
+                    _committed.TryAdd(row, staged);
+                }
+
                 break;
 
-            case MessageDeliveryKind.OutboxRolledBack
-                or MessageDeliveryKind.OutboxOutcomeUnknown
-                or MessageDeliveryKind.TransportSent
-                or MessageDeliveryKind.Scheduled
-                or MessageDeliveryKind.Expired:
-                _staged.Remove(id);
-                _committed.Remove(id);
+            case MessageDeliveryKind.OutboxRolledBack:
+                _unknown.Remove(row);
+                _committed.Remove(row);
+                break;
+
+            case MessageDeliveryKind.OutboxOutcomeUnknown:
+                _committed.Remove(row);
+                _unknown[row] = item;
+                break;
+
+            case MessageDeliveryKind.OutboxRelayed:
+                _relayed.Add(row);
+                break;
+
+            // The relay read the row, so it is committed.
+            case MessageDeliveryKind.OutboxRelayFailed:
+                var failed = _committed.GetValueOrDefault(row)
+                    ?? _staged.GetValueOrDefault(row)
+                    ?? item;
+                _committed[row] = failed with
+                {
+                    Exception = item.Exception,
+                    // On the system clock the retry comes by itself, so the row stays pending.
+                    DueTime = item.Parked is not null && clock != TimeProvider.System
+                        ? item.DueTime
+                        : null
+                };
                 break;
         }
     }

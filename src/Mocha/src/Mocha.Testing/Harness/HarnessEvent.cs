@@ -72,6 +72,8 @@ internal sealed record HarnessEvent
 
     public Guid? TransactionId { get; init; }
 
+    public Guid? OutboxRowId { get; init; }
+
     public IHostInfo? Host { get; init; }
 
     public Consumer? Consumer { get; init; }

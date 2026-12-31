@@ -154,9 +154,19 @@ public sealed class HarnessWaitTests
         recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: billing));
         var published = new MessageOrigin(new OrderPlaced("o1"), MessageKind.Publish, false, false);
         var sent = new MessageOrigin(new ShipOrder("o2"), MessageKind.Send, false, false);
-        recorder.Record(Event(MessageDeliveryKind.OutboxStaged, "m1", origin: published));
-        recorder.Record(Event(MessageDeliveryKind.OutboxCommitted, "m1"));
-        recorder.Record(Event(MessageDeliveryKind.OutboxStaged, "m2", origin: sent));
+        var row = Guid.NewGuid();
+        recorder.Record(
+            Event(MessageDeliveryKind.OutboxStaged, "m1", origin: published) with
+            {
+                OutboxRowId = row
+            });
+        recorder.Record(
+            Event(MessageDeliveryKind.OutboxCommitted, "m1") with { OutboxRowId = row });
+        recorder.Record(
+            Event(MessageDeliveryKind.OutboxStaged, "m2", origin: sent) with
+            {
+                OutboxRowId = Guid.NewGuid()
+            });
         recorder.Record(Event(MessageDeliveryKind.Enqueued, "m3", shipping, "d1", sent));
         recorder.Record(Event(MessageDeliveryKind.Enqueued, "m3", billing, "d2"));
 

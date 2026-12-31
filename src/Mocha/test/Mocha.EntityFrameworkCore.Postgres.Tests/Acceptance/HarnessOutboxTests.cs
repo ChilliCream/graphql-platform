@@ -1,0 +1,591 @@
+using System.Collections.Concurrent;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
+using Mocha.Outbox;
+using Mocha.Testing;
+using Mocha.Transport.InMemory;
+using Mocha.Transport.Postgres;
+using Npgsql;
+
+namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
+
+public sealed class HarnessOutboxTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
+{
+    private const string Waiting = "harness.WaitUntilIdleAsync";
+
+    private const string RelayFailed =
+        "  HarnessOutboxTests.OrderPlaced  published outside a handler\n"
+        + "  └─ committed to the outbox, not sent; the relay failed: The broker is unreachable.";
+
+    private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Published_Should_BeViaOutbox_When_TheTransactionCommits(Transport transport)
+    {
+        // arrange
+        var gate = new Gate { Holds = true };
+        await using var host = await StartAsync(
+            transport,
+            bus =>
+            {
+                bus.Services.AddSingleton(gate);
+                bus.AddEventHandler<OrderPlacedHandler>();
+            });
+
+        // act
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        var wait = host.Harness.WaitUntilIdleAsync(TestToken);
+        await gate.Entered.Task.WaitAsync(TestToken);
+        var completedWhileHandling = wait.IsCompleted;
+        gate.Release.SetResult();
+        await wait;
+
+        // assert
+        Assert.False(completedWhileHandling);
+        var published = Assert.Single(host.Harness.Published<OrderPlaced>());
+        Assert.True(published.ViaOutbox);
+        Assert.Single(host.Harness.Consumed<OrderPlaced>());
+        Assert.Equal(
+            "HarnessOutboxTests.OrderPlaced  published, via outbox\n"
+            + "  {\"Id\":1}\n"
+            + "└─ OrderPlacedHandler  consumed, attempt 1",
+            host.Harness.ToString());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Published_Should_NotBeViaOutbox_When_TheHostHasNoOutbox(Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders, useOutbox: false);
+
+        // act
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.False(Assert.Single(host.Harness.Published<OrderPlaced>()).ViaOutbox);
+        Assert.Single(host.Harness.Consumed<OrderPlaced>());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Sent_Should_BeViaOutbox_When_TheTransactionCommits(Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(
+            transport,
+            bus => bus.AddRequestHandler<ShipOrderHandler>());
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+
+        // act
+        await bus.SendAsync(new ShipOrder(1), TestToken);
+        await transaction.CommitAsync(TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.True(Assert.Single(host.Harness.Sent<ShipOrder>()).ViaOutbox);
+        Assert.Equal(
+            "HarnessOutboxTests.ShipOrder  sent, via outbox\n"
+            + "  {\"Id\":1}\n"
+            + "└─ ShipOrderHandler  consumed, attempt 1",
+            host.Harness.ToString());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Published_Should_BeEmpty_When_TheTransactionRollsBack(Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+
+        // act
+        await bus.PublishAsync(new OrderPlaced(1), TestToken);
+        await transaction.RollbackAsync(TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Empty(host.Harness.Published());
+        Assert.Equal("Nothing was recorded.", host.Harness.ToString());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Published_Should_KeepTheEarlierMessage_When_RolledBackToASavepoint(
+        Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+
+        // act
+        await bus.PublishAsync(new OrderPlaced(1), TestToken);
+        await transaction.CreateSavepointAsync("first", TestToken);
+        await bus.PublishAsync(new OrderPlaced(2), TestToken);
+        await transaction.RollbackToSavepointAsync("first", TestToken);
+        await transaction.CommitAsync(TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal([1], host.Harness.Published<OrderPlaced>().Select(p => p.Message.Id));
+        Assert.Equal([1], host.Harness.Consumed<OrderPlaced>().Select(c => c.Message.Id));
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Published_Should_ListTheMessage_When_TheOpenTransactionCommits(
+        Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await bus.PublishAsync(new OrderPlaced(1), TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+        var whileOpen = host.Harness.Published<OrderPlaced>();
+
+        // act
+        await transaction.CommitAsync(TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Empty(whileOpen);
+        Assert.Single(host.Harness.Published<OrderPlaced>());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task WaitUntilIdleAsync_Should_CoverTheSecondMessage_When_AHandlerPublishes(
+        Transport transport)
+    {
+        // arrange
+        var gate = new Gate { Holds = true };
+        await using var host = await StartAsync(
+            transport,
+            bus =>
+            {
+                bus.Services.AddSingleton(gate);
+                bus.AddEventHandler<ShippingHandler>();
+                bus.AddEventHandler<OrderShippedHandler>();
+            });
+
+        // act
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        var wait = host.Harness.WaitUntilIdleAsync(TestToken);
+        await gate.Entered.Task.WaitAsync(TestToken);
+        var completedWhileHandling = wait.IsCompleted;
+        gate.Release.SetResult();
+        await wait;
+
+        // assert
+        Assert.False(completedWhileHandling);
+        Assert.True(Assert.Single(host.Harness.Published<OrderShipped>()).ViaOutbox);
+        Assert.Single(host.Harness.Consumed<OrderShipped>());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Replied_Should_HoldOneEntry_When_TheReplyGoesThroughTheOutbox(
+        Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(
+            transport,
+            bus => bus.AddRequestHandler<ChargeCardHandler>());
+        await using var scope = host.Services.CreateAsyncScope();
+        var (_, bus) = Resolve(scope);
+
+        // act
+        await bus.RequestAsync(new ChargeCard(1), TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        var replied = Assert.Single(host.Harness.Replied());
+        Assert.Equal(new CardCharged(1), replied.Message);
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Scheduled_Should_HoldTheOnlyEntry_When_TheOutboxMessageIsForLater(
+        Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        var later = new PublishOptions { ScheduledTime = DateTimeOffset.UtcNow.AddHours(1) };
+
+        // act
+        await db.Outbox(bus).PublishAsync(new OrderPlaced(1), later, TestToken);
+        await db.SaveChangesAsync(TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal(new OrderPlaced(1), Assert.Single(host.Harness.Scheduled()).Message);
+        Assert.Empty(host.Harness.Published());
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task WaitUntilIdleAsync_Should_NameTheFailure_When_TheRelayCannotSend(
+        Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+        FailDispatches(host, attempts: 1);
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        await host.Events.SeenAsync(MessageDeliveryKind.OutboxRelayFailed, TestToken);
+
+        // act
+        var cancelled = await Assert.ThrowsAsync<OperationCanceledException>(
+            () => host.Harness.WaitUntilIdleAsync(new CancellationToken(canceled: true)));
+        // The relay holds the row locked until it has stored the retry delay.
+        await MessageRows.MakeOutboxDueAsync(host.ConnectionString, TestToken);
+        host.SignalRelay();
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal(
+            "The wait was cancelled while the host was still busy.\n\n" + RelayFailed,
+            cancelled.Message);
+        Assert.True(Assert.Single(host.Harness.Published<OrderPlaced>()).ViaOutbox);
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Verify_Should_Throw_When_ACommittedMessageIsNotSent(Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+        FailDispatches(host, attempts: int.MaxValue);
+        await PublishInTransactionAsync(host, new OrderPlaced(1));
+        await host.Events.SeenAsync(MessageDeliveryKind.OutboxRelayFailed, TestToken);
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+
+        // assert
+        Assert.Equal(
+            "The test ended while the host was still busy.\n\n" + RelayFailed,
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Verify_Should_Pass_When_TheTransactionRolledBack(Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await bus.PublishAsync(new OrderPlaced(1), TestToken);
+        await transaction.RollbackAsync(TestToken);
+
+        // act
+        var error = Record.Exception(host.Harness.Verify);
+
+        // assert
+        Assert.Null(error);
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task Harness_Should_Throw_When_TheConnectionIsLostDuringCommit(Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+        await TerminateCommitsAsync(host.ConnectionString);
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await bus.PublishAsync(new OrderPlaced(1), TestToken);
+        var commit = await Record.ExceptionAsync(() => transaction.CommitAsync(TestToken));
+
+        // act
+        var wait = await Assert.ThrowsAsync<MessageBusTestHarnessException>(
+            () => host.Harness.WaitUntilIdleAsync(TestToken));
+        var list = Record.Exception(host.Harness.Published<OrderPlaced>);
+        var verify = Record.Exception(host.Harness.Verify);
+
+        // assert
+        const string reason = "57P01: terminating connection due to administrator command";
+        Assert.Equal(Unknown(Waiting, reason), wait.Message);
+        Assert.Equal(
+            Unknown("harness.Published<HarnessOutboxTests.OrderPlaced>()", reason),
+            list?.Message);
+        Assert.Equal(Unknown("harness.Verify", reason), verify?.Message);
+        Assert.Same(commit, wait.InnerException);
+    }
+
+    [Theory]
+    [InlineData(Transport.InMemory)]
+    [InlineData(Transport.Postgres)]
+    public async Task WaitUntilIdleAsync_Should_Return_When_TheRelaySendsAnUnknownMessage(
+        Transport transport)
+    {
+        // arrange
+        await using var host = await StartAsync(transport, HandleOrders);
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var transaction = await connection.BeginTransactionAsync(TestToken);
+        await PublishAsync(host, connection, transaction, new OrderPlaced(1));
+        var unknown = await Assert.ThrowsAsync<MessageBusTestHarnessException>(
+            () => host.Harness.WaitUntilIdleAsync(TestToken));
+
+        // act
+        await transaction.CommitAsync(TestToken);
+        // EF Core does not see this commit, so the relay has to be told.
+        host.SignalRelay();
+        await host.Events.SeenAsync(MessageDeliveryKind.OutboxRelayed, TestToken);
+        await host.Harness.WaitUntilIdleAsync(TestToken);
+
+        // assert
+        Assert.Equal(
+            Unknown(Waiting, "the transaction was still open when its DbContext was disposed"),
+            unknown.Message);
+        Assert.True(Assert.Single(host.Harness.Published<OrderPlaced>()).ViaOutbox);
+        Assert.Single(host.Harness.Consumed<OrderPlaced>());
+    }
+
+    private async Task<Host> StartAsync(
+        Transport transport,
+        Action<IMessageBusHostBuilder> configure,
+        bool useOutbox = true)
+    {
+        var connectionString = await fixture.CreateDatabaseAsync();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<TestDbContext>(o => o.UseTestNpgsql(connectionString));
+        var events = new SeenEvents();
+        var bus = services.AddMessageBusTestHarness().AddMessageBus();
+        // Behind the listener of the harness: when it sees an event, the harness has recorded it.
+        bus.AddDiagnosticEventListener(events);
+        bus.AddEntityFramework<TestDbContext>(
+            ef =>
+            {
+                if (useOutbox)
+                {
+                    ef.UsePostgresOutbox();
+                }
+
+                ef.UseTransaction();
+            });
+        configure(bus);
+
+        if (transport == Transport.Postgres)
+        {
+            bus.AddPostgres(t => t.ConnectionString(connectionString));
+        }
+        else
+        {
+            bus.AddInMemory();
+        }
+
+        var provider = services.BuildServiceProvider(validateScopes: true);
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+            await db.Database.EnsureCreatedAsync(TestToken);
+        }
+
+        var host = new Host(provider, events, connectionString);
+        await host.Harness.StartAsync(TestToken);
+        return host;
+    }
+
+    private static void HandleOrders(IMessageBusHostBuilder bus)
+    {
+        bus.Services.AddSingleton(new Gate());
+        bus.AddEventHandler<OrderPlacedHandler>();
+    }
+
+    private static (TestDbContext Db, IMessageBus Bus) Resolve(AsyncServiceScope scope)
+        => (
+            scope.ServiceProvider.GetRequiredService<TestDbContext>(),
+            scope.ServiceProvider.GetRequiredService<IMessageBus>());
+
+    private static async Task PublishInTransactionAsync(Host host, OrderPlaced message)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await bus.PublishAsync(message, TestToken);
+        await transaction.CommitAsync(TestToken);
+    }
+
+    // The context is gone while the transaction of the application is still open.
+    private static async Task PublishAsync(
+        Host host,
+        DbConnection connection,
+        DbTransaction transaction,
+        OrderPlaced message)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        db.Database.SetDbConnection(connection);
+        await db.Database.UseTransactionAsync(transaction, TestToken);
+        await bus.PublishAsync(message, TestToken);
+    }
+
+    private static void FailDispatches(Host host, int attempts)
+    {
+        var dispatch = new ScriptedDispatch(
+            attempt => attempt.Number <= attempts
+                ? throw new InvalidOperationException("The broker is unreachable.")
+                : attempt.SendAsync());
+        dispatch.InterceptPublishEndpoint<OrderPlaced>(
+            (MessagingRuntime)host.Services.GetRequiredService<IMessagingRuntime>());
+    }
+
+    // Ends the session that commits an outbox row, while it commits.
+    private static async Task TerminateCommitsAsync(string connectionString)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(TestToken);
+        await using var command = new NpgsqlCommand(
+            """
+            CREATE FUNCTION terminate_commit() RETURNS trigger AS $$
+            BEGIN
+                PERFORM pg_terminate_backend(pg_backend_pid());
+                RETURN NULL;
+            END $$ LANGUAGE plpgsql;
+            CREATE CONSTRAINT TRIGGER terminate_at_commit AFTER INSERT ON outbox_messages
+                DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION terminate_commit();
+            """,
+            connection);
+        await command.ExecuteNonQueryAsync(TestToken);
+    }
+
+    private static string Unknown(string call, string reason)
+        => $"{call} cannot tell whether the host is idle.\n"
+            + "The transaction that published HarnessOutboxTests.OrderPlaced ended without a "
+            + $"known outcome ({reason}).";
+
+    public enum Transport
+    {
+        InMemory,
+        Postgres
+    }
+
+    public sealed record OrderPlaced(int Id);
+
+    public sealed record OrderShipped(int Id);
+
+    public sealed record ShipOrder(int Id);
+
+    public sealed record ChargeCard(int Id) : IEventRequest<CardCharged>;
+
+    public sealed record CardCharged(int Id);
+
+    public sealed class Gate
+    {
+        public bool Holds { get; init; }
+
+        public TaskCompletionSource Entered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async ValueTask EnterAsync(CancellationToken cancellationToken)
+        {
+            Entered.TrySetResult();
+
+            if (Holds)
+            {
+                await Release.Task.WaitAsync(cancellationToken);
+            }
+        }
+    }
+
+    public sealed class OrderPlacedHandler(Gate gate) : IEventHandler<OrderPlaced>
+    {
+        public ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken)
+            => gate.EnterAsync(cancellationToken);
+    }
+
+    public sealed class ShippingHandler(IMessageBus bus) : IEventHandler<OrderPlaced>
+    {
+        public ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken)
+            => bus.PublishAsync(new OrderShipped(message.Id), cancellationToken);
+    }
+
+    public sealed class OrderShippedHandler(Gate gate) : IEventHandler<OrderShipped>
+    {
+        public ValueTask HandleAsync(OrderShipped message, CancellationToken cancellationToken)
+            => gate.EnterAsync(cancellationToken);
+    }
+
+    public sealed class ShipOrderHandler : IEventRequestHandler<ShipOrder>
+    {
+        public ValueTask HandleAsync(ShipOrder request, CancellationToken cancellationToken)
+            => default;
+    }
+
+    public sealed class ChargeCardHandler : IEventRequestHandler<ChargeCard, CardCharged>
+    {
+        public ValueTask<CardCharged> HandleAsync(
+            ChargeCard request,
+            CancellationToken cancellationToken)
+            => new(new CardCharged(request.Id));
+    }
+
+    private sealed class SeenEvents : MessagingDiagnosticEventListener, IMessageDeliveryObserver
+    {
+        private readonly ConcurrentDictionary<MessageDeliveryKind, SemaphoreSlim> _seen = [];
+
+        public void OnDelivery(in MessageDeliveryEvent delivery) => Signal(delivery.Kind).Release();
+
+        public Task SeenAsync(MessageDeliveryKind kind, CancellationToken cancellationToken)
+            => Signal(kind).WaitAsync(cancellationToken);
+
+        private SemaphoreSlim Signal(MessageDeliveryKind kind)
+            => _seen.GetOrAdd(kind, static _ => new SemaphoreSlim(0));
+    }
+
+    private sealed class Host(
+        ServiceProvider provider,
+        SeenEvents events,
+        string connectionString)
+        : IAsyncDisposable
+    {
+        public IServiceProvider Services => provider;
+
+        public SeenEvents Events => events;
+
+        public string ConnectionString => connectionString;
+
+        public MessageBusTestHarness Harness
+            => provider.GetRequiredService<MessageBusTestHarness>();
+
+        public void SignalRelay()
+            => provider.GetRequiredKeyedService<IOutboxSignal>(typeof(TestDbContext)).Set();
+
+        public ValueTask DisposeAsync() => provider.DisposeAsync();
+    }
+}

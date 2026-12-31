@@ -24,6 +24,28 @@ internal static partial class ThrowHelper
             + $"no handler in '{request.Host}', and no harness.On<{request.Type}>() in this test.");
     }
 
+    public static MessageBusTestHarnessException OutcomeUnknown(
+        string call,
+        IEnumerable<(HarnessTree.Message Message, Exception? Cause)> rows,
+        Exception? innerException)
+    {
+        var lines = rows.Select(
+            row =>
+            {
+                // Only an external transaction that outlives its context comes without a cause.
+                var reason = row.Cause is { } cause
+                    ? HarnessText.OneLine(cause).TrimEnd('.')
+                    : "the transaction was still open when its DbContext was disposed";
+
+                return $"The transaction that {row.Message.Verb} {row.Message.Type} ended "
+                    + $"without a known outcome ({reason}).";
+            });
+
+        return new(
+            $"{call} cannot tell whether the host is idle.\n{string.Join('\n', lines)}",
+            innerException);
+    }
+
     public static MessageBusTestHarnessException ReadWhileBusy(string call, string busy)
         => new(
             $"{call}() was read while the host was still busy.\n"

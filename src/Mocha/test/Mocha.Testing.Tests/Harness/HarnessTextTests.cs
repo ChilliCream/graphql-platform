@@ -286,7 +286,8 @@ public sealed class HarnessTextTests
             OutgoingKind.Published,
             new OrderShipped("A1"),
             new MessageEnvelope { MessageId = "m1", CausationId = "m1" },
-            sender);
+            sender,
+            ViaOutbox: false);
         var consumed = new AttemptEntry(
             AttemptKind.Consumed,
             new HarnessEvent
@@ -335,7 +336,8 @@ public sealed class HarnessTextTests
                         ContentType = "application/json",
                         Body = Encoding.UTF8.GetBytes($"{{\"n\":{i}}}")
                     },
-                    sender))
+                    sender,
+                    ViaOutbox: false))
             .ToArray();
         var consumed = sent
             .Select(

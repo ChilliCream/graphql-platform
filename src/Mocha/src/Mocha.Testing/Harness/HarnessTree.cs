@@ -186,7 +186,10 @@ internal sealed class HarnessTree
         return work.Kind switch
         {
             PendingWorkKind.Dispatch or PendingWorkKind.Send => BeingSent,
-            PendingWorkKind.Outbox => "committed to the outbox, not sent",
+            PendingWorkKind.Outbox => item.Exception is { } failure
+                ? "committed to the outbox, not sent; the relay failed: "
+                    + HarnessText.OneLine(failure)
+                : "committed to the outbox, not sent",
             PendingWorkKind.Receive => ReceiveLineOf(item),
             _ => item.DueTime is { } due
                 ? $"due since {due.UtcDateTime:O}, not delivered"

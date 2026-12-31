@@ -139,7 +139,11 @@ internal static class HarnessText
     {
         if (node.Sent is { } sent)
         {
-            return sent.Kind.ToString().ToLowerInvariant();
+            var verb = sent.Kind.ToString().ToLowerInvariant();
+
+            return sent is { ViaOutbox: true, Kind: OutgoingKind.Published or OutgoingKind.Sent }
+                ? $"{verb}, via outbox"
+                : verb;
         }
 
         // A bus call of this host can be unrecorded, as for an acknowledgement of the bus.
@@ -168,6 +172,18 @@ internal static class HarnessText
 
         return text.ToString();
     }
+
+    /// <summary>
+    /// The message of an exception on one line.
+    /// </summary>
+    public static string OneLine(Exception exception)
+        => string.Join(
+            ' ',
+            ExceptionMessageOf(exception)
+                .ReplaceLineEndings("\n")
+                .Split(
+                    '\n',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
     // The getter is code of the application, which must not fail the text.
     private static string ExceptionMessageOf(Exception exception)

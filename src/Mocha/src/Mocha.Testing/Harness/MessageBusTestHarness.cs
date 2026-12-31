@@ -51,8 +51,8 @@ public sealed class MessageBusTestHarness
     /// </remarks>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <exception cref="MessageBusTestHarnessException">
-    /// A transport does not report its queue deliveries, or a request was sent that nothing in the
-    /// host can answer.
+    /// A transport does not report its queue deliveries, a request was sent that nothing in the
+    /// host can answer, or the outcome of an outbox transaction is unknown.
     /// </exception>
     /// <exception cref="OperationCanceledException">
     /// The token was cancelled while the host was busy. The message lists the pending work.
@@ -79,8 +79,9 @@ public sealed class MessageBusTestHarness
     /// <see cref="MessageBusTestHarnessOptions.AllowUnreadFailures"/> turns off these checks only.
     /// </remarks>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, a failure was not read, a message was lost without a failed handler, or a
-    /// transport does not report its queue deliveries.
+    /// The host is busy, a failure was not read, a message was lost without a failed handler, the
+    /// outcome of an outbox transaction is unknown, or a transport does not report its queue
+    /// deliveries.
     /// </exception>
     public void Verify()
     {
@@ -107,7 +108,8 @@ public sealed class MessageBusTestHarness
     /// <typeparam name="T">A type that the messages are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Published<T>> Published<T>()
         => ReadPublished<T>($"harness.Published<{MessageTypeName.Format(typeof(T))}>");
@@ -118,7 +120,8 @@ public sealed class MessageBusTestHarness
     /// <typeparam name="T">A type that the messages are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Sent<T>> Sent<T>()
         => ReadSent<T>($"harness.Sent<{MessageTypeName.Format(typeof(T))}>");
@@ -129,7 +132,8 @@ public sealed class MessageBusTestHarness
     /// <typeparam name="T">A type that the requests are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Requested<T>> Requested<T>()
         => ReadRequested<T>($"harness.Requested<{MessageTypeName.Format(typeof(T))}>");
@@ -141,7 +145,8 @@ public sealed class MessageBusTestHarness
     /// <typeparam name="T">A type that the messages are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Scheduled<T>> Scheduled<T>()
         => ReadScheduled<T>($"harness.Scheduled<{MessageTypeName.Format(typeof(T))}>");
@@ -153,7 +158,8 @@ public sealed class MessageBusTestHarness
     /// <typeparam name="T">A type that the replies are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Replied<T>> Replied<T>()
         => ReadReplied<T>($"harness.Replied<{MessageTypeName.Format(typeof(T))}>");
@@ -164,7 +170,8 @@ public sealed class MessageBusTestHarness
     /// <typeparam name="T">A type that the messages are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Consumed<T>> Consumed<T>()
         => ReadConsumed<T>($"harness.Consumed<{MessageTypeName.Format(typeof(T))}>");
@@ -176,7 +183,8 @@ public sealed class MessageBusTestHarness
     /// <typeparam name="T">A type that the messages are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Failed<T>> Failed<T>()
         => ReadFailed<T>(
@@ -191,7 +199,8 @@ public sealed class MessageBusTestHarness
     /// <typeparam name="T">A type that the messages are assignable to.</typeparam>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<DeadLettered<T>> DeadLettered<T>()
         => ReadDeadLettered<T>(
@@ -203,7 +212,8 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Published<object>> Published()
         => ReadPublished<object>("harness.Published");
@@ -213,7 +223,8 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Sent<object>> Sent()
         => ReadSent<object>("harness.Sent");
@@ -223,7 +234,8 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Requested<object>> Requested()
         => ReadRequested<object>("harness.Requested");
@@ -233,7 +245,8 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Scheduled<object>> Scheduled()
         => ReadScheduled<object>("harness.Scheduled");
@@ -243,7 +256,8 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Replied<object>> Replied()
         => ReadReplied<object>("harness.Replied");
@@ -253,7 +267,8 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Consumed<object>> Consumed()
         => ReadConsumed<object>("harness.Consumed");
@@ -264,7 +279,8 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Failed<object>> Failed()
         => ReadFailed<object>(
@@ -277,7 +293,8 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <returns>A new list, in the order things happened.</returns>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, or a transport does not report its queue deliveries.
+    /// The host is busy, the outcome of an outbox transaction is unknown, or a transport does not
+    /// report its queue deliveries.
     /// </exception>
     public IReadOnlyList<DeadLettered<object>> DeadLettered()
         => ReadDeadLettered<object>("harness.DeadLettered", static _ => true);
@@ -301,13 +318,13 @@ public sealed class MessageBusTestHarness
         => Read<T, Published<T>>(
             OutgoingKind.Published,
             call,
-            static (message, sent) => new(message, sent.Envelope, ViaOutbox: false));
+            static (message, sent) => new(message, sent.Envelope, sent.ViaOutbox));
 
     private Sent<T>[] ReadSent<T>(string call)
         => Read<T, Sent<T>>(
             OutgoingKind.Sent,
             call,
-            static (message, sent) => new(message, sent.Envelope, ViaOutbox: false));
+            static (message, sent) => new(message, sent.Envelope, sent.ViaOutbox));
 
     private Requested<T>[] ReadRequested<T>(string call)
         => Read<T, Requested<T>>(
