@@ -1583,6 +1583,241 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         Assert.Equal(0, await harness.CountRowsAsync());
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    [InlineData(IsolationLevel.ReadCommitted, false)]
+    [InlineData(IsolationLevel.ReadCommitted, true)]
+    [InlineData(IsolationLevel.Serializable, false)]
+    [InlineData(IsolationLevel.Serializable, true)]
+    public async Task SaveChanges_Should_ReportCommittedOnce_When_ConflictIsSuppressed(
+        IsolationLevel? isolationLevel,
+        bool synchronously)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        harness.ConflictSuppressor.IsSuppressing = true;
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            await using var transaction = isolationLevel is { } level
+                ? await db.Database.BeginTransactionAsync(level, TestToken)
+                : null;
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+            db.Orders.Remove(new Order { Id = 99 });
+            await SaveAsync(db, synchronously);
+            if (transaction is not null)
+            {
+                await CommitAsync(transaction, synchronously);
+            }
+        }
+
+        // assert
+        Assert.Equal([[Staged, Committed]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveChanges_Should_ReportRolledBack_When_ConflictIsThrownWithoutTransaction(
+        bool synchronously)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+            db.Orders.Remove(new Order { Id = 99 });
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+                () => SaveAsync(db, synchronously));
+        }
+
+        // assert
+        Assert.Null(harness.Observer.Events[^1].Exception);
+        Assert.Equal([[Staged, RolledBack]], harness.Observer.ByMessage());
+        Assert.Equal(0, await harness.CountRowsAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveChanges_Should_ReportCommittedOnce_When_ConflictingSaveIsRepeated(
+        bool synchronously)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+            var missing = db.Orders.Remove(new Order { Id = 99 });
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+                () => SaveAsync(db, synchronously));
+            missing.State = EntityState.Detached;
+            await SaveAsync(db, synchronously);
+        }
+
+        // assert
+        Assert.Equal([[Staged, Committed]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveChanges_Should_ReportOutcomeUnknown_When_SerializableSaveConflicts(
+        bool synchronously)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            // Without savepoints, only the conflict makes the written row uncertain.
+            db.Database.AutoSavepointsEnabled = false;
+            await using var transaction = await db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                TestToken);
+            await bus.PublishAsync(new OrderPlaced(1), TestToken);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(2), TestToken);
+            db.Orders.Remove(new Order { Id = 99 });
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+                () => SaveAsync(db, synchronously));
+            await CommitAsync(transaction, synchronously);
+        }
+
+        // assert
+        Assert.Equal([[Staged, Unknown], [Staged, Unknown]], harness.Observer.ByMessage());
+        Assert.Equal(2, await harness.CountRowsAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportOutcomeUnknown_When_ConflictFollowsLostCommit()
+    {
+        // arrange
+        await using var harness = await StartAsync(retryOnFailure: true);
+        await harness.ExecuteAsync("""INSERT INTO orders ("Id") VALUES (1)""");
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        db.Orders.Remove(new Order { Id = 1 });
+        await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+        harness.CommitHook.OnCommitting = async () =>
+        {
+            await harness.TerminateBackendAsync(db);
+            await harness.ExecuteAsync("DELETE FROM orders");
+        };
+
+        // act
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => db.SaveChangesAsync(TestToken));
+        await scope.DisposeAsync();
+
+        // assert
+        Assert.NotNull(harness.Observer.Events[^1].Exception);
+        Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportOutcomeUnknown_When_SerializableSaveFollowsConflict()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            db.Database.AutoSavepointsEnabled = false;
+            await using var transaction = await db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                TestToken);
+            await bus.PublishAsync(new OrderPlaced(1), TestToken);
+            var missing = db.Orders.Remove(new Order { Id = 99 });
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+                () => db.SaveChangesAsync(TestToken));
+            missing.State = EntityState.Detached;
+            await db.SaveChangesAsync(TestToken);
+            await transaction.CommitAsync(TestToken);
+        }
+
+        // assert
+        Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportConflict_When_ExternalTransactionIsAbandoned()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var connection = new NpgsqlConnection(harness.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var external = await connection.BeginTransactionAsync(TestToken);
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        db.Database.SetDbConnection(connection);
+        await db.Database.UseTransactionAsync(external, TestToken);
+        await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+        db.Orders.Remove(new Order { Id = 99 });
+        var conflict = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => db.SaveChangesAsync(TestToken));
+        await db.Database.UseTransactionAsync(null, TestToken);
+        await external.RollbackAsync(TestToken);
+
+        // act
+        // A write in another transaction notices that the external one is gone.
+        await using var second = await db.Database.BeginTransactionAsync(TestToken);
+        await bus.PublishAsync(new OrderPlaced(2), TestToken);
+        await scope.DisposeAsync();
+
+        // assert
+        var unknown = Assert.Single(harness.Observer.Events, e => e.Kind == Unknown);
+        Assert.Same(conflict, unknown.Exception);
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportRolledBack_When_CommitIsRejectedAfterSuppressedConflict()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await harness.RejectCommitsAsync();
+        harness.ConflictSuppressor.IsSuppressing = true;
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+            db.Orders.Remove(new Order { Id = 99 });
+            await Assert.ThrowsAsync<PostgresException>(() => db.SaveChangesAsync(TestToken));
+        }
+
+        // assert
+        Assert.Equal([[Staged, RolledBack]], harness.Observer.ByMessage());
+        Assert.Equal(0, await harness.CountRowsAsync());
+    }
+
+    private static async Task SaveAsync(OutcomeDbContext db, bool synchronously)
+    {
+        if (synchronously)
+        {
+            db.SaveChanges();
+        }
+        else
+        {
+            await db.SaveChangesAsync(TestToken);
+        }
+    }
+
     private static async Task StageInTransactionAsync(
         OutcomeDbContext db,
         IMessageBus bus,
@@ -1662,6 +1897,7 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         var saveStopper = new SaveStopper();
         var commandStopper = new CommandStopper();
         var commitHook = new CommitHook();
+        var conflictSuppressor = new ConflictSuppressor();
         var services = new ServiceCollection();
         configure?.Invoke(services);
         services.AddLogging();
@@ -1671,7 +1907,7 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         {
             options
                 .UseTestNpgsql(connectionString)
-                .AddInterceptors(saveStopper, commandStopper, commitHook);
+                .AddInterceptors(saveStopper, commandStopper, commitHook, conflictSuppressor);
 
             if (retryOnFailure)
             {
@@ -1728,7 +1964,8 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
             observer,
             saveStopper,
             commandStopper,
-            commitHook);
+            commitHook,
+            conflictSuppressor);
     }
 
     private sealed class Harness(
@@ -1737,7 +1974,8 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         OutcomeObserver observer,
         SaveStopper saveStopper,
         CommandStopper commandStopper,
-        CommitHook commitHook)
+        CommitHook commitHook,
+        ConflictSuppressor conflictSuppressor)
         : IAsyncDisposable
     {
         private const string CountRowsSql = "SELECT COUNT(*) FROM outbox_messages";
@@ -1756,6 +1994,8 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         public CommandStopper CommandStopper => commandStopper;
 
         public CommitHook CommitHook => commitHook;
+
+        public ConflictSuppressor ConflictSuppressor => conflictSuppressor;
 
         public async Task<Guid> ReadRowIdAsync()
         {
@@ -1990,6 +2230,22 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
 
             return result;
         }
+    }
+
+    private sealed class ConflictSuppressor : SaveChangesInterceptor
+    {
+        public bool IsSuppressing { get; set; }
+
+        public override InterceptionResult ThrowingConcurrencyException(
+            ConcurrencyExceptionEventData eventData,
+            InterceptionResult result)
+            => IsSuppressing ? InterceptionResult.Suppress() : result;
+
+        public override ValueTask<InterceptionResult> ThrowingConcurrencyExceptionAsync(
+            ConcurrencyExceptionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default)
+            => new(ThrowingConcurrencyException(eventData, result));
     }
 
     private sealed class CommandStopper : DbCommandInterceptor

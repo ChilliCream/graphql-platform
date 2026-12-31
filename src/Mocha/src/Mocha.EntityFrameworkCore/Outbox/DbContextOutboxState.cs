@@ -58,6 +58,12 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     /// </summary>
     public bool IsSaving { get; private set; }
 
+    /// <summary>
+    /// Gets the identifier of the database transaction that was active when the last save started,
+    /// if any.
+    /// </summary>
+    public Guid? SaveDatabaseTransactionId { get; private set; }
+
     public int Version { get; private set; }
 
     public OutboxDeliveryNotifications? Notifications { get; set; }
@@ -98,9 +104,10 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     /// <summary>
     /// Marks the start of a save of the context.
     /// </summary>
-    public void BeginSave()
+    public void BeginSave(DbContext context)
     {
         IsSaving = true;
+        SaveDatabaseTransactionId = context.Database.CurrentTransaction?.TransactionId;
         _saveTransactionId = null;
         Notifications?.SaveStarted();
     }
@@ -177,6 +184,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         SuppressCommitSignal = false;
         HasUnsignaledCommit = false;
         IsSaving = false;
+        SaveDatabaseTransactionId = null;
         _saveTransactionId = null;
         _systemTransaction = null;
         _systemTransactionId = Guid.Empty;

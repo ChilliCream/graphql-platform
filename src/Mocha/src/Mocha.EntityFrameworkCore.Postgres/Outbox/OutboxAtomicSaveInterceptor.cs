@@ -91,8 +91,9 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
         ConcurrencyExceptionEventData eventData,
         InterceptionResult result)
     {
-        // EF Core reports a concurrency conflict only here, not as a failed save.
-        FailSave(eventData.Context, eventData.Exception);
+        // EF Core reports a thrown concurrency conflict nowhere else, and an interceptor can still
+        // suppress it.
+        RememberConflict(eventData);
         return result;
     }
 
@@ -102,7 +103,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
         InterceptionResult result,
         CancellationToken cancellationToken = default)
     {
-        FailSave(eventData.Context, eventData.Exception);
+        RememberConflict(eventData);
         return new(result);
     }
 
@@ -222,6 +223,19 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
         }
     }
 
+    private static void RememberConflict(ConcurrencyExceptionEventData eventData)
+    {
+        if (eventData.Context is { } context)
+        {
+            var state = context.GetService<DbContextOutboxState>();
+            var transactionId = state.SaveDatabaseTransactionId;
+            state.Notifications?.Conflicted(
+                eventData.Exception,
+                transactionId,
+                isInOwnTransaction: transactionId is null && !context.HasSystemTransaction());
+        }
+    }
+
     private static void PrepareSave(DbContext? context)
     {
         if (context is null)
@@ -231,7 +245,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
 
         var isAtomic = IsSaveAtomic(context);
         var state = context.GetService<DbContextOutboxState>();
-        state.BeginSave();
+        state.BeginSave(context);
 
         if (isAtomic && !state.HasStagedMessages)
         {

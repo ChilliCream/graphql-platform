@@ -28,6 +28,9 @@ internal sealed class OutboxDeliveryNotifications
     private Guid? _uncertainTransactionId;
     private bool _isSessionLost;
 
+    // The concurrency conflict of a save, until a callback says how that save ended.
+    private Conflict? _conflict;
+
     public OutboxDeliveryNotifications()
     {
         s_anyCreated = true;
@@ -84,6 +87,7 @@ internal sealed class OutboxDeliveryNotifications
 
     public void SaveStarted()
     {
+        SettleConflict();
         _saving.Clear();
         _isSessionLost = false;
     }
@@ -95,6 +99,7 @@ internal sealed class OutboxDeliveryNotifications
 
     public void Saved(DbContext context, Guid? externalTransactionId)
     {
+        _conflict = null;
         ResolveReplacedTransaction(context);
 
         var transaction = context.Database.CurrentTransaction;
@@ -119,38 +124,26 @@ internal sealed class OutboxDeliveryNotifications
 
     public void SaveFailed(DbContext context, Exception? exception, bool rejected)
     {
+        _conflict = null;
         ResolveReplacedTransaction(context);
-
-        if (context.Database.CurrentTransaction is { } transaction)
-        {
-            MarkUncertain(transaction.TransactionId);
-        }
-
-        foreach (var entry in _saving)
-        {
-            if (entry.CommitFailure is { } commitFailure)
-            {
-                Unstage(entry);
-                entry.Report(MessageDeliveryKind.OutboxOutcomeUnknown, commitFailure);
-            }
-            else if (rejected)
-            {
-                // The database did not keep the row, so the transaction does not hold it.
-                _written.Remove(entry);
-            }
-            else if (_written.Contains(entry))
-            {
-                entry.Failure = exception;
-            }
-            else
-            {
-                entry.IsOutcomeUnknown = true;
-                entry.Failure = exception ?? SaveStopped();
-            }
-        }
-
-        _saving.Clear();
+        FailSaving(context.Database.CurrentTransaction?.TransactionId, exception, rejected);
     }
+
+    /// <summary>
+    /// Records a concurrency conflict of the save in progress, which an interceptor can still
+    /// suppress. When no callback of the save follows, the conflict was thrown and the save failed.
+    /// </summary>
+    /// <param name="exception">The conflict.</param>
+    /// <param name="transactionId">The database transaction in which the save started.</param>
+    /// <param name="isInOwnTransaction">
+    /// Whether the save started without an explicit, external or ambient transaction.
+    /// </param>
+    public void Conflicted(Exception exception, Guid? transactionId, bool isInOwnTransaction)
+        => _conflict = new(
+            exception,
+            // A conflict does not make a row uncertain that is written after it.
+            transactionId is { } id && IsTracking(id) ? id : null,
+            isInOwnTransaction);
 
     /// <summary>
     /// Resolves a cancelled save without a transaction with the rows that the database holds. A row
@@ -160,6 +153,8 @@ internal sealed class OutboxDeliveryNotifications
     /// <param name="failure">Why the rows cannot be read.</param>
     public void SaveCancelled(HashSet<Guid>? foundRows, Exception? failure)
     {
+        _conflict = null;
+
         foreach (var entry in _saving)
         {
             if (foundRows?.Contains(entry.RowId) == true)
@@ -242,6 +237,7 @@ internal sealed class OutboxDeliveryNotifications
     /// </summary>
     public Guid[] BeginProbe()
     {
+        SettleConflict(_transactionId);
         ClearProbe();
         _isAsking = true;
         _asked.UnionWith(_written.Select(entry => entry.RowId));
@@ -273,6 +269,8 @@ internal sealed class OutboxDeliveryNotifications
 
     public void Completed(DbContext context, Guid transactionId, bool committed)
     {
+        SettleConflict(transactionId);
+
         if (!IsTracking(transactionId))
         {
             ResolveReplacedTransaction(context);
@@ -354,6 +352,7 @@ internal sealed class OutboxDeliveryNotifications
 
     public void Abandon()
     {
+        SettleConflict();
         AbandonTransaction();
         ResolveStoppedSave();
 
@@ -408,6 +407,62 @@ internal sealed class OutboxDeliveryNotifications
             });
     }
 
+    private void FailSaving(Guid? transactionId, Exception? exception, bool rejected)
+    {
+        if (transactionId is { } id)
+        {
+            MarkUncertain(id);
+        }
+
+        foreach (var entry in _saving)
+        {
+            if (entry.CommitFailure is { } commitFailure)
+            {
+                Unstage(entry);
+                entry.Report(MessageDeliveryKind.OutboxOutcomeUnknown, commitFailure);
+            }
+            else if (rejected)
+            {
+                // The database did not keep the row, so the transaction does not hold it.
+                _written.Remove(entry);
+            }
+            else if (_written.Contains(entry))
+            {
+                entry.Failure = exception;
+            }
+            else
+            {
+                entry.IsOutcomeUnknown = true;
+                entry.Failure = exception ?? SaveStopped();
+            }
+        }
+
+        _saving.Clear();
+    }
+
+    // EF Core does not commit its own transaction when it throws a conflict, so the database kept
+    // no row of a save that had no other transaction.
+    private void SettleConflict()
+    {
+        if (_conflict is { } conflict)
+        {
+            _conflict = null;
+            FailSaving(
+                conflict.UncertainTransactionId,
+                conflict.Exception,
+                conflict.IsInOwnTransaction);
+        }
+    }
+
+    // Settles a conflict before its transaction is asked about its rows, or ends.
+    private void SettleConflict(Guid transactionId)
+    {
+        if (_conflict?.UncertainTransactionId == transactionId)
+        {
+            SettleConflict();
+        }
+    }
+
     private bool IsStaged(Entry entry)
         => entry.Entity is { } entity && _staged.ContainsKey(entity);
 
@@ -444,6 +499,8 @@ internal sealed class OutboxDeliveryNotifications
     // EF Core. A staged entry is reported by its next save or with the disposal of the context.
     private void AbandonTransaction()
     {
+        SettleConflict(_transactionId);
+
         foreach (var entry in _written)
         {
             if (!IsStaged(entry))
@@ -528,4 +585,9 @@ internal sealed class OutboxDeliveryNotifications
                     OutboxRowId = rowId
                 });
     }
+
+    private sealed record Conflict(
+        Exception Exception,
+        Guid? UncertainTransactionId,
+        bool IsInOwnTransaction);
 }

@@ -306,11 +306,8 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
     }
 
-    [Theory]
-    [InlineData("stopped")]
-    [InlineData("conflicting")]
-    public async Task SaveChangesAsync_Should_ReportWhyOutcomeIsUnknown_When_SaveDoesNotSucceed(
-        string save)
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportWhyOutcomeIsUnknown_When_SaveIsStopped()
     {
         // arrange
         var connectionString = await CreateDatabaseAsync();
@@ -323,42 +320,24 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
             configureBus: b => b.AddDiagnosticEventListener(listener));
         await EnsureCreatedAsync(provider);
 
-        Exception? failure;
-
         // act
         await using (var scope = provider.CreateAsyncScope())
         {
             var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
             var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
             await db.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
-            if (save == "stopped")
-            {
-                stopper.IsStopping = true;
-            }
-            else
-            {
-                db.Orders.Remove(new Order { Id = 1 });
-            }
-
-            failure = await Record.ExceptionAsync(() => db.SaveChangesAsync(TestToken));
+            stopper.IsStopping = true;
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => db.SaveChangesAsync(TestToken));
         }
 
         // assert
         Assert.Equal(
             [MessageDeliveryKind.OutboxStaged, MessageDeliveryKind.OutboxOutcomeUnknown],
             listener.Events.Select(e => e.Kind));
-        if (save == "stopped")
-        {
-            Assert.Equal(
-                "The save was stopped before it reported an outcome.",
-                listener.Exceptions[^1]?.Message);
-        }
-        else
-        {
-            Assert.IsType<DbUpdateConcurrencyException>(failure);
-            Assert.Same(failure, listener.Exceptions[^1]);
-        }
-
+        Assert.Equal(
+            "The save was stopped before it reported an outcome.",
+            listener.Exceptions[^1]?.Message);
         Assert.Equal(0, await CountOutboxRowsAsync(connectionString));
     }
 
