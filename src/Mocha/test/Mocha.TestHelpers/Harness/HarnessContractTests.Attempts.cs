@@ -564,18 +564,7 @@ public abstract partial class HarnessContractTests
                 {
                     builder.AddDiagnosticEventListener(recorder);
                     builder.AddEventHandler<TransportContractTests.FailingOrderHandler>();
-                    builder.UseDispatch(
-                        new DispatchMiddlewareConfiguration(
-                            static (_, next) => context =>
-                            {
-                                context.Envelope = new MessageEnvelope(context.Envelope!)
-                                {
-                                    Body = "{"u8.ToArray()
-                                };
-                                return next(context);
-                            },
-                            "Corrupt"),
-                        after: "Serialization");
+                    UseCorruptBody(builder);
                 })
             .ConfigureAwait(false);
         await using var hostDisposal = host.ConfigureAwait(false);
@@ -604,6 +593,20 @@ public abstract partial class HarnessContractTests
     private static Task PublishCreatedOrderAsync(HarnessHost host, string orderId)
         => host.RunAsync(
             bus => bus.PublishAsync(new OrderCreated { OrderId = orderId }, TestToken));
+
+    private static void UseCorruptBody(IMessageBusHostBuilder builder)
+        => builder.UseDispatch(
+            new DispatchMiddlewareConfiguration(
+                static (_, next) => context =>
+                {
+                    context.Envelope = new MessageEnvelope(context.Envelope!)
+                    {
+                        Body = "{"u8.ToArray()
+                    };
+                    return next(context);
+                },
+                "Corrupt"),
+            after: "Serialization");
 
     private static void UseAroundHandler(
         IMessageBusHostBuilder builder,

@@ -10,6 +10,9 @@ internal sealed class AttemptLog
 {
     private readonly List<AttemptEntry> _entries = [];
 
+    // The failed attempts that no read of the test has covered yet.
+    private readonly List<AttemptEntry> _unread = [];
+
     // The last handler event of each running attempt, by the context of the attempt. A context
     // serves another attempt later, so its key is removed when the attempt ends.
     private readonly Dictionary<object, HarnessEvent> _running = [];
@@ -40,6 +43,16 @@ internal sealed class AttemptLog
 
     public AttemptEntry[] Of(AttemptKind kind) => [.. _entries.Where(e => e.Kind == kind)];
 
+    /// <summary>
+    /// Reads the failed attempts recorded so far whose message the read covers.
+    /// </summary>
+    public void MarkRead(Predicate<object?> covers) => _unread.RemoveAll(e => covers(e.Message));
+
+    /// <summary>
+    /// The failed attempts that no read covered, and the dead letters that no list holds.
+    /// </summary>
+    public AttemptEntry[] Unread() => [.. _unread, .. Of(AttemptKind.UnhandledDeadLetter)];
+
     private void End(HarnessEvent end, HarnessEvent? handled)
     {
         if (HandlerOf(end.Consumer) is not { } handler)
@@ -66,14 +79,20 @@ internal sealed class AttemptLog
             return;
         }
 
-        _entries.Add(
-            new AttemptEntry(
-                failure is null ? AttemptKind.Consumed : AttemptKind.Failed,
-                end.Message,
-                end.Envelope,
-                handler,
-                end.Attempt,
-                failure));
+        var entry = new AttemptEntry(
+            failure is null ? AttemptKind.Consumed : AttemptKind.Failed,
+            end,
+            end.Message,
+            end.Envelope,
+            handler,
+            end.Attempt,
+            failure);
+        _entries.Add(entry);
+
+        if (entry.Kind == AttemptKind.Failed)
+        {
+            _unread.Add(entry);
+        }
     }
 
     private void AddDeadLetter(HarnessEvent item)
@@ -95,6 +114,7 @@ internal sealed class AttemptLog
         _entries.Add(
             new AttemptEntry(
                 kind,
+                item,
                 item.Message ?? last?.Message,
                 envelope,
                 handler,
@@ -121,11 +141,13 @@ internal enum AttemptKind
 }
 
 /// <summary>
-/// One entry. A null message cannot be deserialized, or a transport reported its dead letter
-/// without one. Only an unhandled dead letter can lack the envelope, the handler or the exception.
+/// One entry, with the event that created it. A null message cannot be deserialized, or a
+/// transport reported its dead letter without one. Only an unhandled dead letter can lack the
+/// envelope, the handler or the exception.
 /// </summary>
 internal sealed record AttemptEntry(
     AttemptKind Kind,
+    HarnessEvent Event,
     object? Message,
     MessageEnvelope? Envelope,
     Type? Handler,

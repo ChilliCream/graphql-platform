@@ -109,6 +109,42 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
+    /// The entries of a list of failures or dead letters. The call reads the failed attempts
+    /// recorded so far whose message it covers. A call that fails reads nothing.
+    /// </summary>
+    public AttemptEntry[] ReadFailures(AttemptKind kind, string call, Predicate<object?> covers)
+    {
+        // One lock, so that no failure is recorded between the list and the marks.
+        lock (_sync)
+        {
+            var entries = Attempts(kind, call);
+            _attempts.MarkRead(covers);
+            return entries;
+        }
+    }
+
+    /// <summary>
+    /// Fails while the host has pending work, and then, unless unread failures are allowed, for
+    /// the failures that were not read. Changes nothing.
+    /// </summary>
+    public void Verify(bool unreadFailuresAllowed)
+    {
+        lock (_sync)
+        {
+            var pending = PendingCore();
+            if (pending.Count > 0)
+            {
+                throw ThrowHelper.EndedWhileBusy(_tree.Render(pending));
+            }
+
+            if (!unreadFailuresAllowed && _attempts.Unread() is { Length: > 0 } unread)
+            {
+                throw ThrowHelper.FailuresNotRead(_tree.Render(unread));
+            }
+        }
+    }
+
+    /// <summary>
     /// Completes when the host has no pending work. Fails for a request that nothing can answer,
     /// and with the list of the pending work when the token is cancelled first.
     /// </summary>

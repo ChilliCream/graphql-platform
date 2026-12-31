@@ -66,6 +66,27 @@ public sealed class MessageBusTestHarness
     }
 
     /// <summary>
+    /// The check at the end of a test: throws while the host still has messaging work, or when a
+    /// handler failed and the test did not read it. It does not wait and changes nothing.
+    /// </summary>
+    /// <remarks>
+    /// A failed attempt is read once <see cref="Failed{T}"/> or <see cref="DeadLettered{T}"/> was
+    /// called after it, for every message type or for one that its message is assignable to.
+    /// <see cref="MessageBusTestHarnessOptions.AllowUnreadFailures"/> turns off this check only.
+    /// </remarks>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// The host is busy, a failure was not read, a message went to an error queue without a
+    /// handler that caused it, or a transport does not report its queue deliveries.
+    /// </exception>
+    public void Verify()
+    {
+        ThrowIfQueueDeliveriesAreNotReported("harness.Verify");
+
+        var options = _services.GetRequiredService<MessageBusTestHarnessOptions>();
+        _services.GetRequiredService<HarnessRecorder>().Verify(options.UnreadFailuresAllowed);
+    }
+
+    /// <summary>
     /// The messages that the application published and that left the host.
     /// </summary>
     /// <typeparam name="T">A type that the messages are assignable to.</typeparam>
@@ -145,6 +166,7 @@ public sealed class MessageBusTestHarness
     public IReadOnlyList<Failed<T>> Failed<T>()
         => ReadFailed<T>(
             $"harness.Failed<{MessageTypeName.Format(typeof(T))}>",
+            static message => message is T,
             static ended => ended.Message);
 
     /// <summary>
@@ -157,7 +179,9 @@ public sealed class MessageBusTestHarness
     /// The host is busy, or a transport does not report its queue deliveries.
     /// </exception>
     public IReadOnlyList<DeadLettered<T>> DeadLettered<T>()
-        => ReadDeadLettered<T>($"harness.DeadLettered<{MessageTypeName.Format(typeof(T))}>");
+        => ReadDeadLettered<T>(
+            $"harness.DeadLettered<{MessageTypeName.Format(typeof(T))}>",
+            static message => message is T);
 
     /// <summary>
     /// The entries of <see cref="Published{T}"/> for every message type.
@@ -228,7 +252,10 @@ public sealed class MessageBusTestHarness
     /// The host is busy, or a transport does not report its queue deliveries.
     /// </exception>
     public IReadOnlyList<Failed<object>> Failed()
-        => ReadFailed<object>("harness.Failed", static ended => ended.Message ?? ended.Envelope);
+        => ReadFailed<object>(
+            "harness.Failed",
+            static _ => true,
+            static ended => ended.Message ?? ended.Envelope);
 
     /// <summary>
     /// The entries of <see cref="DeadLettered{T}"/> for every message type.
@@ -238,7 +265,7 @@ public sealed class MessageBusTestHarness
     /// The host is busy, or a transport does not report its queue deliveries.
     /// </exception>
     public IReadOnlyList<DeadLettered<object>> DeadLettered()
-        => ReadDeadLettered<object>("harness.DeadLettered");
+        => ReadDeadLettered<object>("harness.DeadLettered", static _ => true);
 
     /// <summary>
     /// Refuses a call that needs to see every queue delivery, on a transport that does not report
@@ -290,14 +317,19 @@ public sealed class MessageBusTestHarness
         => Read<T, Consumed<T>>(
             AttemptKind.Consumed,
             call,
+            covers: null,
             static ended => ended.Message,
             static (message, ended)
                 => new(message, ended.Envelope!, ended.Handler!, ended.Attempt!.Value));
 
-    private Failed<T>[] ReadFailed<T>(string call, Func<AttemptEntry, object?> messageOf)
+    private Failed<T>[] ReadFailed<T>(
+        string call,
+        Predicate<object?> covers,
+        Func<AttemptEntry, object?> messageOf)
         => Read<T, Failed<T>>(
             AttemptKind.Failed,
             call,
+            covers,
             messageOf,
             static (message, ended) => new(
                 message,
@@ -306,24 +338,32 @@ public sealed class MessageBusTestHarness
                 ended.Attempt!.Value,
                 ended.Exception!));
 
-    private DeadLettered<T>[] ReadDeadLettered<T>(string call)
+    private DeadLettered<T>[] ReadDeadLettered<T>(string call, Predicate<object?> covers)
         => Read<T, DeadLettered<T>>(
             AttemptKind.DeadLettered,
             call,
+            covers,
             static dead => dead.Message,
             static (message, dead)
                 => new(message, dead.Envelope!, dead.Handler!, dead.Exception!));
 
+    // The messages whose failed attempts the call reads, or null when it reads no failures.
     private TEntry[] Read<T, TEntry>(
         AttemptKind kind,
         string call,
+        Predicate<object?>? covers,
         Func<AttemptEntry, object?> messageOf,
         Func<T, AttemptEntry, TEntry> entry)
     {
         ThrowIfQueueDeliveriesAreNotReported(call);
 
+        var recorder = _services.GetRequiredService<HarnessRecorder>();
+        var attempts = covers is null
+            ? recorder.Attempts(kind, call)
+            : recorder.ReadFailures(kind, call, covers);
+
         var entries = new List<TEntry>();
-        foreach (var ended in _services.GetRequiredService<HarnessRecorder>().Attempts(kind, call))
+        foreach (var ended in attempts)
         {
             if (messageOf(ended) is T message)
             {

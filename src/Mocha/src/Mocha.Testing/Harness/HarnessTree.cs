@@ -5,8 +5,8 @@ using System.Text;
 namespace Mocha.Testing;
 
 /// <summary>
-/// Describes the messages of a host and renders its pending work: one entry per message, with one
-/// line per handler or other thing that keeps it pending.
+/// Describes the messages of a host and renders its pending work and its failures: one entry per
+/// message, with one line per handler or other thing that keeps it pending, or per failed attempt.
 /// </summary>
 internal sealed class HarnessTree
 {
@@ -74,9 +74,7 @@ internal sealed class HarnessTree
 
         foreach (var work in messages)
         {
-            var message = MessageOf(work.First().Event);
-            var sender = message.Sender is null ? "outside a handler" : $"by {message.Sender}";
-            text.Append($"\n  {message.Type}  {message.Verb} {sender}");
+            AppendMessage(text, work.First().Event);
 
             var all = work.Select(LineOf).ToList();
             var lines = all.Where(l => l != BeingSent).Order(StringComparer.Ordinal).ToList();
@@ -94,6 +92,62 @@ internal sealed class HarnessTree
         }
 
         return text.ToString().TrimStart('\n');
+    }
+
+    /// <summary>
+    /// Renders failed attempts and dead letters that no handler caused, with their exceptions.
+    /// </summary>
+    public string Render(IReadOnlyList<AttemptEntry> failures)
+    {
+        var messages = failures
+            .GroupBy(f => KeyOf(f.Event))
+            .OrderBy(g => MessageOf(g.First().Event).Order);
+
+        var text = new StringBuilder();
+
+        foreach (var failed in messages)
+        {
+            AppendMessage(text, failed.First().Event);
+
+            // No handler caused such a dead letter, so it has no line of its own.
+            foreach (var dead in failed.Where(f => f.Kind == AttemptKind.UnhandledDeadLetter))
+            {
+                AppendException(text, "     ", dead.Exception);
+            }
+
+            var attempts = failed.Where(f => f.Kind == AttemptKind.Failed).ToList();
+
+            for (var i = 0; i < attempts.Count; i++)
+            {
+                var isLast = i == attempts.Count - 1;
+                var attempt = attempts[i];
+                text.Append(isLast ? "\n  └─ " : "\n  ├─ ")
+                    .Append($"{attempt.Event.Consumer!.Name}  failed, attempt {attempt.Attempt}");
+                AppendException(text, isLast ? "     " : "  │  ", attempt.Exception);
+            }
+        }
+
+        return text.ToString().TrimStart('\n');
+    }
+
+    private void AppendMessage(StringBuilder text, HarnessEvent item)
+    {
+        var message = MessageOf(item);
+        var sender = message.Sender is null ? "outside a handler" : $"by {message.Sender}";
+        text.Append($"\n  {message.Type}  {message.Verb} {sender}");
+    }
+
+    private static void AppendException(StringBuilder text, string indent, Exception? exception)
+    {
+        if (exception is null)
+        {
+            return;
+        }
+
+        foreach (var line in exception.ToString().ReplaceLineEndings("\n").Split('\n'))
+        {
+            text.Append('\n').Append(indent).Append(line);
+        }
     }
 
     private void Describe(HarnessEvent item)

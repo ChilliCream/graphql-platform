@@ -29,6 +29,14 @@ internal static partial class ThrowHelper
             $"{call}() was read while the host was still busy.\n"
             + $"Await harness.WaitUntilIdleAsync first.\n\n{busy}");
 
+    public static MessageBusTestHarnessException EndedWhileBusy(string busy)
+        => new($"The test ended while the host was still busy.\n\n{busy}");
+
+    public static MessageBusTestHarnessException FailuresNotRead(string failures)
+        => new(
+            "A handler failed and the test never read harness.Failed<T>() or "
+            + $"harness.DeadLettered<T>().\n\n{failures}");
+
     public static OperationCanceledException WaitCancelled(
         string busy,
         CancellationToken cancellationToken)
