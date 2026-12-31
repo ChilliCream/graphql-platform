@@ -33,6 +33,8 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         await using var session = tracker.BeginSession(AcceptanceHost.Deadline);
         await using var relay = await host.Services.StartMessageBusAsync(MessagingWorkers.Outbox, ct);
         await session.WaitForConsumedAsync<OrderPlaced, OrderPlacedHandler>(cancellationToken: ct);
+        // The consumer can finish before the send of the relay has returned.
+        await session.WaitForDeliveryAsync(MessageDeliveryKind.TransportSent, cancellationToken: ct);
         var outside = Record.Exception(tracker.ShouldHaveNoWorkOutsideRuns);
 
         // assert
