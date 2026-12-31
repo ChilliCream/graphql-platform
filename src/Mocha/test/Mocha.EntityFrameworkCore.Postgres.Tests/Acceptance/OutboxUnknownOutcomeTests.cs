@@ -1,9 +1,11 @@
 #if NET9_0_OR_GREATER
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Outbox;
 using Mocha.Testing;
 using Mocha.Transport.InMemory;
+using Npgsql;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests.Acceptance;
 
@@ -144,22 +146,40 @@ public sealed class OutboxUnknownOutcomeTests(PostgresFixture fixture) : IClassF
             });
     }
 
+    // The context is gone before the transaction of the application ends, so nobody can tell what
+    // became of the row.
     private static async ValueTask PublishWithUnknownOutcomeAsync(
         AcceptanceHost host,
         bool writeSurvives,
         CancellationToken cancellationToken)
     {
-        await using var scope = host.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await transaction.CreateSavepointAsync("before_publish", cancellationToken);
-        await bus.PublishAsync(new OrderPlaced(1), cancellationToken);
-        await transaction.CreateSavepointAsync("after_publish", cancellationToken);
-        await transaction.RollbackToSavepointAsync(
-            writeSurvives ? "after_publish" : "before_publish",
-            cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        await using var connectionScope = host.Services.CreateAsyncScope();
+        var connectionString = connectionScope.ServiceProvider
+            .GetRequiredService<TestDbContext>()
+            .Database.GetConnectionString();
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+            db.Database.SetDbConnection(connection);
+            await db.Database.UseTransactionAsync(transaction, cancellationToken);
+            await bus.PublishAsync(new OrderPlaced(1), cancellationToken);
+        }
+
+        if (writeSurvives)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            // EF Core does not see this commit, so the relay has to be told.
+            host.Services.GetRequiredKeyedService<IOutboxSignal>(typeof(TestDbContext)).Set();
+        }
+        else
+        {
+            await transaction.RollbackAsync(cancellationToken);
+        }
     }
 
     private static string UnknownOutcome(string? messageId)

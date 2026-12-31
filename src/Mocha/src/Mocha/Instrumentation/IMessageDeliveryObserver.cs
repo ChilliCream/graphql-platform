@@ -28,6 +28,11 @@ public readonly record struct MessageDeliveryEvent(
     Uri? Address = null)
 {
     /// <summary>
+    /// The id of the outbox row the event is about. Null when the event is not about an outbox row.
+    /// </summary>
+    public Guid? OutboxRowId { get; init; }
+
+    /// <summary>
     /// The host information of the bus that reports the event.
     /// </summary>
     public IHostInfo? Host { get; init; }

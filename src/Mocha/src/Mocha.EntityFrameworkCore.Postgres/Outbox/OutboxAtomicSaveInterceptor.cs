@@ -1,8 +1,8 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Mocha.EntityFrameworkCore;
-using Npgsql;
 
 namespace Mocha.Outbox;
 
@@ -63,15 +63,95 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
 
     /// <inheritdoc />
     public override void SaveChangesCanceled(DbContextEventData eventData)
-        => FailSave(eventData.Context, null);
+    {
+        if (CancelSave(eventData.Context) is not { } notifications)
+        {
+            return;
+        }
+
+        var context = eventData.Context!;
+        var rowIds = notifications.GetSavingRowIds();
+
+        try
+        {
+            context.Database.OpenConnection();
+
+            try
+            {
+                using var command = OutboxRowQuery.CreateCommand(
+                    context,
+                    context.Database.GetDbConnection(),
+                    rowIds);
+                notifications.SaveCancelled(OutboxRowQuery.Read(command), null);
+            }
+            finally
+            {
+                context.Database.CloseConnection();
+            }
+        }
+        catch (DbException exception)
+        {
+            notifications.SaveCancelled(null, exception);
+        }
+    }
 
     /// <inheritdoc />
     public override Task SaveChangesCanceledAsync(
         DbContextEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        FailSave(eventData.Context, null);
-        return Task.CompletedTask;
+        return CancelSave(eventData.Context) is { } notifications
+            ? SelectSavedRowsAsync(eventData.Context!, notifications)
+            : Task.CompletedTask;
+    }
+
+    // Without a transaction, only the database knows what a cancelled save wrote. Returns the
+    // notifications of a save whose rows have to be looked up.
+    private static OutboxDeliveryNotifications? CancelSave(DbContext? context)
+    {
+        var state = context?.GetService<DbContextOutboxState>();
+
+        if (state is { Notifications.IsSavingRows: true }
+            && context!.Database.CurrentTransaction is null
+            && !context.HasSystemTransaction())
+        {
+            state.EndSave(succeeded: false);
+            return state.Notifications;
+        }
+
+        FailSave(context, null);
+        return null;
+    }
+
+    private static async Task SelectSavedRowsAsync(
+        DbContext context,
+        OutboxDeliveryNotifications notifications)
+    {
+        var rowIds = notifications.GetSavingRowIds();
+
+        try
+        {
+            // The save is cancelled, the question about its rows is not.
+            await context.Database
+                .OpenConnectionAsync(CancellationToken.None)
+                .ConfigureAwait(false);
+
+            try
+            {
+                var (rows, failure) = await OutboxRowQuery
+                    .SelectAsync(context, context.Database.GetDbConnection(), rowIds)
+                    .ConfigureAwait(false);
+                notifications.SaveCancelled(rows, failure);
+            }
+            finally
+            {
+                await context.Database.CloseConnectionAsync().ConfigureAwait(false);
+            }
+        }
+        catch (DbException exception)
+        {
+            notifications.SaveCancelled(null, exception);
+        }
     }
 
     private static void CompleteSave(DbContext? context)
@@ -90,26 +170,11 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
         {
             var state = context.GetService<DbContextOutboxState>();
             state.EndSave(succeeded: false);
-            state.Notifications?.SaveFailed(context, IsRejected(exception));
+            state.Notifications?.SaveFailed(
+                context,
+                exception,
+                exception is DbUpdateConcurrencyException || OutboxRowQuery.IsRejected(exception));
         }
-    }
-
-    private static bool IsRejected(Exception? exception)
-    {
-        if (exception is DbUpdateConcurrencyException)
-        {
-            return true;
-        }
-
-        for (; exception is not null; exception = exception.InnerException)
-        {
-            if (exception is PostgresException)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static void PrepareSave(DbContext? context)
@@ -142,7 +207,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
 
             var id = state.GetSaveTransactionId(context, entry.Entity.Id);
             entry.Entity.TransactionId = id;
-            state.Notifications?.Saving(entry.Entity, id);
+            state.Notifications?.Saving(context, entry.Entity, id, state.ExternalTransactionId);
         }
     }
 

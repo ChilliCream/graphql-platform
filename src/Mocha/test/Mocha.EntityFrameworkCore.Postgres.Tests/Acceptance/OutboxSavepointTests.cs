@@ -61,20 +61,11 @@ public sealed class OutboxSavepointTests(PostgresFixture fixture) : IClassFixtur
         var observed = session.Snapshot();
 
         // assert
-        var unknown = Assert.Single(observed.Deliveries(MessageDeliveryKind.OutboxOutcomeUnknown));
+        Assert.Single(observed.Deliveries(MessageDeliveryKind.OutboxRolledBack));
         Assert.Equal(0, rows);
         Assert.Empty(observed.Deliveries(MessageDeliveryKind.OutboxCommitted));
-        Assert.Equal(
-            UnknownOutcome(unknown.MessageId),
-            Assert.Throws<MessageTrackingException>(observed.Published<OrderPlaced>)
-                .Headline());
+        Assert.Empty(observed.Published<OrderPlaced>());
     }
-
-    private static string UnknownOutcome(string? messageId)
-        => $"The outbox outcome of OrderPlaced {messageId} is unknown: the provider could not tell "
-            + "whether the transaction that staged the message wrote it, for example after a "
-            + "rollback to a savepoint. The tracker cannot say whether the message was published, "
-            + "sent or scheduled. Read the database to check for the message or its effect.";
 
     public sealed record OrderPlaced(int Id);
 

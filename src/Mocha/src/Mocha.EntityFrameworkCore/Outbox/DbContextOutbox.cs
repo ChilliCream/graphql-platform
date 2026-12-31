@@ -131,6 +131,7 @@ public sealed class DbContextOutbox
     private sealed class StagingOperation(DbContextOutbox outbox) : IMessageOutbox, ITransactionalMessageOutbox
     {
         private EntityEntry? _entry;
+        private Guid _rowId;
 
         public async ValueTask PersistAsync(
             MessageEnvelope envelope,
@@ -138,14 +139,15 @@ public sealed class DbContextOutbox
             MessageDeliveryObservers observers)
         {
             await PersistAsync(envelope, context.CancellationToken).ConfigureAwait(false);
-            outbox._state.ObserveEntry(_entry!.Entity, observers, envelope);
-            observers.Report(new(MessageDeliveryKind.OutboxStaged, context, envelope));
+            outbox._state.ObserveEntry(_entry!, _rowId, observers, envelope);
+            observers.Report(
+                new(MessageDeliveryKind.OutboxStaged, context, envelope) { OutboxRowId = _rowId });
         }
 
         public ValueTask PersistAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
         {
             outbox.EnsureContextIsCurrent();
-            _entry = outbox._sink.Stage(envelope);
+            _entry = outbox._sink.Stage(envelope, out _rowId);
             outbox._state.HasUncommittedMessages = true;
             outbox._state.HasStagedMessages = true;
 

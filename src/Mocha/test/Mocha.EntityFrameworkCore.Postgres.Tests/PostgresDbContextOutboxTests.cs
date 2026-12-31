@@ -77,7 +77,7 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task PublishAsync_Should_ReportOutcomeUnknown_When_TransactionRollsBackToSavepoint(
+    public async Task PublishAsync_Should_ReportEachOutcome_When_TransactionRollsBackToSavepoint(
         bool stageWithContext)
     {
         // arrange
@@ -121,10 +121,49 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         Assert.Equal(2, staged.Length);
         Assert.Equal(
             [
-                (MessageDeliveryKind.OutboxOutcomeUnknown, staged[0].Id, id),
-                (MessageDeliveryKind.OutboxOutcomeUnknown, staged[1].Id, id)
+                (MessageDeliveryKind.OutboxCommitted, staged[0].Id, id),
+                (MessageDeliveryKind.OutboxRolledBack, staged[1].Id, id)
             ],
             listener.Events.Skip(2));
+        Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishAsync_Should_CommitAndReportOutcomeUnknown_When_CommitProbeFails(
+        bool commitSynchronously)
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var listener = new OutboxObserver();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new StubOutboxSignal(),
+            configureBus: b => b.AddDiagnosticEventListener(listener));
+        await EnsureCreatedAsync(provider);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await bus.PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
+        // This role cannot read the outbox, while the transaction stays able to commit.
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL ROLE pg_monitor", TestToken);
+
+        // act
+        if (commitSynchronously)
+        {
+            transaction.Commit();
+        }
+        else
+        {
+            await transaction.CommitAsync(TestToken);
+        }
+
+        // assert
+        Assert.Equal(
+            [MessageDeliveryKind.OutboxStaged, MessageDeliveryKind.OutboxOutcomeUnknown],
+            listener.Events.Select(e => e.Kind));
         Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
     }
 

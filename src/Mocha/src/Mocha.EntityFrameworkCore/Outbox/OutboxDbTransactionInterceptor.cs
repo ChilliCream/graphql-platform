@@ -30,40 +30,19 @@ internal sealed class OutboxDbTransactionInterceptor : DbTransactionInterceptor
         }
     }
 
-    public override void RolledBackToSavepoint(
-        DbTransaction transaction,
-        TransactionEventData eventData)
-    {
-        if (eventData.Context is { } context)
-        {
-            var state = context.GetService<DbContextOutboxState>();
-            state.Notifications?.SavepointRolledBack(
-                context,
-                eventData.TransactionId,
-                state.IsSaving);
-        }
-    }
-
-    public override Task RolledBackToSavepointAsync(
-        DbTransaction transaction,
-        TransactionEventData eventData,
-        CancellationToken cancellationToken = default)
-    {
-        RolledBackToSavepoint(transaction, eventData);
-        return Task.CompletedTask;
-    }
-
+    /// <inheritdoc />
     public override void TransactionFailed(
         DbTransaction transaction,
         TransactionErrorEventData eventData)
     {
-        if (eventData.Context is { } context)
+        // A failed rollback commits nothing. The database provider resolves a failed commit.
+        if (eventData.Action == "Rollback")
         {
-            context.GetService<DbContextOutboxState>().Notifications?
-                .Failed(context, eventData.TransactionId);
+            TransactionRolledBack(transaction, eventData);
         }
     }
 
+    /// <inheritdoc />
     public override Task TransactionFailedAsync(
         DbTransaction transaction,
         TransactionErrorEventData eventData,

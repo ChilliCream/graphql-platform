@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Mocha.Middlewares;
 
@@ -63,13 +64,17 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
 
     public Guid? ExternalTransactionId { get; set; }
 
-    public void ObserveEntry(object entity, MessageDeliveryObservers observers, MessageEnvelope envelope)
+    public void ObserveEntry(
+        EntityEntry entry,
+        Guid rowId,
+        MessageDeliveryObservers observers,
+        MessageEnvelope envelope)
     {
         Notifications ??= new OutboxDeliveryNotifications();
-        Notifications.Stage(entity, observers, envelope);
+        Notifications.Stage(entry.Entity, rowId, observers, envelope);
         if (_saveTransactionId is { } id)
         {
-            Notifications.Saving(entity, id);
+            Notifications.Saving(entry.Context, entry.Entity, id, ExternalTransactionId);
         }
     }
 
@@ -77,10 +82,17 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         DbContext context,
         MessageDeliveryObservers observers,
         MessageEnvelope envelope,
+        Guid rowId,
         Guid transactionId)
     {
         Notifications ??= new OutboxDeliveryNotifications();
-        Notifications.Written(context, observers, envelope, transactionId, ExternalTransactionId);
+        Notifications.Written(
+            context,
+            observers,
+            envelope,
+            rowId,
+            transactionId,
+            ExternalTransactionId);
     }
 
     /// <summary>

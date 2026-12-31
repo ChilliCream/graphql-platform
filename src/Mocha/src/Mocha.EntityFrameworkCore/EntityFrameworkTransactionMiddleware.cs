@@ -45,7 +45,7 @@ internal sealed class EntityFrameworkTransactionMiddleware(
                         }
                         catch
                         {
-                            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
 
                             throw;
                         }
@@ -69,7 +69,7 @@ internal sealed class EntityFrameworkTransactionMiddleware(
             }
             catch
             {
-                await transaction.RollbackAsync(context.CancellationToken).ConfigureAwait(false);
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
 
                 throw;
             }

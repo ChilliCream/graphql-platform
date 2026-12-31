@@ -143,7 +143,21 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                     MessageDeliveryKind.OutboxStaged,
                     context,
                     envelope,
-                    TransactionId: transactionId));
+                    TransactionId: transactionId)
+                {
+                    OutboxRowId = id
+                });
+
+                var isInTransaction = _originalDbContext.Database.CurrentTransaction
+                    ?.GetDbTransaction() is NpgsqlTransaction;
+
+                // The row is tracked before the insert runs, so that the commit decides what became
+                // of an insert that was cancelled.
+                if (isInTransaction && observers is not null && state is not null)
+                {
+                    state.HasUncommittedMessages = true;
+                    state.ObserveWrite(_originalDbContext, observers, envelope, id, transactionId);
+                }
 
                 try
                 {
@@ -151,22 +165,28 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                 }
                 catch (Exception ex) when (observers is not null)
                 {
-                    observers.Report(new(
-                        ex is PostgresException
-                            ? MessageDeliveryKind.OutboxRolledBack
-                            : MessageDeliveryKind.OutboxOutcomeUnknown,
-                        Envelope: envelope,
-                        TransactionId: transactionId));
+                    if (!isInTransaction || state is null)
+                    {
+                        await ReportFailedInsertAsync(
+                                observers,
+                                connection,
+                                envelope,
+                                id,
+                                transactionId,
+                                ex)
+                            .ConfigureAwait(false);
+                    }
+                    else if (ex is PostgresException)
+                    {
+                        state.Notifications?.InsertRejected(id);
+                    }
+
                     throw;
                 }
 
-                if (_originalDbContext.Database.CurrentTransaction?.GetDbTransaction() is NpgsqlTransaction)
+                if (isInTransaction)
                 {
                     state?.HasUncommittedMessages = true;
-                    if (observers is not null)
-                    {
-                        state?.ObserveWrite(_originalDbContext, observers, envelope, transactionId);
-                    }
                 }
                 else
                 {
@@ -175,6 +195,7 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                         OutboxDeliveryNotifications.AfterSave(
                             observers,
                             envelope,
+                            id,
                             transactionId,
                             _originalDbContext.GetSystemTransaction());
                     }
@@ -192,6 +213,44 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
             _arrayWriter?.Reset();
             _semaphore.Release();
         }
+    }
+
+    private async ValueTask ReportFailedInsertAsync(
+        MessageDeliveryObservers observers,
+        NpgsqlConnection connection,
+        MessageEnvelope envelope,
+        Guid id,
+        Guid transactionId,
+        Exception exception)
+    {
+        var kind = MessageDeliveryKind.OutboxRolledBack;
+
+        if (HasTransaction())
+        {
+            if (exception is not PostgresException)
+            {
+                kind = MessageDeliveryKind.OutboxOutcomeUnknown;
+            }
+        }
+        else if (!OutboxRowQuery.IsRejected(exception))
+        {
+            // The insert committed on its own, so only the database knows whether it took effect.
+            var (rows, _) = await OutboxRowQuery
+                .SelectAsync(_originalDbContext, connection, [id])
+                .ConfigureAwait(false);
+            kind = rows is null ? MessageDeliveryKind.OutboxOutcomeUnknown
+                : rows.Contains(id) ? MessageDeliveryKind.OutboxCommitted
+                : MessageDeliveryKind.OutboxRolledBack;
+        }
+
+        observers.Report(new(
+            kind,
+            Envelope: envelope,
+            Exception: kind == MessageDeliveryKind.OutboxOutcomeUnknown ? exception : null,
+            TransactionId: transactionId)
+        {
+            OutboxRowId = id
+        });
     }
 
     private bool HasTransaction()
