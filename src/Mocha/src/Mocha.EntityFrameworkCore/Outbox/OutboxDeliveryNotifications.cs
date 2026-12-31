@@ -11,6 +11,7 @@ internal sealed class OutboxDeliveryNotifications
 {
     private static volatile bool s_anyCreated;
 
+    private readonly DbContextOutboxState _state;
     private readonly Dictionary<object, Entry> _staged = [with(ReferenceEqualityComparer.Instance)];
     private readonly List<Entry> _saving = [];
 
@@ -31,8 +32,9 @@ internal sealed class OutboxDeliveryNotifications
     // The concurrency conflict of a save, until a callback says how that save ended.
     private Conflict? _conflict;
 
-    public OutboxDeliveryNotifications()
+    public OutboxDeliveryNotifications(DbContextOutboxState state)
     {
+        _state = state;
         s_anyCreated = true;
     }
 
@@ -73,6 +75,13 @@ internal sealed class OutboxDeliveryNotifications
         }
 
         ResolveReplacedTransaction(context);
+
+        // The replaced transaction can be the one of a save that threw a conflict.
+        if (!_state.IsSaving)
+        {
+            return;
+        }
+
         entry.TransactionId = transactionId;
         _saving.Add(entry);
 
@@ -134,15 +143,16 @@ internal sealed class OutboxDeliveryNotifications
     /// suppress. When no callback of the save follows, the conflict was thrown and the save failed.
     /// </summary>
     /// <param name="exception">The conflict.</param>
-    /// <param name="transactionId">The database transaction in which the save started.</param>
+    /// <param name="transactionId">The database transaction of the save.</param>
     /// <param name="isInOwnTransaction">
     /// Whether the save started without an explicit, external or ambient transaction.
     /// </param>
     public void Conflicted(Exception exception, Guid? transactionId, bool isInOwnTransaction)
         => _conflict = new(
             exception,
+            transactionId,
             // A conflict does not make a row uncertain that is written after it.
-            transactionId is { } id && IsTracking(id) ? id : null,
+            transactionId is { } id && IsTracking(id),
             isInOwnTransaction);
 
     /// <summary>
@@ -313,6 +323,17 @@ internal sealed class OutboxDeliveryNotifications
         Exception exception,
         bool rejected)
     {
+        // A save that threw a conflict is over, so the failed commit is not about its rows. The
+        // failed commit of its own transaction shows that the conflict was suppressed.
+        if (_conflict is { IsInOwnTransaction: true } own && own.TransactionId == transactionId)
+        {
+            _conflict = null;
+        }
+        else
+        {
+            SettleConflict();
+        }
+
         // A save without an explicit transaction commits before it ends, and can still be retried.
         if (!rejected)
         {
@@ -447,8 +468,9 @@ internal sealed class OutboxDeliveryNotifications
         if (_conflict is { } conflict)
         {
             _conflict = null;
+            _state.EndSave(succeeded: false);
             FailSaving(
-                conflict.UncertainTransactionId,
+                conflict.HasTrackedRows ? conflict.TransactionId : null,
                 conflict.Exception,
                 conflict.IsInOwnTransaction);
         }
@@ -457,7 +479,8 @@ internal sealed class OutboxDeliveryNotifications
     // Settles a conflict before its transaction is asked about its rows, or ends.
     private void SettleConflict(Guid transactionId)
     {
-        if (_conflict?.UncertainTransactionId == transactionId)
+        if (_conflict is { HasTrackedRows: true } conflict
+            && conflict.TransactionId == transactionId)
         {
             SettleConflict();
         }
@@ -588,6 +611,7 @@ internal sealed class OutboxDeliveryNotifications
 
     private sealed record Conflict(
         Exception Exception,
-        Guid? UncertainTransactionId,
+        Guid? TransactionId,
+        bool HasTrackedRows,
         bool IsInOwnTransaction);
 }

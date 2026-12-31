@@ -1805,6 +1805,105 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         Assert.Equal(0, await harness.CountRowsAsync());
     }
 
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportCommittedOnce_When_ForeignCommitIsLostAfterConflict()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await harness.TerminateCommitsAsync(onlyFirst: true);
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+        var missing = db.Orders.Remove(new Order { Id = 99 });
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => db.SaveChangesAsync(TestToken));
+        missing.State = EntityState.Detached;
+        await using (var transaction = await db.Database.BeginTransactionAsync(TestToken))
+        {
+            await bus.PublishAsync(new OrderPlaced(2), TestToken);
+            await Assert.ThrowsAnyAsync<Exception>(() => transaction.CommitAsync(TestToken));
+        }
+
+        // act
+        await db.SaveChangesAsync(TestToken);
+
+        // assert
+        Assert.Equal([[Staged, Committed], [Staged, Unknown]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportOutcomeUnknown_When_CommitIsLostAfterSuppressedConflict()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await harness.TerminateCommitsAsync();
+        harness.ConflictSuppressor.IsSuppressing = true;
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+        db.Orders.Remove(new Order { Id = 99 });
+
+        // act
+        var failure = await Record.ExceptionAsync(() => db.SaveChangesAsync(TestToken));
+        await scope.DisposeAsync();
+
+        // assert
+        Assert.NotNull(failure);
+        Assert.Same(failure!.InnerException ?? failure, harness.Observer.Events[^1].Exception);
+        Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage());
+    }
+
+    [Fact]
+    public async Task OutboxPublishAsync_Should_ReportRolledBack_When_NoSaveFollowsCommittedConflict()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+            db.Orders.Remove(new Order { Id = 99 });
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+                () => db.SaveChangesAsync(TestToken));
+            await transaction.CommitAsync(TestToken);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(2), TestToken);
+        }
+
+        // assert
+        Assert.Equal([[Staged, RolledBack], [Staged, RolledBack]], harness.Observer.ByMessage());
+        Assert.Equal(0, await harness.CountRowsAsync());
+    }
+
+    [Fact]
+    public async Task OutboxPublishAsync_Should_ReportRolledBack_When_ConflictingTransactionWasDisposed()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            await using (await db.Database.BeginTransactionAsync(TestToken))
+            {
+                await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+                db.Orders.Remove(new Order { Id = 99 });
+                await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+                    () => db.SaveChangesAsync(TestToken));
+            }
+
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(2), TestToken);
+        }
+
+        // assert
+        Assert.Equal([[Staged, RolledBack], [Staged, RolledBack]], harness.Observer.ByMessage());
+        Assert.Equal(0, await harness.CountRowsAsync());
+    }
+
     private static async Task SaveAsync(OutcomeDbContext db, bool synchronously)
     {
         if (synchronously)

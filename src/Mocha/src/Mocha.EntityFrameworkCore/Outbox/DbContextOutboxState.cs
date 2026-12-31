@@ -76,7 +76,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         MessageDeliveryObservers observers,
         MessageEnvelope envelope)
     {
-        Notifications ??= new OutboxDeliveryNotifications();
+        Notifications ??= new OutboxDeliveryNotifications(this);
         Notifications.Stage(entry.Entity, rowId, observers, envelope);
         if (_saveTransactionId is { } id)
         {
@@ -91,7 +91,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         Guid rowId,
         Guid transactionId)
     {
-        Notifications ??= new OutboxDeliveryNotifications();
+        Notifications ??= new OutboxDeliveryNotifications(this);
         Notifications.Written(
             context,
             observers,
@@ -106,10 +106,12 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     /// </summary>
     public void BeginSave(DbContext context)
     {
+        // Settles the save before this one, which ends it.
+        Notifications?.SaveStarted();
+
         IsSaving = true;
         SaveDatabaseTransactionId = context.Database.CurrentTransaction?.TransactionId;
         _saveTransactionId = null;
-        Notifications?.SaveStarted();
     }
 
     /// <summary>

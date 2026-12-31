@@ -228,11 +228,11 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbC
         if (eventData.Context is { } context)
         {
             var state = context.GetService<DbContextOutboxState>();
-            var transactionId = state.SaveDatabaseTransactionId;
             state.Notifications?.Conflicted(
                 eventData.Exception,
-                transactionId,
-                isInOwnTransaction: transactionId is null && !context.HasSystemTransaction());
+                context.Database.CurrentTransaction?.TransactionId,
+                isInOwnTransaction: state.SaveDatabaseTransactionId is null
+                    && !context.HasSystemTransaction());
         }
     }
 
