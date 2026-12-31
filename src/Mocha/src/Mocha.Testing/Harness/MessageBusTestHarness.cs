@@ -195,8 +195,8 @@ public sealed class MessageBusTestHarness
 
     /// <summary>
     /// Cleans the host for the next test: cancels the running handlers, waits until they have
-    /// ended, removes the waiting messages and forgets everything recorded. It checks nothing, so
-    /// call <see cref="Verify"/> before it.
+    /// ended, removes the waiting messages and the answers of <see cref="On{TMessage}"/>, and
+    /// forgets everything recorded. It checks nothing, so call <see cref="Verify"/> before it.
     /// </summary>
     /// <remarks>
     /// The bus keeps running, and saga state, inbox records and business data stay. Await your own
@@ -224,6 +224,9 @@ public sealed class MessageBusTestHarness
         try
         {
             await runtime.ClearMessagesAsync(cancellationToken).ConfigureAwait(false);
+
+            // After the running work has stopped, so that no handler holds a removed message.
+            await _played.RemoveAllAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

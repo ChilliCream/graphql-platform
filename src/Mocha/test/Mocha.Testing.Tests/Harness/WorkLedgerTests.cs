@@ -57,6 +57,21 @@ public sealed class WorkLedgerTests
         Assert.Empty(Pending(sender, receiver));
     }
 
+    // A removal of an added endpoint discards a delivery that a handler can still settle.
+    [Fact]
+    public void Pending_Should_BeEmpty_When_ADiscardedDeliveryIsAcknowledgedLater()
+    {
+        // arrange
+        var ledger = Delivering(TimeProvider.System);
+        ledger.Account(Copy(MessageDeliveryKind.Discarded, Orders));
+
+        // act
+        ledger.Account(Copy(MessageDeliveryKind.Acknowledged, Orders));
+
+        // assert
+        Assert.Equal([PendingWorkKind.Receive], Kinds(ledger));
+    }
+
     [Theory]
     [InlineData(MessageDeliveryKind.Released)]
     [InlineData(MessageDeliveryKind.SettlementFailed)]

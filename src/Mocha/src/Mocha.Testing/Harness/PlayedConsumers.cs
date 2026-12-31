@@ -85,6 +85,28 @@ internal sealed class PlayedConsumers
         }
     }
 
+    /// <summary>
+    /// Removes every added consumer from the bus, with its receive endpoint.
+    /// </summary>
+    public async Task RemoveAllAsync()
+    {
+        await _lock.WaitAsync().ConfigureAwait(false);
+
+        try
+        {
+            foreach (var added in _added.Values)
+            {
+                await added.DisposeAsync().ConfigureAwait(false);
+            }
+
+            _added.Clear();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
     // The names of the consumers of the application that the routes lead to.
     private static string HandlersOf(IEnumerable<InboundRoute> routes)
         => string.Join(

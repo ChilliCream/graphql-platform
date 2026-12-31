@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Events;
@@ -425,7 +426,83 @@ public abstract partial class HarnessContractTests
         Assert.Equal([null], convention.Contexts);
     }
 
+    [Fact]
+    public async Task ResetAsync_Should_RemoveTheAnswer_When_ARequestWasPlayed()
+    {
+        // arrange
+        var host = await StartOrdersHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        host.Harness.On<ChargeCardRequest>().Reply(new ChargeCardResponse("charged"));
+        await RequestChargeAsync(host, "o1").ConfigureAwait(false);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+
+        // act
+        await host.Harness.ResetAsync(TestToken).ConfigureAwait(false);
+        var request = RequestChargeAsync(host, "o2", cancellation.Token);
+        var error = await Assert
+            .ThrowsAsync<MessageBusTestHarnessException>(
+                () => host.Harness.WaitUntilIdleAsync(TestToken))
+            .ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(UnansweredOutsideAHandler, error.Message);
+        await cancellation.CancelAsync().ConfigureAwait(false);
+        await Assert
+            .ThrowsAnyAsync<OperationCanceledException>(() => request)
+            .ConfigureAwait(false);
+    }
+
+    [Fact]
+    public async Task ResetAsync_Should_LeaveNoRequestForTheNextAnswer_When_NothingAnsweredIt()
+    {
+        // arrange
+        var host = await StartOrdersHostAsync().ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        host.Harness.On<ChargeCardRequest>().NeverReply();
+        await host.Harness.ResetAsync(TestToken).ConfigureAwait(false);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        var unanswered = RequestChargeAsync(host, "o1", cancellation.Token);
+        await Assert
+            .ThrowsAsync<MessageBusTestHarnessException>(
+                () => host.Harness.WaitUntilIdleAsync(TestToken))
+            .ConfigureAwait(false);
+        await cancellation.CancelAsync().ConfigureAwait(false);
+        await Assert
+            .ThrowsAnyAsync<OperationCanceledException>(() => unanswered)
+            .ConfigureAwait(false);
+
+        // act
+        await host.Harness.ResetAsync(TestToken).ConfigureAwait(false);
+        var received = new ConcurrentQueue<string>();
+        host.Harness
+            .On<ChargeCardRequest>()
+            .Reply(
+                request =>
+                {
+                    received.Enqueue(request.OrderId);
+                    return new ChargeCardResponse("charged");
+                });
+        var response = await RequestChargeAsync(host, "o2").ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(new ChargeCardResponse("charged"), response);
+        Assert.Equal(["o2"], received);
+        Assert.Single(host.Harness.Requested<ChargeCardRequest>());
+        host.Harness.Verify();
+    }
+
     public sealed record CancelCardRequest(string OrderId) : IEventRequest;
+
+    // One delivery at a time, so that a message that was left in a queue is handled first.
+    private Task<HarnessHost> StartOrdersHostAsync()
+        => StartHostAsync(
+            ContractTopology.Conventions,
+            builder =>
+            {
+                builder.Host(info => info.ServiceName("orders"));
+                builder.AddConvention(new OneDeliveryAtATime());
+            });
 
     private static async Task<ChargeCardResponse> RequestChargeAsync(
         HarnessHost host,
