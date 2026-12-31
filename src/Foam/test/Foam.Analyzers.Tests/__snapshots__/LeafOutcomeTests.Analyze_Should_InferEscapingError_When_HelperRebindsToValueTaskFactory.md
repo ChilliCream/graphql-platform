@@ -4,8 +4,8 @@
 
 ```csharp
 using Foam;
-using Fallback;
 using System.Threading.Tasks;
+using static SeedValues;
 using static TextFactory;
 using static System.Threading.Tasks.ValueTask;
 
@@ -18,7 +18,7 @@ public record Lost;
 
 [Step] public partial record Fetch(bool Present)
 {
-    private ValueTask<Result<int>> Execute() => FromResult(Present ? Flow.Ok(Steps.Seed(1).Number) : Flow.Error(new Lost()));
+    private ValueTask<Result<int>> Execute() => FromResult(Present ? Flow.Ok(SeedNumber(new Seed(1))) : Flow.Error(new Lost()));
 }
 
 public static class TextFactory
@@ -27,14 +27,10 @@ public static class TextFactory
         => ValueTask.FromResult(Flow.Ok(2));
 }
 
-namespace Fallback
+public static class SeedValues
 {
-    public static class Steps
-    {
-        public static OldSeed Seed(int number) => new(number.ToString());
-    }
-
-    public record OldSeed(string Number);
+    public static string SeedNumber(object seed) => "1";
+    public static int SeedNumber(IStep<int, Never> seed) => 1;
 }
 ```
 
@@ -45,13 +41,6 @@ namespace Fallback
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Fetch Fetch(global::System.Boolean present)
-        => new Fetch(present);
-}
-
 [global::Foam.StepContractAttribute(typeof(global::Lost))]
 partial record Fetch : global::Foam.IStep<global::System.Int32, Fetch.Error>, global::Foam.ITypedStep<global::System.Int32, Fetch.Result>
 {
@@ -231,13 +220,6 @@ partial record Fetch : global::Foam.IStep<global::System.Int32, Fetch.Error>, gl
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Seed Seed(global::System.Int32 number)
-        => new Seed(number);
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Seed : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Seed.Result>
 {

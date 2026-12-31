@@ -104,8 +104,8 @@ internal sealed record SourceBatch(string Hint, EquatableArray<RecordGenerationI
         }
         else
         {
-            // Many one-record files would create thousands of partial Steps
-            // declarations. Keep each group intact while bounding that count.
+            // Many one-record files would create thousands of partial declarations.
+            // Keep each source file's records together while bounding that count.
             var partitions = new List<RecordGenerationInfo>?[MaxFiles];
             foreach (var group in groups)
             {

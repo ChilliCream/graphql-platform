@@ -47,22 +47,6 @@ public readonly partial record struct Wrap(IStep<int> Next, int Bonus = 0)
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Wrappers
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(global::Foam.IStep<global::System.Int32> next, global::System.Int32 bonus = 0)
-            => new Wrap(next, bonus);
-    }
-
-    public static partial class StepExtensions
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(this global::Foam.IStep<global::System.Int32> next, global::System.Int32 bonus = 0)
-            => new Wrap(next, bonus);
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] {  }, new global::System.Type[] {  },
         new global::System.Type[] {  }, new global::System.Type[] {  },
@@ -500,13 +484,6 @@ return Next;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Run Run()
-            => new Run();
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Run : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Run.Result>
     {

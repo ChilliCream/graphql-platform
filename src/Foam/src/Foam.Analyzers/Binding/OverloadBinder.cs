@@ -26,7 +26,7 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
     public CSharpCompilation CompilationWithFactories
         => _compilation ??= compilation.AddSyntaxTrees(declarations!.Tree);
 
-    public void MarkRecoveredCall(InvocationExpressionSyntax call)
+    public void MarkRecoveredCall(ExpressionSyntax call)
     {
         if (call.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } method)
         {

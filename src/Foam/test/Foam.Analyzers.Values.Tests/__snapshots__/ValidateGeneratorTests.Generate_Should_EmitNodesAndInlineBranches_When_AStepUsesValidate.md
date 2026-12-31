@@ -642,13 +642,6 @@ return Register(name, age);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Accounts
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static SignUp SignUp(global::System.String name, global::System.Int32 age)
-            => new SignUp(name, age);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Foam.ValidationFailed))]
     partial record struct SignUp : global::Foam.IStep<global::System.String, SignUp.Error>, global::Foam.ITypedStep<global::System.String, SignUp.Result>
     {

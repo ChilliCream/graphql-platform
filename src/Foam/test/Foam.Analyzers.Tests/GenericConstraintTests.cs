@@ -319,10 +319,10 @@ public sealed class GenericConstraintTests
     }
 
     [Theory]
-    [InlineData("Library.S.Read(\"hello\")", true)]
-    [InlineData("Flow.Ok(\"hello\").Then(Library.Steps.Read)", false)]
-    [InlineData("Flow.Ok(\"hello\").Then(value => Library.S.Read(value))", true)]
-    public async Task Generate_Should_RunTheConstrainedLeaf_When_ItComesFromAReference(string expression, bool grouped)
+    [InlineData("Library.S.Read(\"hello\")")]
+    [InlineData("Flow.Ok(\"hello\").Then(Read)")]
+    [InlineData("Flow.Ok(\"hello\").Then(value => Library.S.Read(value))")]
+    public async Task Generate_Should_RunTheConstrainedLeaf_When_ItComesFromAReference(string expression)
     {
         // arrange
         const string read = """
@@ -331,8 +331,7 @@ public sealed class GenericConstraintTests
                 private string Execute() => Value.ToString()!;
             }
             """;
-        var source =
-            "using Foam;\nnamespace Library;\n" + (grouped ? $"public static partial class S\n{{\n{read}\n}}" : read);
+        var source = $"using Foam;\nnamespace Library;\npublic static partial class S\n{{\n{read}\n}}";
         var producer = new CompilationTest(source, "Library").Run();
         producer.AssertValid();
         Assert.Empty(await producer.AnalyzeAsync());
@@ -340,6 +339,7 @@ public sealed class GenericConstraintTests
             $$"""
             using Foam;
             using Library;
+            using static Library.SExtensions;
             namespace Example;
 
             [Step] public sealed partial record Pipeline

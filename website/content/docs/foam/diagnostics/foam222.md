@@ -8,7 +8,7 @@ description: "Type cannot be named in generated code: what this Foam build error
 
 Foam needs to write a type from the author's step into a separate generated file. The diagnostic marks the declaration or expression that uses the type.
 
-If the type occurs in the step’s declared value, inputs, errors, services, conditions, or constraints, Foam emits no declaration or factory for the step. Callers using `Steps.Read()` can also get `CS0117` until the type is fixed. If only a value inside a composition is affected, Foam keeps its declaration and factory, but emits a throwing placeholder instead of an executable plan, just as for [FOAM201](./foam201.md).
+If the type occurs in the step’s declared value, inputs, errors, services, conditions, or constraints, Foam emits no declaration or group factory for the step. For a grouped step, calls such as `Items.Read()` can also fail to compile until the type is fixed. If only a value inside a composition is affected, Foam keeps its declaration and any group factory, but emits a throwing placeholder instead of an executable plan, just as for [FOAM201](./foam201.md).
 
 # File-local type
 
@@ -66,7 +66,6 @@ Foam uses a reference's extern alias when a type is only available through that 
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public partial record A(int Value)
@@ -77,7 +76,7 @@ public partial record A(int Value)
 [Step]
 public partial record Read
 {
-    private IStep<int> Execute() => (from x in A(1) let row = new { Value = x } select row).Map(row => row.Value);
+    private IStep<int> Execute() => (from x in new A(1) let row = new { Value = x } select row).Map(row => row.Value);
 }
 ```
 
@@ -89,7 +88,6 @@ Use a tuple or a named type for the slot:
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public partial record A(int Value)
@@ -100,17 +98,16 @@ public partial record A(int Value)
 [Step]
 public partial record Read
 {
-    private IStep<int> Execute() => (from x in A(1) let row = (Value: x, Offset: 0) select row).Map(row => row.Value);
+    private IStep<int> Execute() => (from x in new A(1) let row = (Value: x, Offset: 0) select row).Map(row => row.Value);
 }
 ```
 
-A variable that a condition declares has the same limit when a branch reads it. `new { Value = 1 } is var row ? A(row.Value) : A(0)` gets FOAM222 at `row`. A variable that only the condition itself reads can have an anonymous type.
+A variable that a condition declares has the same limit when a branch reads it. `new { Value = 1 } is var row ? new A(row.Value) : new A(0)` gets FOAM222 at `row`. A variable that only the condition itself reads can have an anonymous type.
 
 # Dynamic value
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public partial record A(int Value)
@@ -121,7 +118,7 @@ public partial record A(int Value)
 [Step]
 public partial record Read
 {
-    private IStep<int> Execute() => from x in A(1) let d = (dynamic)x from y in A((int)d) select y;
+    private IStep<int> Execute() => from x in new A(1) let d = (dynamic)x from y in new A((int)d) select y;
 }
 ```
 
@@ -133,7 +130,6 @@ Keep the static `int` type in the slot:
 
 ```csharp
 using Foam;
-using static Steps;
 
 [Step]
 public partial record A(int Value)
@@ -144,7 +140,7 @@ public partial record A(int Value)
 [Step]
 public partial record Read
 {
-    private IStep<int> Execute() => from x in A(1) let d = x from y in A(d) select y;
+    private IStep<int> Execute() => from x in new A(1) let d = x from y in new A(d) select y;
 }
 ```
 
@@ -236,7 +232,7 @@ internal partial record Load
 }
 ```
 
-If a public composition calls this internal `Load` and lets `Missing` escape, FOAM222 marks the call to `Load()`. The composition gets no error union or typed error contract. It can remain public if it handles the error with `OrElse` or replaces it with a public error using `MapError`.
+If a public composition calls this internal `Load` and lets `Missing` escape, FOAM222 marks the call to `new Load()`. The composition gets no error union or typed error contract. It can remain public if it handles the error with `OrElse` or replaces it with a public error using `MapError`.
 
 ## Internal error from another assembly
 

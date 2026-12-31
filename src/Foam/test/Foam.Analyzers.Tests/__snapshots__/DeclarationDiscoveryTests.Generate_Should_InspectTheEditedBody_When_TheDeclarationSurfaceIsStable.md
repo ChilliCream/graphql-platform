@@ -81,13 +81,6 @@ Modified Foam.Root.Area.Read.g.cs
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Load Load()
-            => new Load();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Area.Gone), IsSynchronous = true)]
     partial record Load : global::Foam.IStep<global::System.Int32, Load.Error>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
     {
@@ -319,13 +312,6 @@ return new Load();
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read()
-            => new Read();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Area.Gone))]
     partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
     {

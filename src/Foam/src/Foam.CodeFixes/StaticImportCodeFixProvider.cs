@@ -10,7 +10,7 @@ using Microsoft.CodeAnalysis.Formatting;
 namespace Foam.CodeFixes;
 
 /// <summary>
-/// Imports a step factory when Foam supplies a unique static using directive.
+/// Applies a static import or constructor edit to an unbound step call.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(StaticImportCodeFixProvider)), Shared]
 public sealed class StaticImportCodeFixProvider : CodeFixProvider
@@ -24,20 +24,22 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
     public override FixAllProvider GetFixAllProvider()
         => FixAllProvider.Create(
             static async (context, document, diagnostics) =>
-                await AddImportsAsync(document, diagnostics, context.CancellationToken).ConfigureAwait(false));
+                await ApplyAsync(document, diagnostics, context.CancellationToken).ConfigureAwait(false));
 
     /// <inheritdoc />
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         foreach (var diagnostic in context.Diagnostics)
         {
-            var changed = await AddImportsAsync(context.Document, [diagnostic], context.CancellationToken)
+            var changed = await ApplyAsync(context.Document, [diagnostic], context.CancellationToken)
                 .ConfigureAwait(false);
             if (changed != context.Document)
             {
                 context.RegisterCodeFix(
                     CodeAction.Create(
-                        FoamCodeFixesResources.StaticImportCodeFixProvider_RegisterCodeFixesAsync_Title,
+                        ReadConstructorType(diagnostic) is not null
+                            ? FoamCodeFixesResources.StaticImportCodeFixProvider_RegisterCodeFixesAsync_ConstructTitle
+                            : FoamCodeFixesResources.StaticImportCodeFixProvider_RegisterCodeFixesAsync_Title,
                         _ => Task.FromResult(changed),
                         UnknownStep),
                     diagnostic);
@@ -45,7 +47,7 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
         }
     }
 
-    private static async Task<Document> AddImportsAsync(
+    private static async Task<Document> ApplyAsync(
         Document document,
         ImmutableArray<Diagnostic> diagnostics,
         CancellationToken cancellationToken)
@@ -58,15 +60,33 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
         }
 
         var imports = new Dictionary<SyntaxNode, List<Import>>();
+        var constructors = new Dictionary<SyntaxNode, (NameSyntax Type, Dictionary<string, string> Names)>();
         var checkedDirectives = new HashSet<(SyntaxNode Scope, string Name)>();
         foreach (var diagnostic in diagnostics.OrderBy(static item => item.Location.SourceSpan.Start))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (ReadDirective(diagnostic) is not { } directive
-                || root.FindToken(diagnostic.Location.SourceSpan.Start) is not { Parent: SimpleNameSyntax name } token
-                || token != name.Identifier
-                || name.Parent is not InvocationExpressionSyntax call
-                || call.Expression != name)
+            if (root.FindToken(diagnostic.Location.SourceSpan.Start) is not { Parent: SimpleNameSyntax name } token
+                || token != name.Identifier)
+            {
+                continue;
+            }
+
+            ExpressionSyntax target =
+                name.Parent is MemberAccessExpressionSyntax member && member.Name == name ? member : name;
+            if (target.Parent is not InvocationExpressionSyntax call
+                || call.Expression != target)
+            {
+                continue;
+            }
+            if (name is IdentifierNameSyntax && ReadConstructorType(diagnostic) is { } type)
+            {
+                if (FindConstructorArgumentNames(model, call, type) is { } names)
+                {
+                    constructors[call] = (type, names);
+                }
+                continue;
+            }
+            if (target != name || ReadDirective(diagnostic) is not { } directive)
             {
                 continue;
             }
@@ -83,7 +103,7 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
                         SpeculativeBindingOption.BindAsTypeOrNamespace)
                     .Symbol
                     is not INamedTypeSymbol factory
-                || factory.Name != "Steps" && !HasGroupedFactory(factory, name.Identifier.ValueText, model.Compilation)
+                || !HasGroupedFactory(factory, name.Identifier.ValueText, model.Compilation)
                 || ConflictsWithCalls(model, scope, factory, imports, cancellationToken))
             {
                 continue;
@@ -97,16 +117,21 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
             directives.Add(new(directive.WithAdditionalAnnotations(Formatter.Annotation), factory));
         }
 
-        if (imports.Count == 0)
+        if (imports.Count == 0 && constructors.Count == 0)
         {
             return document;
         }
 
         return document.WithSyntaxRoot(
             root.ReplaceNodes(
-                imports.Keys,
+                imports.Keys.Concat(constructors.Keys),
                 (scope, rewritten) =>
                 {
+                    if (constructors.TryGetValue(scope, out var edit) && rewritten is InvocationExpressionSyntax call)
+                    {
+                        return Construct(call, edit.Type, edit.Names);
+                    }
+
                     var usings = Usings(rewritten).AddRange(imports[scope].Select(static import => import.Directive));
                     return rewritten switch
                     {
@@ -115,6 +140,82 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
                         _ => rewritten
                     };
                 }));
+    }
+
+    private static Dictionary<string, string>? FindConstructorArgumentNames(
+        SemanticModel model,
+        InvocationExpressionSyntax call,
+        NameSyntax type)
+    {
+        Dictionary<string, string> names = [with(StringComparer.Ordinal)];
+        var arguments = call.ArgumentList.Arguments;
+        if (!arguments.Any(static argument => argument.NameColon is not null) || BindsToConstructor(names))
+        {
+            return names;
+        }
+
+        if (model.GetSpeculativeTypeInfo(call.SpanStart, type, SpeculativeBindingOption.BindAsTypeOrNamespace).Type
+            is not INamedTypeSymbol step)
+        {
+            return null;
+        }
+
+        var parameterNames = step
+            .InstanceConstructors.SelectMany(static constructor => constructor.Parameters)
+            .Select(static parameter => parameter.Name)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        foreach (var argument in arguments)
+        {
+            if (argument.NameColon is not { Name.Identifier.ValueText: var name }
+                || parameterNames.Contains(name))
+            {
+                continue;
+            }
+
+            var matches = parameterNames
+                .Where(parameter => char.ToLowerInvariant(parameter[0]) + parameter.Substring(1) == name)
+                .Take(2)
+                .ToArray();
+            if (matches.Length != 1)
+            {
+                return null;
+            }
+
+            names[name] = matches[0];
+        }
+        return BindsToConstructor(names) ? names : null;
+
+        bool BindsToConstructor(Dictionary<string, string> replacements)
+            => model
+                .GetSpeculativeSymbolInfo(
+                    call.SpanStart,
+                    Construct(call, type, replacements),
+                    SpeculativeBindingOption.BindAsExpression)
+                .Symbol
+                is IMethodSymbol { MethodKind: MethodKind.Constructor };
+    }
+
+    private static ObjectCreationExpressionSyntax Construct(
+        InvocationExpressionSyntax call,
+        NameSyntax type,
+        Dictionary<string, string> names)
+    {
+        var arguments = call.ArgumentList;
+        if (names.Count != 0)
+        {
+            arguments = arguments.ReplaceNodes(
+                arguments.Arguments.Select(static argument => argument.NameColon?.Name).OfType<IdentifierNameSyntax>(),
+                (original, rewritten) =>
+                    names.TryGetValue(original.Identifier.ValueText, out var parameter)
+                        ? SyntaxFactory.IdentifierName(parameter).WithTriviaFrom(rewritten)
+                        : rewritten);
+        }
+        return SyntaxFactory
+            .ObjectCreationExpression(type.WithTrailingTrivia(call.Expression.GetTrailingTrivia()))
+            .WithNewKeyword(SyntaxFactory.Token(SyntaxKind.NewKeyword).WithTrailingTrivia(SyntaxFactory.Space))
+            .WithArgumentList(arguments)
+            .WithLeadingTrivia(call.GetLeadingTrivia());
     }
 
     private static bool ConflictsWithCalls(
@@ -188,6 +289,14 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
             .OfType<IMethodSymbol>()
             .Where(static method => method.IsStatic);
 
+    private static NameSyntax? ReadConstructorType(Diagnostic diagnostic)
+        => diagnostic.Properties.TryGetValue("foam.fix", out var code)
+        && code?.StartsWith("new ", StringComparison.Ordinal) == true
+        && SyntaxFactory.ParseName($"global::{code.Substring(4)}") is { ContainsDiagnostics: false } type
+        && !type.DescendantNodesAndSelf().OfType<GenericNameSyntax>().Any()
+            ? type
+            : null;
+
     private static UsingDirectiveSyntax? ReadDirective(Diagnostic diagnostic)
     {
         // Candidate signatures are display text; only foam.fix supplies an edit.
@@ -208,9 +317,7 @@ public sealed class StaticImportCodeFixProvider : CodeFixProvider
         {
             return null;
         }
-        var factoryName = name.GetLastToken().ValueText;
-        if (factoryName != "Steps"
-            && !factoryName.EndsWith("Extensions", StringComparison.Ordinal))
+        if (!name.GetLastToken().ValueText.EndsWith("Extensions", StringComparison.Ordinal))
         {
             return null;
         }

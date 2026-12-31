@@ -92,13 +92,6 @@ public sealed partial record Write(int Id)
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Orders
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Checked Checked(global::System.Int32 id)
-            => new Checked(id);
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] { typeof(global::Orders.Denied), typeof(global::Orders.Missing) }, new global::System.Type[] { typeof(global::Orders.Writable) },
         new global::System.Type[] {  }, new global::System.Type[] {  },
@@ -1129,13 +1122,6 @@ return Save(x);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Orders
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Write Write(global::System.Int32 id)
-            => new Write(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Orders.Denied), typeof(global::Orders.Missing))]
     partial record Write : global::Foam.IStep<global::Orders.Item, Write.Error>, global::Foam.ITypedStep<global::Orders.Item, Write.Result>
     {

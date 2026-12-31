@@ -41,34 +41,38 @@ public sealed partial class OverloadTests
 
     [Theory]
     // The helper is less specific than the step, in every form that takes over the type of the value.
-    [InlineData(HelperInQuery, ProjectStep, EntityHelper, "N0.Load, project")]
-    [InlineData(HelperInWhenAll + ".Then(a => S.Note(a))", ProjectStep, EntityHelper, "N0.Load, N0.Load, project11")]
+    [InlineData(HelperInQuery, ProjectStep, EntityHelper, "N0.S.Load, project")]
+    [InlineData(
+        HelperInWhenAll + ".Then(a => S.Note(a))",
+        ProjectStep,
+        EntityHelper,
+        "N0.S.Load, N0.S.Load, project11")]
     [InlineData(
         "Flow.Ok(Project).Then(Load).Map(a => a).Then(a => S.Note(Describe.It(a)))",
         ProjectStep,
         EntityHelper,
-        "N0.Load, project")]
+        "N0.S.Load, project")]
     [InlineData(
         "Load(Project).Then(a => a is { } b ? S.Note(Describe.It(b)) : S.Note(\"none\"))",
         ProjectStep,
         EntityHelper,
-        "N0.Load, project")]
+        "N0.S.Load, project")]
     [InlineData(
         "Library.S.Around(Load(Project)).Map(a => a).Then(a => S.Note(Describe.It(a)))",
         ProjectStep,
         EntityHelper,
-        "N0.Load, project")]
+        "N0.S.Load, project")]
     [InlineData(
         "Load(Project).Around().Map(a => a).Then(a => S.Note(Describe.It(a)))",
         ProjectStep,
         EntityHelper,
-        "N0.Load, project")]
+        "N0.S.Load, project")]
     // The helper does not take the argument.
-    [InlineData(HelperInQuery, ProjectStep, "IStep<Entity> Load(Initiative x)", "N0.Load, project")]
+    [InlineData(HelperInQuery, ProjectStep, "IStep<Entity> Load(Initiative x)", "N0.S.Load, project")]
     // C# prefers a method without type parameters.
-    [InlineData(HelperInQuery, ProjectStep, "IStep<T> Load<T>(T x)", "N0.Load, project")]
-    [InlineData(HelperInQuery, ProjectStep, "Entity Load(object x)", "N0.Load, project")]
-    [InlineData(HelperInQuery, ProjectStep, "IStep<Entity> Load(this object x)", "N0.Load, project")]
+    [InlineData(HelperInQuery, ProjectStep, "IStep<T> Load<T>(T x)", "N0.S.Load, project")]
+    [InlineData(HelperInQuery, ProjectStep, "Entity Load(object x)", "N0.S.Load, project")]
+    [InlineData(HelperInQuery, ProjectStep, "IStep<Entity> Load(this object x)", "N0.S.Load, project")]
     public async Task Link_Should_UseTheTypeOfTheStep_When_CSharpPrefersItToAHelper(
         string body,
         string step,

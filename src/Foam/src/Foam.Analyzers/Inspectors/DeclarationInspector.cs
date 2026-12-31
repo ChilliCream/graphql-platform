@@ -181,24 +181,13 @@ internal sealed partial class DeclarationInspector(FactoryUsingResolver usingRes
         var site = context.Site;
         var diagnostics = context.Diagnostics;
         var cancellationToken = context.CancellationToken;
-        var reserved = type.ContainingType is null && type.Name is "Steps" or "StepExtensions";
         if (syntax is not RecordDeclarationSyntax declaration
             || type.IsAbstract
             || type.IsFileLocal
             || type.IsRefLikeType
-            || reserved
             || !syntax.Modifiers.Any(SyntaxKind.PartialKeyword))
         {
-            diagnostics.Add(
-                reserved
-                    ? FoamDiagnosticBuilder
-                        .Create(Errors.ReservedStepType, site)
-                        .Step(type.TypeName())
-                        .What(string.Format(DeclarationInspector_ValidateDeclaration_What, type.Name))
-                        .Found(string.Format(DeclarationInspector_ValidateDeclaration_Found, type.Name))
-                        .Guide(DeclarationInspector_ValidateDeclaration_Guide)
-                        .Build()
-                    : InvalidRecord());
+            diagnostics.Add(InvalidRecord());
             return null;
         }
 

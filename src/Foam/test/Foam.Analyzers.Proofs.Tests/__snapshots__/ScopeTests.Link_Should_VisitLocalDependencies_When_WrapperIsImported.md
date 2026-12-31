@@ -757,13 +757,6 @@ return Error(new Missing());
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Message Message()
-            => new Message();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Sales.Missing))]
     partial record Message : global::Foam.IStep<global::System.Int32, Message.Error>, global::Foam.ITypedStep<global::System.Int32, Message.Result>
     {

@@ -438,7 +438,7 @@ public sealed class ErrorSwitchTests
     }
 
     private const string HandwrittenCall = "new Handwritten()";
-    private const string ImportedCall = "Producer.Steps.Opened()";
+    private const string ImportedCall = "new Producer.Opened()";
     private const string WrapperCall = "new PassThrough(new Handwritten())";
 
     [Theory]
@@ -985,12 +985,6 @@ public sealed class ErrorSwitchTests
             IPlan<int> IStep<int>.Plan => s_plan;
 
             private ValueTask<Result<int>> Execute(StepContext context) => new(Flow.Error(Error));
-        }
-
-        public static class Steps
-        {
-            [StepFactory]
-            public static Opened Opened() => new();
         }
         """;
 

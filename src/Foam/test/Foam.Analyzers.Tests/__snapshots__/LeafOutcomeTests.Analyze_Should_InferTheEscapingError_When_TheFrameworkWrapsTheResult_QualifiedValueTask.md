@@ -27,13 +27,6 @@ public partial record Read(bool Available)
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Read Read(global::System.Boolean available)
-        => new Read(available);
-}
-
 [global::Foam.StepContractAttribute(typeof(global::Missing))]
 partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
 {

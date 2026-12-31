@@ -227,7 +227,7 @@ public class HandwrittenStepContractTests
         bool message)
     {
         // arrange
-        var call = imported ? "Producer.Steps.Opened()" : "Producer.S.Opened()";
+        var call = imported ? "new Producer.Opened()" : "Producer.S.Opened()";
         var source = $$"""
             #pragma warning disable CS8509
             using Foam;
@@ -269,6 +269,72 @@ public class HandwrittenStepContractTests
         var error = Assert.Single(Assert.Single(GetContract(step).ConstructorArguments).Values);
         Assert.Equal("Application.Gone", error.Value?.ToString());
         Assert.Contains(step.Interfaces, i => i.ToDisplayString() == "Foam.IStep<int>");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Generate_Should_PublishTheError_When_AReferencedHandwrittenStepDeclaresIt(bool sourceReference)
+    {
+        // arrange
+        var reference = CreateHandwrittenReference("public", sourceReference);
+        const string call = "new Producer.Handwritten(1)";
+        var unhandled = new CompilationTest(Consumer(call, message: true), reference: reference, withMocha: true);
+        var handled = new CompilationTest(
+            Consumer($"{call}.OrElse(_ => Ok(2))", message: true),
+            reference: reference,
+            withMocha: true);
+
+        // act
+        var unhandledRun = unhandled.Run();
+        var handledRun = handled.Run();
+        unhandledRun.AssertValid();
+        handledRun.AssertValid();
+        var step = unhandledRun.Output.GetTypeByMetadataName("Application.Read")!;
+        var declaredError = Assert.Single(Assert.Single(GetContract(step).ConstructorArguments).Values);
+
+        // assert
+        Assert.Empty(await unhandledRun.AnalyzeAsync());
+        Assert.Equal("Producer.Declared", declaredError.Value?.ToString());
+        Assert.NotNull(unhandledRun.Output.GetTypeByMetadataName("Application.Read+Handler"));
+        Assert.Empty(await handledRun.AnalyzeAsync());
+        Assert.NotNull(handledRun.Output.GetTypeByMetadataName("Application.Read+Handler"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Generate_Should_RequireTheMissingArm_When_AReferencedHandwrittenStepCanFail(bool sourceReference)
+    {
+        // arrange
+        var reference = CreateHandwrittenReference("public", sourceReference);
+        const string call = "new Producer.Handwritten(1)";
+        var body = $"{call}.OrElse(error => error switch {{ InvalidOperationException => Ok(2) }})";
+        var test = new CompilationTest(
+            "#pragma warning disable CS8509\n" + Consumer(body, false),
+            reference: reference);
+
+        // act
+        var issues = await test.Run().AnalyzeAsync();
+
+        // assert
+        Assert.Equal("FOAM310", Assert.Single(issues).Id);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Generate_Should_RejectConstruction_When_AReferencedHandwrittenErrorIsInaccessible(bool sourceReference)
+    {
+        // arrange
+        var reference = CreateHandwrittenReference("internal", sourceReference);
+        var test = new CompilationTest(Consumer("new Producer.Handwritten(1)", message: false), reference: reference);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.Equal("FOAM222", Assert.Single(run.GeneratorDiagnostics).Id);
     }
 
     [Fact]
@@ -371,13 +437,33 @@ public class HandwrittenStepContractTests
 
             private ValueTask<Result<int>> Execute(StepContext context) => new(Flow.Error(new Missing()));
         }
-
-        public static class Steps
-        {
-            [StepFactory]
-            public static Opened Opened() => new();
-        }
         """;
+
+    private static MetadataReference CreateHandwrittenReference(string accessibility, bool sourceReference)
+    {
+        var library = new CompilationTest(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+            namespace Producer;
+
+            {{accessibility}} sealed record Declared;
+
+            [StepContract(typeof(Declared))]
+            public sealed record Handwritten(int Id) : IStep<int>
+            {
+                private static readonly Plan<Handwritten, int> s_plan = new(
+                    PlanNode.LeafAsync<Handwritten, int>(
+                        static (ref step, _) => new(step.Id == 0 ? Ok(0) : Error(new Declared())),
+                        CallContract.Empty,
+                        []));
+
+                IPlan<int> IStep<int>.Plan => s_plan;
+            }
+            """,
+            "Producer").Run();
+        return sourceReference ? library.Output.ToMetadataReference() : library.EmitReference(metadataOnly: true);
+    }
 
     private static void AssertContract(RunResult run, string name, bool open, bool detailed = false, bool child = false)
     {

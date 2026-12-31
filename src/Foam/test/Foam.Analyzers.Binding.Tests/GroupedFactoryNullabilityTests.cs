@@ -66,11 +66,6 @@ public sealed class GroupedFactoryNullabilityTests
                 public sealed record Payload<T>(T Value);
                 {{nested}}public static partial class S { {{declaration}} }{{(nested.Length == 0 ? "" : "}")}}
             }
-            namespace Legacy
-            {
-                using Library;
-                {{declaration}}
-            }
             """,
             "Library",
             withImplementationOutput: true).Run();
@@ -99,12 +94,10 @@ public sealed class GroupedFactoryNullabilityTests
         // act
         var bare = ReadWarnings(grouped);
         var qualified = ReadWarnings(group + "." + calls);
-        var topLevel = ReadWarnings("Legacy.Steps." + calls);
 
         // assert
         Assert.Equal(expected, bare);
         Assert.Equal(expected, qualified);
-        Assert.Equal(expected, topLevel);
 
         string[] ReadWarnings(string call)
         {

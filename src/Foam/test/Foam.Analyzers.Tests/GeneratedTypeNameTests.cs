@@ -957,9 +957,9 @@ public class GeneratedTypeNameTests
 
                 private ValueTask<Result<T>> Execute(StepContext context) => Body.RunAsync(context);
             }
-            public static class Steps
+            public static class PairStepExtensions
             {
-                [StepFactory] public static Pair<T> Pair<T>(IStep<T> body, IStep<T> other) => new(body, other);
+                [StepFactory] public static Pair<T> Pair<T>(this IStep<T> body, IStep<T> other) => new(body, other);
             }
             """, name: "Wrappers").Run().EmitReference();
         var test = new CompilationTest("""
@@ -970,9 +970,10 @@ public class GeneratedTypeNameTests
         test.AddReference(wrapper);
         test.Add("""
             using Foam;
+            using Wrappers;
             [Step] public partial record Compose
             {
-                private IStep<int> Execute() => Wrappers.Steps.Pair(new Read(), new Read()).Map(box => box.Value);
+                private IStep<int> Execute() => new Read().Pair(new Read()).Map(box => box.Value);
             }
             """, "Compose.cs");
 

@@ -171,18 +171,19 @@ public class FileLocalScopeTests
 
     [Theory]
     [InlineData(
-        "from x in S.Seed(1) from y in Library.Steps.Load(x) select x + y",
+        "from x in S.Seed(1) from y in new Library.Load(x) select x + y",
         "private record Oops;",
         "",
         "Library.Load.Oops")]
-    [InlineData("S.Seed(1).Then(x => Library.Steps.Load(x))", "private record Oops;", "", "Library.Load.Oops")]
-    [InlineData("S.Seed(1).Then(Library.Steps.Load)", "private record Oops;", "", "Library.Load.Oops")]
-    [InlineData("Library.Steps.Load(1)", "", "internal record Oops;", "Library.Oops")]
+    [InlineData("S.Seed(1).Then(x => new Library.Load(x))", "private record Oops;", "", "Library.Load.Oops")]
+    [InlineData("S.Seed(1).Then(Load)", "private record Oops;", "", "Library.Reads.Load.Oops", true)]
+    [InlineData("new Library.Load(1)", "", "internal record Oops;", "Library.Oops")]
     public void Generate_Should_NameTheError_When_AnImportedStepExposesAnInaccessibleError(
         string expression,
         string nested,
         string topLevel,
-        string error)
+        string error,
+        bool methodGroup = false)
     {
         // arrange: a legacy producer could expose errors that the current generator rejects.
         var producer = new CompilationTest(
@@ -190,7 +191,8 @@ public class FileLocalScopeTests
             using Foam;
             namespace Library;
             {{topLevel}}
-            [StepContract(typeof(Oops))]
+            {{(methodGroup ? "public static partial class Reads {" : "")}}
+            {{(methodGroup ? "[Step, StepContract(typeof(Oops))]" : "[StepContract(typeof(Oops))]")}}
             public record Load(int Value) : IStep<int>
             {
                 {{nested}}
@@ -206,15 +208,22 @@ public class FileLocalScopeTests
                 private System.Threading.Tasks.ValueTask<Result<int>> Execute(StepContext context)
                     => new(Value > 0 ? Flow.Ok(Value) : Flow.Error(new Oops()));
             }
-            public static class Steps
-            {
-                [StepFactory] public static Load Load(int value) => new(value);
+            {{(methodGroup ? """
             }
+            public static class ReadsExtensions
+            {
+                extension(Reads)
+                {
+                    [StepFactory] public static Reads.Load Load(int value) => new(value);
+                }
+            }
+            """ : "")}}
             """,
             "Producer");
         var test = new CompilationTest(
             $$"""
             using Foam;
+            {{(methodGroup ? "using static Library.ReadsExtensions;" : "")}}
             public static partial class S
             {
                 [Step] internal partial record Seed(int Value) { private int Execute() => Value; }

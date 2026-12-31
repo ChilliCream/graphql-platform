@@ -16,21 +16,24 @@ public class FactoryTests
 
             public enum Level : byte { Default = 2 }
 
-            [Step]
-            public readonly partial record struct Read(
-                string @Class = "line\nbreak",
-                int Id = -5,
-                float Ratio = 1.25f,
-                decimal Price = 0.01m,
-                double Empty = double.NaN,
-                float High = float.PositiveInfinity,
-                string? Description = null,
-                Level Setting = Level.Default)
+            public static partial class Catalog
             {
-                private Result<int> Execute() => Ok(Id);
+                [Step]
+                public readonly partial record struct Read(
+                    string @Class = "line\nbreak",
+                    int Id = -5,
+                    float Ratio = 1.25f,
+                    decimal Price = 0.01m,
+                    double Empty = double.NaN,
+                    float High = float.PositiveInfinity,
+                    string? Description = null,
+                    Level Setting = Level.Default)
+                {
+                    private Result<int> Execute() => Ok(Id);
+                }
             }
 
-            [Step] public partial record Request { private IStep<int> Execute() => Steps.Read(); }
+            [Step] public partial record Request { private IStep<int> Execute() => Catalog.Read(); }
             """);
 
         // act
@@ -38,9 +41,10 @@ public class FactoryTests
 
         // assert
         run.AssertValid();
-        var steps = run.Output.GetTypeByMetadataName("event.Steps")!;
-        var method = Assert.IsType<IMethodSymbol>(Assert.Single(steps.GetMembers("Read")), exactMatch: false);
-        Assert.Equal(["class", "id", "ratio", "price", "empty", "high", "description", "setting"],
+        var factories = run.Output.GetTypeByMetadataName("event.CatalogExtensions")!;
+        var method = Assert.IsType<IMethodSymbol>(Assert.Single(factories.GetMembers("Read")), exactMatch: false);
+        Assert.Equal(
+            ["class", "id", "ratio", "price", "empty", "high", "description", "setting"],
             method.Parameters.Select(p => p.Name));
         Assert.Equal(new object?[] { "line\nbreak", -5, 1.25f, 0.01m, double.NaN, float.PositiveInfinity, null, (byte)2 },
             method.Parameters.Select(p => p.ExplicitDefaultValue));

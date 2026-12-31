@@ -348,20 +348,11 @@
   <data name="DeclarationInspector_ValidateDeclaration_Avoid" xml:space="preserve">
     <value>Do not redeclare a positional property.</value>
   </data>
-  <data name="DeclarationInspector_ValidateDeclaration_Found" xml:space="preserve">
-    <value>Foam reserves '{0}' for the generated factory or extension type.</value>
-  </data>
   <data name="DeclarationInspector_ValidateDeclaration_FoundNonPositionalConstructor" xml:space="preserve">
     <value>'{0}' bypasses the input list '{1}'.</value>
   </data>
-  <data name="DeclarationInspector_ValidateDeclaration_Guide" xml:space="preserve">
-    <value>Rename the record to a non-reserved name and update its uses.</value>
-  </data>
   <data name="DeclarationInspector_ValidateDeclaration_GuideNonPositionalConstructor" xml:space="preserve">
     <value>Use only the record's own positional inputs: '{0}'. Move custom construction logic into Execute.</value>
-  </data>
-  <data name="DeclarationInspector_ValidateDeclaration_What" xml:space="preserve">
-    <value>Step type '{0}' uses a reserved name.</value>
   </data>
   <data name="DeclarationInspector_ValidateDeclaration_WhatNonPositionalConstructor" xml:space="preserve">
     <value>'{0}' does not use its positional inputs directly.</value>
@@ -1615,7 +1606,7 @@
     <value>Give the method another name, such as '{0}', or write '{1}'.</value>
   </data>
   <data name="SelfCallingMethod_Analyze_Guide" xml:space="preserve">
-    <value>Give the method another name, or call the step factory by its full name.</value>
+    <value>Give the method another name, or use 'new' for a top-level step or a qualified factory call for a grouped step.</value>
   </data>
   <data name="SelfCallingMethod_Analyze_What" xml:space="preserve">
     <value>'{0}.{1}' calls itself and never creates a step.</value>
@@ -1797,6 +1788,9 @@
   <data name="UnknownStepSuggestions_Build_Fix" xml:space="preserve">
     <value>Call the step as '{0}(...)'. Step signature: '{1}'.</value>
   </data>
+  <data name="UnknownStepSuggestions_Build_FixConstructor" xml:space="preserve">
+    <value>Write 'new {0}(...)'.</value>
+  </data>
   <data name="UnknownStepSuggestions_Build_FixGroup" xml:space="preserve">
     <value>Write '{0}(...)'.</value>
   </data>
@@ -1818,11 +1812,17 @@
   <data name="UnknownStepSuggestions_Build_What" xml:space="preserve">
     <value>No step named '{0}' in '{1}'.</value>
   </data>
+  <data name="UnknownStepSuggestions_Build_WhatTopLevel" xml:space="preserve">
+    <value>'{0}' is a top-level step and has no factory method.</value>
+  </data>
   <data name="UnknownStepSuggestions_Build_WhatUnqualifiedName" xml:space="preserve">
     <value>No step named '{0}'.</value>
   </data>
   <data name="UnknownStepSuggestions_GlobalNamespace" xml:space="preserve">
     <value>the global namespace</value>
+  </data>
+  <data name="UnknownStepSuggestions_SuggestTopLevelWrapper_Guide" xml:space="preserve">
+    <value>Put '{0}' into a partial class, such as 'Operators', and import 'using static {1};'.</value>
   </data>
   <data name="UnknownStepSuggestions_WithHiddenImport_Fix" xml:space="preserve">
     <value>Put both imports in the same place or write '{0}(...)'.</value>

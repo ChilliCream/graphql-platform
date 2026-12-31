@@ -233,13 +233,6 @@ namespace Orders
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Orders
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Update Update(global::System.Int32 id)
-            => new Update(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Orders.Denied), typeof(global::Orders.Missing))]
     partial record struct Update : global::Foam.IStep<global::Orders.Item, Update.Error>, global::Foam.ITypedStep<global::Orders.Item, Update.Result>
     {
@@ -978,13 +971,6 @@ return Save(x);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Orders
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read(global::System.Int32 id)
-            => new Read(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Orders.Denied), typeof(global::Orders.Missing))]
     partial record Read : global::Foam.IStep<global::Orders.Item, Read.Error>, global::Foam.ITypedStep<global::Orders.Item, Read.Result>
     {

@@ -18,6 +18,7 @@ internal sealed class UnknownStepSuggestions
     private static readonly ConditionalWeakTable<Compilation, UnknownStepSuggestions> s_cache = new();
     private readonly Compilation _compilation;
     private readonly List<Candidate> _candidates = [];
+    private readonly HashSet<INamespaceSymbol> _chainedNamespaces = [with(SymbolEqualityComparer.Default)];
 
     private UnknownStepSuggestions(
         Compilation compilation,
@@ -37,7 +38,6 @@ internal sealed class UnknownStepSuggestions
                 cancellationToken.ThrowIfCancellationRequested();
                 if (record is { IsRecord: true, IsAbstract: false, IsFileLocal: false, IsRefLikeType: false }
                     && (!record.IsValueType || record.IsReadOnly)
-                    && record.Name is not ("Steps" or "StepExtensions")
                     && record.GetFactoryAccessibility() != Accessibility.Private
                     && record.HasAttribute(symbols.StepAttribute)
                     && StepConstructorInspector.FindSourceConstructor(record, cancellationToken) is { } constructor)
@@ -70,30 +70,44 @@ internal sealed class UnknownStepSuggestions
             {
                 foreach (var factory in scope.GetTypeMembers())
                 {
-                    var grouped = factory.Name.EndsWith("Extensions", StringComparison.Ordinal);
+                    if (canQualify
+                        && !scope.IsGlobalNamespace
+                        && ImportedStepContracts.IsChainedFactoryContainer(factory))
+                    {
+                        _chainedNamespaces.Add(scope);
+                    }
+                    if (!factory.IsStatic
+                        && factory.HasAttribute(symbols.StepContractAttribute)
+                        && compilation.IsSymbolAccessibleWithin(factory, compilation.Assembly)
+                        && (
+                            ImportedStepContracts.FindMetadataPositionalConstructor(factory, symbols)
+                            ?? factory.InstanceConstructors.FirstOrDefault(static method => method.Parameters.IsEmpty))
+                            is { } constructor)
+                    {
+                        _candidates.Add(
+                            new(factory, constructor, IsSource: false, canQualify, HasChild(constructor, symbols)));
+                    }
+
                     if (!factory.IsStatic
                         || factory.Arity != 0
-                        || !grouped && factory.Name != "Steps")
+                        || !factory.Name.EndsWith("Extensions", StringComparison.Ordinal))
                     {
                         continue;
                     }
 
-                    var members = grouped
-                        ? factory
-                            .GetTypeMembers()
-                            .Where(static type => type.IsExtension)
-                            .SelectMany(static type => type.GetMembers())
-                        : factory.GetMembers();
+                    var members = factory.GetTypeMembers()
+                        .Where(static type => type.IsExtension)
+                        .SelectMany(static type => type.GetMembers());
                     foreach (var method in members.OfType<IMethodSymbol>())
                     {
                         if (method.IsStatic
                             && method.HasAttribute(symbols.StepFactoryAttribute)
-                            && method.ReturnType is INamedTypeSymbol record
+                            && method.ReturnType is INamedTypeSymbol { ContainingType: not null } record
                             && record.Name == method.Name
                             && record.Arity == method.Arity
                             && SymbolEqualityComparer.Default.Equals(record.ContainingNamespace, scope)
                             && record.HasAttribute(symbols.StepContractAttribute)
-                            && (!grouped || record.GetStepGroup()?.FactoryClass == factory.Name)
+                            && record.GetStepGroup()?.FactoryClass == factory.Name
                             && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
                         {
                             _candidates.Add(
@@ -119,13 +133,28 @@ internal sealed class UnknownStepSuggestions
     {
         var name = identifier.ValueText;
         var scopes = imports.ToArray();
+        var writtenArity = (identifier.Parent as GenericNameSyntax)?.Arity;
+        var qualifiedNamespace =
+            expression is MemberAccessExpressionSyntax access
+            && _compilation
+                .GetSemanticModel(access.SyntaxTree)
+                .GetSymbolInfo(access.Expression, cancellationToken)
+                .Symbol
+                is INamespaceSymbol ns
+                ? ns.ToDisplayString()
+                : null;
         var best = new List<Candidate>();
         var bestDistance = MaxDistance;
         foreach (var candidate in _candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var distance = Distance(name, candidate.Record.Name);
-            if (distance > bestDistance)
+            if (distance > bestDistance
+                || writtenArity is not null && writtenArity != candidate.Record.Arity
+                || qualifiedNamespace is not null
+                    && (
+                        !candidate.IsTopLevel
+                        || candidate.Record.ContainingNamespace.ToDisplayString() != qualifiedNamespace))
             {
                 continue;
             }
@@ -159,6 +188,11 @@ internal sealed class UnknownStepSuggestions
         }
 
         var match = best[0];
+        if (match.IsTopLevel)
+        {
+            return BuildConstructor(builder, match, bestDistance == 0, owner, cancellationToken);
+        }
+
         var imported = scopes.Any(match.Matches);
         var signature = match.Signature();
         var factoryName = CSharpIdentifier.Escape(match.Record.Name);
@@ -198,13 +232,6 @@ internal sealed class UnknownStepSuggestions
                 .CandidatesWithoutMessage(candidates)
                 .Build();
         }
-        if (bestDistance == 0
-            && !imported
-            && match.CanQualify
-            && expression is SimpleNameSyntax)
-        {
-            return WithMissingImport(builder, match, name).Build();
-        }
         if (bestDistance == 0 && !imported && match.CanQualify)
         {
             return builder
@@ -226,6 +253,103 @@ internal sealed class UnknownStepSuggestions
                 .Build();
         }
         return builder.Candidates(candidates).Build();
+    }
+
+    public DiagnosticInfo? SuggestWrapper(
+        SimpleNameSyntax name,
+        INamedTypeSymbol owner,
+        KnownTypeSymbols symbols,
+        CancellationToken cancellationToken)
+    {
+        var imports = ImportedStepContracts.For(_compilation);
+        var model = _compilation.GetSemanticModel(name.SyntaxTree);
+        var namespaces = _chainedNamespaces
+            .Where(scope =>
+                imports
+                    .FindExtensionFactories(scope, name.Identifier.ValueText, (name as GenericNameSyntax)?.Arity)
+                    .Any(method =>
+                        !method.ReturnType.HasAttribute(symbols.StepAttribute)
+                        && _compilation.IsSymbolAccessibleWithin(method, owner)
+                    )
+            )
+            .Select(static scope => scope.ToDisplayString())
+            .Distinct(StringComparer.Ordinal)
+            .Take(2)
+            .ToArray();
+        if (namespaces.Length != 0)
+        {
+            return
+                namespaces.Length == 1
+                && !NamespaceVisible(model, owner, namespaces[0], name.SpanStart, cancellationToken)
+                ? FoamDiagnosticBuilder
+                    .Create(Errors.UnknownStep, name.GetLocation())
+                    .Step(owner.GetStepIdentity().DisplayName)
+                    .What(string.Format(UnknownStepSuggestions_WithMissingImport_What, name, $"'{namespaces[0]}'"))
+                    .Build()
+                : null;
+        }
+
+        var candidates = _candidates
+            .Where(candidate =>
+                candidate is { IsTopLevel: true, IsWrapper: true, CanQualify: true }
+                && candidate.Record.HasAttribute(symbols.StepAttribute)
+                && candidate.Record.Name == name.Identifier.ValueText
+                && (name.Arity == 0 || name.Arity == candidate.Record.Arity)
+            )
+            .Take(2)
+            .ToArray();
+        if (candidates.Length != 1)
+        {
+            return null;
+        }
+
+        var step = candidates[0];
+        var import = step.Namespace.Length == 0 ? "OperatorsExtensions" : step.Namespace + ".OperatorsExtensions";
+        return FoamDiagnosticBuilder
+            .Create(Errors.UnknownStep, name.GetLocation())
+            .Step(owner.GetStepIdentity().DisplayName)
+            .What(string.Format(UnknownStepSuggestions_Build_WhatTopLevel, step.Record.Name))
+            .Guide(string.Format(UnknownStepSuggestions_SuggestTopLevelWrapper_Guide, step.Record.Name, import))
+            .Build();
+    }
+
+    private DiagnosticInfo BuildConstructor(
+        FoamDiagnosticBuilder builder,
+        Candidate step,
+        bool exact,
+        INamedTypeSymbol owner,
+        CancellationToken cancellationToken)
+    {
+        var generated =
+            step.IsSource || step.Record.HasAttribute(KnownTypeSymbols.GetOrCreate(_compilation).StepAttribute);
+        if (!generated
+            && (
+                step.Record.IsAbstract
+                || !_compilation.IsSymbolAccessibleWithin(step.Factory, owner)
+                || ImportedStepContracts
+                    .For(_compilation)
+                    .ReadHandwrittenConstructor(step.Factory, owner, creation: null, cancellationToken)
+                    is not { IsInvalid: false }))
+        {
+            return builder.Build();
+        }
+
+        if (exact && generated)
+        {
+            builder.What(string.Format(UnknownStepSuggestions_Build_WhatTopLevel, step.Record.Name));
+        }
+
+        var candidates = new[] { step.QualifiedSignature() };
+        if (!step.CanQualify)
+        {
+            return builder.Candidates(candidates).Build();
+        }
+
+        var name = step.ConstructorType;
+        var message = string.Format(UnknownStepSuggestions_Build_FixConstructor, name);
+        return (step.Record.Arity == 0 ? builder.FixWithMessage($"new {name}", message) : builder.Guide(message))
+            .CandidatesWithoutMessage(candidates)
+            .Build();
     }
 
     public IEnumerable<string> GroupFactories(string name)
@@ -377,7 +501,9 @@ internal sealed class UnknownStepSuggestions
         foreach (var candidate in _candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!candidate.CanQualify || candidate.Record.Name != name.Identifier.ValueText)
+            if (!candidate.CanQualify
+                || candidate.IsTopLevel
+                || candidate.Record.Name != name.Identifier.ValueText)
             {
                 continue;
             }
@@ -533,17 +659,24 @@ internal sealed class UnknownStepSuggestions
     {
         public INamedTypeSymbol? Group => Record.ContainingType;
 
+        public bool IsTopLevel => Group is null;
+
         public string Namespace => Record.NamespaceName();
 
-        public string FactoryType
-            => Group?.TypeName() ?? (Namespace.Length == 0 ? "global::Steps" : $"{Namespace}.Steps");
+        private string TypeParameters
+            => Record.Arity == 0
+                ? ""
+                : "<"
+                    + string.Join(", ", Record.TypeParameters.Select(static type => CSharpIdentifier.Escape(type.Name)))
+                    + ">";
+
+        public string ConstructorType
+            => (Namespace.Length == 0 ? "" : Namespace + ".") + CSharpIdentifier.Escape(Record.Name) + TypeParameters;
+
+        public string FactoryType => Group!.TypeName();
 
         public string ImportType
-            => Record.GetStepGroup() is { } group
-                ? Namespace.Length == 0
-                    ? group.FactoryClass
-                    : $"{Namespace}.{group.FactoryClass}"
-                : FactoryType;
+            => (Namespace.Length == 0 ? "" : Namespace + ".") + Record.GetStepGroup()!.FactoryClass;
 
         public string NamespaceText
             => Namespace.Length == 0 ? UnknownStepSuggestions_GlobalNamespace : $"'{Namespace}'";
@@ -551,8 +684,7 @@ internal sealed class UnknownStepSuggestions
         public string QualifiedName => $"{FactoryType}.{CSharpIdentifier.Escape(Record.Name)}";
 
         public bool Matches(FactoryReceiverInfo scope)
-            => (Group?.GetStepPath() ?? Namespace) == scope.Namespace
-            && scope.IsGroup == (Group is not null)
+            => Group?.GetStepPath() == scope.Namespace
             && (
                 IsSource
                     ? scope.CanContainSourceFactory
@@ -561,19 +693,18 @@ internal sealed class UnknownStepSuggestions
         public string Signature()
         {
             var name = CSharpIdentifier.Escape(Record.Name);
-            var generic =
-                Record.Arity == 0
-                    ? ""
-                    : $"<{string.Join(", ", Record.TypeParameters.Select(static type => type.Name))}>";
             var parameters = string.Join(
                 ", ",
                 Factory.Parameters.Select(static parameter =>
                     parameter.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)
                 ));
-            return $"{name}{generic}({parameters})";
+            return $"{name}{TypeParameters}({parameters})";
         }
 
-        public string QualifiedSignature() => $"{FactoryType}.{Signature()}";
+        public string QualifiedSignature()
+            => IsTopLevel
+                ? $"new {(Namespace.Length == 0 ? "" : Namespace + ".")}{Signature()}"
+                : $"{FactoryType}.{Signature()}";
     }
 
     public static UnknownStepSuggestions For(

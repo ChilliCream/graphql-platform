@@ -3,7 +3,7 @@
 ## Input · Caller.cs
 
 ```csharp
-using Foam; using static App.Steps; namespace App;
+using Foam; namespace App;
 [Step]
 public sealed partial record Caller(int Id)
 {
@@ -14,7 +14,7 @@ public sealed partial record Caller(int Id)
 ## Input · Steps.cs
 
 ```csharp
-using Foam; using static App.Steps; namespace App;
+using Foam; namespace App;
 public sealed record Missing;
 
 [Step]
@@ -45,22 +45,6 @@ public sealed partial record Choose<T>(IStep<T> Child)
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Choose<T> Choose<T>(global::Foam.IStep<T> child)
-            => new Choose<T>(child);
-    }
-
-    public static partial class StepExtensions
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Choose<T> Choose<T>(this global::Foam.IStep<T> child)
-            => new Choose<T>(child);
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] {  }, new global::System.Type[] {  },
         new global::System.Type[] {  }, new global::System.Type[] {  },
@@ -92,13 +76,6 @@ namespace App
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Choose Choose()
-            => new Choose();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::App.Missing))]
     partial record Choose : global::Foam.IStep<global::System.Int32, Choose.Error>, global::Foam.ITypedStep<global::System.Int32, Choose.Result>
     {
@@ -260,13 +237,6 @@ namespace App
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Source Source()
-            => new Source();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::App.Missing), IsSynchronous = true, CanReplace = true)]
     partial record Source : global::Foam.IStep<global::System.Int32, Source.Error>, global::Foam.ITypedStep<global::System.Int32, Source.Result>
     {
@@ -441,7 +411,6 @@ namespace App
 #nullable disable warnings
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 using Foam;
-using static App.Steps;
 namespace App
 {
 partial record Caller
@@ -498,7 +467,6 @@ return new Choose();
 #nullable disable warnings
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 using Foam;
-using static App.Steps;
 namespace App
 {
 partial record Choose
@@ -615,7 +583,6 @@ return new Choose<int>(__child_____);
 #nullable disable warnings
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 using Foam;
-using static App.Steps;
 namespace App
 {
 partial record Choose<T>
@@ -682,13 +649,6 @@ return Child;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Caller Caller(global::System.Int32 id)
-            => new Caller(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::App.Missing))]
     partial record Caller : global::Foam.IStep<global::System.Int32, Caller.Error>, global::Foam.ITypedStep<global::System.Int32, Caller.Result>
     {

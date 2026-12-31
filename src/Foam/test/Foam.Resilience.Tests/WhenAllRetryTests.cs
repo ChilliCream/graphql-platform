@@ -1,6 +1,5 @@
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
-using static Foam.Resilience.Tests.Steps;
 
 namespace Foam.Resilience.Tests;
 
@@ -17,9 +16,9 @@ public sealed class WhenAllRetryTests
         var second = new Attempts();
         IStep<int> step = leaves switch
         {
-            "synchronous" => SumSynchronous(first, second),
-            "asynchronous" => SumAsynchronous(first, second),
-            _ => SumMixed(first, second)
+            "synchronous" => new SumSynchronous(first, second),
+            "asynchronous" => new SumAsynchronous(first, second),
+            _ => new SumMixed(first, second)
         };
 
         // act
@@ -39,7 +38,7 @@ public sealed class WhenAllRetryTests
 
         // act
         var result = await TestExecutor.ExecuteAsync(
-            PairSynchronous(first, second),
+            new PairSynchronous(first, second),
             cancellationToken: TestContext.Current.CancellationToken);
 
         // assert
@@ -76,8 +75,8 @@ public partial record SumSynchronous(Attempts First, Attempts Second)
 {
     private IStep<int> Execute()
         => WhenAll(
-                FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
-                FailOnce(Second, 3).Retry(On<Unavailable>(Recurs(1))))
+                new FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
+                new FailOnce(Second, 3).Retry(On<Unavailable>(Recurs(1))))
             .Map((a, b) => a * 10 + b);
 }
 
@@ -86,8 +85,8 @@ public partial record SumAsynchronous(Attempts First, Attempts Second)
 {
     private IStep<int> Execute()
         => WhenAll(
-                FailOnceLater(First, 2).Retry(On<Unavailable>(Recurs(1))),
-                FailOnceLater(Second, 3).Retry(On<Unavailable>(Recurs(1))))
+                new FailOnceLater(First, 2).Retry(On<Unavailable>(Recurs(1))),
+                new FailOnceLater(Second, 3).Retry(On<Unavailable>(Recurs(1))))
             .Map((a, b) => a * 10 + b);
 }
 
@@ -96,8 +95,8 @@ public partial record SumMixed(Attempts First, Attempts Second)
 {
     private IStep<int> Execute()
         => WhenAll(
-                FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
-                FailOnceLater(Second, 3).Retry(On<Unavailable>(Recurs(1))))
+                new FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
+                new FailOnceLater(Second, 3).Retry(On<Unavailable>(Recurs(1))))
             .Map((a, b) => a * 10 + b);
 }
 
@@ -106,6 +105,6 @@ public partial record PairSynchronous(Attempts First, Attempts Second)
 {
     private IStep<(int, int)> Execute()
         => WhenAll(
-            FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
-            FailOnce(Second, 3).Retry(On<Unavailable>(Recurs(1))));
+            new FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
+            new FailOnce(Second, 3).Retry(On<Unavailable>(Recurs(1))));
 }

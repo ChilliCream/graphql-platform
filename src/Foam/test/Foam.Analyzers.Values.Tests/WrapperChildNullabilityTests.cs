@@ -15,6 +15,11 @@ public sealed class WrapperChildNullabilityTests
             {
                 private IStep<T> Execute() => Next;
             }
+
+            [Step] public sealed partial record FindText(int Id)
+            {
+                private string? Execute() => Id > 0 ? "found" : null;
+            }
         }
         """;
 
@@ -32,10 +37,10 @@ public sealed class WrapperChildNullabilityTests
             private ValueTask<Result<T>> Execute(StepContext context) => Next.RunAsync(context);
         }
 
-        public static partial class Steps
+        public static class LabelStepExtensions
         {
             [StepFactory]
-            public static PassFirst<T> PassFirst<T>(IStep<T> next, IStep<int> label) => new(next, label);
+            public static PassFirst<T> PassFirst<T>(this IStep<T> next, IStep<int> label) => new(next, label);
         }
         """;
 
@@ -55,9 +60,11 @@ public sealed class WrapperChildNullabilityTests
     [InlineData("Pass<Project>((IStep<Project?>)Ok(project))", true, "CS8620", true)]
     [InlineData("Pass<List<Project?>>(Ok(new List<Project> { project })).Map(list => list[0])", false)]
     [InlineData("Pass<List<Project?>>(Ok(new List<Project> { project })).Map(list => list[0])", true)]
-    [InlineData("PassFirst<Project?>(Ok(project), Ok(Id))", true)]
-    [InlineData("PassFirst((IStep<Project?>)Find(Id), Ok(Id))", true)]
-    [InlineData("PassFirst(Find(Id), Ok(Id))", true)]
+    [InlineData("Ok(project).PassFirst<Project?>(Ok(Id))", true)]
+    [InlineData("((IStep<Project?>)Find(Id)).PassFirst(Ok(Id))", true)]
+    [InlineData(
+        "Wrappers.S.FindText(Id).PassFirst(Ok(Id)).Map(text => text is null ? null : new Project(text.Length))",
+        true)]
     public void Generate_Should_NotIntroduceWarnings_When_AWrapperChildChangesNullability(
         string wrapper,
         bool imported,
@@ -111,8 +118,8 @@ public sealed class WrapperChildNullabilityTests
                 using Foam;
                 using static App.SExtensions;
                 using static Foam.Flow;
+                using Wrappers;
                 using static Wrappers.SExtensions;
-                {{(imported ? "using static Wrappers.Steps;" : "")}}
 
                 namespace App;
 

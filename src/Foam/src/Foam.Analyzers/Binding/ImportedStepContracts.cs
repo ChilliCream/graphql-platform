@@ -28,6 +28,10 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         SymbolEqualityComparer.Default);
     private ConcurrentDictionary<INamedTypeSymbol, bool>? _globalErrorTypes;
     private readonly ConcurrentDictionary<string, bool> _sourceSteps = new(StringComparer.Ordinal);
+    private readonly Dictionary<IAssemblySymbol, ILookup<ITypeSymbol, IMethodSymbol>> _guardedFactories =
+    [
+        with(SymbolEqualityComparer.Default)
+    ];
 
     /// <summary>
     /// Reports whether the project itself declares a step of this name.
@@ -223,12 +227,148 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         INamedTypeSymbol type,
         INamedTypeSymbol owner)
     {
-        return
-            _hasImports
-            && FindConstructorFactory(type, _symbols) is { } match
-            && ReadContract(type, match.Factory, owner, out _) is { } contract
-            ? (match.Constructor, contract)
+        if (!_hasImports)
+        {
+            return null;
+        }
+
+        var factory = FindConstructorFactory(type, _symbols);
+        var constructor = type.ContainingType is null ? FindGeneratedConstructor(type, _symbols) : factory?.Constructor;
+        return constructor is not null && ReadFactoryContract(factory?.Factory ?? constructor, owner) is { } contract
+            ? (constructor, contract)
             : null;
+    }
+
+    public StepContract? ReadHandwrittenConstructor(
+        IMethodSymbol constructor,
+        INamedTypeSymbol owner,
+        ObjectCreationExpressionSyntax? creation,
+        CancellationToken cancellationToken)
+    {
+        var type = constructor.ContainingType;
+        if (constructor.IsVararg
+            || constructor.Parameters.Any(static parameter => parameter.RefKind != RefKind.None || parameter.IsParams)
+            || constructor.Parameters.Count(parameter => parameter.Type.IsDefinition(_symbols.Step)) > 1
+            || constructor
+                .Parameters.Select(parameter => CSharpIdentifier.GetParameterName(parameter.Name))
+                .Distinct(StringComparer.Ordinal)
+                .Count() != constructor.Parameters.Length)
+        {
+            return null;
+        }
+
+        // A generated type can also change the return type of an argument's own overload.
+        if (type.InstanceConstructors.Any(other =>
+            !StepConstructorInspector.IsSameConstructor(other, constructor)
+            && compilation.IsSymbolAccessibleWithin(other, owner)
+            && !(type.IsValueType && other.IsImplicitlyDeclared && other.Parameters.IsEmpty)
+            && !(type.IsRecord && !type.IsValueType && other.Parameters.Length == 1
+                && other.Parameters[0].RefKind == RefKind.None
+                && SymbolEqualityComparer.Default.Equals(other.Parameters[0].Type, type))))
+        {
+            return null;
+        }
+
+        var primary = FindDeconstructedConstructor(type.OriginalDefinition);
+        if ((primary is null || !StepConstructorInspector.IsSameConstructor(primary, constructor))
+            && type.InstanceConstructors.Any(other =>
+                (primary is not null || !StepConstructorInspector.IsSameConstructor(other, constructor))
+                && HasInputRequirements(other, type.TypeParameters)))
+        {
+            return null;
+        }
+
+        return FindGuardedFactories(type, cancellationToken)
+            .Any(factory => !CarriesFactoryRequirements(constructor, factory))
+            ? null
+            : ReadContract(type, constructor, owner, out _, creation);
+    }
+
+    public IEnumerable<IMethodSymbol> FindGuardedFactories(INamedTypeSymbol step, CancellationToken cancellationToken)
+    {
+        var assembly = step.ContainingAssembly;
+        lock (_guardedFactories)
+        {
+            if (!_guardedFactories.TryGetValue(assembly, out var factories))
+            {
+                factories =
+                    ReadGuardedFactories(assembly.GlobalNamespace, cancellationToken)
+                        .ToLookup<IMethodSymbol, ITypeSymbol>(
+                            static method => method.ReturnType.OriginalDefinition,
+                            SymbolEqualityComparer.Default);
+                _guardedFactories.Add(assembly, factories);
+            }
+            return factories[step.OriginalDefinition];
+        }
+    }
+
+    private IEnumerable<IMethodSymbol> ReadGuardedFactories(
+        INamespaceOrTypeSymbol scope,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var member in scope.GetMembers())
+        {
+            if (member is INamespaceOrTypeSymbol child)
+            {
+                foreach (var method in ReadGuardedFactories(child, cancellationToken))
+                {
+                    yield return method;
+                }
+            }
+            else if (member is IMethodSymbol { Parameters.IsEmpty: false, ReturnType: INamedTypeSymbol } method
+                && method.HasAttribute(_symbols.StepFactoryAttribute)
+                && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly)
+                && method.Parameters.Any(parameter => ReadRequirements(parameter, method).Any()))
+            {
+                yield return method;
+            }
+        }
+    }
+
+    private bool CarriesFactoryRequirements(IMethodSymbol constructor, IMethodSymbol factory)
+    {
+        // Use the factory's type arguments to compare corresponding inputs and open condition names.
+        var projected = ((INamedTypeSymbol)factory.ReturnType).InstanceConstructors.FirstOrDefault(candidate =>
+            StepConstructorInspector.IsSameConstructor(constructor, candidate)
+        );
+        if (projected is null || !MatchesInputs(projected, factory))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < factory.Parameters.Length; index++)
+        {
+            foreach (var condition in ReadRequirements(factory.Parameters[index], factory))
+            {
+                var input = condition is ITypeParameterSymbol ? projected : constructor;
+                if (condition is null
+                    || !ReadRequirements(input.Parameters[index], input)
+                        .Contains(condition, SymbolEqualityComparer.Default))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private IEnumerable<ITypeSymbol?> ReadRequirements(IParameterSymbol parameter, IMethodSymbol owner)
+    {
+        foreach (var attribute in parameter.GetAttributes())
+        {
+            if (attribute.AttributeClass.IsDefinition(_symbols.RequiresAttribute))
+            {
+                yield return attribute.AttributeClass!.TypeArguments[0];
+            }
+            else if (attribute.AttributeClass.IsDefinition(_symbols.RequiresNameAttribute))
+            {
+                // Keep unresolved requirements so they cannot be dropped by calling the constructor.
+                yield return OpenConditions.ReadName(attribute) is { } name
+                    ? OpenConditions.FindArgument(owner, name)
+                    : null;
+            }
+        }
     }
 
     public (
@@ -841,20 +981,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         );
 
     public IEnumerable<IMethodSymbol> FindFactories(FactoryReceiverInfo scope, string name, int? arity)
-        => FindFactories(scope, "Steps", name, arity);
-
-    private IEnumerable<IMethodSymbol> FindFactories(
-        FactoryReceiverInfo scope,
-        string container,
-        string name,
-        int? arity)
     {
-        if (!_hasImports || scope is { IsGroup: true, ImportedFactory: null })
+        if (!_hasImports || scope.ImportedFactory is not { } metadata)
         {
             yield break;
         }
-        var ns = scope.Namespace;
-        var metadata = scope.ImportedFactory ?? (ns.Length == 0 ? container : $"{ns.Replace("@", "")}.{container}");
         foreach (var type in compilation.GetTypesByMetadataName(metadata))
         {
             if (SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly)
@@ -862,21 +993,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             {
                 continue;
             }
-            foreach (var method in ReadFactoryMembers(type, name, scope.IsGroup))
+            foreach (var method in ReadFactoryMembers(type, name))
             {
                 if ((arity is null || method.Arity == arity)
-                    && (!scope.IsGroup || method.ReturnType.ContainingType?.GetStepPath() == scope.Namespace)
-                    && method.IsStatic
-                    && method.HasAttribute(_symbols.StepFactoryAttribute)
-                    && method.ReturnType is INamedTypeSymbol record
-                    && record.Name == name
-                    && (
-                        record.Arity == method.Arity
-                        || record.Arity > 0 && !record.HasAttribute(_symbols.StepAttribute))
-                    && SymbolEqualityComparer.Default.Equals(record.ContainingNamespace, type.ContainingNamespace)
-                    && SymbolEqualityComparer.Default.Equals(record.ContainingAssembly, type.ContainingAssembly)
-                    && record.HasAttribute(_symbols.StepContractAttribute)
-                    && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
+                    && method.ReturnType.ContainingType?.GetStepPath() == scope.Namespace
+                    && IsFactoryOfGroupedStep(method, type))
                 {
                     yield return method;
                 }
@@ -891,24 +1012,12 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             yield break;
         }
 
-        foreach (
-            var factory in FindFactories(
-                FactoryUsingResolver.ResolveQualifiedSteps(scope, compilation),
-                "StepExtensions",
-                name,
-                arity))
-        {
-            yield return factory;
-        }
-
-        var containers = _groupedExtensions.GetOrAdd(
+        var containers = _chainedFactories.GetOrAdd(
             scope,
             ns =>
                 ns.GetTypeMembers()
                     .Where(type =>
-                        type.IsStatic
-                        && type.Arity == 0
-                        && type.Name.EndsWith("StepExtensions", StringComparison.Ordinal)
+                        IsChainedFactoryContainer(type)
                         && !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly)
                     )
                     .ToImmutableArray());
@@ -918,7 +1027,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             {
                 if ((arity is null || arity == method.Arity)
                     && method.IsExtensionMethod
-                    && IsFactoryOfGroupedStep(method, container, chained: true))
+                    && method.ReturnType is INamedTypeSymbol record
+                    && record.Name == method.Name
+                    && (!record.HasAttribute(_symbols.StepAttribute)
+                        || record.GetStepGroup() is not { } group || group.ChainClass == container.Name)
+                    && IsImportedFactory(method, record, container))
                 {
                     yield return method;
                 }
@@ -926,35 +1039,39 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         }
     }
 
-    private readonly ConcurrentDictionary<INamespaceSymbol, ImmutableArray<INamedTypeSymbol>> _groupedExtensions = new(
+    private readonly ConcurrentDictionary<INamespaceSymbol, ImmutableArray<INamedTypeSymbol>> _chainedFactories = new(
         SymbolEqualityComparer.Default);
 
+    public static bool IsChainedFactoryContainer(INamedTypeSymbol container)
+        => container is { IsStatic: true, Arity: 0, ContainingType: null }
+            && container.Name.EndsWith("StepExtensions", StringComparison.Ordinal);
+
     public IEnumerable<INamedTypeSymbol> FindImportedGroups(INamedTypeSymbol container)
-        => ReadFactoryMembers(container, name: null, grouped: true)
-            .Where(method => IsFactoryOfGroupedStep(method, container, chained: false))
+        => ReadFactoryMembers(container, name: null)
+            .Where(method => IsFactoryOfGroupedStep(method, container))
             .Select(static method => method.ReturnType.ContainingType)
             .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default);
 
-    private bool IsFactoryOfGroupedStep(IMethodSymbol method, INamedTypeSymbol container, bool chained)
-        => method.IsStatic
-        && method.HasAttribute(_symbols.StepFactoryAttribute)
-        && method.ReturnType is INamedTypeSymbol record
-        && record.GetStepGroup() is { } group
-        && record.Name == method.Name
-        && record.Arity == method.Arity
-        && container.Name == (chained ? group.ChainClass : group.FactoryClass)
-        && SymbolEqualityComparer.Default.Equals(record.ContainingNamespace, container.ContainingNamespace)
-        && record.HasAttribute(_symbols.StepContractAttribute)
-        && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly);
+    private bool IsFactoryOfGroupedStep(IMethodSymbol method, INamedTypeSymbol container)
+        => method.ReturnType is INamedTypeSymbol record
+            && record.Name == method.Name
+            && record.GetStepGroup()?.FactoryClass == container.Name
+            && IsImportedFactory(method, record, container);
 
-    private static IEnumerable<IMethodSymbol> ReadFactoryMembers(INamedTypeSymbol container, string? name, bool grouped)
-        => grouped
-            ? container
-                .GetTypeMembers()
-                .Where(static type => type.IsExtension)
-                .SelectMany(type => name is null ? type.GetMembers() : type.GetMembers(name))
-                .OfType<IMethodSymbol>()
-            : (name is null ? container.GetMembers() : container.GetMembers(name)).OfType<IMethodSymbol>();
+    private bool IsImportedFactory(IMethodSymbol method, INamedTypeSymbol record, INamedTypeSymbol container)
+        => method.IsStatic
+            && (record.Arity == method.Arity || record.Arity > 0 && !record.HasAttribute(_symbols.StepAttribute))
+            && method.HasAttribute(_symbols.StepFactoryAttribute)
+            && record.HasAttribute(_symbols.StepContractAttribute)
+            && SymbolEqualityComparer.Default.Equals(record.ContainingNamespace, container.ContainingNamespace)
+            && SymbolEqualityComparer.Default.Equals(record.ContainingAssembly, container.ContainingAssembly)
+            && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly);
+
+    private static IEnumerable<IMethodSymbol> ReadFactoryMembers(INamedTypeSymbol container, string? name)
+        => container.GetTypeMembers()
+            .Where(static type => type.IsExtension)
+            .SelectMany(type => name is null ? type.GetMembers() : type.GetMembers(name))
+            .OfType<IMethodSymbol>();
 
     public RepairContracts GetRepairContracts(CancellationToken cancellationToken)
         => _hasImports
@@ -986,33 +1103,26 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             {
                 pending.Push(new(child, contracts));
             }
-            foreach (var factory in scope.GetTypeMembers())
+            foreach (var type in scope.GetTypeMembers())
             {
-                if (!factory.IsStatic || factory.Arity != 0)
+                if (type is { IsStatic: true, Arity: 0 }
+                    && type.Name.EndsWith("Extensions", StringComparison.Ordinal))
                 {
-                    continue;
-                }
-
-                var grouped = factory.Name.EndsWith("Extensions", StringComparison.Ordinal);
-                if (!grouped && factory.Name != "Steps")
-                {
-                    continue;
-                }
-
-                foreach (var method in ReadFactoryMembers(factory, name: null, grouped))
-                {
-                    if ((
-                            grouped
-                                ? IsFactoryOfGroupedStep(method, factory, chained: false)
-                                : method.IsStatic
-                                    && method.HasAttribute(_symbols.StepFactoryAttribute)
-                                    && method.ReturnType is INamedTypeSymbol record
-                                    && record.HasAttribute(_symbols.StepContractAttribute)
-                                    && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
-                        && ReadFactoryContract(method) is { IsInvalid: false } contract)
+                    foreach (var method in ReadFactoryMembers(type, name: null))
                     {
-                        contracts.Add(contract);
+                        if (IsFactoryOfGroupedStep(method, type)
+                            && ReadFactoryContract(method) is { IsInvalid: false } grouped)
+                        {
+                            contracts.Add(grouped);
+                        }
                     }
+                }
+                else if (type.HasAttribute(_symbols.StepContractAttribute)
+                    && FindGeneratedConstructor(type, _symbols) is { } constructor
+                    && compilation.IsSymbolAccessibleWithin(constructor, compilation.Assembly)
+                    && ReadFactoryContract(constructor) is { IsInvalid: false } topLevel)
+                {
+                    contracts.Add(topLevel);
                 }
             }
         }
@@ -1088,11 +1198,15 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     }
 
     /// <summary>
-    /// Reads the contract of the step that a factory creates. The <paramref name="owner"/> is the step with the call,
-    /// which can name its own private types.
+    /// Reads the contract of a step created by a factory or positional constructor.
+    /// The <paramref name="owner"/> is the step with the call, which can name its own private types.
     /// </summary>
     public StepContract? ReadFactoryContract(IMethodSymbol method, INamedTypeSymbol? owner = null)
-        => ReadContract((INamedTypeSymbol)method.ReturnType, method, owner, out _);
+        => ReadContract(
+            method.MethodKind == MethodKind.Constructor ? method.ContainingType : (INamedTypeSymbol)method.ReturnType,
+            method,
+            owner,
+            out _);
 
     public (string? Conditions, bool CanName) ReadComposedRequirements(
         INamedTypeSymbol step,
@@ -1149,10 +1263,20 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         var declared = type.HasAttribute(_symbols.StepAttribute);
         var grouped = declared && type.ContainingType is not null;
         var stepNamespace = grouped ? type.GetStepIdentity().Namespace : type.NamespaceName();
-        var positional = FindDeconstructedConstructor(type);
-        var canonical = declared ? FindConstructorFactory(type, _symbols, positional) : null;
+        var positional =
+            declared && !grouped ? FindGeneratedConstructor(type, _symbols) : FindDeconstructedConstructor(type);
+        var canonical = grouped ? FindConstructorFactory(type, _symbols, positional) : null;
         var constructor = canonical?.Constructor ?? positional;
-        var matched = constructor is not null && MatchesInputs(constructor, factory) ? constructor : null;
+        var direct = factory.MethodKind == MethodKind.Constructor;
+        var canonicalInputs =
+            canonical?.Factory
+            ?? (
+                declared && !grouped && direct && SymbolEqualityComparer.Default.Equals(factory, positional)
+                    ? positional
+                    : null);
+        var matched =
+            direct ? factory
+            : constructor is not null && MatchesInputs(constructor, factory) ? constructor : null;
         if (matched is null
             && (
                 (
@@ -1167,12 +1291,12 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             return null;
         }
 
-        var definition = factory.OriginalDefinition.ReturnType as INamedTypeSymbol ?? type.OriginalDefinition;
+        var definition = direct ? type.OriginalDefinition : (INamedTypeSymbol)factory.OriginalDefinition.ReturnType;
         var forwardsValidatedInputs =
-            canonical is { Factory: var generated }
+            canonicalInputs is not null
             && (
-                SymbolEqualityComparer.Default.Equals(generated.OriginalDefinition, factory.OriginalDefinition)
-                || IsChainedFactoryOf(type, factory) && IsGeneratedFactory(factory, _symbols));
+                SymbolEqualityComparer.Default.Equals(canonicalInputs.OriginalDefinition, factory.OriginalDefinition)
+                || grouped && IsChainedFactoryOf(type, factory) && IsGeneratedFactory(factory, _symbols));
         // Read declaration errors before filling in the caller's type arguments.
         string? unresolved = null;
         if (full)
@@ -1187,11 +1311,11 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             CheckDefinition(item.Attribute.AttributeClass!.TypeArguments[0]);
         }
         ReadEnsuredTypeParameters(definition, data, CheckDefinition);
-        CheckParameterDefinitions(factory.OriginalDefinition, guarantees: !declared);
+        CheckParameterDefinitions(factory.OriginalDefinition, guarantees: !declared && !direct);
         if (matched is not null)
         {
             CheckParameterDefinitions(matched.OriginalDefinition, guarantees: false);
-            CheckParameterDefinitions(canonical?.Factory.OriginalDefinition, guarantees: forwardsValidatedInputs);
+            CheckParameterDefinitions(canonicalInputs?.OriginalDefinition, guarantees: forwardsValidatedInputs);
         }
         if (unresolved is not null)
         {
@@ -1209,6 +1333,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             || full && conditionCollision is null && (!declared && !CanNameTypes(args[1]) || !CanNameTypes(args[2]))
             || factory.Parameters.Any(parameter => ReadValueName(parameter.Type, owner) is null)
             || !declared
+                && !direct
                 && factory.Parameters.Any(parameter =>
                     !CanNameGuarantees(parameter.GetAttributes(), ref conditionCollision)
                 ))
@@ -1253,9 +1378,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                                     .ReadConditions(recordInput, _symbols.RequiresAttribute, compilation)
                                     .Concat(namedRequired));
                         }
-                        if (canonical is { Factory: var canonicalFactory })
+                        if (canonicalInputs is not null)
                         {
-                            var canonicalParameter = canonicalFactory.Parameters[index];
+                            var canonicalParameter = canonicalInputs.Parameters[index];
                             TrackInputRequirements(canonicalParameter);
                             canonicalInput = ReadInput(canonicalParameter);
                             if (forwardsValidatedInputs)
@@ -1270,8 +1395,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                         }
                     }
                     var guarantees =
-                        !declared ? input
-                        : forwardsValidatedInputs ? canonicalInput : null;
+                        forwardsValidatedInputs ? canonicalInput
+                        : !declared && !direct ? input : null;
                     return input with
                     {
                         Requires = new(
@@ -1368,7 +1493,9 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                     )),
             HasUnknownServices = true,
             HasUncertainChildInputOrder =
-                inputs.Any(static input => input.IsChild) && !ForwardsPrimaryConstructorInputs(type, factory),
+                inputs.Any(static input => input.IsChild)
+                && !(declared && direct)
+                && !ForwardsPrimaryConstructorInputs(type, factory),
             ResultType = FlowTypeInspector.Read(compilation, step.TypeArguments[0]),
             Ensures = new((full ? Types(args[1]) : default).Concat(named.Facts)),
             OpenEnsures = named.Open,
@@ -1658,7 +1785,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     private static bool IsChainedFactoryOf(INamedTypeSymbol step, IMethodSymbol method)
         => method.IsExtensionMethod
         && method.Name == step.Name
-        && method.ContainingType.Name == (step.GetStepGroup()?.ChainClass ?? "StepExtensions")
+        && method.ContainingType.Name == step.GetStepGroup()?.ChainClass
         && SymbolEqualityComparer.Default.Equals(method.ContainingNamespace, step.ContainingNamespace)
         && SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, step.ContainingAssembly);
 
@@ -1674,8 +1801,40 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
     internal static IMethodSymbol? FindMetadataPositionalConstructor(INamedTypeSymbol type, KnownTypeSymbols symbols)
         => type.HasAttribute(symbols.StepAttribute)
-            ? FindConstructorFactory(type, symbols)?.Constructor ?? FindDeconstructedConstructor(type)
+            ? type.ContainingType is null ? FindGeneratedConstructor(type, symbols)
+                : FindConstructorFactory(type, symbols)?.Constructor ?? FindDeconstructedConstructor(type)
         : type.HasAttribute(symbols.StepContractAttribute) ? FindDeconstructedConstructor(type) : null;
+
+    private static IMethodSymbol? FindGeneratedConstructor(INamedTypeSymbol type, KnownTypeSymbols symbols)
+    {
+        if (!type.HasAttribute(symbols.StepAttribute) || !type.HasAttribute(symbols.StepContractAttribute))
+        {
+            return null;
+        }
+
+        // A generated contract already excludes authored secondary and copy constructors.
+        IMethodSymbol? positional = null;
+        IMethodSymbol? defaultValueType = null;
+        foreach (var constructor in type.InstanceConstructors)
+        {
+            if (!type.IsValueType && type.IsRecord && constructor.Parameters.Length == 1
+                && SymbolEqualityComparer.Default.Equals(constructor.Parameters[0].Type, type))
+            {
+                continue;
+            }
+            if (type.IsValueType && constructor.IsImplicitlyDeclared && constructor.Parameters.IsEmpty)
+            {
+                defaultValueType = constructor;
+                continue;
+            }
+            if (positional is not null)
+            {
+                return null;
+            }
+            positional = constructor;
+        }
+        return positional ?? defaultValueType;
+    }
 
     private static IMethodSymbol? FindDeconstructedConstructor(INamedTypeSymbol type)
     {
@@ -1718,11 +1877,15 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         KnownTypeSymbols symbols,
         IMethodSymbol? positionalConstructor = null)
     {
-        IMethodSymbol? factory = null;
-        var group = type.GetStepGroup();
-        foreach (var container in type.ContainingNamespace.GetTypeMembers(group?.FactoryClass ?? "Steps", 0))
+        if (type.GetStepGroup() is not { } group)
         {
-            foreach (var method in ReadFactoryMembers(container, type.Name, grouped: group is not null))
+            return null;
+        }
+
+        IMethodSymbol? factory = null;
+        foreach (var container in type.ContainingNamespace.GetTypeMembers(group.FactoryClass, 0))
+        {
+            foreach (var method in ReadFactoryMembers(container, type.Name))
             {
                 if (method.IsStatic
                     && SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, type.ContainingAssembly)

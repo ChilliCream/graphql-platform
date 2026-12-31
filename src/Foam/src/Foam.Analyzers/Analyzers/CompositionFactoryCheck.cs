@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Generators;
 using Foam.Analyzers.Helpers;
 using Microsoft.CodeAnalysis;
@@ -291,13 +292,14 @@ internal sealed class CompositionFactoryCheck
         var declaring = definition.ContainingType;
         var container = declaring is { IsExtension: true } ? declaring.ContainingType : declaring;
         var group = record.HasAttribute(symbols.StepAttribute) ? record.GetStepGroup() : null;
-        var name =
-            definition.IsExtensionMethod && declaring is not { IsExtension: true }
-                ? group?.ChainClass ?? "StepExtensions"
-                : group?.FactoryClass ?? "Steps";
+        var chained = definition.IsExtensionMethod && declaring is not { IsExtension: true };
         if (!definition.IsStatic
             || container is not { ContainingType: null }
-            || container.Name != name
+            || (
+                chained
+                    ? !ImportedStepContracts.IsChainedFactoryContainer(container)
+                        || group is not null && group.ChainClass != container.Name
+                    : group?.FactoryClass != container.Name)
             || !SymbolEqualityComparer.Default.Equals(container.ContainingNamespace, record.ContainingNamespace)
             || !SymbolEqualityComparer.Default.Equals(container.ContainingAssembly, record.ContainingAssembly))
         {

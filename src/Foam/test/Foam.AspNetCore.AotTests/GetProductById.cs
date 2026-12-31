@@ -1,7 +1,10 @@
 namespace Foam.AspNetCore.AotTests;
 
-[Step]
-internal sealed partial record GetProductById(int Id)
+internal static partial class Products
 {
-    private Product Execute() => new(Id, $"P{Id}");
+    [Step]
+    internal sealed partial record GetProductById(int Id)
+    {
+        private Product Execute() => new(Id, $"P{Id}");
+    }
 }

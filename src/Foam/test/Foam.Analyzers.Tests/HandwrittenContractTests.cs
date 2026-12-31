@@ -28,11 +28,6 @@ public sealed class HandwrittenContractTests
             private ValueTask<Result<int>> Execute(StepContext context) => new(Flow.Ok(Value));
         }
 
-        public static class Steps
-        {
-            [StepFactory]
-            public static HandC HandC(int value) => new(value);
-        }
         """;
 
     [Fact]
@@ -138,39 +133,11 @@ public sealed class HandwrittenContractTests
         Assert.Empty(await result.AnalyzeAsync());
     }
 
-    [Fact]
-    public async Task Inspect_Should_ReadTheContract_When_TheStepComesFromAnotherAssembly()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Inspect_Should_ReadTheContract_When_AHandwrittenConstructorIsImported(bool metadataOnly)
     {
-        // Guard: a referenced handwritten step has a recognized factory and a known error contract.
-        // arrange
-        var library = new CompilationTest(Handwritten, "Library").Run();
-        library.AssertValid();
-        var test = new CompilationTest("""
-            using Foam;
-
-            [Step]
-            public sealed partial record Owner(int M)
-            {
-                private IStep<int> Execute() => Library.Steps.HandC(M);
-            }
-            """, reference: library.EmitReference(metadataOnly: true));
-
-        // act
-        var result = test.Run();
-
-        // assert
-        result.AssertValid();
-        Assert.Empty(await result.AnalyzeAsync());
-        var owner = result.Output.GetTypeByMetadataName("Owner")!;
-        var contract = Assert.Single(owner.GetAttributes(), attribute => attribute.AttributeClass?.Name == nameof(StepContractAttribute));
-        var error = Assert.Single(contract.ConstructorArguments[0].Values);
-        Assert.Equal("Library.Missing", Assert.IsType<ITypeSymbol>(error.Value, exactMatch: false).ToDisplayString());
-    }
-
-    [Fact]
-    public async Task Inspect_Should_KeepTheExistingRejection_When_AHandwrittenConstructorIsImported()
-    {
-        // Guard: an imported handwritten constructor is not a recognized factory.
         // arrange
         var library = new CompilationTest(Handwritten, "Library").Run();
         library.AssertValid();
@@ -182,18 +149,19 @@ public sealed class HandwrittenContractTests
             {
                 private IStep<int> Execute() => new Library.HandC(M);
             }
-            """, reference: library.EmitReference(metadataOnly: true));
-        var tree = test.Compilation.SyntaxTrees.Single();
-        var creation = tree.GetRoot(TestContext.Current.CancellationToken).DescendantNodes()
-            .OfType<ObjectCreationExpressionSyntax>().Single();
+            """,
+            reference: library.EmitReference(metadataOnly: metadataOnly));
 
         // act
-        var diagnostics = await test.Run().AnalyzeAsync();
+        var result = test.Run();
 
         // assert
-        var diagnostic = Assert.Single(diagnostics);
-        Assert.Equal("FOAM201", diagnostic.Id);
-        Assert.Equal(creation.Span, diagnostic.Location.SourceSpan);
+        result.AssertValid();
+        Assert.Empty(await result.AnalyzeAsync());
+        var owner = result.Output.GetTypeByMetadataName("Owner")!;
+        var contract = Assert.Single(owner.GetAttributes(), attribute => attribute.AttributeClass?.Name == nameof(StepContractAttribute));
+        var error = Assert.Single(contract.ConstructorArguments[0].Values);
+        Assert.Equal("Library.Missing", Assert.IsType<ITypeSymbol>(error.Value, exactMatch: false).ToDisplayString());
     }
 
     [Theory]

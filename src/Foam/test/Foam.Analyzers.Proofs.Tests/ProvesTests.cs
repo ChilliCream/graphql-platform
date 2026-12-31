@@ -72,7 +72,6 @@ public sealed class ProvesTests
         """;
 
     private const string Checks = CheckModel + "\npublic static partial class S {\n" + CheckRecords + "\n}";
-    private const string LegacyChecks = CheckModel + "\n" + CheckRecords;
 
     // The factories of these two steps lose the precondition.
     private const string MisspelledPrecondition = """
@@ -150,10 +149,10 @@ public sealed class ProvesTests
         => AssertDiagnostics(Caller(plan), "FOAM401");
 
     [Theory]
-    [InlineData("Load(Id).Do(Checks.Steps.Mark<Readable>).Then(i => Read(i))", "")]
-    [InlineData("Load(Id).Do(Checks.Steps.Mark<Writable>).Then(i => Read(i))", "FOAM401")]
+    [InlineData("Load(Id).Do(Mark<Readable>).Then(i => Read(i))", "")]
+    [InlineData("Load(Id).Do(Mark<Writable>).Then(i => Read(i))", "FOAM401")]
     public void Link_Should_ReadTheTypeArgument_When_AMethodGroupNamesAGenericStep(string plan, string expected)
-        => AssertDiagnostics(Caller(plan), expected, legacyFactories: true);
+        => AssertDiagnostics(Caller(plan), expected);
 
     // Without a type argument, the method group needs the factory, which a step of the same project does not have yet.
     [Theory]
@@ -453,19 +452,19 @@ public sealed class ProvesTests
     public void Link_Should_TrustTheFactory_When_AnAssemblyDeclaresTheCheckByHand(string attribute, string expected)
     {
         // arrange
-        // A package that was compiled before Proves existed has this form.
         var contracts = new CompilationTest(Checks, "Checks").Run().EmitReference();
         var library = EmitPackage(contracts, $"{attribute} Checks.Item item", contract: "");
         var test = new CompilationTest(
             """
             using Foam;
+            using Package;
             using Checks;
             using static Checks.SExtensions;
             namespace App;
             [Step] public sealed partial record Run(int Id)
             {
                 private IStep<string> Execute()
-                    => from i in Load(Id) where Package.Steps.Check(i) from r in Read(i) select r;
+                    => from i in Load(Id) where Flow.Ok().Check(i) from r in Read(i) select r;
             }
             """,
             reference: contracts);
@@ -491,10 +490,11 @@ public sealed class ProvesTests
         var test = new CompilationTest(
             """
             using Foam;
+            using Package;
             namespace App;
             [Step] public sealed partial record Run(Checks.Item Item)
             {
-                private IStep<Unit> Execute() => Package.Steps.Check(Item);
+                private IStep<Unit> Execute() => Flow.Ok().Check(Item);
             }
             """,
             reference: contracts);
@@ -880,7 +880,7 @@ public sealed class ProvesTests
             using Foam;
             namespace Package;
             [StepContract(new Type[0], new Type[0], new Type[0], new Type[0], false{{contract}})]
-            public sealed record Check(Checks.Item Item) : IStep<Unit>
+            public sealed record Check(IStep<Unit> Next, Checks.Item Item) : IStep<Unit>
             {
                 private static readonly Plan<Check, Unit> s_plan = new(
                     PlanNode.LeafAsync<Check, Unit>(
@@ -892,27 +892,26 @@ public sealed class ProvesTests
 
                 private ValueTask<Result<Unit>> Execute(StepContext context) => new(Flow.Ok());
             }
-            public static class Steps
+            public static class ProofStepExtensions
             {
-                [StepFactory] public static Check Check({{parameter}}) => new(item);
+                [StepFactory] public static Check Check(this IStep<Unit> next, {{parameter}}) => new(next, item);
             }
             """,
             "Package",
             contracts).Run().EmitReference();
 
-    private static RunResult Run(string source, bool fromReference, bool legacyFactories = false)
-        => CreateTest(source, fromReference, legacyFactories).Run();
+    private static RunResult Run(string source, bool fromReference) => CreateTest(source, fromReference).Run();
 
-    private static CompilationTest CreateTest(string source, bool fromReference, bool legacyFactories = false)
+    private static CompilationTest CreateTest(string source, bool fromReference)
     {
-        var declarations = legacyFactories ? LegacyChecks : Checks;
-        source = $$"""
-            using System.Collections.Generic;
-            using Foam;
-            using Checks;
-            using static Foam.Flow;
-            using static Checks.{{(legacyFactories ? "Steps" : "SExtensions")}};
-            using R = Checks.Readable;
+        source =
+            """
+                using System.Collections.Generic;
+                using Foam;
+                using Checks;
+                using static Foam.Flow;
+                using static Checks.SExtensions;
+                using R = Checks.Readable;
 
             namespace App;
 
@@ -923,21 +922,21 @@ public sealed class ProvesTests
                 typeof(System.Runtime.CompilerServices.DynamicAttribute).Assembly.Location));
         if (fromReference)
         {
-            test.AddReference(new CompilationTest(declarations, "Checks").Run().EmitReference());
+            test.AddReference(new CompilationTest(Checks, "Checks").Run().EmitReference());
         }
         else
         {
-            test.Add(declarations, "Checks.cs");
+            test.Add(Checks, "Checks.cs");
         }
         return test;
     }
 
-    private static void AssertDiagnostics(string source, string expected, bool legacyFactories = false)
+    private static void AssertDiagnostics(string source, string expected)
     {
         foreach (var fromReference in new[] { false, true })
         {
             // act
-            var result = Run(source, fromReference, legacyFactories);
+            var result = Run(source, fromReference);
 
             // assert
             Assert.Equal(expected, Ids(result));

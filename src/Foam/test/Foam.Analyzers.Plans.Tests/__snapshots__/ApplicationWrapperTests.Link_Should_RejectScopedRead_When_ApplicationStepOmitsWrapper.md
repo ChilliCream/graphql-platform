@@ -410,13 +410,6 @@ return S.ReadLease(false);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static ReadReport ReadReport()
-            => new ReadReport();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Application.ReadingMissing))]
     partial record ReadReport : global::Foam.IStep<global::System.Int32>
     {

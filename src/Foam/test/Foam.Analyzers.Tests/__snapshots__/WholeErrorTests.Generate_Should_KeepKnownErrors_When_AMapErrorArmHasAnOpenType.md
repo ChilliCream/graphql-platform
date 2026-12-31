@@ -34,13 +34,6 @@ public sealed record Gone;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Demo
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Load Load()
-            => new Load();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Demo.Missing), IsSynchronous = true, CanReplace = true)]
     partial record Load : global::Foam.IStep<global::System.Int32, Load.Error>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
     {
@@ -345,13 +338,6 @@ catch (global::System.Runtime.CompilerServices.SwitchExpressionException excepti
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Demo
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read(global::System.Object? replacement, global::System.Boolean known)
-            => new Read(replacement, known);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Demo.Gone), typeof(global::Demo.Missing), HasOpenErrors = true)]
     partial record Read : global::Foam.IStep<global::System.Int32>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
     {

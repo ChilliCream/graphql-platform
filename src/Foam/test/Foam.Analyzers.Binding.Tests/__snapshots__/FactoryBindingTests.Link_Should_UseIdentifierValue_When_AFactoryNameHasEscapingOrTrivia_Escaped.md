@@ -301,13 +301,6 @@ return Root.S.@Load(id);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read(global::System.Int32 id)
-            => new Read(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Root.Missing))]
     partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
     {

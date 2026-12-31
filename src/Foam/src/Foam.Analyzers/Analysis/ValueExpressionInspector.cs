@@ -220,7 +220,7 @@ internal readonly struct ValueExpressionInspector(
     private ITypeSymbol? ReadType(ExpressionSyntax expression)
         => isGuess(expression) ? null : model.GetTypeInfo(expression, cancellationToken).Type;
 
-    // The generator runs before Steps exists. A value from a factory then has an error type, or keeps a type
+    // Before factories exist, a value from a factory can have an error type or keep a type
     // parameter of the extension method that could not bind. Neither is the type of the value.
     internal static bool IsUnbound(ITypeSymbol? type)
         => type is null or { TypeKind: TypeKind.Error } || SymbolExtensions.HasOpenType(type, TypeParameterKind.Method);

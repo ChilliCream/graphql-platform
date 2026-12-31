@@ -19,19 +19,19 @@ public sealed partial class OverloadTests
                 {
                     private Result<int> Execute() => Ok(Project.Id);
                 }
-            }
-            [Step] public sealed partial record CanWrite(Session Session, [Ensures<Writable>] Project Project)
-            {
-                private bool IsWritable([Proves<Writable>] Project project) => Session.User == Ran.Add("Projects.CanWrite", project).Owner;
+                [Step] public sealed partial record CanWrite(Session Session, [Ensures<Writable>] Project Project)
+                {
+                    private bool IsWritable([Proves<Writable>] Project project) => Session.User == Ran.Add("Projects.S.CanWrite", project).Owner;
 
-                private IStep<Unit> Execute()
-                    => IsWritable(Project)
-                        ? Ok()
-                        : Error(new ProjectDenied(Project.Id));
-            }
-            [Step] public readonly partial record struct Audit(Session Session)
-            {
-                private Result<Unit> Execute() => Ok();
+                    private IStep<Unit> Execute()
+                        => IsWritable(Project)
+                            ? Ok()
+                            : Error(new ProjectDenied(Project.Id));
+                }
+                [Step] public readonly partial record struct Audit(Session Session)
+                {
+                    private Result<Unit> Execute() => Ok();
+                }
             }
         }
         """;
@@ -49,20 +49,20 @@ public sealed partial class OverloadTests
                 {
                     private Result<Initiative> Execute() => Ok(new Initiative(Id, "ann"));
                 }
-            }
-            [Step]
-            public sealed partial record CanWrite(Session Session, [Ensures<Writable>] Initiative Initiative)
-            {
-                private bool IsWritable([Proves<Writable>] Initiative initiative) => Session.User == Ran.Add("Initiatives.CanWrite", initiative).Owner;
+                [Step]
+                public sealed partial record CanWrite(Session Session, [Ensures<Writable>] Initiative Initiative)
+                {
+                    private bool IsWritable([Proves<Writable>] Initiative initiative) => Session.User == Ran.Add("Initiatives.S.CanWrite", initiative).Owner;
 
-                private IStep<Unit> Execute()
-                    => IsWritable(Initiative)
-                        ? Ok()
-                        : Error(new InitiativeDenied(Initiative.Id));
-            }
-            [Step] public readonly partial record struct Audit(Session Session)
-            {
-                private Result<Unit> Execute() => Ok();
+                    private IStep<Unit> Execute()
+                        => IsWritable(Initiative)
+                            ? Ok()
+                            : Error(new InitiativeDenied(Initiative.Id));
+                }
+                [Step] public readonly partial record struct Audit(Session Session)
+                {
+                    private Result<Unit> Execute() => Ok();
+                }
             }
         }
         """;
@@ -81,7 +81,8 @@ public sealed partial class OverloadTests
         }
         """;
 
-    private const string GlobalImports = "global using static Projects.Steps;\nglobal using static Initiatives.Steps;";
+    private const string GlobalImports =
+        "global using static Projects.SExtensions;\nglobal using static Initiatives.SExtensions;";
 
     private const string Rename = """
         from p in Projects.S.GetProjectById(1)
@@ -93,21 +94,21 @@ public sealed partial class OverloadTests
         """;
 
     private const string ProjectThenInitiative =
-        "Projects.S.GetProjectById, Initiatives.S.GetInitiativeById, Projects.CanWrite, Initiatives.CanWrite, "
+        "Projects.S.GetProjectById, Initiatives.S.GetInitiativeById, Projects.S.CanWrite, Initiatives.S.CanWrite, "
         + "Projects.S.RenameProject";
 
     private const string Ann = "new App.Case(new Model.Session(\"ann\"))";
-    private const string BothChecks = "Projects.CanWrite, Initiatives.CanWrite";
+    private const string BothChecks = "Projects.S.CanWrite, Initiatives.S.CanWrite";
 
     [Theory]
     // Both imports are global.
     [InlineData(GlobalImports, "", "")]
     // Both imports are at the top of the file.
-    [InlineData("", "using static Projects.Steps;\nusing static Initiatives.Steps;", "")]
+    [InlineData("", "using static Projects.SExtensions;\nusing static Initiatives.SExtensions;", "")]
     // C# reads a global import and an import at the top of the file as one scope.
-    [InlineData("global using static Projects.Steps;", "using static Initiatives.Steps;", "")]
+    [InlineData("global using static Projects.SExtensions;", "using static Initiatives.SExtensions;", "")]
     // Both imports are inside the namespace.
-    [InlineData("", "", "using static Projects.Steps;\nusing static Initiatives.Steps;")]
+    [InlineData("", "", "using static Projects.SExtensions;\nusing static Initiatives.SExtensions;")]
     public async Task Link_Should_ChooseTheStep_When_TwoNamespacesHaveTheSameStepName(
         string globalImports,
         string fileImports,
@@ -124,8 +125,8 @@ public sealed partial class OverloadTests
     }
 
     [Theory]
-    [InlineData("p", "Projects.CanWrite, ProjectDenied { Id = 1 }")]
-    [InlineData("i", "Initiatives.CanWrite, InitiativeDenied { Id = 2 }")]
+    [InlineData("p", "Projects.S.CanWrite, ProjectDenied { Id = 1 }")]
+    [InlineData("i", "Initiatives.S.CanWrite, InitiativeDenied { Id = 2 }")]
     public async Task Link_Should_FailWithTheErrorOfTheChosenStep_When_ItRejects(string value, string expected)
     {
         // arrange
@@ -168,9 +169,9 @@ public sealed partial class OverloadTests
         // assert
         Assert.Equal(["FOAM202", "CS0121"], [observation.FoamDiagnostics, observation.CSharpErrors]);
         var issue = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("Initiatives.Audit;Projects.Audit", issue.Properties["foam.candidates"]);
+        Assert.Equal("Initiatives.S.Audit;Projects.S.Audit", issue.Properties["foam.candidates"]);
         Assert.Contains(
-            "'global::Initiatives.Steps.Audit(Session)', 'global::Projects.Steps.Audit(Session)'",
+            "'global::Initiatives.S.Audit(Session)', 'global::Projects.S.Audit(Session)'",
             issue.GetMessage(),
             StringComparison.Ordinal);
     }
@@ -180,14 +181,13 @@ public sealed partial class OverloadTests
     {
         // arrange
         var test = CreateWrite(
-            "from a in global::Initiatives.Steps.Audit(Session) "
-                + "from b in global::Projects.Steps.Audit(Session) select 1");
+            "from a in global::Initiatives.S.Audit(Session) " + "from b in global::Projects.S.Audit(Session) select 1");
 
         // act
         var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann);
 
         // assert
-        AssertChosen("Initiatives.Audit, Projects.Audit", OverloadObservation.None, observation);
+        AssertChosen("Initiatives.S.Audit, Projects.S.Audit", OverloadObservation.None, observation);
     }
 
     [Theory]
@@ -212,7 +212,7 @@ public sealed partial class OverloadTests
         var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann);
 
         // assert
-        var check = chosen + ".CanWrite";
+        var check = chosen + ".S.CanWrite";
         AssertChosen("Projects.S.GetProjectById, Initiatives.S.GetInitiativeById, " + check, check, observation);
     }
 
@@ -238,8 +238,8 @@ public sealed partial class OverloadTests
     }
 
     [Theory]
-    [InlineData("Projects.CanWrite", "Initiatives.CanWrite")]
-    [InlineData("Initiatives.CanWrite", "Projects.CanWrite")]
+    [InlineData("Projects.S.CanWrite", "Initiatives.S.CanWrite")]
+    [InlineData("Initiatives.S.CanWrite", "Projects.S.CanWrite")]
     public async Task Replace_Should_ReplaceOnlyThatStep_When_AnotherNamespaceHasTheSameStepName(
         string replaced,
         string remaining)
@@ -281,8 +281,8 @@ public sealed partial class OverloadTests
     }
 
     [Theory]
-    [InlineData(true, "Friends.CanWrite")]
-    [InlineData(false, "Projects.CanWrite")]
+    [InlineData(true, "Friends.S.CanWrite")]
+    [InlineData(false, "Projects.S.CanWrite")]
     public async Task Link_Should_IncludeAnInternalStep_When_ItsProjectIsAFriend(bool isFriend, string expected)
     {
         // arrange
@@ -293,9 +293,12 @@ public sealed partial class OverloadTests
                 namespace Friends
                 {
                     using Foam;
-                    [Step] internal sealed partial record CanWrite(Session Session, OwnedProject Project)
+                    public static partial class S
                     {
-                        private Result<Unit> Execute() => Flow.Ok(Ran.Add("Friends.CanWrite", default(Unit)));
+                        [Step] internal sealed partial record CanWrite(Session Session, OwnedProject Project)
+                        {
+                            private Result<Unit> Execute() => Flow.Ok(Ran.Add("Friends.S.CanWrite", default(Unit)));
+                        }
                     }
                 }
                 """,
@@ -303,9 +306,9 @@ public sealed partial class OverloadTests
         var test = new CompilationTest(
             DeclareCase(
                 "from p in Ok(new OwnedProject(1)) where CanWrite(Session, p) select 1",
-                "using static Friends.Steps;"),
+                "using static Friends.SExtensions;"),
             reference: library.EmitReference());
-        test.Add("global using static Projects.Steps;", "Imports.cs");
+        test.Add("global using static Projects.SExtensions;", "Imports.cs");
 
         // act
         var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann, library);

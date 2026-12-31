@@ -427,13 +427,6 @@ partial record Subsequent
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    internal static First First(global::System.Boolean chooseFirst)
-        => new First(chooseFirst);
-}
-
 [global::Foam.StepContractAttribute]
 partial record First : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, First.Result>
 {
@@ -515,13 +508,6 @@ partial record First : global::Foam.IStep<global::System.Int32, global::Foam.Nev
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    internal static Subsequent Subsequent(global::System.Boolean chooseFirst)
-        => new Subsequent(chooseFirst);
-}
-
 [global::Foam.StepContractAttribute]
 partial record Subsequent : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Subsequent.Result>
 {

@@ -313,13 +313,6 @@ return ReadNumber(number);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Requests
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        internal static ReadTwice ReadTwice(global::System.Int32 number)
-            => new ReadTwice(number);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record ReadTwice : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, ReadTwice.Result>
     {

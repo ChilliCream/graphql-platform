@@ -48,7 +48,7 @@ internal sealed record SourceFileInfo(ImmutableArray<string> Aliases, ImmutableA
                 cancellationToken.ThrowIfCancellationRequested();
                 var step = new StepFileInfo(record);
                 steps.Add(step);
-                if (!step.OmitFactory && !step.ExtensionParameters.IsDefault)
+                if (step.Group is not null && !step.OmitFactory && !step.ExtensionParameters.IsDefault)
                 {
                     extensions.Add(step);
                 }

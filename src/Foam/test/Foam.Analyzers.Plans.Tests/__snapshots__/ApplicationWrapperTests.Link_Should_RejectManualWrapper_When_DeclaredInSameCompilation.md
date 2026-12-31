@@ -67,20 +67,6 @@ public static partial class S
 }
 ```
 
-## Input · ReadingLibrary.Steps.cs
-
-```csharp
-using Foam;
-
-namespace ReadingLibrary;
-
-public static class Steps
-{
-    [StepFactory]
-    public static TryAgain<T, TError> TryAgain<T, TError>(IStep<T> work) => new(work);
-}
-```
-
 ## Input · ReadingMissing.cs
 
 ```csharp
@@ -89,12 +75,27 @@ namespace Application;
 public sealed record ReadingMissing;
 ```
 
+## Input · RetryStepExtensions.cs
+
+```csharp
+using Foam;
+
+namespace ReadingLibrary;
+
+public static class RetryStepExtensions
+{
+    [StepFactory]
+    public static TryAgain<T, TError> TryAgain<T, TError>(this IStep<T> work) => new(work);
+}
+```
+
 ## Input · Steps.cs
 
 ```csharp
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Foam;
+using ReadingLibrary;
 
 namespace Application;
 
@@ -102,8 +103,8 @@ namespace Application;
 public sealed partial record ReadReport(List<string> Calls, Task Ready, int BusyReads, bool IsMissing)
 {
     private IStep<int> Execute()
-        => ReadingLibrary.Steps.TryAgain<int, ReadBusy>(
-            S.PrepareRead(Calls).Then(S.ReadValue(Calls, Ready, BusyReads, IsMissing)));
+        => S.PrepareRead(Calls).Then(S.ReadValue(Calls, Ready, BusyReads, IsMissing))
+            .TryAgain<int, ReadBusy>();
 }
 ```
 
@@ -150,9 +151,9 @@ public sealed record TryAgain<T, TError>(IStep<T> Work) : IStep<T>
     "Title": "Unrecognized plan construct",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (10,11)-(11,87)",
+    "Location": "Steps.cs: (11,11)-(12,38)",
     "MessageFormat": "{0}",
-    "Message": "'Application.ReadReport' cannot compose 'ReadingLibrary.Steps.TryAgain<int, ReadBusy>(S.PrepareRead(Calls).Then(S.ReadValue(Calls, Ready, BusyReads, IsMissing)))'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
+    "Message": "'Application.ReadReport' cannot compose 'S.PrepareRead(Calls).Then(S.ReadValue(Calls, Ready, BusyReads, IsMissing)).TryAgain<int, ReadBusy>()'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -173,9 +174,9 @@ public sealed record TryAgain<T, TError>(IStep<T> Work) : IStep<T>
     "Title": "Unexpected operation binding",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (10,11)-(10,55)",
+    "Location": "Steps.cs: (11,11)-(12,36)",
     "MessageFormat": "{0}",
-    "Message": "'ReadingLibrary.Steps.TryAgain<int, ReadBusy>(S.PrepareRead(Calls).Then(S.ReadValue(Calls, Ready, BusyReads, IsMissing)))' in 'global::Application.ReadReport' binds to the wrong operation. C# selects 'ReadingLibrary.Steps.TryAgain<int, Application.ReadBusy>(Foam.IStep<int>)', not 'Foam operation TryAgain'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
+    "Message": "'S.PrepareRead(Calls).Then(S.ReadValue(Calls, Ready, BusyReads, IsMissing)).TryAgain<int, ReadBusy>()' in 'global::Application.ReadReport' binds to the wrong operation. C# selects 'Foam.IStep<int>.TryAgain<int, Application.ReadBusy>()', not 'Foam operation TryAgain'. Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -559,13 +560,6 @@ partial record ReadReport
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static ReadReport ReadReport(global::System.Collections.Generic.List<global::System.String> calls, global::System.Threading.Tasks.Task ready, global::System.Int32 busyReads, global::System.Boolean isMissing)
-            => new ReadReport(calls, ready, busyReads, isMissing);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record ReadReport : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, ReadReport.Result>
     {

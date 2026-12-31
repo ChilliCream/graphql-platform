@@ -58,13 +58,6 @@ public static partial class S
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Other Other()
-        => new Other();
-}
-
 [global::Foam.StepContractAttribute(typeof(global::Unavailable), IsSynchronous = true)]
 partial record Other : global::Foam.IStep<global::System.Int32, Other.Error>, global::Foam.ITypedStep<global::System.Int32, Other.Result>
 {
@@ -476,13 +469,6 @@ return Load();
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Read Read()
-        => new Read();
-}
-
 [global::Foam.StepContractAttribute(typeof(global::Missing))]
 partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
 {

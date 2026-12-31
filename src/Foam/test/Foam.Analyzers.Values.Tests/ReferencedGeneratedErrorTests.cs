@@ -53,24 +53,15 @@ public sealed partial class ReferencedGeneratedErrorTests
         bool aliased = false)
     {
         // arrange
-        var legacyLibrary = CreateLibrary(grouped: false, nested);
-        var groupedLibrary = CreateLibrary(grouped: true, nested);
-        var legacy = CreateConsumer(
-            Reference(legacyLibrary, metadata, aliased),
-            grouped: false,
-            qualified,
-            guarded: nested,
-            aliased);
-        var grouped = CreateConsumer(
-            Reference(groupedLibrary, metadata, aliased),
-            grouped: true,
-            qualified,
-            guarded: nested,
-            aliased);
+        var library = CreateLibrary(nested);
+        var reference = Reference(library, metadata, aliased);
+        var test = CreateConsumer(reference, qualified, guarded: nested, aliased);
+        var explicitType = nested ? "List<S.Deny.Error>" : "S.Deny.Error";
+        var explicitCall = CreateConsumer(reference, qualified, guarded: nested, aliased, explicitType);
 
         // act
-        var control = legacy.Run(allowAuthoredErrors: true);
-        var actual = grouped.Run(allowAuthoredErrors: true);
+        var control = explicitCall.Run(allowAuthoredErrors: true);
+        var actual = test.Run(allowAuthoredErrors: true);
 
         // assert
         control.AssertValid();
@@ -85,8 +76,8 @@ public sealed partial class ReferencedGeneratedErrorTests
         var qualifier = aliased ? "Storage::" : "global::";
         Assert.Contains($"{qualifier}Lib.Writes.Write<{constructed}>", actualPlan, StringComparison.Ordinal);
         Assert.Equal(ReadOperations(controlPlan), ReadOperations(actualPlan));
-        await GenericCompositionTests.AssertRunsAsync(control, 5, Emit(legacyLibrary));
-        await GenericCompositionTests.AssertRunsAsync(actual, 5, Emit(groupedLibrary));
+        await GenericCompositionTests.AssertRunsAsync(control, 5, Emit(library));
+        await GenericCompositionTests.AssertRunsAsync(actual, 5, Emit(library));
     }
 
     [Theory]
@@ -95,8 +86,8 @@ public sealed partial class ReferencedGeneratedErrorTests
     public void Generate_Should_RejectTheTypeArgument_When_ItDoesNotMeetTheReferencedFactoryConstraint(bool metadata)
     {
         // arrange
-        var library = CreateLibrary(grouped: true, nested: true, constraint: " where T : struct");
-        var test = CreateConsumer(Reference(library, metadata), grouped: true, qualified: true);
+        var library = CreateLibrary(nested: true, constraint: " where T : struct");
+        var test = CreateConsumer(Reference(library, metadata), qualified: true);
 
         // act
         var run = test.Run(allowAuthoredErrors: true);
@@ -284,7 +275,7 @@ public sealed partial class ReferencedGeneratedErrorTests
         return image.ToArray();
     }
 
-    private static RunResult CreateLibrary(bool grouped, bool nested, string constraint = "")
+    private static RunResult CreateLibrary(bool nested, string constraint = "")
     {
         var declaration = LibrarySteps
             .Replace("REQUIREMENT", nested ? "[Requires<Writable>] " : "", StringComparison.Ordinal)
@@ -300,22 +291,28 @@ public sealed partial class ReferencedGeneratedErrorTests
             namespace Lib;
 
             public sealed class Writable;
-            {{(grouped ? "public static partial class Writes {\n" + declaration + "\n}" : declaration)}}
+            public static partial class Writes
+            {
+                {{declaration}}
+            }
             """,
             "Library").Run();
     }
 
     private static CompilationTest CreateConsumer(
         MetadataReference reference,
-        bool grouped,
         bool qualified,
         bool guarded = true,
-        bool aliased = false)
+        bool aliased = false,
+        string? explicitType = null)
     {
-        var type = grouped ? "S.Deny.Error" : "Deny.Error";
         var library = aliased ? "Storage::Lib" : "Lib";
-        var factory = grouped ? "Writes" : "Steps";
-        var write = qualified ? $"{library}.{factory}.Write" : "Write";
+        var write = qualified ? $"{library}.Writes.Write" : "Write";
+        if (explicitType is not null)
+        {
+            write += $"<{explicitType}>";
+        }
+
         return new CompilationTest(
             $$"""
             {{(aliased ? "extern alias Storage;" : "")}}
@@ -323,18 +320,21 @@ public sealed partial class ReferencedGeneratedErrorTests
             using Foam;
             using {{library}};
             using static Foam.Flow;
-            using static {{(grouped ? "SExtensions" : "Steps")}};
-            using static {{library}}.{{(grouped ? "WritesExtensions" : "Steps")}};
+            using static SExtensions;
+            using static {{library}}.WritesExtensions;
 
             public sealed record Denied(int Id);
-            {{(grouped ? "public static partial class S {\n" + ConsumerSteps + "\n}" : ConsumerSteps)}}
+            public static partial class S
+            {
+                {{ConsumerSteps}}
+            }
 
             [Step]
             public partial record Read
             {
                 private IStep<int> Execute()
                     => from v in Load(5)
-                       let x = new List<{{type}}>()
+                       let x = new List<S.Deny.Error>()
                        {{(guarded ? "where Allow(x)" : "")}}
                        from y in {{write}}(x)
                        select {{(guarded ? "y.Count" : "y")}} + v;

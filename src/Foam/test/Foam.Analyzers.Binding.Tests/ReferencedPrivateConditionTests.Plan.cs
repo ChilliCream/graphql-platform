@@ -50,7 +50,7 @@ public sealed partial class ReferencedPrivateConditionTests
         Assert.Equal(
             [
                 "establishes: Hidden on the result",
-                "requires: Hidden on id",
+                "requires: Hidden on Id",
                 "needs in scope: HiddenScope",
                 "with HiddenScope in scope"
             ],

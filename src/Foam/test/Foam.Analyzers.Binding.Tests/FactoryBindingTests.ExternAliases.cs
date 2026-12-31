@@ -124,10 +124,10 @@ public partial class FactoryBindingTests
         (string Name, string Imports, string Call)[] readers =
         [
             ("Direct", "using Remote::Alpha;", "Remote::Alpha.S.Load(Id)"),
-            ("FactoryAlias", "using Factory = Remote::Alpha.Steps;", "Factory.Load(Id)"),
+            ("FactoryAlias", "using Factory = Remote::Alpha.SExtensions;", "Factory.Load(Id)"),
             ("NamespaceAlias", "using Remote::Alpha; using Library = Remote::Alpha;", "Library.S.Load(Id)"),
             ("Static", "using static Remote::Alpha.SExtensions;", "Load(Id)"),
-            ("Chained", "global using RemoteFactory = Remote::Alpha.Steps;", "Load(Id)"),
+            ("Chained", "global using RemoteFactory = Remote::Alpha.SExtensions;", "Load(Id)"),
             ("MethodGroup", "using Remote::Alpha;", "Flow.Ok(Id).Then(id => Remote::Alpha.S.Load(id))")
         ];
         foreach (var (name, imports, call) in readers)
@@ -163,18 +163,24 @@ public partial class FactoryBindingTests
     public async Task Link_Should_UseTheVisibleFactory_When_ACloserStaticImportAppearsAndDisappears()
     {
         // arrange
-        var producer = new CompilationTest(Alpha.Replace("new Missing()", "new System.InvalidOperationException()"),
+        var producer = new CompilationTest(
+            GroupSteps(Alpha.Replace("new Missing()", "new System.InvalidOperationException()")),
             "Producer").Run();
         var test = new CompilationTest(Alpha.Replace("Missing", "Deleted"),
             reference: WithRemoteAlias(producer.EmitReference(metadataOnly: true), global: false));
-        var withoutCloserFactory = Beta.Replace("record Load(int Id)", "record Keep(int Id)");
+        var withoutCloserFactory = GroupSteps(Beta.Replace("record Load(int Id)", "record Keep(int Id)"));
         test.Add(withoutCloserFactory, "Beta.cs");
-        test.Add(CreateExternAliasReader("Read", "global using static Remote::Alpha.Steps;", "Load(Id)",
-            innerImports: "using static Beta.Steps;"), "Read.cs");
+        test.Add(
+            CreateExternAliasReader(
+                "Read",
+                "global using static Remote::Alpha.SExtensions;",
+                "Load(Id)",
+                innerImports: "using static Beta.SExtensions;"),
+            "Read.cs");
         var original = test.Run();
 
         // act
-        test.Replace("Beta.cs", Beta);
+        test.Replace("Beta.cs", GroupSteps(Beta));
         var added = test.Run();
         var withCloserFactory = test.Fork();
         test.Replace("Beta.cs", withoutCloserFactory);

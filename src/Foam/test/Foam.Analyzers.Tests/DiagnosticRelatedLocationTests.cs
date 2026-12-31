@@ -4,22 +4,19 @@ namespace Foam.Analyzers.Tests;
 
 public sealed class DiagnosticRelatedLocationTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Report_Should_ListNearestFactoriesFirst_When_TheCallIsAmbiguous(bool grouped)
+    [Fact]
+    public void Report_Should_ListNearestFactoriesFirst_When_TheCallIsAmbiguous()
     {
         // arrange
-        var holder = grouped ? "SExtensions" : "Steps";
         var test = new CompilationTest(
-            $$"""
+            """
             using Foam;
-            using static App.Near.{{holder}};
-            using static A.{{holder}};
-            using static B.{{holder}};
-            using static C.{{holder}};
-            using static D.{{holder}};
-            using static E.{{holder}};
+            using static App.Near.SExtensions;
+            using static A.SExtensions;
+            using static B.SExtensions;
+            using static C.SExtensions;
+            using static D.SExtensions;
+            using static E.SExtensions;
             namespace App;
             [Step] public partial record Run
             {
@@ -30,16 +27,15 @@ public sealed class DiagnosticRelatedLocationTests
         {
             const string load =
                 "[Foam.Step] public partial record Load { private Foam.Result<int> Execute() => Foam.Flow.Ok(1); }";
-            var declaration = grouped ? $"public static partial class S {{ {load} }}" : load;
-            test.Add($"namespace {scope}; {declaration}", scope + ".cs");
+            test.Add($"namespace {scope}; public static partial class S {{ {load} }}", scope + ".cs");
         }
 
         // act
         var issue = Assert.Single(test.Run().GeneratorDiagnostics);
 
         // assert
-        var path = grouped ? "S.Load" : "Load";
-        var factory = grouped ? "S.Load()" : "Steps.Load()";
+        const string path = "S.Load";
+        const string factory = "S.Load()";
         AssertIssue(
             issue,
             "FOAM202",

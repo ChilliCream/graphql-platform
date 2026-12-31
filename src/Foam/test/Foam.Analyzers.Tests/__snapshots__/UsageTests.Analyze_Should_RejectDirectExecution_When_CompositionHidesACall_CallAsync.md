@@ -219,13 +219,6 @@ return ((default(StepContext).CallAsync<int, S.Load>(S.Load(), typeof(S.Load), 1
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Read Read()
-        => new Read();
-}
-
 [global::Foam.StepContractAttribute]
 partial record Read : global::Foam.IStep<global::System.Boolean, global::Foam.Never>, global::Foam.ITypedStep<global::System.Boolean, Read.Result>
 {

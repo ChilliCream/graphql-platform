@@ -31,7 +31,7 @@ internal sealed partial record RewriteRetryByError(IStep<int> Next, bool Transie
 [Step]
 internal sealed partial record RewriteRetryRoot(int Value)
 {
-    private IStep<int> Execute() => Steps.RewriteRetryOuter(Steps.RewriteRetryRead(Value));
+    private IStep<int> Execute() => new RewriteRetryOuter<int>(new RewriteRetryRead(Value));
 }
 
 internal sealed record RewriteRetryBusy;

@@ -291,17 +291,19 @@ public sealed class InputContractTests
 
     [Theory]
     [InlineData("Missing", "")]
-    [InlineData("Ambiguous", """
-        public static partial class Steps
-        {
-            [StepFactory]
-            public static Verify Verify([Ensures<Writable>] int item) => new(item);
+    [InlineData(
+        "Ambiguous",
+        """
+            public static class VerifyFactories
+            {
+                [StepFactory]
+                public static Verify Verify([Ensures<Writable>] int item) => new(item);
 
-            [StepFactory]
-            public static Verify Verify(long item) => new(1);
-        }
-        """)]
-    public async Task Link_Should_RejectAnImportedConstructor_When_FactoryMetadataIsUnclear(
+                [StepFactory]
+                public static Verify Verify(long item) => new(1);
+            }
+            """)]
+    public async Task Link_Should_RequireTheProof_When_TheImportedConstructorDoesNotEstablishIt(
         string caseName,
         string factories)
     {
@@ -331,9 +333,9 @@ public sealed class InputContractTests
         var run = test.Run();
 
         // assert
-        Assert.Equal(["FOAM201", "FOAM401"], run.GeneratorDiagnostics.Select(d => d.Id));
-        var issue = Assert.Single(run.GeneratorDiagnostics, d => d.Id == "FOAM201");
-        Assert.Equal("new Verify(item)", ReadSite(run, issue));
+        var issue = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal("FOAM401", issue.Id);
+        Assert.Equal("global::Contracts.Writable", issue.Properties["foam.fact"]);
         await run.GetSnapshot(caseName, reference: producer).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 

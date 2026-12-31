@@ -138,20 +138,22 @@ public sealed partial class ReferencedConditionIdentityTests
             diagnostic.GetMessage());
     }
 
-    [Fact]
-    public void Link_Should_LeaveTheErrorToCSharp_When_AnImportedProofTypeArgumentHasATypo()
+    [Theory]
+    [InlineData("Named", "compilation")]
+    [InlineData("Named", "reference")]
+    [InlineData("ReturnedNamed", "compilation")]
+    [InlineData("ReturnedNamed", "reference")]
+    public void Link_Should_LeaveTheErrorToCSharp_When_AnImportedProofTypeArgumentHasATypo(
+        string step,
+        string referenceKind)
     {
         // arrange
-        var library = Library(
-            """
-            namespace Shop;
-
-            [Step] public sealed partial record Check<T>([Proves(nameof(T))] int Id)
-            {
-                private Result<Unit> Execute() => Ok();
-            }
-            """);
-        var test = Consumer(library, "reference", "", Application("new Shop.Check<Shop.Typo>(Id).Then(_ => Ok(Id))"));
+        var library = Library(TopLevelGuarantees + "\nnamespace Shared { internal sealed class May; }");
+        var test = Consumer(
+            library,
+            referenceKind,
+            "",
+            Application($"new Proofs.{step}<Proofs.Typo>(Id).Then(_ => Ok(Id))"));
 
         // act
         var run = test.Run(allowAuthoredErrors: true);
@@ -187,10 +189,10 @@ public sealed partial class ReferencedConditionIdentityTests
                     IPlan<int> IStep<int>.Plan => throw new System.NotSupportedException();
                 }
 
-                public static class Steps
+                public static class CheckStepExtensions
                 {
                     [StepFactory]
-                    public static Check<{{condition}}> Check<T>(int id) => new(id);
+                    public static Check<{{condition}}> Check<T>(this IStep<T> step, int id) => new(id);
                 }
                 """,
             "Dependent",
@@ -201,7 +203,7 @@ public sealed partial class ReferencedConditionIdentityTests
             producer,
             "reference",
             "",
-            Application("Dependent.Steps.Check<int>(Id).Then(id => Ok(id))"));
+            "using Dependent;\n" + Application("Ok(Id).Check<int>(Id).Then(id => Ok(id))"));
 
         // act
         var run = test.Run(allowAuthoredErrors: true);

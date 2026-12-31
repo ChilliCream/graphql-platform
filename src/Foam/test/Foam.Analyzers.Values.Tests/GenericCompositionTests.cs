@@ -349,36 +349,21 @@ public sealed class GenericCompositionTests
     [Theory]
     [InlineData("ValueTask<T>", "new(Value)", "ForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))")]
     [InlineData("ValueTask<T>", "new(Value)", "ParallelForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))")]
-    [InlineData("ValueTask<T>", "new(Value)", "ForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))", true)]
-    [InlineData(
-        "ValueTask<T>",
-        "new(Value)",
-        "ParallelForEach(new[] { 1 }, l => Same(Same(l)))",
-        "Same(Same(l))",
-        true)]
     public async Task Analyze_Should_ReportAtTheCall_When_TheOwnerDeclaresTheSameTypeParameterName(
         string result,
         string value,
         string body,
-        string call,
-        bool grouped = false)
+        string call)
     {
         // arrange
         var same = $"[Step] public partial record Same<T>(T Value) {{ private {result} Execute() => {value}; }}";
-        var leaves = grouped
-            ? "public static partial class S {\n" + same + "\n}\n" + CheckStep
-            : same
-                + """
-
-                    public record Refused;
-                    [Step] public partial record Check(int Value) { private Result<int> Execute() => Value >= 0 ? Ok(Value) : Error(new Refused()); }
-                    """;
+        var leaves = "public static partial class S {\n" + same + "\n}\n" + CheckStep;
         var test = new CompilationTest(
             $$"""
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static {{(grouped ? "SExtensions" : "Steps")}};
+            using static SExtensions;
             {{leaves}}
             [Step] public partial record Gen<T>(IStep<T> Child)
             {

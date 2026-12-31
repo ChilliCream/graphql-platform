@@ -12,14 +12,15 @@ internal sealed record NamespaceFileInfo(
     ImmutableArray<StepFileInfo> Extensions,
     StepGroupInfo? Group)
 {
-    public string FactoryDeclaration => DeclareFactory(Group?.FactoryClass ?? "Steps", Group?.HasInternalFactoryClass);
+    public bool HasFactories => Group is not null && Steps.Any(static step => !step.OmitFactory);
 
-    public string ChainDeclaration
-        => DeclareFactory(Group?.ChainClass ?? "StepExtensions", Group?.HasInternalChainClass);
+    public string FactoryDeclaration => DeclareFactory(Group!.FactoryClass, Group.HasInternalFactoryClass);
 
-    public string? ExtensionBlock
-        => Group is null ? null : "extension(global::" + (Name.Length == 0 ? "" : Name + ".") + Group.Path + ")";
+    public string ChainDeclaration => DeclareFactory(Group!.ChainClass, Group.HasInternalChainClass);
 
-    private static string DeclareFactory(string name, bool? isInternal)
-        => (isInternal == true ? "internal" : "public") + " static partial class " + name;
+    public string ExtensionBlock
+        => "extension(global::" + (Name.Length == 0 ? "" : Name + ".") + Group!.Path + ")";
+
+    private static string DeclareFactory(string name, bool isInternal)
+        => (isInternal ? "internal" : "public") + " static partial class " + name;
 }

@@ -57,7 +57,7 @@ public record Deleted;
     "WarningLevel": 0,
     "Location": "Read.cs: (8,63)-(8,65)",
     "MessageFormat": "{0}",
-    "Message": "'new Remote::Alpha.Load(Id)' requires 'Missing' on input 'id' with value 'Id'. No visible step establishes it on 'Int32'. Add a leaf check with '[Proves<Remote::Alpha.Missing>] Int32 id' that fails when the check fails. Start with '[Step] partial record CheckMissing([Proves<Remote::Alpha.Missing>] Int32 id)'. Compose it before 'new Remote::Alpha.Load(Id)'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.",
+    "Message": "'new Remote::Alpha.Load(Id)' requires 'Missing' on input 'Id' with value 'Id'. No visible step establishes it on 'Int32'. Add a leaf check with '[Proves<Remote::Alpha.Missing>] Int32 Id' that fails when the check fails. Start with '[Step] partial record CheckMissing([Proves<Remote::Alpha.Missing>] Int32 Id)'. Compose it before 'new Remote::Alpha.Load(Id)'. Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -69,7 +69,7 @@ public record Deleted;
       "foam.docs": "docs/diagnostics/foam403.md",
       "foam.fact": "Remote::Alpha.Missing",
       "foam.fix": "",
-      "foam.input": "id",
+      "foam.input": "Id",
       "foam.step": "Alpha.Load"
     }
   }
@@ -85,13 +85,6 @@ public record Deleted;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Alpha
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Load Load(global::System.Int32 id)
-            => new Load(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Alpha.Deleted), IsSynchronous = true)]
     partial record Load : global::Foam.IStep<global::System.Int32, Load.Error>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
     {
@@ -297,7 +290,7 @@ partial record Read
     public static global::Foam.PlanNode<Read, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Read, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<Read, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false, InputConditions = [new("id", ["Remote::Alpha.Missing"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Read.cs", 9, 41), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<Read, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false, InputConditions = [new("Id", ["Remote::Alpha.Missing"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Read.cs", 9, 41), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.StepContext context) => self.RunAsync(context));
     }
     private Remote::Alpha.Load Execute_Call_Load()
@@ -325,13 +318,6 @@ return new Remote::Alpha.Load(Id);
 extern alias Remote;
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read(global::System.Int32 id)
-            => new Read(id);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Read : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
     {

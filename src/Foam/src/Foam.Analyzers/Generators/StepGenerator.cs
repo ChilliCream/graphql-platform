@@ -27,8 +27,9 @@ internal static class StepGenerator
             "Foam.Leaf");
 
         var signatures = leaves.Select(static (step, _) => step.Contract).WithTrackingName("Foam.Contract").Collect();
-        // Every declaration can introduce a Steps class, even without a matching factory name.
+        // A group can introduce an extension class even without a matching factory name.
         var factoryNamespaces = steps
+            .Where(static step => step.Contract.IsGrouped)
             .Select(static (step, _) => step.Contract.Namespace)
             .Collect()
             .Select(static (namespaces, _) => namespaces.ToImmutableHashSet(StringComparer.Ordinal));

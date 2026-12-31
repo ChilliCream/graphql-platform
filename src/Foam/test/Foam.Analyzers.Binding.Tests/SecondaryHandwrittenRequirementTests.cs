@@ -33,6 +33,27 @@ public sealed class SecondaryHandwrittenRequirementTests
         Assert.Equal(7, await ExecuteAsync(unguarded, accepted));
     }
 
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(false, "[Requires<May>]")]
+    [InlineData(true, "")]
+    [InlineData(true, "[Requires<May>]")]
+    public async Task Link_Should_RejectConstruction_When_TheStepHasTwoAccessibleConstructors(
+        bool sourceReference,
+        string inputAttribute)
+    {
+        // arrange
+        var library = Library(inputAttribute);
+        var source = App("Constructor");
+
+        // act
+        var run = Compile(library, source, sourceReference);
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Equal("FOAM201", Assert.Single(issues).Id);
+    }
+
     private static string App(string mode)
     {
         var step = mode switch
@@ -40,7 +61,13 @@ public sealed class SecondaryHandwrittenRequirementTests
             "Factory" => """
                 [Step] public sealed partial record Run(int Id)
                 {
-                    private IStep<int> Execute() => Lib.Steps.Hand(Id, 1);
+                    private IStep<int> Execute() => Flow.Ok(0).Hand(Id, 1);
+                }
+                """,
+            "Constructor" => """
+                [Step] public sealed partial record Run(int Id)
+                {
+                    private IStep<int> Execute() => new Lib.Hand(Flow.Ok(0), Id, 1);
                 }
                 """,
             "Stored" => """
@@ -53,12 +80,13 @@ public sealed class SecondaryHandwrittenRequirementTests
         };
         var root = mode switch
         {
-            "Factory" => "new Run(7)",
-            "Stored" => "new Run(new Lib.Hand(7, 1))",
-            _ => "new Lib.Hand(7, 1)"
+            "Factory" or "Constructor" => "new Run(7)",
+            "Stored" => "new Run(new Lib.Hand(Flow.Ok(0), 7, 1))",
+            _ => "new Lib.Hand(Flow.Ok(0), 7, 1)"
         };
         return $$"""
             using Foam;
+            using Lib;
             namespace App;
 
             {{step}}
@@ -113,19 +141,19 @@ public sealed class SecondaryHandwrittenRequirementTests
             public sealed class May;
 
             [StepContract]
-            public sealed record Hand(int Value) : IStep<int>
+            public sealed record Hand(IStep<int> Next, int Value) : IStep<int>
             {
                 private static readonly Plan<Hand, int> s_plan = new(
                     PlanNode.LeafAsync<Hand, int>(static (ref step, _) => new(Ok(step.Value)), CallContract.Empty, []));
 
-                public Hand({{inputAttribute}} int value, int tag) : this(value) { }
+                public Hand(IStep<int> next, {{inputAttribute}} int value, int tag) : this(next, value) { }
 
                 IPlan<int> IStep<int>.Plan => s_plan;
             }
 
-            public static class Steps
+            public static class HandStepExtensions
             {
-                [StepFactory] public static Hand Hand(int value, int tag) => new(value, tag);
+                [StepFactory] public static Hand Hand(this IStep<int> next, int value, int tag) => new(next, value, tag);
             }
             """,
             "Library",

@@ -96,45 +96,13 @@ internal sealed class FactoryUsingResolver(
 
     public EquatableArray<FactoryImportInfo> Resolve(SemanticModel model, UsingDirectiveSyntax directive)
     {
-        if (!IsFactoryImport(directive) || directive.Name is not { } name)
+        if (!IsFactoryImport(directive) || directive.Name is not { } syntax)
         {
             return default;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var imported = name.GetLastToken().ValueText;
-        if (imported != "Steps")
-        {
-            return ResolveGroupedImport(model, directive, imported);
-        }
-        var scope = directive.Name switch
-        {
-            QualifiedNameSyntax qualified => model.GetSymbolInfo(qualified.Left, cancellationToken).Symbol
-                as INamespaceSymbol,
-            AliasQualifiedNameSyntax qualified => BindNamespaceAlias(model, qualified, cancellationToken),
-            IdentifierNameSyntax identifier => model.GetSymbolInfo(identifier, cancellationToken).Symbol switch
-            {
-                INamedTypeSymbol { ContainingType: null, Name: "Steps", Arity: 0 } type => type.ContainingNamespace,
-                null when directive.Parent is BaseNamespaceDeclarationSyntax ns => model.GetDeclaredSymbol(
-                    ns,
-                    cancellationToken) as INamespaceSymbol,
-                null => compilation.GlobalNamespace,
-                _ => null
-            },
-            _ => null
-        };
-        return scope is null ? default : new([new(ResolveQualifiedSteps(scope, compilation))]);
-    }
-
-    private EquatableArray<FactoryImportInfo> ResolveGroupedImport(
-        SemanticModel model,
-        UsingDirectiveSyntax directive,
-        string name)
-    {
-        if (directive.Name is not { } syntax)
-        {
-            return default;
-        }
+        var imported = syntax.GetLastToken().ValueText;
         if (model.GetSymbolInfo(syntax, cancellationToken).Symbol is INamedTypeSymbol bound)
         {
             return bound is not { ContainingType: null, Arity: 0, IsStatic: true } ? default
@@ -176,7 +144,8 @@ internal sealed class FactoryUsingResolver(
         EquatableArray<FactoryImportInfo> InNamespace(INamespaceSymbol ns)
             => ReadGroupedFactories(ns) is { } factories
                 ? new(
-                    factories.FindGroups(name).Select(group => new FactoryImportInfo(ResolveGroup(group, compilation))))
+                    factories.FindGroups(imported)
+                        .Select(group => new FactoryImportInfo(ResolveGroup(group, compilation))))
                 : default;
     }
 
@@ -184,14 +153,14 @@ internal sealed class FactoryUsingResolver(
         => directive.StaticKeyword.RawKind != 0
         && directive.Name is { } name
         && name.GetLastToken().ValueText is { } text
-        && (text == "Steps" || text.EndsWith("Extensions", StringComparison.Ordinal));
+        && text.EndsWith("Extensions", StringComparison.Ordinal);
 
     public static FactoryReceiverInfo ResolveGroup(INamedTypeSymbol group, Compilation compilation)
     {
         var path = group.GetStepPath();
         if (SymbolEqualityComparer.Default.Equals(group.ContainingAssembly, compilation.Assembly))
         {
-            return new(path, true) { IsGroup = true };
+            return new(path, true);
         }
 
         var scope = group.NamespaceName();
@@ -199,25 +168,8 @@ internal sealed class FactoryUsingResolver(
         var container = path.Substring(start).Replace("@", "").Replace('.', '_') + "Extensions";
         return new(path, false, new([group.ContainingAssembly.Identity]))
         {
-            IsGroup = true,
             ImportedFactory = scope.Length == 0 ? container : $"{scope.Replace("@", "")}.{container}"
         };
-    }
-
-    public static FactoryReceiverInfo ResolveQualifiedSteps(INamespaceSymbol scope, Compilation compilation)
-    {
-        var path = GetNamespacePath(scope);
-        if (CanContainSourceFactory(scope, compilation))
-        {
-            return new(path, true);
-        }
-        return new(
-            path,
-            false,
-            new(
-                scope
-                    .ConstituentNamespaces.Where(static part => part.ContainingAssembly is not null)
-                    .Select(static part => part.ContainingAssembly.Identity)));
     }
 
     public static INamespaceSymbol? BindNamespaceAlias(

@@ -738,13 +738,6 @@ namespace Orders
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Orders
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Write Write(global::System.Int32 id)
-            => new Write(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Orders.Missing))]
     partial record Write : global::Foam.IStep<global::Orders.Item, Write.Error>, global::Foam.ITypedStep<global::Orders.Item, Write.Result>
     {

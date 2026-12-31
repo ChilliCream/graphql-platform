@@ -43,7 +43,7 @@ using static Foam.Flow;
     "Title": "Step used as data",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Foam.Analyzers/Foam.Analyzers.FoamGenerator/Foam.Leaf..g.cs: (16,88)-(16,156)",
+    "Location": "Foam.Analyzers/Foam.Analyzers.FoamGenerator/Foam.Leaf..g.cs: (9,88)-(9,156)",
     "MessageFormat": "{0}",
     "Message": "'global::Foam.Flow.Ok((global::Foam.IStep<global::System.Int32>)step)' creates an unexecuted step in ''. Run the step with 'Then', 'Do', 'from' or 'select', or return it from the composition. See https://chillicream.com/docs/foam/diagnostics/foam205 or docs/diagnostics/foam205.md in the Foam package.",
     "Category": "Foam",
@@ -71,13 +71,6 @@ using static Foam.Flow;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static  (global::System.Int32 id)
-        => new (id);
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record  : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, .Result>
 {

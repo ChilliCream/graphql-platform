@@ -835,13 +835,6 @@ return Save(item);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Orders
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static WriteWithMethods WriteWithMethods(global::System.Int32 id)
-            => new WriteWithMethods(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Orders.Denied), typeof(global::Orders.Missing))]
     partial record WriteWithMethods : global::Foam.IStep<global::Orders.Item, WriteWithMethods.Error>, global::Foam.ITypedStep<global::Orders.Item, WriteWithMethods.Result>
     {
@@ -1029,13 +1022,6 @@ namespace Orders
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Orders
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static WriteWithQuerySyntax WriteWithQuerySyntax(global::System.Int32 id)
-            => new WriteWithQuerySyntax(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Orders.Denied), typeof(global::Orders.Missing))]
     partial record WriteWithQuerySyntax : global::Foam.IStep<global::Orders.Item, WriteWithQuerySyntax.Error>, global::Foam.ITypedStep<global::Orders.Item, WriteWithQuerySyntax.Result>
     {

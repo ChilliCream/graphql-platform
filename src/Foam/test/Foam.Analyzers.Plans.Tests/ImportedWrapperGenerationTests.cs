@@ -53,15 +53,20 @@ public class ImportedWrapperGenerationTests
     [InlineData("Nested", false)]
     [InlineData("Nested", true)]
     [InlineData("Guarded<int>", true)]
-    [InlineData("Guarded", true, "Steps.Read()")]
+    [InlineData("Guarded", true, "Inputs.Read()")]
     [InlineData("NestedGeneric", true, "new Read()", true)]
     [InlineData("Pair", true, "other: new Read(), body: new Read()")]
-    [InlineData("Pair", false, "Wrappers.Steps.Guarded(new Read()), new Read()", false, true)]
-    [InlineData("Pair", false, "Wrappers.Steps.Guarded(new Read()), Wrappers.Steps.Guarded(new Read())", false, true)]
-    [InlineData("Pair", false, "Wrappers.Steps.NestedGeneric(new Read()), new Read()", false, true)]
-    [InlineData("Pair", false, "Wrappers.Steps.Guarded(Steps.Read()), Steps.Read()", false, true)]
-    [InlineData("NestedGeneric", false, "Wrappers.Steps.Guarded(new Read())", false, true)]
-    [InlineData("Guarded", false, "Steps.Echo(42)", false, true)]
+    [InlineData("Pair", false, "Wrappers.Recipes.Guarded(new Read()), new Read()", false, true)]
+    [InlineData(
+        "Pair",
+        false,
+        "Wrappers.Recipes.Guarded(new Read()), Wrappers.Recipes.Guarded(new Read())",
+        false,
+        true)]
+    [InlineData("Pair", false, "Wrappers.Holder.NestedGeneric(new Read()), new Read()", false, true)]
+    [InlineData("Pair", false, "Wrappers.Recipes.Guarded(Inputs.Read()), Inputs.Read()", false, true)]
+    [InlineData("NestedGeneric", false, "Wrappers.Recipes.Guarded(new Read())", false, true)]
+    [InlineData("Guarded", false, "Inputs.Echo(42)", false, true)]
     [InlineData("Guarded", false, "new DoWork()", false, true, "Unit")]
     [InlineData("Timeout", false, "new Echo<int>(42)", false, true, "int", true)]
     [InlineData("Timeout", false, "new DoWork()", false, true, "Unit", true)]
@@ -83,9 +88,10 @@ public class ImportedWrapperGenerationTests
         }
 
         var qualifier = withAlias ? "external::Wrappers" : "Wrappers";
+        var group = factory.StartsWith("Nested", StringComparison.Ordinal) ? "Holder" : "Recipes";
         var call = withResilience
             ? $"{child}.{factory}(System.TimeSpan.FromSeconds(5))"
-            : $"{qualifier}.Steps.{factory}({child})";
+            : $"{qualifier}.{group}.{factory}({child})";
         var expression =
             asRoot ? call
             : isQuerySource ? $"from value in {call} select value + 1" : $"new Forward<int>({call})";
@@ -93,9 +99,12 @@ public class ImportedWrapperGenerationTests
             $$"""
             {{(withAlias ? "extern alias external;" : "")}}
             using Foam;
+            using {{qualifier}};
             {{(withResilience ? "using Foam.Resilience;" : "")}}
 
             namespace Application;
+
+            {{GroupedInputs}}
 
             [Step]
             public sealed partial record Read
@@ -195,12 +204,12 @@ public class ImportedWrapperGenerationTests
             namespace Application;
 
             [Step] public sealed partial record Read { private int Execute() => 42; }
-            [Step] public sealed partial record Echo<T>(T Value) { private T Execute() => Value; }
+            {{GroupedInputs}}
             {{extra}}
             [Step] public sealed partial record Report
             {
                 private IStep<int> Execute()
-                    => W3.Steps.Guarded<int>(new Read()).Then(x => W3.Steps.Guarded(Steps.Echo(x)));
+                    => W3.Recipes.Guarded<int>(new Read()).Then(x => W3.Recipes.Guarded(Inputs.Echo(x)));
             }
             """,
             reference: CreateProducer("W3").EmitReference(metadataOnly: true));
@@ -213,16 +222,15 @@ public class ImportedWrapperGenerationTests
     }
 
     [Theory]
-    [InlineData("W3.Steps.Pair<int>(new Read().Pair(new Read()), new Read())", "new Read().Pair(new Read())")]
     [InlineData(
-        "W3.Steps.Guarded<int>(new Read()).Then(x => W3.Steps.Guarded(Steps.Echo(Steps.Echo(x))))",
-        "W3.Steps.Guarded(Steps.Echo(Steps.Echo(x)))")]
+        "W3.Recipes.Guarded<int>(new Read()).Then(x => W3.Recipes.Guarded(Inputs.Echo(Inputs.Echo(x))))",
+        "W3.Recipes.Guarded(Inputs.Echo(Inputs.Echo(x)))")]
     [InlineData(
-        "W3.Steps.Pair<int>(true ? W3.Steps.InnerOpen(new Read()) : W3.Steps.InnerOpen(new Read()), new Read())",
-        "true ? W3.Steps.InnerOpen(new Read()) : W3.Steps.InnerOpen(new Read())")]
+        "W3.Recipes.Pair<int>(true ? W3.Recipes.Closed(new Read()) : W3.Recipes.Closed(new Read()), new Read())",
+        "true ? W3.Recipes.Closed(new Read()) : W3.Recipes.Closed(new Read())")]
     [InlineData(
-        "W3.Steps.Guarded<int>(new Read()).Then(x => W3.Steps.Guarded(Steps.Echo(Steps.Echo(x))))",
-        "W3.Steps.Guarded(Steps.Echo(Steps.Echo(x)))",
+        "W3.Recipes.Guarded<int>(new Read()).Then(x => W3.Recipes.Guarded(Inputs.Echo(Inputs.Echo(x))))",
+        "W3.Recipes.Guarded(Inputs.Echo(Inputs.Echo(x)))",
         "public sealed class T;")]
     public void Generate_Should_ReportAtTheCall_When_AnImportedTypeStaysOpen(
         string expression,
@@ -238,7 +246,7 @@ public class ImportedWrapperGenerationTests
             namespace Application;
 
             [Step] public sealed partial record Read { private int Execute() => 42; }
-            [Step] public sealed partial record Echo<T>(T Value) { private T Execute() => Value; }
+            {{GroupedInputs}}
             {{extra}}
             [Step] public sealed partial record Report { private IStep<int> Execute() => {{expression}}; }
             """,
@@ -270,25 +278,26 @@ public class ImportedWrapperGenerationTests
     }
 
     [Theory]
-    [InlineData("Pair", "Wrappers.Steps.InnerOpen(new Read())")]
-    [InlineData("Pair<int>", "Wrappers.Steps.InnerOpen(new Read())")]
-    [InlineData("Pair", "Wrappers.Steps.GuardedTagged(new Read(), \"x\")")]
-    [InlineData("Pair<int>", "Wrappers.Steps.GuardedTagged(new Read(), \"x\")")]
-    [InlineData("Pair", "Wrappers.Steps.InnerOpen(new Read())", true)]
+    [InlineData("Pair", "Wrappers.Recipes.Closed(new Read())")]
+    [InlineData("Pair<int>", "Wrappers.Recipes.Closed(new Read())")]
+    [InlineData("Pair", "Wrappers.Recipes.GuardedTagged(new Read(), \"x\")")]
+    [InlineData("Pair<int>", "Wrappers.Recipes.GuardedTagged(new Read(), \"x\")")]
+    [InlineData("Pair", "Wrappers.Recipes.Closed(new Read())", true)]
     public void Generate_Should_ReportTheInnerCall_When_AnImportedArgumentTypeIsOpen(
         string factory,
         string innerCall,
         bool nested = false)
     {
         // arrange
-        var expression = $"Wrappers.Steps.{factory}({innerCall}, new Read())";
+        var expression = $"Wrappers.Recipes.{factory}({innerCall}, new Read())";
         if (nested)
         {
-            expression = $"Wrappers.Steps.Guarded({expression})";
+            expression = $"Wrappers.Recipes.Guarded({expression})";
         }
         var test = new CompilationTest(
             $$"""
             using Foam;
+            using Wrappers;
 
             namespace Application;
 
@@ -314,13 +323,14 @@ public class ImportedWrapperGenerationTests
     }
 
     [Fact]
-    public async Task Generate_Should_ReportTheCall_When_AnImportedWrapperTypeCannotBeInferred()
+    public async Task Generate_Should_InferBothArguments_When_AnImportedWrapperMapsAChild()
     {
         // arrange
-        const string call = "Wrappers.Steps.Map(new Read(), static (int value) => value + 1)";
-        const string explicitCall = "Wrappers.Steps.Map<int, int>(new Read(), static (int value) => value + 1)";
+        const string call = "Wrappers.Recipes.Map(new Read(), static (int value) => value + 1)";
+        const string explicitCall = "Wrappers.Recipes.Map<int, int>(new Read(), static (int value) => value + 1)";
         const string source = $$"""
             using Foam;
+            using Wrappers;
 
             namespace Application;
 
@@ -336,30 +346,23 @@ public class ImportedWrapperGenerationTests
                 private IStep<int> Execute() => {{call}};
             }
             """;
-        var reference = CreateProducer().EmitReference(metadataOnly: true);
+        var producer = CreateProducer();
+        var reference = producer.EmitReference(metadataOnly: true);
         var test = new CompilationTest(source, reference: reference);
 
         // act
         var run = test.Run();
 
         // assert
-        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM206", diagnostic.Id);
-        Assert.Equal(
-            call,
-            diagnostic
-                .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
-                .ToString(diagnostic.Location.SourceSpan));
-        Assert.Contains(
-            $"Specify the type arguments explicitly: '{explicitCall}'.",
-            diagnostic.GetMessage(),
-            StringComparison.Ordinal);
-        run.EmitReference();
+        run.AssertValid();
+        Assert.Empty(await run.AnalyzeAsync());
+        await AssertParityAsync(producer, run, 43);
 
         var repaired = source.Replace(call, explicitCall, StringComparison.Ordinal);
         var repairedRun = new CompilationTest(repaired, reference: reference).Run();
         Assert.Empty(await repairedRun.AnalyzeAsync());
         repairedRun.AssertValid();
+        await AssertParityAsync(producer, repairedRun, 43);
     }
 
     [Theory]
@@ -418,6 +421,7 @@ public class ImportedWrapperGenerationTests
         // arrange
         const string source = """
             using Foam;
+            using Wrappers;
 
             namespace Application;
 
@@ -437,11 +441,11 @@ public class ImportedWrapperGenerationTests
             [Step] public sealed partial record Echo<T>(T Value) { private T Execute() => Value; }
             EXTRA
             """;
-        var call = $"Wrappers.Steps.{factory}({leaf})";
-        var example = $"Wrappers.Steps.{factory}<{typeArguments}>({leaf})";
+        var call = $"Wrappers.Recipes.{factory}({leaf})";
+        var example = $"Wrappers.Recipes.{factory}<{typeArguments}>({leaf})";
         var producer = CreateProducer();
         var reference = producer.EmitReference(metadataOnly: true);
-        var expression = nested ? $"Wrappers.Steps.Pair<int>({call}, new Read())" : composition.Replace("CALL", call);
+        var expression = nested ? $"Wrappers.Recipes.Pair<int>({call}, new Read())" : composition.Replace("CALL", call);
         var authored = source.Replace("CALL", expression).Replace("EXTRA", extra);
         if (resilience)
         {
@@ -506,17 +510,18 @@ public class ImportedWrapperGenerationTests
     public void Generate_Should_RejectTheCalleeParameter_When_TheOwnerHasAParameterWithTheSameName()
     {
         // arrange
-        const string call = "Wrappers.Steps.Guarded(Steps.Echo(Steps.Echo(x)))";
+        const string call = "Wrappers.Recipes.Guarded(Inputs.Echo(Inputs.Echo(x)))";
         var test = new CompilationTest(
             $$"""
             using Foam;
+            using Wrappers;
             namespace Application;
 
             [Step] public sealed partial record Read { private int Execute() => 42; }
-            [Step] public sealed partial record Echo<T>(T Value) { private T Execute() => Value; }
+            {{GroupedInputs}}
             [Step] public sealed partial record G<T>(IStep<T> Child, T Value)
             {
-                private IStep<T> Execute() => Child.Then(Wrappers.Steps.Guarded<int>(new Read())
+                private IStep<T> Execute() => Child.Then(Wrappers.Recipes.Guarded<int>(new Read())
                     .Then(x => {{call}})).Map(_ => Value);
             }
             """,
@@ -537,8 +542,8 @@ public class ImportedWrapperGenerationTests
 
     // The child has the type of the earlier value, not the type parameter that has the same name in the owner.
     [Theory]
-    [InlineData("Wrappers.Steps.Guarded<int>(Steps.Echo(x))")]
-    [InlineData("Wrappers.Steps.Guarded(Steps.Echo(x))")]
+    [InlineData("Wrappers.Recipes.Guarded<int>(Inputs.Echo(x))")]
+    [InlineData("Wrappers.Recipes.Guarded(Inputs.Echo(x))")]
     public async Task Generate_Should_InferTheTypeOfTheChild_When_TheOwnerHasAParameterWithTheSameName(string call)
     {
         // arrange
@@ -546,16 +551,17 @@ public class ImportedWrapperGenerationTests
         var test = new CompilationTest(
             $$"""
             using Foam;
+            using Wrappers;
             namespace Application;
 
             [Step] public sealed partial record Read { private int Execute() => 42; }
-            [Step] public sealed partial record Echo<T>(T Value) { private T Execute() => Value; }
+            {{GroupedInputs}}
             [Step] public sealed partial record G<T>(IStep<T> Child, T Value)
             {
                 private IStep<T> Execute()
                     => Child.Then(new Read().Then(x => {{call}})).Map(y => y == 42 ? Value : default!);
             }
-            [Step] public sealed partial record Report { private IStep<int> Execute() => Steps.G(new Read(), 7); }
+            [Step] public sealed partial record Report { private IStep<int> Execute() => new G<int>(new Read(), 7); }
             """,
             reference: producer.EmitReference(metadataOnly: true));
 
@@ -575,11 +581,12 @@ public class ImportedWrapperGenerationTests
         var test = new CompilationTest(
             """
             using Foam;
+            using Wrappers;
             namespace Application;
 
             [Step] public sealed partial record G<T>(IStep<T> Child)
             {
-                private IStep<T> Execute() => Wrappers.Steps.Guarded(Child);
+                private IStep<T> Execute() => Wrappers.Recipes.Guarded(Child);
             }
             """,
             reference: CreateProducer().EmitReference(metadataOnly: true));
@@ -646,20 +653,21 @@ public class ImportedWrapperGenerationTests
         // arrange
         var producer = CreateProducer();
         var resultType = explicitArguments ? "long" : "int";
-        var factory = explicitArguments ? "MapSwapped<long, int>" : "MapSwapped";
+        var factory = explicitArguments ? "ReferenceMap<long, int>" : "ReferenceMap";
         var pair = explicitArguments ? "Pair<long>" : "Pair";
         var other = explicitArguments ? "new ReadLong()" : "new Read()";
         var consumer = new CompilationTest(
             $$"""
             using Foam;
+            using Wrappers;
             namespace Application;
 
             [Step] public sealed partial record Read { private int Execute() => 42; }
             [Step] public sealed partial record ReadLong { private long Execute() => 9; }
             [Step] public sealed partial record Report
             {
-                private IStep<{{resultType}}> Execute() => Wrappers.Steps.{{pair}}(
-                    Wrappers.Steps.{{factory}}(new Read(), static (int value) => value + 1), {{other}});
+                private IStep<{{resultType}}> Execute() => Wrappers.Recipes.{{pair}}(
+                    Wrappers.Recipes.{{factory}}(new Read(), static (int value) => value + 1), {{other}});
             }
             """,
             reference: producer.EmitReference(metadataOnly: true));
@@ -681,25 +689,25 @@ public class ImportedWrapperGenerationTests
     }
 
     [Theory]
-    [InlineData("Wrappers.Steps.Pair(CALL, new Read())", "InnerOpen", "int", "new Read()")]
-    [InlineData("Wrappers.Steps.Pair<int>(CALL, new Read())", "InnerOpen", "int", "new Read()")]
-    [InlineData("Wrappers.Steps.Pair(other: CALL, body: new Read())", "InnerOpen", "int", "new Read()")]
-    [InlineData("Wrappers.Steps.Pair((CALL), new Read())", "InnerOpen", "int", "new Read()")]
-    [InlineData("Wrappers.Steps.Pair(CALL!, new Read())", "InnerOpen", "int", "new Read()")]
-    [InlineData("Wrappers.Steps.Pair<int>(CALL!, new Read())", "InnerOpen", "int", "new Read()")]
-    [InlineData("Wrappers.Steps.Pair<int>((CALL)!, new Read())", "InnerOpen", "int", "new Read()")]
-    [InlineData("Wrappers.Steps.Pair<int>(CALL, new Read())", "InnerOpen", "int", "new ReadTask()")]
+    [InlineData("Wrappers.Recipes.Pair(CALL, new Read())", "Closed", "int", "new Read()")]
+    [InlineData("Wrappers.Recipes.Pair<int>(CALL, new Read())", "Closed", "int", "new Read()")]
+    [InlineData("Wrappers.Recipes.Pair(other: CALL, body: new Read())", "Closed", "int", "new Read()")]
+    [InlineData("Wrappers.Recipes.Pair((CALL), new Read())", "Closed", "int", "new Read()")]
+    [InlineData("Wrappers.Recipes.Pair(CALL!, new Read())", "Closed", "int", "new Read()")]
+    [InlineData("Wrappers.Recipes.Pair<int>(CALL!, new Read())", "Closed", "int", "new Read()")]
+    [InlineData("Wrappers.Recipes.Pair<int>((CALL)!, new Read())", "Closed", "int", "new Read()")]
+    [InlineData("Wrappers.Recipes.Pair<int>(CALL, new Read())", "Closed", "int", "new ReadTask()")]
     [InlineData(
-        "Wrappers.Steps.Guarded(Wrappers.Steps.Pair<int>(CALL, new Read()))"
+        "Wrappers.Recipes.Guarded(Wrappers.Recipes.Pair<int>(CALL, new Read()))"
             + ".Timeout(System.TimeSpan.FromSeconds(5))",
-        "InnerOpen",
+        "Closed",
         "int",
         "new Read()",
         true)]
-    [InlineData("Wrappers.Steps.Pair(CALL, new Read())", "GuardedTagged", "int, string", "new Read(), \"x\"")]
-    [InlineData("Wrappers.Steps.Pair<int>(CALL, new Read())", "GuardedTagged", "int, string", "new Read(), \"x\"")]
-    [InlineData("Wrappers.Steps.Pair(CALL, new Read())", "PairInner", "int", "new Read(), new Read()")]
-    [InlineData("Wrappers.Steps.Pair<int>(CALL, new Read())", "PairInner", "int", "new Read(), new Read()")]
+    [InlineData("Wrappers.Recipes.Pair(CALL, new Read())", "GuardedTagged", "int, string", "new Read(), \"x\"")]
+    [InlineData("Wrappers.Recipes.Pair<int>(CALL, new Read())", "GuardedTagged", "int, string", "new Read(), \"x\"")]
+    [InlineData("Wrappers.Recipes.Pair(CALL, new Read())", "ClosedPair", "int", "new Read(), new Read()")]
+    [InlineData("Wrappers.Recipes.Pair<int>(CALL, new Read())", "ClosedPair", "int", "new Read(), new Read()")]
     public async Task Generate_Should_OfferTypeAdvice_When_TheExplicitFactoryProducesAnEquivalentPlan(
         string composition,
         string factory,
@@ -710,6 +718,7 @@ public class ImportedWrapperGenerationTests
         // arrange
         const string source = """
             using Foam;
+            using Wrappers;
             namespace Application;
 
             [Step] public sealed partial record Read { private int Execute() => 42; }
@@ -721,8 +730,8 @@ public class ImportedWrapperGenerationTests
             """;
         var producer = CreateProducer();
         var reference = producer.EmitReference(metadataOnly: true);
-        var call = $"Wrappers.Steps.{factory}({arguments})";
-        var explicitCall = $"Wrappers.Steps.{factory}<{typeArguments}>({arguments})";
+        var call = $"Wrappers.Recipes.{factory}({arguments})";
+        var explicitCall = $"Wrappers.Recipes.{factory}<{typeArguments}>({arguments})";
         var original = source.Replace("COMPOSITION", composition.Replace("CALL", call));
         if (resilience)
         {
@@ -749,10 +758,10 @@ public class ImportedWrapperGenerationTests
     }
 
     [Theory]
-    [InlineData("OrElse(f => f switch { Lost => Wrappers.Steps.Pair<int>(CALL!, new Read()), _ => f })", "Guarded")]
-    [InlineData("OrElse(f => Wrappers.Steps.Pair<int>(CALL!, new Read()))", "Guarded")]
-    [InlineData("OrElse(f => Wrappers.Steps.Pair(CALL, new Read()))", "InnerOpen")]
-    [InlineData("OrElse(f => f switch { Lost => Wrappers.Steps.Pair(CALL, new Read()), _ => f })", "InnerOpen")]
+    [InlineData("OrElse(f => f switch { Lost => Wrappers.Recipes.Pair<int>(CALL!, new Read()), _ => f })", "Guarded")]
+    [InlineData("OrElse(f => Wrappers.Recipes.Pair<int>(CALL!, new Read()))", "Guarded")]
+    [InlineData("OrElse(f => Wrappers.Recipes.Pair(CALL, new Read()))", "Closed")]
+    [InlineData("OrElse(f => f switch { Lost => Wrappers.Recipes.Pair(CALL, new Read()), _ => f })", "Closed")]
     public async Task Generate_Should_OfferTypeAdvice_When_ARecoveryCallbackHasACleanRepair(
         string recovery,
         string factory)
@@ -760,10 +769,11 @@ public class ImportedWrapperGenerationTests
         // arrange
         var producer = CreateProducer();
         var reference = producer.EmitReference(metadataOnly: true);
-        var call = $"Wrappers.Steps.{factory}(new Read())";
-        var repair = $"Wrappers.Steps.{factory}<int>(new Read())";
+        var call = $"Wrappers.Recipes.{factory}(new Read())";
+        var repair = $"Wrappers.Recipes.{factory}<int>(new Read())";
         var original = $$"""
             using Foam;
+            using Wrappers;
             namespace Application;
 
             public sealed record Lost;
@@ -843,7 +853,7 @@ public class ImportedWrapperGenerationTests
             }
             """;
         var reference = imported ? CreateProducer().EmitReference(metadataOnly: true) : null;
-        var factory = imported ? "Wrappers.Steps" : "Wrappers.S";
+        var factory = imported ? "Wrappers.Recipes" : "Wrappers.S";
         var composition = plan.Replace("WRAPPERS", factory, StringComparison.Ordinal)
             .Replace("OTHER", imported ? "new Read()" : "1", StringComparison.Ordinal);
         var call = $"{factory}.Guarded(new Read())";
@@ -861,7 +871,7 @@ public class ImportedWrapperGenerationTests
                 (
                     "FOAM206",
                     $"Foam cannot infer the type arguments for '{call}' in 'Application.Report'. "
-                        + "Specify the type arguments explicitly: 'Wrappers.Steps.Guarded<int>(new Read())'. "
+                        + "Specify the type arguments explicitly: 'Wrappers.Recipes.Guarded<int>(new Read())'. "
                         + "See https://chillicream.com/docs/foam/diagnostics/foam206 or docs/diagnostics/foam206.md in the Foam package."),
                 Assert.Single(expected));
         }
@@ -876,7 +886,7 @@ public class ImportedWrapperGenerationTests
             var test = new CompilationTest(
                 $$"""
                 using Foam;
-                {{(imported ? "" : "using Wrappers;")}}
+                using Wrappers;
                 namespace Application;
 
                 public sealed record Lost;
@@ -987,12 +997,13 @@ public class ImportedWrapperGenerationTests
         var test = new CompilationTest(
             """
             using Foam;
+            using Wrappers;
             [Step] public sealed partial record Read { private int Execute() => 42; }
             [Step] public sealed partial record Echo<T>(T Value) { private T Execute() => Value; }
             [Step] public sealed partial record Report
             {
                 private IStep<int> Execute() => new Read().Do(x =>
-                    Wrappers.Steps.Pair(Wrappers.Steps.InnerOpen(new Echo<int>(x)), new Read())!);
+                    Wrappers.Recipes.Pair(Wrappers.Recipes.Closed(new Echo<int>(x)), new Read())!);
             }
             """,
             reference: CreateProducer().EmitReference(metadataOnly: true));
@@ -1003,10 +1014,7 @@ public class ImportedWrapperGenerationTests
         // assert
         var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("FOAM206", diagnostic.Id);
-        Assert.Contains(
-            "Wrappers.Steps.InnerOpen(new Echo<int>(x))",
-            diagnostic.GetMessage(),
-            StringComparison.Ordinal);
+        Assert.Contains("Wrappers.Recipes.Closed(new Echo<int>(x))", diagnostic.GetMessage(), StringComparison.Ordinal);
         Assert.DoesNotContain(
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
             static item => item.Id == "CS0246");
@@ -1014,14 +1022,14 @@ public class ImportedWrapperGenerationTests
     }
 
     [Theory]
-    [InlineData("Wrappers.Steps.Pair<int>(Wrappers.Steps.Closed(new Read()), new Read().Pair(new Read()))")]
-    [InlineData("Wrappers.Steps.Closed(new Holds(Flow.Ok(42)))")]
-    [InlineData("new Read().Do(Wrappers.Steps.Closed(new Read()))")]
-    [InlineData("new Read().Do(x => Wrappers.Steps.Pair(Wrappers.Steps.InnerOpen(new Echo<int>(x)), new Read()))")]
+    [InlineData("Wrappers.Recipes.Pair<int>(Wrappers.Recipes.Closed(new Read()), new Read().Pair(new Read()))")]
+    [InlineData("Wrappers.Recipes.Closed(new Holds(Flow.Ok(42)))")]
+    [InlineData("new Read().Do(Wrappers.Recipes.Closed(new Read()))")]
+    [InlineData("new Read().Do(x => Wrappers.Recipes.Pair(Wrappers.Recipes.Closed(new Echo<int>(x)), new Read()))")]
     [InlineData(
-        "Wrappers.Steps.Map(new Read(), (int value) => value)"
-            + ".Then(value => Wrappers.Steps.Guarded(Steps.Echo(Steps.Echo(value))))")]
-    [InlineData("Wrappers.Steps.Zip(Wrappers.Steps.Closed(new Read()), new Read(), (int a, int b) => a + b)")]
+        "Wrappers.Recipes.Map(new Read(), (int value) => value)"
+            + ".Then(value => Wrappers.Recipes.Guarded(Inputs.Echo(Inputs.Echo(value))))")]
+    [InlineData("Wrappers.Recipes.Zip(Wrappers.Recipes.Closed(new Read()), new Read(), (int a, int b) => a + b)")]
     public void Generate_Should_OmitExplicitTypeAdvice_When_TheRepairedCompositionCannotBeVerified(string expression)
     {
         // arrange
@@ -1034,6 +1042,7 @@ public class ImportedWrapperGenerationTests
 
             [Step] public sealed partial record Read(int Value = 42) { private int Execute() => Value; }
             [Step] public sealed partial record Holds(IStep<int> Child) { private int Execute() => 42; }
+            {{GroupedInputs}}
             [Step] public sealed partial record Echo<T>(T Value) { private T Execute() => Value; }
             [Step] public sealed partial record Report { private IStep<int> Execute() => {{expression}}; }
             """,
@@ -1058,12 +1067,13 @@ public class ImportedWrapperGenerationTests
             """
             #nullable enable
             using Foam;
+            using Wrappers;
             namespace Application;
 
             [Step] public sealed partial record ReadText { private string? Execute() => null; }
             [Step] public sealed partial record Report
             {
-                private IStep<string?> Execute() => Wrappers.Steps.ClassClosed(new ReadText());
+                private IStep<string?> Execute() => Wrappers.Recipes.ClassClosed(new ReadText());
             }
             """,
             reference: CreateProducer().EmitReference(metadataOnly: true));
@@ -1087,6 +1097,7 @@ public class ImportedWrapperGenerationTests
         var test = new CompilationTest(
             """
             using Foam;
+            using Wrappers;
 
             namespace Application;
 
@@ -1099,7 +1110,7 @@ public class ImportedWrapperGenerationTests
             [Step]
             public sealed partial record Report
             {
-                private IStep<string> Execute() => Wrappers.Steps.Constrained(new ReadText());
+                private IStep<string> Execute() => Wrappers.Recipes.Constrained(new ReadText());
             }
             """,
             reference: CreateProducer().EmitReference(metadataOnly: true));
@@ -1121,121 +1132,124 @@ public class ImportedWrapperGenerationTests
     }
 
     [Theory]
-    [InlineData("new Forward<int>(Wrappers.Steps.Guarded(new Read()))", 42)]
-    [InlineData("Wrappers.Steps.Pair(Wrappers.Steps.Guarded(new Read()), new Read())", 42)]
-    [InlineData("Wrappers.Steps.Pair(Steps.Read(), Steps.Fine())", 42)]
-    [InlineData("Wrappers.Steps.Pair(other: Steps.Fine(), body: Steps.Read())", 42)]
+    [InlineData("new Forward<int>(Wrappers.Recipes.Guarded(new Read()))", 42)]
+    [InlineData("Wrappers.Recipes.Pair(Wrappers.Recipes.Guarded(new Read()), new Read())", 42)]
+    [InlineData("Wrappers.Recipes.Pair(Inputs.Read(), Inputs.Fine())", 42)]
+    [InlineData("Wrappers.Recipes.Pair(other: Inputs.Fine(), body: Inputs.Read())", 42)]
     [InlineData(
-        "Wrappers.Steps.Pair(Steps.Echo<string?>(null), Flow.Ok<string?>(\"label\")).Map(value => value?.Length ?? 0)",
+        "Wrappers.Recipes.Pair(Inputs.Echo<string?>(null), Flow.Ok<string?>(\"label\")).Map(value => value?.Length ?? 0)",
         0)]
-    [InlineData("Wrappers.Steps.LabeledPair(label: Steps.Echo(1), body: Steps.Read(), other: Steps.Fine())", 42)]
-    [InlineData("Wrappers.Steps.LabeledPair(Steps.Read(), Steps.Echo(1), Steps.Fine())", 42)]
-    [InlineData("Wrappers.Steps.LabeledPair(body: Steps.Read(), other: Steps.Fine(), label: Steps.Echo(1))", 42)]
-    [InlineData("Wrappers.Steps.Pair((IStep<int>)Wrappers.Steps.Guarded(new Read()), new Read())", 42)]
-    [InlineData("Wrappers.Steps.Pair(((IStep<int>)Wrappers.Steps.Guarded(new Read()))!, new Read())", 42)]
-    [InlineData("Wrappers.Steps.Pair(Wrappers.Steps.Guarded(new Read()) as IStep<int>, new Read())", 42)]
-    [InlineData("Wrappers.Steps.Pair(Wrappers.Steps.Erred<int, Fails.Error>(new Fails(1)), new Read())", 1)]
+    [InlineData("Wrappers.Recipes.LabeledPair(label: Inputs.Echo(1), body: Inputs.Read(), other: Inputs.Fine())", 42)]
+    [InlineData("Wrappers.Recipes.LabeledPair(Inputs.Read(), Inputs.Echo(1), Inputs.Fine())", 42)]
+    [InlineData("Wrappers.Recipes.LabeledPair(body: Inputs.Read(), other: Inputs.Fine(), label: Inputs.Echo(1))", 42)]
+    [InlineData("Wrappers.Recipes.Pair((IStep<int>)Wrappers.Recipes.Guarded(new Read()), new Read())", 42)]
+    [InlineData("Wrappers.Recipes.Pair(((IStep<int>)Wrappers.Recipes.Guarded(new Read()))!, new Read())", 42)]
+    [InlineData("Wrappers.Recipes.Pair(Wrappers.Recipes.Guarded(new Read()) as IStep<int>, new Read())", 42)]
+    [InlineData("Wrappers.Recipes.Pair(Wrappers.Recipes.Erred<int, Fails.Error>(new Fails(1)), new Read())", 1)]
     [InlineData(
-        "Wrappers.Steps.Pair(new Read().Timeout<int>(System.TimeSpan.FromSeconds(5)), new Read())",
+        "Wrappers.Recipes.Pair(new Read().Timeout<int>(System.TimeSpan.FromSeconds(5)), new Read())",
         42,
         false,
         true)]
     [InlineData("new Echo<int>(42).Timeout(System.TimeSpan.FromSeconds(5))", 42, false, true)]
-    [InlineData("Wrappers.Steps.NestedGeneric(Wrappers.Steps.Guarded(new Read()))", 42)]
-    [InlineData("Wrappers.Steps.Guarded(Steps.Echo(42))", 42)]
-    [InlineData("Wrappers.Steps.Guarded(Wrappers.Steps.Pair(new Read(), new Read()))", 42)]
+    [InlineData("Wrappers.Holder.NestedGeneric(Wrappers.Recipes.Guarded(new Read()))", 42)]
+    [InlineData("Wrappers.Recipes.Guarded(Inputs.Echo(42))", 42)]
+    [InlineData("Wrappers.Recipes.Guarded(Wrappers.Recipes.Pair(new Read(), new Read()))", 42)]
     [InlineData(
-        "ProbeLib.Steps.Pick(ProbeLib.Steps.Pick(new NeedsA(), new Fine()), new Fine())",
+        "ProbeLib.Recipes.Pick(ProbeLib.Recipes.Pick(new NeedsA(), new Fine()), new Fine())",
         1,
         false,
         false,
         null,
         "ProbeLib")]
     [InlineData(
-        "ProbeLib.Steps.PickLast(new Fine(), ProbeLib.Steps.PickLast(new Fine(), new NeedsA()))",
+        "ProbeLib.Recipes.PickLast(new Fine(), ProbeLib.Recipes.PickLast(new Fine(), new NeedsA()))",
         1,
         false,
         false,
         null,
         "ProbeLib")]
     [InlineData(
-        "ProbeLib.Steps.PickLast(new Fine(), ProbeLib.Steps.Pick(new NeedsA(), new Fine()))",
+        "ProbeLib.Recipes.PickLast(new Fine(), ProbeLib.Recipes.Pick(new NeedsA(), new Fine()))",
         1,
         false,
         false,
         null,
         "ProbeLib")]
     [InlineData(
-        "ProbeLib.Steps.PickLast(new NeedsA(), ProbeLib.Steps.PickLast(new Fine(), new Fine()))",
+        "ProbeLib.Recipes.PickLast(new NeedsA(), ProbeLib.Recipes.PickLast(new Fine(), new Fine()))",
         3,
         false,
         false,
         null,
         "ProbeLib")]
     [InlineData(
-        "ProbeLib.Steps.Pick(new Fine(), ProbeLib.Steps.Pick(new NeedsA(), new Fine()))",
+        "ProbeLib.Recipes.Pick(new Fine(), ProbeLib.Recipes.Pick(new NeedsA(), new Fine()))",
         3,
         false,
         false,
         null,
         "ProbeLib")]
     [InlineData(
-        "Extras.Steps.Pair(Extras.Steps.Pair(new Read(), new Read()), new Read())",
+        "Extras.Recipes.Pair(Extras.Recipes.Pair(new Read(), new Read()), new Read())",
         42,
         false,
         false,
         null,
         "Extras")]
-    [InlineData("Wrappers.Steps.Guarded(new DoWork())", null)]
+    [InlineData("Wrappers.Recipes.Guarded(new DoWork())", null)]
     [InlineData("new DoWork().Timeout(System.TimeSpan.FromSeconds(5))", null, false, true)]
     [InlineData("new Read().Nested()", 42)]
     [InlineData("from value in new Read().Nested() select value + 1", 43)]
     [InlineData("new Read().Nested()", 42, true)]
     [InlineData(
-        "Wrappers.Steps.Pair(Wrappers.Steps.InnerOpen(new Read()), new Read())",
+        "Wrappers.Recipes.Pair(Wrappers.Recipes.Closed(new Read()), new Read())",
         42,
         false,
         false,
-        "Wrappers.Steps.InnerOpen(new Read())")]
+        "Wrappers.Recipes.Closed(new Read())")]
     [InlineData(
-        "Wrappers.Steps.Pair<int>(Wrappers.Steps.InnerOpen(new Read()), new Read())",
+        "Wrappers.Recipes.Pair<int>(Wrappers.Recipes.Closed(new Read()), new Read())",
         42,
         false,
         false,
-        "Wrappers.Steps.InnerOpen(new Read())")]
+        "Wrappers.Recipes.Closed(new Read())")]
     [InlineData(
-        "Wrappers.Steps.Pair(Wrappers.Steps.GuardedTagged(new Read(), \"x\"), new Read())",
+        "Wrappers.Recipes.Pair(Wrappers.Recipes.GuardedTagged(new Read(), \"x\"), new Read())",
         42,
         false,
         false,
-        "Wrappers.Steps.GuardedTagged(new Read(), \"x\")")]
+        "Wrappers.Recipes.GuardedTagged(new Read(), \"x\")")]
     [InlineData(
-        "Wrappers.Steps.Pair<int>(Wrappers.Steps.GuardedTagged(new Read(), \"x\"), new Read())",
+        "Wrappers.Recipes.Pair<int>(Wrappers.Recipes.GuardedTagged(new Read(), \"x\"), new Read())",
         42,
         false,
         false,
-        "Wrappers.Steps.GuardedTagged(new Read(), \"x\")")]
-    [InlineData("new Read().Then(Wrappers.Steps.Guarded(new Read()))", 42)]
-    [InlineData("new Read().OrElse(Wrappers.Steps.Guarded(new Read()))", 42, false, false, null, "Wrappers", "FOAM309")]
-    [InlineData("new Read().Do(Wrappers.Steps.Guarded(new Read()))", 42)]
-    [InlineData("new Read().Then(Wrappers.Steps.Pair(new Read(), new Read()))", 42)]
+        "Wrappers.Recipes.GuardedTagged(new Read(), \"x\")")]
+    [InlineData("new Read().Then(Wrappers.Recipes.Guarded(new Read()))", 42)]
     [InlineData(
-        "new Read().OrElse(Wrappers.Steps.Pair(new Read(), new Read()))",
+        "new Read().OrElse(Wrappers.Recipes.Guarded(new Read()))",
         42,
         false,
         false,
         null,
         "Wrappers",
         "FOAM309")]
-    [InlineData("Flow.Provide(Wrappers.Steps.Guarded(new Read()), \"res\")", 42)]
-    [InlineData("new Read().Finally(Wrappers.Steps.Guarded(new DoWork()))", 42)]
-    [InlineData("new Read().Then(Wrappers.Steps.Guarded(Steps.Echo(1)))", 1)]
-    [InlineData("Flow.Using(Wrappers.Steps.Guarded(new OpenRes()), r => new Echo<int>(r.V))", 5)]
+    [InlineData("new Read().Do(Wrappers.Recipes.Guarded(new Read()))", 42, false, false, null, "Wrappers", "FOAM208")]
+    [InlineData("new Read().Then(Wrappers.Recipes.Pair(new Read(), new Read()))", 42)]
     [InlineData(
-        "new Read().Then(new Read().Timeout(System.TimeSpan.FromSeconds(5)))",
+        "new Read().OrElse(Wrappers.Recipes.Pair(new Read(), new Read()))",
         42,
         false,
-        true)]
+        false,
+        null,
+        "Wrappers",
+        "FOAM309")]
+    [InlineData("Flow.Provide(Wrappers.Recipes.Guarded(new Read()), \"res\")", 42)]
+    [InlineData("new Read().Finally(Wrappers.Recipes.Guarded(new DoWork()))", 42)]
+    [InlineData("new Read().Then(Wrappers.Recipes.Guarded(Inputs.Echo(1)))", 1)]
+    [InlineData("Flow.Using(Wrappers.Recipes.Guarded(new OpenRes()), r => new Echo<int>(r.V))", 5)]
+    [InlineData("new Read().Then(new Read().Timeout(System.TimeSpan.FromSeconds(5)))", 42, false, true)]
     [InlineData(
         "new Read().OrElse(new Read().Timeout(System.TimeSpan.FromSeconds(5)))",
         42,
@@ -1244,30 +1258,27 @@ public class ImportedWrapperGenerationTests
         null,
         "Wrappers",
         "FOAM309")]
-    [InlineData("Wrappers.Steps.Pair(new Read(), new Read()).Then(Wrappers.Steps.Guarded(new Read()))", 42)]
-    [InlineData("new Read().Then(Wrappers.Steps.Guarded(new Read())).Map(v => v + 1)", 43)]
+    [InlineData("Wrappers.Recipes.Pair(new Read(), new Read()).Then(Wrappers.Recipes.Guarded(new Read()))", 42)]
+    [InlineData("W3.Recipes.Pair<int>(new Read().Pair(new Read()), new Read())", 42, false, false, null, "W3")]
+    [InlineData("new Read().Then(Wrappers.Recipes.Guarded(new Read())).Map(v => v + 1)", 43)]
+    [InlineData("new Read().Do(new DoWork().Timeout(System.TimeSpan.FromSeconds(5)))", 42, false, true)]
     [InlineData(
-        "new Read().Do(new DoWork().Timeout(System.TimeSpan.FromSeconds(5)))",
-        42,
-        false,
-        true)]
-    [InlineData(
-        "W3.Steps.Pair(W3.Steps.Pair<int>(W3.Steps.Pair(new Read(), new Read()), new Read()), new Read())",
+        "W3.Recipes.Pair(W3.Recipes.Pair<int>(W3.Recipes.Pair(new Read(), new Read()), new Read()), new Read())",
         42,
         false,
         false,
         null,
         "W3")]
     [InlineData(
-        "W3.Steps.Pair(W3.Steps.Guarded(W3.Steps.Guarded(new Read())), new Read())",
+        "W3.Recipes.Pair(W3.Recipes.Guarded(W3.Recipes.Guarded(new Read())), new Read())",
         42,
         false,
         false,
         null,
         "W3")]
-    [InlineData("new Read().Then(Wrappers.Steps.Guarded(Steps.Read()))", 42)]
-    [InlineData("Wrappers.Steps.Guarded(new Read()).Then(Wrappers.Steps.Guarded(new Read()))", 42)]
-    [InlineData("new Read().Then(Wrappers.Steps.NestedGeneric(new Read()))", 42)]
+    [InlineData("new Read().Then(Wrappers.Recipes.Guarded(Inputs.Read()))", 42)]
+    [InlineData("Wrappers.Recipes.Guarded(new Read()).Then(Wrappers.Recipes.Guarded(new Read()))", 42)]
+    [InlineData("new Read().Then(Wrappers.Holder.NestedGeneric(new Read()))", 42)]
     [InlineData("new Read().NestedGeneric()", 42)]
     [InlineData("new Read().NestedGeneric<int>()", 42)]
     [InlineData(
@@ -1276,12 +1287,12 @@ public class ImportedWrapperGenerationTests
         false,
         true)]
     [InlineData(
-        "new Read().Then(Wrappers.Steps.Guarded(new Read()).Timeout(System.TimeSpan.FromSeconds(5)))",
+        "new Read().Then(Wrappers.Recipes.Guarded(new Read()).Timeout(System.TimeSpan.FromSeconds(5)))",
         42,
         false,
         true)]
     [InlineData(
-        "new Read().OrElse(Wrappers.Steps.Pair(Wrappers.Steps.Guarded(new Read()), new Read()))",
+        "new Read().OrElse(Wrappers.Recipes.Pair(Wrappers.Recipes.Guarded(new Read()), new Read()))",
         42,
         false,
         false,
@@ -1329,6 +1340,8 @@ public class ImportedWrapperGenerationTests
             {{(withResilience ? "using Foam.Resilience;" : "")}}
 
             namespace Application;
+
+            {{GroupedInputs}}
 
             [Step]
             public sealed partial record Read
@@ -1401,9 +1414,10 @@ public class ImportedWrapperGenerationTests
             return;
         }
 
+        var diagnostics = await consumer.AnalyzeAsync();
         if (expectedDiagnostic is { } warningOrError)
         {
-            var diagnostic = Assert.Single(consumer.GeneratorDiagnostics);
+            var diagnostic = Assert.Single(diagnostics);
             Assert.Equal(warningOrError, diagnostic.Id);
             if (warningOrError == "FOAM503")
             {
@@ -1415,6 +1429,7 @@ public class ImportedWrapperGenerationTests
         else
         {
             consumer.AssertValid();
+            Assert.Empty(diagnostics);
         }
 
         var context = new AssemblyLoadContext("ImportedWrapperParity", isCollectible: true);
@@ -1520,6 +1535,15 @@ public class ImportedWrapperGenerationTests
         return context.LoadFromStream(stream);
     }
 
+    private const string GroupedInputs = """
+        public static partial class Inputs
+        {
+            [Step] public sealed partial record Read { private int Execute() => 42; }
+            [Step] public sealed partial record Fine { private int Execute() => 3; }
+            [Step] public sealed partial record Echo<T>(T Value) { private T Execute() => Value; }
+        }
+        """;
+
     private static RunResult CreateProducer(string name = "Wrappers")
         => new CompilationTest(
             $$"""
@@ -1528,7 +1552,8 @@ public class ImportedWrapperGenerationTests
 
             namespace {{name}};
 
-            [StepContract([])]
+            public static class Recipes {
+            [Step, StepContract([])]
             public sealed record Guarded<T>(IStep<T> Body) : IStep<T>
             {
                 private static readonly Plan<Guarded<T>, T> s_plan = new(
@@ -1542,7 +1567,7 @@ public class ImportedWrapperGenerationTests
                 private ValueTask<Result<T>> Execute(StepContext context) => Body.RunAsync(context);
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record Pair<T>(IStep<T> Body, IStep<T> Other) : IStep<T>
             {
                 private static readonly Plan<Pair<T>, T> s_plan = new(
@@ -1559,7 +1584,7 @@ public class ImportedWrapperGenerationTests
                     : "private ValueTask<Result<T>> Execute(StepContext context) => Body.RunAsync(context);")}}
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record LabeledPair<T>(IStep<T> Body, object Label, IStep<T> Other) : IStep<T>
             {
                 private static readonly Plan<LabeledPair<T>, T> s_plan = new(
@@ -1572,7 +1597,7 @@ public class ImportedWrapperGenerationTests
                 IPlan<T> IStep<T>.Plan => s_plan;
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record FixedPair(IStep<int> Body, IStep<int> Other) : IStep<int>
             {
                 private static readonly Plan<FixedPair, int> s_plan = new(
@@ -1584,7 +1609,7 @@ public class ImportedWrapperGenerationTests
                 IPlan<int> IStep<int>.Plan => s_plan;
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public readonly record struct Pick<T>(IStep<T> Primary, IStep<T> Label) : IStep<T>
             {
                 private static readonly Plan<Pick<T>, T> s_plan = new(
@@ -1598,7 +1623,7 @@ public class ImportedWrapperGenerationTests
                 private ValueTask<Result<T>> Execute(StepContext context) => Primary.RunAsync(context);
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public readonly record struct PickLast<T>(IStep<T> Primary, IStep<T> Label) : IStep<T>
             {
                 private static readonly Plan<PickLast<T>, T> s_plan = new(
@@ -1612,7 +1637,7 @@ public class ImportedWrapperGenerationTests
                 private ValueTask<Result<T>> Execute(StepContext context) => Label.RunAsync(context);
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record Map<T, TOut>(IStep<T> Body, System.Func<T, TOut> Selector) : IStep<TOut>
             {
                 private static readonly Plan<Map<T, TOut>, TOut> s_plan = new(
@@ -1630,7 +1655,7 @@ public class ImportedWrapperGenerationTests
                 }
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record ReferenceMap<T, TOut>(IStep<T> Body, System.Func<T, TOut> Selector) : IStep<TOut>
                 where T : notnull where TOut : notnull
             {
@@ -1646,7 +1671,7 @@ public class ImportedWrapperGenerationTests
                     => Flow.Ok(Selector((await Body.RunAsync(context)).Value!));
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record Constrained<T>(IStep<T> Body) : IStep<T> where T : struct
             {
                 private static readonly Plan<Constrained<T>, T> s_plan = new(
@@ -1660,7 +1685,7 @@ public class ImportedWrapperGenerationTests
                 private ValueTask<Result<T>> Execute(StepContext context) => Body.RunAsync(context);
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record Erred<T, TError>(IStep<T, TError> Body) : IStep<T>
             {
                 private static readonly Plan<Erred<T, TError>, T> s_plan = new(
@@ -1674,7 +1699,7 @@ public class ImportedWrapperGenerationTests
                 private ValueTask<Result<T>> Execute(StepContext context) => Body.RunAsync(context);
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record Closed<T>(IStep<T, Never> Body) : IStep<T>
             {
                 private static readonly Plan<Closed<T>, T> s_plan = new(
@@ -1688,7 +1713,7 @@ public class ImportedWrapperGenerationTests
                 private ValueTask<Result<T>> Execute(StepContext context) => Body.RunAsync(context);
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record Zip<T, U, R>(IStep<T> Body, IStep<U> Other, System.Func<T, U, R> Select) : IStep<R>
             {
                 private static readonly Plan<Zip<T, U, R>, R> s_plan = new(
@@ -1703,7 +1728,7 @@ public class ImportedWrapperGenerationTests
                     => Flow.Ok(Select((await Body.RunAsync(context)).Value!, (await Other.RunAsync(context)).Value!));
             }
 
-            [StepContract([])]
+            [Step, StepContract([])]
             public sealed record ClassClosed<T>(IStep<T, Never> Body) : IStep<T> where T : class
             {
                 private static readonly Plan<ClassClosed<T>, T> s_plan = new(
@@ -1716,41 +1741,12 @@ public class ImportedWrapperGenerationTests
 
                 private ValueTask<Result<T>> Execute(StepContext context) => Body.RunAsync(context);
             }
-
-            public static class Outer<T>
-            {
-                [StepContract([])]
-                public sealed record InnerOpen(IStep<T> Body) : IStep<T>
-                {
-                    private static readonly Plan<InnerOpen, T> s_plan = new(
-                        PlanNode.LeafAsync<InnerOpen, T>(
-                            static (ref step, context) => step.Execute(context),
-                            CallContract.Empty,
-                            []));
-
-                    IPlan<T> IStep<T>.Plan => s_plan;
-
-                    private ValueTask<Result<T>> Execute(StepContext context) => Body.RunAsync(context);
-                }
-
-                [StepContract([])]
-                public sealed record PairInner(IStep<T> Body, IStep<T> Other) : IStep<T>
-                {
-                    private static readonly Plan<PairInner, T> s_plan = new(
-                        PlanNode.LeafAsync<PairInner, T>(
-                            static (ref step, context) => step.Execute(context),
-                            CallContract.Empty,
-                            []));
-
-                    IPlan<T> IStep<T>.Plan => s_plan;
-
-                    private ValueTask<Result<T>> Execute(StepContext context) => Body.RunAsync(context);
-                }
+            {{AdditionalRepairWrappers}}
             }
 
             public static class Holder
             {
-                [StepContract([])]
+                [Step, StepContract([])]
                 public sealed record Nested(IStep<int> Body) : IStep<int>
                 {
                     private static readonly Plan<Nested, int> s_plan = new(
@@ -1764,7 +1760,7 @@ public class ImportedWrapperGenerationTests
                     private ValueTask<Result<int>> Execute(StepContext context) => Body.RunAsync(context);
                 }
 
-                [StepContract([])]
+                [Step, StepContract([])]
                 public sealed record NestedGeneric<T>(IStep<T> Body) : IStep<T>
                 {
                     private static readonly Plan<NestedGeneric<T>, T> s_plan = new(
@@ -1779,76 +1775,119 @@ public class ImportedWrapperGenerationTests
                 }
             }
 
-            public static class StepExtensions
+            {{GroupedChains}}
+            {{GroupedFactories}}
+            """,
+            name).Run();
+
+    private const string AdditionalRepairWrappers = """
+        [Step, StepContract([])]
+        public sealed record GuardedTagged<T, TTag>(IStep<T, Never> Body, TTag Tag) : IStep<T>
+        {
+            private static readonly Plan<GuardedTagged<T, TTag>, T> s_plan = new(
+                PlanNode.LeafAsync<GuardedTagged<T, TTag>, T>(
+                    static (ref step, context) => step.Body.RunAsync(context), CallContract.Empty, []));
+
+            IPlan<T> IStep<T>.Plan => s_plan;
+        }
+
+        [Step, StepContract([])]
+        public sealed record ClosedPair<T>(IStep<T, Never> Body, IStep<T> Other) : IStep<T>
+        {
+            private static readonly Plan<ClosedPair<T>, T> s_plan = new(
+                PlanNode.LeafAsync<ClosedPair<T>, T>(
+                    static (ref step, context) => step.Body.RunAsync(context), CallContract.Empty, []));
+
+            IPlan<T> IStep<T>.Plan => s_plan;
+        }
+        """;
+
+    private const string GroupedChains = """
+        public static class RecipesStepExtensions
+        {
+            [StepFactory]
+            public static Recipes.Pair<T> Pair<T>(this IStep<T> body, IStep<T> other) => new(body, other);
+        }
+
+        public static class HolderStepExtensions
+        {
+            [StepFactory]
+            public static Holder.Nested Nested(this IStep<int> body) => new(body);
+
+            [StepFactory]
+            public static Holder.NestedGeneric<T> NestedGeneric<T>(this IStep<T> body) => new(body);
+        }
+        """;
+
+    private const string GroupedFactories = """
+        public static class RecipesExtensions
+        {
+            extension(Recipes)
             {
                 [StepFactory]
-                public static Pair<T> Pair<T>(this IStep<T> body, IStep<T> other) => new(body, other);
+                public static Recipes.Pair<T> Pair<T>(IStep<T> body, IStep<T> other) => new(body, other);
 
                 [StepFactory]
-                public static Holder.Nested Nested(this IStep<int> body) => new(body);
-
-                [StepFactory]
-                public static Holder.NestedGeneric<T> NestedGeneric<T>(this IStep<T> body) => new(body);
-            }
-
-            public static class Steps
-            {
-                [StepFactory]
-                public static Pair<T> Pair<T>(IStep<T> body, IStep<T> other) => new(body, other);
-
-                [StepFactory]
-                public static LabeledPair<T> LabeledPair<T>(IStep<T> body, object label, IStep<T> other)
+                public static Recipes.LabeledPair<T> LabeledPair<T>(IStep<T> body, object label, IStep<T> other)
                     => new(body, label, other);
 
                 [StepFactory]
-                public static FixedPair FixedPair(IStep<int> body, IStep<int> other) => new(body, other);
+                public static Recipes.FixedPair FixedPair(IStep<int> body, IStep<int> other) => new(body, other);
 
                 [StepFactory]
-                public static Pick<T> Pick<T>(IStep<T> primary, IStep<T> label) => new(primary, label);
+                public static Recipes.Pick<T> Pick<T>(IStep<T> primary, IStep<T> label) => new(primary, label);
 
                 [StepFactory]
-                public static PickLast<T> PickLast<T>(IStep<T> primary, IStep<T> label) => new(primary, label);
+                public static Recipes.PickLast<T> PickLast<T>(IStep<T> primary, IStep<T> label) => new(primary, label);
 
                 [StepFactory]
-                public static Map<T, TOut> Map<T, TOut>(IStep<T> body, System.Func<T, TOut> selector) => new(body, selector);
+                public static Recipes.Map<T, TOut> Map<T, TOut>(IStep<T> body, System.Func<T, TOut> selector)
+                    => new(body, selector);
 
                 [StepFactory]
-                public static ReferenceMap<T, TOut> MapSwapped<TOut, T>(IStep<T> body, System.Func<T, TOut> selector)
+                public static Recipes.ReferenceMap<T, TOut> ReferenceMap<TOut, T>(
+                    IStep<T> body, System.Func<T, TOut> selector)
                     where T : notnull where TOut : notnull => new(body, selector);
 
                 [StepFactory]
-                public static Guarded<T> Guarded<T>(IStep<T> body) => new(body);
+                public static Recipes.Guarded<T> Guarded<T>(IStep<T> body) => new(body);
 
                 [StepFactory]
-                public static Outer<T>.InnerOpen InnerOpen<T>(IStep<T> body) => new(body);
+                public static Recipes.Zip<T, U, R> Zip<T, U, R>(
+                    IStep<T> body, IStep<U> other, System.Func<T, U, R> select) => new(body, other, select);
 
                 [StepFactory]
-                public static Outer<T>.PairInner PairInner<T>(IStep<T> body, IStep<T> other) => new(body, other);
+                public static Recipes.Erred<T, TError> Erred<T, TError>(IStep<T, TError> body) => new(body);
 
                 [StepFactory]
-                public static Zip<T, U, R> Zip<T, U, R>(IStep<T> body, IStep<U> other, System.Func<T, U, R> select) => new(body, other, select);
+                public static Recipes.Closed<T> Closed<T>(IStep<T, Never> body) => new(body);
 
                 [StepFactory]
-                public static Guarded<T> GuardedTagged<T, TTag>(IStep<T> body, TTag tag) => new(body);
+                public static Recipes.GuardedTagged<T, TTag> GuardedTagged<T, TTag>(IStep<T, Never> body, TTag tag)
+                    => new(body, tag);
 
                 [StepFactory]
-                public static Erred<T, TError> Erred<T, TError>(IStep<T, TError> body) => new(body);
+                public static Recipes.ClosedPair<T> ClosedPair<T>(IStep<T, Never> body, IStep<T> other)
+                    => new(body, other);
 
                 [StepFactory]
-                public static Closed<T> Closed<T>(IStep<T, Never> body) => new(body);
+                public static Recipes.ClassClosed<T> ClassClosed<T>(IStep<T, Never> body) where T : class => new(body);
 
                 [StepFactory]
-                public static ClassClosed<T> ClassClosed<T>(IStep<T, Never> body) where T : class => new(body);
+                public static Recipes.Constrained<T> Constrained<T>(IStep<T> body) where T : struct => new(body);
+            }
+        }
 
-                [StepFactory]
-                public static Constrained<T> Constrained<T>(IStep<T> body) where T : struct => new(body);
-
+        public static class HolderExtensions
+        {
+            extension(Holder)
+            {
                 [StepFactory]
                 public static Holder.Nested Nested(IStep<int> body) => new(body);
 
                 [StepFactory]
                 public static Holder.NestedGeneric<T> NestedGeneric<T>(IStep<T> body) => new(body);
             }
-            """,
-            name).Run();
+        }
+        """;
 }

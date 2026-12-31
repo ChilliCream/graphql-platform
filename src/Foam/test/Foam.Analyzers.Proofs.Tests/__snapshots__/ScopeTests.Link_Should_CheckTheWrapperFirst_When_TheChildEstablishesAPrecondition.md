@@ -1227,13 +1227,6 @@ return Next;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Sales
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Edit Edit([global::Foam.EnsuresAttribute<global::Sales.Writable>] global::Sales.Item item)
-            => new Edit(item);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Sales.Locked))]
     partial record Edit : global::Foam.IStep<global::Foam.Unit, Edit.Error>, global::Foam.ITypedStep<global::Foam.Unit, Edit.Result>
     {

@@ -724,14 +724,11 @@ public sealed class PlanNodeEmissionTests
         Assert.Equal(7, result.Error.Type.GetProperty("Id")!.GetValue(result.Error.Value));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Emit_Should_UseTheGeneratedFactory_When_AnOuterHelperBindsBeforeGeneration(bool grouped)
+    [Fact]
+    public async Task Emit_Should_UseTheGeneratedFactory_When_AnOuterHelperBindsBeforeGeneration()
     {
         // arrange
-        var factory = grouped ? "S" : "Steps";
-        var test = CreateShadowedFactory(grouped, $"{factory}.Load(Id)");
+        var test = CreateShadowedFactory("S.Load(Id)");
         var input = test.Compilation;
         var token = TestContext.Current.CancellationToken;
         var call = input
@@ -753,8 +750,7 @@ public sealed class PlanNodeEmissionTests
             "Alpha.App",
             output.GetSemanticModel(call.SyntaxTree).GetSymbolInfo(call, token).Symbol!.ContainingNamespace.ToString());
         var plan = run.GeneratedSources.Single(file => file.HintName == "Foam.PlanNodes.Alpha.App.Read.0.g.cs");
-        var step = grouped ? "Alpha.App.S.Load" : "Alpha.App.Load";
-        Assert.Contains("global::" + step, plan.SourceText.ToString(), StringComparison.Ordinal);
+        Assert.Contains("global::Alpha.App.S.Load", plan.SourceText.ToString(), StringComparison.Ordinal);
         var assembly = Load(output, new AssemblyLoadContext("Shadowed factory", isCollectible: true));
         var result = await Run(assembly, "Alpha.App.Read", 7);
         Assert.False(result.IsOk);
@@ -765,7 +761,7 @@ public sealed class PlanNodeEmissionTests
     public void Emit_Should_ReportTheHelper_When_TheGeneratedFactoryDoesNotAcceptTheArgument()
     {
         // arrange
-        var test = CreateShadowedFactory(grouped: true, "S.Load((long)Id)", helperParameter: "long");
+        var test = CreateShadowedFactory("S.Load((long)Id)", helperParameter: "long");
 
         // act
         var run = test.Run();
@@ -776,7 +772,7 @@ public sealed class PlanNodeEmissionTests
         Assert.Contains("Compose the helper's steps directly", issue.GetMessage(), StringComparison.Ordinal);
     }
 
-    private static CompilationTest CreateShadowedFactory(bool grouped, string body, string helperParameter = "int")
+    private static CompilationTest CreateShadowedFactory(string body, string helperParameter = "int")
     {
         const string leaf = """
             [Step] public partial record Load(int Id)
@@ -790,16 +786,13 @@ public sealed class PlanNodeEmissionTests
             using Foam;
             namespace Alpha.App;
             public record Deleted;
-            {{(grouped ? "public static partial class S { " + leaf + " }" : leaf)}}
+            public static partial class S { {{leaf}} }
             """);
         test.Add(
             $$"""
             using Foam;
             namespace Alpha;
-            {{(
-                grouped
-                    ? "public static class Outer { extension(App.S) { " + helper + " } }"
-                    : "public static class Steps { " + helper + " }")}}
+            public static class Outer { extension(App.S) { {{helper}} } }
             """,
             "Outer.cs");
         test.Add(

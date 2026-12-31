@@ -77,13 +77,6 @@ return ((Handler?.HandleAsync(default).IsCompleted ?? false))!;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read(global::App.IQueryHandler? handler)
-            => new Read(handler);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Read : global::Foam.IStep<global::System.Boolean, global::Foam.Never>, global::Foam.ITypedStep<global::System.Boolean, Read.Result>
     {

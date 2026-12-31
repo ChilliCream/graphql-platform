@@ -203,22 +203,17 @@ public sealed class ResolverAnalyzer : DiagnosticAnalyzer
         }
 
         // The method can have the name of the factory, which it would hide.
-        var ns = step.NamespaceName();
-        var factory = SyntaxFactory.ParseExpression(
-            step.ContainingType is { } group
-                ? $"{group.TypeName()}.{name}"
-                : $"{(ns.Length == 0 ? "" : ns + ".")}Steps.{name}");
-        var returned = expression.ReplaceNodes(
-            expression
-                .DescendantNodesAndSelf()
-                .OfType<IdentifierNameSyntax>()
-                .Where(item =>
+        if (step.ContainingType is { } group)
+        {
+            var factory = SyntaxFactory.ParseExpression($"{group.TypeName()}.{name}");
+            expression = expression.ReplaceNodes(
+                expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Where(item =>
                     item.Identifier.ValueText == name
                     && item.Parent is InvocationExpressionSyntax call
-                    && call.Expression == item
-                ),
-            (item, _) => factory.WithTriviaFrom(item));
-        return $"{property.Modifiers} {property.Type} {name}() => {returned};";
+                    && call.Expression == item),
+                (item, _) => factory.WithTriviaFrom(item));
+        }
+        return $"{property.Modifiers} {property.Type} {name}() => {expression};";
     }
 
     // Finds a step record, a nullable step struct, or an interface that only steps implement.

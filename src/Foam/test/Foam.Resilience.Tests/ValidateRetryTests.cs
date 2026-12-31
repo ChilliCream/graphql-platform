@@ -1,6 +1,5 @@
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
-using static Foam.Resilience.Tests.Steps;
 
 namespace Foam.Resilience.Tests;
 
@@ -17,9 +16,9 @@ public sealed class ValidateRetryTests
         var second = new Attempts();
         IStep<int> step = leaves switch
         {
-            "synchronous" => ValidateSynchronous(first, second),
-            "asynchronous" => ValidateAsynchronous(first, second),
-            _ => ValidateMixed(first, second)
+            "synchronous" => new ValidateSynchronous(first, second),
+            "asynchronous" => new ValidateAsynchronous(first, second),
+            _ => new ValidateMixed(first, second)
         };
 
         // act
@@ -39,7 +38,7 @@ public sealed class ValidateRetryTests
 
         // act
         var result = await TestExecutor.ExecuteAsync(
-            ValidatePair(first, second),
+            new ValidatePair(first, second),
             cancellationToken: TestContext.Current.CancellationToken);
 
         // assert
@@ -56,7 +55,7 @@ public sealed class ValidateRetryTests
 
         // act
         var result = await TestExecutor.ExecuteAsync(
-            ValidateRefused(first, second),
+            new ValidateRefused(first, second),
             cancellationToken: TestContext.Current.CancellationToken);
 
         // assert
@@ -80,8 +79,8 @@ public partial record ValidateSynchronous(Attempts First, Attempts Second)
 {
     private IStep<int> Execute()
         => Validate(
-                FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
-                FailOnce(Second, 3).Retry(On<Unavailable>(Recurs(1))))
+                new FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
+                new FailOnce(Second, 3).Retry(On<Unavailable>(Recurs(1))))
             .Map((a, b) => a * 10 + b);
 }
 
@@ -90,8 +89,8 @@ public partial record ValidateAsynchronous(Attempts First, Attempts Second)
 {
     private IStep<int> Execute()
         => Validate(
-                FailOnceLater(First, 2).Retry(On<Unavailable>(Recurs(1))),
-                FailOnceLater(Second, 3).Retry(On<Unavailable>(Recurs(1))))
+                new FailOnceLater(First, 2).Retry(On<Unavailable>(Recurs(1))),
+                new FailOnceLater(Second, 3).Retry(On<Unavailable>(Recurs(1))))
             .Map((a, b) => a * 10 + b);
 }
 
@@ -100,8 +99,8 @@ public partial record ValidateMixed(Attempts First, Attempts Second)
 {
     private IStep<int> Execute()
         => Validate(
-                FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
-                FailOnceLater(Second, 3).Retry(On<Unavailable>(Recurs(1))))
+                new FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
+                new FailOnceLater(Second, 3).Retry(On<Unavailable>(Recurs(1))))
             .Map((a, b) => a * 10 + b);
 }
 
@@ -110,8 +109,8 @@ public partial record ValidatePair(Attempts First, Attempts Second)
 {
     private IStep<(int, int)> Execute()
         => Validate(
-            FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
-            FailOnce(Second, 3).Retry(On<Unavailable>(Recurs(1))));
+            new FailOnce(First, 2).Retry(On<Unavailable>(Recurs(1))),
+            new FailOnce(Second, 3).Retry(On<Unavailable>(Recurs(1))));
 }
 
 [Step]
@@ -119,7 +118,7 @@ public partial record ValidateRefused(Attempts First, Attempts Second)
 {
     private IStep<int> Execute()
         => Validate(
-                FailAlways(First).Retry(On<Unavailable>(Recurs(1))),
-                FailAlways(Second).Retry(On<Unavailable>(Recurs(1))))
+                new FailAlways(First).Retry(On<Unavailable>(Recurs(1))),
+                new FailAlways(Second).Retry(On<Unavailable>(Recurs(1))))
             .Map((a, b) => a * 10 + b);
 }

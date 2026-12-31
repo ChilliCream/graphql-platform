@@ -100,13 +100,6 @@ namespace Simple
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Simple
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static ThreeSteps ThreeSteps(global::System.Int32 value)
-            => new ThreeSteps(value);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record ThreeSteps : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, ThreeSteps.Result>
     {
@@ -1092,13 +1085,6 @@ return PlainS(b);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Simple
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Mixed Mixed(global::System.Int32 id)
-            => new Mixed(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Model.ProjectNotFound))]
     partial record Mixed : global::Foam.IStep<global::System.Int32, Mixed.Error>, global::Foam.ITypedStep<global::System.Int32, Mixed.Result>
     {
@@ -1260,13 +1246,6 @@ namespace Simple
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Simple
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static RenameProject RenameProject(global::System.Int32 id, global::System.String name)
-            => new RenameProject(id, name);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Model.AccessDenied), typeof(global::Model.ProjectNotFound))]
     partial record RenameProject : global::Foam.IStep<global::Model.Project, RenameProject.Error>, global::Foam.ITypedStep<global::Model.Project, RenameProject.Result>
     {

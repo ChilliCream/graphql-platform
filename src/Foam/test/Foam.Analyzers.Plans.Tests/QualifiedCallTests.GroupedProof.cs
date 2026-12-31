@@ -30,15 +30,13 @@ public sealed partial class QualifiedCallTests
             issue == OverloadObservation.None ? "Leaves.Load, Project Project { Id = 2 }" : OverloadObservation.None;
 
         // act
-        var legacy = await ReadAsync(Setup.SameNames, StaticUsings, call, legacy: true);
         var written = await ReadAsync(Setup.SameNames, StaticUsings, call.Replace("Flow.Ok(", "Flow.Ok<Project>("));
         var inferred = await ReadAsync(Setup.SameNames, StaticUsings, call);
 
         // assert
         Assert.Equal(
             (issue, OverloadObservation.None, result),
-            (legacy.FoamDiagnostics, legacy.CSharpErrors, legacy.Ran));
-        Assert.Equal(legacy, WithoutGroupNames(written));
+            (written.FoamDiagnostics, written.CSharpErrors, written.Ran));
         Assert.Equal(written, inferred);
     }
 

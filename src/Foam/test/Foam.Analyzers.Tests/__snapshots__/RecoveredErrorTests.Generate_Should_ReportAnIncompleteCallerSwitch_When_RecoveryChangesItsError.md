@@ -533,13 +533,6 @@ return Error(new RetryLater());
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Reservation
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        internal static ReserveSeat ReserveSeat(global::System.Int32 id)
-            => new ReserveSeat(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Reservation.Denied), typeof(global::Reservation.RetryLater))]
     partial record ReserveSeat : global::Foam.IStep<global::System.Int32, ReserveSeat.Error>, global::Foam.ITypedStep<global::System.Int32, ReserveSeat.Result>
     {

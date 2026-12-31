@@ -20,11 +20,11 @@ Foam may suggest a spelling, show how to import or qualify a factory, or list ca
 
 # Why it fires
 
-Foam cannot match a call in a composition to a visible step factory. Without a match, it cannot build that part of the plan or check the called step's inputs and errors.
+Foam cannot match a call in a composition to a visible step factory or a step constructor. Without a match, it cannot build that part of the plan or check the called step's inputs and errors.
 
 # How to fix it
 
-Keep this `Projects` declaration in a separate source file for the title examples. Compile each version of `ShowTitle` separately.
+Keep this `Projects` declaration in a separate source file for the grouped title examples. Compile each version of `ShowTitle` separately.
 
 ```csharp
 using Foam;
@@ -447,6 +447,34 @@ public sealed partial record ShowTitle(int Id)
     private IStep<string> Execute() => Projects.LoadTitle(Id);
 }
 ```
+
+## A top-level step is called without `new`
+
+```text wrap
+'LoadTitle' is a top-level step and has no factory method. Write 'new ProjectTracker.LoadTitle(...)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
+```
+
+Create a top-level step with `new`. In this example, `LoadTitle(Id)` gives FOAM210 because `LoadTitle` is a record, not a factory method:
+
+```csharp
+using Foam;
+
+namespace ProjectTracker;
+
+[Step]
+public sealed partial record LoadTitle(int Id)
+{
+    private string Execute() => $"Project {Id}";
+}
+
+[Step]
+public sealed partial record ShowTitle(int Id)
+{
+    private IStep<string> Execute() => new LoadTitle(Id);
+}
+```
+
+To call a wrapper as an extension, put it in a partial class such as `Operators`. A top-level wrapper has no chained factory. You can still create it directly with `new`.
 
 # What not to do
 

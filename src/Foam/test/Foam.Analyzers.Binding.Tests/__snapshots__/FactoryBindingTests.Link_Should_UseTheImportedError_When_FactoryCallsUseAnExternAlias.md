@@ -24,7 +24,7 @@ public static partial class S
 
 ```csharp
 extern alias Remote;
-global using RemoteFactory = Remote::Alpha.Steps;
+global using RemoteFactory = Remote::Alpha.SExtensions;
 using Foam;
 namespace App
 {
@@ -56,7 +56,7 @@ namespace App
 
 ```csharp
 extern alias Remote;
-using Factory = Remote::Alpha.Steps;
+using Factory = Remote::Alpha.SExtensions;
 using Foam;
 namespace App
 {
@@ -191,13 +191,6 @@ public record Missing;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Alpha
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Load Load(global::System.Int32 id)
-            => new Load(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Alpha.Deleted), IsSynchronous = true)]
     partial record Load : global::Foam.IStep<global::System.Int32, Load.Error>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
     {
@@ -671,13 +664,6 @@ partial record FactoryAlias
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Chained Chained(global::System.Int32 id)
-            => new Chained(id);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Chained : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Chained.Result>
     {
@@ -763,13 +749,6 @@ namespace App
 extern alias Remote;
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Direct Direct(global::System.Int32 id)
-            => new Direct(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(Remote::Alpha.Missing))]
     partial record Direct : global::Foam.IStep<global::System.Int32, Direct.Error>, global::Foam.ITypedStep<global::System.Int32, Direct.Result>
     {
@@ -931,13 +910,6 @@ namespace App
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static FactoryAlias FactoryAlias(global::System.Int32 id)
-            => new FactoryAlias(id);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record FactoryAlias : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, FactoryAlias.Result>
     {
@@ -1023,13 +995,6 @@ namespace App
 extern alias Remote;
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static MethodGroup MethodGroup(global::System.Int32 id)
-            => new MethodGroup(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(Remote::Alpha.Missing))]
     partial record MethodGroup : global::Foam.IStep<global::System.Int32, MethodGroup.Error>, global::Foam.ITypedStep<global::System.Int32, MethodGroup.Result>
     {
@@ -1192,13 +1157,6 @@ namespace App
 extern alias Remote;
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static NamespaceAlias NamespaceAlias(global::System.Int32 id)
-            => new NamespaceAlias(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(Remote::Alpha.Missing))]
     partial record NamespaceAlias : global::Foam.IStep<global::System.Int32, NamespaceAlias.Error>, global::Foam.ITypedStep<global::System.Int32, NamespaceAlias.Result>
     {
@@ -1361,13 +1319,6 @@ namespace App
 extern alias Remote;
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Static Static(global::System.Int32 id)
-            => new Static(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(Remote::Alpha.Missing))]
     partial record Static : global::Foam.IStep<global::System.Int32, Static.Error>, global::Foam.ITypedStep<global::System.Int32, Static.Result>
     {

@@ -44,13 +44,6 @@ public static partial class S
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read()
-            => new Read();
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Read : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
     {
@@ -481,13 +474,6 @@ namespace Area
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Save Save()
-            => new Save();
-    }
-
     [global::Foam.StepContractAttribute(IsSynchronous = true)]
     partial record Save : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Save.Result>
     {

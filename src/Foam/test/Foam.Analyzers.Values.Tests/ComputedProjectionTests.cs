@@ -21,12 +21,6 @@ public class ComputedProjectionTests
         }
         """;
 
-    private const string LegacyLeaves = """
-        using Foam;
-        [Step] public partial record Number(int Value) { private int Execute() => Value; }
-        [Step] public partial record Length(string Text) { private int Execute() => Text.Length; }
-        """;
-
     private const string NotNullStep = """
         public static partial class S
         {
@@ -1205,29 +1199,13 @@ public class ComputedProjectionTests
         Assert.Contains(run.Result.GeneratedSources, source => source.HintName == "Foam.PlanNodes.Composition.0.g.cs");
     }
 
-    [Fact]
-    public void Generate_Should_ReportARejection_When_ABindingErrorMightDisappearAfterGeneration()
-    {
-        // arrange
-        var test = CreateTest("Flow.Ok(3).Map(x => { _ = global::Steps.Number(x); return x; })", leaves: LegacyLeaves);
-
-        // act
-        var run = test.Run();
-
-        // assert
-        Assert.Equal("FOAM201", Assert.Single(run.GeneratorDiagnostics).Id);
-        AssertNoProjectionPlan(run);
-    }
-
     [Theory]
-    [InlineData("global::S.Number(x)", false)]
-    [InlineData("S.Number(x)", false)]
-    [InlineData("Steps.Number(x)", true)]
-    public async Task Analyze_Should_RejectAnUnexecutedStep_When_AMapBlockDiscardsAFactoryCall(string call, bool legacy)
+    [InlineData("global::S.Number(x)")]
+    [InlineData("S.Number(x)")]
+    public async Task Analyze_Should_RejectAnUnexecutedStep_When_AMapBlockDiscardsAFactoryCall(string call)
     {
         // arrange
-        var test = CreateTest($"Flow.Ok(3).Map(x => {{ _ = {call}; return x; }})",
-            leaves: legacy ? LegacyLeaves : Leaves);
+        var test = CreateTest($"Flow.Ok(3).Map(x => {{ _ = {call}; return x; }})");
 
         // act
         var run = test.Run();

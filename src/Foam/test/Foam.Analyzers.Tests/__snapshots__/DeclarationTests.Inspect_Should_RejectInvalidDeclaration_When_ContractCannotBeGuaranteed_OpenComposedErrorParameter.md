@@ -82,13 +82,6 @@ partial record Check
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    internal static Check Check(global::System.Int32 error)
-        => new Check(error);
-}
-
 partial record Check : global::Foam.IStep<global::System.Int32>
 {
     internal static global::Foam.StepReplacement Replace(global::System.Func<Check, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::System.Int32>>> replacement)

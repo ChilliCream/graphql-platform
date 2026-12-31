@@ -951,13 +951,6 @@ return ((new Connection()))!;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Sales
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Delete Delete()
-            => new Delete();
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Delete : global::Foam.IStep<global::Foam.Unit, global::Foam.Never>, global::Foam.ITypedStep<global::Foam.Unit, Delete.Result>
     {

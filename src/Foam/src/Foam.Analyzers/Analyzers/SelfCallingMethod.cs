@@ -30,10 +30,12 @@ internal static class SelfCallingMethod
 
         var isInterface = type.IsDefinition(symbols.Step);
         var step = isInterface ? FindStep(context, call, type, symbols) : type;
-        var fix = step is null ? null : WriteFactoryCall(FactoryType(step), call);
+        var fix = step is null ? null
+            : step.ContainingType is { } group ? WriteFactoryCall(group.TypeName(), call)
+            : WriteConstructorCall(step, call);
         if (step is null
             || fix is null
-            || !isInterface && step.ContainingType is not null && FindFactory(context, call, fix, symbols) is null)
+            || !isInterface && FindConstruction(context, call, fix, symbols) is null)
         {
             context.ReportDiagnostic(
                 FoamDiagnosticBuilder
@@ -98,7 +100,7 @@ internal static class SelfCallingMethod
             : null;
     }
 
-    // Behind the interface, the step is the only one in sight whose factory takes the call and returns the interface.
+    // Behind the interface, the step must be uniquely constructible from the call.
     private static INamedTypeSymbol? FindStep(
         SyntaxNodeAnalysisContext context,
         InvocationExpressionSyntax call,
@@ -107,24 +109,17 @@ internal static class SelfCallingMethod
     {
         var model = context.SemanticModel;
         var records = model.LookupNamespacesAndTypes(call.SpanStart, name: SymbolExtensions.NameOf(call.Expression));
-        var imports = model
-            .GetImportScopes(call.SpanStart, context.CancellationToken)
-            .SelectMany(static scope => scope.Imports)
-            .Select(static import => import.NamespaceOrType)
-            .Where(static import => import.Name == "Steps");
-        INamedTypeSymbol? step = null;
+        var constructors = records.OfType<INamedTypeSymbol>()
+            .Where(type => type.ContainingType is null && IsStep(type, symbols))
+            .Select(type => WriteConstructorCall(type, call));
         var grouped = UnknownStepSuggestions
             .For(model.Compilation, symbols, context.CancellationToken)
-            .GroupFactories(SymbolExtensions.NameOf(call.Expression));
-        foreach (
-            var factory in records
-                .Concat(imports)
-                .OfType<INamedTypeSymbol>()
-                .Select(static type => FlatFactoryType(type.NamespaceName()))
-                .Distinct()
-                .Concat(grouped))
+            .GroupFactories(SymbolExtensions.NameOf(call.Expression))
+            .Select(factory => WriteFactoryCall(factory, call));
+        INamedTypeSymbol? step = null;
+        foreach (var text in constructors.Concat(grouped).Distinct(StringComparer.Ordinal))
         {
-            if (FindFactory(context, call, WriteFactoryCall(factory, call), symbols) is { } record
+            if (FindConstruction(context, call, text, symbols) is { } record
                 && model.Compilation.ClassifyCommonConversion(record, contract).IsImplicit)
             {
                 if (step is not null)
@@ -137,30 +132,28 @@ internal static class SelfCallingMethod
         return step;
     }
 
-    private static INamedTypeSymbol? FindFactory(
+    private static INamedTypeSymbol? FindConstruction(
         SyntaxNodeAnalysisContext context,
         InvocationExpressionSyntax call,
         string text,
         KnownTypeSymbols symbols)
     {
         var expression = SyntaxFactory.ParseExpression(text, options: call.SyntaxTree.Options);
-        return
-            context
-                .SemanticModel.GetSpeculativeSymbolInfo(
-                    call.SpanStart,
-                    expression,
-                    SpeculativeBindingOption.BindAsExpression)
-                .Symbol
-                is IMethodSymbol { ReturnType: INamedTypeSymbol step } method
-            && method.HasAttribute(symbols.StepFactoryAttribute)
-            ? step
-            : null;
+        return context.SemanticModel.GetSpeculativeSymbolInfo(
+            call.SpanStart,
+            expression,
+            SpeculativeBindingOption.BindAsExpression).Symbol switch
+        {
+            IMethodSymbol { MethodKind: MethodKind.Constructor, ContainingType: { } step } when IsStep(step, symbols)
+                => step,
+            IMethodSymbol { ReturnType: INamedTypeSymbol step } factory
+                when factory.HasAttribute(symbols.StepFactoryAttribute) => step,
+            _ => null
+        };
     }
 
-    private static string FactoryType(INamedTypeSymbol step)
-        => step.ContainingType?.TypeName() ?? FlatFactoryType(step.NamespaceName());
-
-    private static string FlatFactoryType(string ns) => ns.Length == 0 ? "Steps" : ns + ".Steps";
+    private static string WriteConstructorCall(INamedTypeSymbol step, InvocationExpressionSyntax call)
+        => $"new {step.TypeName()}{call.ArgumentList}";
 
     private static string WriteFactoryCall(string factory, InvocationExpressionSyntax call)
     {

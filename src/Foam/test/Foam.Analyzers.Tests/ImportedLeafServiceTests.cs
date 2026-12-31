@@ -64,9 +64,9 @@ public sealed partial class ImportedLeafServiceTests
             IPlan<T> IStep<T>.Plan => Plan;
         }
 
-        public static class Steps
+        public static class GuardStepExtensions
         {
-            [StepFactory] public static Guard<T> Guard<T>(IStep<T> next) => new(next);
+            [StepFactory] public static Guard<T> Guard<T>(this IStep<T> next) => new(next);
         }
         """;
 
@@ -147,8 +147,8 @@ public sealed partial class ImportedLeafServiceTests
     }
 
     [Theory]
-    [InlineData("Library.Handwritten.Steps.Guard(Library.S.ReadContext())", "Library.S+ReadContext")]
-    [InlineData("Library.Handwritten.Steps.Guard(Opaque)", "App.Caller")]
+    [InlineData("Library.S.ReadContext().Guard()", "Library.S+ReadContext")]
+    [InlineData("Opaque.Guard()", "App.Caller")]
     public void Validate_Should_CheckTheWrapperAndItsChild_When_AnImportedHandwrittenLeafRunsAChild(
         string call,
         string uncheckedStep)
@@ -212,6 +212,7 @@ public sealed partial class ImportedLeafServiceTests
         var input = call.Contains("Opaque", StringComparison.Ordinal) ? "(IStep<int> Opaque)" : "";
         return $$"""
             using Foam;
+            using Library.Handwritten;
             using Library;
             namespace App;
             public sealed class Order;

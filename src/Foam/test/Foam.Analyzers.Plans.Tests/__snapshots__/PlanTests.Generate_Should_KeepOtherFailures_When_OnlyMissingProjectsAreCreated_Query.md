@@ -611,13 +611,6 @@ return CreateProject(e.Id);
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static GetOrCreate GetOrCreate(global::System.Int32 id)
-        => new GetOrCreate(id);
-}
-
 [global::Foam.StepContractAttribute(typeof(global::AccessDenied), typeof(global::NameConflict))]
 partial record GetOrCreate : global::Foam.IStep<global::Project, GetOrCreate.Error>, global::Foam.ITypedStep<global::Project, GetOrCreate.Result>
 {

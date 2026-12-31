@@ -142,22 +142,6 @@ return Next;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-    internal static Bad<T> Bad<T>(global::Foam.IStep<T> next)
-        => new Bad<T>(next);
-}
-
-public static partial class StepExtensions
-{
-    [global::Foam.StepFactoryAttribute]
-    [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-    internal static Bad<T> Bad<T>(this global::Foam.IStep<T> next)
-        => new Bad<T>(next);
-}
-
 [global::Foam.StepContractAttribute(
     new global::System.Type[] {  }, new global::System.Type[] {  },
     new global::System.Type[] {  }, new global::System.Type[] {  },

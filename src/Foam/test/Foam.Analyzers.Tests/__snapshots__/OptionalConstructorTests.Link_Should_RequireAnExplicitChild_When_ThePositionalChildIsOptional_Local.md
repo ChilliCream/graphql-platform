@@ -68,22 +68,6 @@ public partial record Run
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Library
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Verify Verify(global::Foam.IStep<global::System.Int32> next, global::System.Int32 limit)
-            => new Verify(next, limit);
-    }
-
-    public static partial class StepExtensions
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Verify Verify(this global::Foam.IStep<global::System.Int32> next, global::System.Int32 limit)
-            => new Verify(next, limit);
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] {  }, new global::System.Type[] {  },
         new global::System.Type[] {  }, new global::System.Type[] {  },
@@ -350,13 +334,6 @@ return Next;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Run Run()
-            => new Run();
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Run : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Run.Result>
     {

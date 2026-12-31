@@ -447,13 +447,6 @@ return Reserve(line);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Stock
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static ReserveOrder ReserveOrder()
-            => new ReserveOrder();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Stock.OutOfStock))]
     partial record struct ReserveOrder : global::Foam.IStep<global::System.Collections.Immutable.ImmutableArray<global::System.Int32>, ReserveOrder.Error>, global::Foam.ITypedStep<global::System.Collections.Immutable.ImmutableArray<global::System.Int32>, ReserveOrder.Result>
     {

@@ -125,13 +125,6 @@ public sealed partial record Composition(Scalar Id, object? Fallback)
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Leaf Leaf(global::Scalar id, global::System.Object? fallback)
-        => new Leaf(id, fallback);
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
 partial record Leaf : global::Foam.IStep<global::Payload, global::Foam.Never>, global::Foam.ITypedStep<global::Payload, Leaf.Result>
 {
@@ -274,13 +267,6 @@ return ((Id))!;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Composition Composition(global::Scalar id, global::System.Object? fallback)
-        => new Composition(id, fallback);
-}
-
 [global::Foam.StepContractAttribute]
 partial record Composition : global::Foam.IStep<global::Payload, global::Foam.Never>, global::Foam.ITypedStep<global::Payload, Composition.Result>
 {

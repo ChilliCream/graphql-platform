@@ -1104,13 +1104,6 @@ return ((new Connection()))!;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Sales
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Run Run(global::Sales.Item item)
-            => new Run(item);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Run : global::Foam.IStep<global::Foam.Unit, global::Foam.Never>, global::Foam.ITypedStep<global::Foam.Unit, Run.Result>
     {

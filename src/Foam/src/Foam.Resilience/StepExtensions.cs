@@ -3,7 +3,7 @@ namespace Foam.Resilience;
 /// <summary>
 /// Applies retry schedules and deadlines to steps.
 /// </summary>
-public static partial class StepExtensions
+public static class StepExtensions
 {
     /// <summary>
     /// Runs the child again when the scheduled error occurs.

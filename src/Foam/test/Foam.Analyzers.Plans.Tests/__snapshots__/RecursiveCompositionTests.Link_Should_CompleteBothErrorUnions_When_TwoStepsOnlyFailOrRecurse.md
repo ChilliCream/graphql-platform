@@ -29,13 +29,6 @@ public record E2;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Recursion
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static A A(global::System.Int32 depth)
-            => new A(depth);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Recursion.E1), typeof(global::Recursion.E2))]
     partial record A : global::Foam.IStep<global::System.Int32, A.Error>, global::Foam.ITypedStep<global::System.Int32, A.Result>
     {
@@ -228,13 +221,6 @@ namespace Recursion
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Recursion
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static B B(global::System.Int32 depth)
-            => new B(depth);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Recursion.E1), typeof(global::Recursion.E2))]
     partial record B : global::Foam.IStep<global::System.Int32, B.Error>, global::Foam.ITypedStep<global::System.Int32, B.Result>
     {
@@ -427,13 +413,6 @@ namespace Recursion
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Recursion
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static FailOne FailOne()
-            => new FailOne();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Recursion.E1), IsSynchronous = true)]
     partial record FailOne : global::Foam.IStep<global::System.Int32, FailOne.Error>, global::Foam.ITypedStep<global::System.Int32, FailOne.Result>
     {
@@ -609,13 +588,6 @@ namespace Recursion
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Recursion
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static FailTwo FailTwo()
-            => new FailTwo();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Recursion.E2), IsSynchronous = true)]
     partial record FailTwo : global::Foam.IStep<global::System.Int32, FailTwo.Error>, global::Foam.ITypedStep<global::System.Int32, FailTwo.Result>
     {

@@ -23,11 +23,11 @@ public sealed class AuthoredFactoryShapeTests
     {
         // arrange
         var reference = Reference(metadata, shape, guarded);
-        var call = shape == "chained" ? "new Read(Id).Adapt(Id)" : "Adapters.Steps.Adapt(new Read(Id), Id)";
+        var call = shape == "chained" ? "new Read(Id).Adapt(value: Id)" : "new Read(Id).Adapt(Id)";
 
         // act
         var missing = Consumer(reference, call).Run();
-        var covered = Consumer(reference, $"Adapters.Steps.Check(Id).Then(_ => {call})").Run();
+        var covered = Consumer(reference, $"Checks.Check(Id).Then(_ => {call})").Run();
 
         // assert
         Assert.Equal(guarded ? ["FOAM401"] : [], missing.GeneratorDiagnostics.Select(static issue => issue.Id));
@@ -51,8 +51,7 @@ public sealed class AuthoredFactoryShapeTests
     {
         // arrange
         var reference = Reference(metadata, shape, guarded);
-        var call =
-            shape == "fewer" ? "Adapters.Steps.Adapt(new Read(Id), Id)" : "Adapters.Steps.Adapt(new Read(Id), 7, Id)";
+        var call = shape == "fewer" ? "new Read(Id).Adapt(Id)" : "new Read(Id).Adapt(7, Id)";
         var test = Consumer(reference, call);
 
         // act
@@ -90,10 +89,9 @@ public sealed class AuthoredFactoryShapeTests
         var valueInput = shape == "factory" ? "[Requires<MayWrite>] int value" : "int value";
         var inputs = shape switch
         {
-            "chained" => $"this IStep<int> child, {valueInput}, int tag = 7",
-            "reordered" => $"IStep<int> child, int tag, {valueInput}",
-            "fewer" => $"IStep<int> child, {valueInput}",
-            _ => $"IStep<int> child, {valueInput}, int tag = 7"
+            "reordered" => $"this IStep<int> child, int tag, {valueInput}",
+            "fewer" => $"this IStep<int> child, {valueInput}",
+            _ => $"this IStep<int> child, {valueInput}, int tag = 7"
         };
         var factory =
             $"[StepFactory] public static Adapt Adapt({inputs}) => new(child, value, "
@@ -115,25 +113,30 @@ public sealed class AuthoredFactoryShapeTests
                 IPlan<int> IStep<int>.Plan => Plan;
             }
 
-            [StepContract([])]
-            public readonly record struct Check(int Value) : IStep<int>
+            public static partial class Checks
             {
-                public static Plan<Check, int> Plan { get; } = new(
-                    PlanNode.LeafAsync<Check, int>(static (ref step, _) => new(Flow.Ok(step.Value)),
-                        CallContract.Empty, []));
+                [Step, StepContract([])]
+                public readonly record struct Check([Ensures<MayWrite>] int Value) : IStep<int>
+                {
+                    public static Plan<Check, int> Plan { get; } = new(
+                        PlanNode.LeafAsync<Check, int>(static (ref step, _) => new(Flow.Ok(step.Value)),
+                            CallContract.Empty, []));
 
-                IPlan<int> IStep<int>.Plan => Plan;
+                    IPlan<int> IStep<int>.Plan => Plan;
+                }
             }
 
-            public static class Steps
+            public static class ChecksExtensions
             {
-                [StepFactory] public static Check Check([Ensures<MayWrite>] int value) => new(value);
-                {{(shape == "chained" ? "" : factory)}}
+                extension(Checks)
+                {
+                    [StepFactory] public static Checks.Check Check([Ensures<MayWrite>] int value) => new(value);
+                }
             }
 
-            public static class StepExtensions
+            public static class AdaptStepExtensions
             {
-                {{(shape == "chained" ? factory : "")}}
+                {{factory}}
             }
             """,
             "Adapters").Compilation;

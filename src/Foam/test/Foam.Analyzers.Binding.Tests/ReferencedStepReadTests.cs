@@ -114,6 +114,51 @@ public sealed class ReferencedStepReadTests
         Assert.Equal(expected, Assert.Single(metadataIssues).Id);
     }
 
+    [Theory]
+    [InlineData(false, "new Work(7)", "FOAM403")]
+    [InlineData(false, "Stored", "FOAM401")]
+    [InlineData(true, "new Work(7)", "FOAM403")]
+    [InlineData(true, "Stored", "FOAM401")]
+    public async Task Link_Should_CheckAReferencedTopLevelStep_When_ItDeclaresItsOwnDeconstruct(
+        bool sourceReference,
+        string body,
+        string expected)
+    {
+        // arrange
+        var library = new CompilationTest("""
+            using Foam;
+            namespace Lib;
+
+            public sealed class May;
+
+            [Step] public readonly partial record struct Work([Requires<May>] int Value)
+            {
+                public void Deconstruct(out int value) => value = Value;
+                private int Execute() => Value;
+            }
+            """, "Library").Run();
+        var reference = sourceReference
+            ? library.Output.ToMetadataReference()
+            : library.EmitReference(metadataOnly: true);
+        var source = $$"""
+            using Foam;
+            using Lib;
+            namespace App;
+
+            [Step] public sealed partial record Run(Work Stored)
+            {
+                private IStep<int> Execute() => {{body}};
+            }
+            """;
+
+        // act
+        var run = new CompilationTest(source, reference: reference).Run();
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        Assert.Equal(expected, Assert.Single(issues).Id);
+    }
+
     private static string Composition(string body)
         => $$"""
             using Foam;

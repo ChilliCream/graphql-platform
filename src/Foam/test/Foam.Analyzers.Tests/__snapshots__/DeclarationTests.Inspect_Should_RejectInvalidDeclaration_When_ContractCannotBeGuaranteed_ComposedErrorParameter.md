@@ -70,13 +70,6 @@ partial record Project
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    internal static Project Project(global::System.Int32 error)
-        => new Project(error);
-}
-
 partial record Project : global::Foam.IStep<global::System.Int32, global::Foam.Never>
 {
     internal static global::Foam.StepReplacement Replace(global::System.Func<Project, global::Foam.StepContext, global::System.Threading.Tasks.ValueTask<global::Foam.Result<global::System.Int32>>> replacement)

@@ -242,22 +242,6 @@ namespace Wrappers
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Wrappers
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(global::Foam.IStep<global::System.Int32> next, [global::Foam.EnsuresAttribute<global::Wrappers.Writable>] global::System.Int32 item)
-            => new Wrap(next, item);
-    }
-
-    public static partial class StepExtensions
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(this global::Foam.IStep<global::System.Int32> next, [global::Foam.EnsuresAttribute<global::Wrappers.Writable>] global::System.Int32 item)
-            => new Wrap(next, item);
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] { typeof(global::System.String) }, new global::System.Type[] {  },
         new global::System.Type[] {  }, new global::System.Type[] {  },
@@ -1015,13 +999,6 @@ return Next;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Run Run([global::Foam.EnsuresAttribute<global::Wrappers.Writable>] global::System.Int32 item)
-            => new Run(item);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::System.String))]
     partial record Run : global::Foam.IStep<global::System.Int32, Run.Error>, global::Foam.ITypedStep<global::System.Int32, Run.Result>
     {

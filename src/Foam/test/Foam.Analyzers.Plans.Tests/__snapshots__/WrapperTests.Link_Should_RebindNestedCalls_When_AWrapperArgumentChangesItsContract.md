@@ -912,13 +912,6 @@ return Observe(__child2___________________________________);
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Read Read()
-        => new Read();
-}
-
 [global::Foam.StepContractAttribute(typeof(global::Extensions.Denied))]
 partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
 {

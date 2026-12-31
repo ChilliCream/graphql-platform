@@ -1,6 +1,5 @@
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
-using static Foam.Resilience.Tests.Steps;
 
 namespace Foam.Resilience.Tests;
 
@@ -10,7 +9,7 @@ public sealed class GenericWrapperTests
     public async Task RunAsync_Should_ReturnTheValue_When_AGenericWrapperReceivesARetry()
     {
         // arrange
-        var step = BoxRetried();
+        var step = new BoxRetried();
 
         // act
         var result = await TestExecutor.ExecuteAsync(step, cancellationToken: TestContext.Current.CancellationToken);
@@ -23,7 +22,7 @@ public sealed class GenericWrapperTests
     public async Task RunAsync_Should_ReturnTheValue_When_AGenericWrapperReceivesATimeout()
     {
         // arrange
-        var step = BoxTimed();
+        var step = new BoxTimed();
 
         // act
         var result = await TestExecutor.ExecuteAsync(step, cancellationToken: TestContext.Current.CancellationToken);
@@ -37,7 +36,7 @@ public sealed class GenericWrapperTests
     {
         // arrange
         var attempts = new AttemptCounter();
-        var step = RetryBoxRetried(attempts);
+        var step = new RetryBoxRetried(attempts);
 
         // act
         var result = await TestExecutor.ExecuteAsync(step, cancellationToken: TestContext.Current.CancellationToken);
@@ -51,7 +50,7 @@ public sealed class GenericWrapperTests
     public async Task RunAsync_Should_ReturnTheValue_When_AGenericWrapperOfATimeoutHasATimeout()
     {
         // arrange
-        var step = TimeBoxTimed();
+        var step = new TimeBoxTimed();
 
         // act
         var result = await TestExecutor.ExecuteAsync(step, cancellationToken: TestContext.Current.CancellationToken);
@@ -85,13 +84,15 @@ public partial record Boxed<T>(IStep<T> Child)
 [Step]
 public partial record BoxRetried
 {
-    private IStep<int> Execute() => Boxed(LaterValue(2).Retry(On<Unavailable>(Recurs(1)))).Map(value => value + 3);
+    private IStep<int> Execute()
+        => new Boxed<int>(new LaterValue(2).Retry(On<Unavailable>(Recurs(1)))).Map(value => value + 3);
 }
 
 [Step]
 public partial record BoxTimed
 {
-    private IStep<int> Execute() => Boxed(LaterValue(2).Timeout(TimeSpan.FromMinutes(1))).Map(value => value + 3);
+    private IStep<int> Execute()
+        => new Boxed<int>(new LaterValue(2).Timeout(TimeSpan.FromMinutes(1))).Map(value => value + 3);
 }
 
 [Step]
@@ -109,12 +110,13 @@ public partial record SucceedAtFourthAttempt(AttemptCounter Attempts)
 public partial record RetryBoxRetried(AttemptCounter Attempts)
 {
     private IStep<int> Execute()
-        => Boxed(SucceedAtFourthAttempt(Attempts).Retry(On<Unavailable>(Recurs(1)))).Retry(On<Unavailable>(Recurs(1)));
+        => new Boxed<int>(new SucceedAtFourthAttempt(Attempts).Retry(On<Unavailable>(Recurs(1)))).Retry(
+            On<Unavailable>(Recurs(1)));
 }
 
 [Step]
 public partial record TimeBoxTimed
 {
     private IStep<int> Execute()
-        => Boxed(LaterValue(5).Timeout(TimeSpan.FromMinutes(1))).Timeout(TimeSpan.FromMinutes(1));
+        => new Boxed<int>(new LaterValue(5).Timeout(TimeSpan.FromMinutes(1))).Timeout(TimeSpan.FromMinutes(1));
 }

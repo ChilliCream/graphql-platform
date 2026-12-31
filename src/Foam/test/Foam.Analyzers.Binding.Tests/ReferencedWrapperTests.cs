@@ -80,9 +80,12 @@ public sealed class ReferencedWrapperTests
         Header
         + """
             namespace Narrow;
-            [Step] public sealed partial record Between(IStep<int> Next, long First, byte Last)
+            public static partial class S
             {
-                private IStep<int> Execute() => Next;
+                [Step] public sealed partial record Between(IStep<int> Next, long First, byte Last)
+                {
+                    private IStep<int> Execute() => Next;
+                }
             }
             """;
 
@@ -107,8 +110,10 @@ public sealed class ReferencedWrapperTests
             $"async Task<Result<int>> Execute() {{ await Task.Yield(); Lib.Log.Add($\"load {{Id}}\"); return {Fails}; }}")
     ];
 
-    private static readonly Lazy<byte[]> s_library = new(static () => BuildLibrary(legacyBetween: false));
-    private static readonly Lazy<byte[]> s_legacyBetweenLibrary = new(static () => BuildLibrary(legacyBetween: true));
+    private static readonly Lazy<byte[]> s_library = new(static () => BuildLibrary(withCompetingBetween: false));
+    private static readonly Lazy<byte[]> s_competingBetweenLibrary = new(static () =>
+        BuildLibrary(withCompetingBetween: true)
+    );
 
     [Theory]
     [InlineData("Transaction(Load(Id))")]
@@ -617,8 +622,8 @@ public sealed class ReferencedWrapperTests
         var runs = leaves.Select(leaf =>
             $"await AddAsync({leaf.Name}.Run.Plan, static id => new {leaf.Name}.Run(id));\n"
         );
-        var legacyBetween = UsesLegacyBetween(body);
-        var betweenImports = legacyBetween ? "using static Lib.Steps; using static Narrow.Steps;" : "";
+        var withCompetingBetween = UsesBetweenOverloads(body);
+        var betweenImports = withCompetingBetween ? "using static Narrow.SExtensions;" : "";
         var test = new CompilationTest(
             Header
                 + $$"""
@@ -725,20 +730,20 @@ public sealed class ReferencedWrapperTests
             reference: isReferenced ? MetadataReference.CreateFromImage(ReadLibrary(body)) : null);
         if (!isReferenced)
         {
-            AddWrappers(test, legacyBetween);
+            AddWrappers(test, withCompetingBetween);
         }
         return test;
     }
 
-    private static bool UsesLegacyBetween(string body) => body.Contains("=> Between(", StringComparison.Ordinal);
+    private static bool UsesBetweenOverloads(string body) => body.Contains("=> Between(", StringComparison.Ordinal);
 
     private static byte[] ReadLibrary(string body)
-        => (UsesLegacyBetween(body) ? s_legacyBetweenLibrary : s_library).Value;
+        => (UsesBetweenOverloads(body) ? s_competingBetweenLibrary : s_library).Value;
 
-    private static byte[] BuildLibrary(bool legacyBetween)
+    private static byte[] BuildLibrary(bool withCompetingBetween)
     {
         var test = new CompilationTest("", "Library");
-        AddWrappers(test, legacyBetween);
+        AddWrappers(test, withCompetingBetween);
         var run = test.Run();
         run.AssertValid();
         using var image = new MemoryStream();
@@ -746,11 +751,11 @@ public sealed class ReferencedWrapperTests
         return image.ToArray();
     }
 
-    private static void AddWrappers(CompilationTest test, bool legacyBetween)
+    private static void AddWrappers(CompilationTest test, bool withCompetingBetween)
     {
-        var between = legacyBetween ? BetweenStep : "public static partial class S\n{\n" + BetweenStep + "\n}";
+        var between = "public static partial class S\n{\n" + BetweenStep + "\n}";
         test.Add(Wrappers + "\n" + between, "Wrappers.cs");
-        if (legacyBetween)
+        if (withCompetingBetween)
         {
             test.Add(NarrowWrappers, "NarrowWrappers.cs");
         }

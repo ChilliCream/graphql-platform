@@ -29,19 +29,25 @@ public sealed class ResultBranchBindingTests
 
         namespace Branches
         {
-            [Step]
-            public sealed partial record Measure<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child;
+                [Step]
+                public sealed partial record Measure<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child;
+                }
             }
         }
 
         namespace Values
         {
-            [Step]
-            public sealed partial record Measure(object Value)
+            public static partial class S
             {
-                private bool Execute() => Model.Ran.Add("Data", false);
+                [Step]
+                public sealed partial record Measure(object Value)
+                {
+                    private bool Execute() => Model.Ran.Add("Data", false);
+                }
             }
         }
         """;
@@ -72,7 +78,8 @@ public sealed class ResultBranchBindingTests
         var library = referenced ? new CompilationTest(Steps, "StepLibrary", withImplementationOutput: true) : null;
         library?.Add(OverloadObservation.Model, "Model.cs");
         var reference = library?.Run();
-        var legacyImports = position == "Factory" ? "using static Branches.Steps; using static Values.Steps;" : "";
+        var measureImports =
+            position == "Factory" ? "using static Branches.SExtensions; using static Values.SExtensions;" : "";
         var test = new CompilationTest(
             $$"""
             using Foam;
@@ -80,7 +87,7 @@ public sealed class ResultBranchBindingTests
             using Reads;
             using static Foam.Flow;
             using static Reads.SExtensions;
-            {{legacyImports}}
+            {{measureImports}}
 
             namespace App;
 
@@ -100,7 +107,7 @@ public sealed class ResultBranchBindingTests
             test.Add(OverloadObservation.Model, "Model.cs");
         }
 
-        var calls = position == "Factory" ? "Branches.Measure`1, Reads.S.OwnStep" : "Reads.S.OwnStep";
+        var calls = position == "Factory" ? "Branches.S.Measure`1, Reads.S.OwnStep" : "Reads.S.OwnStep";
         string[] inputs = useSwitch
             ? ["null", "new Reads.Owner(1)", "new Reads.Owner(-1)"]
             : ["null", "new Reads.Owner(1)"];

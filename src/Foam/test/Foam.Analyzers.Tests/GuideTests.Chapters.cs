@@ -353,6 +353,94 @@ public partial class GuideTests
         Assert.Equal(quoted, messages[0]);
     }
 
+    [Fact]
+    public async Task UnknownStepPage_Should_QuoteTheMessage_When_ATopLevelCallOmitsNew()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM210");
+        var source = ChapterBlock().Matches(page).Last().Groups["code"].Value;
+        var bare = new CompilationTest(source.Replace("new LoadTitle(Id)", "LoadTitle(Id)", StringComparison.Ordinal));
+
+        // act
+        var rejected = await bare.Run(allowAuthoredErrors: true).AnalyzeAsync();
+        var repaired = new CompilationTest(source).Run();
+
+        // assert
+        var issue = Assert.Single(rejected);
+        Assert.Equal("FOAM210", issue.Id);
+        Assert.Contains($"\n{issue.GetMessage()}\n", page, StringComparison.Ordinal);
+        repaired.AssertValid();
+        Assert.Empty(await repaired.AnalyzeAsync());
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(9)]
+    [InlineData(12)]
+    [InlineData(16)]
+    public async Task UnknownStepPage_Should_ReportOnlyTheWrongCall_When_CompilingTheTitleExamples(int index)
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM210");
+        var examples = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
+        var declarations = new CompilationTest(examples[0]);
+        if (index == 12)
+        {
+            declarations.Add(examples[11], "Documents.cs");
+        }
+
+        var wrong = declarations.Fork();
+        wrong.Add(examples[index], "ShowTitle.cs");
+        declarations.Add(examples[index + 1], "ShowTitle.cs");
+
+        // act
+        var rejected = await wrong.Run(allowAuthoredErrors: true).AnalyzeAsync();
+        var repaired = declarations.Run();
+
+        // assert
+        var issue = Assert.Single(rejected);
+        Assert.Equal("FOAM210", issue.Id);
+        if (index is 1 or 9)
+        {
+            Assert.Contains($"\n{issue.GetMessage()}\n", page, StringComparison.Ordinal);
+        }
+
+        repaired.AssertValid();
+        Assert.Empty(await repaired.AnalyzeAsync());
+    }
+
+    [Fact]
+    public void UnnameableTypePage_Should_QuoteTheCompilerError_When_TheResultIsFileLocal()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM222");
+        var source = ChapterBlock().Matches(page)[0].Groups["code"].Value;
+
+        // act
+        var diagnostics = new CompilationTest(source).Compilation.GetDiagnostics(TestContext.Current.CancellationToken);
+
+        // assert
+        var issue = Assert.Single(diagnostics, static d => d.Id == "CS9051");
+        Assert.Contains($"\n{issue.Id}: {issue.GetMessage()}\n", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StepContractPage_Should_Compile_When_TheGeneratedStepIsInAReferencedProject()
+    {
+        // arrange
+        var page = ReadDiagnosticPage("FOAM224");
+        var examples = ChapterBlock().Matches(page).Select(m => m.Groups["code"].Value).ToArray();
+        var library = new CompilationTest(examples[2], "Library").Run();
+
+        // act
+        var consumer = new CompilationTest(examples[3], reference: library.EmitReference()).Run();
+
+        // assert
+        consumer.AssertValid();
+        Assert.Empty(await consumer.AnalyzeAsync());
+    }
+
     [Theory]
     [InlineData("=> Transaction(Orders.Write.SaveBoth(First, Second))", "=> Orders.Write.SaveBoth(First, Second)", 1)]
     [InlineData(

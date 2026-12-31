@@ -3,21 +3,25 @@ namespace Foam.Analyzers.Tests;
 public sealed partial class OverloadTests
 {
     [Theory]
-    [InlineData("using static N0.Steps;\nusing static N1.Steps;", "", "Load(Project)", "#0")]
-    [InlineData("using static N0.Steps;", "using static N1.Steps;", "Load(Initiative)", "#1")]
+    [InlineData("using static N0.SExtensions;\nusing static N1.SExtensions;", "", "Load(Project)", "#0")]
+    [InlineData("using static N0.SExtensions;", "using static N1.SExtensions;", "Load(Initiative)", "#1")]
     // Both scopes have a step that fits. The nearer one wins, also when the farther one fits better.
-    [InlineData("using static N2.Steps;", "using static N0.Steps;", "Load(Project)", "#0")]
-    [InlineData("using static N0.Steps;", "using static N2.Steps;", "Load(Project)", "#2")]
-    [InlineData("using static N0.Steps;", "using static N3.Steps;", "Load(Project)", "#3")]
-    [InlineData("using static N0.Steps;", "using static N3.Steps;", "Flow.Ok(Project).Then(Load)", "#3")]
-    [InlineData("using static N0.Steps;\nusing static N3.Steps;", "", "Load(Project)", "FOAM202 / CS0121")]
+    [InlineData("using static N2.SExtensions;", "using static N0.SExtensions;", "Load(Project)", "#0")]
+    [InlineData("using static N0.SExtensions;", "using static N2.SExtensions;", "Load(Project)", "#2")]
+    [InlineData("using static N0.SExtensions;", "using static N3.SExtensions;", "Load(Project)", "#3")]
+    [InlineData("using static N0.SExtensions;", "using static N3.SExtensions;", "Flow.Ok(Project).Then(Load)", "#3")]
+    [InlineData("using static N0.SExtensions;\nusing static N3.SExtensions;", "", "Load(Project)", "FOAM202 / CS0121")]
     // C# does not look at the farther scope when the nearer one has a step of that name.
     [InlineData(
-        "using static N0.Steps;",
-        "using static N1.Steps;",
+        "using static N0.SExtensions;",
+        "using static N1.SExtensions;",
         "Load(Project)",
-        "- / CS1503, CS1503 (generated)")]
-    [InlineData("using static N0.Steps;\nusing static N1.Steps;", "using static N0.Steps;", "Load(Project)", "#0")]
+        "FOAM210 / CS1503, CS1503 (generated)")]
+    [InlineData(
+        "using static N0.SExtensions;\nusing static N1.SExtensions;",
+        "using static N0.SExtensions;",
+        "Load(Project)",
+        "#0")]
     public async Task Link_Should_FollowTheScopes_When_TheImportsAreInSeveral(
         string outer,
         string inner,
@@ -48,9 +52,9 @@ public sealed partial class OverloadTests
     }
 
     [Theory]
-    [InlineData("Wrap(Load(Project))", "W0.Wrap, #0", "IStep<string> V", "IStep<int> V")]
-    [InlineData("Wrap(Load(Project), 1)", "W1.Wrap, #0", "IStep<string> V, string Tag", "IStep<string> V, int Tag")]
-    [InlineData("Wrap(Load(Project), 1)", "W1.Wrap`1, #0", "<T>IStep<T> V, string Tag", "<T>IStep<T> V, int Tag")]
+    [InlineData("Wrap(Load(Project))", "W0.S.Wrap, #0", "IStep<string> V", "IStep<int> V")]
+    [InlineData("Wrap(Load(Project), 1)", "W1.S.Wrap, #0", "IStep<string> V, string Tag", "IStep<string> V, int Tag")]
+    [InlineData("Wrap(Load(Project), 1)", "W1.S.Wrap`1, #0", "<T>IStep<T> V, string Tag", "<T>IStep<T> V, int Tag")]
     [InlineData("Load(Project).Wrap(1)", "W0.S.Wrap`1, #0", "<T>IStep<T> V, int Tag")]
     // The extension form does not choose between overloads.
     [InlineData("Load(Project).Wrap()", "FOAM202 / -", "IStep<string> V", "IStep<int> V")]
@@ -79,8 +83,8 @@ public sealed partial class OverloadTests
                     }
                 }
                 """;
-            source += wrappers.Length == 1 ? WithGroup(wrapper) : wrapper;
-            imports += wrappers.Length == 1 ? $"using W{i};\n" : $"using W{i};\nusing static W{i}.Steps;\n";
+            source += WithGroup(wrapper);
+            imports += wrappers.Length == 1 ? $"using W{i};\n" : $"using W{i};\nusing static W{i}.SExtensions;\n";
         }
         var test = new CompilationTest(source);
         test.Add(DeclareCaller(body, "string", imports), "Caller.cs");
@@ -102,21 +106,30 @@ public sealed partial class OverloadTests
 
                 namespace N0
                 {
+                    using N1;
                     using Foam;
                     using Model;
-                    [Step] public sealed partial record Load(Project V)
+                    public static partial class S
                     {
-                        private IStep<string> Execute()
-                            => from a in Flow.Ok(new Initiative(V.Id)) from b in N1.Steps.Load(a) select b;
+                        [Step] public sealed partial record Load(Project V)
+                        {
+                            private IStep<string> Execute()
+                                => from a in Flow.Ok(new Initiative(V.Id))
+                               from b in N1.S.Load(a)
+                               select b;
+                        }
                     }
                 }
                 namespace N1
                 {
                     using Foam;
                     using Model;
-                    [Step] public sealed partial record Load(Initiative V)
+                    public static partial class S
                     {
-                        private Result<string> Execute() => Flow.Ok(Ran.Add("N1.Load", ""));
+                        [Step] public sealed partial record Load(Initiative V)
+                        {
+                            private Result<string> Execute() => Flow.Ok(Ran.Add("N1.S.Load", ""));
+                        }
                     }
                 }
                 """);
@@ -124,11 +137,11 @@ public sealed partial class OverloadTests
 
         // act
         var outer = await OverloadObservation.ReadAsync(test, entry: Entry);
-        var inner = await OverloadObservation.ReadAsync(test, "N0.Load");
+        var inner = await OverloadObservation.ReadAsync(test, "N0.S+Load");
 
         // assert
-        AssertChosen("N0.Load", "N1.Load", outer);
-        AssertChosen("N1.Load", OverloadObservation.None, inner);
+        AssertChosen("N0.S.Load", "N1.S.Load", outer);
+        AssertChosen("N1.S.Load", OverloadObservation.None, inner);
     }
 
     // Foam chooses before its own nested types exist. C# binds the call again with them.

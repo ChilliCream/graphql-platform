@@ -350,13 +350,6 @@ return prices.Sum();
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Stock
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static PriceLines PriceLines(global::System.String[] skus, global::System.Int32 width)
-            => new PriceLines(skus, width);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Stock.UnknownSku))]
     partial record struct PriceLines : global::Foam.IStep<global::System.Int32, PriceLines.Error>, global::Foam.ITypedStep<global::System.Int32, PriceLines.Result>
     {

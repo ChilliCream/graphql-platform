@@ -1665,13 +1665,6 @@ return Error(new NonPositive());
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Constructor Constructor([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
-            => new Constructor(amount);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record Constructor : global::Foam.IStep<global::System.Int32, Constructor.Error>, global::Foam.ITypedStep<global::System.Int32, Constructor.Result>
     {
@@ -1833,13 +1826,6 @@ namespace Billing
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Factory Factory([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
-            => new Factory(amount);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record Factory : global::Foam.IStep<global::System.Int32, Factory.Error>, global::Foam.ITypedStep<global::System.Int32, Factory.Result>
     {
@@ -2001,13 +1987,6 @@ namespace Billing
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static MapProjection MapProjection([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
-            => new MapProjection(amount);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record MapProjection : global::Foam.IStep<global::System.Int32, MapProjection.Error>, global::Foam.ITypedStep<global::System.Int32, MapProjection.Result>
     {
@@ -2169,13 +2148,6 @@ namespace Billing
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static OkPayload OkPayload([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
-            => new OkPayload(amount);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record OkPayload : global::Foam.IStep<global::System.Int32, OkPayload.Error>, global::Foam.ITypedStep<global::System.Int32, OkPayload.Result>
     {
@@ -2337,13 +2309,6 @@ namespace Billing
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static QueryPredicate QueryPredicate(global::Prices.Cents amount)
-            => new QueryPredicate(amount);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record QueryPredicate : global::Foam.IStep<global::System.Int32, QueryPredicate.Error>, global::Foam.ITypedStep<global::System.Int32, QueryPredicate.Result>
     {

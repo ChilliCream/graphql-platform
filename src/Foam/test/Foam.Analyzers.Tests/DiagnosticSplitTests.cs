@@ -53,16 +53,28 @@ public sealed class DiagnosticSplitTests
         Assert.Contains(run.GeneratorDiagnostics, issue => issue.Id == "FOAM218");
     }
 
-    [Fact]
-    public void Generate_Should_ReportTheReservedTypeName_When_ARecordIsNamedSteps()
+    [Theory]
+    [InlineData("Steps")]
+    [InlineData("StepExtensions")]
+    public void Generate_Should_AcceptTheName_When_ATopLevelStepUsesIt(string name)
     {
         // arrange
-        var test = new CompilationTest("using Foam; [Step] public partial record Steps { private Result<int> Execute() => Flow.Ok(1); }");
+        var test = new CompilationTest($$"""
+            using Foam;
+            namespace App;
+
+            [Step] public sealed partial record {{name}}(IStep<int> Child)
+            {
+                private IStep<int> Execute() => Child;
+            }
+            """);
 
         // act
         var run = test.Run();
 
         // assert
-        Assert.Equal("FOAM108", Assert.Single(run.GeneratorDiagnostics).Id);
+        run.AssertValid();
+        Assert.Equal([name], run.Output.Assembly.GlobalNamespace.GetNamespaceMembers().Single(ns => ns.Name == "App")
+            .GetTypeMembers().Select(static type => type.Name));
     }
 }

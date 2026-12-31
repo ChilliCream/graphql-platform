@@ -66,9 +66,12 @@ public class ScopedIncrementalTests
                 using Area;
                 namespace AreaTransforms;
 
-                [Step] public partial record Wrap(IStep<int> Child)
+                public static partial class S
                 {
-                    private IStep<int> Execute() => Child.Then(id => global::Area.S.Load(id));
+                    [Step] public partial record Wrap(IStep<int> Child)
+                    {
+                        private IStep<int> Execute() => Child.Then(id => global::Area.S.Load(id));
+                    }
                 }
                 """;
             test.Add(wrapper, "AreaTransforms.cs");

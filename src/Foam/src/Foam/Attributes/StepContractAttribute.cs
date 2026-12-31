@@ -69,7 +69,7 @@ public sealed class StepContractAttribute(
 
     /// <summary>
     /// Whether the wrapper can succeed after its child failed. A caller cannot rely on facts that the child
-    /// establishes.
+    /// establishes. Set this to true if the wrapper can succeed without running its child.
     /// </summary>
     /// <remarks>
     /// The generator writes this property. Set it yourself only on a wrapper whose contract you write by hand.

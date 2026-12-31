@@ -374,13 +374,6 @@ return Take(Text!.Length);
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Report Report(global::System.String? text)
-        => new Report(text);
-}
-
 [global::Foam.StepContractAttribute]
 partial record Report : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Report.Result>
 {

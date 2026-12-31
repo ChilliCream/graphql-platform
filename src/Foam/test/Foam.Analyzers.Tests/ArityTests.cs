@@ -5,12 +5,17 @@ namespace Foam.Analyzers.Tests;
 
 public partial class ArityTests
 {
-    private const string Header = "using Foam; using static App.Steps; namespace App;\n";
+    private const string Header =
+        "using Foam; using static App.FirstExtensions; using static App.SecondExtensions; "
+        + "using static App.ThirdExtensions; namespace App;\n";
 
     private const string Source = """
         public sealed record Lost;
         public sealed record DeniedA;
         public sealed record DeniedB;
+        public static partial class FirstExtensions;
+        public static partial class SecondExtensions;
+        public static partial class ThirdExtensions;
 
         [Step]
         public sealed partial record Source(int Id)
@@ -34,57 +39,79 @@ public partial class ArityTests
     private const string Plain = """
         public sealed record DeniedPlain;
 
-        [Step]
-        public sealed partial record Choose(int Id)
+        public static partial class First
         {
-            private Result<int> Execute() => Flow.Error(new DeniedPlain());
+            [Step]
+            public sealed partial record Choose(int Id)
+            {
+                private Result<int> Execute() => Flow.Error(new DeniedPlain());
+            }
         }
         """;
 
     private const string Single = """
-        [Step]
-        public sealed partial record Choose<T>(IStep<T> Child)
+        public static partial class Second
         {
-            private IStep<T> Execute() => Child.Do(new VerifyA());
+            [Step]
+            public sealed partial record Choose<T>(IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child.Do(new VerifyA());
+            }
         }
         """;
 
     private const string Double = """
-        [Step]
-        public sealed partial record Choose<T, TState>(IStep<T> Child, TState State)
+        public static partial class Third
         {
-            private IStep<T> Execute() => Child.Do(new VerifyB());
+            [Step]
+            public sealed partial record Choose<T, TState>(IStep<T> Child, TState State)
+            {
+                private IStep<T> Execute() => Child.Do(new VerifyB());
+            }
         }
         """;
 
     private static readonly (string Name, string Body, string Errors, string Failure)[] s_plain =
     [
-        ("PlainConstructor", "new Choose(Id)", "App.DeniedPlain", "App.DeniedPlain"),
+        ("PlainConstructor", "new First.Choose(Id)", "App.DeniedPlain", "App.DeniedPlain"),
         ("PlainFactory", "Choose(Id)", "App.DeniedPlain", "App.DeniedPlain"),
-        ("PlainQualified", "global::App.Steps.Choose(Id)", "App.DeniedPlain", "App.DeniedPlain"),
-        ("PlainMethodGroup", "Flow.Ok(Id).Then(Steps.Choose)", "App.DeniedPlain", "App.DeniedPlain"),
-        ("PlainExplicitPayload", "Flow.Ok<int>(Id).Then(Steps.Choose)", "App.DeniedPlain", "App.DeniedPlain"),
-        ("PlainLiteralPayload", "Flow.Ok(42).Then(Steps.Choose)", "App.DeniedPlain", "App.DeniedPlain")
+        ("PlainQualified", "global::App.First.Choose(Id)", "App.DeniedPlain", "App.DeniedPlain"),
+        ("PlainMethodGroup", "Flow.Ok(Id).Then(Choose)", "App.DeniedPlain", "App.DeniedPlain"),
+        ("PlainExplicitPayload", "Flow.Ok<int>(Id).Then(Choose)", "App.DeniedPlain", "App.DeniedPlain"),
+        ("PlainLiteralPayload", "Flow.Ok(42).Then(Choose)", "App.DeniedPlain", "App.DeniedPlain")
     ];
 
     private static readonly (string Name, string Body, string Errors, string Failure)[] s_single =
     [
-        ("SingleConstructor", "new Choose<int>(new Source(Id))", "App.DeniedA, App.Lost", "App.DeniedA"),
-        ("SingleExplicit", "Steps.Choose<int>(Source(Id))", "App.DeniedA, App.Lost", "App.DeniedA"),
-        ("SingleInferred", "Choose(Source(Id))", "App.DeniedA, App.Lost", "App.DeniedA"),
-        ("SingleExtension", "Source(Id).Choose()", "App.DeniedA, App.Lost", "App.DeniedA")
+        ("SingleConstructor", "new Second.Choose<int>(new Source(Id))", "App.DeniedA, App.Lost", "App.DeniedA"),
+        ("SingleExplicit", "Second.Choose<int>(new Source(Id))", "App.DeniedA, App.Lost", "App.DeniedA"),
+        ("SingleInferred", "Choose(new Source(Id))", "App.DeniedA, App.Lost", "App.DeniedA"),
+        ("SingleExtension", "new Source(Id).Choose()", "App.DeniedA, App.Lost", "App.DeniedA")
     ];
 
     private static readonly (string Name, string Body, string Errors, string Failure)[] s_double =
     [
-        ("DoubleConstructor", "new Choose<int, string>(new Source(Id), \"state\")",
-            "App.DeniedB, App.Lost", "App.DeniedB"),
-        ("DoubleExplicit", "Steps.Choose<int, string>(Source(Id), \"state\")",
-            "App.DeniedB, App.Lost", "App.DeniedB"),
-        ("DoubleInferred", "Steps.Choose(state: \"state\", child: Source(Id))",
-            "App.DeniedB, App.Lost", "App.DeniedB"),
-        ("DoubleExtension", "Source(Id).Choose(\"state\")", "App.DeniedB, App.Lost", "App.DeniedB"),
-        ("DoubleExtensionExplicit", "Source(Id).Choose<int, string>(\"state\")", "App.DeniedB, App.Lost", "App.DeniedB")
+        (
+            "DoubleConstructor",
+            "new Third.Choose<int, string>(new Source(Id), \"state\")",
+            "App.DeniedB, App.Lost",
+            "App.DeniedB"),
+        (
+            "DoubleExplicit",
+            "Third.Choose<int, string>(new Source(Id), \"state\")",
+            "App.DeniedB, App.Lost",
+            "App.DeniedB"),
+        (
+            "DoubleInferred",
+            "Third.Choose(state: \"state\", child: new Source(Id))",
+            "App.DeniedB, App.Lost",
+            "App.DeniedB"),
+        ("DoubleExtension", "new Source(Id).Choose(\"state\")", "App.DeniedB, App.Lost", "App.DeniedB"),
+        (
+            "DoubleExtensionExplicit",
+            "new Source(Id).Choose<int, string>(\"state\")",
+            "App.DeniedB, App.Lost",
+            "App.DeniedB")
     ];
 
     [Theory]
@@ -145,7 +172,7 @@ public partial class ArityTests
             // Only the extension form does not choose between the arities.
             var issue = Assert.Single(added.GeneratorDiagnostics);
             Assert.Equal("FOAM202", issue.Id);
-            Assert.Contains("'Source(Id).Choose()'", issue.GetMessage(), StringComparison.Ordinal);
+            Assert.Contains("'new Source(Id).Choose()'", issue.GetMessage(), StringComparison.Ordinal);
         }
         else
         {
@@ -162,8 +189,11 @@ public partial class ArityTests
     public async Task Link_Should_KeepDependenciesDistinct_When_ARecordCallsAnotherArity()
     {
         // arrange
-        var test = new CompilationTest(Header + """
-            public sealed record Missing;
+        const string header = "using Foam; namespace App;\n";
+        var test = new CompilationTest(
+            header
+                + """
+                public sealed record Missing;
 
             [Step]
             public sealed partial record Source
@@ -184,7 +214,7 @@ public partial class ArityTests
             }
             """);
         var cases = new[] { ("Caller", "new Choose()", "App.Missing", "App.Missing") };
-        AddCallers(test, cases);
+        test.Add(header + CreateCaller("Caller", "new Choose()"), "Caller.cs");
 
         // act
         var run = test.Run();
@@ -195,10 +225,9 @@ public partial class ArityTests
     }
 
     [Theory]
-    [InlineData("Steps.Choose(Source(Id), 1, 2)")]
-    [InlineData("Source(Id).Choose(1, 2)")]
-    public async Task Link_Should_DiagnoseTheCall_When_GeneratedOverloadsCannotBeDistinguished(
-        string call)
+    [InlineData("Choose(new Source(Id), 1, 2)")]
+    [InlineData("new Source(Id).Choose(1, 2)")]
+    public async Task Link_Should_DiagnoseTheCall_When_GeneratedOverloadsCannotBeDistinguished(string call)
     {
         // arrange
         var test = new CompilationTest(Header + Source);
@@ -236,8 +265,8 @@ public partial class ArityTests
             [Step]
             public sealed partial record Read(int Id)
             {
-                private IStep<int> Execute() => new Choose(Id)
-                    .Then(value => global::App.Steps.Choose<int>(new Source(value)))
+                private IStep<int> Execute() => new First.Choose(Id)
+                    .Then(value => global::App.Second.Choose<int>(new Source(value)))
                     .Then(value => new Source(value).Choose<int, string>("state"));
             }
             """, reference: reference);
@@ -263,22 +292,27 @@ public partial class ArityTests
 
             public sealed record Missing;
 
-            [Step]
-            public sealed partial record Choose(int Id)
+            public static partial class First
             {
-                private Result<int> Execute() => Flow.Error(new Missing());
+                [Step]
+                public sealed partial record Choose(int Id)
+                {
+                    private Result<int> Execute() => Flow.Error(new Missing());
+                }
             }
             """, "Producer").Run();
         var test = new CompilationTest(Header + Source, reference: producer.EmitReference(metadataOnly: true));
         test.Add(Header + Single, "Single.cs");
         test.Add(Header + Double, "Double.cs");
-        test.Add("""
-            global using static Outside.Steps;
+        test.Add(
+            """
+            global using static Outside.FirstExtensions;
             using Foam;
 
             namespace App;
 
-            using static App.Steps;
+            using static App.SecondExtensions;
+            using static App.ThirdExtensions;
 
             [Step]
             public sealed partial record Caller(int Id)

@@ -75,13 +75,6 @@ using Foam;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Leaf Leaf()
-        => new Leaf();
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Leaf : global::Foam.IStep<global::System.Object, global::Foam.Never>, global::Foam.ITypedStep<global::System.Object, Leaf.Result>
 {
@@ -178,13 +171,6 @@ partial record Leaf : global::Foam.IStep<global::System.Object, global::Foam.Nev
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Load Load()
-        => new Load();
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Load : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
 {
@@ -326,13 +312,6 @@ return (new Load() as object)!;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Composition Composition()
-        => new Composition();
-}
-
 [global::Foam.StepContractAttribute]
 partial record Composition : global::Foam.IStep<global::System.Object, global::Foam.Never>, global::Foam.ITypedStep<global::System.Object, Composition.Result>
 {

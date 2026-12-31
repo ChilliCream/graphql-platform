@@ -143,22 +143,6 @@ return Work;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace ReadingLibrary
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static ReadTwice<T> ReadTwice<T>(global::Foam.IStep<T> work)
-            => new ReadTwice<T>(work);
-    }
-
-    public static partial class StepExtensions
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static ReadTwice<T> ReadTwice<T>(this global::Foam.IStep<T> work)
-            => new ReadTwice<T>(work);
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] {  }, new global::System.Type[] {  },
         new global::System.Type[] {  }, new global::System.Type[] {  },

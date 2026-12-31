@@ -436,7 +436,7 @@ internal static partial class Leaves
 internal sealed partial record ReleaseSelf(int Depth)
 {
     private IStep<Unit> Execute()
-        => Depth <= 0 ? Ok() : Using(Leaves.AcquireValue(Depth), _ => Ok(), v => Steps.ReleaseSelf(v - 1));
+        => Depth <= 0 ? Ok() : Using(Leaves.AcquireValue(Depth), _ => Ok(), v => new ReleaseSelf(v - 1));
 }
 
 [Step]

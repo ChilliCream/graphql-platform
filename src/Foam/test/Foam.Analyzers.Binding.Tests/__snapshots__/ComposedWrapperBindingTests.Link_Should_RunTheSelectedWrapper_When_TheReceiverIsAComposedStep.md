@@ -181,13 +181,6 @@ T
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Gate Gate(global::System.Boolean isBlocked)
-            => new Gate(isBlocked);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::App.Blocked), IsSynchronous = true, CanReplace = true)]
     partial record Gate : global::Foam.IStep<global::Foam.Unit, Gate.Error>, global::Foam.ITypedStep<global::Foam.Unit, Gate.Result>
     {
@@ -1153,13 +1146,6 @@ return (__child____________________________________________________).Through(IsB
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Consumer
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Run Run(global::System.Int32 id, global::System.Boolean isBlocked)
-            => new Run(id, isBlocked);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::App.Blocked), typeof(global::Store.Missing), typeof(global::Store.Unnamed))]
     partial record Run : global::Foam.IStep<global::System.String, Run.Error>, global::Foam.ITypedStep<global::System.String, Run.Result>
     {

@@ -278,13 +278,6 @@ return Assign(Id);
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Create Create(global::System.Int32 id)
-        => new Create(id);
-}
-
 [global::Foam.StepContractAttribute(typeof(global::Missing))]
 partial record Create : global::Foam.IStep<global::S.Assign.Success, Create.Error>, global::Foam.ITypedStep<global::S.Assign.Success, Create.Result>
 {

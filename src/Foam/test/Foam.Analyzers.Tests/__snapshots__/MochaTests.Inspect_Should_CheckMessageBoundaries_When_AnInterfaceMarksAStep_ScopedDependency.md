@@ -64,13 +64,6 @@ public static partial class S
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        internal static RequiresResource RequiresResource()
-            => new RequiresResource();
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] {  }, new global::System.Type[] {  },
         new global::System.Type[] { typeof(global::Area.Missing) }, new global::System.Type[] {  },
@@ -529,13 +522,6 @@ return new RequiresResource();
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        internal static Read Read()
-            => new Read();
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Read : global::Foam.IStep<global::System.Int32>
     {

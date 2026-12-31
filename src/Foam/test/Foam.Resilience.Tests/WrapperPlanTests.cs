@@ -149,31 +149,31 @@ public sealed class WrapperPlanTests
 [Step]
 internal sealed partial record RetryWithVisibleChild
 {
-    private IStep<int> Execute() => Steps.VisibleChild().Retry(On<VisibleChildBusy>(Recurs(2)));
+    private IStep<int> Execute() => new VisibleChild().Retry(On<VisibleChildBusy>(Recurs(2)));
 }
 
 [Step]
 internal sealed partial record TimeoutWithVisibleChild
 {
-    private IStep<int> Execute() => Steps.VisibleChild().Timeout(TimeSpan.FromMinutes(1));
+    private IStep<int> Execute() => new VisibleChild().Timeout(TimeSpan.FromMinutes(1));
 }
 
 [Step]
 internal sealed partial record RetryWithVisibleCallee
 {
-    private IStep<int> Execute() => Steps.VisibleChildCallee().Retry(On<VisibleChildBusy>(Recurs(2)));
+    private IStep<int> Execute() => new VisibleChildCallee().Retry(On<VisibleChildBusy>(Recurs(2)));
 }
 
 [Step]
 internal sealed partial record TimeoutWithVisibleCallee
 {
-    private IStep<int> Execute() => Steps.VisibleChildCallee().Timeout(TimeSpan.FromMinutes(1));
+    private IStep<int> Execute() => new VisibleChildCallee().Timeout(TimeSpan.FromMinutes(1));
 }
 
 [Step]
 internal sealed partial record VisibleChildCallee
 {
-    private IStep<int> Execute() => Steps.VisibleChild();
+    private IStep<int> Execute() => new VisibleChild();
 }
 
 [Step]

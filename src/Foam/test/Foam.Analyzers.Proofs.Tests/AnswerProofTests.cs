@@ -962,7 +962,7 @@ public sealed class AnswerProofTests
     [InlineData("[Proves<Checks.Readable>(When = true)]", "bool", "")]
     [InlineData("[Proves<Checks.Readable>(When = false)]", "bool", "FOAM401")]
     [InlineData("[Proves<Checks.Readable>(When = true)]", "bool?", "FOAM401")]
-    public void Link_Should_ReadTheFactory_When_AnAssemblyDeclaresTheAnswerByHand(
+    public void Link_Should_ReadTheGroupedFactory_When_AnAssemblyDeclaresTheAnswerByHand(
         string attribute,
         string value,
         string expected)
@@ -975,30 +975,37 @@ public sealed class AnswerProofTests
             using System.Threading.Tasks;
             using Foam;
             namespace Package;
-            [StepContract]
-            public sealed record Ask(Checks.Item Item) : IStep<{{value}}>
+            public static partial class Proof
             {
-                private static readonly Plan<Ask, {{value}}> s_plan = new(
-                    PlanNode.LeafAsync<Ask, {{value}}>(
-                        static (ref step, context) => step.Execute(context),
-                        CallContract.Empty,
-                        []));
+                [Step, StepContract]
+                public sealed record Ask({{attribute}} Checks.Item Item) : IStep<{{value}}>
+                {
+                    private static readonly Plan<Ask, {{value}}> s_plan = new(
+                        PlanNode.LeafAsync<Ask, {{value}}>(
+                            static (ref step, context) => step.Execute(context),
+                            CallContract.Empty,
+                            []));
 
-                IPlan<{{value}}> IStep<{{value}}>.Plan => s_plan;
+                    IPlan<{{value}}> IStep<{{value}}>.Plan => s_plan;
 
-                private ValueTask<Result<{{value}}>> Execute(StepContext context)
-                    => new(Flow.Ok<{{value}}>(true));
+                    private ValueTask<Result<{{value}}>> Execute(StepContext context)
+                        => new(Flow.Ok<{{value}}>(true));
+                }
             }
-            public static class Steps
+            public static class ProofExtensions
             {
-                [StepFactory] public static Ask Ask({{attribute}} Checks.Item item) => new(item);
+                extension(Proof)
+                {
+                    [StepFactory] public static Proof.Ask Ask({{attribute}} Checks.Item item) => new(item);
+                }
             }
             """,
             "Package",
             checks).Run().EmitReference();
         var test = CreateTest(
-            Caller(Query("Package.Steps.Ask(i)", value == "bool" ? Test : "Read(i)")) + "\n" + Control,
+            Caller(Query("Proof.Ask(i)", value == "bool" ? Test : "Read(i)")) + "\n" + Control,
             checks);
+        test.Add("global using Package;", "Imports.cs");
         test.AddReference(package);
 
         // act

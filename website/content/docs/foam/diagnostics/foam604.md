@@ -43,9 +43,11 @@ public static class ProjectMutations
 
 The method on `ProjectMutations` hides the imported factory. The call on the right invokes the method itself. It never creates the step. C# accepts this code, but calling the method would cause a stack overflow.
 
-Foam reports this for methods outside of a step. That includes a method that returns the interface `IStep<T>`, but if Foam cannot tell which step you meant, the message names no factory.
+Foam reports this for methods outside of a step, including methods that return `IStep<T>`. If Foam cannot identify a call that creates the step, the diagnostic does not suggest an exact replacement.
 
 # How to fix it
+
+Create a top-level step with `new`, or call a grouped step through its group. The examples below show the grouped case.
 
 ## Give the method another name
 

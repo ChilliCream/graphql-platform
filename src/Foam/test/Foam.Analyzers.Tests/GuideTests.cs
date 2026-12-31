@@ -196,6 +196,7 @@ public partial class GuideTests
     }
 
     [Theory]
+    [InlineData("FOAM108", "public static partial class Clients")]
     [InlineData("FOAM201", "bool Validate)")]
     [InlineData("FOAM201", "bool Validate, string Email)")]
     [InlineData("FOAM201", "public sealed partial record Validate(string Name, string City)")]
@@ -209,6 +210,11 @@ public partial class GuideTests
     [InlineData("FOAM206", "GetProjectName.Error error")]
     [InlineData("FOAM210", "public sealed partial record CheckInitiative(")]
     [InlineData("FOAM210", "public sealed partial record CheckProject(")]
+    [InlineData("FOAM222", "internal partial record Read")]
+    [InlineData("FOAM222", "let row = ")]
+    [InlineData("FOAM222", "let d = ")]
+    [InlineData("FOAM222", "sealed record Row;")]
+    [InlineData("FOAM224", "public sealed record HandC(")]
     [InlineData("FOAM229", "public sealed partial record Job(string? Name)")]
     [InlineData("FOAM230", "public sealed partial record ReadProject(int Id)")]
     [InlineData("FOAM301", "public sealed partial record CheckProjectArchive(bool Archived)")]

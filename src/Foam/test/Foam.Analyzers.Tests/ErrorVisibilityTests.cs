@@ -160,10 +160,10 @@ public sealed class ErrorVisibilityTests
     }
 
     [Theory]
-    [InlineData("Mapped().OrElse(error => error) : Local()", "public")]
-    [InlineData("Local() : Mapped().OrElse(error => error)", "public")]
-    [InlineData("Mapped().OrElse(error => error) : Local()", "internal")]
-    [InlineData("Local() : Mapped().OrElse(error => error)", "internal")]
+    [InlineData("new Mapped().OrElse(error => error) : Local()", "public")]
+    [InlineData("Local() : new Mapped().OrElse(error => error)", "public")]
+    [InlineData("new Mapped().OrElse(error => error) : Local()", "internal")]
+    [InlineData("Local() : new Mapped().OrElse(error => error)", "internal")]
     public void Generate_Should_JoinImportedRuntimeBoundsAndLocalExposure(string branches, string visibility)
     {
         var producer = new CompilationTest(
@@ -190,11 +190,6 @@ public sealed class ErrorVisibilityTests
 
                 private ValueTask<Result<int>> Execute(StepContext context) => new(Flow.Error(new Derived()));
             }
-
-            public static class Steps
-            {
-                [StepFactory] public static Mapped Mapped() => new();
-            }
             """,
             "Producer").Run();
         var test = new CompilationTest(
@@ -202,7 +197,6 @@ public sealed class ErrorVisibilityTests
             using Foam;
             using Library;
             using static Foam.Flow;
-            using static Library.Steps;
             using static App.SExtensions;
             namespace App;
 

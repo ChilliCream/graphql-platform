@@ -13,12 +13,16 @@ public sealed class FactoryBindingDiagnosticTests
         var test = new CompilationTest(
             """
             using Foam;
-            using static Projects.Steps;
+            using CanWrite = Projects.S.CanWrite;
+            using static Projects.SExtensions;
             namespace Projects;
 
-            [Step] public readonly partial record struct CanWrite(int Id)
+            public static partial class S
             {
-                private Result<Unit> Execute() => Flow.Ok();
+                [Step] public readonly partial record struct CanWrite(int Id)
+                {
+                    private Result<Unit> Execute() => Flow.Ok();
+                }
             }
 
             [Step] public sealed partial record Preview
@@ -28,7 +32,7 @@ public sealed class FactoryBindingDiagnosticTests
             """);
 
         // act
-        var run = test.Run();
+        var run = test.Run(allowAuthoredErrors: true);
         var issue = Assert.Single(await run.AnalyzeAsync());
 
         // assert
@@ -47,9 +51,9 @@ public sealed class FactoryBindingDiagnosticTests
         var witness = Assert.Single(
             preview.GetMembers().OfType<IMethodSymbol>(),
             method => method.Name.StartsWith("Execute_Call_", StringComparison.Ordinal));
-        var factories = run.Output.GetTypeByMetadataName("Projects.Steps")!;
+        var factories = run.Output.GetTypeByMetadataName("Projects.SExtensions")!;
         var expected = Assert.IsType<IMethodSymbol>(Assert.Single(factories.GetMembers("CanWrite")), exactMatch: false);
-        Assert.Equal("Projects.CanWrite", actual.ToDisplayString());
+        Assert.Equal("Projects.S.CanWrite", actual.ToDisplayString());
         Assert.Equal(actual, witness.ReturnType, SymbolEqualityComparer.Default);
         Assert.Equal(expected.ReturnType, witness.ReturnType, SymbolEqualityComparer.Default);
         Assert.NotEqual<ISymbol>(actual, expected, SymbolEqualityComparer.Default);
@@ -61,7 +65,8 @@ public sealed class FactoryBindingDiagnosticTests
                 && diagnostic.Location.SourceTree == tree);
         Assert.Equal(
             "'CanWrite' in 'global::Projects.Preview' binds to the wrong operation. "
-                + "C# selects the type 'global::Projects.CanWrite', not the Foam factory 'global::Projects.Steps.CanWrite(int)'. "
+                + "C# selects the type 'global::Projects.S.CanWrite', not the Foam factory "
+                + "'global::Projects.SExtensions.extension(global::Projects.S).CanWrite(int)'. "
                 + "Qualify the intended target. See https://chillicream.com/docs/foam/diagnostics/foam206 "
                 + "or docs/diagnostics/foam206.md in the Foam package.",
             issue.GetMessage());

@@ -526,14 +526,40 @@ internal sealed partial class PlanInspector(
 
     private PlanOperationInfo ReadConstructor(ObjectCreationExpressionSyntax creation)
     {
-        bool hasContract;
         if (Model.GetTypeInfo(creation, CancellationToken).Type is INamedTypeSymbol type
             && !type.HasAttribute(Symbols.StepAttribute)
-            && (
-                !(hasContract = type.HasAttribute(Symbols.StepContractAttribute))
-                || SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, Model.Compilation.Assembly))
             && type.AllInterfaces.FirstOrDefault(item => item.IsDefinition(Symbols.Step)) is { } step)
         {
+            var hasContract = type.HasAttribute(Symbols.StepContractAttribute);
+            if (hasContract
+                && !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, Model.Compilation.Assembly))
+            {
+                if (creation.Initializer is null
+                    && overloads.BindOther(creation, CancellationToken) is IMethodSymbol selected
+                    && type.InstanceConstructors.FirstOrDefault(candidate =>
+                        StepConstructorInspector.IsSameConstructor(candidate, selected)
+                    )
+                        is { } constructor
+                    && _imports.ReadHandwrittenConstructor(constructor, Owner, creation, CancellationToken)
+                        is { } imported)
+                {
+                    overloads.MarkRecoveredCall(creation);
+                    return ReadCall(
+                        creation,
+                        type.GetStepIdentity().DisplayName,
+                        creation.ArgumentList?.Arguments ?? default,
+                        new() { Constructor = imported.Identity, ImportedConstructor = imported });
+                }
+
+                return _imports.FindInaccessibleError(type) is { } error
+                    ? Unsupported(
+                        creation,
+                        Errors.TypeCannotBeNamed.Id,
+                        TypeNameDiagnostic.Inaccessible,
+                        GeneratedTypeNames.For(Model.Compilation).Format(error))
+                    : Unsupported(creation);
+            }
+
             if (ContainsStepCreation(creation))
             {
                 return Unsupported(creation);
@@ -799,7 +825,7 @@ internal sealed partial class PlanInspector(
         }
         if (_factories.HasFactoryQualifier(call, out var factory, overloads))
         {
-            if (factory is { CanContainSourceFactory: true, IsGroup: true }
+            if (factory is { CanContainSourceFactory: true }
                 && call.Expression is MemberAccessExpressionSyntax memberAccess
                 && (
                     UnboundValues.IsRecoveredGroupedCall(Model, memberAccess.Name, CancellationToken)
@@ -847,7 +873,8 @@ internal sealed partial class PlanInspector(
 
         if (call.Expression is MemberAccessExpressionSyntax extension
             && (
-                extension.Expression is not (IdentifierNameSyntax or MemberAccessExpressionSyntax)
+                extension.Expression
+                    is not (IdentifierNameSyntax or MemberAccessExpressionSyntax or AliasQualifiedNameSyntax)
                 || Model.GetSymbolInfo(extension.Expression, CancellationToken).Symbol is { } receiver
                     && receiver is not (INamedTypeSymbol or INamespaceSymbol)))
         {
@@ -1414,6 +1441,7 @@ internal sealed partial class PlanInspector(
         var arity = FindFactoryArity(target);
         var arguments = new List<CallArgumentInfo>(args.Count + (receiver is null ? 0 : 1));
         ExtensionBindingInfo? extensionBinding = null;
+        DiagnosticInfo? unknownWrapper = null;
         var imported = binding.ImportedConstructor;
         EquatableArray<StepIdentityInfo> ambiguous = default;
         if (receiver is not null)
@@ -1422,6 +1450,15 @@ internal sealed partial class PlanInspector(
             arguments.Add(new(At(receiver), null, _values.FindReference(receiver), source));
             _extensions ??= new(context, _factories, usingResolver, IsStableInferenceSource);
             (extensionBinding, imported, ambiguous) = _extensions.Resolve((InvocationExpressionSyntax)call, source);
+            if (extensionBinding is null
+                && ambiguous.Count == 0
+                && target is MemberAccessExpressionSyntax chained
+                && Model.GetSymbolInfo(call, CancellationToken) is { Symbol: null, CandidateSymbols.IsEmpty: true })
+            {
+                unknownWrapper = UnknownStepSuggestions
+                    .For(Model.Compilation, Symbols, CancellationToken)
+                    .SuggestWrapper(chained.Name, Owner, Symbols, CancellationToken);
+            }
             extensionBinding ??= ExtensionBindingInfo.Unresolved;
         }
         var operands = OperandInspector.ReadCall(call, _methodStart);
@@ -1515,7 +1552,8 @@ internal sealed partial class PlanInspector(
             IsRejectedByHidingStep = binding.IsRejectedByHidingStep,
             CanFallBackToFlow = binding.CanFallBackToFlow,
             BindingDiagnostic =
-                otherTarget
+                unknownWrapper
+                ?? otherTarget
                 ?? (
                     imported is null && ambiguous.Count == 0
                         ? ReadUnboundCallDiagnostic(call, method, extensionBinding, factory, inaccessibleError)
@@ -1624,15 +1662,18 @@ internal sealed partial class PlanInspector(
         var name = call.Expression switch
         {
             SimpleNameSyntax simple => simple,
-            MemberAccessExpressionSyntax member when factory is not null => member.Name,
+            MemberAccessExpressionSyntax member
+                when factory is not null
+                    || Model.GetSymbolInfo(member.Expression, CancellationToken).Symbol is INamespaceSymbol =>
+                member.Name,
             _ => null
         };
         if (name is null
             || name.Identifier.IsMissing
             || call.ContainsDiagnostics
             || HasVisibleSourceFactory(name, factory)
-            || Model.GetSymbolInfo(call, CancellationToken) is not { Symbol: null, CandidateSymbols.IsEmpty: true }
-            || Model.GetSymbolInfo(name, CancellationToken) is not { Symbol: null, CandidateSymbols.IsEmpty: true })
+            || HasCallableSymbol(Model.GetSymbolInfo(call, CancellationToken))
+            || HasCallableSymbol(Model.GetSymbolInfo(name, CancellationToken)))
         {
             return null;
         }
@@ -1640,6 +1681,14 @@ internal sealed partial class PlanInspector(
         return UnknownStepSuggestions
             .For(Model.Compilation, Symbols, CancellationToken)
             .Build(name.Identifier, Owner, _factories.GetImportNamespaces(factory), call.Expression, CancellationToken);
+
+        bool HasCallableSymbol(SymbolInfo binding)
+            => binding.Symbol is { } symbol && !IsTopLevelStep(symbol)
+            || binding.CandidateSymbols.Any(candidate => !IsTopLevelStep(candidate));
+
+        bool IsTopLevelStep(ISymbol symbol)
+            => symbol is INamedTypeSymbol { ContainingType: null } type
+            && (type.HasAttribute(Symbols.StepAttribute) || type.HasAttribute(Symbols.StepContractAttribute));
     }
 
     private bool HasVisibleFactory(ExpressionSyntax call, SimpleNameSyntax name)
@@ -1656,17 +1705,17 @@ internal sealed partial class PlanInspector(
 
     private IEnumerable<INamedTypeSymbol> FindSourceSteps(string name, int? arity, FactoryReceiverInfo? factory)
     {
-        // A file-level and a global directive can import the same namespace.
+        // A file-level and a global directive can import the same factories.
         foreach (var ns in _factories.GetFactoryNamespaces(factory).Distinct())
         {
-            if (usingResolver.FindSourceScope(ns) is not { } scope)
+            if (usingResolver.FindSourceScope(ns) is not INamedTypeSymbol scope)
             {
                 continue;
             }
             foreach (var record in scope.FindSteps(Symbols.StepAttribute, name))
             {
                 if ((arity is null || record.Arity == arity)
-                    && (record.ContainingType is null || record.GetFactoryAccessibility() != Accessibility.Private))
+                    && record.GetFactoryAccessibility() != Accessibility.Private)
                 {
                     yield return record;
                 }
@@ -1785,10 +1834,9 @@ internal sealed partial class PlanInspector(
 
         var owner = Owner.GetStepIdentity().DisplayName;
         var factory = DiagnosticChoices.Factory(step);
-        var guide =
-            invocation is not null ? string.Format(PlanInspector_ReadOtherTarget_Guide, factory + "(...)")
-            : !step.IsGrouped ? string.Format(PlanInspector_ReadOtherTarget_Guide, factory)
-            : GuideGroupedMethodGroup(name, factory, source, imported);
+        var guide = invocation is not null
+            ? string.Format(PlanInspector_ReadOtherTarget_Guide, factory + "(...)")
+            : GuideMethodGroup(name, factory, source, imported);
         return FoamDiagnosticBuilder
             .Create(Errors.UnrecognizedPlanConstruct, call.GetLocation())
             .Step(owner)
@@ -1803,7 +1851,7 @@ internal sealed partial class PlanInspector(
             .Build();
     }
 
-    private string GuideGroupedMethodGroup(
+    private string GuideMethodGroup(
         SimpleNameSyntax name,
         string factory,
         INamedTypeSymbol? source,

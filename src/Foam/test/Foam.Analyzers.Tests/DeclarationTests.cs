@@ -49,22 +49,20 @@ public class DeclarationTests
     [Theory]
     [InlineData(false, "")]
     [InlineData(true, "")]
-    [InlineData(false, "FACTORY.Num(1)")]
-    [InlineData(true, "FACTORY.Num(1)")]
+    [InlineData(true, "Numbers.Num(1)")]
     [InlineData(false, "new Num(1)")]
     [InlineData(true, "new Num(1)")]
     public async Task Inspect_Should_ReportOnlyTheBrokenDeclaration_When_APlanUsesTheStep(bool grouped, string call)
     {
         // arrange
         const string broken = "[Step] public sealed partial record Num(int N);";
-        var factory = grouped ? "Numbers" : "Steps";
         var caller =
             call.Length == 0
                 ? ""
                 : $$"""
                     [Step] public sealed partial record Read
                     {
-                        private IStep<int> Execute() => {{call.Replace("FACTORY", factory, StringComparison.Ordinal)}};
+                        private IStep<int> Execute() => {{call}};
                     }
                     """;
         var body = grouped
@@ -95,7 +93,7 @@ public class DeclarationTests
     {
         // arrange
         const string broken = "[Step] public sealed partial record Num(int N);";
-        var factory = grouped ? "Numbers" : "Steps";
+        var call = grouped ? "Numbers.Num(1)" : "new Num(1)";
         var declaration = grouped ? $"public static partial class Numbers {{ {broken} }}" : broken;
         var test = new CompilationTest(
             $$"""
@@ -105,7 +103,7 @@ public class DeclarationTests
 
             [Step] public sealed partial record Read
             {
-                private IStep<int> Execute() => {{factory}}.Num(1);
+                private IStep<int> Execute() => {{call}};
             }
 
             [Step] public sealed partial record Recover
@@ -624,7 +622,10 @@ public class DeclarationTests
             """
             using Leaf = Foam.StepAttribute;
             namespace Api;
-            [Leaf] public readonly partial record struct Lookup;
+            public static partial class Catalog
+            {
+                [Leaf] public readonly partial record struct Lookup;
+            }
             """);
         test.Add(
             """
@@ -632,9 +633,12 @@ public class DeclarationTests
             using static Foam.Flow;
             namespace Api;
             public record FailureA;
-            public readonly partial record struct Lookup(int Id)
+            public static partial class Catalog
             {
-                private Result<int> Execute() => Id == 0 ? Error(new FailureA()) : Ok(Id);
+                public readonly partial record struct Lookup(int Id)
+                {
+                    private Result<int> Execute() => Id == 0 ? Error(new FailureA()) : Ok(Id);
+                }
             }
             """,
             "Body.cs");
@@ -644,8 +648,8 @@ public class DeclarationTests
 
         // assert
         run.AssertValid();
-        var factory = Assert.Single(run.Output.GetTypeByMetadataName("Api.Steps")!.GetMembers("Lookup"));
-        Assert.Equal("Api.Steps.Lookup(int)", factory.ToDisplayString());
+        var factory = Assert.Single(run.Output.GetTypeByMetadataName("Api.CatalogExtensions")!.GetMembers("Lookup"));
+        Assert.Equal("Api.CatalogExtensions.Lookup(int)", factory.ToDisplayString());
         await run.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 

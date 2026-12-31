@@ -251,27 +251,35 @@ public sealed partial class IncrementalTests
             using Foam;
             namespace Library;
 
-            [StepContract([])]
-            public sealed record PassFirst<T>(IStep<T> Next, IStep<int> Label) : IStep<T>
+            public static class Wrappers
             {
-                IPlan<T> IStep<T>.Plan => Next.Plan;
+                [Step, StepContract([])]
+                public sealed record PassFirst<T>(IStep<T> Next, IStep<int> Label) : IStep<T>
+                {
+                    IPlan<T> IStep<T>.Plan => Next.Plan;
+                }
             }
 
-            public static class Steps
+            public static class WrappersExtensions
             {
-                [StepFactory]
-                public static PassFirst<T> PassFirst<T>(IStep<T> next, IStep<int> label) => new(next, label);
+                extension(Wrappers)
+                {
+                    [StepFactory]
+                    public static Wrappers.PassFirst<T> PassFirst<T>(IStep<T> next, IStep<int> label)
+                        => new(next, label);
+                }
             }
             """,
             "Library").Run().EmitReference();
         var test = new CompilationTest(
             """
             using Foam;
+            using Library;
             namespace Api;
             [Step] public sealed partial record Read(int Id)
             {
                 private IStep<string> Execute()
-                    => Library.Steps.PassFirst(S.Leaf(Id), Flow.Ok(Id)).Map(value => value.ToString());
+                    => Wrappers.PassFirst(S.Leaf(Id), Flow.Ok(Id)).Map(value => value.ToString());
             }
             """,
             reference: reference);

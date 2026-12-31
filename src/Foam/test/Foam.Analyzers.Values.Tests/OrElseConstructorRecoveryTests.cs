@@ -56,7 +56,7 @@ public sealed class OrElseConstructorRecoveryTests
     [InlineData("OrElse(error => error switch { Missing => new Group.Recover(10), _ => error })", 10)]
     [InlineData("OrElse(_ => new Echo<int>(11))", 11)]
     [InlineData("OrElse(_ => new Group.Hold<int>(new Stage(12)))", 12)]
-    [InlineData("OrElse(error => error switch { Missing => Domain.Steps.Stage(13), _ => error })", 13)]
+    [InlineData("OrElse(error => error switch { Missing => Domain.Group.Recover(13), _ => error })", 13)]
     public async Task Run_Should_ReturnTheFallbackValue_When_AHandlerCreatesAStep(string handler, int value)
     {
         // arrange

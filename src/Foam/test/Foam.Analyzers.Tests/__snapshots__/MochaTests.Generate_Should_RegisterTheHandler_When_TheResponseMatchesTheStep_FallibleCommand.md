@@ -425,13 +425,6 @@ return S.Load(1);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Request Request()
-            => new Request();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Area.Missing))]
     partial record Request : global::Foam.IStep<global::System.Int32, Request.Error>, global::Foam.ITypedStep<global::System.Int32, Request.Result>
     {

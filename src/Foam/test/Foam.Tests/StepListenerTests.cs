@@ -1500,7 +1500,7 @@ internal sealed partial record CountDownObserved(int Depth)
 {
     private IStep<int> Execute()
         => new ReadObserved(Depth).Then(value =>
-            value == 0 ? (IStep<int>)new ReadObserved(100) : Steps.CountDownObserved(value - 1)
+            value == 0 ? (IStep<int>)new ReadObserved(100) : new CountDownObserved(value - 1)
         );
 }
 

@@ -25,6 +25,7 @@ public class ApplicationWrapperTests
         using System.Collections.Generic;
         using System.Threading.Tasks;
         using Foam;
+        using ReadingLibrary;
 
         namespace Application;
 
@@ -32,8 +33,8 @@ public class ApplicationWrapperTests
         public sealed partial record ReadReport(List<string> Calls, Task Ready, int BusyReads, bool IsMissing)
         {
             private IStep<int> Execute()
-                => ReadingLibrary.Steps.TryAgain<int, ReadBusy>(
-                    S.PrepareRead(Calls).Then(S.ReadValue(Calls, Ready, BusyReads, IsMissing)));
+                => S.PrepareRead(Calls).Then(S.ReadValue(Calls, Ready, BusyReads, IsMissing))
+                    .TryAgain<int, ReadBusy>();
         }
         """;
 

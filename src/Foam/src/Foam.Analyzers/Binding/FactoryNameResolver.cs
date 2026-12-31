@@ -101,30 +101,7 @@ internal sealed class FactoryNameResolver(
             receiver = FactoryUsingResolver.ResolveGroup(group, model.Compilation);
             return true;
         }
-        var scope = target is MemberAccessExpressionSyntax member
-            ? member.Expression switch
-            {
-                IdentifierNameSyntax { Identifier.ValueText: "Steps" } => owner.ContainingNamespace,
-                MemberAccessExpressionSyntax
-                {
-                    Name: IdentifierNameSyntax { Identifier.ValueText: "Steps" }
-                } qualified => model.GetSymbolInfo(qualified.Expression, cancellationToken).Symbol as INamespaceSymbol,
-                AliasQualifiedNameSyntax { Name: IdentifierNameSyntax { Identifier.ValueText: "Steps" } } qualified =>
-                    FactoryUsingResolver.BindNamespaceAlias(model, qualified, cancellationToken),
-                _ => null
-            }
-            : null;
-        if (scope is not null)
-        {
-            receiver = FactoryUsingResolver.ResolveQualifiedSteps(scope, model.Compilation);
-            return true;
-        }
-        return target
-            is MemberAccessExpressionSyntax
-        {
-            Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Steps" }
-                    or AliasQualifiedNameSyntax { Name.Identifier.ValueText: "Steps" }
-        };
+        return false;
     }
 
     private static INamedTypeSymbol? FindGroupedQualifier(
@@ -164,22 +141,20 @@ internal sealed class FactoryNameResolver(
         CancellationToken cancellationToken)
         => FindGroupedQualifier(model, member, symbols, cancellationToken, requireWrittenArity: true) is not null;
 
-    public static INamespaceOrTypeSymbol? FindQualifiedSourceScope(
+    public static INamedTypeSymbol? FindQualifiedSourceScope(
         SemanticModel model,
         MemberAccessExpressionSyntax member,
         KnownTypeSymbols symbols,
         CancellationToken cancellationToken)
-        => member.Expression is IdentifierNameSyntax { Identifier.ValueText: "Steps" }
-            ? model.GetEnclosingSymbol(member.SpanStart, cancellationToken)?.ContainingNamespace
-        : FindGroupedQualifier(model, member, symbols, cancellationToken) is { } group
-        && SymbolEqualityComparer.Default.Equals(group.ContainingAssembly, model.Compilation.Assembly)
+        => FindGroupedQualifier(model, member, symbols, cancellationToken) is { } group
+            && SymbolEqualityComparer.Default.Equals(group.ContainingAssembly, model.Compilation.Assembly)
             ? group : null;
 
     private bool IsGroupInScope(INamedTypeSymbol group, int position)
     {
         var ns = group.ContainingNamespace;
         var path = group.GetStepPath();
-        if (_staticImports?.Any(import => import.Receiver.IsGroup && import.Receiver.Namespace == path) == true)
+        if (_staticImports?.Any(import => import.Receiver.Namespace == path) == true)
         {
             return true;
         }

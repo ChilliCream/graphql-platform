@@ -46,13 +46,6 @@ using static Foam.Flow;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    internal static Check Check(global::System.Int32 id, global::System.Int32 id)
-        => new Check(id, id);
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Check : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Check.Result>
 {

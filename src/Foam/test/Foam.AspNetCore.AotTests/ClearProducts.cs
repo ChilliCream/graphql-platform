@@ -1,7 +1,10 @@
 namespace Foam.AspNetCore.AotTests;
 
-[Step]
-internal sealed partial record ClearProducts
+internal static partial class Products
 {
-    private void Execute() { }
+    [Step]
+    internal sealed partial record ClearProducts
+    {
+        private void Execute() { }
+    }
 }

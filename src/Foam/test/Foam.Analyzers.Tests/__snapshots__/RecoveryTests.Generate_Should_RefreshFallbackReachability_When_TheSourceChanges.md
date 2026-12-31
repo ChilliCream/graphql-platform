@@ -253,13 +253,6 @@ return Create(Id);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Choose Choose(global::System.Int32 id)
-            => new Choose(id);
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] {  }, new global::System.Type[] { typeof(global::Store.Found) },
         new global::System.Type[] {  }, new global::System.Type[] {  },

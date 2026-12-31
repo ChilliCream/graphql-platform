@@ -62,13 +62,6 @@ public static partial class Clients
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Shop
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Load Load(global::System.Int32 value)
-            => new Load(value);
-    }
-
     [global::Foam.StepContractAttribute(IsSynchronous = true)]
     partial record Load : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
     {

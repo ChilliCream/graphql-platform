@@ -77,14 +77,34 @@ public sealed class GeneratedCodeTests
         // arrange
         var path = mark == "file name" ? "Go.g.cs" : "Go.cs";
         const string competingFactories = """
+            global using static Other.SExtensions;
             using Foam;
-            namespace Other { [Step] public sealed partial record Find(int Id) { private int Execute() => Id; } }
-            namespace App { [Step] public sealed partial record Find(string Name) { private int Execute() => Name.Length; } }
+            namespace Other
+            {
+                public static partial class S
+                {
+                    [Step] public sealed partial record Find(int Id) { private int Execute() => Id; }
+                }
+            }
+            namespace App
+            {
+                public static partial class S
+                {
+                    [Step] public sealed partial record Find(string Name) { private int Execute() => Name.Length; }
+                }
+            }
             """;
         var test = new CompilationTest(id == "FOAM210" ? competingFactories : Shared, "App");
+        var usings =
+            id == "FOAM210"
+                ? Usings.Replace(
+                    "using static App.SExtensions;\nnamespace App;",
+                    "namespace App;\nusing static App.SExtensions;",
+                    StringComparison.Ordinal)
+                : Usings;
         test.Add(
             (mark == "header" ? Header : "")
-                + (id == "FOAM210" ? Usings.Replace("App.SExtensions", "App.Steps", StringComparison.Ordinal) : Usings)
+                + usings
                 + (mark == "attribute" ? "[System.CodeDom.Compiler.GeneratedCode(\"Sample\", \"1\")]\n" : "")
                 + Source(id),
             path);

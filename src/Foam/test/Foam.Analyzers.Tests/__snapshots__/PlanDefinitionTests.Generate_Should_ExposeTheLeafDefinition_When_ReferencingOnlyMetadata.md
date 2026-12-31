@@ -57,13 +57,6 @@ No files generated.
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Package
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Lookup Lookup(global::System.Int32 value, global::System.Boolean exists)
-            => new Lookup(value, exists);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Package.Missing), IsSynchronous = true, CanReplace = true)]
     partial record struct Lookup : global::Foam.IStep<global::System.Int32, Lookup.Error>, global::Foam.ITypedStep<global::System.Int32, Lookup.Result>
     {

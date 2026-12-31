@@ -419,13 +419,6 @@ return 2;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static One One(global::System.Int32 id)
-            => new One(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Api.Missing))]
     partial record One : global::Foam.IStep<global::System.Int32, One.Error>, global::Foam.ITypedStep<global::System.Int32, One.Result>
     {
@@ -587,13 +580,6 @@ namespace App
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Two Two()
-            => new Two();
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Two : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Two.Result>
     {

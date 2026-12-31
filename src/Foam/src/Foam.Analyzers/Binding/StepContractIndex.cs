@@ -130,7 +130,7 @@ internal sealed class StepContractIndex
             var max = call.FactoryArity ?? (_hasGenericSteps ? StepIdentityInfo.MaximumArity : 0);
             for (var arity = min; arity <= max; arity++)
             {
-                if (FindContract(new(scope.Namespace, name, arity, scope.IsGroup)) is not { } candidate
+                if (FindContract(new(scope.Namespace, name, arity, IsGrouped: true)) is not { } candidate
                     || ReferenceEquals(candidate, current))
                 {
                     continue;
@@ -174,7 +174,7 @@ internal sealed class StepContractIndex
                 var max = call.FactoryArity ?? StepIdentityInfo.MaximumArity;
                 for (var arity = min; arity <= max; arity++)
                 {
-                    if (FindContract(new(scope.Namespace, name, arity, scope.IsGroup)) is { IsInvalid: false } step)
+                    if (FindContract(new(scope.Namespace, name, arity, IsGrouped: true)) is { IsInvalid: false } step)
                     {
                         matches.Add(step.Identity);
                     }

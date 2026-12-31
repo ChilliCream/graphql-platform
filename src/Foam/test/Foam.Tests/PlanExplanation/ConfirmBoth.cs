@@ -8,8 +8,8 @@ internal sealed partial record ConfirmBoth(int Id)
 {
     private IStep<Project> Execute()
         => new GetProjectById(Id)
-            .Do(Folders.Steps.ConfirmFolder)
-            .Do(Files.Steps.ConfirmFile)
+            .Do(item => new ConfirmFolder(item))
+            .Do(item => new ConfirmFile(item))
             .Then(item => ProjectCalls.Move(item, item));
 }
 

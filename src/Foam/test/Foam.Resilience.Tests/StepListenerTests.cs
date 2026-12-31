@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using static Foam.Flow;
-using static Foam.Resilience.Tests.Steps;
 
 namespace Foam.Resilience.Tests;
 
@@ -18,7 +17,7 @@ public sealed class StepListenerTests
         var clock = new ManualTimeProvider();
         var listener = new Outcomes();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        IStep<int> step = fromApplication ? new WaitForever(entered).Timeout(s_duration) : TimedWait(entered);
+        IStep<int> step = fromApplication ? new WaitForever(entered).Timeout(s_duration) : new TimedWait(entered);
         var executor = new StepExecutor(new StepRuntime(listener));
 
         // act
@@ -64,5 +63,5 @@ internal sealed partial record WaitForever(TaskCompletionSource Entered)
 [Step]
 internal sealed partial record TimedWait(TaskCompletionSource Entered)
 {
-    private IStep<int> Execute() => WaitForever(Entered).Timeout(TimeSpan.FromSeconds(5));
+    private IStep<int> Execute() => new WaitForever(Entered).Timeout(TimeSpan.FromSeconds(5));
 }

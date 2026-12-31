@@ -22,16 +22,17 @@ public partial class ArityTests
     private const string ConsumerHeader = """
         using Foam;
         using Outside;
-        using static Outside.Steps;
+        using static Outside.FirstExtensions;
+        using static Outside.SecondExtensions;
 
         namespace Consumer;
 
         """;
 
     [Theory]
-    [InlineData("Flow.Ok<Ready>(Id).Then(Steps.Choose)", "Id")]
-    [InlineData("Flow.Ok<Ready>(42).Then(Steps.Choose)", "42")]
-    [InlineData("Flow.Ok<Ready>(int.MaxValue).Then(Steps.Choose)", "int.MaxValue")]
+    [InlineData("Flow.Ok<Ready>(Id).Then(Choose)", "Id")]
+    [InlineData("Flow.Ok<Ready>(42).Then(Choose)", "42")]
+    [InlineData("Flow.Ok<Ready>(int.MaxValue).Then(Choose)", "int.MaxValue")]
     public async Task Link_Should_ReportTheIndirectStep_When_AContinuationPayloadConvertsToASourceStep(
         string body,
         string payload)
@@ -49,7 +50,7 @@ public partial class ArityTests
         // assert
         var tree = run.Input.SyntaxTrees.Single(static tree => tree.FilePath == "Caller.cs");
         Assert.Equal(
-            [("FOAM205", "Caller.cs", payload), ("FOAM214", "Caller.cs", "Steps.Choose")],
+            [("FOAM205", "Caller.cs", payload), ("FOAM214", "Caller.cs", "Choose")],
             issues.Select(issue => GetDiagnosticDetails(issue, tree)));
         Assert.Contains($"'{payload}' creates an unexecuted step", issues[0].GetMessage(), StringComparison.Ordinal);
         // C# picks the wrapper, because the payload is itself a step.
@@ -71,7 +72,7 @@ public partial class ArityTests
             }
             """);
         test.Add(Header + Single, "Single.cs");
-        const string call = "Wrapper(Id).Choose()";
+        const string call = "new Wrapper(Id).Choose()";
         AddCallers(test, [("Caller", call, "", "")]);
 
         // act
@@ -96,8 +97,13 @@ public partial class ArityTests
         var test = new CompilationTest(ConsumerHeader + Ready, reference: producer.EmitReference(metadataOnly: true));
         (string Name, string Body, string Method, int Arity, string[] Errors, string Failure)[] cases =
         [
-            ("ExplicitGeneric", "global::Outside.Steps.Choose<int>(new Ready(Id))", "Choose", 1,
-                ["Outside.DeniedA"], "Outside.DeniedA")
+            (
+                "ExplicitGeneric",
+                "global::Outside.Second.Choose<int>(new Ready(Id))",
+                "Choose",
+                1,
+                ["Outside.DeniedA"],
+                "Outside.DeniedA")
         ];
         foreach (var (name, body, _, _, _, _) in cases)
         {
@@ -143,7 +149,7 @@ public partial class ArityTests
     public async Task Link_Should_RestoreTheContract_When_AnImportedOverloadIsAddedAndRemoved()
     {
         // arrange
-        const string call = "global::Outside.Steps.Choose(new Ready(Id))";
+        const string call = "Choose(new Ready(Id))";
         var single = CreateMetadataProducer("Outside", includeGenericChoose: false).EmitReference(metadataOnly: true);
         var overloaded = CreateMetadataProducer("Outside", includeGenericChoose: true)
             .EmitReference(metadataOnly: true);

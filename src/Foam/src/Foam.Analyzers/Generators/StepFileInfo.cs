@@ -159,6 +159,11 @@ internal sealed class StepFileInfo
         HasAsyncResultExecute = flags.HasFlag(RecordFlags.AsyncResultExecute);
         CanReplace = flags.HasFlag(RecordFlags.CanReplace);
         HasChild = contract.HasChild;
+        if (Group is null || OmitFactory)
+        {
+            return;
+        }
+
         var owner = CSharpIdentifier.GetQualifiedName(contract.Namespace, contract.Name);
         var privateConditions =
             contract.PrivateConditions.Count == 0
@@ -206,7 +211,6 @@ internal sealed class StepFileInfo
     public string Visibility { get; }
     public StepGroupInfo? Group { get; }
     public bool OmitFactory { get; }
-    public string FactoryType => Group is null ? Type : QualifiedType;
     public string PartialDeclaration { get; }
     public string? ResultConversion { get; }
     public string Declaration { get; }
@@ -294,7 +298,7 @@ internal sealed class StepFileInfo
             constraints = constraints.Replace(" : class?", " :" + WithoutNullableAnnotations("class"));
         }
 
-        return $"{Visibility} static {FactoryType} {type}({string.Join(", ", parameters)}){constraints}";
+        return $"{Visibility} static {QualifiedType} {type}({string.Join(", ", parameters)}){constraints}";
 
         static string WithoutNullableAnnotations(string declaration)
             => $"\n#nullable disable annotations\n{declaration}\n#nullable enable annotations\n";

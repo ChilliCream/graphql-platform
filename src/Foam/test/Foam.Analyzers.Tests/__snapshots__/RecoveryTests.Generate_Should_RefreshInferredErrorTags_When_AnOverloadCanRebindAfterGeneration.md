@@ -127,13 +127,6 @@ Unchanged Foam.Root.App.Translated.g.cs
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Load Load()
-            => new Load();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::App.Missing), IsSynchronous = true, CanReplace = true)]
     partial record Load : global::Foam.IStep<global::System.Int32, Load.Error>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
     {
@@ -309,13 +302,6 @@ namespace App
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Token Token()
-            => new Token();
-    }
-
     [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
     partial record Token : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Token.Result>
     {
@@ -576,13 +562,6 @@ return Flow.Error(Make(new Token()));
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Translated Translated()
-            => new Translated();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::App.Old))]
     partial record Translated : global::Foam.IStep<global::System.Int32, Translated.Error>, global::Foam.ITypedStep<global::System.Int32, Translated.Result>
     {

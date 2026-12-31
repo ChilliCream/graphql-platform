@@ -89,17 +89,23 @@ public sealed partial class IncrementalTests
     }
 
     [Fact]
-    public void Generate_Should_GroupNamespaceFactories_When_TheStepSetIsLarge()
+    public void Generate_Should_GroupFactoriesByDeclaration_When_TheGroupIsLarge()
     {
         // arrange
-        var records = Enumerable.Range(0, 512).Select(i => $$"""
-            [Step] public readonly partial record struct Load{{i}}(int Id)
-            {
-                private Result<int> Execute() => Ok(Id);
-            }
-            """);
-        var source = "using Foam; using static Foam.Flow; namespace Area;\n"
-            + string.Join("\n", records);
+        var records = Enumerable
+            .Range(0, 512)
+            .Select(i =>
+                $$"""
+                [Step] public readonly partial record struct Load{{i}}(int Id)
+                {
+                    private Result<int> Execute() => Ok(Id);
+                }
+                """
+            );
+        var source =
+            "using Foam; using static Foam.Flow; namespace Area;\npublic static partial class Catalog\n{\n"
+            + string.Join("\n", records)
+            + "\n}";
         var test = new CompilationTest(source);
         var first = test.Run();
 
@@ -110,8 +116,10 @@ public sealed partial class IncrementalTests
         // assert
         first.AssertValid();
         run.AssertValid();
-        var factories = run.Output.GetTypeByMetadataName("Area.Steps")!;
-        Assert.Equal(512, factories.GetMembers().OfType<IMethodSymbol>().Count(m => m.MethodKind == MethodKind.Ordinary));
+        var factories = run.Output.GetTypeByMetadataName("Area.CatalogExtensions")!;
+        Assert.Equal(
+            512,
+            factories.GetMembers().OfType<IMethodSymbol>().Count(m => m.MethodKind == MethodKind.Ordinary));
         Assert.InRange(factories.DeclaringSyntaxReferences.Length, 1, 256);
         Assert.Equal(1, run.Count("Foam.Leaf.Sources", IncrementalStepRunReason.Modified));
     }

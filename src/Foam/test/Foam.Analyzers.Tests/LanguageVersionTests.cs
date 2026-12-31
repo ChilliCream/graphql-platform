@@ -231,7 +231,7 @@ public sealed class LanguageVersionTests
 
         // assert
         Assert.Equal("FOAM702", Assert.Single(await run.AnalyzeAsync()).Id);
-        Assert.Equal(["Foam.Steps.g.cs"], GeneratedFiles(run));
+        Assert.Empty(GeneratedFiles(run));
         Assert.DoesNotContain(
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
             static issue => issue.Severity == DiagnosticSeverity.Error);
@@ -278,7 +278,7 @@ public sealed class LanguageVersionTests
 
         // assert
         Assert.Equal("FOAM702", Assert.Single(await run.AnalyzeAsync()).Id);
-        Assert.Equal(["Foam.Steps.g.cs"], GeneratedFiles(run));
+        Assert.Empty(GeneratedFiles(run));
         Assert.DoesNotContain(
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
             static issue => issue.Severity == DiagnosticSeverity.Error);

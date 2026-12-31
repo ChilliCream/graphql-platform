@@ -61,7 +61,7 @@ internal sealed class FactoryDeclarations(SyntaxTree tree)
             {
                 text.Append("namespace ").Append(group.Name).AppendLine(" {");
             }
-            if (group.Group is null || group.Steps.Any(static step => !step.OmitFactory))
+            if (group.HasFactories)
             {
                 WriteFactories(
                     text,

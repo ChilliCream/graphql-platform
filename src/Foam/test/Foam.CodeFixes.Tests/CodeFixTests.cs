@@ -30,16 +30,19 @@ public sealed class CodeFixTests
             [Step]
             public sealed partial record Read
             {
-                private IStep<int> Execute() => Load();
+                private IStep<int> Execute() => Load(Flow.Ok(1));
             }
         }
 
         namespace Storage
         {
-            [Step]
-            public sealed partial record Load
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(1);
+                [Step]
+                public sealed partial record Load(IStep<int> Next)
+                {
+                    private IStep<int> Execute() => Next;
+                }
             }
         }
         """;
@@ -49,7 +52,7 @@ public sealed class CodeFixTests
 
         namespace App
         {
-            using static Other.Steps;
+            using static Other.SExtensions;
 
             [Step] public sealed partial record Write
             {
@@ -58,33 +61,39 @@ public sealed class CodeFixTests
 
             [Step] public sealed partial record Read
             {
-                private IStep<int> Execute() => Load();
+                private IStep<int> Execute() => Load(Flow.Ok(1));
             }
 
             [Step] public sealed partial record Reload
             {
-                private IStep<int> Execute() => Load();
+                private IStep<int> Execute() => Load(Flow.Ok(1));
             }
         }
 
         namespace Other
         {
-            [Step] public sealed partial record Save
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(1);
+                [Step] public sealed partial record Save
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
             }
         }
 
         namespace Storage
         {
-            [Step] public sealed partial record Load
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(2);
-            }
+                [Step] public sealed partial record Load(IStep<int> Next)
+                {
+                    private IStep<int> Execute() => Next;
+                }
 
-            [Step] public sealed partial record Save
-            {
-                private Result<int> Execute() => Flow.Ok(3);
+                [Step] public sealed partial record Save
+                {
+                    private Result<int> Execute() => Flow.Ok(3);
+                }
             }
         }
         """;
@@ -370,20 +379,98 @@ public sealed class CodeFixTests
         Assert.Equal(3, FoamCompilation.Verify(actual).Diagnostics.Count(d => d.Id == id));
     }
 
-    [Fact]
-    public async Task RegisterCodeFixes_Should_AddUsingStatic_When_AUniqueFactoryIsNotImported()
+    [Theory]
+    [InlineData("Load")]
+    [InlineData("global::Storage.Load")]
+    public async Task RegisterCodeFixes_Should_ConstructTheQualifiedStep_When_ATopLevelStepIsCalled(string call)
     {
         // arrange
-        var before = ImportSource + "\nnamespace App.Storage { public static class Steps { } }";
-        var expected = before.Replace("namespace App\n{\n", "namespace App\n{\n    using static global::Storage.Steps;\n\n",
-            StringComparison.Ordinal);
+        var source = $$"""
+            using Foam;
+
+            namespace App
+            {
+                [Step] public sealed partial record Read
+                {
+                    private IStep<int> Execute() => {{call}} /* keep */ ();
+                }
+            }
+
+            namespace Storage
+            {
+                [Step] public sealed partial record Load
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
+            }
+
+            namespace App.Storage { public sealed class Load { } }
+            """;
+        var expected = source.Replace($"=> {call}", "=> new global::Storage.Load", StringComparison.Ordinal);
 
         // act
-        var actual = await ApplyAsync(before, "FOAM210");
+        var actual = await ApplyAsync(source, "FOAM210");
 
         // assert
         Assert.Equal(expected, actual);
         FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixes_Should_UseTheConstructorParameterName_When_TheCallHasANamedArgument()
+    {
+        // arrange
+        const string source = """
+            using Foam;
+            namespace Storage;
+
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<int> Execute() => Load(id: Id);
+            }
+
+            [Step] public sealed partial record Load(int Id)
+            {
+                private int Execute() => Id;
+            }
+            """;
+        var expected = source.Replace("Load(id: Id)", "new global::Storage.Load(Id: Id)", StringComparison.Ordinal);
+
+        // act
+        var actual = await ApplyAsync(source, "FOAM210");
+
+        // assert
+        Assert.Equal(expected, actual);
+        FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
+    }
+
+    [Fact]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_NoConstructorParameterMatchesTheArgumentName()
+    {
+        // arrange
+        const string source = """
+            using Foam;
+            namespace Storage;
+
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<int> Execute() => Load(unknown: Id);
+            }
+
+            [Step] public sealed partial record Load(int Id)
+            {
+                private int Execute() => Id;
+            }
+            """;
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+        var issue = Assert.Single(await GetDiagnosticsAsync(document, "FOAM210"));
+
+        // act
+        var actions = await GetFixesAsync(document, issue);
+
+        // assert
+        Assert.Empty(actions);
     }
 
     [Fact]
@@ -430,40 +517,11 @@ public sealed class CodeFixTests
     {
         // arrange
         var source = ImportCollisionSource
-            .Replace("=> Load();", "=> Forward(Flow.Ok(2));", StringComparison.Ordinal)
             .Replace(
-                """
-                namespace Storage
-                {
-                    [Step] public sealed partial record Load
-                    {
-                        private Result<int> Execute() => Flow.Ok(2);
-                    }
-
-                    [Step] public sealed partial record Save
-                    {
-                        private Result<int> Execute() => Flow.Ok(3);
-                    }
-                }
-                """,
-                """
-                namespace Storage
-                {
-                    public static partial class Operators
-                    {
-                        [Step] public sealed partial record Forward<T>(IStep<T> Next)
-                        {
-                            private IStep<T> Execute() => Next;
-                        }
-
-                        [Step] public sealed partial record Save
-                        {
-                            private int Execute() => 3;
-                        }
-                    }
-                }
-                """,
-                StringComparison.Ordinal);
+                "namespace Storage\n{\n    public static partial class S",
+                "namespace Storage\n{\n    public static partial class Operators",
+                StringComparison.Ordinal)
+            .Replace("Load", "Forward", StringComparison.Ordinal);
         using var workspace = new AdhocWorkspace();
         var document = AddDocument(workspace, source);
         var issue = (await GetDiagnosticsAsync(document, "FOAM210"))[0];
@@ -531,29 +589,36 @@ public sealed class CodeFixTests
 
     private const string OverloadSource = """
         using Foam;
-        using static Other.Steps;
+        using Storage;
+        using static Other.SExtensions;
 
         namespace App
         {
             [Step] public sealed partial record Read(string Name)
             {
-                private IStep<int> Execute() => Load(Name);
+                private IStep<int> Execute() => Load(Flow.Ok(1), Name);
             }
         }
 
         namespace Other
         {
-            [Step] public sealed partial record Load(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(Id);
+                [Step] public sealed partial record Load(IStep<int> Next, int Id)
+                {
+                    private IStep<int> Execute() => Next;
+                }
             }
         }
 
         namespace Storage
         {
-            [Step] public sealed partial record Load(string Name)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(Name.Length);
+                [Step] public sealed partial record Load(IStep<int> Next, string Name)
+                {
+                    private IStep<int> Execute() => Next;
+                }
             }
         }
         """;
@@ -564,7 +629,7 @@ public sealed class CodeFixTests
         // arrange
         var expected = OverloadSource.Replace(
             "namespace App\n{\n",
-            "namespace App\n{\n    using static global::Storage.Steps;\n\n",
+            "namespace App\n{\n    using static global::Storage.SExtensions;\n\n",
             StringComparison.Ordinal);
 
         // act
@@ -580,8 +645,11 @@ public sealed class CodeFixTests
     {
         // arrange
         var source = OverloadSource
-            .Replace("using static Other.Steps;", "using static Storage.Steps;", StringComparison.Ordinal)
-            .Replace("namespace App\n{\n", "namespace App\n{\n    using static Other.Steps;\n", StringComparison.Ordinal);
+            .Replace("using static Other.SExtensions;", "using static Storage.SExtensions;", StringComparison.Ordinal)
+            .Replace(
+                "namespace App\n{\n",
+                "namespace App\n{\n    using static Other.SExtensions;\n",
+                StringComparison.Ordinal);
         using var workspace = new AdhocWorkspace();
         var document = AddDocument(workspace, source);
 
@@ -631,7 +699,7 @@ public sealed class CodeFixTests
     public async Task RegisterCodeFixes_Should_OfferNothing_When_ThereIsNoStaticImportEdit(string call)
     {
         // arrange
-        var source = ImportSource.Replace("=> Load();", $"=> {call};", StringComparison.Ordinal);
+        var source = ImportSource.Replace("=> Load(Flow.Ok(1));", $"=> {call};", StringComparison.Ordinal);
         using var workspace = new AdhocWorkspace();
         var document = AddDocument(workspace, source);
 
@@ -643,19 +711,22 @@ public sealed class CodeFixTests
     }
 
     [Theory]
-    [InlineData("using Foam;", "namespace App\n{\n    using static Other.Steps;", true)]
-    [InlineData("using Foam;\nusing static Other.Steps;", "namespace App\n{", false)]
+    [InlineData("using Foam;", "namespace App\n{\n    using static Other.SExtensions;", true)]
+    [InlineData("using Foam;\nusing static Other.SExtensions;", "namespace App\n{", false)]
     public async Task RegisterCodeFixes_Should_OfferNothing_When_ImportWouldChangeAnotherCall(
         string fileUsings, string namespaceStart, bool isAmbiguous)
     {
         // arrange
-        var before = ImportCollisionSource.Replace("using Foam;", fileUsings, StringComparison.Ordinal)
-            .Replace("namespace App\n{\n    using static Other.Steps;", namespaceStart, StringComparison.Ordinal);
+        var before = ImportCollisionSource
+            .Replace("using Foam;", fileUsings, StringComparison.Ordinal)
+            .Replace("namespace App\n{\n    using static Other.SExtensions;", namespaceStart, StringComparison.Ordinal);
         using var workspace = new AdhocWorkspace();
         var document = AddDocument(workspace, before);
         var diagnostics = await GetDiagnosticsAsync(document, "FOAM210");
         Assert.Equal(2, diagnostics.Length);
-        var withImport = before.Replace("namespace App\n{", "namespace App\n{\n    using static global::Storage.Steps;",
+        var withImport = before.Replace(
+            "namespace App\n{",
+            "namespace App\n{\n    using static global::Storage.SExtensions;",
             StringComparison.Ordinal);
         // Beside the other import, 'Save()' fits two steps equally well. Nearer than the other import, the new one
         // hides it, and 'Save()' runs the other step without a diagnostic.
@@ -775,15 +846,23 @@ public sealed class CodeFixTests
     public async Task FixAll_Should_ImportFactoryOnce_When_TwoCallsNeedTheSameDirective()
     {
         // arrange
-        var before = ImportSource.Replace("record Read", "record Read(bool Choose)", StringComparison.Ordinal)
-            .Replace("=> Load();", "=> Choose ? Load() : Load();", StringComparison.Ordinal);
+        var before = ImportSource
+            .Replace("record Read", "record Read(bool Choose)", StringComparison.Ordinal)
+            .Replace(
+                "=> Load(Flow.Ok(1));",
+                "=> Choose ? Load(Flow.Ok(1)) : Load(Flow.Ok(1));",
+                StringComparison.Ordinal);
 
         // act
         var actual = await ApplyAllAsync(before, "FOAM210");
 
         // assert
-        Assert.Equal(before.Replace("namespace App\n{\n", "namespace App\n{\n    using static global::Storage.Steps;\n\n",
-            StringComparison.Ordinal), actual);
+        Assert.Equal(
+            before.Replace(
+                "namespace App\n{\n",
+                "namespace App\n{\n    using static global::Storage.SExtensions;\n\n",
+                StringComparison.Ordinal),
+            actual);
         FoamCompilation.Verify(actual).ShouldHaveNoFoamDiagnostics();
     }
 
@@ -806,21 +885,26 @@ public sealed class CodeFixTests
         // arrange
         var before =
             ImportCollisionSource.Replace(
-                "record Reload\n    {\n        private IStep<int> Execute() => Load();",
-                "record Reload\n    {\n        private IStep<int> Execute() => Fetch();",
+                "record Reload\n    {\n        private IStep<int> Execute() => Load(Flow.Ok(1));",
+                "record Reload\n    {\n        private IStep<int> Execute() => Fetch(Flow.Ok(4));",
                 StringComparison.Ordinal)
             + "\n\n"
             + """
                 namespace Network
                 {
-                    [Step] public sealed partial record Fetch
+                    public static partial class S
                     {
-                        private Result<int> Execute() => Flow.Ok(4);
+                        [Step] public sealed partial record Fetch(IStep<int> Next)
+                        {
+                            private IStep<int> Execute() => Next;
+                        }
                     }
                 }
                 """;
-        var expected = before.Replace("using static Other.Steps;",
-            "using static Other.Steps;\n    using static global::Network.Steps;", StringComparison.Ordinal);
+        var expected = before.Replace(
+            "using static Other.SExtensions;",
+            "using static Other.SExtensions;\n    using static global::Network.SExtensions;",
+            StringComparison.Ordinal);
 
         // act
         var actual = await ApplyAllAsync(before, "FOAM210");
@@ -834,19 +918,27 @@ public sealed class CodeFixTests
     public async Task FixAll_Should_KeepTheFirstImport_When_TwoNewImportsWouldCollide()
     {
         // arrange
-        var before = ImportCollisionSource.Replace("    using static Other.Steps;\n\n", "", StringComparison.Ordinal)
+        var before = ImportCollisionSource
+            .Replace("    using static Other.SExtensions;\n\n", "", StringComparison.Ordinal)
             .Replace("[Step] public sealed partial record Write", "public sealed class Write", StringComparison.Ordinal)
-            .Replace("=> Load();\n    }\n}", "=> Fetch();\n    }\n}", StringComparison.Ordinal)
-            .Replace("namespace Other\n{", """
+            .Replace("=> Load(Flow.Ok(1));\n    }\n}", "=> Fetch(Flow.Ok(4));\n    }\n}", StringComparison.Ordinal)
+            .Replace(
+                "namespace Other\n{\n    public static partial class S\n    {\n",
+                """
                 namespace Other
                 {
-                    [Step] public sealed partial record Fetch
+                    public static partial class S
                     {
-                        private Result<int> Execute() => Flow.Ok(4);
-                    }
+                        [Step] public sealed partial record Fetch(IStep<int> Next)
+                        {
+                            private IStep<int> Execute() => Next;
+                        }
 
-                """, StringComparison.Ordinal);
-        var expected = before.Replace("namespace App\n{\n", "namespace App\n{\n    using static global::Storage.Steps;\n\n",
+                """ + "\n",
+                StringComparison.Ordinal);
+        var expected = before.Replace(
+            "namespace App\n{\n",
+            "namespace App\n{\n    using static global::Storage.SExtensions;\n\n",
             StringComparison.Ordinal);
 
         // act

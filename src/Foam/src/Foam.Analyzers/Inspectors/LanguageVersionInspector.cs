@@ -51,10 +51,6 @@ internal static class LanguageVersionInspector
                             AddFactory(type, group.ChainClass);
                         }
                     }
-                    else
-                    {
-                        factories.Add((type.NamespaceName(), "Steps"));
-                    }
                 }
             }
         }

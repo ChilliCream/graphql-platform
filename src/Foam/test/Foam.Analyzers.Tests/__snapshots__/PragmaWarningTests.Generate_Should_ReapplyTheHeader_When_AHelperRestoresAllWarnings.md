@@ -531,13 +531,6 @@ return S.Value<string?>("ok");
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Pipeline Pipeline()
-        => new Pipeline();
-}
-
 [global::Foam.StepContractAttribute(typeof(global::Missing))]
 partial record Pipeline : global::Foam.IStep<global::System.Int32, Pipeline.Error>, global::Foam.ITypedStep<global::System.Int32, Pipeline.Result>
 {

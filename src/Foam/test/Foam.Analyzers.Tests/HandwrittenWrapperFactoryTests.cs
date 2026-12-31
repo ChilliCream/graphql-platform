@@ -34,10 +34,12 @@ public sealed class HandwrittenWrapperFactoryTests
         """;
 
     [Theory]
-    [InlineData("Library.Wrapper.Create(Flow.Ok(1))", true)]
-    [InlineData("Library.Steps.Wrapper(Flow.Ok(1))", false)]
+    [InlineData("Library.Wrapper.Create(Flow.Ok(1))", true, "FOAM212")]
+    [InlineData("Library.Steps.Wrapper(Flow.Ok(1))", false, "FOAM210")]
     public async Task Link_Should_RejectHandwrittenFactories_When_TheyAreOutsideTheRecognizedFactoryPath(
-        string expression, bool import)
+        string expression,
+        bool import,
+        string expected)
     {
         // arrange
         var source = $$"""
@@ -67,7 +69,8 @@ public sealed class HandwrittenWrapperFactoryTests
         var diagnostics = await result.AnalyzeAsync();
 
         // assert
-        var diagnostic = Assert.Single(diagnostics, diagnostic => diagnostic.Id == (import ? "FOAM212" : "FOAM201"));
+        Assert.Equal(["FOAM206", expected], diagnostics.Select(static issue => issue.Id).Order(StringComparer.Ordinal));
+        var diagnostic = Assert.Single(diagnostics, issue => issue.Id == expected);
         var location = diagnostic.Location.GetMappedLineSpan();
         Assert.Equal("Steps.cs", location.Path);
         Assert.Equal(new LinePosition(5, 36), location.StartLinePosition);

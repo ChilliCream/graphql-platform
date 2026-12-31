@@ -55,13 +55,12 @@ public class OptionalConstructorTests
     }
 
     [Theory]
-    [InlineData("Local", "new Library.Verify(Limit: 10)", false, "Next")]
-    [InlineData("Imported", "new Library.Verify()", true, "next")]
+    [InlineData("Local", "new Library.Verify(Limit: 10)", false)]
+    [InlineData("Imported", "new Library.Verify()", true)]
     public async Task Link_Should_RequireAnExplicitChild_When_ThePositionalChildIsOptional(
         string caseName,
         string call,
-        bool useReference,
-        string inputName)
+        bool useReference)
     {
         // arrange
         const string library = """
@@ -102,9 +101,10 @@ public class OptionalConstructorTests
         // assert
         var diagnostic = Assert.Single(diagnostics);
         Assert.Equal("FOAM508", diagnostic.Id);
-        Assert.Equal($"'{call}' omits child input '{inputName}'. 'Library.Verify' has no explicit child argument here. "
-            + $"Pass the child directly as argument '{inputName}'. "
-            + "See https://chillicream.com/docs/foam/diagnostics/foam508 or docs/diagnostics/foam508.md in the Foam package.",
+        Assert.Equal(
+            $"'{call}' omits child input 'Next'. 'Library.Verify' has no explicit child argument here. "
+                + "Pass the child directly as argument 'Next'. "
+                + "See https://chillicream.com/docs/foam/diagnostics/foam508 or docs/diagnostics/foam508.md in the Foam package.",
             diagnostic.GetMessage());
         Assert.Equal(call, consumer.Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length));
         await run.GetSnapshot(caseName, reference: useReference ? producer : null, diagnostics: diagnostics)

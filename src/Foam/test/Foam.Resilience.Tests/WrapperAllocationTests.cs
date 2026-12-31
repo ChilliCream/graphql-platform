@@ -1,8 +1,6 @@
 #if !DEBUG
 using Foam.Tests;
 #endif
-using static Foam.Flow;
-using static Foam.Resilience.Tests.Steps;
 
 namespace Foam.Resilience.Tests;
 
@@ -44,7 +42,7 @@ public sealed class WrapperAllocationTests
     public void CallAsync_Should_NotBoxTheRetry_When_CalledOnTheStruct()
     {
         // arrange
-        var retry = (Retry<int, string>)ReadWrappedValue(1).Retry(Schedule.On<string>(Schedule.Recurs(1)));
+        var retry = (Retry<int, string>)new ReadWrappedValue(1).Retry(Schedule.On<string>(Schedule.Recurs(1)));
 
         // act
         var bytes = Measure(() =>
@@ -59,7 +57,7 @@ public sealed class WrapperAllocationTests
     public void CallAsync_Should_NotBoxTheTimeout_When_CalledOnTheStruct()
     {
         // arrange
-        var timeout = (Timeout<int>)ReadWrappedValue(1).Timeout(TimeSpan.FromMinutes(1));
+        var timeout = (Timeout<int>)new ReadWrappedValue(1).Timeout(TimeSpan.FromMinutes(1));
 
         // act
         var bytes = Measure(() =>
@@ -84,18 +82,19 @@ public sealed class WrapperAllocationTests
 [Step]
 internal sealed partial record ReadWrappedValue(int Value)
 {
-    private Result<int> Execute() => Value < 0 ? Error("The value is negative.") : Ok(Value);
+    private Result<int> Execute() => Value < 0 ? Flow.Error("The value is negative.") : Flow.Ok(Value);
 }
 
 [Step]
 internal sealed partial record CompiledRetryChild
 {
     private IStep<int> Execute()
-        => ReadWrappedValue(1).Retry(Schedule.On<string>(Schedule.Recurs(1))).Map(static value => value + 1);
+        => new ReadWrappedValue(1).Retry(Schedule.On<string>(Schedule.Recurs(1))).Map(static value => value + 1);
 }
 
 [Step]
 internal sealed partial record CompiledTimeoutChild
 {
-    private IStep<int> Execute() => ReadWrappedValue(1).Timeout(TimeSpan.FromMinutes(1)).Map(static value => value + 1);
+    private IStep<int> Execute()
+        => new ReadWrappedValue(1).Timeout(TimeSpan.FromMinutes(1)).Map(static value => value + 1);
 }

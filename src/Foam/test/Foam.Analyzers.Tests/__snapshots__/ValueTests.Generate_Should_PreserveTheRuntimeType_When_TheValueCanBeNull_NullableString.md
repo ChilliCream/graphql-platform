@@ -65,13 +65,6 @@ return ((null))!;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Find Find()
-        => new Find();
-}
-
 [global::Foam.StepContractAttribute]
 partial record Find : global::Foam.IStep<global::System.String?, global::Foam.Never>, global::Foam.ITypedStep<global::System.String?, Find.Result>
 {

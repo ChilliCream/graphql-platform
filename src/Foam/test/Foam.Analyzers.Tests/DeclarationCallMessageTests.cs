@@ -3,12 +3,31 @@ namespace Foam.Analyzers.Tests;
 public sealed class DeclarationCallMessageTests
 {
     [Theory]
-    [InlineData("Storage", "FOAM104", "[Step] partial record Job(int Id) { public int Id { get; } = Id; private Result<int> Execute() => Flow.Ok(Id); }")]
-    [InlineData("Input", "FOAM105", "[Step] readonly partial record struct Job(in int Id) { private Result<int> Execute() => Flow.Ok(Id); }")]
-    [InlineData("Reserved", "FOAM108", "[Step] partial record Steps { private Result<int> Execute() => Flow.Ok(1); }")]
-    [InlineData("Statements", "FOAM211", "[Step] partial record Job(int Id) { private IStep<int> Execute() { var next = Id +\n    1; return Flow.Ok(next); } }")]
-    [InlineData("Dynamic", "FOAM213", "[Step] partial record Job(dynamic Work) { private IStep<int> Execute() => Work; }")]
-    [InlineData("QueryClause", "FOAM219", "[Step] partial record Job { private IStep<int> Execute() => from n in Flow.Ok(1) orderby n select n; }")]
+    [InlineData(
+        "Storage",
+        "FOAM104",
+        "[Step] partial record Job(int Id) { public int Id { get; } = Id; private Result<int> Execute() => Flow.Ok(Id); }")]
+    [InlineData(
+        "Input",
+        "FOAM105",
+        "[Step] readonly partial record struct Job(in int Id) { private Result<int> Execute() => Flow.Ok(Id); }")]
+    [InlineData(
+        "Reserved",
+        "FOAM108",
+        "class ItemsExtensions; public static partial class Items { "
+            + "[Step] public sealed partial record Read { private int Execute() => 1; } }")]
+    [InlineData(
+        "Statements",
+        "FOAM211",
+        "[Step] partial record Job(int Id) { private IStep<int> Execute() { var next = Id +\n    1; return Flow.Ok(next); } }")]
+    [InlineData(
+        "Dynamic",
+        "FOAM213",
+        "[Step] partial record Job(dynamic Work) { private IStep<int> Execute() => Work; }")]
+    [InlineData(
+        "QueryClause",
+        "FOAM219",
+        "[Step] partial record Job { private IStep<int> Execute() => from n in Flow.Ok(1) orderby n select n; }")]
     [InlineData(
         "IfNull",
         "FOAM229",

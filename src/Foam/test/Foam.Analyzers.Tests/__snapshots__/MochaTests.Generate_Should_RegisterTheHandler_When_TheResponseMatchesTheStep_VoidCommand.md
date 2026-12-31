@@ -37,13 +37,6 @@ public sealed partial record Request : M.ICommand
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Request Request()
-            => new Request();
-    }
-
     [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
     partial record Request : global::Foam.IStep<global::Foam.Unit, global::Foam.Never>, global::Foam.ITypedStep<global::Foam.Unit, Request.Result>
     {

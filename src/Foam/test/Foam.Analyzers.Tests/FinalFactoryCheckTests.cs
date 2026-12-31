@@ -48,21 +48,32 @@ public sealed class FinalFactoryCheckTests
             using Foam;
             namespace Library;
 
-            [Step] public sealed partial record Load(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(Id);
+                [Step] public sealed partial record Load(int Id)
+                {
+                    private Result<int> Execute() => Flow.Ok(Id);
+                }
             }
 
             public static class Helpers
             {
-                public static Load Load(object value) => new(42);
+                public static S.Load Load(object value) => new(42);
             }
             """, "FactoryLibrary").Run().EmitReference();
         var test = new CompilationTest("""
             using Foam;
             namespace Library.Consumer;
-            using static Steps;
+            using static SExtensions;
             using static Library.Helpers;
+
+            public static partial class S
+            {
+                [Step] public sealed partial record Other
+                {
+                    private int Execute() => 0;
+                }
+            }
 
             [Step] public sealed partial record Run
             {
@@ -74,7 +85,7 @@ public sealed class FinalFactoryCheckTests
         var run = test.Run();
 
         // assert
-        Assert.Equal("Library.Steps", FindMethod(run.Input, "Load").ContainingType.ToDisplayString());
+        Assert.Equal("Library.SExtensions", FindMethod(run.Input, "Load").ContainingType.ToDisplayString());
         Assert.Equal("Library.Helpers", FindMethod(run.Output, "Load").ContainingType.ToDisplayString());
         await AssertDiagnosticAsync(run, "FOAM206", "Load");
     }
@@ -126,18 +137,25 @@ public sealed class FinalFactoryCheckTests
             using Foam;
             namespace Library;
 
-            [Step] public sealed partial record Fetch(object Value)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(1);
+                [Step] public sealed partial record Fetch(object Value)
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
             }
 
-            public static partial class Steps
+            public static partial class SExtensions
             {
-                public static Fetch Fetch(IStep<int> value) => new(42);
+                extension(S)
+                {
+                    public static S.Fetch Fetch(IStep<int> value) => new(42);
+                }
             }
             """, "FactoryLibrary").Run().EmitReference();
         var test = new CompilationTest("""
             using Foam;
+            using Library;
             namespace Consumer;
 
             [Step] public sealed partial record Token
@@ -147,7 +165,7 @@ public sealed class FinalFactoryCheckTests
 
             [Step] public sealed partial record Run
             {
-                private IStep<int> Execute() => Library.Steps.Fetch(new Token());
+                private IStep<int> Execute() => Library.S.Fetch(new Token());
             }
             """, reference: reference);
 
@@ -157,7 +175,7 @@ public sealed class FinalFactoryCheckTests
         // assert
         Assert.Equal(SpecialType.System_Object, FindMethod(run.Input, "Fetch").Parameters[0].Type.SpecialType);
         Assert.Equal("Foam.IStep<int>", FindMethod(run.Output, "Fetch").Parameters[0].Type.ToDisplayString());
-        await AssertDiagnosticAsync(run, "FOAM206", "Library.Steps.Fetch");
+        await AssertDiagnosticAsync(run, "FOAM206", "Library.S.Fetch");
     }
 
     [Fact]

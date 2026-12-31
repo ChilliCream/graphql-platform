@@ -71,15 +71,8 @@ public sealed class GuardedValueTests
 
     private const string Library = ProjectModel + "\npublic static partial class S {\n" + Records + "\n}";
 
-    // Qualified method groups select the nested type on the grouped facade.
-    private const string LegacyLibrary = ProjectModel + "\n" + Records;
-
     private static readonly Lazy<MetadataReference> s_reference = new(() =>
         new CompilationTest(Library, "Projects").Run().EmitReference()
-    );
-
-    private static readonly Lazy<MetadataReference> s_legacyReference = new(() =>
-        new CompilationTest(LegacyLibrary, "Projects").Run().EmitReference()
     );
 
     private static readonly (string Value, string Creation)[] s_containers =
@@ -145,7 +138,6 @@ public sealed class GuardedValueTests
             ("(Stored.Slot = Touch(P)) is null ? Input : Stored.Slot!", "Touch(P)"),
             ("(Stored.Slot = Touch(P)) switch { _ => Stored.Slot! }", "Touch(P)"),
             ("Table[Touch, P]", "Touch"),
-            ("Table[Projects.Steps.Touch, P]", "Projects.Steps.Touch"),
             ("Array.ConvertAll<Project, IStep<Project>>([P], Touch)[0]", "Touch"),
             ("new[] { P }.Select<Project, IStep<Project>>(Touch).ToArray()[0]", "Touch"),
             ("((IStep<Project>[])[.. new[] { P }.Select<Project, IStep<Project>>(Touch)])[0]", "Touch")
@@ -234,7 +226,7 @@ public sealed class GuardedValueTests
         bool referenced)
     {
         // arrange
-        var run = Compile([body], referenced, legacyFactories: creation == "Projects.Steps.Touch");
+        var run = Compile([body], referenced);
 
         // act
         var issues = await run.AnalyzeAsync();
@@ -331,7 +323,7 @@ public sealed class GuardedValueTests
         => new(
             [
                 ("AcceptDelegate(Touch, P)", "Touch"),
-                ("Accept(Projects.Steps.Touch, P)", "Projects.Steps.Touch"),
+                ("Accept(Touch, P)", "Touch"),
                 ("Ok<Delegate>(Touch).Map(_ => P)", "Touch"),
                 ("Ok(new Delegate[] { Touch }).Map(_ => P)", "Touch")
             ],
@@ -343,7 +335,7 @@ public sealed class GuardedValueTests
         (string Body, string Creation) row,
         bool referenced)
     {
-        var run = Compile([row.Body], referenced, legacyFactories: row.Creation == "Projects.Steps.Touch");
+        var run = Compile([row.Body], referenced);
 
         AssertNoCompilerErrors(run);
         Assert.Equal([row.Creation], GuardedSites(await run.AnalyzeAsync()));
@@ -523,9 +515,9 @@ public sealed class GuardedValueTests
             .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
             .ToString(issue.Location.SourceSpan);
 
-    private static RunResult Compile(IEnumerable<string> bodies, bool referenced, bool legacyFactories = false)
+    private static RunResult Compile(IEnumerable<string> bodies, bool referenced)
     {
-        var touchType = legacyFactories ? "Touch" : "Projects.S.Touch";
+        const string touchType = "Projects.S.Touch";
         var callers = string.Join(
             "\n",
             bodies.Select(
@@ -556,7 +548,7 @@ public sealed class GuardedValueTests
             using Foam.Testing;
             using Projects;
             using static Foam.Flow;
-            using static Projects.{{(legacyFactories ? "Steps" : "SExtensions")}};
+            using static Projects.SExtensions;
             namespace App;
             public static partial class S
             {
@@ -587,12 +579,12 @@ public sealed class GuardedValueTests
             {{callers}}
             """,
             "Consumer",
-            reference: referenced ? (legacyFactories ? s_legacyReference : s_reference).Value : null,
+            reference: referenced ? s_reference.Value : null,
             withTesting: true,
             withResilience: true);
         if (!referenced)
         {
-            test.Add(legacyFactories ? LegacyLibrary : Library, "Projects.cs");
+            test.Add(Library, "Projects.cs");
         }
 
         return test.Run(allowAuthoredErrors: true);

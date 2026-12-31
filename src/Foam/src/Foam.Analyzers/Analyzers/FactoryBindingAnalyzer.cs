@@ -780,16 +780,17 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
 
         // The witness records the result type. Name a factory only when that type identifies one.
         var symbols = KnownTypeSymbols.GetOrCreate(compilation);
-        IMethodSymbol? match = null;
-        var group = step.HasAttribute(symbols.StepAttribute) ? step.GetStepGroup() : null;
-        foreach (var container in step.ContainingNamespace.GetTypeMembers(group?.FactoryClass ?? "Steps", 0))
+        if (!step.HasAttribute(symbols.StepAttribute) || step.GetStepGroup() is not { } group)
         {
-            var members = group is null
-                ? container.GetMembers(step.Name).AsEnumerable()
-                : container
-                    .GetTypeMembers()
-                    .Where(static type => type.IsExtension)
-                    .SelectMany(type => type.GetMembers(step.Name));
+            return null;
+        }
+
+        IMethodSymbol? match = null;
+        foreach (var container in step.ContainingNamespace.GetTypeMembers(group.FactoryClass, 0))
+        {
+            var members = container.GetTypeMembers()
+                .Where(static type => type.IsExtension)
+                .SelectMany(type => type.GetMembers(step.Name));
             foreach (var member in members)
             {
                 if (member is not IMethodSymbol method

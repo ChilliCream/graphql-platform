@@ -9,9 +9,12 @@ public sealed partial class OverloadTests
         {
             using Foam;
             using Model;
-            [Step] public sealed partial record Load(Project V)
+            public static partial class S
             {
-                private Result<Project> Execute() => Flow.Ok(new Project(V.Id));
+                [Step] public sealed partial record Load(Project V)
+                {
+                    private Result<Project> Execute() => Flow.Ok(new Project(V.Id));
+                }
             }
         }
         namespace App
@@ -85,9 +88,12 @@ public sealed partial class OverloadTests
                 {
                     using Foam;
                     using Model;
-                    [Step] public sealed partial record Load(Entity V)
+                    public static partial class S
                     {
-                        private Result<Entity> Execute() => Flow.Ok(V);
+                        [Step] public sealed partial record Load(Entity V)
+                        {
+                            private Result<Entity> Execute() => Flow.Ok(V);
+                        }
                     }
                 }
                 """,
@@ -96,9 +102,9 @@ public sealed partial class OverloadTests
         var test = new CompilationTest(ReferencedValue, reference: library.EmitReference());
         test.Add(DeclareCaller(body, "string", Import(2)), "Caller.cs");
         var qualified = test.Fork();
-        qualified.Replace(
-            "Caller.cs",
-            DeclareCaller(body.Replace("Load", "N0.Steps.Load", StringComparison.Ordinal), "string", Import(2)));
+        var qualifiedBody = body.Replace("Then(Load)", "Then(value => Load(value))", StringComparison.Ordinal)
+            .Replace("Load", "N0.S.Load", StringComparison.Ordinal);
+        qualified.Replace("Caller.cs", DeclareCaller(qualifiedBody, "string", Import(2)));
 
         // act, assert
         await CheckEqualsQualifiedAsync(test, qualified, library, expected);

@@ -63,17 +63,11 @@ public sealed class StepGroupBindingTests
     }
 
     [Theory]
-    [InlineData("Steps", "F.Hold(Id).Then(x => F.Hold(x))", 3)]
     [InlineData("Clients", "F.Hold(Id).Then(x => F.Hold(x))", 3)]
-    [InlineData("Steps", "F.Hold(Id + 1).Then(x => F.Hold(x))", 4)]
     [InlineData("Clients.Write", "F.Hold(Id + 1).Then(x => F.Hold(x))", 4)]
-    [InlineData("Steps", "F.Hold((Left: 2, Right: 3)).Then(x => F.Hold(x)).Map(x => x.Left + x.Right)", 5)]
     [InlineData("Clients", "F.Hold((Left: 2, Right: 3)).Then(x => F.Hold(x)).Map(x => x.Left + x.Right)", 5)]
-    [InlineData("Steps", "F.Hold((int?)null).Then(x => F.Hold(x)).Map(x => x ?? 6)", 6)]
     [InlineData("Clients", "F.Hold((int?)null).Then(x => F.Hold(x)).Map(x => x ?? 6)", 6)]
-    [InlineData("Steps", "from x in F.Hold(3) let next = x + 4 from y in F.Hold(next) select y", 7)]
     [InlineData("Clients", "from x in F.Hold(3) let next = x + 4 from y in F.Hold(next) select y", 7)]
-    [InlineData("Steps", "from x in F.Hold(3) from y in F.Hold(x + 5) select y", 8)]
     [InlineData("Clients", "from x in F.Hold(3) from y in F.Hold(x + 5) select y", 8)]
     public async Task Link_Should_RunTheSecondGenericStep_When_ItsArgumentComesFromAnotherGenericStep(
         string factory,
@@ -81,15 +75,9 @@ public sealed class StepGroupBindingTests
         int expected)
     {
         // arrange
-        var qualifier = factory == "Steps" ? "Shop.Steps" : factory;
-        var test = Create("using Shop;", expression.Replace("F.", qualifier + ".", StringComparison.Ordinal), id: 3);
-        var steps = factory switch
-        {
-            "Clients" => $"public static partial class Clients {{ {GenericHold} }}",
-            "Clients.Write" =>
-                $"public static partial class Clients {{ public static partial class Write {{ {GenericHold} }} }}",
-            _ => GenericHold
-        };
+        var test = Create("using Shop;", expression.Replace("F.", factory + ".", StringComparison.Ordinal), id: 3);
+        var hold = factory == "Clients" ? GenericHold : $"public static partial class Write {{ {GenericHold} }}";
+        var steps = $"public static partial class Clients {{ {hold} }}";
         test.Replace("Group.cs", "using Foam; namespace Shop; " + steps);
 
         // act

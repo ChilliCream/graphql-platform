@@ -22,24 +22,27 @@ public sealed partial class OverloadTests
             public sealed record ProjectModel(int Id);
             public sealed record ProjectDenied(int Id);
 
-            [Step] public sealed partial record CanRead(Session Session, [Ensures<Readable>] ProjectModel Project)
+            public static partial class S
             {
-                private bool IsReadable([Proves<Readable>] ProjectModel project) => Model.Ran.Add("Projects.CanRead", Session).IsAllowed;
+                [Step] public sealed partial record CanRead(Session Session, [Ensures<Readable>] ProjectModel Project)
+                {
+                    private bool IsReadable([Proves<Readable>] ProjectModel project) => Model.Ran.Add("Projects.CanRead", Session).IsAllowed;
 
-                private IStep<Unit> Execute()
-                    => IsReadable(Project)
-                        ? Ok()
-                        : Error(new ProjectDenied(Project.Id));
-            }
+                    private IStep<Unit> Execute()
+                        => IsReadable(Project)
+                            ? Ok()
+                            : Error(new ProjectDenied(Project.Id));
+                }
 
-            [Step] public readonly partial record struct GetProject(int Id)
-            {
-                private Result<ProjectModel> Execute() => Ok(new ProjectModel(Id));
-            }
+                [Step] public readonly partial record struct GetProject(int Id)
+                {
+                    private Result<ProjectModel> Execute() => Ok(new ProjectModel(Id));
+                }
 
-            [Step] public readonly partial record struct GetProjectEntries([Requires<Readable>] ProjectModel Project)
-            {
-                private Result<int> Execute() => Ok(Project.Id);
+                [Step] public readonly partial record struct GetProjectEntries([Requires<Readable>] ProjectModel Project)
+                {
+                    private Result<int> Execute() => Ok(Project.Id);
+                }
             }
         }
 
@@ -49,23 +52,26 @@ public sealed partial class OverloadTests
             public sealed record InitiativeModel(int Id);
             public sealed record InitiativeDenied(int Id);
 
-            [Step] public readonly partial record struct CanRead(Session Session, INPUT InitiativeModel Initiative)
+            public static partial class S
             {
-                private Result<Unit> Execute(SCOPE)
-                    => Model.Ran.Add("Initiatives.CanRead", Session).IsAllowed
-                        ? Ok()
-                        : Error(new InitiativeDenied(Initiative.Id));
-            }
+                [Step] public readonly partial record struct CanRead(Session Session, INPUT InitiativeModel Initiative)
+                {
+                    private Result<Unit> Execute(SCOPE)
+                        => Model.Ran.Add("Initiatives.CanRead", Session).IsAllowed
+                            ? Ok()
+                            : Error(new InitiativeDenied(Initiative.Id));
+                }
 
-            [Step] public readonly partial record struct GetInitiative(int Id)
-            {
-                private Result<InitiativeModel> Execute() => Ok(new InitiativeModel(Id));
-            }
+                [Step] public readonly partial record struct GetInitiative(int Id)
+                {
+                    private Result<InitiativeModel> Execute() => Ok(new InitiativeModel(Id));
+                }
 
-            [Step]
-            public readonly partial record struct GetInitiativeEntries([Requires<Readable>] InitiativeModel Initiative)
-            {
-                private Result<int> Execute() => Ok(Initiative.Id);
+                [Step]
+                public readonly partial record struct GetInitiativeEntries([Requires<Readable>] InitiativeModel Initiative)
+                {
+                    private Result<int> Execute() => Ok(Initiative.Id);
+                }
             }
         }
         """;
@@ -115,8 +121,8 @@ public sealed partial class OverloadTests
         test.Add(
             $$"""
             using Foam;
-            using static Initiatives.Steps;
-            using static Projects.Steps;
+            using static Initiatives.SExtensions;
+            using static Projects.SExtensions;
             namespace App;
             [Step] public sealed partial record Caller(Memory.Session Session, int Id)
             {

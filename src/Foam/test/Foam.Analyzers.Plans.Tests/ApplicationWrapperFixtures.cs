@@ -132,12 +132,13 @@ internal static class ApplicationWrapperFixtures
 
             namespace ReadingLibrary;
 
-            public static class Steps
+            public static class RetryStepExtensions
             {
                 [StepFactory]
-                public static TryAgain<T, TError> TryAgain<T, TError>(IStep<T> work) => new(work);
+                public static TryAgain<T, TError> TryAgain<T, TError>(this IStep<T> work) => new(work);
             }
-            """, "ReadingLibrary.Steps.cs");
+            """,
+            "RetryStepExtensions.cs");
     }
 
     public static void AddReadingPlan(this CompilationTest test)

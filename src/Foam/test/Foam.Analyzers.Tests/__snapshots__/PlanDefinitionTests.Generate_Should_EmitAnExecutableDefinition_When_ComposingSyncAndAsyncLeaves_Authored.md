@@ -359,13 +359,6 @@ return Format(number + 1, context, Definition);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Requests
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        internal static ReadLabel ReadLabel(global::System.Int32 owner, global::System.String context, global::System.String definition)
-            => new ReadLabel(owner, context, definition);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record ReadLabel : global::Foam.IStep<global::System.String, global::Foam.Never>, global::Foam.ITypedStep<global::System.String, ReadLabel.Result>
     {

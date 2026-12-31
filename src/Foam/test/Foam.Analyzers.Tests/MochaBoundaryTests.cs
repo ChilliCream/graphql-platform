@@ -83,12 +83,6 @@ public class MochaBoundaryTests
                 return Flow.Error(new Unexpected());
             }
         }
-
-        public static class Steps
-        {
-            [StepFactory]
-            public static Read Read(bool wait) => new(wait);
-        }
         """;
 
     private const string Application = """
@@ -103,7 +97,7 @@ public class MochaBoundaryTests
         [Step]
         public sealed partial record Lookup(bool Wait) : IQuery<Lookup.Result>
         {
-            private IStep<int> Execute() => External.Steps.Read(Wait);
+            private IStep<int> Execute() => new External.Read(Wait);
         }
 
         public static class Probe

@@ -90,7 +90,7 @@ public sealed partial class RouteHandlerTests
     }
 
     [Theory]
-    [InlineData("Steps.Find", "", "(int id) => Steps.Find(id)")]
+    [InlineData("Find", "", "(int id) => Find(id)")]
     [InlineData("FindStatic", "", "(int id) => FindStatic(id)")]
     [InlineData("FindLocal", "Find FindLocal(int id) => Find(id);", "(int id) => FindLocal(id)")]
     public async Task Analyze_Should_ReportFOAM605_When_TheHandlerIsAMethodGroup(
@@ -99,12 +99,12 @@ public sealed partial class RouteHandlerTests
         string fix)
     {
         // arrange
-        var legacyFind = handler == "Steps.Find";
-        var run = Compile($"{setup}\napp.MapGet(\"/\", {handler});", legacyFind: legacyFind).Run();
+        var findMethodGroup = handler == "Find";
+        var run = Compile($"{setup}\napp.MapGet(\"/\", {handler});", findMethodGroup: findMethodGroup).Run();
 
         // act
         var issues = await run.AnalyzeAsync();
-        var repaired = Compile($"{setup}\napp.MapGet(\"/\", {fix});", legacyFind: legacyFind).Run();
+        var repaired = Compile($"{setup}\napp.MapGet(\"/\", {fix});", findMethodGroup: findMethodGroup).Run();
 
         // assert
         var issue = AssertRouteError(run, issues, "MapGet", $"'{handler}' is a method group. Write a lambda: '{fix}'.");
@@ -151,14 +151,18 @@ public sealed partial class RouteHandlerTests
             using Foam;
             namespace Library;
 
-            [Step]
-            public sealed partial record Read(string? Name)
+            public static partial class Readers
             {
-                private int Execute() => Name?.Length ?? 0;
+                [Step]
+                public sealed partial record Read(string? Name)
+                {
+                    private int Execute() => Name?.Length ?? 0;
+                }
             }
             """,
             "Library").Run();
-        var test = Compile("app.MapGet(\"/\", Library.Steps.Read);");
+        var test = Compile("app.MapGet(\"/\", Read);");
+        test.Add("global using static Library.ReadersExtensions;", "Imports.cs");
         test.AddReference(library.EmitReference());
         var run = test.Run();
 
@@ -166,12 +170,8 @@ public sealed partial class RouteHandlerTests
         var issues = await run.AnalyzeAsync();
 
         // assert
-        const string fix = "(string? name) => Library.Steps.Read(name)";
-        var issue = AssertRouteError(
-            run,
-            issues,
-            "MapGet",
-            $"'Library.Steps.Read' is a method group. Write a lambda: '{fix}'.");
+        const string fix = "(string? name) => Read(name)";
+        var issue = AssertRouteError(run, issues, "MapGet", $"'Read' is a method group. Write a lambda: '{fix}'.");
         Assert.Equal(fix, issue.Properties["foam.fix"]);
     }
 
@@ -390,7 +390,7 @@ public sealed partial class RouteHandlerTests
         string body,
         string extra = "",
         bool withPackage = true,
-        bool legacyFind = false)
+        bool findMethodGroup = false)
     {
         const string find = "[Step] public sealed partial record Find(int Id) { private int Execute() => Id; }";
         var test = new CompilationTest(
@@ -406,13 +406,13 @@ public sealed partial class RouteHandlerTests
             using static Foam.Flow;
             using static Demo.S;
             using static Demo.SExtensions;
-            {{(legacyFind ? "using static Demo.Steps;" : "")}}
+            {{(findMethodGroup ? "using static Demo.LookupsExtensions;" : "")}}
 
             namespace Demo;
 
             public static class Routes
             {
-                private static Find FindStatic(int id) => Find(id);
+                private static {{(findMethodGroup ? "Lookups.Find" : "Find")}} FindStatic(int id) => Find(id);
                 private static Result<int> FindResult(int id) => Ok(id);
                 private static void MapGet(string route, Delegate handler) { }
 
@@ -442,7 +442,7 @@ public sealed partial class RouteHandlerTests
                 }
             }
 
-            {{(legacyFind ? find : $"public static partial class S {{ {find} }}")}}
+            {{($"public static partial class {(findMethodGroup ? "Lookups" : "S")} {{ {find} }}")}}
 
             public static partial class S
             {
@@ -463,7 +463,7 @@ public sealed partial class RouteHandlerTests
             }
 
             public sealed record Missing;
-            public delegate Find FindHandler(int id);
+            public delegate {{(findMethodGroup ? "Lookups.Find" : "Find")}} FindHandler(int id);
             {{extra}}
             """,
             withAspNetCore: true);

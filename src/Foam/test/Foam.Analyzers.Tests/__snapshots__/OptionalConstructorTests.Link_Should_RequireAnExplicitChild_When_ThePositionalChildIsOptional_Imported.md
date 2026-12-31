@@ -40,7 +40,7 @@ public partial record Run
     "WarningLevel": 0,
     "Location": "Steps.cs: (7,36)-(7,56)",
     "MessageFormat": "{0}",
-    "Message": "'new Library.Verify()' omits child input 'next'. 'Library.Verify' has no explicit child argument here. Pass the child directly as argument 'next'. See https://chillicream.com/docs/foam/diagnostics/foam508 or docs/diagnostics/foam508.md in the Foam package.",
+    "Message": "'new Library.Verify()' omits child input 'Next'. 'Library.Verify' has no explicit child argument here. Pass the child directly as argument 'Next'. See https://chillicream.com/docs/foam/diagnostics/foam508 or docs/diagnostics/foam508.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -52,7 +52,7 @@ public partial record Run
       "foam.docs": "docs/diagnostics/foam508.md",
       "foam.fact": "",
       "foam.fix": "",
-      "foam.input": "next",
+      "foam.input": "Next",
       "foam.step": "Library.Verify"
     }
   }
@@ -124,13 +124,6 @@ return new Library.Verify();
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Run Run()
-            => new Run();
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Run : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Run.Result>
     {

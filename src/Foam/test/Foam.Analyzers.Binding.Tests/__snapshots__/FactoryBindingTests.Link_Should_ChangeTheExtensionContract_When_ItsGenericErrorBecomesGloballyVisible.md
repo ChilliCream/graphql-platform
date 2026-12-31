@@ -93,22 +93,6 @@ Modified Foam.Root.App.Read.g.cs
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Beta
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(global::Foam.IStep<global::System.Int32> child)
-            => new Wrap(child);
-    }
-
-    public static partial class StepExtensions
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(this global::Foam.IStep<global::System.Int32> child)
-            => new Wrap(child);
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] {  }, new global::System.Type[] {  },
         new global::System.Type[] {  }, new global::System.Type[] {  },
@@ -427,13 +411,6 @@ return Child;
 extern alias Remote;
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read(global::System.Int32 id)
-            => new Read(id);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::System.Collections.Generic.List<global::Alpha.Missing>))]
     partial record Read : global::Foam.IStep<global::System.Int32, Read.Error>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
     {

@@ -606,13 +606,6 @@ return ((lease))!;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Lookup Lookup()
-        => new Lookup();
-}
-
 [global::Foam.StepContractAttribute(typeof(global::Busy), typeof(global::Missing))]
 partial record Lookup : global::Foam.IStep<global::System.Int32, Lookup.Error>, global::Foam.ITypedStep<global::System.Int32, Lookup.Result>
 {

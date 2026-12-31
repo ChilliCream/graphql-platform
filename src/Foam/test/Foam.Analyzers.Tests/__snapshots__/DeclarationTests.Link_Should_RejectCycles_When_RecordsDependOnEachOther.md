@@ -74,13 +74,6 @@ using Foam;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    internal static A A()
-        => new A();
-}
-
 [global::Foam.StepContractAttribute]
 partial record A : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, A.Result>
 {
@@ -162,13 +155,6 @@ partial record A : global::Foam.IStep<global::System.Int32, global::Foam.Never>,
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    internal static B B()
-        => new B();
-}
-
 [global::Foam.StepContractAttribute]
 partial record B : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, B.Result>
 {

@@ -952,13 +952,6 @@ return ((new Connection()))!;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Sales
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Edit Edit(global::Sales.Item first, global::Sales.Item second)
-            => new Edit(first, second);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Edit : global::Foam.IStep<global::Foam.Unit, global::Foam.Never>, global::Foam.ITypedStep<global::Foam.Unit, Edit.Result>
     {

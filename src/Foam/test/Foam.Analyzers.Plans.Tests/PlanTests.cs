@@ -135,17 +135,13 @@ public class PlanTests
     [Theory]
     [InlineData("QueryWhere", "from item in Load(Id) where Authorize(item) from saved in Save(item) select saved")]
     [InlineData("FluentChecks", "Load(Id).Do(x => Authorize(x)).Then(x => Save(x))")]
-    [InlineData("FluentAndOperator", "Load(Id).Do(Steps.Authorize).Then(x => Save(x))", true)]
     [InlineData("FluentAndOperatorGrouped", "Load(Id).Do(item => S.Authorize(item)).Then(x => Save(x))")]
     [InlineData("QueryAlias", "from item in Load(Id) let copy = item where Authorize(copy) from saved in Save(item) select saved")]
     [InlineData("NestedThen", "Load(Id).Then(x => Authorize(x).Then(_ => Save(x)))")]
-    public async Task Generate_Should_PreserveFacts_When_StylesAreMixed(
-        string caseName,
-        string expression,
-        bool legacy = false)
+    public async Task Generate_Should_PreserveFacts_When_StylesAreMixed(string caseName, string expression)
     {
         // arrange
-        var test = Composition(expression, legacy);
+        var test = Composition(expression);
 
         // act
         var run = test.Run();
@@ -383,14 +379,9 @@ public class PlanTests
         await run.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
-    private static CompilationTest Composition(string expression, bool legacy = false)
+    private static CompilationTest Composition(string expression)
         => new(
-            (
-                legacy
-                    ? LegacyFactoryFixture
-                        .Ungroup(Header)
-                        .Replace("Orders.SExtensions", "Orders.Steps", StringComparison.Ordinal)
-                    : Header)
+            Header
                 + $$"""
                 [Step]
                 public sealed partial record Write(int Id)

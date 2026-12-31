@@ -1295,12 +1295,14 @@ public sealed class HiddenOperationNameTests
         var test = Compile(
             "Validate",
             $$"""
-            [Step] public sealed partial record OPERATION(string E, string P)
+            public static partial class S
             {
-                private IStep<(string, string)> Execute() => {{Call}};
+                [Step] public sealed partial record OPERATION(string E, string P)
+                {
+                    private IStep<(string, string)> Execute() => {{Call}};
+                }
             }
             """);
-        test.Add("global using static Shop.Steps;", "SelfFactory.cs");
 
         // act
         var run = test.Run(allowAuthoredErrors: true);
@@ -1309,9 +1311,9 @@ public sealed class HiddenOperationNameTests
         // assert
         Assert.Equal(
             [
-                "FOAM201: 'Shop.Validate' cannot compose 'Validate(ParseEmail(E), ParsePassword(P))'. "
-                    + "The step 'Shop.Validate' hides 'Flow.Validate' and cannot take these arguments. "
-                    + "Write 'Flow.Validate(...)' for Foam's operation, or pass arguments that 'Shop.Validate' accepts."
+                "FOAM201: 'Shop.S.Validate' cannot compose 'Validate(ParseEmail(E), ParsePassword(P))'. "
+                    + "The step 'Shop.S.Validate' hides 'Flow.Validate' and cannot take these arguments. "
+                    + "Write 'Flow.Validate(...)' for Foam's operation, or pass arguments that 'Shop.S.Validate' accepts."
                     + DiagnosticMessages.Docs("FOAM201")
             ],
             Messages(diagnostics));

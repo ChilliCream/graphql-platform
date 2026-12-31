@@ -28,7 +28,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         {
             BeginNamespace(group.Name);
         }
-        if (group.Group is null || group.Steps.Any(static step => !step.OmitFactory))
+        if (group.HasFactories)
         {
             WriteFactories(group, cancellationToken);
         }
@@ -50,23 +50,16 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
     private void WriteFactories(NamespaceFileInfo group, CancellationToken cancellationToken)
     {
         BeginType(group.FactoryDeclaration);
-        var extension = group.ExtensionBlock;
-        if (extension is not null)
-        {
-            BeginType(extension);
-        }
+        BeginType(group.ExtensionBlock);
         foreach (var step in group.Steps)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!step.OmitFactory)
             {
-                WriteFactory(step, step.FactoryParameters, isStaticExtension: extension is not null);
+                WriteFactory(step, step.FactoryParameters, isStaticExtension: true);
             }
         }
-        if (extension is not null)
-        {
-            EndType();
-        }
+        EndType();
         EndType();
         Writer.Line();
     }
@@ -153,7 +146,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         Writer.Line(model.FactorySignature(parameters, isStaticExtension));
         Writer.IncreaseIndent();
         Writer.StartLine();
-        Writer.Write($"=> new {model.FactoryType}(");
+        Writer.Write($"=> new {model.QualifiedType}(");
         Writer.WriteSeparated(model.FactoryArguments);
         Writer.Write(");");
         Writer.EndLine();

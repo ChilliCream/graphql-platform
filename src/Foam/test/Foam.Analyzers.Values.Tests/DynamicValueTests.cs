@@ -607,27 +607,13 @@ public sealed class DynamicValueTests
     }
 
     [Theory]
-    [InlineData("Steps.Label(Read(4), Steps.Take(1))", true)]
-    [InlineData("S.Label((int)Read(4), S.Take(1))", false)]
-    [InlineData("S.Tag<int>(Flow.Ok<int>(1), new string('a', (int)Kind(x) - 2000))", false)]
-    [InlineData(
-        "S.Fail().OrElse(e => e switch { S.Fail.Denied when (int)Kind(x) > 9 => S.Take(1), _ => S.Take(2) })",
-        false)]
-    public void Generate_Should_NotBindAHelperAtRunTime_When_ItTakesADynamicValue(string body, bool legacy)
+    [InlineData("S.Label((int)Read(4), S.Take(1))")]
+    [InlineData("S.Tag<int>(Flow.Ok<int>(1), new string('a', (int)Kind(x) - 2000))")]
+    [InlineData("S.Fail().OrElse(e => e switch { S.Fail.Denied when (int)Kind(x) > 9 => S.Take(1), _ => S.Take(2) })")]
+    public void Generate_Should_NotBindAHelperAtRunTime_When_ItTakesADynamicValue(string body)
     {
         // arrange
-        var fallback = legacy ? "Steps.Take(1)" : "S.Take(1)";
-        var test = CreateTest($"Read(4) is var x ? {body} : {fallback}", "0");
-        if (legacy)
-        {
-            test.Add(
-                """
-                using Foam;
-                [Step] public partial record Take(int Value) { private int Execute() => Value; }
-                [Step] public partial record Label<T>(object Text, IStep<T> Child) { private IStep<T> Execute() => Child; }
-                """,
-                "LegacySteps.cs");
-        }
+        var test = CreateTest($"Read(4) is var x ? {body} : S.Take(1)", "0");
 
         // act
         var run = test.Run();
@@ -648,6 +634,40 @@ public sealed class DynamicValueTests
             .ToArray();
         Assert.Contains(OperationKind.Invocation, calls);
         Assert.DoesNotContain(OperationKind.DynamicInvocation, calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Generate_Should_RequireProof_When_ANewTopLevelStepTakesADynamicValue(bool proven)
+    {
+        // arrange
+        var call = proven ? "S.Check((object)d).Then(_ => new ReadChecked(d))" : "new ReadChecked(d)";
+        var test = CreateTest($"S.Give<dynamic>(4).Then(d => {call})", "4");
+        test.Add(
+            """
+            using Foam;
+            [Step] public partial record ReadChecked([Requires<Checked>] object Value)
+            {
+                private int Execute() => (int)Value;
+            }
+            """,
+            "ReadChecked.cs");
+
+        // act
+        var run = test.Run();
+        var values = proven ? await RunAsync(run) : default;
+
+        // assert
+        if (proven)
+        {
+            Assert.Equal((4, 4, 4), values);
+        }
+        else
+        {
+            var issue = Assert.Single(run.GeneratorDiagnostics);
+            Assert.Equal(("FOAM401", "ReadChecked"), (issue.Id, issue.Properties["foam.step"]));
+        }
     }
 
     [Fact]

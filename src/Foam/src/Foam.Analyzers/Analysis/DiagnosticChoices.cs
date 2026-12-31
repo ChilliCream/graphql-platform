@@ -47,9 +47,8 @@ internal static class DiagnosticChoices
     }
 
     public static string Factory(StepIdentityInfo step)
-        => "global::"
+        => (step.IsGrouped ? "global::" : "new global::")
         + (step.Namespace.Length == 0 ? "" : step.Namespace + ".")
-        + (step.IsGrouped ? "" : "Steps.")
         + CSharpIdentifier.Escape(step.Name);
 
     public static string List(IEnumerable<string> values)
@@ -158,7 +157,10 @@ internal static class DiagnosticChoices
                 var prefix =
                     step.Inputs[0] == input
                         ? ""
-                        : char.ToLowerInvariant(input.Name[0]) + input.Name.Substring(1) + ": ";
+                        : (
+                            step.IsGrouped
+                                ? CSharpIdentifier.GetParameterName(input.Name)
+                                : CSharpIdentifier.Escape(input.Name)) + ": ";
                 var factory = Factory(step.Identity) + "(" + prefix;
                 if (target.Continuation is not { } call)
                 {

@@ -387,13 +387,6 @@ partial record ReadInLambda
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read(global::System.Int32 id, global::App.Custom pick)
-            => new Read(id, pick);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Read : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Read.Result>
     {
@@ -478,13 +471,6 @@ namespace App
 #pragma warning disable CS1591, CS0612, CS0618
 namespace App
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static ReadInLambda ReadInLambda(global::System.Int32 id)
-            => new ReadInLambda(id);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record ReadInLambda : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, ReadInLambda.Result>
     {

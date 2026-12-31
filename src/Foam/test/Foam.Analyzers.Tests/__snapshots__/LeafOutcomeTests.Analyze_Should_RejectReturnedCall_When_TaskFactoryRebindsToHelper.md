@@ -4,8 +4,8 @@
 
 ```csharp
 using Foam;
-using Fallback;
 using System.Threading.Tasks;
+using static SeedValues;
 using static DiscardingFactory;
 using static System.Threading.Tasks.Task;
 
@@ -18,7 +18,7 @@ public record Lost;
 
 [Step] public partial record Fetch
 {
-    private Task<Result<int>> Execute() => FromResult(Flow.Ok(Steps.Seed(1).Number));
+    private Task<Result<int>> Execute() => FromResult(Flow.Ok(SeedNumber(new Seed(1))));
 }
 
 public static class DiscardingFactory
@@ -27,14 +27,10 @@ public static class DiscardingFactory
         => Task.FromResult<Result<int>>(Flow.Error(new Lost()));
 }
 
-namespace Fallback
+public static class SeedValues
 {
-    public static class Steps
-    {
-        public static OldSeed Seed(int number) => new(number.ToString());
-    }
-
-    public record OldSeed(string Number);
+    public static string SeedNumber(object seed) => "1";
+    public static int SeedNumber(IStep<int, Never> seed) => 1;
 }
 ```
 
@@ -47,9 +43,9 @@ namespace Fallback
     "Title": "Unclear leaf outcome",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (15,43)-(15,84)",
+    "Location": "Steps.cs: (15,43)-(15,87)",
     "MessageFormat": "{0}",
-    "Message": "'Fetch.Execute' returns an unclear outcome. Found 'FromResult(Flow.Ok(Steps.Seed(1).Number))' on the 'expression body' path. Return an explicit Foam outcome: use 'Ok(value)' for success or 'Error(error)' for failure, with the actual payload. Do not return a default result. See https://chillicream.com/docs/foam/diagnostics/foam301 or docs/diagnostics/foam301.md in the Foam package.",
+    "Message": "'Fetch.Execute' returns an unclear outcome. Found 'FromResult(Flow.Ok(SeedNumber(new Seed(1))))' on the 'expression body' path. Return an explicit Foam outcome: use 'Ok(value)' for success or 'Error(error)' for failure, with the actual payload. Do not return a default result. See https://chillicream.com/docs/foam/diagnostics/foam301 or docs/diagnostics/foam301.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -75,13 +71,6 @@ namespace Fallback
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Fetch Fetch()
-        => new Fetch();
-}
-
 [global::Foam.StepContractAttribute]
 partial record Fetch : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Fetch.Result>
 {
@@ -184,13 +173,6 @@ partial record Fetch : global::Foam.IStep<global::System.Int32, global::Foam.Nev
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Seed Seed(global::System.Int32 number)
-        => new Seed(number);
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Seed : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Seed.Result>
 {

@@ -14,28 +14,25 @@ public sealed class ReferencedGroupedWrapperProofTests
         string issue)
     {
         // arrange
-        var legacy = Create(grouped: false, condition, prove);
-        var grouped = Create(grouped: true, condition, prove);
+        var fixture = Create(condition, prove);
         var result =
             issue == OverloadObservation.None ? "tag Project/Project, Project { Id = 42 }" : OverloadObservation.None;
 
         // act
-        var before = await ReadAsync(legacy);
-        var after = await ReadAsync(grouped);
+        var actual = await ReadAsync(fixture);
 
         // assert
         Assert.Equal(
             (issue, OverloadObservation.None, result),
-            (before.FoamDiagnostics, before.CSharpErrors, before.Ran));
-        Assert.Equal((issue, OverloadObservation.None, result), (after.FoamDiagnostics, after.CSharpErrors, after.Ran));
-        Assert.Equal(after.CSharp, after.Foam);
+            (actual.FoamDiagnostics, actual.CSharpErrors, actual.Ran));
+        Assert.Equal(actual.CSharp, actual.Foam);
     }
 
     [Fact]
     public async Task Link_Should_RequireTheActualProof_When_OnlyTheRecoveredTypeIsProven()
     {
         // arrange
-        var (test, _) = Create(grouped: true, "Open", prove: true, proveOnlyRecoveredType: true);
+        var (test, _) = Create("Open", prove: true, proveOnlyRecoveredType: true);
 
         // act
         var result = test.Run();
@@ -51,7 +48,7 @@ public sealed class ReferencedGroupedWrapperProofTests
     public async Task Link_Should_KeepTheActualError_When_TheCompetingStepHasTheSameValueType(bool split)
     {
         // arrange
-        var (test, _) = Create(grouped: true, "", prove: false, differentErrors: true);
+        var (test, _) = Create("", prove: false, differentErrors: true);
         if (split)
         {
             test.Add("namespace App; public sealed partial record Run;", "Part.cs");
@@ -77,7 +74,6 @@ public sealed class ReferencedGroupedWrapperProofTests
             includeSuccessValue: true);
 
     private static (CompilationTest, RunResult) Create(
-        bool grouped,
         string condition,
         bool prove,
         bool proveOnlyRecoveredType = false,
@@ -145,7 +141,7 @@ public sealed class ReferencedGroupedWrapperProofTests
             namespace Wrappers
             {
                 public sealed class Writable;
-                {{Group(grouped, $$"""
+                {{Group($$"""
                     [Step] public sealed partial record Tagged<T, U>(IStep<T> Work, {{requires}}U Tag)
                     {
                         private IStep<T> Execute()
@@ -156,34 +152,32 @@ public sealed class ReferencedGroupedWrapperProofTests
             namespace Other
             {
                 public sealed record OtherError;
-                {{Group(grouped, otherStep)}}
+                {{Group(otherStep)}}
             }
             """,
             "Library").Run();
         library.AssertValid();
-        var holder = grouped ? "S" : "Steps";
-        var imports = grouped ? "SExtensions" : "Steps";
-        var tagged = $"Wrappers.{holder}.Tagged(Leaves.{holder}.Load(x), x)";
+        const string tagged = "Wrappers.S.Tagged(Leaves.S.Load(x), x)";
         var definition = new CompilationTest(
             $$"""
             using Foam;
             using Model;
             using Wrappers;
             using Leaves;
-            using static Leaves.{{imports}};
-            using static Wrappers.{{imports}};
-            using static Other.{{imports}};
+            using static Leaves.SExtensions;
+            using static Wrappers.SExtensions;
+            using static Other.SExtensions;
             namespace Leaves
             {
                 public sealed record ActualError;
-                {{Group(grouped, sourceStep + "\n" + check + "\n" + actualCheck)}}
+                {{Group(sourceStep + "\n" + check + "\n" + actualCheck)}}
             }
             namespace App
             {
                 [Step] public sealed partial record Run(Project Value)
                 {
-                    private IStep<Entity> Execute() => Leaves.{{holder}}.Load(Value)
-                        .Then(x => {{(prove ? $"Leaves.{holder}.Check(x).Then(_ => {tagged})" : tagged)}})
+                    private IStep<Entity> Execute() => Leaves.S.Load(Value)
+                        .Then(x => {{(prove ? $"Leaves.S.Check(x).Then(_ => {tagged})" : tagged)}})
                         .Map(v => (Entity)v);
                 }
             }
@@ -192,6 +186,5 @@ public sealed class ReferencedGroupedWrapperProofTests
         return (definition, library);
     }
 
-    private static string Group(bool grouped, string step)
-        => grouped ? "public static partial class S { " + step + " }" : step;
+    private static string Group(string step) => "public static partial class S { " + step + " }";
 }

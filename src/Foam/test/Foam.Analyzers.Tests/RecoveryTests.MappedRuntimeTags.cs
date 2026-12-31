@@ -7,12 +7,12 @@ public partial class RecoveryTests
 {
     [Theory]
     [InlineData("Mapped()", true, true, "Derived")]
-    [InlineData("Exact()", true, false, "Bound")]
-    [InlineData("Exact()", true, false, "Bound", true)]
-    [InlineData("First ? Mapped() : Exact()", true, true, "Derived")]
-    [InlineData("First ? Mapped() : Exact()", false, true, "Bound")]
-    [InlineData("First ? Exact() : Mapped()", true, true, "Bound")]
-    [InlineData("First ? Exact() : Mapped()", false, true, "Derived")]
+    [InlineData("new Exact()", true, false, "Bound")]
+    [InlineData("new Exact()", true, false, "Bound", true)]
+    [InlineData("First ? Mapped() : new Exact()", true, true, "Derived")]
+    [InlineData("First ? Mapped() : new Exact()", false, true, "Bound")]
+    [InlineData("First ? new Exact() : Mapped()", true, true, "Bound")]
+    [InlineData("First ? new Exact() : Mapped()", false, true, "Derived")]
     public async Task Generate_Should_PreserveImportedRuntimeTagBounds_ThroughDownstreamRecovery(
         string expression,
         bool first,
@@ -60,11 +60,6 @@ public partial class RecoveryTests
                 private ValueTask<Result<int>> Execute(StepContext context)
                     => new((Result<int>)Error<Bound>(new Derived()));
             }
-
-            public static partial class Steps
-            {
-                [StepFactory] public static Exact Exact() => new();
-            }
             """,
             "Store").Run();
         var producerReference = producer.EmitReference(metadataOnly: true);
@@ -72,7 +67,7 @@ public partial class RecoveryTests
             $$"""
             using Foam;
             using static Store.SExtensions;
-            using static Store.Steps;
+            using Store;
             namespace App;
 
             [Step] public sealed partial record Relay(bool First)
@@ -175,11 +170,6 @@ public partial class RecoveryTests
                 private ValueTask<Result<int>> Execute(StepContext context)
                     => new((Result<int>)Flow.Error<global::Identity.Bound>(new global::Identity.Derived()));
             }
-
-            public static class Steps
-            {
-                [StepFactory] public static Supply Supply() => new();
-            }
             """,
             "IdentityProducer",
             mainReference);
@@ -188,12 +178,12 @@ public partial class RecoveryTests
         var consumerTest = new CompilationTest(
             """
             using Foam;
-            using static Producer.Steps;
+            using Producer;
             namespace Consumer;
 
             [Step] public sealed partial record Relay
             {
-                private IStep<int> Execute() => Supply();
+                private IStep<int> Execute() => new Supply();
             }
             """,
             "IdentityConsumer",

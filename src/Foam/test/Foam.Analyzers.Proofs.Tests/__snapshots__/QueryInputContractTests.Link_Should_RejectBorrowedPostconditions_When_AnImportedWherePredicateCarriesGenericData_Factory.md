@@ -88,7 +88,7 @@ public partial record Child(int Item)
     "WarningLevel": 0,
     "Location": "Steps.cs: (18,27)-(18,31)",
     "MessageFormat": "{0}",
-    "Message": "'Save(Item)' requires 'Writable' on input 'item' with value 'Item'. Check the same value before the call using 'Child', 'Contracts.S.Check', 'Contracts.S.Verify<>': '(from checkedValue in global::Foam.Flow.Ok(Item) where global::Application.Steps.Child(checkedValue) from checkedResult in Save(checkedValue) select checkedResult)', '(from checkedValue in global::Foam.Flow.Ok(Item) where global::Contracts.S.Check(checkedValue) from checkedResult in Save(checkedValue) select checkedResult)'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
+    "Message": "'Save(Item)' requires 'Writable' on input 'item' with value 'Item'. Check the same value before the call using 'Child', 'Contracts.S.Check', 'Contracts.S.Verify<>': '(from checkedValue in global::Foam.Flow.Ok(Item) where new global::Application.Child(checkedValue) from checkedResult in Save(checkedValue) select checkedResult)', '(from checkedValue in global::Foam.Flow.Ok(Item) where global::Contracts.S.Check(checkedValue) from checkedResult in Save(checkedValue) select checkedResult)'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -116,13 +116,6 @@ public partial record Child(int Item)
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Leaf Leaf()
-            => new Leaf();
-    }
-
     [global::Foam.StepContractAttribute(IsSynchronous = true)]
     partial record Leaf : global::Foam.IStep<global::Foam.Unit, global::Foam.Never>, global::Foam.ITypedStep<global::Foam.Unit, Leaf.Result>
     {
@@ -527,13 +520,6 @@ return Save(Item);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Child Child([global::Foam.EnsuresAttribute<global::Contracts.Writable>] global::System.Int32 item)
-            => new Child(item);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Contracts.Denied))]
     partial record Child : global::Foam.IStep<global::Foam.Unit, Child.Error>, global::Foam.ITypedStep<global::Foam.Unit, Child.Result>
     {
@@ -695,13 +681,6 @@ namespace Application
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Data Data(global::System.Int32 item)
-            => new Data(item);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Data : global::Foam.IStep<global::Foam.Unit, global::Foam.Never>, global::Foam.ITypedStep<global::Foam.Unit, Data.Result>
     {

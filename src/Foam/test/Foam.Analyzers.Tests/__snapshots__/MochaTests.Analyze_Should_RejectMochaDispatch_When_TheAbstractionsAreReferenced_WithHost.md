@@ -56,13 +56,6 @@ public partial record Read(ISender Sender)
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Query Query()
-        => new Query();
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true)]
 partial record Query : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Query.Result>
 {
@@ -261,13 +254,6 @@ return ((Sender.QueryAsync(new Query()).IsCompleted))!;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Read Read(global::Mocha.Mediator.ISender sender)
-        => new Read(sender);
-}
-
 [global::Foam.StepContractAttribute]
 partial record Read : global::Foam.IStep<global::System.Boolean, global::Foam.Never>, global::Foam.ITypedStep<global::System.Boolean, Read.Result>
 {

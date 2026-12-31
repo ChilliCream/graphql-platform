@@ -8,7 +8,5 @@ internal readonly record struct FactoryReceiverInfo(
     bool CanContainSourceFactory,
     EquatableArray<AssemblyIdentity> Assemblies = default)
 {
-    public bool IsGroup { get; init; }
-
     public string? ImportedFactory { get; init; }
 }

@@ -8,12 +8,18 @@ public class ResolutionTests
         namespace Alpha
         {
             public record Missing;
-            [Step] public partial record Load(int Id) { private Result<int> Execute() => Error(new Missing()); }
+            public static partial class S
+            {
+                [Step] public partial record Load(int Id) { private Result<int> Execute() => Error(new Missing()); }
+            }
         }
         namespace Beta
         {
             public record Deleted;
-            [Step] public partial record Load(int Id) { private Result<int> Execute() => Error(new Deleted()); }
+            public static partial class S
+            {
+                [Step] public partial record Load(int Id) { private Result<int> Execute() => Error(new Deleted()); }
+            }
         }
         """;
 
@@ -56,11 +62,11 @@ public class ResolutionTests
 
     [Theory]
     [InlineData("StaticImport", "Load(Id)", "Alpha.Missing")]
-    [InlineData("LocalFactory", "Steps.Load(Id)", "Beta.Deleted")]
-    [InlineData("NamespaceAlias", "B.Steps.Load(Id)", "Beta.Deleted")]
-    [InlineData("Global", "global::Beta.Steps.Load(Id)", "Beta.Deleted")]
-    [InlineData("LocalConstructor", "new Load(Id)", "Beta.Deleted")]
-    [InlineData("QualifiedConstructor", "new Alpha.Load(Id)", "Alpha.Missing")]
+    [InlineData("LocalFactory", "S.Load(Id)", "Beta.Deleted")]
+    [InlineData("NamespaceAlias", "B.S.Load(Id)", "Beta.Deleted")]
+    [InlineData("Global", "global::Beta.S.Load(Id)", "Beta.Deleted")]
+    [InlineData("LocalConstructor", "new S.Load(Id)", "Beta.Deleted")]
+    [InlineData("QualifiedConstructor", "new Alpha.S.Load(Id)", "Alpha.Missing")]
     public async Task Link_Should_UseTheDeclaredFactory_When_ShortNamesOverlap(
         string caseName,
         string expression,
@@ -70,8 +76,7 @@ public class ResolutionTests
         var test = new CompilationTest(Declarations);
         test.Add($$"""
             using Foam;
-            using static Alpha.Steps;
-            using Other = Alpha.Steps;
+            using static Alpha.SExtensions;
             using B = Beta;
             namespace Beta;
             [Step] public partial record Request(int Id)
@@ -94,10 +99,10 @@ public class ResolutionTests
     }
 
     [Theory]
-    [InlineData("Relative", "", "Alpha.Steps.Load(Id)", "Enclosing.Alpha.Near")]
-    [InlineData("Global", "", "global::Alpha.Steps.Load(Id)", "Alpha.Missing")]
-    [InlineData("StaticImport", "using static Alpha.Steps;", "Load(Id)", "Enclosing.Alpha.Near")]
-    [InlineData("NamespaceAlias", "using Pick = Alpha;", "Pick.Steps.Load(Id)", "Enclosing.Alpha.Near")]
+    [InlineData("Relative", "", "Alpha.S.Load(Id)", "Enclosing.Alpha.Near")]
+    [InlineData("Global", "", "global::Alpha.S.Load(Id)", "Alpha.Missing")]
+    [InlineData("StaticImport", "using static Alpha.SExtensions;", "Load(Id)", "Enclosing.Alpha.Near")]
+    [InlineData("NamespaceAlias", "using Pick = Alpha;", "Pick.S.Load(Id)", "Enclosing.Alpha.Near")]
     public async Task Link_Should_FollowNamespaceLookup_When_ThePrefixIsRelative(
         string caseName,
         string imports,
@@ -111,10 +116,15 @@ public class ResolutionTests
             namespace Enclosing.Alpha
             {
                 public record Near;
-                [Step] public partial record Load(int Id) { private Result<int> Execute() => Flow.Error(new Near()); }
+                public static partial class S
+                {
+                    [Step] public partial record Load(int Id) { private Result<int> Execute() => Flow.Error(new Near()); }
+                }
             }
             namespace Enclosing
             {
+                using Alpha;
+                using global::Alpha;
                 {{imports}}
                 [Step] public partial record Request(int Id)
                 {
@@ -143,9 +153,9 @@ public class ResolutionTests
         var test = new CompilationTest(Declarations);
         test.Add("""
             using Foam;
-            using static Alpha.Steps;
+            using static Alpha.SExtensions;
             namespace App;
-            using static Beta.Steps;
+            using static Beta.SExtensions;
             [Step] public partial record Read(int Id)
             {
                 private IStep<int> Execute() => Load(Id);
@@ -161,7 +171,7 @@ public class ResolutionTests
     }
 
     [Fact]
-    public async Task Link_Should_PreferTheLocalFactory_When_TheCompilationAlreadyImportsAnotherStepsClass()
+    public async Task Link_Should_PreferTheLocalFactory_When_AnImportedNamespaceHasTheSameGroup()
     {
         // arrange
         var library = new CompilationTest(Declarations, "Library").Run();
@@ -170,13 +180,16 @@ public class ResolutionTests
             using Alpha;
             namespace App;
             public record Local;
-            [Step] public partial record Load(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Error(new Local());
+                [Step] public partial record Load(int Id)
+                {
+                    private Result<int> Execute() => Flow.Error(new Local());
+                }
             }
             [Step] public partial record Read(int Id)
             {
-                private IStep<int> Execute() => Steps.Load(Id);
+                private IStep<int> Execute() => S.Load(Id);
             }
             """, reference: library.EmitReference(true));
 
@@ -196,8 +209,8 @@ public class ResolutionTests
         var test = new CompilationTest(Declarations);
         test.Add("""
             using Foam;
-            using static Alpha.Steps;
-            using static Beta.Steps;
+            using static Alpha.SExtensions;
+            using static Beta.SExtensions;
             [Step] public partial record Request(int Id)
             {
                 private IStep<int> Execute() => Load(Id);

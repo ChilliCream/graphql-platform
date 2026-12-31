@@ -446,13 +446,6 @@ return ((Handler.HandleAsync(new Rename(), default).IsCompleted ||
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Read Read(global::Mocha.Mediator.ICommandHandler<global::Area.Rename, global::System.Int32> handler, global::Mocha.Mediator.ICommandHandler<global::Area.Rename, global::System.Int32>? optional)
-            => new Read(handler, optional);
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Read : global::Foam.IStep<global::System.Boolean, global::Foam.Never>, global::Foam.ITypedStep<global::System.Boolean, Read.Result>
     {

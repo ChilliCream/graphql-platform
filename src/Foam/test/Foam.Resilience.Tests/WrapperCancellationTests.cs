@@ -1,7 +1,6 @@
 using Foam.Testing;
 using static Foam.Flow;
 using static Foam.Resilience.Schedule;
-using static Foam.Resilience.Tests.Steps;
 
 namespace Foam.Resilience.Tests;
 
@@ -79,7 +78,7 @@ public sealed class WrapperCancellationTests
 [Step]
 internal sealed partial record SweptRetry(WrapperCancellationProbe Probe)
 {
-    private IStep<int> Execute() => GatedWrapperChild(Probe, Probe.Build()).Retry(On<VisibleChildBusy>(Recurs(1)));
+    private IStep<int> Execute() => new GatedWrapperChild(Probe, Probe.Build()).Retry(On<VisibleChildBusy>(Recurs(1)));
 }
 
 [Step]
@@ -87,7 +86,7 @@ internal sealed partial record SweptTimeout(WrapperCancellationProbe Probe)
 {
     private IStep<int> Execute()
         => Provide(
-            GatedWrapperChild(Probe, Probe.Build()).Timeout(WrapperCancellationProbe.Duration),
+            new GatedWrapperChild(Probe, Probe.Build()).Timeout(WrapperCancellationProbe.Duration),
             (TimeProvider)Probe.Clock);
 }
 

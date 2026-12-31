@@ -13,10 +13,13 @@ public sealed class FactoryConstructorTests
         var test = new CompilationTest("""
             using Foam;
 
-            [Step]
-            public partial record Verify(IStep<int> Next, dynamic? Item)
+            public static partial class Checks
             {
-                private IStep<int> Execute() => Next;
+                [Step]
+                public partial record Verify(IStep<int> Next, dynamic? Item)
+                {
+                    private IStep<int> Execute() => Next;
+                }
             }
             """, reference: MetadataReference.CreateFromFile(typeof(DynamicAttribute).Assembly.Location));
 
@@ -84,11 +87,8 @@ public sealed class FactoryConstructorTests
         {
             foreach (var creation in tree.GetRoot().DescendantNodes().OfType<ObjectCreationExpressionSyntax>())
             {
-                if (creation.Type is IdentifierNameSyntax { Identifier.ValueText: "Verify" }
-                    && creation.Parent?.Parent?.Parent is ClassDeclarationSyntax
-                    {
-                        Identifier.ValueText: "Steps" or "StepExtensions"
-                    })
+                if (creation.FirstAncestorOrSelf<ClassDeclarationSyntax>() is
+                    { Identifier.ValueText: "ChecksExtensions" or "ChecksStepExtensions" })
                 {
                     yield return (IMethodSymbol)compilation.GetSemanticModel(tree).GetSymbolInfo(creation).Symbol!;
                 }

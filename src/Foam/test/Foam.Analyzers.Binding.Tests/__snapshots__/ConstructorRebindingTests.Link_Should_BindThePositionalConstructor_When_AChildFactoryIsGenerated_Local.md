@@ -48,22 +48,6 @@ public partial record Wrap(IStep<int> Next)
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Wrappers
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(global::Foam.IStep<global::System.Int32> next)
-            => new Wrap(next);
-    }
-
-    public static partial class StepExtensions
-    {
-        [global::Foam.StepFactoryAttribute]
-        [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-        public static Wrap Wrap(this global::Foam.IStep<global::System.Int32> next)
-            => new Wrap(next);
-    }
-
     [global::Foam.StepContractAttribute(
         new global::System.Type[] {  }, new global::System.Type[] {  },
         new global::System.Type[] {  }, new global::System.Type[] {  },
@@ -502,13 +486,6 @@ return Next;
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Application
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Root Root()
-            => new Root();
-    }
-
     [global::Foam.StepContractAttribute]
     partial record Root : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Root.Result>
     {

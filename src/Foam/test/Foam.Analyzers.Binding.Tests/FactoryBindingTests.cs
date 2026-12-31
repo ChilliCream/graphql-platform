@@ -34,7 +34,7 @@ public partial class FactoryBindingTests
         string call)
     {
         // arrange
-        var test = Create(call, "", grouped: true);
+        var test = Create(call, "");
         test.Add(string.Format(directive, "Alpha"), "Imports.cs");
         var original = test.Run();
         var unchanged = test.Fork();
@@ -62,7 +62,7 @@ public partial class FactoryBindingTests
         string call)
     {
         // arrange
-        var test = Create(call, directive, grouped: true);
+        var test = Create(call, directive);
         test.Replace("Beta.cs", GroupSteps(Beta.Replace("namespace Beta;", "namespace App.Area.Beta;")));
         var original = test.Run();
 
@@ -92,20 +92,23 @@ public partial class FactoryBindingTests
     public async Task Link_Should_ReportAmbiguity_When_AGloballyImportedCandidateAppears()
     {
         // arrange
-        var test = Create("Load(Id)", "", grouped: false);
-        test.Add("global using static Alpha.Steps; global using static Beta.Steps;", "Imports.cs");
-        test.Replace("Beta.cs", Beta.Replace("record Load(int Id)", "record Keep(int Id)"));
+        var test = Create("Load(Id)", "");
+        test.Add("global using static Alpha.SExtensions; global using static Beta.SExtensions;", "Imports.cs");
+        test.Replace("Beta.cs", GroupSteps(Beta.Replace("record Load(int Id)", "record Keep(int Id)")));
         var original = test.Run();
 
         // act
-        test.Add("""
-            using Foam;
-            namespace Beta;
-            [Step] public partial record Load(int Id)
-            {
-                private Result<int> Execute() => Flow.Error(new Deleted());
-            }
-            """, "Candidate.cs");
+        test.Add(
+            GroupSteps(
+                """
+                using Foam;
+                namespace Beta;
+                [Step] public partial record Load(int Id)
+                {
+                    private Result<int> Execute() => Flow.Error(new Deleted());
+                }
+                """),
+            "Candidate.cs");
         var added = test.Run();
         var withCandidate = test.Fork();
         test.Remove("Candidate.cs");
@@ -124,8 +127,8 @@ public partial class FactoryBindingTests
     public async Task Link_Should_UseTheNearerImport_When_AGlobalStaticImportHasTheSameName()
     {
         // arrange
-        var test = Create("Load(Id)", "using static Beta.Steps;", grouped: false);
-        test.Add("global using static Alpha.Steps;", "Imports.cs");
+        var test = Create("Load(Id)", "using static Beta.SExtensions;");
+        test.Add("global using static Alpha.SExtensions;", "Imports.cs");
 
         // act
         var run = test.Run();
@@ -261,9 +264,9 @@ public partial class FactoryBindingTests
     public async Task Link_Should_UseTheLocalReceiver_When_ItShadowsAGlobalAlias()
     {
         // arrange
-        var test = Create("Steps.Load(Id)", "", grouped: false);
-        test.Add("global using Steps = Alpha.Steps;", "Imports.cs");
-        test.Add(Beta.Replace("namespace Beta;", "namespace App;"), "Local.cs");
+        var test = Create("S.Load(Id)", "");
+        test.Add("global using S = Alpha.SExtensions;", "Imports.cs");
+        test.Add(GroupSteps(Beta.Replace("namespace Beta;", "namespace App;")), "Local.cs");
         var original = test.Run();
 
         // act
@@ -271,15 +274,15 @@ public partial class FactoryBindingTests
         var removed = test.Run();
 
         // assert
-        Assert.Equal(("App.Steps", "App.Deleted"), GetBinding(original, "Load", "App.Read"));
+        Assert.Equal(("App.SExtensions", "App.Deleted"), GetBinding(original, "Load", "App.Read"));
         Assert.Equal(["FOAM210"], removed.GeneratorDiagnostics.Select(static issue => issue.Id));
         await AssertMatchesFreshAsync(test, removed);
         await removed.GetSnapshot(previous: original).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
     [Theory]
-    [InlineData("Direct", "", "Steps.Load(Id)", false)]
-    [InlineData("StaticNestedType", "", "Steps.Load(Id)", true)]
+    [InlineData("Direct", "", "S.Load(Id)", false)]
+    [InlineData("StaticNestedType", "", "S.Load(Id)", true)]
     public async Task Link_Should_UseTheLocalReceiver_When_AnOuterTypeHasTheSameName(
         string name,
         string directive,
@@ -287,25 +290,29 @@ public partial class FactoryBindingTests
         bool nested)
     {
         // arrange
-        var test = new CompilationTest(Beta.Replace("namespace Beta;", "namespace Alpha.App;"));
-        test.Add(nested ? """
-            global using static Helpers;
-            using Foam;
-            internal static class Helpers
-            {
-                public static class Steps
+        var test = new CompilationTest(GroupSteps(Beta.Replace("namespace Beta;", "namespace Alpha.App;")));
+        test.Add(
+            nested
+                ? """
+                global using static Helpers;
+                using Foam;
+                internal static class Helpers
+                {
+                    public static class S
+                    {
+                        public static IStep<int> Load(int id) => Flow.Ok(id);
+                    }
+                }
+                """
+                : """
+                using Foam;
+                namespace Alpha;
+                public static class S
                 {
                     public static IStep<int> Load(int id) => Flow.Ok(id);
                 }
-            }
-            """ : """
-            using Foam;
-            namespace Alpha;
-            public static class Steps
-            {
-                public static IStep<int> Load(int id) => Flow.Ok(id);
-            }
-            """, "Outer.cs");
+                """,
+            "Outer.cs");
         var localUsing = directive.Length == 0 ? "" : "    " + directive;
         test.Add($$"""
             using Foam;
@@ -323,7 +330,7 @@ public partial class FactoryBindingTests
         var run = test.Run();
 
         // assert
-        Assert.Equal(("Alpha.App.Steps", "Alpha.App.Deleted"), GetBinding(run, "Load", "Alpha.App.Read"));
+        Assert.Equal(("Alpha.App.SExtensions", "Alpha.App.Deleted"), GetBinding(run, "Load", "Alpha.App.Read"));
         Assert.Empty(await run.AnalyzeAsync());
         await AssertMatchesFreshAsync(test, run);
         await run.GetSnapshot(name).MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -340,7 +347,7 @@ public partial class FactoryBindingTests
         string call)
     {
         // arrange
-        var test = Create(call, directive, grouped: true);
+        var test = Create(call, directive);
         test.Add($"global using {alias} = Alpha;", "Imports.cs");
         test.Add(GroupSteps(Beta.Replace("namespace Beta;", "")), "Root.cs");
 
@@ -377,7 +384,7 @@ public partial class FactoryBindingTests
         string? expectedError)
     {
         // arrange
-        var test = Create("Load(Id)", localImports, grouped: true);
+        var test = Create("Load(Id)", localImports);
         // Keep Beta available for qualified calls without importing its factory as a bare overload.
         test.Add("global using Beta;\n" + globalImports, "Imports.cs");
         test.Add($$"""
@@ -557,10 +564,10 @@ public partial class FactoryBindingTests
         Assert.Null(run.Output.GetTypeByMetadataName(owner + "+Error"));
     }
 
-    private static CompilationTest Create(string call, string directive, bool grouped)
+    private static CompilationTest Create(string call, string directive)
     {
-        var test = new CompilationTest(grouped ? GroupSteps(Alpha) : Alpha);
-        test.Add(grouped ? GroupSteps(Beta) : Beta, "Beta.cs");
+        var test = new CompilationTest(GroupSteps(Alpha));
+        test.Add(GroupSteps(Beta), "Beta.cs");
         var imports = directive.Length == 0 ? "" : "    " + directive;
         test.Add($$"""
             using Foam;

@@ -96,9 +96,6 @@ public sealed class GuardedStepUseTests
         }
         """;
 
-    // Qualified method groups select the nested type on the grouped facade.
-    private const string LegacySteps = "using static Projects.Steps;\n" + ProjectModel + "\n" + Records;
-
     private static readonly string s_groupedSteps =
         ProjectModel
         + "\npublic static partial class S {\n"
@@ -132,7 +129,7 @@ public sealed class GuardedStepUseTests
     public async Task Analyze_Should_ReportGuardedUse_When_ARouteHandlerIsTheGuardedFactory()
     {
         // arrange
-        var run = CompileRoute("Projects.Steps.Rename", legacyFactories: true);
+        var run = CompileRoute("Rename");
 
         // act
         var issues = await run.AnalyzeAsync();
@@ -141,7 +138,7 @@ public sealed class GuardedStepUseTests
         run.AssertValid();
         Assert.Equal("EndpointRouteBuilderExtensions", RouteOwner(run));
         Assert.Equal(["FOAM410", "FOAM605"], issues.Select(static issue => issue.Id));
-        Assert.All(issues, static issue => Assert.Equal("Projects.Steps.Rename", Span(issue)));
+        Assert.All(issues, static issue => Assert.Equal("Rename", Span(issue)));
     }
 
     [Fact]
@@ -193,7 +190,7 @@ public sealed class GuardedStepUseTests
         return method.ContainingType.Name;
     }
 
-    private static RunResult CompileRoute(string handler, string extra = "", bool legacyFactories = false)
+    private static RunResult CompileRoute(string handler, string extra = "")
     {
         var test = new CompilationTest(
             $$"""
@@ -201,7 +198,7 @@ public sealed class GuardedStepUseTests
             using Microsoft.AspNetCore.Routing;
             using Foam;
             using static Foam.Flow;
-            using static Projects.{{(legacyFactories ? "Steps" : "SExtensions")}};
+            using static Projects.SExtensions;
             namespace Projects;
             public static class Routes
             {
@@ -211,7 +208,7 @@ public sealed class GuardedStepUseTests
             {{extra}}
             """,
             withAspNetCore: true);
-        test.Add(legacyFactories ? LegacySteps : s_groupedSteps, "Projects.cs");
+        test.Add(s_groupedSteps, "Projects.cs");
         return test.Run();
     }
 
@@ -246,7 +243,7 @@ public sealed class GuardedStepUseTests
         "await c.Runtime.ExecuteAsync(context: c, root: parameter, plan: Projects.S.Rename.Plan);",
         "parameter")]
     [InlineData("await e.ExecuteAsync(parameter);", "parameter")]
-    [InlineData("Func<Project, string, Rename> make = Projects.Steps.Rename; _ = make;", "Projects.Steps.Rename")]
+    [InlineData("Func<Project, string, Projects.S.Rename> make = Rename; _ = make;", "Rename")]
     [InlineData("await Rename(p, \"x\").RunAsync(c);", "Rename(p, \"x\")")]
     [InlineData("await c.Runtime.ExecuteAsync(Projects.S.Rename.Plan, Rename(p, \"x\"), c);", "Rename(p, \"x\")")]
     [InlineData("await c.Runtime.RunAsync(Projects.S.Rename.Plan, Rename(p, \"x\"), c);", "Rename(p, \"x\")")]
@@ -264,7 +261,7 @@ public sealed class GuardedStepUseTests
     public async Task Analyze_Should_ReportGuardedUse_When_TheStepBecomesRunnable(string body, string span)
     {
         // arrange
-        var run = CreateCaller(body, reference: true, legacyFactories: span == "Projects.Steps.Rename").Run();
+        var run = CreateCaller(body, reference: true).Run();
 
         // act
         var issues = await run.AnalyzeAsync();
@@ -1092,11 +1089,7 @@ public sealed class GuardedStepUseTests
             .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
             .ToString(issue.Location.SourceSpan);
 
-    private static CompilationTest CreateCaller(
-        string body,
-        bool reference = false,
-        bool secondCondition = false,
-        bool legacyFactories = false)
+    private static CompilationTest CreateCaller(string body, bool reference = false, bool secondCondition = false)
         => Create(
             $$"""
             public static partial class S
@@ -1132,26 +1125,12 @@ public sealed class GuardedStepUseTests
             }
             """,
             reference,
-            secondCondition,
-            legacyFactories);
+            secondCondition);
 
-    private static CompilationTest Create(
-        string source,
-        bool reference = false,
-        bool secondCondition = false,
-        bool legacyFactories = false)
+    private static CompilationTest Create(string source, bool reference = false, bool secondCondition = false)
     {
-        var imports = legacyFactories
-            ? Imports.Replace("Projects.SExtensions", "Projects.Steps", StringComparison.Ordinal)
-            : Imports;
-        if (legacyFactories)
-        {
-            source = source.Replace("Projects.S.Rename", "Rename", StringComparison.Ordinal);
-        }
-
-        var declarations = legacyFactories ? LegacySteps : s_groupedSteps;
         var steps = secondCondition
-            ? declarations
+            ? s_groupedSteps
                 .Replace(
                     "Rename([Requires<Writable>]",
                     "Rename([Requires<Writable>, Requires<Active>]",
@@ -1164,19 +1143,19 @@ public sealed class GuardedStepUseTests
                     "AuditedWrite([Requires<Writable>]",
                     "AuditedWrite([Requires<Writable>, Requires<Active>]",
                     StringComparison.Ordinal)
-            : declarations;
+            : s_groupedSteps;
         if (reference)
         {
             var library = new CompilationTest(steps, "Library").Run().EmitReference();
             return new CompilationTest(
-                imports + "\n" + source,
+                Imports + "\n" + source,
                 "Consumer",
                 library,
                 withTesting: true,
                 withResilience: true);
         }
 
-        var test = new CompilationTest(imports + "\n" + source, withTesting: true, withResilience: true);
+        var test = new CompilationTest(Imports + "\n" + source, withTesting: true, withResilience: true);
         test.Add(steps, "Projects.cs");
         return test;
     }

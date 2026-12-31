@@ -365,13 +365,6 @@ namespace Area
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Test Test()
-            => new Test();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Area.Missing), IsSynchronous = true)]
     partial record Test : global::Foam.IStep<global::Foam.Unit, Test.Error>, global::Foam.ITypedStep<global::Foam.Unit, Test.Result>
     {

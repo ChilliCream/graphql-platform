@@ -332,12 +332,8 @@ public sealed partial class OverloadTests
         string[] overloads,
         string other = "")
     {
-        var grouped = overloads.Length == 1;
-        var caller = DeclareCaller(body, result, grouped ? "using static N0.SExtensions;" : Import(overloads.Length));
-        string Declarations(Func<int, bool> isIncluded)
-            => grouped && isIncluded(0)
-                ? DeclareGroupedOverload(0, overloads[0], layout)
-                : Declare(overloads, layout, isIncluded);
+        var caller = DeclareCaller(body, result, Import(overloads.Length));
+        string Declarations(Func<int, bool> isIncluded) => Declare(overloads, layout, isIncluded);
         if (layout is Layout.Classes or Layout.Structs)
         {
             var test = new CompilationTest(OverloadObservation.Model + Declarations(static _ => true) + other);
@@ -364,7 +360,7 @@ public sealed partial class OverloadTests
         {
             if (isIncluded(i))
             {
-                text.Append(DeclareOverload(i, overloads[i], layout));
+                text.Append(DeclareGroupedOverload(i, overloads[i], layout));
             }
         }
         return text.ToString();
@@ -395,7 +391,7 @@ public sealed partial class OverloadTests
                 [Step] public {{record}} Load{{generic}}({{inputs}})
                 {
                     private {{returned}} Execute()
-                        => {{ok}}(Ran.Add<{{result}}>("N{{index}}.Load{{arity}}", {{value}}));
+                        => {{ok}}(Ran.Add<{{result}}>("N{{index}}.S.Load{{arity}}", {{value}}));
                 }
             }
             """;
@@ -458,5 +454,5 @@ public sealed partial class OverloadTests
             """;
 
     private static string Import(int count)
-        => string.Concat(Enumerable.Range(0, count).Select(static i => $"using static N{i}.Steps;\n"));
+        => string.Concat(Enumerable.Range(0, count).Select(static i => $"using static N{i}.SExtensions;\n"));
 }

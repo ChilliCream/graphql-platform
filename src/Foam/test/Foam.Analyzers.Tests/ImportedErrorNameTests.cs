@@ -36,10 +36,6 @@ public class ImportedErrorNameTests
                 private System.Threading.Tasks.ValueTask<Result<int>> Execute(StepContext context)
                     => new(X > 5 ? Flow.Error(new Oops(X)) : Flow.Ok(X));
             }
-            public static class Steps
-            {
-                [StepFactory] public static Load Load(int x) => new(x);
-            }
             """,
             "Producer").Run();
         producer.AssertValid();
@@ -47,7 +43,7 @@ public class ImportedErrorNameTests
             using Foam;
             [Step] public partial record Read {{(derivedCaller ? ": Library.Base" : "")}}
             {
-                private IStep<int> Execute() => Library.Steps.Load(7).Map(x => x + 1);
+                private IStep<int> Execute() => new Library.Load(7).Map(x => x + 1);
             }
             """, reference: producer.EmitReference());
 
@@ -58,8 +54,9 @@ public class ImportedErrorNameTests
         var issue = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("FOAM222", issue.Id);
         var tree = Assert.Single(run.Input.SyntaxTrees, tree => tree.FilePath == issue.Location.GetLineSpan().Path);
-        Assert.Equal("Library.Steps.Load(7)", tree.GetText(TestContext.Current.CancellationToken)
-            .ToString(issue.Location.SourceSpan));
+        Assert.Equal(
+            "new Library.Load(7)",
+            tree.GetText(TestContext.Current.CancellationToken).ToString(issue.Location.SourceSpan));
         Assert.Contains($"inaccessible type 'global::Library.{(baseType ? "Base" : "Load")}.Oops'", issue.GetMessage());
         Assert.Empty(run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
             .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));

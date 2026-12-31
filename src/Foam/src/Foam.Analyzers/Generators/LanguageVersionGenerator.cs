@@ -34,7 +34,12 @@ internal sealed class LanguageVersionGenerator : ISyntaxGenerator<UnsupportedLan
     public void Generate(SourceProductionContext context, UnsupportedLanguageVersionInfo model)
     {
         context.ReportDiagnostic(RecordGenerator.ToDiagnostic(model.Issue, resolved: null));
-        using IFileBuilder builder = new EmptyFactoryFileBuilder(model.Factories);
-        context.AddSource("Foam.Steps.g.cs", SourceText.From(builder.Build(context.CancellationToken), Encoding.UTF8));
+        if (model.Factories.Count > 0)
+        {
+            using IFileBuilder builder = new EmptyFactoryFileBuilder(model.Factories);
+            context.AddSource(
+                "Foam.Extensions.g.cs",
+                SourceText.From(builder.Build(context.CancellationToken), Encoding.UTF8));
+        }
     }
 }

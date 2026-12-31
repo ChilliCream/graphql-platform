@@ -689,13 +689,6 @@ return Check(Amount);
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static BothChecked BothChecked(global::Prices.Cents amount, global::Prices.Cents other, global::System.Boolean first)
-            => new BothChecked(amount, other, first);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record BothChecked : global::Foam.IStep<global::System.Int32, BothChecked.Error>, global::Foam.ITypedStep<global::System.Int32, BothChecked.Result>
     {
@@ -857,13 +850,6 @@ namespace Billing
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static KeptPromise KeptPromise([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount, global::System.Boolean first)
-            => new KeptPromise(amount, first);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record KeptPromise : global::Foam.IStep<global::Foam.Unit, KeptPromise.Error>, global::Foam.ITypedStep<global::Foam.Unit, KeptPromise.Result>
     {
@@ -1025,13 +1011,6 @@ namespace Billing
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static OneChecked OneChecked(global::Prices.Cents amount, global::Prices.Cents other, global::System.Boolean first)
-            => new OneChecked(amount, other, first);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record OneChecked : global::Foam.IStep<global::System.Int32, OneChecked.Error>, global::Foam.ITypedStep<global::System.Int32, OneChecked.Result>
     {
@@ -1193,13 +1172,6 @@ namespace Billing
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Promise Promise(global::Prices.Cents amount, global::System.Boolean first)
-            => new Promise(amount, first);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record Promise : global::Foam.IStep<global::Foam.Unit, Promise.Error>, global::Foam.ITypedStep<global::Foam.Unit, Promise.Result>
     {

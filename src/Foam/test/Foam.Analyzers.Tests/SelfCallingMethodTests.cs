@@ -277,10 +277,46 @@ public sealed class SelfCallingMethodTests
         Assert.Equal("FOAM604", issue.Id);
         Assert.Equal(
             "'ProjectMutations.RenameProject' calls itself and never creates a step. "
-                + "Give the method another name, or call the step factory by its full name."
+                + "Give the method another name, or use 'new' for a top-level step "
+                + "or a qualified factory call for a grouped step."
                 + DiagnosticMessages.Docs("FOAM604"),
             issue.GetMessage());
         Assert.Equal($"RenameProject({arguments})", ReportedCode(issue));
+    }
+
+    [Fact]
+    public async Task Analyze_Should_SuggestNew_When_TheTopLevelStepsNamedArgumentDoesNotBind()
+    {
+        // arrange
+        var test = new CompilationTest(
+            """
+            using Foam;
+            namespace Projects;
+
+            [Step] public sealed partial record Own(int N)
+            {
+                private int Execute() => N;
+            }
+
+            public static class Queries
+            {
+                public static Own Own(int n) => Own(n: n);
+            }
+            """);
+
+        // act
+        var run = test.Run();
+        var issue = Assert.Single(await run.AnalyzeAsync());
+
+        // assert
+        run.AssertValid();
+        Assert.Equal("FOAM604", issue.Id);
+        Assert.Equal(
+            "'Queries.Own' calls itself and never creates a step. "
+                + "Give the method another name, or use 'new' for a top-level step "
+                + "or a qualified factory call for a grouped step."
+                + DiagnosticMessages.Docs("FOAM604"),
+            issue.GetMessage());
     }
 
     [Theory]

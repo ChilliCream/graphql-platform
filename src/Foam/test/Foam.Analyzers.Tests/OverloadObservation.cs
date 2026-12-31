@@ -112,12 +112,13 @@ internal sealed partial record OverloadObservation(
 
     private static IEnumerable<string> ReadPlan(RunResult run, string caller)
     {
+        var displayName = caller.Replace('+', '.');
         var plans = run
             .Result.TrackedSteps.Where(static pair => pair.Key.EndsWith(".PlanNodeSemantics", StringComparison.Ordinal))
             .SelectMany(static pair => pair.Value)
             .SelectMany(static step => step.Outputs)
             .Select(static output => (ValueTuple<RecordGenerationInfo, PlanNodeSemanticsInfo>)output.Value)
-            .Where(input => input.Item1.Contract.DisplayName == caller)
+            .Where(input => input.Item1.Contract.DisplayName == displayName)
             .Select(static input => input.Item1.Plan!);
         var calls = new List<(TextSpan Site, string Step)>();
         foreach (var plan in plans)

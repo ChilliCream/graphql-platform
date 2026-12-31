@@ -48,7 +48,6 @@ public sealed class UnknownStepTests
         var test = new CompilationTest($$"""
             using Foam;
             using Projects;
-            using static Projects.Steps;
 
             [Step]
             public partial record Read(ProjectId Id)
@@ -63,13 +62,13 @@ public sealed class UnknownStepTests
 
         // assert
         var issue = AssertUnknownStep(run, call);
-        Assert.StartsWith($"No step named '{call}'. Did you mean 'LoadProject(ProjectId)'? See ", issue.GetMessage());
-        Assert.Equal("Projects.Steps.LoadProject(ProjectId)", issue.Properties["foam.candidates"]);
-        Assert.Equal("LoadProject", issue.Properties["foam.fix"]);
+        Assert.Equal($"No step named '{call}'. Write 'new Projects.LoadProject(...)'. " + Docs, issue.GetMessage());
+        Assert.Equal("new Projects.LoadProject(ProjectId)", issue.Properties["foam.candidates"]);
+        Assert.Equal("new Projects.LoadProject", issue.Properties["foam.fix"]);
     }
 
     [Fact]
-    public void Bind_Should_SuggestTheQualifiedCall_When_TheMisspelledStepIsNotImported()
+    public void Bind_Should_SuggestTheConstructor_When_TheQualifiedStepIsMisspelled()
     {
         // arrange
         var test = new CompilationTest("""
@@ -79,7 +78,7 @@ public sealed class UnknownStepTests
             [Step]
             public partial record Read(ProjectId Id)
             {
-                private IStep<int> Execute() => LoadProjcet(Id);
+                private IStep<int> Execute() => Projects.LoadProjcet(Id);
             }
             """);
         test.Add(Projects, "Projects.cs");
@@ -88,17 +87,18 @@ public sealed class UnknownStepTests
         var run = test.Run();
 
         // assert
-        var issue = AssertUnknownStep(run, "LoadProjcet");
-        Assert.Equal("No step named 'LoadProjcet'. Did you mean 'LoadProject(ProjectId)'? "
-            + "Call it as 'Projects.Steps.LoadProject(...)'. " + Docs, issue.GetMessage());
-        Assert.Equal("Projects.Steps.LoadProject(ProjectId)", issue.Properties["foam.candidates"]);
-        Assert.Equal("Projects.Steps.LoadProject", issue.Properties["foam.fix"]);
+        var issue = Assert.Single(run.GeneratorDiagnostics);
+        Assert.Equal(DiagnosticId, issue.Id);
+        Assert.Equal("No step named 'LoadProjcet' in 'Projects'. Write 'new Projects.LoadProject(...)'. "
+            + Docs, issue.GetMessage());
+        Assert.Equal("new Projects.LoadProject(ProjectId)", issue.Properties["foam.candidates"]);
+        Assert.Equal("new Projects.LoadProject", issue.Properties["foam.fix"]);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Bind_Should_SuggestAStaticImport_When_AnExactMatchIsNotImported(bool referenced)
+    public void Bind_Should_SuggestTheConstructor_When_ATopLevelStepIsCalledByName(bool referenced)
     {
         // arrange
         const string billing = """
@@ -133,10 +133,144 @@ public sealed class UnknownStepTests
 
         // assert
         var issue = AssertUnknownStep(run, "Archive");
-        Assert.Equal("'Archive' is declared in 'Billing' but not imported here. "
-            + "Add 'using static Billing.Steps;' or write 'Billing.Steps.Archive(...)'. " + Docs, issue.GetMessage());
-        Assert.Equal("Billing.Steps.Archive(int)", issue.Properties["foam.candidates"]);
-        Assert.Equal("using static Billing.Steps;", issue.Properties["foam.fix"]);
+        Assert.Equal("'Archive' is a top-level step and has no factory method. "
+            + "Write 'new Billing.Archive(...)'. " + Docs, issue.GetMessage());
+        Assert.Equal("new Billing.Archive(int)", issue.Properties["foam.candidates"]);
+        Assert.Equal("new Billing.Archive", issue.Properties["foam.fix"]);
+    }
+
+    [Theory]
+    [InlineData("", "new Billing.Archive")]
+    [InlineData("public Archive(string text) : this(text.Length) { }", "")]
+    public void Bind_Should_SuggestOnlyAnEligibleConstructor_When_TheStepIsHandwritten(
+        string extraConstructor,
+        string fix)
+    {
+        // arrange
+        var library = new CompilationTest(
+            $$"""
+            using Foam;
+            using static Foam.Flow;
+            namespace Billing;
+
+            [StepContract]
+            public sealed record Archive(int Id) : IStep<int>
+            {
+                {{extraConstructor}}
+                public static Plan<Archive, int> Plan { get; } = new(
+                    PlanNode.LeafAsync<Archive, int>(static (ref step, _) => new(Ok(step.Id)), CallContract.Empty, []));
+                IPlan<int> IStep<int>.Plan => Plan;
+            }
+            """,
+            "Library").Run();
+        var test = new CompilationTest(
+            """
+            using Foam;
+
+            [Step] public sealed partial record Read(int Id)
+            {
+                private IStep<int> Execute() => Archive(Id);
+            }
+            """,
+            reference: library.EmitReference());
+
+        // act
+        var issue = AssertUnknownStep(test.Run(), "Archive");
+
+        // assert
+        Assert.Equal(fix, issue.Properties["foam.fix"]);
+        Assert.Equal(fix.Length == 0 ? "" : "new Billing.Archive(int)", issue.Properties["foam.candidates"]);
+    }
+
+    [Fact]
+    public void Bind_Should_OmitTheFix_When_ATopLevelStepIsGeneric()
+    {
+        // arrange
+        var test = new CompilationTest("""
+            using Foam;
+            namespace App;
+
+            [Step] public sealed partial record Read
+            {
+                private IStep<int> Execute() => Fetch<int>(1);
+            }
+            """);
+        test.Add("""
+            using Foam;
+            namespace Storage;
+
+            [Step] public sealed partial record Fetch<TValue>(TValue Input)
+            {
+                private TValue Execute() => Input;
+            }
+            """, "Storage.cs");
+
+        // act
+        var issue = AssertUnknownStep(test.Run(), "Fetch");
+
+        // assert
+        Assert.Equal("'Fetch' is a top-level step and has no factory method. "
+            + "Write 'new Storage.Fetch<TValue>(...)'. " + Docs, issue.GetMessage());
+        Assert.Equal("", issue.Properties["foam.fix"]);
+    }
+
+    [Fact]
+    public void Bind_Should_SuggestAGroup_When_ATopLevelWrapperIsChained()
+    {
+        // arrange
+        var test = new CompilationTest("""
+            using Foam;
+            namespace App;
+
+            [Step] public sealed partial record Read
+            {
+                private IStep<int> Execute() => Flow.Ok(1).Around();
+            }
+            """);
+        test.Add("""
+            using Foam;
+            namespace Storage;
+
+            [Step] public sealed partial record Around<TValue>(IStep<TValue> Child)
+            {
+                private IStep<TValue> Execute() => Child;
+            }
+            """, "Storage.cs");
+
+        // act
+        var issue = Assert.Single(test.Run().GeneratorDiagnostics);
+
+        // assert
+        Assert.Equal(DiagnosticId, issue.Id);
+        Assert.Equal("'Around' is a top-level step and has no factory method. Put 'Around' into a partial class, "
+            + "such as 'Operators', and import 'using static Storage.OperatorsExtensions;'. " + Docs, issue.GetMessage());
+        Assert.Equal("", issue.Properties["foam.fix"]);
+    }
+
+    [Fact]
+    public void Bind_Should_NameTheMissingImport_When_AnAuthoredWrapperIsChained()
+    {
+        // arrange
+        var test = new CompilationTest(
+            """
+            using System;
+            using Foam;
+            namespace App;
+
+            [Step] public sealed partial record Read
+            {
+                private IStep<int> Execute() => Flow.Ok(1).Timeout(TimeSpan.FromSeconds(5));
+            }
+            """,
+            withResilience: true);
+
+        // act
+        var issue = Assert.Single(test.Run().GeneratorDiagnostics);
+
+        // assert
+        Assert.Equal(DiagnosticId, issue.Id);
+        Assert.Equal("'Timeout' is declared in 'Foam.Resilience' but not imported here. " + Docs, issue.GetMessage());
+        Assert.Equal("", issue.Properties["foam.fix"]);
     }
 
     [Fact]
@@ -318,7 +452,7 @@ public sealed class UnknownStepTests
         var source = run.Input.SyntaxTrees.Single(tree => tree.FilePath == "Steps.cs").GetText();
         Assert.Equal(name, source.ToString(issue.Location.SourceSpan));
         Assert.Contains(run.Output.GetDiagnostics(TestContext.Current.CancellationToken),
-            error => error.Id == "CS0103" && error.Location.SourceSpan == issue.Location.SourceSpan);
+            error => error.Id == "CS0103" && error.Location.SourceSpan.Contains(issue.Location.SourceSpan));
         return issue;
     }
 }

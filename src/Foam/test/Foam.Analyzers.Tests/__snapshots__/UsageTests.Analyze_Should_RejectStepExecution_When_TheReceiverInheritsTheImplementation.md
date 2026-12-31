@@ -182,13 +182,6 @@ return ((Inherited.RunAsync(default(StepContext)).IsCompleted &&
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Read Read(global::Runner inherited, global::Runner? optional, global::OverridingRunner overriding, global::HidingRunner hiding, global::Base plain)
-        => new Read(inherited, optional, overriding, hiding, plain);
-}
-
 [global::Foam.StepContractAttribute]
 partial record Read : global::Foam.IStep<global::System.Boolean, global::Foam.Never>, global::Foam.ITypedStep<global::System.Boolean, Read.Result>
 {

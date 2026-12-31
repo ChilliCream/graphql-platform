@@ -46,19 +46,11 @@ internal sealed class ExtensionCallResolver(
                 .ToArray())
         {
             CancellationToken.ThrowIfCancellationRequested();
-            foreach (
-                var type in scope
-                    .FindSteps(Symbols.StepAttribute, name)
-                    .Concat(usings.FindGroupedWrappers(scope, name)))
+            foreach (var type in usings.FindGroupedWrappers(scope, name))
             {
                 if (!IsSourceType(type)
                     || arity is not null && arity != type.Arity
-                    || !_compilation.IsSymbolAccessibleWithin(type, Owner)
-                    || type.ContainingType is null
-                        && (
-                            LocalExtensionInference.FindPrimaryConstructor(type, CancellationToken)
-                                is not { } constructor
-                            || !constructor.Parameters[0].Type.IsDefinition(Symbols.Step)))
+                    || !_compilation.IsSymbolAccessibleWithin(type, Owner))
                 {
                     continue;
                 }
@@ -477,7 +469,7 @@ internal sealed class ExtensionCallResolver(
         INamedTypeSymbol? record = null;
         foreach (var ns in factories.GetFactoryNamespaces(operation.FactoryReceiver))
         {
-            if (usings.FindSourceScope(ns) is not { } scope)
+            if (usings.FindSourceScope(ns) is not INamedTypeSymbol scope)
             {
                 continue;
             }
@@ -485,7 +477,7 @@ internal sealed class ExtensionCallResolver(
             {
                 if ((operation.FactoryArity is null || operation.FactoryArity == type.Arity)
                     && (operation.Overload?.Selected is not { } selected || type.GetStepIdentity() == selected)
-                    && (type.ContainingType is null || type.GetFactoryAccessibility() != Accessibility.Private)
+                    && type.GetFactoryAccessibility() != Accessibility.Private
                     && _compilation.IsSymbolAccessibleWithin(type, Owner))
                 {
                     if (record is not null

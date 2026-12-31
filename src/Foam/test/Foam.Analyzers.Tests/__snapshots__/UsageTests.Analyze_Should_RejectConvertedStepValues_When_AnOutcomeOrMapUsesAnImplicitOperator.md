@@ -135,13 +135,6 @@ public sealed partial record Empty
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Leaf Leaf(global::System.Int32 id)
-        => new Leaf(id);
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
 partial record Leaf : global::Foam.IStep<global::Source, global::Foam.Never>, global::Foam.ITypedStep<global::Source, Leaf.Result>
 {
@@ -238,13 +231,6 @@ partial record Leaf : global::Foam.IStep<global::Source, global::Foam.Never>, gl
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static ScalarLeaf ScalarLeaf(global::System.Int32 id)
-        => new ScalarLeaf(id);
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
 partial record ScalarLeaf : global::Foam.IStep<global::Data, global::Foam.Never>, global::Foam.ITypedStep<global::Data, ScalarLeaf.Result>
 {
@@ -341,13 +327,6 @@ partial record ScalarLeaf : global::Foam.IStep<global::Data, global::Foam.Never>
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Source Source(global::System.Int32 id)
-        => new Source(id);
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
 partial record Source : global::Foam.IStep<global::System.Int32, global::Foam.Never>, global::Foam.ITypedStep<global::System.Int32, Source.Result>
 {
@@ -600,13 +579,6 @@ return value;
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Composition Composition(global::System.Int32 id)
-        => new Composition(id);
-}
-
 [global::Foam.StepContractAttribute]
 partial record Composition : global::Foam.IStep<global::Source, global::Foam.Never>, global::Foam.ITypedStep<global::Source, Composition.Result>
 {
@@ -689,13 +661,6 @@ partial record Composition : global::Foam.IStep<global::Source, global::Foam.Nev
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Empty Empty()
-        => new Empty();
-}
-
 [global::Foam.StepContractAttribute]
 partial record Empty : global::Foam.IStep<global::Source?, global::Foam.Never>, global::Foam.ITypedStep<global::Source?, Empty.Result>
 {
@@ -778,13 +743,6 @@ partial record Empty : global::Foam.IStep<global::Source?, global::Foam.Never>, 
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Mapped Mapped(global::System.Int32 id)
-        => new Mapped(id);
-}
-
 [global::Foam.StepContractAttribute]
 partial record Mapped : global::Foam.IStep<global::Source, global::Foam.Never>, global::Foam.ITypedStep<global::Source, Mapped.Result>
 {

@@ -61,8 +61,8 @@ public sealed partial class OverloadTests
     }
 
     [Theory]
-    [InlineData(HelperInQuery, "N0.Load, project")]
-    [InlineData(HelperInWhenAll + ".Then(text => S.Note(text))", "N0.Load, N0.Load, project11")]
+    [InlineData(HelperInQuery, "N0.S.Load, project")]
+    [InlineData(HelperInWhenAll + ".Then(text => S.Note(text))", "N0.S.Load, N0.S.Load, project11")]
     public async Task Link_Should_KeepTheTypeOfTheStep_When_TheCallNamesTheNamespaceBesideAHelper(
         string body,
         string expected)

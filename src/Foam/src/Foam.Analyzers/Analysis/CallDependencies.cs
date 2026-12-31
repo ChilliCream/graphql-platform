@@ -87,12 +87,12 @@ internal readonly record struct CallDependencies(
                 namespaces.Add(ns);
                 if (arity is { } explicitArity)
                 {
-                    targets.Add(new(ns, name, explicitArity, receiver.IsGroup));
+                    targets.Add(new(ns, name, explicitArity, IsGrouped: true));
                     return;
                 }
                 for (var i = 0; i <= StepIdentityInfo.MaximumArity; i++)
                 {
-                    targets.Add(new(ns, name, i, receiver.IsGroup));
+                    targets.Add(new(ns, name, i, IsGrouped: true));
                 }
             }
         }

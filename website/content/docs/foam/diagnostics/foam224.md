@@ -117,6 +117,10 @@ public sealed partial record Owner(int M)
 }
 ```
 
+## Keep a handwritten step in a referenced project
+
+If `HandC` must be handwritten, move it and `Missing` to a library, keep `[StepContract]`, and reference the library from the project that declares `Owner`. The step must have exactly one accessible constructor. If the library uses the namespace `Library`, create the step with `new Library.HandC(value)`.
+
 # Related
 
 - [Wrap steps](../wrapping-steps.md)

@@ -1090,13 +1090,6 @@ return Error(new NonPositive());
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static ReadOnce ReadOnce(global::Billing.AmountSource source)
-            => new ReadOnce(source);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record ReadOnce : global::Foam.IStep<global::System.Int32, ReadOnce.Error>, global::Foam.ITypedStep<global::System.Int32, ReadOnce.Result>
     {
@@ -1258,13 +1251,6 @@ namespace Billing
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Billing
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static ReferenceAlias ReferenceAlias([global::Foam.EnsuresAttribute<global::Prices.Positive>] global::Prices.Cents amount)
-            => new ReferenceAlias(amount);
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Prices.NonPositive))]
     partial record ReferenceAlias : global::Foam.IStep<global::System.Int32, ReferenceAlias.Error>, global::Foam.ITypedStep<global::System.Int32, ReferenceAlias.Result>
     {

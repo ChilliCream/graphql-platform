@@ -251,11 +251,12 @@ public class LeafOutcomeTests
     public async Task Analyze_Should_RejectReturnedCall_When_TaskFactoryRebindsToHelper()
     {
         // arrange
-        const string outcome = "FromResult(Flow.Ok(Steps.Seed(1).Number))";
-        var test = new CompilationTest($$"""
+        const string outcome = "FromResult(Flow.Ok(SeedNumber(new Seed(1))))";
+        var test = new CompilationTest(
+            $$"""
             using Foam;
-            using Fallback;
             using System.Threading.Tasks;
+            using static SeedValues;
             using static DiscardingFactory;
             using static System.Threading.Tasks.Task;
 
@@ -277,14 +278,10 @@ public class LeafOutcomeTests
                     => Task.FromResult<Result<int>>(Flow.Error(new Lost()));
             }
 
-            namespace Fallback
+            public static class SeedValues
             {
-                public static class Steps
-                {
-                    public static OldSeed Seed(int number) => new(number.ToString());
-                }
-
-                public record OldSeed(string Number);
+                public static string SeedNumber(object seed) => "1";
+                public static int SeedNumber(IStep<int, Never> seed) => 1;
             }
             """);
 
@@ -307,11 +304,12 @@ public class LeafOutcomeTests
     public async Task Analyze_Should_InferEscapingError_When_HelperRebindsToValueTaskFactory()
     {
         // arrange
-        const string outcome = "FromResult(Present ? Flow.Ok(Steps.Seed(1).Number) : Flow.Error(new Lost()))";
-        var test = new CompilationTest($$"""
+        const string outcome = "FromResult(Present ? Flow.Ok(SeedNumber(new Seed(1))) : Flow.Error(new Lost()))";
+        var test = new CompilationTest(
+            $$"""
             using Foam;
-            using Fallback;
             using System.Threading.Tasks;
+            using static SeedValues;
             using static TextFactory;
             using static System.Threading.Tasks.ValueTask;
 
@@ -333,14 +331,10 @@ public class LeafOutcomeTests
                     => ValueTask.FromResult(Flow.Ok(2));
             }
 
-            namespace Fallback
+            public static class SeedValues
             {
-                public static class Steps
-                {
-                    public static OldSeed Seed(int number) => new(number.ToString());
-                }
-
-                public record OldSeed(string Number);
+                public static string SeedNumber(object seed) => "1";
+                public static int SeedNumber(IStep<int, Never> seed) => 1;
             }
             """);
 
@@ -358,10 +352,10 @@ public class LeafOutcomeTests
     }
 
     [Theory]
-    [InlineData("Changed", "Flow.Error(ErrorFrom(Steps.Seed(1).Number))", new[] { "Lost" })]
+    [InlineData("Changed", "Flow.Error(ErrorFrom(SeedNumber(new Seed(1))))", new[] { "Lost" })]
     [InlineData(
         "Surplus",
-        "Present ? Flow.Error(ErrorFrom(Steps.Seed(1).Number)) : Flow.Error(new Unavailable())",
+        "Present ? Flow.Error(ErrorFrom(SeedNumber(new Seed(1)))) : Flow.Error(new Unavailable())",
         new[] { "Lost", "Unavailable" })]
     public async Task Analyze_Should_RejectGeneratedContract_When_TheNestedErrorRebinds(
         string caseName,
@@ -369,11 +363,12 @@ public class LeafOutcomeTests
         string[] declaredErrors)
     {
         // arrange
-        const string failure = "Flow.Error(ErrorFrom(Steps.Seed(1).Number))";
-        var test = new CompilationTest($$"""
+        const string failure = "Flow.Error(ErrorFrom(SeedNumber(new Seed(1))))";
+        var test = new CompilationTest(
+            $$"""
             using Foam;
-            using Fallback;
             using System.Threading.Tasks;
+            using static SeedValues;
 
             public record Lost;
             public record Unavailable;
@@ -391,14 +386,10 @@ public class LeafOutcomeTests
                 private static Unavailable ErrorFrom(int number) => new();
             }
 
-            namespace Fallback
+            public static class SeedValues
             {
-                public static class Steps
-                {
-                    public static OldSeed Seed(int number) => new(number.ToString());
-                }
-
-                public record OldSeed(string Number);
+                public static string SeedNumber(object seed) => "1";
+                public static int SeedNumber(IStep<int, Never> seed) => 1;
             }
             """);
 

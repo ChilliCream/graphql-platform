@@ -17,14 +17,40 @@ public sealed class ReferencedStepGroupTests
         public sealed class MayDelete;
         public sealed class FactoryFact;
 
+        public static class Commands
+        {
+            [Requires<WriteScope>, StepContract([], [], [], [], true)]
+            public sealed record Remove(IStep<int> Body, [Requires<MayDelete>] Client Client) : IStep<int>
+            {
+                private static readonly Plan<Remove, int> s_plan = new(
+                    PlanNode.CallAsync<Remove, IStep<int>, int>(static (ref step, _) => step.Body,
+                        contract: new() { DispatchedChildInput = 0 }));
+
+                IPlan<int> IStep<int>.Plan => s_plan;
+            }
+        }
+
+        public static class CommandsExtensions
+        {
+            extension(Commands)
+            {
+                [StepFactory]
+                public static Commands.Remove Remove(IStep<int> body, Client client) => new(body, client);
+            }
+        }
+
         [Requires<FactoryFact>]
-        public static partial class Steps
+        public static class CommandsStepExtensions
         {
             [StepFactory]
-            public static Clients.Write.Delete Delete(Client client) => new(client);
+            public static Commands.Remove Remove(this IStep<int> body, Client client) => new(body, client);
+        }
 
+        public static partial class ClientsStepExtensions
+        {
             [StepFactory]
-            public static Clients.Accept Accept([Ensures<MayDelete>] Client client) => new(client);
+            public static Clients.Accept Accept(this IStep<Unit> body, [Ensures<MayDelete>] Client client)
+                => new(client);
         }
 
         public static partial class Clients
@@ -233,7 +259,7 @@ public sealed class ReferencedStepGroupTests
         var library = new CompilationTest(Library, "Library").Run();
         library.AssertValid();
         var reference = Reference(library, metadata);
-        const string body = "Clients.Check(Client).Then(_ => Lib.Steps.Delete(Client))";
+        const string body = "Clients.Check(Client).Then(_ => Ok(Client.Id).Remove(Client))";
 
         // act
         var missing = Consumer(reference, "using Lib;", body, "int").Run();
@@ -255,7 +281,7 @@ public sealed class ReferencedStepGroupTests
         var test = Consumer(
             Reference(library, metadata),
             "using Lib;",
-            "Lib.Steps.Accept(Client).Then(_ => Clients.Commit(Client))",
+            "Ok().Accept(Client).Then(_ => Clients.Commit(Client))",
             "int");
 
         // act
@@ -521,7 +547,7 @@ public sealed class ReferencedStepGroupTests
     public void Link_Should_SelectTheImportedOverload_When_AProjectStepHasTheSameName(bool metadata)
     {
         // arrange
-        var test = ImportedGroupConsumer(metadata, "Num(Id)", additionalUsing: "using static App.Steps;");
+        var test = ImportedGroupConsumer(metadata, "Num(Id)", additionalUsing: "using static App.NumbersExtensions;");
         test.Add(
             """
             using Foam;
@@ -529,9 +555,12 @@ public sealed class ReferencedStepGroupTests
             namespace App;
 
             public sealed record LocalFailure;
-            [Step] public sealed partial record Num(string Value)
+            public static partial class Numbers
             {
-                private Result<int> Execute() => Error(new LocalFailure());
+                [Step] public sealed partial record Num(string Value)
+                {
+                    private Result<int> Execute() => Error(new LocalFailure());
+                }
             }
             """,
             "Num.cs");

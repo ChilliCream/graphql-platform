@@ -1,6 +1,5 @@
 using Foam.WrapperFixtures;
 using Microsoft.Extensions.DependencyInjection;
-using static Foam.WrapperFixtures.Steps;
 
 namespace Foam.Resilience.Tests;
 
@@ -109,7 +108,7 @@ public sealed class ImportedWrapperValidationTests
     public void Validate_Should_LeaveLocationUnknown_When_AnUnlocatedDispatchIsTheRoot()
     {
         // arrange
-        var plan = WrapperFixtures.Pick<int>.Plan;
+        var plan = Pick<int>.Plan;
 
         // act
         var result = plan.Validate(new Probe(registered: true));
@@ -121,7 +120,7 @@ public sealed class ImportedWrapperValidationTests
     private static CallNode<PickPrimary, Pick<int>, int> CallPick(SourceLocation? location)
         => PlanNode.Call<PickPrimary, Pick<int>, int>(
             static (ref _, _) => new(new PickFine(), new PickFine()),
-            static () => WrapperFixtures.Pick<int>.Plan.Root,
+            static () => Pick<int>.Plan.Root,
             contract: CallContract.Empty,
             location: location);
 
@@ -277,25 +276,25 @@ public sealed class ImportedWrapperValidationTests
 [Step]
 internal sealed partial record PickPrimary
 {
-    private IStep<int> Execute() => Pick(new PickNeedsService(), new PickFine());
+    private IStep<int> Execute() => new PickNeedsService().Pick<int>(new PickFine());
 }
 
 [Step]
 internal sealed partial record PickLabel
 {
-    private IStep<int> Execute() => Pick(new PickFine(), new PickNeedsService());
+    private IStep<int> Execute() => new PickFine().Pick<int>(new PickNeedsService());
 }
 
 [Step]
 internal sealed partial record PickNamed
 {
-    private IStep<int> Execute() => Pick(label: new PickFine(), primary: new PickNeedsService());
+    private IStep<int> Execute() => new PickFine().Pick<int, PickFine>(primary: new PickNeedsService());
 }
 
 [Step]
 internal sealed partial record PickReordered
 {
-    private IStep<int> Execute() => ReorderedPick(primary: new PickNeedsService(), label: new PickFine());
+    private IStep<int> Execute() => new PickNeedsService().ReorderedPick(label: new PickFine());
 }
 
 [Step]
@@ -315,25 +314,25 @@ internal sealed class PickService;
 [Step]
 internal sealed partial record UseGuarded
 {
-    private IStep<int> Execute() => Guarded(new PickFine());
+    private IStep<int> Execute() => new PickFine().Guarded();
 }
 
 [Step]
 internal sealed partial record UseTagged
 {
-    private IStep<int> Execute() => Tagged(primary: new PickNeedsService(), label: new PickFine(), tag: 1);
+    private IStep<int> Execute() => new PickFine().Tagged(primary: new PickNeedsService(), tag: 1);
 }
 
 [Step]
 internal sealed partial record UseSwapped
 {
-    private IStep<int> Execute() => Swapped(label: new PickNeedsService(), primary: new PickFine());
+    private IStep<int> Execute() => new PickFine().Swapped(label: new PickNeedsService());
 }
 
 [Step]
 internal sealed partial record UseDefaultChild
 {
-    private IStep<int> Execute() => DefaultChild(new PickNeedsService());
+    private IStep<int> Execute() => new PickNeedsService().DefaultChild();
 }
 
 [Step]
@@ -345,5 +344,5 @@ internal sealed partial record UseExtensionFactory
 [Step]
 internal sealed partial record UseParamsChild
 {
-    private IStep<int> Execute() => ParamsChild(new PickNeedsService(), new[] { 1 });
+    private IStep<int> Execute() => new PickNeedsService().ParamsChild(new[] { 1 });
 }

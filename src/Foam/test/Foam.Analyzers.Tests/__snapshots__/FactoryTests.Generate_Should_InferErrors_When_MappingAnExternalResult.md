@@ -323,13 +323,6 @@ return S.Read(Id);
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Lookup Lookup(global::System.Int32 id)
-        => new Lookup(id);
-}
-
 [global::Foam.StepContractAttribute(typeof(global::Missing), typeof(global::Unavailable))]
 partial record Lookup : global::Foam.IStep<global::System.String, Lookup.Error>, global::Foam.ITypedStep<global::System.String, Lookup.Result>
 {

@@ -112,13 +112,13 @@ public sealed class CleanupDisposalTests
 [Step]
 internal sealed partial record WithSyncDisposal(DisposalProbe Probe)
 {
-    private IStep<int> Execute() => Using(Ok(new SyncDisposal(Probe)), _ => Steps.DisposalBody(Probe));
+    private IStep<int> Execute() => Using(Ok(new SyncDisposal(Probe)), _ => new DisposalBody(Probe));
 }
 
 [Step]
 internal sealed partial record WithAsyncDisposal(DisposalProbe Probe)
 {
-    private IStep<int> Execute() => Using(Ok(new AsyncDisposal(Probe)), _ => Steps.DisposalBody(Probe));
+    private IStep<int> Execute() => Using(Ok(new AsyncDisposal(Probe)), _ => new DisposalBody(Probe));
 }
 
 [Step]

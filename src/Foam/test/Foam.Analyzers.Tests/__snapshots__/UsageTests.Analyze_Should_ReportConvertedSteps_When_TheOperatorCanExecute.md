@@ -507,13 +507,6 @@ public sealed partial record WidenedLeaf
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Leaf Leaf(global::System.Int32 choice, global::Scalar value, global::Scalar? optional, global::System.Int16 id, global::System.Int16? optionalId)
-        => new Leaf(choice, value, optional, id, optionalId);
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
 partial record Leaf : global::Foam.IStep<global::StepPayload?, global::Foam.Never>, global::Foam.ITypedStep<global::StepPayload?, Leaf.Result>
 {
@@ -610,13 +603,6 @@ partial record Leaf : global::Foam.IStep<global::StepPayload?, global::Foam.Neve
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static WidenedLeaf WidenedLeaf()
-        => new WidenedLeaf();
-}
-
 [global::Foam.StepContractAttribute(IsSynchronous = true, CanReplace = true)]
 partial record WidenedLeaf : global::Foam.IStep<global::System.Object?, global::Foam.Never>, global::Foam.ITypedStep<global::System.Object?, WidenedLeaf.Result>
 {
@@ -903,13 +889,6 @@ return (((populated, unknown, reference, required, nullable,
 #nullable enable
 #nullable disable warnings
 #pragma warning disable CS1591, CS0612, CS0618
-public static partial class Steps
-{
-    [global::Foam.StepFactoryAttribute]
-    public static Composition Composition(global::Scalar value, global::Scalar? optional, global::System.Int16 id, global::System.Int16? optionalId)
-        => new Composition(value, optional, id, optionalId);
-}
-
 [global::Foam.StepContractAttribute]
 partial record Composition : global::Foam.IStep<(global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::System.Object?), global::Foam.Never>, global::Foam.ITypedStep<(global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::StepPayload?, global::System.Object?), Composition.Result>
 {

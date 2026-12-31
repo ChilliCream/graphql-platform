@@ -53,13 +53,6 @@ Modified Foam.Leaf.Area.Load.g.cs
 #pragma warning disable CS1591, CS0612, CS0618
 namespace Area
 {
-    public static partial class Steps
-    {
-        [global::Foam.StepFactoryAttribute]
-        public static Load Load()
-            => new Load();
-    }
-
     [global::Foam.StepContractAttribute(typeof(global::Area.Gone), IsSynchronous = true)]
     partial record Load : global::Foam.IStep<global::System.Int32, Load.Error>, global::Foam.ITypedStep<global::System.Int32, Load.Result>
     {

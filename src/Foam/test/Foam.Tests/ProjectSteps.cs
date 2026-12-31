@@ -109,7 +109,7 @@ internal static partial class Writes
 [Step]
 internal readonly partial record struct Checked(int Id)
 {
-    private IStep<Project> Execute() => new Lookup(Id).Do(Steps.CanWrite);
+    private IStep<Project> Execute() => new Lookup(Id).Do(project => new CanWrite(project));
 }
 
 [Step]
@@ -136,7 +136,10 @@ internal sealed partial record RenameWithLinq(int Id, string Name)
 internal sealed partial record RenameWithMethods(int Id, string Name)
 {
     private IStep<Project> Execute()
-        => new Lookup(Id).Do(Steps.CanWrite).Then(project => Writes.Rename(project, Name)).Do(Writes.SaveChanges());
+        => new Lookup(Id)
+            .Do(project => new CanWrite(project))
+            .Then(project => Writes.Rename(project, Name))
+            .Do(Writes.SaveChanges());
 }
 
 [Step]
