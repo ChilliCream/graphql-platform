@@ -1,0 +1,82 @@
+using Mocha.Middlewares;
+
+namespace Mocha.Testing;
+
+/// <summary>
+/// Holds one entry for each bus call whose message left the host or was scheduled.
+/// </summary>
+internal sealed class OutgoingLog
+{
+    private readonly List<OutgoingMessage> _entries = [];
+
+    // A message takes its place when its send starts. A consumer can send its own message before
+    // that send has returned, and the consumed message still has to come first.
+    private readonly Dictionary<object, int> _sending = [];
+    private int _places;
+
+    public void Observe(HarnessEvent item)
+    {
+        switch (item.Delivery)
+        {
+            case MessageDeliveryKind.TransportSending
+                when item is { Origin: not null, Work: { } send }:
+                _sending[send] = _places++;
+                break;
+
+            case MessageDeliveryKind.TransportSent
+                when item.Work is { } send && _sending.Remove(send, out var place):
+                Add(place, KindOf(item.Origin?.Kind), item);
+                break;
+
+            case MessageDeliveryKind.TransportFailed when item.Work is { } send:
+                _sending.Remove(send);
+                break;
+
+            case MessageDeliveryKind.Scheduled:
+                Add(_places++, OutgoingKind.Scheduled, item);
+                break;
+        }
+    }
+
+    public OutgoingMessage[] Of(OutgoingKind kind)
+        => [.. _entries.Where(e => e.Kind == kind).OrderBy(e => e.Place)];
+
+    private void Add(int place, OutgoingKind kind, HarnessEvent item)
+    {
+        // Without an origin no application code sent the message. An internal reply is an
+        // acknowledgement, which the bus gives by itself.
+        if (item is { Origin: { } origin, Envelope: { } envelope }
+            && !(kind == OutgoingKind.Replied && origin.IsInternal))
+        {
+            _entries.Add(new OutgoingMessage(place, kind, origin.Message, envelope));
+        }
+    }
+
+    // A reply call can set a message kind of its own. The other calls always set theirs.
+    private static OutgoingKind KindOf(string? messageKind)
+        => messageKind switch
+        {
+            MessageKind.Publish => OutgoingKind.Published,
+            MessageKind.Send => OutgoingKind.Sent,
+            MessageKind.Request => OutgoingKind.Requested,
+            _ => OutgoingKind.Replied
+        };
+}
+
+/// <summary>
+/// The list that a message is in, named like the method that reads it.
+/// </summary>
+internal enum OutgoingKind
+{
+    Published,
+    Sent,
+    Requested,
+    Scheduled,
+    Replied
+}
+
+internal sealed record OutgoingMessage(
+    int Place,
+    OutgoingKind Kind,
+    object Message,
+    MessageEnvelope Envelope);

@@ -76,9 +76,10 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
     private static MessageOrigin? OriginOf(IDispatchContext context)
         => context.Message is { } message
             ? new MessageOrigin(
-                message.GetType(),
+                message,
                 context.Headers.GetMessageKind(),
-                context.ScheduledTime is not null)
+                context.ScheduledTime is not null,
+                context.MessageType?.IsInternal is true)
             : null;
 
     private static Consumer? SenderOf(IDispatchContext context)

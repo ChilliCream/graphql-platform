@@ -18,7 +18,8 @@ public sealed class HarnessWaitTests
         // The events are recorded by hand, so that no scheduler delivers the message once it is due.
         var clock = new FakeTimeProvider();
         var recorder = new HarnessRecorder(clock);
-        var scheduled = new MessageOrigin(typeof(OrderPlaced), MessageKind.Publish, true);
+        var order = new OrderPlaced("o1");
+        var scheduled = new MessageOrigin(order, MessageKind.Publish, true, false);
         recorder.Record(
             Event(MessageDeliveryKind.Scheduled, "m1", origin: scheduled) with
             {
@@ -151,8 +152,8 @@ public sealed class HarnessWaitTests
         const string shipping = "memory://h/q/shipping";
         recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: shipping));
         recorder.Record(Event(MessageDeliveryKind.ReceiverStarted, address: billing));
-        var published = new MessageOrigin(typeof(OrderPlaced), MessageKind.Publish, false);
-        var sent = new MessageOrigin(typeof(ShipOrder), MessageKind.Send, false);
+        var published = new MessageOrigin(new OrderPlaced("o1"), MessageKind.Publish, false, false);
+        var sent = new MessageOrigin(new ShipOrder("o2"), MessageKind.Send, false, false);
         recorder.Record(Event(MessageDeliveryKind.OutboxStaged, "m1", origin: published));
         recorder.Record(Event(MessageDeliveryKind.OutboxCommitted, "m1"));
         recorder.Record(Event(MessageDeliveryKind.OutboxStaged, "m2", origin: sent));
@@ -327,7 +328,7 @@ public sealed class HarnessWaitTests
     {
         var envelope = new MessageEnvelope { MessageId = "m1", Headers = new Headers() };
         envelope.Headers.SetMessageKind(MessageKind.Request);
-        var origin = new MessageOrigin(typeof(ShipOrder), MessageKind.Request, false);
+        var origin = new MessageOrigin(new ShipOrder("o1"), MessageKind.Request, false, false);
         recorder.Record(
             Event(MessageDeliveryKind.Enqueued, "m1", ChargeQueue, "d1", origin));
         recorder.Record(

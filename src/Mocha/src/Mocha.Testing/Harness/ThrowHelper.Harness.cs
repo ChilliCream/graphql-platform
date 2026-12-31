@@ -24,6 +24,11 @@ internal static partial class ThrowHelper
             + $"no handler in '{request.Host}', and no harness.On<{request.Type}>() in this test.");
     }
 
+    public static MessageBusTestHarnessException ReadWhileBusy(string call, string busy)
+        => new(
+            $"{call}() was read while the host was still busy.\n"
+            + $"Await harness.WaitUntilIdleAsync first.\n\n{busy}");
+
     public static OperationCanceledException WaitCancelled(
         string busy,
         CancellationToken cancellationToken)

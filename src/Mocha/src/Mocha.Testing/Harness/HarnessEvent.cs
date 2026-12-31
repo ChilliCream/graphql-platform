@@ -69,4 +69,11 @@ internal sealed record HarnessEvent
     public MessageOrigin? Origin { get; init; }
 }
 
-internal sealed record MessageOrigin(Type Type, string? Kind, bool IsScheduled);
+/// <summary>
+/// What a bus call sends. An internal message is one that the bus defines for its own use.
+/// </summary>
+internal sealed record MessageOrigin(
+    object Message,
+    string? Kind,
+    bool IsScheduled,
+    bool IsInternal);

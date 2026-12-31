@@ -106,7 +106,7 @@ internal sealed class HarnessTree
         {
             _messages[key] = new Message(
                 order,
-                MessageTypeName.Format(origin.Type),
+                MessageTypeName.Format(origin.Message.GetType()),
                 VerbOf(origin.Kind, origin.IsScheduled),
                 item.Sender?.Name);
         }
