@@ -40,6 +40,9 @@ public sealed class PostgresMessagingTransport : MessagingTransport
 
     public override bool ReportsQueueDeliveries => true;
 
+    /// <inheritdoc />
+    public override bool CanClearMessages => true;
+
     internal MessageDeliveryObservers? Observers { get; private set; }
 
     internal string Broker { get; private set; } = null!;
@@ -402,6 +405,42 @@ public sealed class PostgresMessagingTransport : MessagingTransport
     }
 
     /// <summary>
+    /// Removes every message from every queue of the topology of this transport, including the
+    /// queues that it only sends to. The call also waits for the messages that the receive
+    /// endpoints of this transport had already read.
+    /// </summary>
+    /// <inheritdoc />
+    public override async ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
+    {
+        var endpoints = ReceiveEndpoints.OfType<PostgresReceiveEndpoint>().ToArray();
+        var held = 0;
+
+        try
+        {
+            // A message that was read is also in memory, so no endpoint may have one.
+            foreach (var endpoint in endpoints)
+            {
+                await endpoint.QueueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                held++;
+            }
+
+            var queueNames = _topology.Queues.Select(static queue => queue.Name).ToArray();
+            var deleted = await MessageStore
+                .DeleteQueueMessagesAsync(queueNames, cancellationToken)
+                .ConfigureAwait(false);
+
+            ReportDiscarded(deleted);
+        }
+        finally
+        {
+            for (var i = 0; i < held; i++)
+            {
+                endpoints[i].QueueGate.Release();
+            }
+        }
+    }
+
+    /// <summary>
     /// Builds the PostgreSQL-specific transport configuration by invoking the user-supplied
     /// configuration delegate on a <see cref="PostgresMessagingTransportDescriptor"/>.
     /// </summary>
@@ -503,6 +542,24 @@ public sealed class PostgresMessagingTransport : MessagingTransport
                         Broker = Broker
                     });
             }
+        }
+    }
+
+    private void ReportDiscarded(IReadOnlyList<PostgresMessageCopy> copies)
+    {
+        if (Observers is not { } observers)
+        {
+            return;
+        }
+
+        foreach (var copy in copies)
+        {
+            observers.Report(
+                new(MessageDeliveryKind.Discarded, Address: GetQueueAddress(copy.QueueName))
+                {
+                    DeliveryId = copy.TransportMessageId.ToString("D"),
+                    Broker = Broker
+                });
         }
     }
 

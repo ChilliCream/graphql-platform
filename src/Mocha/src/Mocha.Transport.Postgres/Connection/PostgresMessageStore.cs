@@ -495,6 +495,46 @@ public sealed class PostgresMessageStore
     }
 
     /// <summary>
+    /// Deletes every message of the specified queues, whatever its state, and returns the deleted
+    /// copies.
+    /// </summary>
+    internal async Task<IReadOnlyList<PostgresMessageCopy>> DeleteQueueMessagesAsync(
+        string[] queueNames,
+        CancellationToken cancellationToken)
+    {
+        var connection = await _connectionManager
+            .OpenConnectionAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await using var connectionDisposal = connection.ConfigureAwait(false);
+        var command = connection.CreateCommand();
+        await using var commandDisposal = command.ConfigureAwait(false);
+
+        command.CommandText = $"""
+            DELETE FROM {_schemaOptions.MessageTable} m
+            USING {_schemaOptions.QueueTable} q
+            WHERE m.queue_id = q.id
+              AND q.name = ANY(@queue_names)
+            RETURNING m.transport_message_id, q.name::text;
+            """;
+
+        command.Parameters.Add(
+            new NpgsqlParameter("queue_names", NpgsqlDbType.Array | NpgsqlDbType.Text)
+            {
+                Value = queueNames
+            });
+
+        var deleted = new List<PostgresMessageCopy>();
+        var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var readerDisposal = reader.ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            deleted.Add(new PostgresMessageCopy(reader.GetGuid(0), reader.GetString(1)));
+        }
+
+        return deleted;
+    }
+
+    /// <summary>
     /// Releases a message back to the queue for redelivery after a processing failure.
     /// Optionally records error information from the failed attempt.
     /// </summary>

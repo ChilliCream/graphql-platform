@@ -32,6 +32,12 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
     /// </summary>
     public PostgresQueue Queue { get; private set; } = null!;
 
+    /// <summary>
+    /// Held while this endpoint reads, runs or moves messages of its queue. Whoever holds it
+    /// instead knows that the endpoint has none of them in memory.
+    /// </summary>
+    internal SemaphoreSlim QueueGate { get; } = new(1, 1);
+
     private CancellationTokenSource? _cts;
     private Task? _pollingTask;
     private IDisposable? _notificationSubscription;
@@ -121,49 +127,32 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 var hasMore = true;
                 while (hasMore && !cancellationToken.IsCancellationRequested)
                 {
-                    using var batch = await transport.MessageStore
-                        .ReadMessagesAsync(
-                            _maxBatchSize,
-                            Queue.Name,
-                            _consumerId,
-                            cancellationToken)
-                        .ConfigureAwait(false);
-
-                    if (batch.Count == 0)
-                    {
-                        hasMore = false;
-                        continue;
-                    }
+                    await QueueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
                     try
                     {
-                        await Parallel
-                            .ForEachAsync(
-                                batch.Messages,
-                                new ParallelOptions
-                                {
-                                    MaxDegreeOfParallelism = _maxConcurrency,
-                                    CancellationToken = cancellationToken
-                                },
-                                (message, ct) =>
-                                    new ValueTask(ProcessMessageAsync(message, logger, ct)))
+                        hasMore = await ProcessBatchAsync(logger, cancellationToken)
                             .ConfigureAwait(false);
                     }
                     finally
                     {
-                        if (cancellationToken.IsCancellationRequested)
-                        {
-                            await ReleaseLeasedMessagesAsync(batch, logger).ConfigureAwait(false);
-                        }
+                        QueueGate.Release();
                     }
-
-                    // If we got a full batch, there may be more messages
-                    hasMore = batch.Count >= _maxBatchSize;
                 }
 
                 consecutiveFailures = 0;
 
-                await MoveExhaustedMessagesAsync(logger, cancellationToken).ConfigureAwait(false);
+                await QueueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+                try
+                {
+                    await MoveExhaustedMessagesAsync(logger, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                finally
+                {
+                    QueueGate.Release();
+                }
 
                 // After draining all messages, check for future scheduled messages
                 await UpdateScheduledTriggerAsync(cancellationToken).ConfigureAwait(false);
@@ -210,6 +199,49 @@ public sealed class PostgresReceiveEndpoint(PostgresMessagingTransport transport
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Reads and runs one batch, and returns whether the queue may hold more messages.
+    /// </summary>
+    private async Task<bool> ProcessBatchAsync(ILogger logger, CancellationToken cancellationToken)
+    {
+        using var batch = await transport.MessageStore
+            .ReadMessagesAsync(
+                _maxBatchSize,
+                Queue.Name,
+                _consumerId,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (batch.Count == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            await Parallel
+                .ForEachAsync(
+                    batch.Messages,
+                    new ParallelOptions
+                    {
+                        MaxDegreeOfParallelism = _maxConcurrency,
+                        CancellationToken = cancellationToken
+                    },
+                    (message, ct) => new ValueTask(ProcessMessageAsync(message, logger, ct)))
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                await ReleaseLeasedMessagesAsync(batch, logger).ConfigureAwait(false);
+            }
+        }
+
+        // If we got a full batch, there may be more messages
+        return batch.Count >= _maxBatchSize;
     }
 
     private async Task ProcessMessageAsync(
