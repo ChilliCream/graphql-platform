@@ -821,6 +821,38 @@ public sealed class RuntimeConsumerTests
     }
 
     [Fact]
+    public async Task AddConsumerAsync_Should_Throw_When_RoutesGoToDifferentQueues()
+    {
+        // arrange
+        await using var host = await TestHost.StartAsync(
+            bus =>
+            {
+                bus.AddMessage<OrderPlaced>(
+                    message => message.Publish(route => route.ToInMemoryQueue("placed")));
+                bus.AddMessage<OrderShipped>(
+                    message => message.Publish(route => route.ToInMemoryQueue("shipped")));
+            });
+        var before = host.Snapshot();
+        var consumer = new TestConsumer(
+            "Spy",
+            [
+                (InboundRouteKind.Subscribe, typeof(OrderPlaced)),
+                (InboundRouteKind.Subscribe, typeof(OrderShipped))
+            ],
+            _ => ValueTask.CompletedTask);
+
+        // act
+        var exception = await Record.ExceptionAsync(async () => await host.AddAsync(consumer));
+
+        // assert
+        Assert.IsType<InvalidOperationException>(exception);
+        Assert.Equal(
+            "The routes of the consumer 'Spy' need more than one receive endpoint.",
+            exception.Message);
+        Assert.Equal(before, host.Snapshot());
+    }
+
+    [Fact]
     public async Task StopAsync_Should_StopTheEndpoint_When_ConsumerWasAdded()
     {
         // arrange

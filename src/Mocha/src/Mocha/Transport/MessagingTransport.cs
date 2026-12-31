@@ -519,12 +519,13 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
 
     /// <summary>
     /// Makes the configuration of a receive endpoint read the queue that the outbound route sends
-    /// to, when the route is connected to a dispatch endpoint of a queue.
+    /// to, when the route is connected to a dispatch endpoint of a queue. Returns the queue that
+    /// the configuration then reads.
     /// </summary>
-    internal virtual void UseDestinationQueue(
+    internal virtual string? UseDestinationQueue(
         OutboundRoute route,
         ReceiveEndpointConfiguration configuration)
-    { }
+        => null;
 
     /// <summary>
     /// Gets the receive endpoint that already reads the queue of the configuration, with the name

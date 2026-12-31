@@ -263,6 +263,7 @@ public sealed partial class MessagingRuntime
             : OutboundRouteKind.Send;
         MessagingTransport? transport = null;
         ReceiveEndpointConfiguration? configuration = null;
+        string? queueName = null;
 
         foreach (var route in routes)
         {
@@ -279,14 +280,18 @@ public sealed partial class MessagingRuntime
             var routeConfiguration = routeTransport.CreateEndpointConfiguration(context, route)
                 ?? throw ThrowHelper.EndpointConfigurationFailed();
 
-            routeTransport.UseDestinationQueue(outboundRoute, routeConfiguration);
+            var routeQueueName =
+                routeTransport.UseDestinationQueue(outboundRoute, routeConfiguration);
 
             if (configuration is null)
             {
                 transport = routeTransport;
                 configuration = routeConfiguration;
+                queueName = routeQueueName;
             }
-            else if (transport != routeTransport || configuration.Name != routeConfiguration.Name)
+            else if (transport != routeTransport
+                || configuration.Name != routeConfiguration.Name
+                || queueName != routeQueueName)
             {
                 throw ThrowHelper.ConsumerNeedsMultipleEndpoints(consumer.Name);
             }

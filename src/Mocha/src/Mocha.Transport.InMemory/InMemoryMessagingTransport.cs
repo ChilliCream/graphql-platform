@@ -310,15 +310,18 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
         return ValueTask.CompletedTask;
     }
 
-    internal override void UseDestinationQueue(
+    internal override string? UseDestinationQueue(
         OutboundRoute route,
         ReceiveEndpointConfiguration configuration)
     {
-        if (route.Endpoint is InMemoryDispatchEndpoint { Queue: { } queue }
-            && configuration is InMemoryReceiveEndpointConfiguration inMemoryConfiguration)
+        var inMemoryConfiguration = (InMemoryReceiveEndpointConfiguration)configuration;
+
+        if (route.Endpoint is InMemoryDispatchEndpoint { Queue: { } queue })
         {
             inMemoryConfiguration.QueueName = queue.Name;
         }
+
+        return inMemoryConfiguration.QueueName;
     }
 
     internal override (ReceiveEndpoint Endpoint, string QueueName)? FindQueueReader(
