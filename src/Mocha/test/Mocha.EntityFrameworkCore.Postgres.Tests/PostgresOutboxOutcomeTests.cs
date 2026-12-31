@@ -24,6 +24,7 @@ public sealed class PostgresOutboxOutcomeTests(
     private const MessageDeliveryKind Committed = MessageDeliveryKind.OutboxCommitted;
     private const MessageDeliveryKind RolledBack = MessageDeliveryKind.OutboxRolledBack;
     private const MessageDeliveryKind Unknown = MessageDeliveryKind.OutboxOutcomeUnknown;
+    private const string InsertWaitsNotice = "the insert waits";
 
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
@@ -2140,12 +2141,14 @@ public sealed class PostgresOutboxOutcomeTests(
 
         // act
         await cancellation.CancelAsync();
-        await Assert.ThrowsAnyAsync<Exception>(() => save);
+        var failure = await Record.ExceptionAsync(() => save);
         await Harness.WaitForBlockedInsertAsync(blocker);
 
         // assert
-        Assert.NotNull(harness.Observer.Events[^1].Exception);
-        Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage());
+        Assert.Multiple(
+            () => Assert.True(ServerDidNotAnswer(failure), failure?.ToString()),
+            () => Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage()),
+            () => Assert.NotNull(harness.Observer.Events[^1].Exception));
         Assert.Equal(1, await harness.CountRowsAsync());
     }
 
@@ -2172,12 +2175,14 @@ public sealed class PostgresOutboxOutcomeTests(
 
         // act
         await cancellation.CancelAsync();
-        await Assert.ThrowsAnyAsync<Exception>(() => publish);
+        var failure = await Record.ExceptionAsync(() => publish);
         await Harness.WaitForBlockedInsertAsync(blocker);
 
         // assert
-        Assert.NotNull(harness.Observer.Events[^1].Exception);
-        Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage());
+        Assert.Multiple(
+            () => Assert.True(ServerDidNotAnswer(failure), failure?.ToString()),
+            () => Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage()),
+            () => Assert.NotNull(harness.Observer.Events[^1].Exception));
         Assert.Equal(1, await harness.CountRowsAsync());
     }
 
@@ -2680,10 +2685,20 @@ public sealed class PostgresOutboxOutcomeTests(
         harness.CommandStopper.OnExecuted = null;
     }
 
+    // Npgsql gives up on a cancellation that the server does not answer and says so with a timeout.
+    private static bool ServerDidNotAnswer(Exception? failure)
+        => failure is OperationCanceledException { InnerException: TimeoutException };
+
     private static Task WaitForNoticeAsync(OutcomeDbContext db)
     {
         var notice = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        ((NpgsqlConnection)db.Database.GetDbConnection()).Notice += (_, _) => notice.TrySetResult();
+        ((NpgsqlConnection)db.Database.GetDbConnection()).Notice += (_, e) =>
+        {
+            if (e.Notice.MessageText == InsertWaitsNotice)
+            {
+                notice.TrySetResult();
+            }
+        };
 
         return notice.Task.WaitAsync(s_timeout, TestToken);
     }
@@ -2966,8 +2981,8 @@ public sealed class PostgresOutboxOutcomeTests(
             bool atCommit = false)
         {
             const string noticeAndLock =
-                """
-                RAISE NOTICE 'the insert waits';
+                $"""
+                RAISE NOTICE '{InsertWaitsNotice}';
                 PERFORM pg_advisory_xact_lock(42);
                 """;
             // The notice is raised inside the block, so every cancellation after it is ignored.
