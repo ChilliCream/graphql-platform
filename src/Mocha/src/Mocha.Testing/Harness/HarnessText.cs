@@ -13,6 +13,10 @@ namespace Mocha.Testing;
 /// </summary>
 internal static class HarnessText
 {
+    // A longer chain continues as a new tree. Without a limit the indentation alone makes the
+    // text grow with the square of the length of the chain.
+    private const int MaxDepth = 50;
+
     private static readonly JsonWriterOptions s_oneLine =
         new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -39,6 +43,23 @@ internal static class HarnessText
             first.TryAdd(nodes[i].Id, i);
         }
 
+        // The attempt that each message is below, or null for the root of a tree. A sender comes
+        // first, so its depth is known.
+        var parents = new AttemptEntry?[nodes.Count];
+        var depths = new int[nodes.Count];
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            if (nodes[i].Sent is { Sender: { } sender, Envelope.CausationId: { } cause }
+                && first.TryGetValue(cause, out var parent)
+                && parent < i
+                && depths[parent] + 1 < MaxDepth
+                && LastAttemptOf(sender, entries[cause]) is { } attempt)
+            {
+                parents[i] = attempt;
+                depths[i] = depths[parent] + 1;
+            }
+        }
+
         var below = new Dictionary<AttemptEntry, List<string>>(ReferenceEqualityComparer.Instance);
         var roots = new List<string>();
 
@@ -52,10 +73,7 @@ internal static class HarnessText
                 below,
                 tree);
 
-            if (node.Sent is { Sender: { } sender, Envelope.CausationId: { } cause }
-                && first.TryGetValue(cause, out var parent)
-                && parent < i
-                && LastAttemptOf(sender, entries[cause]) is { } attempt)
+            if (parents[i] is { } attempt)
             {
                 if (!below.TryGetValue(attempt, out var sent))
                 {
@@ -91,7 +109,8 @@ internal static class HarnessText
             .Select(
                 e => (
                     Entry: e,
-                    Text: below.TryGetValue(e, out var sent)
+                    // Removed, so that the texts of a tree are not kept once per level.
+                    Text: below.Remove(e, out var sent)
                         ? Block(AttemptText(e), sent.Order(StringComparer.Ordinal))
                         : AttemptText(e)))
             .OrderBy(a => a.Entry.Event.Consumer!.Name, StringComparer.Ordinal)
@@ -138,7 +157,8 @@ internal static class HarnessText
         {
             var type = exception.GetType();
             var scope = type.Namespace is { } name ? $"{name}." : "";
-            var description = $"{scope}{MessageTypeName.Format(type)}: {exception.Message}";
+            var description =
+                $"{scope}{MessageTypeName.Format(type)}: {ExceptionMessageOf(exception)}";
 
             foreach (var line in description.ReplaceLineEndings("\n").Split('\n'))
             {
@@ -147,6 +167,19 @@ internal static class HarnessText
         }
 
         return text.ToString();
+    }
+
+    // The getter is code of the application, which must not fail the text.
+    private static string ExceptionMessageOf(Exception exception)
+    {
+        try
+        {
+            return exception.Message;
+        }
+        catch (Exception)
+        {
+            return "(the exception message cannot be read)";
+        }
     }
 
     private static AttemptEntry? LastAttemptOf(

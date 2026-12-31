@@ -97,7 +97,7 @@ public sealed class MessageBusTestHarness
     /// </summary>
     /// <remarks>
     /// It does not wait and reads no failure. While the host is busy, it shows what was recorded
-    /// so far.
+    /// so far. A chain of messages is shown 50 deep, and what follows it starts a new tree.
     /// </remarks>
     public override string ToString() => _recorder.Render();
 

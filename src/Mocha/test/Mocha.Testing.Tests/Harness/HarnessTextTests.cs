@@ -312,6 +312,83 @@ public sealed class HarnessTextTests
     }
 
     [Fact]
+    public async Task Render_Should_StartANewTree_When_AChainIsLongerThanFiftyMessages()
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            bus => bus.AddEventHandler<OrderPlacedHandler>());
+        var sender = ((MessagingRuntime)provider.GetRequiredService<IMessagingRuntime>())
+            .Consumers
+            .Single(c => c.Identity == typeof(OrderPlacedHandler));
+        // The handler of each message sends the next one.
+        var sent = Enumerable
+            .Range(0, 120)
+            .Select(
+                i => new OutgoingMessage(
+                    i,
+                    OutgoingKind.Published,
+                    new OrderShipped("A1"),
+                    new MessageEnvelope
+                    {
+                        MessageId = $"m{i}",
+                        CausationId = $"m{i - 1}",
+                        ContentType = "application/json",
+                        Body = Encoding.UTF8.GetBytes($"{{\"n\":{i}}}")
+                    },
+                    sender))
+            .ToArray();
+        var consumed = sent
+            .Select(
+                m => new AttemptEntry(
+                    AttemptKind.Consumed,
+                    new HarnessEvent
+                    {
+                        Stage = HarnessStage.Delivery,
+                        MessageId = m.Envelope.MessageId,
+                        Consumer = sender
+                    },
+                    Message: null,
+                    Envelope: null,
+                    typeof(OrderPlacedHandler),
+                    Attempt: 1,
+                    Exception: null))
+            .ToArray();
+
+        // act
+        var lines = HarnessText.Render(sent, consumed, new HarnessTree()).Split('\n');
+
+        // assert
+        Assert.Equal(
+            Enumerable.Range(0, 120).Select(i => $"{{\"n\":{i}}}").Order(),
+            lines.Select(l => l.TrimStart()).Where(l => l.StartsWith('{')).Order());
+        Assert.Equal(3, lines.Count(l => l.StartsWith("HarnessTextTests.OrderShipped")));
+        // The line of the attempt of the fiftieth message of a tree.
+        Assert.Equal(297, lines.Max(l => l.Length - l.TrimStart(' ', '└', '─').Length));
+    }
+
+    [Fact]
+    public async Task ToString_Should_NotThrow_When_TheExceptionMessageCannotBeRead()
+    {
+        // arrange
+        await using var provider = await StartAsync(
+            bus => bus.AddEventHandler<UnreadableFailureHandler>());
+        await PublishAsync(provider, new OrderPlaced("A1"));
+        await HarnessOf(provider).WaitUntilIdleAsync(CT);
+
+        // act
+        var text = HarnessOf(provider).ToString();
+
+        // assert
+        Assert.Equal(
+            "HarnessTextTests.OrderPlaced  published\n"
+            + "  {\"OrderId\":\"A1\"}\n"
+            + "└─ UnreadableFailureHandler  failed, attempt 1\n"
+            + "     Mocha.Testing.Tests.Harness.HarnessTextTests.UnreadableException: "
+            + "(the exception message cannot be read)",
+            text);
+    }
+
+    [Fact]
     public async Task ToString_Should_EndEveryLineWithALineFeed_When_AnExceptionHasSeveralLines()
     {
         // arrange
@@ -596,6 +673,17 @@ public sealed class HarnessTextTests
     {
         public ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken)
             => throw new InvalidOperationException("No address.\r\nNo name.");
+    }
+
+    public sealed class UnreadableException : Exception
+    {
+        public override string Message => throw new NotSupportedException();
+    }
+
+    public sealed class UnreadableFailureHandler : IEventHandler<OrderPlaced>
+    {
+        public ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken)
+            => throw new UnreadableException();
     }
 
     public sealed class Gate
