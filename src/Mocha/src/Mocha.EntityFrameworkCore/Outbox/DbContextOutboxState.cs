@@ -33,11 +33,18 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     private Guid? _saveTransactionId;
 
     /// <summary>
-    /// The last inquiry the context made, with the connection it read the id on and the ambient
-    /// transaction, if it was one.
+    /// The inquiries of the ambient transactions the context wrote in, with the connection each id
+    /// was read on. A <see cref="TransactionScope"/> can suspend one transaction for another.
     /// </summary>
-    private (OutboxTransactionInquiry Inquiry, DbConnection Connection, Transaction? Ambient)?
-        _lastInquiry;
+    private readonly Dictionary<
+        Transaction,
+        (TransactionInformation State, DbConnection Connection, OutboxTransactionInquiry Inquiry)>
+        _ambientInquiries = [];
+
+    /// <summary>
+    /// The last inquiry of an external transaction, with the connection its id was read on.
+    /// </summary>
+    private (OutboxTransactionInquiry Inquiry, DbConnection Connection)? _externalInquiry;
 
     /// <summary>
     /// Gets or sets whether the context holds outbox messages that are staged, or written in a transaction,
@@ -89,16 +96,16 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     /// read. An external transaction can be replaced without EF Core, so its id is always read.
     /// </summary>
     public OutboxTransactionInquiry? FindInquiry(DbContext context)
-        => _lastInquiry is { Ambient: { } ambient } last
-            && context.Database.CurrentTransaction is null
-            && ambient == context.GetSystemTransaction()
-            && last.Connection == context.Database.GetDbConnection()
-                ? last.Inquiry
+        => context.Database.CurrentTransaction is null
+            && context.GetSystemTransaction() is { } ambient
+            && _ambientInquiries.TryGetValue(ambient, out var read)
+            && read.Connection == context.Database.GetDbConnection()
+                ? read.Inquiry
                 : null;
 
     /// <summary>
-    /// Returns the inquiry to use for an id that was just read, which is the earlier one when it is
-    /// about the same database transaction.
+    /// Returns the inquiry to use for an id that was just read, which for an external transaction
+    /// is the earlier one when it is about the same database transaction.
     /// </summary>
     public OutboxTransactionInquiry ShareInquiry(
         DbContext context,
@@ -106,7 +113,23 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
     {
         var connection = context.Database.GetDbConnection();
 
-        if (_lastInquiry is { } last
+        if (context.Database.CurrentTransaction is null
+            && context.GetSystemTransaction() is { } ambient)
+        {
+            foreach (var (transaction, read) in _ambientInquiries)
+            {
+                if (read.State.Status != TransactionStatus.Active)
+                {
+                    _ambientInquiries.Remove(transaction);
+                }
+            }
+
+            _ambientInquiries[ambient] = (ambient.TransactionInformation, connection, inquiry);
+
+            return inquiry;
+        }
+
+        if (_externalInquiry is { } last
             && last.Connection == connection
             && inquiry.TransactionId is { } id
             && last.Inquiry.TransactionId == id)
@@ -114,10 +137,7 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
             return last.Inquiry;
         }
 
-        var ambient = context.Database.CurrentTransaction is null
-            ? context.GetSystemTransaction()
-            : null;
-        _lastInquiry = (inquiry, connection, ambient);
+        _externalInquiry = (inquiry, connection);
 
         return inquiry;
     }
@@ -243,7 +263,8 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
         IsSaving = false;
         SaveDatabaseTransactionId = null;
         SaveInquiry = null;
-        _lastInquiry = null;
+        _ambientInquiries.Clear();
+        _externalInquiry = null;
         _saveTransactionId = null;
         _systemTransaction = null;
         _systemTransactionId = Guid.Empty;

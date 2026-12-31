@@ -1376,6 +1376,41 @@ public sealed class PostgresOutboxOutcomeTests(
     }
 
     [Fact]
+    public async Task PublishAsync_Should_AskOncePerTransaction_When_AmbientTransactionIsSuspended()
+    {
+        // arrange
+        await using var harness = await StartAsync(
+            configureConnection: b => b.SearchPath = "public,pg_catalog");
+        await harness.RecordTransactionQuestionsAsync();
+
+        // act
+        await CommitWithoutEntityFrameworkAsync(
+            harness,
+            isAmbient: true,
+            async (_, bus) =>
+            {
+                await bus.PublishAsync(new OrderPlaced(1), TestToken);
+
+                using (var inner = new TransactionScope(
+                    TransactionScopeOption.RequiresNew,
+                    TransactionScopeAsyncFlowOption.Enabled))
+                {
+                    await bus.PublishAsync(new OrderPlaced(2), TestToken);
+                    inner.Complete();
+                }
+
+                await bus.PublishAsync(new OrderPlaced(3), TestToken);
+            });
+
+        // assert
+        Assert.Equal(2, await harness.CountAsync("calls WHERE name = 'id'"));
+        Assert.Equal(2, await harness.CountAsync("calls WHERE name = 'status'"));
+        Assert.Equal(
+            [[Staged, Committed], [Staged, Committed], [Staged, Committed]],
+            harness.Observer.ByMessage());
+    }
+
+    [Fact]
     public async Task PublishAsync_Should_AskAboutEachTransaction_When_AmbientTransactionsFollow()
     {
         // arrange
