@@ -65,6 +65,14 @@ internal static partial class ThrowHelper
             + $"no handler in '{request.Host}', and no harness.On<{request.Type}>() in this test.");
     }
 
+    public static MessageBusTestHarnessException AcknowledgedRequestWithResponse(
+        string request,
+        string response)
+        => new(
+            $"harness.On<{request}>().Acknowledge() cannot answer {request}, "
+            + $"which declares the response type {response}.\n"
+            + $"Answer it with harness.On<{request}>().Reply(...).");
+
     public static MessageBusTestHarnessException OutcomeUnknown(
         string call,
         IEnumerable<(HarnessTree.Message Message, Exception? Cause)> rows,

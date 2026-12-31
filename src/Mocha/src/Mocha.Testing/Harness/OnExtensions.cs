@@ -48,4 +48,60 @@ public static class OnExtensions
                 .TryReplyAsync(reply(context.GetMessage<TRequest>()!)!)
                 .ConfigureAwait(false));
     }
+
+    /// <summary>
+    /// The harness fails every message of this type with the given exception, without a retry or
+    /// an error queue. The caller of a request gets a
+    /// <see cref="Events.RemoteErrorException"/>.
+    /// </summary>
+    /// <param name="on">The message type that the harness handles.</param>
+    /// <param name="exception">The failure of every message.</param>
+    public static void Fail<TMessage>(this On<TMessage> on, Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(on);
+        ArgumentNullException.ThrowIfNull(exception);
+
+        on.Harness.Play(typeof(TMessage), _ => ValueTask.FromException(exception));
+    }
+
+    /// <summary>
+    /// The harness takes every request of this type and never answers, so its caller waits until
+    /// its timeout or cancellation.
+    /// </summary>
+    /// <param name="on">The request type that the harness handles.</param>
+    public static void NeverReply<TRequest>(this IOn<TRequest, IEventRequest> on)
+    {
+        ArgumentNullException.ThrowIfNull(on);
+
+        var request = (On<TRequest>)(object)on;
+        request.Harness.Play(typeof(TRequest), static _ => ValueTask.CompletedTask);
+    }
+
+    /// <summary>
+    /// The harness acknowledges every request of this type, which declares no response type.
+    /// </summary>
+    /// <param name="on">The request type that the harness handles.</param>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// The request type declares a response type.
+    /// </exception>
+    public static void Acknowledge<TRequest>(this IOn<TRequest, IEventRequest> on)
+    {
+        ArgumentNullException.ThrowIfNull(on);
+
+        var declared = Array.Find(
+            typeof(TRequest).GetInterfaces(),
+            i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEventRequest<>));
+
+        if (declared is not null)
+        {
+            throw ThrowHelper.AcknowledgedRequestWithResponse(
+                MessageTypeName.Format(typeof(TRequest)),
+                MessageTypeName.Format(declared.GenericTypeArguments[0]));
+        }
+
+        var request = (On<TRequest>)(object)on;
+        request.Harness.Play(
+            typeof(TRequest),
+            static async context => await context.TryAcknowledgeAsync().ConfigureAwait(false));
+    }
 }
