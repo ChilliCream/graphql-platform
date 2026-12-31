@@ -212,6 +212,187 @@ public abstract partial class HarnessContractTests
             error.Message);
     }
 
+    [Fact]
+    public async Task On_Should_NameTheHandler_When_TheHostHandlesTheRequest()
+    {
+        // arrange
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder =>
+                {
+                    builder.Services.AddSingleton(new Gates());
+                    builder.AddRequestHandler<ChargeCardHandler>();
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(
+            host.Harness.On<ChargeCardRequest>);
+
+        // assert
+        Assert.Equal(
+            "harness.On<HarnessContractTests.ChargeCardRequest>() cannot play "
+            + "HarnessContractTests.ChargeCardRequest: the host handles it itself, with "
+            + "ChargeCardHandler.\n"
+            + "Assert on harness.Consumed<HarnessContractTests.ChargeCardRequest>() instead, or "
+            + "leave the handler out of the host.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task On_Should_NameTheHandler_When_ASubscriberReadsTheQueueOfTheMessage()
+    {
+        // arrange
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder =>
+                {
+                    builder.Host(info => info.ServiceName("orders"));
+                    builder.Services.AddSingleton(new Gates());
+                    builder.AddMessage<OrderShipped>(
+                        message => message.Send(route => route.ToQueue("orders.order-shipped")));
+                    builder.AddEventHandler<OrderShippedHandler>();
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(
+            host.Harness.On<OrderShipped>);
+
+        // assert
+        Assert.Equal(
+            "harness.On<HarnessContractTests.OrderShipped>() cannot play "
+            + "HarnessContractTests.OrderShipped: the host handles it itself, because its "
+            + "receive endpoint 'orders.order-shipped' with OrderShippedHandler reads the queue "
+            + "that HarnessContractTests.OrderShipped is sent to.\n"
+            + "Assert on harness.Consumed<HarnessContractTests.OrderShipped>() instead, or send "
+            + "HarnessContractTests.OrderShipped to a queue that the host does not read.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task On_Should_Throw_When_TheBusIsNotRunning()
+    {
+        // arrange
+        var host = await CreateHostAsync(ContractTopology.Conventions, static _ => { })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(
+            host.Harness.On<ChargeCardRequest>);
+
+        // assert
+        Assert.Equal(
+            "harness.On<HarnessContractTests.ChargeCardRequest>() needs a running message bus.\n"
+            + "Start the host before it, or await harness.StartAsync for a bare service "
+            + "container.",
+            error.Message);
+    }
+
+    [Fact]
+    public async Task Reply_Should_ReplaceTheAnswer_When_CalledASecondTime()
+    {
+        // arrange
+        var host = await StartHostAsync(ContractTopology.Conventions, static _ => { })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        host.Harness.On<ChargeCardRequest>().Reply(new ChargeCardResponse("first"));
+        var first = await RequestChargeAsync(host, "o1").ConfigureAwait(false);
+
+        // act
+        host.Harness.On<ChargeCardRequest>().Reply(new ChargeCardResponse("second"));
+        var second = await RequestChargeAsync(host, "o2").ConfigureAwait(false);
+
+        // assert
+        Assert.Equal(new ChargeCardResponse("first"), first);
+        Assert.Equal(new ChargeCardResponse("second"), second);
+    }
+
+    [Fact]
+    public async Task Reply_Should_AddOneEndpoint_When_TwoThreadsCallAtOnce()
+    {
+        // arrange
+        var host = await StartHostAsync(ContractTopology.Conventions, static _ => { })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var on = host.Harness.On<ChargeCardRequest>();
+        using var barrier = new Barrier(2);
+
+        // act
+        await Task
+            .WhenAll(
+                Array.ConvertAll(
+                    ["first", "second"],
+                    (string reply) => Task.Run(
+                        () =>
+                        {
+                            barrier.SignalAndWait(TestToken);
+                            on.Reply(new ChargeCardResponse(reply));
+                        },
+                        TestToken)))
+            .ConfigureAwait(false);
+        var response = await RequestChargeAsync(host, "o1").ConfigureAwait(false);
+
+        // assert
+        Assert.Contains(response.OrderId, (string[])["first", "second"]);
+    }
+
+    [Fact]
+    public async Task Reply_Should_LeaveTheHarnessUsable_When_AFirstCallFails()
+    {
+        // arrange
+        var convention = new FailingPlayedEndpoint();
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder => builder.AddConvention(convention))
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var on = host.Harness.On<ChargeCardRequest>();
+        convention.Failure = new InvalidOperationException("broken");
+
+        // act
+        var error = Record.Exception(() => on.Reply(new ChargeCardResponse("first")));
+        convention.Failure = null;
+        on.Reply(new ChargeCardResponse("second"));
+        var response = await RequestChargeAsync(host, "o1").ConfigureAwait(false);
+
+        // assert
+        Assert.Equal("broken", error?.Message);
+        Assert.Equal(new ChargeCardResponse("second"), response);
+    }
+
+    [Fact]
+    public async Task Reply_Should_NotReturnToTheContextOfTheCaller_When_ItAddsTheEndpoint()
+    {
+        // arrange
+        var convention = new FailingPlayedEndpoint();
+        var host = await StartHostAsync(
+                ContractTopology.Conventions,
+                builder => builder.AddConvention(convention))
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var on = host.Harness.On<ChargeCardRequest>();
+        var previous = SynchronizationContext.Current;
+        var caller = new SynchronizationContext();
+
+        // act
+        SynchronizationContext.SetSynchronizationContext(caller);
+        try
+        {
+            on.Reply(new ChargeCardResponse("charged"));
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        // assert
+        Assert.Equal([null], convention.Contexts);
+    }
+
     public sealed record CancelCardRequest(string OrderId) : IEventRequest;
 
     private static async Task<ChargeCardResponse> RequestChargeAsync(
@@ -228,5 +409,30 @@ public abstract partial class HarnessContractTests
             .ConfigureAwait(false);
 
         return response!;
+    }
+
+    // Sees the receive endpoints that are added after it was armed, as the played ones are.
+    private sealed class FailingPlayedEndpoint : IReceiveEndpointConvention
+    {
+        public Exception? Failure { get; set; }
+
+        public List<SynchronizationContext?> Contexts { get; } = [];
+
+        public void Configure(
+            IMessagingConfigurationContext context,
+            ReceiveEndpointConfiguration configuration)
+        {
+            if (configuration.Name?.EndsWith("charge-card-request") is not true)
+            {
+                return;
+            }
+
+            Contexts.Add(SynchronizationContext.Current);
+
+            if (Failure is { } failure)
+            {
+                throw failure;
+            }
+        }
     }
 }

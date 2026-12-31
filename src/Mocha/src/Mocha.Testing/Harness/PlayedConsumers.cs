@@ -10,6 +10,51 @@ internal sealed class PlayedConsumers
     private readonly Dictionary<Type, RuntimeConsumer> _added = [];
 
     /// <summary>
+    /// Refuses a message type that the harness cannot handle in place of another service, among
+    /// others one that the host handles itself.
+    /// </summary>
+    public static void ThrowIfCannotPlay(IMessagingRuntime runtime, Type messageType)
+    {
+        var name = MessageTypeName.Format(messageType);
+
+        if (runtime is MessagingRuntime { IsStarted: false })
+        {
+            throw ThrowHelper.PlayedOnStoppedBus(name);
+        }
+
+        var type = runtime.GetMessageType(messageType);
+        var send = runtime.GetSendEndpoint(type);
+
+        if (!send.Transport.CanAddReceiveEndpoints)
+        {
+            throw ThrowHelper.PlayNotSupported(name, send.Transport.Name);
+        }
+
+        var handlers = HandlersOf(
+            runtime.Router
+                .GetInboundByMessageType(type)
+                .Where(r => r.Kind is InboundRouteKind.Send or InboundRouteKind.Request));
+
+        if (handlers.Length > 0)
+        {
+            throw ThrowHelper.PlayedTypeHandled(name, handlers);
+        }
+
+        // A receive endpoint of the host that reads the queue of the type gets the sent messages.
+        var reader = send.Transport.ReceiveEndpoints.FirstOrDefault(
+            e => e.Source.Address == send.Destination.Address
+                && e.Features.Get<PlayedEndpointFeature>() is null);
+
+        if (reader is not null)
+        {
+            throw ThrowHelper.PlayedQueueRead(
+                name,
+                reader.Name,
+                HandlersOf(runtime.Router.GetInboundByEndpoint(reader)));
+        }
+    }
+
+    /// <summary>
     /// Adds a consumer for the message type, or changes the answer of the one that exists.
     /// </summary>
     public async Task PlayAsync(
@@ -39,4 +84,14 @@ internal sealed class PlayedConsumers
             _lock.Release();
         }
     }
+
+    // The names of the consumers of the application that the routes lead to.
+    private static string HandlersOf(IEnumerable<InboundRoute> routes)
+        => string.Join(
+            ", ",
+            routes
+                .Where(r => r.Consumer is not null and not PlayedConsumer)
+                .Select(r => r.Consumer!.Name)
+                .Distinct()
+                .Order(StringComparer.Ordinal));
 }

@@ -60,9 +60,16 @@ public sealed class MessageBusTestHarness
     /// of a published one. What it handles is in no list of attempts or dead letters.
     /// </remarks>
     /// <typeparam name="TMessage">The message type that the harness handles.</typeparam>
+    /// <exception cref="MessageBusTestHarnessException">
+    /// The bus is not running, the host handles the message type itself, or the transport of the
+    /// type cannot add a receive endpoint to a running bus.
+    /// </exception>
     public On<TMessage> On<TMessage>()
     {
         ThrowIfUnusable($"harness.On<{MessageTypeName.Format(typeof(TMessage))}>()");
+
+        var runtime = _services.GetRequiredService<IMessagingRuntime>();
+        PlayedConsumers.ThrowIfCannotPlay(runtime, typeof(TMessage));
 
         return new On<TMessage>(this);
     }

@@ -73,6 +73,40 @@ internal static partial class ThrowHelper
             + $"which declares the response type {response}.\n"
             + $"Answer it with harness.On<{request}>().Reply(...).");
 
+    public static MessageBusTestHarnessException PlayedOnStoppedBus(string messageType)
+        => new(
+            $"harness.On<{messageType}>() needs a running message bus.\n"
+            + "Start the host before it, or await harness.StartAsync for a bare service "
+            + "container.");
+
+    public static MessageBusTestHarnessException PlayNotSupported(
+        string messageType,
+        string transport)
+        => new(
+            $"harness.On<{messageType}>() is not supported on {transport}: "
+            + "the transport cannot add a receive endpoint to a running bus.\n"
+            + "Run this test on a transport that does (in-memory, PostgreSQL).");
+
+    public static MessageBusTestHarnessException PlayedTypeHandled(
+        string messageType,
+        string handlers)
+        => new(
+            $"harness.On<{messageType}>() cannot play {messageType}: "
+            + $"the host handles it itself, with {handlers}.\n"
+            + $"Assert on harness.Consumed<{messageType}>() instead, or leave the handler out "
+            + "of the host.");
+
+    public static MessageBusTestHarnessException PlayedQueueRead(
+        string messageType,
+        string endpoint,
+        string handlers)
+        => new(
+            $"harness.On<{messageType}>() cannot play {messageType}: the host handles it "
+            + $"itself, because its receive endpoint '{endpoint}' with {handlers} reads the "
+            + $"queue that {messageType} is sent to.\n"
+            + $"Assert on harness.Consumed<{messageType}>() instead, or send {messageType} to "
+            + "a queue that the host does not read.");
+
     public static MessageBusTestHarnessException OutcomeUnknown(
         string call,
         IEnumerable<(HarnessTree.Message Message, Exception? Cause)> rows,

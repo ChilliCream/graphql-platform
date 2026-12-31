@@ -403,6 +403,7 @@ public abstract partial class HarnessContractTests
                     TestToken)
             ),
             ("harness.Verify", () => Task.Run(harness.Verify, TestToken)),
+            ("harness.On<HarnessContractTests.OrderPlaced>()", Read(harness.On<OrderPlaced>)),
             ("harness.Published" + order, Read(harness.Published<OrderPlaced>)),
             ("harness.Sent" + order, Read(harness.Sent<OrderPlaced>)),
             ("harness.Requested" + order, Read(harness.Requested<OrderPlaced>)),
