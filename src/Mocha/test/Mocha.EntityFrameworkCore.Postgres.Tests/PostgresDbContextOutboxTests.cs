@@ -12,6 +12,7 @@ using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Outbox;
 using Mocha.Transport.InMemory;
 using Npgsql;
+using IsolationLevel = System.Data.IsolationLevel;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 
@@ -165,6 +166,119 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
             [MessageDeliveryKind.OutboxStaged, MessageDeliveryKind.OutboxOutcomeUnknown],
             listener.Events.Select(e => e.Kind));
         Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
+    }
+
+    [Theory]
+    [InlineData("savepoint rollback", false)]
+    [InlineData("savepoint rollback", true)]
+    [InlineData("cancelled insert", false)]
+    [InlineData("stopped save", false)]
+    public async Task PublishAsync_Should_ReportOutcomeUnknown_When_SerializableRowsAreUncertain(
+        string cause,
+        bool synchronously)
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var listener = new OutboxObserver();
+        var stopper = new SaveStopper();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new StubOutboxSignal(),
+            interceptor: stopper,
+            configureBus: b => b.AddDiagnosticEventListener(listener));
+        await EnsureCreatedAsync(provider);
+        await using var scope = provider.CreateAsyncScope();
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            TestToken);
+        await bus.PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
+        if (cause == "savepoint rollback")
+        {
+            await transaction.CreateSavepointAsync("second", TestToken);
+            await bus.PublishAsync(new OrderPlaced { OrderId = 2 }, TestToken);
+            if (synchronously)
+            {
+                transaction.RollbackToSavepoint("second");
+            }
+            else
+            {
+                await transaction.RollbackToSavepointAsync("second", TestToken);
+            }
+        }
+        else if (cause == "cancelled insert")
+        {
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+            listener.OnStaged = cancellation.Cancel;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                await bus.PublishAsync(new OrderPlaced { OrderId = 2 }, cancellation.Token));
+        }
+        else
+        {
+            await db.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = 2 }, TestToken);
+            stopper.IsStopping = true;
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => db.SaveChangesAsync(TestToken));
+        }
+
+        // act
+        if (synchronously)
+        {
+            transaction.Commit();
+        }
+        else
+        {
+            await transaction.CommitAsync(TestToken);
+        }
+
+        // assert
+        const string message = "The outbox rows cannot be read under SERIALIZABLE isolation.";
+        Assert.Equal(
+            [
+                MessageDeliveryKind.OutboxStaged,
+                MessageDeliveryKind.OutboxStaged,
+                MessageDeliveryKind.OutboxOutcomeUnknown,
+                MessageDeliveryKind.OutboxOutcomeUnknown
+            ],
+            listener.Events.Select(e => e.Kind));
+        Assert.Equal([null, null, message, message], listener.Exceptions.Select(e => e?.Message));
+        Assert.Equal(1, await CountOutboxRowsAsync(connectionString));
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportWhyOutcomeIsUnknown_When_SaveIsStopped()
+    {
+        // arrange
+        var connectionString = await CreateDatabaseAsync();
+        var listener = new OutboxObserver();
+        var stopper = new SaveStopper();
+        await using var provider = await CreateProviderAsync(
+            connectionString,
+            new StubOutboxSignal(),
+            interceptor: stopper,
+            configureBus: b => b.AddDiagnosticEventListener(listener));
+        await EnsureCreatedAsync(provider);
+
+        // act
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+            var db = scope.ServiceProvider.GetRequiredService<UnitOfWorkDbContext>();
+            await db.Outbox(bus).PublishAsync(new OrderPlaced { OrderId = 1 }, TestToken);
+            stopper.IsStopping = true;
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => db.SaveChangesAsync(TestToken));
+        }
+
+        // assert
+        Assert.Equal(
+            [MessageDeliveryKind.OutboxStaged, MessageDeliveryKind.OutboxOutcomeUnknown],
+            listener.Events.Select(e => e.Kind));
+        Assert.Equal(
+            "The save was stopped before it reported an outcome.",
+            listener.Exceptions[^1]?.Message);
+        Assert.Equal(0, await CountOutboxRowsAsync(connectionString));
     }
 
     [Theory]
@@ -1625,6 +1739,24 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
         }
     }
 
+    private sealed class SaveStopper : SaveChangesInterceptor
+    {
+        public bool IsStopping { get; set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (IsStopping)
+            {
+                throw new InvalidOperationException("save stopped");
+            }
+
+            return new(result);
+        }
+    }
+
     public sealed class Order
     {
         public int Id { get; set; }
@@ -1682,6 +1814,10 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
     {
         public List<(MessageDeliveryKind Kind, string? Id, Guid? TransactionId)> Events { get; } = [];
 
+        public List<Exception?> Exceptions { get; } = [];
+
+        public Action? OnStaged { get; set; }
+
         public void OnDelivery(in MessageDeliveryEvent delivery)
         {
             if (delivery.Kind
@@ -1691,6 +1827,12 @@ public sealed class PostgresDbContextOutboxTests(PostgresFixture fixture) : ICla
                 or MessageDeliveryKind.OutboxOutcomeUnknown)
             {
                 Events.Add((delivery.Kind, delivery.Envelope?.MessageId, delivery.TransactionId));
+                Exceptions.Add(delivery.Exception);
+            }
+
+            if (delivery.Kind == MessageDeliveryKind.OutboxStaged)
+            {
+                OnStaged?.Invoke();
             }
         }
     }

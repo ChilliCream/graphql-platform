@@ -19,9 +19,14 @@ internal sealed class OutboxDeliveryNotifications
     private readonly List<Entry> _written = [];
     private Guid _transactionId;
     private bool _isExternalTransaction;
-    private bool _isProbed;
+    private bool _isAsking;
+
+    // The rows the question before the commit was about, without the ones written since.
+    private readonly HashSet<Guid> _asked = [];
     private HashSet<Guid>? _foundRows;
     private Exception? _probeFailure;
+    private Guid? _uncertainTransactionId;
+    private bool _isSessionLost;
 
     public OutboxDeliveryNotifications()
     {
@@ -31,6 +36,13 @@ internal sealed class OutboxDeliveryNotifications
     public static bool AnyCreated => s_anyCreated;
 
     public bool IsSavingRows => _saving.Count > 0;
+
+    /// <summary>
+    /// Gets whether the current transaction may not hold every tracked row. A rollback to a
+    /// savepoint, a failed insert or a save that did not succeed leaves that open.
+    /// </summary>
+    public bool HasUncertainRows
+        => _uncertainTransactionId == _transactionId || _written.Any(IsStaged);
 
     public Guid[] GetSavingRowIds() => [.. _saving.Select(entry => entry.RowId)];
 
@@ -77,7 +89,16 @@ internal sealed class OutboxDeliveryNotifications
         }
     }
 
-    public void SaveStarted() => _saving.Clear();
+    public void SaveStarted()
+    {
+        _saving.Clear();
+        _isSessionLost = false;
+    }
+
+    /// <summary>
+    /// Records that a cancelled command of the save lost the database session without an answer.
+    /// </summary>
+    public void SessionLost() => _isSessionLost = true;
 
     public void Saved(DbContext context, Guid? externalTransactionId)
     {
@@ -114,10 +135,19 @@ internal sealed class OutboxDeliveryNotifications
                 Unstage(entry);
                 entry.Report(MessageDeliveryKind.OutboxOutcomeUnknown, commitFailure);
             }
-            else if (!rejected && !_written.Contains(entry))
+            else if (rejected)
+            {
+                // The database did not keep the row, so the transaction does not hold it.
+                _written.Remove(entry);
+            }
+            else if (_written.Contains(entry))
+            {
+                entry.Failure = exception;
+            }
+            else
             {
                 entry.IsOutcomeUnknown = true;
-                entry.Failure = exception;
+                entry.Failure = exception ?? SaveStopped();
             }
         }
 
@@ -126,7 +156,7 @@ internal sealed class OutboxDeliveryNotifications
 
     /// <summary>
     /// Resolves a cancelled save without a transaction with the rows that the database holds. A row
-    /// that does not exist stays staged.
+    /// that does not exist stays staged, unless the session of the save did not answer.
     /// </summary>
     /// <param name="foundRows">The saved rows that exist, or <c>null</c> when unknown.</param>
     /// <param name="failure">Why the rows cannot be read.</param>
@@ -134,22 +164,21 @@ internal sealed class OutboxDeliveryNotifications
     {
         foreach (var entry in _saving)
         {
-            if (foundRows is null)
-            {
-                Unstage(entry);
-                entry.Report(
-                    MessageDeliveryKind.OutboxOutcomeUnknown,
-                    entry.CommitFailure ?? failure);
-            }
-            else if (foundRows.Contains(entry.RowId))
+            if (foundRows?.Contains(entry.RowId) == true)
             {
                 Unstage(entry);
                 entry.Report(MessageDeliveryKind.OutboxCommitted);
             }
-            else
+            // A missing row is an answer only when the session that ran the save answered.
+            else if (foundRows is null || entry.CommitFailure is not null || _isSessionLost)
             {
-                entry.IsOutcomeUnknown = false;
-                entry.CommitFailure = null;
+                Unstage(entry);
+                entry.Report(
+                    MessageDeliveryKind.OutboxOutcomeUnknown,
+                    entry.CommitFailure
+                        ?? failure
+                        ?? new OperationCanceledException(
+                            "The database did not answer the cancelled save."));
             }
         }
 
@@ -193,14 +222,27 @@ internal sealed class OutboxDeliveryNotifications
         => _written.Count > 0 && _transactionId == transactionId;
 
     /// <summary>
+    /// Records that a rollback to a savepoint or a failed insert may have discarded tracked rows.
+    /// </summary>
+    public void MarkUncertain(Guid transactionId)
+    {
+        if (IsTracking(transactionId))
+        {
+            _uncertainTransactionId = transactionId;
+        }
+    }
+
+    /// <summary>
     /// Returns the rows to look up before the current transaction commits, and discards the answer
     /// of an earlier commit.
     /// </summary>
     public Guid[] BeginProbe()
     {
         ClearProbe();
+        _isAsking = true;
+        _asked.UnionWith(_written.Select(entry => entry.RowId));
 
-        return [.. _written.Select(entry => entry.RowId)];
+        return [.. _asked];
     }
 
     /// <summary>
@@ -210,7 +252,7 @@ internal sealed class OutboxDeliveryNotifications
     /// <param name="failure">Why a transaction that can still commit cannot be asked.</param>
     public void Probed(HashSet<Guid>? foundRows, Exception? failure)
     {
-        _isProbed = true;
+        _isAsking = false;
         _foundRows = foundRows;
         _probeFailure = failure;
     }
@@ -227,12 +269,12 @@ internal sealed class OutboxDeliveryNotifications
         {
             var isStaged = IsStaged(entry);
 
-            if (committed && _probeFailure is not null)
+            if (committed && _probeFailure is not null && _asked.Contains(entry.RowId))
             {
                 Unstage(entry);
                 entry.Report(MessageDeliveryKind.OutboxOutcomeUnknown, _probeFailure);
             }
-            else if (committed && (_foundRows?.Contains(entry.RowId) ?? !isStaged))
+            else if (committed && (Find(entry) ?? !isStaged))
             {
                 Unstage(entry);
                 entry.Report(MessageDeliveryKind.OutboxCommitted);
@@ -274,15 +316,15 @@ internal sealed class OutboxDeliveryNotifications
             return;
         }
 
-        // Without an answer of the probe the commit was not sent and the transaction is still open.
-        if (!_isProbed)
+        // A question that did not end means the commit was not sent and the transaction is open.
+        if (_isAsking)
         {
             return;
         }
 
         foreach (var entry in _written)
         {
-            if (!rejected && _foundRows?.Contains(entry.RowId) != false)
+            if (!rejected && Find(entry) != false)
             {
                 Unstage(entry);
                 entry.Report(MessageDeliveryKind.OutboxOutcomeUnknown, exception);
@@ -299,7 +341,7 @@ internal sealed class OutboxDeliveryNotifications
     public void Abandon()
     {
         AbandonTransaction();
-        ResolveSaving(MessageDeliveryKind.OutboxOutcomeUnknown);
+        ResolveStoppedSave();
 
         foreach (var entry in _staged.Values)
         {
@@ -355,6 +397,10 @@ internal sealed class OutboxDeliveryNotifications
     private bool IsStaged(Entry entry)
         => entry.Entity is { } entity && _staged.ContainsKey(entity);
 
+    // Whether the database holds the row, or null when it did not say.
+    private bool? Find(Entry entry)
+        => _asked.Contains(entry.RowId) ? _foundRows?.Contains(entry.RowId) : null;
+
     private void Unstage(Entry entry)
     {
         if (entry.Entity is { } entity)
@@ -368,6 +414,7 @@ internal sealed class OutboxDeliveryNotifications
         _transactionId = transactionId;
         _isExternalTransaction = transactionId == externalTransactionId;
         _written.Add(entry);
+        _asked.Remove(entry.RowId);
     }
 
     private void ResolveReplacedTransaction(DbContext context)
@@ -380,19 +427,21 @@ internal sealed class OutboxDeliveryNotifications
     }
 
     // A transaction that ends unobserved rolled back, unless the application owns it outside
-    // EF Core.
+    // EF Core. A staged entry is reported by its next save or with the disposal of the context.
     private void AbandonTransaction()
     {
         foreach (var entry in _written)
         {
-            if (_isExternalTransaction)
+            if (!IsStaged(entry))
             {
-                Unstage(entry);
-                entry.Report(MessageDeliveryKind.OutboxOutcomeUnknown);
+                entry.Report(
+                    _isExternalTransaction
+                        ? MessageDeliveryKind.OutboxOutcomeUnknown
+                        : MessageDeliveryKind.OutboxRolledBack);
             }
-            else if (!IsStaged(entry))
+            else if (_isExternalTransaction)
             {
-                entry.Report(MessageDeliveryKind.OutboxRolledBack);
+                entry.IsOutcomeUnknown = true;
             }
         }
 
@@ -408,21 +457,28 @@ internal sealed class OutboxDeliveryNotifications
 
     private void ClearProbe()
     {
-        _isProbed = false;
+        _isAsking = false;
+        _asked.Clear();
         _foundRows = null;
         _probeFailure = null;
     }
 
-    private void ResolveSaving(MessageDeliveryKind kind)
+    // EF Core reports neither a success nor a failure for a save that an interceptor stopped.
+    private void ResolveStoppedSave()
     {
         foreach (var entry in _saving)
         {
             Unstage(entry);
-            entry.Report(kind);
+            entry.Report(
+                MessageDeliveryKind.OutboxOutcomeUnknown,
+                entry.Failure ?? SaveStopped());
         }
 
         _saving.Clear();
     }
+
+    private static InvalidOperationException SaveStopped()
+        => new("The save was stopped before it reported an outcome.");
 
     private sealed class Entry(
         MessageDeliveryObservers observers,

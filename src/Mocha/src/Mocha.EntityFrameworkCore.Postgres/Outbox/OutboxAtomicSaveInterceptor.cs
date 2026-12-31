@@ -1,17 +1,42 @@
+using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Mocha.EntityFrameworkCore;
+using Npgsql;
 
 namespace Mocha.Outbox;
 
 /// <summary>
-/// Rejects a save that would write added outbox messages outside a transaction, and gives the added outbox
-/// messages of a save the identifier of its transaction.
+/// Rejects a save that would write added outbox messages outside a transaction, gives the added
+/// outbox messages of a save the identifier of its transaction, and resolves what became of a save.
 /// </summary>
-internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
+internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor, IDbCommandInterceptor
 {
+    /// <inheritdoc />
+    public void CommandCanceled(DbCommand command, CommandEndEventData eventData)
+    {
+        // A cancellation that the server does not answer breaks the connection.
+        if (OutboxDeliveryNotifications.AnyCreated
+            && eventData.Context is { } context
+            && command.Connection is NpgsqlConnection connection
+            && connection.FullState.HasFlag(ConnectionState.Broken))
+        {
+            context.GetService<DbContextOutboxState>().Notifications?.SessionLost();
+        }
+    }
+
+    /// <inheritdoc />
+    public Task CommandCanceledAsync(
+        DbCommand command,
+        CommandEndEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        CommandCanceled(command, eventData);
+        return Task.CompletedTask;
+    }
+
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
@@ -173,7 +198,7 @@ internal sealed class OutboxAtomicSaveInterceptor : SaveChangesInterceptor
             state.Notifications?.SaveFailed(
                 context,
                 exception,
-                exception is DbUpdateConcurrencyException || OutboxRowQuery.IsRejected(exception));
+                OutboxRowQuery.IsRejected(exception));
         }
     }
 

@@ -12,6 +12,7 @@ using Mocha.Middlewares;
 using Mocha.Outbox;
 using Mocha.Transport.InMemory;
 using Npgsql;
+using IsolationLevel = System.Data.IsolationLevel;
 
 namespace Mocha.EntityFrameworkCore.Postgres.Tests;
 
@@ -1239,6 +1240,352 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         Assert.Equal(0, await harness.CountRowsAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishAsync_Should_ReportCommitted_When_RowIsWrittenDuringCommit(
+        bool stageWithContext)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await StageAsync(db, bus, stageWithContext, 1);
+        harness.CommitHook.OnCommitting = () => StageAsync(db, bus, stageWithContext, 2);
+
+        // act
+        await transaction.CommitAsync(TestToken);
+
+        // assert
+        Assert.Equal([[Staged, Committed], [Staged, Committed]], harness.Observer.ByMessage());
+        Assert.Equal(2, await harness.CountRowsAsync());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task PublishAsync_Should_ReportOutcomeUnknown_When_ConnectionIsLostAfterWriteInCommit(
+        bool stageWithContext,
+        bool writesBeforeCommit)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await harness.TerminateCommitsAsync();
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        if (writesBeforeCommit)
+        {
+            await StageAsync(db, bus, stageWithContext, 1);
+        }
+
+        harness.CommitHook.OnCommitting = () => StageAsync(db, bus, stageWithContext, 2);
+
+        // act
+        var failure = await Record.ExceptionAsync(() => transaction.CommitAsync(TestToken));
+
+        // assert
+        var outcomes = harness.Observer.Events.Where(e => e.Kind != Staged).ToArray();
+        Assert.NotNull(failure);
+        Assert.Equal(writesBeforeCommit ? 2 : 1, outcomes.Length);
+        Assert.All(outcomes, e => Assert.Equal((Unknown, failure), (e.Kind, e.Exception)));
+        Assert.Equal(0, await harness.CountRowsAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportCommitted_When_StoppedSaveIsRetriedDuringCommit()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+        harness.SaveStopper.IsStopping = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync(TestToken));
+        harness.SaveStopper.IsStopping = false;
+        harness.CommitHook.OnCommitting = () => db.SaveChangesAsync(TestToken);
+
+        // act
+        await transaction.CommitAsync(TestToken);
+
+        // assert
+        Assert.Equal([[Staged, Committed]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task SaveChangesAsync_Should_ReportCommittedOnce_When_FailedExternalSaveIsRetried(
+        bool isCancelled,
+        bool useSecondTransaction)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await harness.ExecuteAsync("""INSERT INTO orders ("Id") VALUES (1)""");
+        await using var connection = new NpgsqlConnection(harness.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var external = await connection.BeginTransactionAsync(TestToken);
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        db.Database.SetDbConnection(connection);
+        await db.Database.UseTransactionAsync(external, TestToken);
+        await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+        if (isCancelled)
+        {
+            await CancelSaveAsync(harness, db);
+        }
+        else
+        {
+            var duplicate = db.Orders.Add(new Order { Id = 1 });
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestToken));
+            duplicate.State = EntityState.Detached;
+        }
+
+        await db.Database.UseTransactionAsync(null, TestToken);
+        await external.RollbackAsync(TestToken);
+
+        // act
+        await using var second = useSecondTransaction
+            ? await db.Database.BeginTransactionAsync(TestToken)
+            : null;
+        await db.SaveChangesAsync(TestToken);
+        if (second is not null)
+        {
+            await second.CommitAsync(TestToken);
+        }
+
+        // assert
+        Assert.Equal([[Staged, Committed]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportRolledBack_When_ExternalSaveIsRejected()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await harness.RejectInsertsAsync();
+        await using var connection = new NpgsqlConnection(harness.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var external = await connection.BeginTransactionAsync(TestToken);
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            db.Database.SetDbConnection(connection);
+            await db.Database.UseTransactionAsync(external, TestToken);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestToken));
+        }
+
+        // assert
+        Assert.Equal([[Staged, RolledBack]], harness.Observer.ByMessage());
+        Assert.Equal(0, await harness.CountRowsAsync());
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_ReportOutcomeUnknown_When_ExternalConnectionIsLost()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await harness.TerminateInsertsAsync();
+        await using var connection = new NpgsqlConnection(harness.ConnectionString);
+        await connection.OpenAsync(TestToken);
+        await using var external = await connection.BeginTransactionAsync(TestToken);
+
+        // act
+        await using (var scope = harness.Provider.CreateAsyncScope())
+        {
+            var (db, bus) = Resolve(scope);
+            db.Database.SetDbConnection(connection);
+            await db.Database.UseTransactionAsync(external, TestToken);
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+            await Assert.ThrowsAnyAsync<Exception>(() => db.SaveChangesAsync(TestToken));
+        }
+
+        // assert
+        Assert.NotNull(harness.Observer.Events[^1].Exception);
+        Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage());
+        Assert.Equal(0, await harness.CountRowsAsync());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task SaveChangesAsync_Should_ReportOutcomeUnknown_When_CancellationIsNotAnswered(
+        bool usesImplicitTransaction,
+        bool holdsConnection)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var blocker = await harness.BlockInsertsAsync(
+            ignoresCancellation: true,
+            atCommit: usesImplicitTransaction);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        var blocked = WaitForNoticeAsync(db);
+        if (holdsConnection)
+        {
+            await db.Database.OpenConnectionAsync(TestToken);
+        }
+
+        if (usesImplicitTransaction)
+        {
+            db.Orders.Add(new Order { Id = 1 });
+        }
+
+        await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+        var save = db.SaveChangesAsync(cancellation.Token);
+        await blocked;
+
+        // act
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<Exception>(() => save);
+        await Harness.WaitForBlockedInsertAsync(blocker);
+
+        // assert
+        Assert.NotNull(harness.Observer.Events[^1].Exception);
+        Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishAsync_Should_ReportOutcomeUnknown_When_CancellationIsNotAnswered(
+        bool holdsConnection)
+    {
+        // arrange
+        await using var harness = await StartAsync(requireTransaction: false);
+        await using var blocker = await harness.BlockInsertsAsync(ignoresCancellation: true);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        var blocked = WaitForNoticeAsync(db);
+        if (holdsConnection)
+        {
+            await db.Database.OpenConnectionAsync(TestToken);
+        }
+
+        var publish = bus.PublishAsync(new OrderPlaced(1), cancellation.Token).AsTask();
+        await blocked;
+
+        // act
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<Exception>(() => publish);
+        await Harness.WaitForBlockedInsertAsync(blocker);
+
+        // assert
+        Assert.NotNull(harness.Observer.Events[^1].Exception);
+        Assert.Equal([[Staged, Unknown]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishAsync_Should_ReportCommitted_When_SerializableTransactionsInterleave(
+        bool stageWithContext)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var seedScope = harness.Provider.CreateAsyncScope();
+        var (seed, seedBus) = Resolve(seedScope);
+        await StageInTransactionAsync(seed, seedBus, stageWithContext);
+        await harness.ExecuteAsync("ANALYZE outbox_messages");
+        await using var firstScope = harness.Provider.CreateAsyncScope();
+        await using var secondScope = harness.Provider.CreateAsyncScope();
+        var (firstDb, firstBus) = Resolve(firstScope);
+        var (secondDb, secondBus) = Resolve(secondScope);
+        await using var first = await firstDb.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            TestToken);
+        await using var second = await secondDb.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            TestToken);
+        await StageAsync(firstDb, firstBus, stageWithContext, 2);
+        await StageAsync(secondDb, secondBus, stageWithContext, 3);
+        // The first transaction commits between the question and the commit of the second one.
+        harness.CommitHook.OnCommitting = () => first.CommitAsync(TestToken);
+
+        // act
+        await second.CommitAsync(TestToken);
+
+        // assert
+        Assert.Equal(
+            [[Staged, Committed], [Staged, Committed], [Staged, Committed]],
+            harness.Observer.ByMessage());
+        Assert.Equal(3, await harness.CountRowsAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishAsync_Should_ReportRolledBack_When_AbortedSerializableTransactionCommits(
+        bool stageWithContext)
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            TestToken);
+        await StageAsync(db, bus, stageWithContext, 1);
+        await Assert.ThrowsAsync<PostgresException>(
+            () => db.Database.ExecuteSqlRawAsync("SELECT 1 / 0", TestToken));
+
+        // act
+        await transaction.CommitAsync(TestToken);
+
+        // assert
+        Assert.Equal([[Staged, RolledBack]], harness.Observer.ByMessage());
+        Assert.Equal(0, await harness.CountRowsAsync());
+    }
+
+    private static async Task StageInTransactionAsync(
+        OutcomeDbContext db,
+        IMessageBus bus,
+        bool stageWithContext)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(TestToken);
+        await StageAsync(db, bus, stageWithContext, 1);
+        await transaction.CommitAsync(TestToken);
+    }
+
+    // Cancels the save after the server ran its command.
+    private static async Task CancelSaveAsync(Harness harness, OutcomeDbContext db)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        harness.CommandStopper.OnExecuted = () =>
+        {
+            cancellation.Cancel();
+            cancellation.Token.ThrowIfCancellationRequested();
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => db.SaveChangesAsync(cancellation.Token));
+        harness.CommandStopper.OnExecuted = null;
+    }
+
+    private static Task WaitForNoticeAsync(OutcomeDbContext db)
+    {
+        var notice = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ((NpgsqlConnection)db.Database.GetDbConnection()).Notice += (_, _) => notice.TrySetResult();
+
+        return notice.Task.WaitAsync(s_timeout, TestToken);
+    }
+
     private static async Task CommitAsync(IDbContextTransaction transaction, bool synchronously)
     {
         if (synchronously)
@@ -1285,6 +1632,7 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         var observer = new OutcomeObserver();
         var saveStopper = new SaveStopper();
         var commandStopper = new CommandStopper();
+        var commitHook = new CommitHook();
         var services = new ServiceCollection();
         configure?.Invoke(services);
         services.AddLogging();
@@ -1292,7 +1640,9 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
 
         void ConfigureDbContext(DbContextOptionsBuilder options)
         {
-            options.UseTestNpgsql(connectionString).AddInterceptors(saveStopper, commandStopper);
+            options
+                .UseTestNpgsql(connectionString)
+                .AddInterceptors(saveStopper, commandStopper, commitHook);
 
             if (retryOnFailure)
             {
@@ -1343,7 +1693,13 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
             await db.Database.EnsureCreatedAsync(TestToken);
         }
 
-        return new Harness(connectionString, provider, observer, saveStopper, commandStopper);
+        return new Harness(
+            connectionString,
+            provider,
+            observer,
+            saveStopper,
+            commandStopper,
+            commitHook);
     }
 
     private sealed class Harness(
@@ -1351,7 +1707,8 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         ServiceProvider provider,
         OutcomeObserver observer,
         SaveStopper saveStopper,
-        CommandStopper commandStopper)
+        CommandStopper commandStopper,
+        CommitHook commitHook)
         : IAsyncDisposable
     {
         private const string CountRowsSql = "SELECT COUNT(*) FROM outbox_messages";
@@ -1368,6 +1725,8 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         public SaveStopper SaveStopper => saveStopper;
 
         public CommandStopper CommandStopper => commandStopper;
+
+        public CommitHook CommitHook => commitHook;
 
         public async Task<Guid> ReadRowIdAsync()
         {
@@ -1447,18 +1806,41 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
         public Task RejectInsertsAsync()
             => ExecuteAsync("ALTER TABLE outbox_messages ADD CONSTRAINT reject_rows CHECK (false)");
 
-        public async Task<NpgsqlConnection> BlockInsertsAsync()
+        /// <summary>
+        /// Holds every insert of an outbox row, or its commit, until the returned connection
+        /// releases it. The server can be told to ignore the cancellation of the waiting statement.
+        /// </summary>
+        public async Task<NpgsqlConnection> BlockInsertsAsync(
+            bool ignoresCancellation = false,
+            bool atCommit = false)
         {
+            var wait = ignoresCancellation
+                ? """
+                  LOOP
+                      BEGIN
+                          PERFORM pg_advisory_xact_lock(42);
+                          EXIT;
+                      EXCEPTION WHEN query_canceled THEN NULL;
+                      END;
+                  END LOOP;
+                  """
+                : "PERFORM pg_advisory_xact_lock(42);";
+            var trigger = atCommit
+                ? """
+                  CONSTRAINT TRIGGER wait_at_commit AFTER INSERT ON outbox_messages
+                  DEFERRABLE INITIALLY DEFERRED
+                  """
+                : "TRIGGER wait_before_insert BEFORE INSERT ON outbox_messages";
+
             await ExecuteAsync(
-                """
+                $"""
                 CREATE FUNCTION wait_for_test() RETURNS trigger AS $$
                 BEGIN
                     RAISE NOTICE 'the insert waits';
-                    PERFORM pg_advisory_xact_lock(42);
+                    {wait}
                     RETURN NEW;
                 END $$ LANGUAGE plpgsql;
-                CREATE TRIGGER wait_before_insert BEFORE INSERT ON outbox_messages
-                    FOR EACH ROW EXECUTE FUNCTION wait_for_test();
+                CREATE {trigger} FOR EACH ROW EXECUTE FUNCTION wait_for_test();
                 """);
             var blocker = new NpgsqlConnection(_unenlisted);
             await blocker.OpenAsync(TestToken);
@@ -1466,6 +1848,17 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
             await command.ExecuteNonQueryAsync(TestToken);
 
             return blocker;
+        }
+
+        /// <summary>
+        /// Releases the held insert and returns once its transaction ended.
+        /// </summary>
+        public static async Task WaitForBlockedInsertAsync(NpgsqlConnection blocker)
+        {
+            await using var command = new NpgsqlCommand(
+                "SELECT pg_advisory_unlock(42); SELECT pg_advisory_lock(42)",
+                blocker);
+            await command.ExecuteNonQueryAsync(TestToken);
         }
 
         public Task RejectCommitsAsync()
@@ -1547,6 +1940,26 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
             }
 
             return new(result);
+        }
+    }
+
+    private sealed class CommitHook : DbTransactionInterceptor
+    {
+        public Func<Task>? OnCommitting { get; set; }
+
+        public override async ValueTask<InterceptionResult> TransactionCommittingAsync(
+            DbTransaction transaction,
+            TransactionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default)
+        {
+            if (OnCommitting is { } onCommitting)
+            {
+                OnCommitting = null;
+                await onCommitting();
+            }
+
+            return result;
         }
     }
 

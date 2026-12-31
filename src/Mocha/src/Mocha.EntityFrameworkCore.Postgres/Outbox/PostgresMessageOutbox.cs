@@ -180,6 +180,10 @@ internal sealed class PostgresMessageOutbox : IMessageOutbox, ITransactionalMess
                     {
                         state.Notifications?.InsertRejected(id);
                     }
+                    else
+                    {
+                        state.Notifications?.MarkUncertain(transactionId);
+                    }
 
                     throw;
                 }
