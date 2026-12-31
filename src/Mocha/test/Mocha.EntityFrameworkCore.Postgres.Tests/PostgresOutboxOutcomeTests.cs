@@ -1438,6 +1438,33 @@ public sealed class PostgresOutboxOutcomeTests(
     }
 
     [Fact]
+    public async Task SaveChangesAsync_Should_ReportCommitted_When_AmbientTransactionLeavesAbort()
+    {
+        // arrange
+        await using var harness = await StartAsync();
+        await using var scope = harness.Provider.CreateAsyncScope();
+        var (db, bus) = Resolve(scope);
+
+        // act
+        using (var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await db.Database.OpenConnectionAsync(TestToken);
+            await db.Database.ExecuteSqlRawAsync("SAVEPOINT a", TestToken);
+            await Assert.ThrowsAsync<PostgresException>(
+                () => db.Database.ExecuteSqlRawAsync("SELECT 1/0", TestToken));
+            await db.Outbox(bus).PublishAsync(new OrderPlaced(1), TestToken);
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestToken));
+            await db.Database.ExecuteSqlRawAsync("ROLLBACK TO SAVEPOINT a", TestToken);
+            await db.SaveChangesAsync(TestToken);
+            transaction.Complete();
+        }
+
+        // assert
+        Assert.Equal([[Staged, Committed]], harness.Observer.ByMessage());
+        Assert.Equal(1, await harness.CountRowsAsync());
+    }
+
+    [Fact]
     public async Task PublishAsync_Should_AskAgain_When_ContextUsesReleasedTransactionAgain()
     {
         // arrange
@@ -2938,17 +2965,23 @@ public sealed class PostgresOutboxOutcomeTests(
             bool ignoresCancellation = false,
             bool atCommit = false)
         {
+            const string noticeAndLock =
+                """
+                RAISE NOTICE 'the insert waits';
+                PERFORM pg_advisory_xact_lock(42);
+                """;
+            // The notice is raised inside the block, so every cancellation after it is ignored.
             var wait = ignoresCancellation
-                ? """
+                ? $"""
                   LOOP
                       BEGIN
-                          PERFORM pg_advisory_xact_lock(42);
+                          {noticeAndLock}
                           EXIT;
                       EXCEPTION WHEN query_canceled THEN NULL;
                       END;
                   END LOOP;
                   """
-                : "PERFORM pg_advisory_xact_lock(42);";
+                : noticeAndLock;
             var trigger = atCommit
                 ? """
                   CONSTRAINT TRIGGER wait_at_commit AFTER INSERT ON outbox_messages
@@ -2960,7 +2993,6 @@ public sealed class PostgresOutboxOutcomeTests(
                 $"""
                 CREATE FUNCTION wait_for_test() RETURNS trigger AS $$
                 BEGIN
-                    RAISE NOTICE 'the insert waits';
                     {wait}
                     RETURN NEW;
                 END $$ LANGUAGE plpgsql;

@@ -124,7 +124,11 @@ internal sealed class DbContextOutboxState : IResettableService, IDisposable
                 }
             }
 
-            _ambientInquiries[ambient] = (ambient.TransactionInformation, connection, inquiry);
+            // A read that failed, as in an aborted transaction, is read again by the next save.
+            if (inquiry.TransactionId is not null)
+            {
+                _ambientInquiries[ambient] = (ambient.TransactionInformation, connection, inquiry);
+            }
 
             return inquiry;
         }
