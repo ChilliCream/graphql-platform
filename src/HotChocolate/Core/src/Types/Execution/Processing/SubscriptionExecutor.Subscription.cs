@@ -347,10 +347,21 @@ internal sealed partial class SubscriptionExecutor
 
                 // last but not least we can invoke the subscribe resolver which will subscribe
                 // to the underlying pub/sub-system yielding the source stream.
-                var sourceStream =
-                    await rootSelection.Field.SubscribeResolver!
-                        .Invoke(middlewareContext)
-                        .ConfigureAwait(false);
+                ISourceStream sourceStream;
+
+                try
+                {
+                    sourceStream =
+                        await rootSelection.Field.SubscribeResolver!
+                            .Invoke(middlewareContext)
+                            .ConfigureAwait(false);
+                }
+                catch (GraphQLException ex)
+                {
+                    middlewareContext.ReportError(ex);
+                    throw new GraphQLException(operationContext.Result.Errors);
+                }
+
                 _scopedContextData = middlewareContext.ScopedContextData;
 
                 if (operationContext.Result.Errors.Count > 0)

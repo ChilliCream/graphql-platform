@@ -2,7 +2,7 @@ using HotChocolate.Resolvers.Expressions;
 
 namespace HotChocolate.Resolvers;
 
-public class ResolverDescriptorTests
+public sealed class ResolverDescriptorTests
 {
     [Fact]
     public void Create_With_ResolverType_Object()

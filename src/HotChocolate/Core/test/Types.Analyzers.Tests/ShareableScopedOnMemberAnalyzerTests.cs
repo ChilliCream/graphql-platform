@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class ShareableScopedOnMemberAnalyzerTests
+public sealed class ShareableScopedOnMemberAnalyzerTests
 {
     [Fact]
     public async Task Method_WithScopedTrue_RaisesError()

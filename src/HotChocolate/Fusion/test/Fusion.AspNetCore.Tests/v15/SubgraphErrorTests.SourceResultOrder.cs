@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 
 namespace HotChocolate.Fusion;
 
-public partial class SubgraphErrorTests
+public sealed partial class SubgraphErrorTests
 {
     private TestServer CreateOrderedSubgraph(string name, string schema, string payload, SourceResultOrder order)
         => CreateSourceSchema(name, schema, mockHttpResponse: async _ =>

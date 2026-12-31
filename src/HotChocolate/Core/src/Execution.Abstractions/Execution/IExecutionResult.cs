@@ -24,13 +24,7 @@ public interface IExecutionResult : IFeatureProvider, IAsyncDisposable
     /// </summary>
     ImmutableDictionary<string, object?> ContextData
     {
-        get =>
-            Features.Get<ImmutableDictionary<string, object?>>()
-#if NET10_0_OR_GREATER
-                ?? [];
-#else
-                ?? ImmutableDictionary<string, object?>.Empty;
-#endif
+        get => Features.Get<ImmutableDictionary<string, object?>>() ?? [];
         set => Features.Set(value);
     }
 

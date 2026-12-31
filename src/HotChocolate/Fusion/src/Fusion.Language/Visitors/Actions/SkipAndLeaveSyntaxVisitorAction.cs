@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Language;
 
-internal class SkipAndLeaveSyntaxVisitorAction : ISyntaxVisitorAction
+internal sealed class SkipAndLeaveSyntaxVisitorAction : ISyntaxVisitorAction
 {
     public SyntaxVisitorActionKind Kind => SyntaxVisitorActionKind.SkipAndLeave;
 }

@@ -25,7 +25,7 @@ internal static class InterfaceObjectDirectiveParser
                 if (schemaValue is not EnumValueNode { Value: { Length: > 0 } schemaName })
                 {
                     throw new InvalidOperationException(
-                        $"The directive `@fusion__interfaceObject` has an invalid value for `schema`.\r\n{directive}");
+                        $"The directive '@fusion__interfaceObject' has an invalid value for 'schema'.\r\n{directive}");
                 }
 
                 temp.Add(new SchemaKey(schemaName));

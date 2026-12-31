@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class StreamDirectivesAreUsedOnListFieldsTests
+public sealed class StreamDirectivesAreUsedOnListFieldsTests
     : DocumentValidatorVisitorTestBase
 {
     public StreamDirectivesAreUsedOnListFieldsTests()

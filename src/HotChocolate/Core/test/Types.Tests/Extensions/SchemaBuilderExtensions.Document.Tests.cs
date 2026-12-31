@@ -2,7 +2,7 @@ using IOPath = System.IO.Path;
 
 namespace HotChocolate;
 
-public class SchemaBuilderExtensionsDocumentTests
+public sealed class SchemaBuilderExtensionsDocumentTests
 {
     [Fact]
     public void AddDocumentFromFile_Builder_Is_Null()

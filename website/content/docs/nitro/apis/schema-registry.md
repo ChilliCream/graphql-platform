@@ -99,13 +99,13 @@ To set up a schema registry, first, visit `nitro.chillicream.com` and sign up fo
 
 After installing Nitro CLI, create a new API either through the Nitro App or the CLI. In the app, simply right-click the document explorer and select "New API." If you prefer using the CLI, ensure you're logged in with the command `nitro login`, then create a new API with the command `nitro api create`. With these steps complete, you are ready to start using the schema registry.
 
-To get the id of your API, use the command `nitro api list`. This command will list all of your APIs, their names, and their ids. You will need the id of your API to perform most operations on the schema registry.
+To get the ID of your API, use the command `nitro api list`. This command will list all of your APIs, their names, and their IDs. You will need the ID of your API to perform most operations on the schema registry.
 
 # Integrating with Continuous Integration
 
 Integrating the schema registry and into your Continuous Integration/Continuous Deployment (CI/CD) pipeline maximizes their benefits. It ensures that the schemas in your API are always up-to-date and tested against potential breaking changes.
 
-To interact with the schema registry from the pipeline, you will need an API key. You can generate an api key directly with Nitro CLI using the command `nitro api-key create`. Make sure to copy the key and store it in a secure location. The key will not be displayed again.
+To interact with the schema registry from the pipeline, you will need an API key. You can generate an API key directly with Nitro CLI using the command `nitro api-key create`. Make sure to copy the key and store it in a secure location. The key will not be displayed again.
 
 You can then use the key to authenticate with the schema registry using the `--api-key` option.
 

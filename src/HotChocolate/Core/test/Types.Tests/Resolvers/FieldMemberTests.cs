@@ -3,7 +3,7 @@ using System.Reflection;
 
 namespace HotChocolate.Resolvers;
 
-public class FieldMemberTests
+public sealed class FieldMemberTests
 {
     [Fact]
     public void Create()

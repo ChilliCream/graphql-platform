@@ -2,7 +2,7 @@ using System.Text;
 
 namespace StrawberryShake.Transport.WebSockets.Protocols;
 
-public class GraphQLWebSocketWriterExtensionTests
+public sealed class GraphQLWebSocketWriterExtensionTests
 {
     [Fact]
     public async Task WriteStartOperationMessage_WithOperation_IsMatch()

@@ -6,7 +6,7 @@ using static StrawberryShake.CodeGeneration.Mappers.TestDataHelper;
 
 namespace StrawberryShake.CodeGeneration.Mappers;
 
-public class TypeDescriptorMapperTests
+public sealed class TypeDescriptorMapperTests
 {
     [Fact]
     public async Task MapClientTypeDescriptors()

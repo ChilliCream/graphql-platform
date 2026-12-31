@@ -4,7 +4,7 @@ using HotChocolate.Execution;
 namespace HotChocolate.Data;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class FilteringAndPaging(SchemaCache cache)
+public sealed class FilteringAndPaging(SchemaCache cache)
 {
     private static readonly Foo[] s_fooEntities = [new() { Bar = true }, new() { Bar = false }];
 

@@ -1,5 +1,5 @@
 {
-  "message": "Field \u0022pet\u0022 of type \u0022Human\u0022 must have a selection of subfields. Did you mean \u0022pet { ... }\u0022?",
+  "message": "Field \u0027pet\u0027 of type \u0027Human\u0027 must have a selection of subfields. Did you mean \u0027pet { ... }\u0027?",
   "locations": [
     {
       "line": 2,

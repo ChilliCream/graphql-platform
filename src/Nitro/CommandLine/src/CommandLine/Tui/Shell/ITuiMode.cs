@@ -36,13 +36,13 @@ internal interface ITuiMode
     IRenderable Render(int width, int height);
 
     /// <summary>
-    /// The selected task id, or null when the mode has no selected task.
-    /// The shell uses this id for task-specific actions.
+    /// The selected task ID, or null when the mode has no selected task.
+    /// The shell uses this ID for task-specific actions.
     /// </summary>
     string? SelectedTaskId => null;
 
     /// <summary>
-    /// Requests selection of the task with the given id.
+    /// Requests selection of the task with the given ID.
     /// The default implementation does nothing.
     /// </summary>
     void SelectTask(string id)

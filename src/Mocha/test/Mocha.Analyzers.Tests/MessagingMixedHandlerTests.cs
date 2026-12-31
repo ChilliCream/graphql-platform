@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingMixedHandlerTests
+public sealed class MessagingMixedHandlerTests
 {
     [Fact]
     public async Task Generate_AllHandlerKinds_MatchesSnapshot()

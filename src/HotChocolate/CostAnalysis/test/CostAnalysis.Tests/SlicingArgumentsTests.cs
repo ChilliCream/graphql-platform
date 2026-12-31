@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.CostAnalysis;
 
-public class SlicingArgumentsTests
+public sealed class SlicingArgumentsTests
 {
     [Fact]
     public async Task SlicingArguments_Non_Specified()

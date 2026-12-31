@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class InMemoryTopicTests
+public sealed class InMemoryTopicTests
 {
     [Fact]
     public async Task Send_delivers_envelope_to_bound_queue()

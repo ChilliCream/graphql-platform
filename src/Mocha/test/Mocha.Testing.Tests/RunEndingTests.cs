@@ -191,7 +191,7 @@ public sealed class RunEndingTests
         Assert.True(stoppedByToken);
         Assert.Equal(
             cancellation.Token,
-            Assert.IsAssignableFrom<OperationCanceledException>(error).CancellationToken);
+            Assert.IsType<OperationCanceledException>(error, exactMatch: false).CancellationToken);
         Assert.Equal(["desk"], next.Consumed<Reserved>().Select(m => m.ConsumerName));
     }
 

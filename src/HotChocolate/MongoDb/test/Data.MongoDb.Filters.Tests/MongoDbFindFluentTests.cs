@@ -11,7 +11,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data.MongoDb.Filters;
 
-public class MongoDbFindFluentTests
+public sealed class MongoDbFindFluentTests
 {
     private static readonly Foo[] s_fooEntities =
     [

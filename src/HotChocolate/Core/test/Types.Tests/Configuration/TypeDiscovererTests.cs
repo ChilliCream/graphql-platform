@@ -7,7 +7,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate.Configuration;
 
-public class TypeDiscovererTests
+public sealed class TypeDiscovererTests
 {
     private readonly ITypeInspector _typeInspector = new DefaultTypeInspector();
 

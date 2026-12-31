@@ -138,7 +138,6 @@ public sealed class PostgresOutboxTransactionTests(PostgresFixture fixture) : IC
         Assert.Equal((0L, 1L), (rowsBeforeCommit, rowsAfterCommit));
     }
 
-#if NET9_0_OR_GREATER
     [Fact]
     public async Task CommitAsync_Should_SignalOnce_When_TransactionWroteMessages()
     {
@@ -206,7 +205,6 @@ public sealed class PostgresOutboxTransactionTests(PostgresFixture fixture) : IC
         // assert
         Assert.Equal(1, signal.SetCallCount);
     }
-#endif
 
     [Fact]
     public async Task PublishAsync_Should_InsertRowWithTransaction_When_AmbientTransactionIsActive()

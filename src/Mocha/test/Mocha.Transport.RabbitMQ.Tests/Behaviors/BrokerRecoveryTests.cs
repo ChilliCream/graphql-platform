@@ -36,12 +36,17 @@ public sealed class BrokerRecoveryTests(RabbitMQFixture fixture)
         var messageBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
         await messageBus.PublishAsync(new OrderCreated { OrderId = "before-crash" }, deadline.Token);
         await gate.Started.Task.WaitAsync(TestTimeouts.Signal, deadline.Token);
+        var dispatcherConnection = await bus.Transport.Dispatcher.GetConnectionAsync();
+        var dispatcherConnectionLost = dispatcherConnection.WhenShutdownAsync();
 
         // act
         Task publish;
         await using (await fixture.Faults.KillBrokerAsync())
         {
             await gate.Cancelled.Task.WaitAsync(TestTimeouts.Signal, deadline.Token);
+
+            // a publish waits for the broker only once the dispatcher has seen its connection close
+            await dispatcherConnectionLost.WaitAsync(TestTimeouts.Signal, deadline.Token);
             publish = messageBus.PublishAsync(new OrderCreated { OrderId = "during-outage" }, deadline.Token).AsTask();
             await Assert.ThrowsAsync<TimeoutException>(() => publish.WaitAsync(TimeSpan.FromMilliseconds(200), deadline.Token));
         }

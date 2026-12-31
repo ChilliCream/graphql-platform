@@ -121,7 +121,7 @@ public sealed class DirectiveDefinitionCollection
             }
 
             throw new ArgumentException(
-                $"The directive definition `@{item.Name}` is already defined.",
+                $"The directive definition '@{item.Name}' is already defined.",
                 nameof(item));
         }
 

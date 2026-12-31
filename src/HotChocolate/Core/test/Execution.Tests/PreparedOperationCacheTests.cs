@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class PreparedOperationCacheTests
+public sealed class PreparedOperationCacheTests
 {
     [Fact]
     public async Task Operation_Cache_Should_Have_Configured_Capacity()

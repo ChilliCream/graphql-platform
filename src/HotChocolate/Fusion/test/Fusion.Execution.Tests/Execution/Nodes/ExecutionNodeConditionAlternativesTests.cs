@@ -5,7 +5,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
 
-public class ExecutionNodeConditionAlternativesTests : FusionTestBase
+public sealed class ExecutionNodeConditionAlternativesTests : FusionTestBase
 {
     private static readonly FusionSchemaDefinition s_schema = ComposeSchema(
         """

@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class IntrospectionTests : FusionTestBase
+public sealed class IntrospectionTests : FusionTestBase
 {
     [Fact]
     public async Task Fetch_Schema_Types_Name()

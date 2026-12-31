@@ -4,7 +4,7 @@ namespace HotChocolate.Types;
 /// Represents a non-null type.
 /// </summary>
 /// <remarks>
-/// this is just a marker type for the fluent code-first api.
+/// this is just a marker type for the fluent code-first API.
 /// </remarks>
 /// <typeparam name="T">
 /// The inner type.

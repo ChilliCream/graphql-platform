@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.PersistedOperations.InMemory;
 
-public class InMemoryOperationDocumentStorageTests
+public sealed class InMemoryOperationDocumentStorageTests
 {
     [Fact]
     public async Task Write_OperationDocument_To_Storage()

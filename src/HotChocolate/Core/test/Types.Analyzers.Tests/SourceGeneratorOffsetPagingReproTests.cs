@@ -19,7 +19,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class SourceGeneratorOffsetPagingReproTests
+public sealed class SourceGeneratorOffsetPagingReproTests
 {
     [Fact]
     public async Task QueryType_SourceGenerator_Path_Works_Like_AddQueryType_Path()
@@ -515,11 +515,7 @@ public class SourceGeneratorOffsetPagingReproTests
 
         IEnumerable<PortableExecutableReference> references =
         [
-#if NET8_0
-            .. Net80.References.All,
-#elif NET9_0
-            .. Net90.References.All,
-#elif NET10_0
+#if NET10_0
             .. Net100.References.All,
 #elif NET11_0
             .. Net110.References.All,

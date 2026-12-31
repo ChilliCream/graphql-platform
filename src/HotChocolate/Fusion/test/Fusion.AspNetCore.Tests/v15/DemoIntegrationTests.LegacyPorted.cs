@@ -3,7 +3,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public partial class DemoIntegrationTests
+public sealed partial class DemoIntegrationTests
 {
     [Fact]
     public async Task Authors_And_Reviews_AutoCompose()

@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class RequestExecutorTests
+public sealed class RequestExecutorTests
 {
     [Theory]
     [InlineData(0)]

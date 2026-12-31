@@ -8,7 +8,7 @@ internal sealed class NodeIdSerializerAccessor : INodeIdSerializerAccessor
     {
         get => _serializer ??
             throw new InvalidOperationException(
-                "The node id serializer has not been initialized yet.");
+                "The node ID serializer has not been initialized yet.");
     }
 
     public void OnSchemaCreated(Schema schema)

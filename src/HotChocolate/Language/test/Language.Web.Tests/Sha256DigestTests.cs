@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace HotChocolate.Language;
 
-public class Sha256DigestTests
+public sealed class Sha256DigestTests
 {
     [Theory]
     [InlineData(0)]

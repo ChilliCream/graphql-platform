@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class OperationVariableCoercionMiddlewareTests : FusionTestBase
+public sealed class OperationVariableCoercionMiddlewareTests : FusionTestBase
 {
     private const string SchemaText =
         """

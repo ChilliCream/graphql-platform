@@ -2,7 +2,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate;
 
-public class NameUtilsTests
+public sealed class NameUtilsTests
 {
     [Theory]
     [InlineData("1Bar")]
@@ -17,7 +17,7 @@ public class NameUtilsTests
     {
         var message = Assert.Throws<ArgumentException>(() => name.EnsureGraphQLName()).Message;
         Assert.Equal(
-            $"`{name}` is not a valid GraphQL name.{Environment.NewLine}"
+            $"'{name}' is not a valid GraphQL name.{Environment.NewLine}"
             + $"https://spec.graphql.org/September2025/#sec-Names{Environment.NewLine}"
             + " (Parameter 'name')",
             message.ReplaceLineEndings());

@@ -6,7 +6,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.LocalTypes;
 
-public class LocalTypesTest : ServerTestBase
+public sealed class LocalTypesTest : ServerTestBase
 {
     public LocalTypesTest(TestServerFactory serverFactory) : base(serverFactory)
     {

@@ -3,7 +3,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class InterfaceTests : FusionTestBase
+public sealed class InterfaceTests : FusionTestBase
 {
     # region interface { ... }
 

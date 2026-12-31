@@ -36,7 +36,7 @@ public interface ISocketSessionInterceptor
     /// The socket session.
     /// </param>
     /// <param name="operationSessionId">
-    /// The user-provided unique operation session id.
+    /// The user-provided unique operation session ID.
     /// </param>
     /// <param name="requestBuilder">
     /// The GraphQL request builder.
@@ -58,7 +58,7 @@ public interface ISocketSessionInterceptor
     /// The socket session.
     /// </param>
     /// <param name="operationSessionId">
-    /// The user-provided unique operation session id.
+    /// The user-provided unique operation session ID.
     /// </param>
     /// <param name="result">
     /// The result produced by executing the GraphQL request.
@@ -89,7 +89,7 @@ public interface ISocketSessionInterceptor
     /// The socket session.
     /// </param>
     /// <param name="operationSessionId">
-    /// The user-provided unique operation session id.
+    /// The user-provided unique operation session ID.
     /// </param>
     /// <param name="cancellationToken">
     /// The cancellation token.

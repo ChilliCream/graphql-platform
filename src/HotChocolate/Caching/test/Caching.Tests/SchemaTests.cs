@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Caching.Tests;
 
-public class SchemaTests
+public sealed class SchemaTests
 {
     [Fact]
     public async Task Allow_CacheControl_On_FieldDefinition()

@@ -310,7 +310,7 @@ Hot Chocolate version used in this video: [15.1.4](https://www.nuget.org/package
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `title`       | yes      | Page title and card heading.                                                                                             |
 | `description` | yes      | One sentence for the card, meta description, and Open Graph.                                                             |
-| `youtubeId`   | yes      | The 11-character YouTube video id. Quote it, so YAML always reads a string.                                              |
+| `youtubeId`   | yes      | The 11-character YouTube video ID. Quote it, so YAML always reads a string.                                              |
 | `duration`    | yes      | Running time as YouTube shows it, e.g. `"12:18"` or `"1:02:03"`.                                                         |
 | `uploadDate`  | yes      | The `uploadDate` from the YouTube watch page's HTML (`<meta itemprop="uploadDate">`). Its date must match the file name. |
 | `example`     | no       | `https://` link to the example source code. Adds the **Example source** button.                                          |

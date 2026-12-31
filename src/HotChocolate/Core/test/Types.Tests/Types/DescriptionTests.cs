@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class DescriptionTests
+public sealed class DescriptionTests
 {
     [Fact]
     public async Task Schema_With_All_Possible_Descriptions()

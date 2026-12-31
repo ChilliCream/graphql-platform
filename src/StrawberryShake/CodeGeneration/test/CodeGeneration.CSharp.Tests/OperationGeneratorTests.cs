@@ -2,7 +2,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class OperationGeneratorTests
+public sealed class OperationGeneratorTests
 {
     [Fact]
     public void Response_Name_Is_Correctly_Cased()

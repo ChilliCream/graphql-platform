@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Fusion.Language;
 
-internal class StringSyntaxWriter(StringSyntaxWriterOptions? options = null) : ISyntaxWriter
+internal sealed class StringSyntaxWriter(StringSyntaxWriterOptions? options = null) : ISyntaxWriter
 {
     private readonly StringSyntaxWriterOptions _options = options
         ?? new StringSyntaxWriterOptions();

@@ -15,7 +15,7 @@ internal interface IMemoryStore
 
     /// <summary>
     /// Saves a new curated memory: validates the type, tags, and actor,
-    /// allocates an id, and inserts it. Throws <see cref="ExitException"/>
+    /// allocates an ID, and inserts it. Throws <see cref="ExitException"/>
     /// when the type, a tag, or the actor is invalid.
     /// </summary>
     Task<MemoryRecord> SaveAsync(MemoryRecordCreation creation, CancellationToken cancellationToken);
@@ -36,19 +36,19 @@ internal interface IMemoryStore
     Task<MemoryRecord> ForgetAsync(string id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns the curated memory with the given id, or null when it does
+    /// Returns the curated memory with the given ID, or null when it does
     /// not exist.
     /// </summary>
     Task<MemoryRecord?> FindAsync(string id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns the curated memory with the given id, or throws
+    /// Returns the curated memory with the given ID, or throws
     /// <see cref="ExitException"/> when it does not exist.
     /// </summary>
     Task<MemoryRecord> GetRequiredAsync(string id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns curated memories by <c>updated_at</c> descending, then id, up
+    /// Returns curated memories by <c>updated_at</c> descending, then <c>id</c>, up
     /// to the given limit (unlimited when null).
     /// </summary>
     Task<IReadOnlyList<MemoryRecord>> GetRecentCuratedAsync(int? limit, CancellationToken cancellationToken);
@@ -57,7 +57,7 @@ internal interface IMemoryStore
     /// Searches curated memories by literal lexical match against
     /// <paramref name="query"/> (never interpreted as FTS5 query syntax),
     /// narrowed by tags (AND), type, and a minimum updated-at timestamp.
-    /// Ordered by FTS rank, then <c>updated_at</c> descending, then id, up
+    /// Ordered by FTS rank, then <c>updated_at</c> descending, then <c>id</c>, up
     /// to the given limit (unlimited when null).
     /// </summary>
     Task<IReadOnlyList<MemoryRecord>> SearchCuratedAsync(
@@ -69,25 +69,25 @@ internal interface IMemoryStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Captures a new journal entry: allocates an id and inserts it. Throws
+    /// Captures a new journal entry: allocates an ID and inserts it. Throws
     /// <see cref="ExitException"/> when the actor is invalid.
     /// </summary>
     Task<MemoryJournalEntry> LogAsync(MemoryJournalEntryCreation creation, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns the journal entry with the given id, or null when it does not
+    /// Returns the journal entry with the given ID, or null when it does not
     /// exist.
     /// </summary>
     Task<MemoryJournalEntry?> FindJournalEntryAsync(string id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns the journal entry with the given id, or throws
+    /// Returns the journal entry with the given ID, or throws
     /// <see cref="ExitException"/> when it does not exist.
     /// </summary>
     Task<MemoryJournalEntry> GetRequiredJournalEntryAsync(string id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns journal entries by <c>created_at</c> descending, then id, up
+    /// Returns journal entries by <c>created_at</c> descending, then <c>id</c>, up
     /// to the given limit (unlimited when null).
     /// </summary>
     Task<IReadOnlyList<MemoryJournalEntry>> GetRecentJournalAsync(int? limit, CancellationToken cancellationToken);
@@ -121,7 +121,7 @@ internal interface IMemoryStore
     /// <summary>
     /// Returns the curated memories and journal entries the given agent created,
     /// a promoted journal entry appearing once, as the curated memory. Ordered by
-    /// <c>created_at</c> descending, then id, up to the given limit (unlimited when
+    /// <c>created_at</c> descending, then <c>id</c>, up to the given limit (unlimited when
     /// null).
     /// </summary>
     Task<IReadOnlyList<MemoryParticipationEntry>> QueryParticipationAsync(

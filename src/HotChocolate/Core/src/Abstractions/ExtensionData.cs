@@ -29,7 +29,7 @@ public sealed class ExtensionData
         {
             if (_dict is null)
             {
-                throw new KeyNotFoundException($"The key {key} does not exist.");
+                throw new KeyNotFoundException($"The key '{key}' does not exist.");
             }
 
             return _dict[key];

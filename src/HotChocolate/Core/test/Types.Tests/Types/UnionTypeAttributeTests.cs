@@ -2,7 +2,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class UnionTypeAttributeTests
+public sealed class UnionTypeAttributeTests
 {
     [Fact]
     public void SetName_Union_Interface()

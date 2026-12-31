@@ -9,7 +9,7 @@ namespace Mocha.Analyzers.Tests;
 /// 1. Reflection for direct unit tests of CreateModuleName / SanitizeIdentifier.
 /// 2. Snapshot tests through the generator for end-to-end verification.
 /// </summary>
-public class ModuleNameHelperTests
+public sealed class ModuleNameHelperTests
 {
     private static readonly Type s_helperType =
         typeof(MediatorGenerator).Assembly

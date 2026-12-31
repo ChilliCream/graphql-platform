@@ -5,7 +5,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Fusion.Rewriters;
 
-public class InlineFragmentOperationRewriterTests
+public sealed class InlineFragmentOperationRewriterTests
 {
     [Fact]
     public void Inline_Into_ProductById_SelectionSet()

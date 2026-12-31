@@ -25,7 +25,8 @@ internal sealed class FieldSelectionMapContextNamesExtractor()
 
     protected override ISyntaxVisitorAction Enter(PathNode node, List<string> context)
     {
-        if (node.ContextName is { } contextName)
+        if (node.ContextName is { } contextName
+            && contextName.Value is not "context")
         {
             context.Add(contextName.Value);
         }

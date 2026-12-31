@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class NonNullFieldFailureTests
+public sealed class NonNullFieldFailureTests
 {
     [Fact]
     public async Task ExecuteAsync_Should_ReportEveryError_When_SeveralNonNullFieldsOfNullableObjectFail()

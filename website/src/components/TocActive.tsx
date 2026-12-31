@@ -12,7 +12,7 @@ export function TocActive({ sections }: { sections: SectionDescriptor[] }) {
   useEffect(() => {
     const allIds = sections.flatMap((s) => [s.id, ...s.childIds]);
     const sectionOf = new Map<string, string>();
-    // Maps any heading id to the h3 subtree that owns it, so a subtree's
+    // Maps any heading ID to the h3 subtree that owns it, so a subtree's
     // deeper (h4) links only reveal while that subtree is the active one.
     const subtreeOf = new Map<string, string>();
     for (const section of sections) {

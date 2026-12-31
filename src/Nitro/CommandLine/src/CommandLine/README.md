@@ -2,7 +2,7 @@
 
 ## "Secrets"
 
-Client Ids for the Nitro Backend are inserted during the release, otherwise they're empty string.
+Client IDs for the Nitro Backend are inserted during the release, otherwise they are empty strings.
 To run commands against the Backend locally, you'll have to create a `Directory.Build.user.props` file in this directory and specify the "secrets" inserted during a local build:
 
 ```xml

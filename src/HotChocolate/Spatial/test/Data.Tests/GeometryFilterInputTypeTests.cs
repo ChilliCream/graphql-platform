@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Spatial;
 
-public class GeometryFilterInputTypeTests
+public sealed class GeometryFilterInputTypeTests
     : FilterTestBase
 {
     [Fact]

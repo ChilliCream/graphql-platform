@@ -27,106 +27,355 @@ internal static class SelectionPathWalker
         ISelectionSetIndex selectionSetIndex,
         uint terminalSelectionSetId)
     {
-        IOutputTypeDefinition currentType = compositeSchema.GetOperationType(operationDefinitionNode.Operation);
-        var currentSelectionSetNode = operationDefinitionNode.SelectionSet;
-
+        IOutputTypeDefinition rootType =
+            compositeSchema.GetOperationType(operationDefinitionNode.Operation);
+        var rootSelectionSet = operationDefinitionNode.SelectionSet;
         var segments = new Stack<ISelectionPathSegment>();
 
-        for (var i = 0; i < path.Length; i++)
+        if (TryCollectSegments(
+            rootSelectionSet,
+            rootType,
+            path,
+            pathIndex: 0,
+            compositeSchema,
+            selectionSetIndex,
+            terminalSelectionSetId,
+            requireTerminalSelectionSetIdMatch: true,
+            segments))
         {
-            var segment = path[i];
+            return segments;
+        }
 
-            switch (segment.Kind)
+        segments.Clear();
+
+        if (TryCollectSegments(
+            rootSelectionSet,
+            rootType,
+            path,
+            pathIndex: 0,
+            compositeSchema,
+            selectionSetIndex,
+            terminalSelectionSetId,
+            requireTerminalSelectionSetIdMatch: false,
+            segments))
+        {
+            return segments;
+        }
+
+        return null;
+    }
+
+    private static bool TryCollectSegments(
+        SelectionSetNode currentSelectionSetNode,
+        IOutputTypeDefinition currentType,
+        SelectionPath path,
+        int pathIndex,
+        FusionSchemaDefinition compositeSchema,
+        ISelectionSetIndex selectionSetIndex,
+        uint terminalSelectionSetId,
+        bool requireTerminalSelectionSetIdMatch,
+        Stack<ISelectionPathSegment> segments)
+    {
+        if (pathIndex == path.Length)
+        {
+            return true;
+        }
+
+        var segment = path[pathIndex];
+
+        switch (segment.Kind)
+        {
+            case SelectionPathSegmentKind.Root or SelectionPathSegmentKind.Field:
+                return TryMatchFieldSegment(
+                    currentSelectionSetNode,
+                    currentType,
+                    path,
+                    pathIndex,
+                    segment.Name,
+                    compositeSchema,
+                    selectionSetIndex,
+                    terminalSelectionSetId,
+                    requireTerminalSelectionSetIdMatch,
+                    segments);
+
+            case SelectionPathSegmentKind.InlineFragment:
+                return TryMatchInlineFragmentSegment(
+                    currentSelectionSetNode,
+                    currentType,
+                    path,
+                    pathIndex,
+                    segment.Name,
+                    compositeSchema,
+                    selectionSetIndex,
+                    terminalSelectionSetId,
+                    requireTerminalSelectionSetIdMatch,
+                    segments);
+
+            default:
+                throw new NotImplementedException(
+                    $"Segment kind '{segment.Kind}' is not supported.");
+        }
+    }
+
+    private static bool TryMatchFieldSegment(
+        SelectionSetNode currentSelectionSetNode,
+        IOutputTypeDefinition currentType,
+        SelectionPath path,
+        int pathIndex,
+        string fieldAliasOrName,
+        FusionSchemaDefinition compositeSchema,
+        ISelectionSetIndex selectionSetIndex,
+        uint terminalSelectionSetId,
+        bool requireTerminalSelectionSetIdMatch,
+        Stack<ISelectionPathSegment> segments)
+    {
+        if (currentType is not FusionComplexTypeDefinition complexType)
+        {
+            return false;
+        }
+
+        var isTerminal = pathIndex == path.Length - 1;
+
+        foreach (var selection in currentSelectionSetNode.Selections)
+        {
+            if (selection is not FieldNode candidate)
             {
-                case SelectionPathSegmentKind.Root or SelectionPathSegmentKind.Field:
-                    var fieldAliasOrName = segment.Name;
+                continue;
+            }
 
-                    var fieldSelection = FindThroughAnonymousFragments<FieldNode>(
-                        currentSelectionSetNode,
-                        f => (f.Name.Value == fieldAliasOrName || f.Alias?.Value == fieldAliasOrName)
-                            && ChildSelectionSetIdMatches(
-                                f,
-                                selectionSetIndex,
-                                terminalSelectionSetId),
-                        segments);
+            if (candidate.Name.Value != fieldAliasOrName
+                && candidate.Alias?.Value != fieldAliasOrName)
+            {
+                continue;
+            }
 
-                    fieldSelection ??= FindThroughAnonymousFragments<FieldNode>(
-                        currentSelectionSetNode,
-                        f => f.Name.Value == fieldAliasOrName || f.Alias?.Value == fieldAliasOrName,
-                        segments);
+            if (requireTerminalSelectionSetIdMatch
+                && isTerminal
+                && !ChildSelectionSetIdMatches(candidate, selectionSetIndex, terminalSelectionSetId))
+            {
+                continue;
+            }
 
-                    if (fieldSelection is null)
-                    {
-                        return null;
-                    }
+            if (!isTerminal && candidate.SelectionSet is null)
+            {
+                continue;
+            }
 
-                    if (currentType is not FusionComplexTypeDefinition complexType
-                        || !complexType.Fields.TryGetField(fieldSelection.Name.Value, allowInaccessibleFields: true, out var field))
-                    {
-                        return null;
-                    }
+            if (!complexType.Fields.TryGetField(
+                candidate.Name.Value,
+                allowInaccessibleFields: true,
+                out var field))
+            {
+                continue;
+            }
 
-                    currentType = field.Type.NamedType<IOutputTypeDefinition>();
-                    currentSelectionSetNode = fieldSelection.SelectionSet!;
+            var savedCount = segments.Count;
+            segments.Push(new FieldSelectionSegment(candidate, field));
 
-                    segments.Push(new FieldSelectionSegment(fieldSelection, field));
+            if (isTerminal
+                || TryCollectSegments(
+                    candidate.SelectionSet!,
+                    field.Type.NamedType<IOutputTypeDefinition>(),
+                    path,
+                    pathIndex + 1,
+                    compositeSchema,
+                    selectionSetIndex,
+                    terminalSelectionSetId,
+                    requireTerminalSelectionSetIdMatch,
+                    segments))
+            {
+                return true;
+            }
 
-                    break;
+            PopTo(segments, savedCount);
+        }
 
-                case SelectionPathSegmentKind.InlineFragment:
-                    var inlineFragmentSelection = FindThroughAnonymousFragments<InlineFragmentNode>(
-                        currentSelectionSetNode,
-                        f => f.TypeCondition?.Name.Value == segment.Name,
-                        segments);
+        foreach (var selection in currentSelectionSetNode.Selections)
+        {
+            if (selection is InlineFragmentNode { TypeCondition: null } anonymousFragment)
+            {
+                var savedCount = segments.Count;
+                segments.Push(new InlineFragmentSegment(anonymousFragment, null));
 
-                    // A concrete type segment below an abstract type without a matching fragment
-                    // narrows the selection set of the abstract type itself.
-                    if (inlineFragmentSelection is null
-                        && currentType.IsAbstractType()
-                        && compositeSchema.Types.TryGetType<FusionObjectTypeDefinition>(
-                            segment.Name,
-                            allowInaccessibleFields: true,
-                            out var segmentType)
-                        && compositeSchema.GetPossibleTypes(currentType, includeInaccessible: true).Contains(segmentType))
-                    {
-                        inlineFragmentSelection = new InlineFragmentNode(
-                            null,
-                            new NamedTypeNode(segment.Name),
-                            [],
-                            currentSelectionSetNode);
-                    }
+                if (TryMatchFieldSegment(
+                    anonymousFragment.SelectionSet,
+                    currentType,
+                    path,
+                    pathIndex,
+                    fieldAliasOrName,
+                    compositeSchema,
+                    selectionSetIndex,
+                    terminalSelectionSetId,
+                    requireTerminalSelectionSetIdMatch,
+                    segments))
+                {
+                    return true;
+                }
 
-                    if (inlineFragmentSelection is null)
-                    {
-                        return null;
-                    }
-
-                    IOutputTypeDefinition? typeCondition = null;
-                    if (inlineFragmentSelection.TypeCondition?.Name.Value is { } typeConditionName)
-                    {
-                        if (!compositeSchema.Types.TryGetType(
-                            typeConditionName,
-                            allowInaccessibleFields: true,
-                            out typeCondition))
-                        {
-                            return null;
-                        }
-
-                        currentType = typeCondition;
-                    }
-
-                    currentSelectionSetNode = inlineFragmentSelection.SelectionSet;
-
-                    segments.Push(new InlineFragmentSegment(inlineFragmentSelection, typeCondition));
-
-                    break;
-
-                default:
-                    throw new NotImplementedException($"Segment kind {segment.Kind} is not supported.");
+                PopTo(segments, savedCount);
             }
         }
 
-        return segments;
+        return false;
+    }
+
+    private static bool TryMatchInlineFragmentSegment(
+        SelectionSetNode currentSelectionSetNode,
+        IOutputTypeDefinition currentType,
+        SelectionPath path,
+        int pathIndex,
+        string typeName,
+        FusionSchemaDefinition compositeSchema,
+        ISelectionSetIndex selectionSetIndex,
+        uint terminalSelectionSetId,
+        bool requireTerminalSelectionSetIdMatch,
+        Stack<ISelectionPathSegment> segments)
+    {
+        uint? concreteBranchId =
+            selectionSetIndex.IsRegistered(currentSelectionSetNode)
+            && selectionSetIndex.TryGetConcreteBranchId(
+                selectionSetIndex.GetId(currentSelectionSetNode),
+                typeName,
+                out var branchId)
+                ? branchId
+                : null;
+
+        if (!compositeSchema.Types.TryGetType(
+            typeName,
+            allowInaccessibleFields: true,
+            out IOutputTypeDefinition? typeCondition))
+        {
+            return false;
+        }
+
+        if (TryMatchExplicitInlineFragment(
+            currentSelectionSetNode,
+            typeCondition,
+            concreteBranchId,
+            path,
+            pathIndex,
+            typeName,
+            compositeSchema,
+            selectionSetIndex,
+            terminalSelectionSetId,
+            requireTerminalSelectionSetIdMatch,
+            segments))
+        {
+            return true;
+        }
+
+        // A concrete type segment below an abstract type without a matching fragment
+        // narrows the selection set of the abstract type itself.
+        if (currentType.IsAbstractType()
+            && typeCondition is FusionObjectTypeDefinition segmentType
+            && compositeSchema
+                .GetPossibleTypes(currentType, includeInaccessible: true)
+                .Contains(segmentType))
+        {
+            var synthesized = new InlineFragmentNode(
+                null,
+                new NamedTypeNode(typeName),
+                [],
+                currentSelectionSetNode);
+            var savedCount = segments.Count;
+            segments.Push(new InlineFragmentSegment(synthesized, typeCondition, concreteBranchId));
+
+            if (TryCollectSegments(
+                currentSelectionSetNode,
+                typeCondition,
+                path,
+                pathIndex + 1,
+                compositeSchema,
+                selectionSetIndex,
+                terminalSelectionSetId,
+                requireTerminalSelectionSetIdMatch,
+                segments))
+            {
+                return true;
+            }
+
+            PopTo(segments, savedCount);
+        }
+
+        return false;
+    }
+
+    private static bool TryMatchExplicitInlineFragment(
+        SelectionSetNode currentSelectionSetNode,
+        IOutputTypeDefinition typeCondition,
+        uint? concreteBranchId,
+        SelectionPath path,
+        int pathIndex,
+        string typeName,
+        FusionSchemaDefinition compositeSchema,
+        ISelectionSetIndex selectionSetIndex,
+        uint terminalSelectionSetId,
+        bool requireTerminalSelectionSetIdMatch,
+        Stack<ISelectionPathSegment> segments)
+    {
+        foreach (var selection in currentSelectionSetNode.Selections)
+        {
+            if (selection is InlineFragmentNode candidate
+                && candidate.TypeCondition?.Name.Value == typeName)
+            {
+                var savedCount = segments.Count;
+                segments.Push(
+                    new InlineFragmentSegment(candidate, typeCondition, concreteBranchId));
+
+                if (TryCollectSegments(
+                    candidate.SelectionSet,
+                    typeCondition,
+                    path,
+                    pathIndex + 1,
+                    compositeSchema,
+                    selectionSetIndex,
+                    terminalSelectionSetId,
+                    requireTerminalSelectionSetIdMatch,
+                    segments))
+                {
+                    return true;
+                }
+
+                PopTo(segments, savedCount);
+            }
+        }
+
+        foreach (var selection in currentSelectionSetNode.Selections)
+        {
+            if (selection is InlineFragmentNode { TypeCondition: null } anonymousFragment)
+            {
+                var savedCount = segments.Count;
+                segments.Push(new InlineFragmentSegment(anonymousFragment, null));
+
+                if (TryMatchExplicitInlineFragment(
+                    anonymousFragment.SelectionSet,
+                    typeCondition,
+                    concreteBranchId,
+                    path,
+                    pathIndex,
+                    typeName,
+                    compositeSchema,
+                    selectionSetIndex,
+                    terminalSelectionSetId,
+                    requireTerminalSelectionSetIdMatch,
+                    segments))
+                {
+                    return true;
+                }
+
+                PopTo(segments, savedCount);
+            }
+        }
+
+        return false;
+    }
+
+    private static void PopTo(Stack<ISelectionPathSegment> segments, int savedCount)
+    {
+        while (segments.Count > savedCount)
+        {
+            segments.Pop();
+        }
     }
 
     /// <summary>
@@ -157,7 +406,7 @@ internal static class SelectionPathWalker
             return true;
         }
 
-        // account for cloned selection-set ids in either direction
+        // account for cloned selection-set IDs in either direction
         if (index.TryGetOriginalIdFromCloned(terminalSelectionSetId, out var originalTerminal)
             && childId == originalTerminal)
         {
@@ -173,45 +422,13 @@ internal static class SelectionPathWalker
         return false;
     }
 
-    private static T? FindThroughAnonymousFragments<T>(
-        SelectionSetNode selectionSetNode,
-        Func<T, bool> predicate,
-        Stack<ISelectionPathSegment> segments) where T : class, ISelectionNode
-    {
-        foreach (var selection in selectionSetNode.Selections)
-        {
-            if (selection is T candidate && predicate(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        foreach (var selection in selectionSetNode.Selections)
-        {
-            if (selection is InlineFragmentNode { TypeCondition: null } anonymousFragment)
-            {
-                segments.Push(new InlineFragmentSegment(anonymousFragment, null));
-
-                var found = FindThroughAnonymousFragments(
-                    anonymousFragment.SelectionSet, predicate, segments);
-
-                if (found is not null)
-                {
-                    return found;
-                }
-
-                segments.Pop();
-            }
-        }
-
-        return null;
-    }
-
     internal interface ISelectionPathSegment;
 
-    internal record FieldSelectionSegment(FieldNode Node, FusionOutputFieldDefinition Field) : ISelectionPathSegment;
+    internal sealed record FieldSelectionSegment(FieldNode Node, FusionOutputFieldDefinition Field)
+        : ISelectionPathSegment;
 
-    internal record InlineFragmentSegment(
+    internal sealed record InlineFragmentSegment(
         InlineFragmentNode Node,
-        IOutputTypeDefinition? TypeCondition) : ISelectionPathSegment;
+        IOutputTypeDefinition? TypeCondition,
+        uint? SelectionSetId = null) : ISelectionPathSegment;
 }

@@ -3,7 +3,7 @@ using HotChocolate.Data.Projections.Expressions;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionScopeTests
+public sealed class QueryableProjectionScopeTests
 {
     [Fact]
     public void CreateMemberInit_Should_MergeSelections_When_MemberHasThreeAssignments()

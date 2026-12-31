@@ -1,6 +1,6 @@
 namespace StrawberryShake.Transport.WebSockets;
 
-public class WebSocketClientTests
+public sealed class WebSocketClientTests
 {
     [Fact]
     public void Constructor_AllArgs_CreateObject()

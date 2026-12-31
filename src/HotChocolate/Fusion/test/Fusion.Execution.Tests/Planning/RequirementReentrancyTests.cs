@@ -3,7 +3,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class RequirementReentrancyTests : FusionTestBase
+public sealed class RequirementReentrancyTests : FusionTestBase
 {
     [Fact]
     public void Plan_Should_Reenter_Catalog_When_InnerProductCategory_Crosses_RequireBoundary()
@@ -646,6 +646,433 @@ public class RequirementReentrancyTests : FusionTestBase
 
         // assert
         snapshot.MatchMarkdownSnapshot();
+    }
+
+    [Fact]
+    public void Plan_Should_ResolveSharedObjectField_When_SubFieldLivesInAnotherSchemaBelowNode()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            options => options.Merger.EnableGlobalObjectIdentification = true,
+            """
+            # name: accounts
+            interface Node {
+              id: ID!
+            }
+
+            type Query {
+              node(id: ID!): Node @lookup @shareable
+              accountById(id: ID!): Account @lookup
+            }
+
+            type Account implements Node @key(fields: "id") {
+              id: ID!
+              tier: String!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canRename: Boolean!
+            }
+            """,
+            """
+            # name: billing
+            type Query {
+              accountById(id: ID!): Account @lookup @internal
+            }
+
+            type Account @key(fields: "id") {
+              id: ID!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canManageBilling: Boolean!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              node(id: "x") {
+                ... on Account {
+                  settings {
+                    canManageBilling
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ResolveSharedObjectFieldWithRequire_When_SubFieldLivesInAnotherSchemaBelowNode()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            options => options.Merger.EnableGlobalObjectIdentification = true,
+            """
+            # name: accounts
+            interface Node {
+              id: ID!
+            }
+
+            type Query {
+              node(id: ID!): Node @lookup @shareable
+              accountById(id: ID!): Account @lookup
+            }
+
+            type Account implements Node @key(fields: "id") {
+              id: ID!
+              tier: String!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canRename: Boolean!
+            }
+            """,
+            """
+            # name: billing
+            type Query {
+              accountById(id: ID!): Account @lookup @internal
+            }
+
+            type Account @key(fields: "id") {
+              id: ID!
+              settings(tier: String! @require(field: "tier")): AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canManageBilling: Boolean!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              node(id: "x") {
+                ... on Account {
+                  settings {
+                    canManageBilling
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ContinueSameNodeBranchAcrossMultipleSchemas_When_SharedObjectFieldSplitsAcrossThreeSchemas()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            options => options.Merger.EnableGlobalObjectIdentification = true,
+            """
+            # name: accounts
+            interface Node {
+              id: ID!
+            }
+
+            type Query {
+              node(id: ID!): Node @lookup @shareable
+              accountById(id: ID!): Account @lookup
+            }
+
+            type Account implements Node @key(fields: "id") {
+              id: ID!
+              tier: String!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canRename: Boolean!
+            }
+            """,
+            """
+            # name: billing
+            type Query {
+              accountById(id: ID!): Account @lookup @internal
+            }
+
+            type Account @key(fields: "id") {
+              id: ID!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canManageBilling: Boolean!
+            }
+            """,
+            """
+            # name: audit
+            type Query {
+              accountById(id: ID!): Account @lookup @internal
+            }
+
+            type Account @key(fields: "id") {
+              id: ID!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canAudit: Boolean!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              node(id: "x") {
+                ... on Account {
+                  settings {
+                    canManageBilling
+                    canAudit
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ContinueSameNodeBranchAcrossMultipleSchemas_When_SharedFieldIsSelectedDirectlyOnNodeInterface()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            options =>
+            {
+                options.Merger.EnableGlobalObjectIdentification = true;
+                options.Merger.NodeResolution = NodeResolution.SourceSchema;
+            },
+            """
+            # name: accounts
+            interface Node {
+              id: ID!
+              settings: AccountSettings!
+            }
+
+            type Query {
+              node(id: ID!): Node @lookup @shareable
+              accountById(id: ID!): Account @lookup
+            }
+
+            type Account implements Node @key(fields: "id") {
+              id: ID!
+              tier: String!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canRename: Boolean!
+            }
+            """,
+            """
+            # name: billing
+            interface Node {
+              id: ID!
+              settings: AccountSettings!
+            }
+
+            type Query {
+              accountById(id: ID!): Account @lookup @internal
+            }
+
+            type Account implements Node @key(fields: "id") {
+              id: ID!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canManageBilling: Boolean!
+            }
+            """,
+            """
+            # name: audit
+            interface Node {
+              id: ID!
+              settings: AccountSettings!
+            }
+
+            type Query {
+              accountById(id: ID!): Account @lookup @internal
+            }
+
+            type Account implements Node @key(fields: "id") {
+              id: ID!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canAudit: Boolean!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              node(id: "x") {
+                settings {
+                  canManageBilling
+                  canAudit
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_MergeSharedObjectFieldsAcrossSchemas_When_LocalAndRemoteFieldsSelectedBelowNode()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            options => options.Merger.EnableGlobalObjectIdentification = true,
+            """
+            # name: accounts
+            interface Node {
+              id: ID!
+            }
+
+            type Query {
+              node(id: ID!): Node @lookup @shareable
+              accountById(id: ID!): Account @lookup
+            }
+
+            type Account implements Node @key(fields: "id") {
+              id: ID!
+              tier: String!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canRename: Boolean!
+            }
+            """,
+            """
+            # name: billing
+            type Query {
+              accountById(id: ID!): Account @lookup @internal
+            }
+
+            type Account @key(fields: "id") {
+              id: ID!
+              settings(tier: String! @require(field: "tier")): AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canManageBilling: Boolean!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              node(id: "x") {
+                ... on Account {
+                  settings {
+                    canRename
+                    canManageBilling
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
+    }
+
+    [Fact]
+    public void Plan_Should_ResolveContextRequirement_When_SharedObjectFieldLivesBelowNode()
+    {
+        // arrange
+        var schema = ComposeSchema(
+            options => options.Merger.EnableGlobalObjectIdentification = true,
+            """
+            # name: accounts
+            interface Node {
+              id: ID!
+            }
+
+            type Query {
+              node(id: ID!): Node @lookup @shareable
+              accountById(id: ID!): Account @lookup
+            }
+
+            type Account implements Node @key(fields: "id") @context(name: "account") {
+              id: ID!
+              tier: String!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canRename: Boolean!
+            }
+            """,
+            """
+            # name: billing
+            type Query {
+              accountById(id: ID!): Account @lookup @internal
+              billingProfileById(id: ID!): BillingProfile @lookup @internal
+            }
+
+            type Account @key(fields: "id") @context(name: "account") {
+              id: ID!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              profile: BillingProfile!
+            }
+
+            type BillingProfile @key(fields: "id") {
+              id: ID!
+              canManageBilling(tier: String! @require(field: "$account.tier")): Boolean!
+            }
+            """);
+
+        // act
+        var plan = PlanOperation(
+            schema,
+            """
+            {
+              node(id: "x") {
+                ... on Account {
+                  settings {
+                    canRename
+                    profile {
+                      canManageBilling
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        // assert
+        MatchSnapshot(plan);
     }
 
     private static Snapshot PlanNodeBranchKeyOperations(FusionSchemaDefinition schema, string id)

@@ -1,6 +1,6 @@
 namespace HotChocolate.Buffers;
 
-public class FixedSizeArrayPoolTests
+public sealed class FixedSizeArrayPoolTests
 {
     private const int ArraySize = 16;
 

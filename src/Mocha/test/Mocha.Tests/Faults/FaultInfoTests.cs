@@ -2,7 +2,7 @@ using Mocha.Configuration.Faults;
 
 namespace Mocha.Tests;
 
-public class FaultInfoTests
+public sealed class FaultInfoTests
 {
     [Fact]
     public void FaultInfo_From_Should_CreateFromExceptionWithValidGuid_When_ExceptionProvided()

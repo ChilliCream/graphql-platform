@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-internal class AggregateDataLoaderDiagnosticEventListener(
+internal sealed class AggregateDataLoaderDiagnosticEventListener(
     IDataLoaderDiagnosticEventListener[] listeners)
     : DataLoaderDiagnosticEventListener
 {

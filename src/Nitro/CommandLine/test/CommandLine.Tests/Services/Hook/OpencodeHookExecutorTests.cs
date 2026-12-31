@@ -110,13 +110,13 @@ public sealed class OpencodeHookExecutorTests
             output,
             error,
             (_, _) => throw new AgentWorkspaceSchemaMismatchException(
-                "The agent workspace database has schema v1, expected v2. Run `nitro agent init` to migrate it."),
+                "The agent workspace database has schema 'v1', expected 'v2'. Run 'nitro agent init' to migrate it."),
             cancellationToken);
 
         // assert
         Assert.Equal(1, exitCode);
         Assert.Equal("{}", output.ToString().Trim());
-        Assert.Contains("Run `nitro agent init` to migrate it.", error.ToString());
+        Assert.Contains("Run 'nitro agent init' to migrate it.", error.ToString());
     }
 
     [Fact]

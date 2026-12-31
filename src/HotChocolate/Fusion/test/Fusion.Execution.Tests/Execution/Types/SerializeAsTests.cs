@@ -5,7 +5,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution.Types;
 
-public class SerializeAsTests : FusionTestBase
+public sealed class SerializeAsTests : FusionTestBase
 {
     [Fact]
     public void SerializeAs_Will_Not_Be_In_The_Schema()

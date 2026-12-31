@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.Integration.Spec;
 
-public class ArgumentCoercionTests
+public sealed class ArgumentCoercionTests
 {
     [Fact]
     public async Task Pass_In_Null_To_NonNullArgument_With_DefaultValue()

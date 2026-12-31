@@ -6,7 +6,7 @@ using Npgsql;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class AutoProvisionIntegrationTests
+public sealed class AutoProvisionIntegrationTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
     private readonly PostgresFixture _fixture;

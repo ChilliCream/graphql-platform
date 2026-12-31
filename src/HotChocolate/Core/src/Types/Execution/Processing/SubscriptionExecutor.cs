@@ -71,7 +71,7 @@ internal sealed partial class SubscriptionExecutor(
                 await subscription.DisposeAsync().ConfigureAwait(false);
             }
 
-            return new OperationResult([.. ex.Errors]);
+            return new OperationResult([.. ex.Errors.Select(RemoveRootPath)]);
         }
         catch (Exception ex)
         {
@@ -84,6 +84,12 @@ internal sealed partial class SubscriptionExecutor(
 
             return new OperationResult(Unwrap(error));
         }
+
+        // A root path identifies no response position.
+        static IError RemoveRootPath(IError error)
+            => error.Path is { IsRoot: true }
+                ? ErrorBuilder.FromError(error).SetPath(null).Build()
+                : error;
 
         static ImmutableList<IError> Unwrap(IError error)
         {

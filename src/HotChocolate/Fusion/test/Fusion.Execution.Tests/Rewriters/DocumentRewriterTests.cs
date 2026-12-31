@@ -5,7 +5,7 @@ using HotChocolate.Language.Visitors;
 
 namespace HotChocolate.Fusion.Execution.Rewriters;
 
-public class DocumentRewriterTests : FusionTestBase
+public sealed class DocumentRewriterTests : FusionTestBase
 {
     [Fact]
     public void Inline_Into_ProductById_SelectionSet()

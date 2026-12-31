@@ -1,5 +1,5 @@
 {
-  "message": "Fields \u0060stringBox\u0060 conflict because they return conflicting types \u0060[StringBox]\u0060 and \u0060StringBox\u0060. Use different aliases on the fields to fetch both if this was intentional.",
+  "message": "Fields \u0027stringBox\u0027 conflict because they return conflicting types \u0027[StringBox]\u0027 and \u0027StringBox\u0027. Use different aliases on the fields to fetch both if this was intentional.",
   "locations": [
     {
       "line": 4,

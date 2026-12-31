@@ -36,7 +36,7 @@ internal sealed class JsonSnapshotValueFormatter : ISnapshotValueFormatter, IMar
         snapshot.AppendLine();
     }
 
-    private class ChildFirstContractResolver : DefaultContractResolver
+    private sealed class ChildFirstContractResolver : DefaultContractResolver
     {
         static ChildFirstContractResolver() { Instance = new ChildFirstContractResolver(); }
 

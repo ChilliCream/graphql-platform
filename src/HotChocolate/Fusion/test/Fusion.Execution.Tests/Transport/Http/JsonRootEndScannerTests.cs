@@ -4,7 +4,7 @@ using HotChocolate.Fusion.Transport.Http;
 
 namespace HotChocolate.Fusion.Transport;
 
-public class JsonRootEndScannerTests
+public sealed class JsonRootEndScannerTests
 {
     private const string TrickyDocument =
         "{\"data\":{\"a\":\"}{][\",\"b\":\"\\\"}\",\"c\":[1,{\"d\":\"\\\\\"},[]],\"e\":\"\\\\\\\"]\"}}";

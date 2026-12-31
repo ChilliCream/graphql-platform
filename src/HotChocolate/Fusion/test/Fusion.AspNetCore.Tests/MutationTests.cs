@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class MutationTests : FusionTestBase
+public sealed class MutationTests : FusionTestBase
 {
     [Fact]
     public async Task Single_Mutation()

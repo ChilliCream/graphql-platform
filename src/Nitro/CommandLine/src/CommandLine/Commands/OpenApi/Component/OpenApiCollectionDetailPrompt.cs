@@ -22,7 +22,7 @@ internal sealed class OpenApiCollectionDetailPrompt
 
     public static OpenApiCollectionDetailPrompt From(IOpenApiCollectionDetailPrompt_OpenApiCollection data) => new(data);
 
-    public class OpenApiCollectionDetailPromptResult
+    public sealed class OpenApiCollectionDetailPromptResult
     {
         public required string Id { get; init; }
 

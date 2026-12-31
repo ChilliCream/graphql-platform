@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Mutable;
 
-public class MutableInputFieldDefinitionTests
+public sealed class MutableInputFieldDefinitionTests
 {
     [Fact]
     public void SetDeprecationReason_Should_MarkAsDeprecated()

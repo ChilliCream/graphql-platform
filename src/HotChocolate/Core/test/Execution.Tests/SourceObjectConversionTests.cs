@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class SourceObjectConversionTests
+public sealed class SourceObjectConversionTests
 {
     [Fact]
     public async Task ConvertSourceObject()

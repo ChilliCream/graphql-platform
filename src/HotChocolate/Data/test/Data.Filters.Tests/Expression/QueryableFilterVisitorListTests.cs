@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Data.Filters.Expressions;
 
-public class QueryableFilterVisitorListTests : FilterVisitorTestBase
+public sealed class QueryableFilterVisitorListTests : FilterVisitorTestBase
 {
     [Fact]
     public void Create_ArraySomeStringEqual_Expression()

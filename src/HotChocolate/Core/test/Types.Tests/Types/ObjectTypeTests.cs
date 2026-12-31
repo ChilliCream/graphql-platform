@@ -15,7 +15,7 @@ using static HotChocolate.WellKnownContextData;
 
 namespace HotChocolate.Types;
 
-public class ObjectTypeTests : TypeTestBase
+public sealed class ObjectTypeTests : TypeTestBase
 {
     [Fact]
     public void ObjectType_DynamicName()
@@ -41,6 +41,7 @@ public class ObjectTypeTests : TypeTestBase
     public void ObjectType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddObjectType(
                 d => d
@@ -51,6 +52,7 @@ public class ObjectTypeTests : TypeTestBase
                     .Resolve("foo"))
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<ObjectType>("StringFoo");
@@ -78,6 +80,7 @@ public class ObjectTypeTests : TypeTestBase
     public void GenericObjectType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddObjectType(
                 d => d
@@ -85,6 +88,7 @@ public class ObjectTypeTests : TypeTestBase
                     .DependsOn(typeof(StringType)))
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<ObjectType>("StringFoo");

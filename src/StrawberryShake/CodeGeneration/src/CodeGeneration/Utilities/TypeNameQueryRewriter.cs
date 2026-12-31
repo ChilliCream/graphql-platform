@@ -81,7 +81,7 @@ internal sealed class TypeNameQueryRewriter : SyntaxRewriter<TypeNameQueryRewrit
         return rewriter.RewriteDocument(document, new());
     }
 
-    public class Context
+    public sealed class Context
     {
         public Stack<ISyntaxNode> Nodes { get; } = new();
     }

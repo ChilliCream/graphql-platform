@@ -11,7 +11,7 @@ response:
     {
       "errors": [
         {
-          "message": "Variable \u0060n\u0060 is required.",
+          "message": "Variable \u0027n\u0027 is required.",
           "locations": [
             {
               "line": 1,

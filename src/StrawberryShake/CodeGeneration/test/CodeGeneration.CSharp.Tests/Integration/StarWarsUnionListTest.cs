@@ -4,7 +4,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsUnionList;
 
-public class StarWarsUnionListTest : ServerTestBase
+public sealed class StarWarsUnionListTest : ServerTestBase
 {
     public StarWarsUnionListTest(TestServerFactory serverFactory) : base(serverFactory)
     {

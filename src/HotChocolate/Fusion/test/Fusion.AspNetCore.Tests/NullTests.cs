@@ -5,7 +5,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class NullTests : FusionTestBase
+public sealed class NullTests : FusionTestBase
 {
     [Fact]
     public async Task Execute_Should_ReportNonNullViolation_When_SourceReturnsNullForRequiredField()

@@ -3,7 +3,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Descriptors;
 
-public class PostgresHandlerBindingTests
+public sealed class PostgresHandlerBindingTests
 {
     [Fact]
     public void BindImplicitly_Should_AutoDiscoverHandlers_When_HandlersRegistered()

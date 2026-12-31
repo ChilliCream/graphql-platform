@@ -5,7 +5,7 @@ using HotChocolate.Text.Json;
 
 namespace HotChocolate.Execution;
 
-public class JsonValueFormatterTests
+public sealed class JsonValueFormatterTests
 {
     [Fact]
     public void WriteSByteAsNumber()

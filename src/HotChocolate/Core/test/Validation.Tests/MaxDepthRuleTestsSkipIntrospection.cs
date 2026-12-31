@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class MaxDepthRuleTestsSkipIntrospection : DocumentValidatorVisitorTestBase
+public sealed class MaxDepthRuleTestsSkipIntrospection : DocumentValidatorVisitorTestBase
 {
     public MaxDepthRuleTestsSkipIntrospection()
         : base(b => b.AddMaxExecutionDepthRule(3, skipIntrospectionFields: true))

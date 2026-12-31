@@ -11,7 +11,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpGetSchemaMiddlewareTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class HttpGetSchemaMiddlewareTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task Download_GraphQL_SDL()
@@ -340,6 +341,29 @@ public class HttpGetSchemaMiddlewareTests(TestServerFactory serverFactory) : Ser
         // assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.False(result.Contains("DIRECTIVE_DEFINITION", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Download_GraphQL_Schema_Should_Preserve_DirectiveDefinition_When_SpecVersionIsSeptember2026()
+    {
+        // arrange
+        var server = CreateTaggedStarWarsServer();
+        var client = server.CreateClient();
+        var nativeUrl = TestServerExtensions.CreateUrl("/graphql/schema.graphql");
+        var versionedUrl = TestServerExtensions.CreateUrl(
+            "/graphql/schema.graphql?spec-version=september-2026");
+
+        // act
+        var nativeResult = await client.GetStringAsync(
+            nativeUrl,
+            TestContext.Current.CancellationToken);
+        var versionedResult = await client.GetStringAsync(
+            versionedUrl,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Contains("DIRECTIVE_DEFINITION", versionedResult, StringComparison.Ordinal);
+        Assert.Equal(nativeResult, versionedResult);
     }
 
     [Fact]

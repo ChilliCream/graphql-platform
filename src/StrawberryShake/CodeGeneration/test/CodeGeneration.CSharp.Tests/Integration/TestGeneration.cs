@@ -3,7 +3,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration;
 
-public class TestGeneration
+public sealed class TestGeneration
 {
     [Fact]
     public void StarWarsEmptySelectionSets() =>

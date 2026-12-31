@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.Processing;
 
-public class WideConditionMaskTests
+public sealed class WideConditionMaskTests
 {
     [Fact]
     public void Compile_With_More_Than_64_Include_Conditions_Succeeds_By_Default()

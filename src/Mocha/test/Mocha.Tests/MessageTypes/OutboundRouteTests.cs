@@ -8,7 +8,7 @@ namespace Mocha.Tests.MessageTypes;
 /// only when the destination is explicitly configured and not when backfilled from the endpoint
 /// address.
 /// </summary>
-public class OutboundRouteTests
+public sealed class OutboundRouteTests
 {
     [Fact]
     public void HasExplicitDestination_Should_BeTrue_When_DestinationConfigured()

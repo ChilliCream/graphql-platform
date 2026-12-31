@@ -58,7 +58,7 @@ public static class MigrateDbContextExtensions
         await seeder(context, services);
     }
 
-    private class MigrationHostedService<TContext>(
+    private sealed class MigrationHostedService<TContext>(
         IServiceProvider serviceProvider,
         Func<TContext, IServiceProvider, Task> seeder)
         : BackgroundService where TContext : DbContext

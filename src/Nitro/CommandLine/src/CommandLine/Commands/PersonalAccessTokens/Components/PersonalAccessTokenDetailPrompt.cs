@@ -25,7 +25,7 @@ internal sealed class PersonalAccessTokenDetailPrompt
     public static PersonalAccessTokenDetailPrompt From(IPersonalAccessTokenDetailPrompt_PersonalAccessToken data)
         => new(data);
 
-    public class PersonalAccessTokenDetailPromptResult
+    public sealed class PersonalAccessTokenDetailPromptResult
     {
         public required string Id { get; init; }
 

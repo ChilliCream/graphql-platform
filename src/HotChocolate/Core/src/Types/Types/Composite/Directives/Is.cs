@@ -16,7 +16,7 @@ namespace HotChocolate.Types.Composite;
 /// directive @is(field: FieldSelectionMap!) on ARGUMENT_DEFINITION
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--is"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--is"/>
 /// </para>
 /// </summary>
 [DirectiveType(

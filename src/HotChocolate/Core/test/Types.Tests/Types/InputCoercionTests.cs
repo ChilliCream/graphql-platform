@@ -3,7 +3,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate.Types;
 
-public class InputCoercionTests
+public sealed class InputCoercionTests
 {
     /// <summary>
     /// Converts according to input coercion rules.

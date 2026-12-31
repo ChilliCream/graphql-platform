@@ -11,7 +11,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data.MongoDb.Sorting;
 
-public class MongoDbAggregateFluentTests(MongoResource resource)
+public sealed class MongoDbAggregateFluentTests(MongoResource resource)
 {
     private static readonly Foo[] s_fooEntities =
     [

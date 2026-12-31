@@ -3,7 +3,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class ArenaBufferWriterTests
+public sealed class ArenaBufferWriterTests
 {
     [Fact]
     public void GetSpan_Should_ReturnBoundedSpan_When_CurrentChunkHasRemainingSpace()

@@ -2,7 +2,7 @@ using static HotChocolate.Fusion.Text.Json.CompositeResultDocument;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class CompositeResultDocumentMetaDbTests : IDisposable
+public sealed class CompositeResultDocumentMetaDbTests : IDisposable
 {
     private MetaDb _metaDb = MetaDb.Create(CommonTestExtensions.CreateArena());
 

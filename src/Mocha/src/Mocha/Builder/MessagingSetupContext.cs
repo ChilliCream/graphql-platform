@@ -3,7 +3,7 @@ using Mocha.Middlewares;
 
 namespace Mocha;
 
-internal class MessagingSetupContext : IMessagingSetupContext
+internal sealed class MessagingSetupContext : IMessagingSetupContext
 {
     public required IServiceProvider Services { get; init; }
 

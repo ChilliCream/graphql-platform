@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree.Utilities;
 
-public class QuerySyntaxPrinterTests
+public sealed class QuerySyntaxPrinterTests
 {
     [Theory]
     [InlineData("{}")]

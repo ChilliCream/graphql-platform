@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.ApolloFederation.CertificationSchema.CodeFirst;
 
-public class CertificationTests
+public sealed class CertificationTests
 {
     [Fact]
     public async Task Schema_Snapshot()

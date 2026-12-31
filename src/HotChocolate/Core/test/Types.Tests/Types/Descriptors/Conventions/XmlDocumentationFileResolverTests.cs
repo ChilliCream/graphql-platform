@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 namespace HotChocolate.Types.Descriptors;
 
-public class XmlDocumentationFileResolverTests
+public sealed class XmlDocumentationFileResolverTests
 {
     [Fact]
     public async Task TryGetXmlDocument_Should_ReturnCachedDocument_When_CalledConcurrently()

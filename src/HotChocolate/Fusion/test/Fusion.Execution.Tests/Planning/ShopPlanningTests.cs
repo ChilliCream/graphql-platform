@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Planning;
 
-public class ShopPlanningTests : FusionTestBase
+public sealed class ShopPlanningTests : FusionTestBase
 {
     [Fact]
     public void Medium_Query_With_Aliases()

@@ -5,7 +5,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Sagas.Tests;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

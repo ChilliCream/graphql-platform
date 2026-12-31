@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Data.Filters.Expressions;
 
-public class QueryableFilterVisitorObjectTests : IClassFixture<SchemaCache>
+public sealed class QueryableFilterVisitorObjectTests : IClassFixture<SchemaCache>
 {
     private static readonly Bar[] s_barEntities =
     [

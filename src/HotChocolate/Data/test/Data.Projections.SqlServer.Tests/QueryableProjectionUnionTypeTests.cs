@@ -5,7 +5,7 @@ using static HotChocolate.Data.Projections.ProjectionVisitorTestBase;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionUnionTypeTests
+public sealed class QueryableProjectionUnionTypeTests
 {
     private static readonly AbstractType[] s_barEntities =
     [

@@ -4,7 +4,7 @@ using StrawberryShake.CodeGeneration.Extensions;
 
 namespace StrawberryShake.CodeGeneration.Utilities;
 
-public class SchemaHelperTests
+public sealed class SchemaHelperTests
 {
     [Fact]
     public void LoadGitHubSchema()

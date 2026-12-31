@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -133,7 +133,7 @@ internal static class Utf8Helper
             ref readPos, ref writePos,
             ref highSurrogate, isBlockString);
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         // Vector256 path (32 bytes at a time)
         if (Vector256.IsHardwareAccelerated && (escapedString.Length - readPos) >= Vector256<byte>.Count)
         {

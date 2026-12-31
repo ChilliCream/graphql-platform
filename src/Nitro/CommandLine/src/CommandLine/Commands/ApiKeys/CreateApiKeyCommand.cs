@@ -66,12 +66,12 @@ internal sealed class CreateApiKeyCommand : Command
 
             var choice = await console.PromptAsync(
                 Prompts.CreateApiKeyScope,
-                ["Api", "Workspace"],
+                ["API", "Workspace"],
                 cancellationToken);
 
             workspaceId = parseResult.GetWorkspaceId(sessionService);
 
-            if (choice == "Api")
+            if (choice == "API")
             {
                 apiId = await console.PromptForApiIdAsync(
                     apisClient,
@@ -83,59 +83,58 @@ internal sealed class CreateApiKeyCommand : Command
 
         workspaceId ??= parseResult.GetWorkspaceId(sessionService);
 
-        await using (var activity = console.StartActivity(
+        await using var activity = console.StartActivity(
             $"Creating API key '{name.EscapeMarkup()}'",
-            "Failed to create the API key."))
+            "Failed to create the API key.");
+
+        var data = await client.CreateApiKeyAsync(
+            name,
+            workspaceId,
+            apiId,
+            stageConditionName,
+            cancellationToken);
+
+        if (data.Errors?.Count > 0)
         {
-            var data = await client.CreateApiKeyAsync(
-                name,
-                workspaceId,
-                apiId,
-                stageConditionName,
-                cancellationToken);
+            await activity.FailAllAsync();
 
-            if (data.Errors?.Count > 0)
+            foreach (var error in data.Errors)
             {
-                await activity.FailAllAsync();
-
-                foreach (var error in data.Errors)
+                var errorMessage = error switch
                 {
-                    var errorMessage = error switch
-                    {
-                        IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IWorkspaceNotFound err => err.Message,
-                        IPersonalWorkspaceNotSupportedError err => err.Message,
-                        IRoleNotFoundError err => throw new NitroClientNotFoundException(err.Message),
-                        IValidationError err => err.Message,
-                        IError err => Messages.UnexpectedMutationError(err),
-                        _ => "Unexpected mutation error"
-                    };
+                    IApiNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IWorkspaceNotFound err => err.Message,
+                    IPersonalWorkspaceNotSupportedError err => err.Message,
+                    IRoleNotFoundError err => throw new NitroClientNotFoundException(err.Message),
+                    IValidationError err => err.Message,
+                    IError err => Messages.UnexpectedMutationError(err),
+                    _ => "Unexpected mutation error"
+                };
 
-                    console.Error.WriteErrorLine(errorMessage);
+                console.Error.WriteErrorLine(errorMessage);
 
-                    return ExitCodes.Error;
-                }
+                return ExitCodes.Error;
             }
-
-            var result = data.Result;
-            if (result is null)
-            {
-                throw MutationReturnedNoData();
-            }
-
-            activity.Success($"Created API key '{name.EscapeMarkup()}'.");
-
-            resultHolder.SetResult(new ObjectResult(new CreateApiKeyResult
-            {
-                Secret = result.Secret,
-                Details = ApiKeyDetailPrompt.From(result.Key).ToObject()
-            }));
-
-            return ExitCodes.Success;
         }
+
+        var result = data.Result;
+        if (result is null)
+        {
+            throw MutationReturnedNoData();
+        }
+
+        activity.Success($"Created API key '{name.EscapeMarkup()}'.");
+
+        resultHolder.SetResult(new ObjectResult(new CreateApiKeyResult
+        {
+            Secret = result.Secret,
+            Details = ApiKeyDetailPrompt.From(result.Key).ToObject()
+        }));
+
+        return ExitCodes.Success;
     }
 
-    public class CreateApiKeyResult
+    public sealed class CreateApiKeyResult
     {
         public required string Secret { get; init; }
 

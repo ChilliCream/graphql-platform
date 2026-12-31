@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class ReceiveEndpointDescriptorTests
+public sealed class ReceiveEndpointDescriptorTests
 {
     private static MessagingRuntime CreateRuntime(Action<IInMemoryMessagingTransportDescriptor> configure)
     {

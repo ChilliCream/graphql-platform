@@ -1,10 +1,10 @@
-// The single local colour helper: every colour value the folder paints
+// The single local color helper: every color value the folder paints
 // flows through here from hero/palette.ts (plus the words "white"/"black"),
 // so the folder itself holds no hex literals. `mix` blends one or more
-// further colours in at a low ratio each, applied in order -- how a tint
-// stays a faint wash on the structural colour instead of a second
+// further colors in at a low ratio each, applied in order -- how a tint
+// stays a faint wash on the structural color instead of a second
 // saturated hue, and how the near-edge band lightens toward white a touch
-// without becoming its own bright colour. An optional `darken` blends
+// without becoming its own bright color. An optional `darken` blends
 // black in afterward -- how the copy-zone contrast fix keeps a node or
 // edge's alpha in its normal visible range while still lowering the actual
 // luminance it contributes under the text.

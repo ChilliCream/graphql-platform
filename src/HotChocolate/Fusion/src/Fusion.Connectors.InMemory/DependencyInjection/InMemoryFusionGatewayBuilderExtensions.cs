@@ -17,9 +17,9 @@ public static class InMemoryFusionGatewayBuilderExtensions
     /// <summary>
     /// Registers a callback to modify the options used to compose in-memory source schemas.
     /// </summary>
-    /// <param name="builder">The fusion gateway builder.</param>
+    /// <param name="builder">The Fusion gateway builder.</param>
     /// <param name="configure">A delegate that modifies the schema composer options.</param>
-    /// <returns>The fusion gateway builder for chaining.</returns>
+    /// <returns>The Fusion gateway builder for chaining.</returns>
     public static IFusionGatewayBuilder ModifyInMemoryCompositionOptions(
         this IFusionGatewayBuilder builder,
         Action<SchemaComposerOptions> configure)
@@ -35,12 +35,12 @@ public static class InMemoryFusionGatewayBuilderExtensions
     /// Adds an in-memory schema connector that executes operations directly in-process
     /// against the schema registered by the given <paramref name="schemaBuilder"/>.
     /// </summary>
-    /// <param name="builder">The fusion gateway builder.</param>
+    /// <param name="builder">The Fusion gateway builder.</param>
     /// <param name="schemaBuilder">
     /// The request executor builder whose <see cref="IRequestExecutorBuilder.Name"/>
     /// identifies the source schema.
     /// </param>
-    /// <returns>The fusion gateway builder for chaining.</returns>
+    /// <returns>The Fusion gateway builder for chaining.</returns>
     public static IFusionGatewayBuilder AddInMemorySchema(
         this IFusionGatewayBuilder builder,
         IRequestExecutorBuilder schemaBuilder)
@@ -54,9 +54,9 @@ public static class InMemoryFusionGatewayBuilderExtensions
     /// Adds an in-memory schema connector that executes operations directly in-process
     /// against the schema identified by <paramref name="schemaName"/>.
     /// </summary>
-    /// <param name="builder">The fusion gateway builder.</param>
+    /// <param name="builder">The Fusion gateway builder.</param>
     /// <param name="schemaName">The name of the source schema.</param>
-    /// <returns>The fusion gateway builder for chaining.</returns>
+    /// <returns>The Fusion gateway builder for chaining.</returns>
     public static IFusionGatewayBuilder AddInMemorySchema(
         this IFusionGatewayBuilder builder,
         string schemaName)

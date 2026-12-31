@@ -6,7 +6,7 @@ using StrawberryShake.CodeGeneration.Analyzers.Models;
 
 namespace StrawberryShake.CodeGeneration.Analyzers;
 
-public class FragmentHelperTests
+public sealed class FragmentHelperTests
 {
     [Fact]
     public async Task GetReturnTypeName_Found()

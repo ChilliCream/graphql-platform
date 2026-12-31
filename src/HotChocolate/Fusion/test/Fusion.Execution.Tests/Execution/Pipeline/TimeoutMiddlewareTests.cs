@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution.Pipeline;
 
-public class TimeoutMiddlewareTests : FusionTestBase
+public sealed class TimeoutMiddlewareTests : FusionTestBase
 {
     private const string SchemaText =
         """
@@ -37,7 +37,7 @@ public class TimeoutMiddlewareTests : FusionTestBase
             {
               "errors": [
                 {
-                  "message": "The request exceeded the configured timeout of `00:00:00.1000000`.",
+                  "message": "The request exceeded the configured timeout of 00:00:00.1000000.",
                   "extensions": {
                     "code": "HC0045"
                   }
@@ -45,6 +45,57 @@ public class TimeoutMiddlewareTests : FusionTestBase
               ]
             }
             """);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Should_DisposeStream_When_TimeoutElapsesBeforeStreamIsReturned()
+    {
+        // arrange
+        var streamDisposed = false;
+        await using var services = CreateServices(
+            TimeSpan.FromMilliseconds(100),
+            builder => builder.UseRequest(
+                (_, _) => async context =>
+                {
+                    try
+                    {
+                        await Task.Delay(Timeout.Infinite, context.RequestAborted);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+
+                    var stream = new ResponseStream(
+                        ReadEmptyStreamAsync,
+                        ExecutionResultKind.DeferredResult);
+                    stream.RegisterForCleanup(() => streamDisposed = true);
+                    context.Result = stream;
+                },
+                after: WellKnownRequestMiddleware.TimeoutMiddleware,
+                allowMultiple: true));
+        var executor = await services.GetRequestExecutorAsync(
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            "{ __typename }",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        result.MatchInlineSnapshot(
+            """
+            {
+              "errors": [
+                {
+                  "message": "The request exceeded the configured timeout of 00:00:00.1000000.",
+                  "extensions": {
+                    "code": "HC0045"
+                  }
+                }
+              ]
+            }
+            """);
+        Assert.True(streamDisposed);
     }
 
     [Fact]
@@ -163,7 +214,7 @@ public class TimeoutMiddlewareTests : FusionTestBase
                 {
                   "errors": [
                     {
-                      "message": "The request exceeded the configured timeout of `00:00:01`.",
+                      "message": "The request exceeded the configured timeout of 00:00:01.",
                       "extensions": {
                         "code": "HC0045"
                       }

@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.CostAnalysis;
 
-public class ConditionTreeTests
+public sealed class ConditionTreeTests
 {
     private const string BookSchema =
         """

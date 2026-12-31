@@ -1,6 +1,3 @@
-#if !NET9_0_OR_GREATER
-using System.Diagnostics.CodeAnalysis;
-#endif
 using System.Globalization;
 using System.Text.Json;
 using ChilliCream.Nitro.CommandLine.Arguments;
@@ -12,10 +9,6 @@ using HotChocolate.Fusion.Packaging;
 
 namespace ChilliCream.Nitro.CommandLine.Commands.Fusion.Settings;
 
-#if !NET9_0_OR_GREATER
-[RequiresDynamicCode("JSON serialization and deserialization might require types that cannot be statically analyzed and might need runtime code generation. Use System.Text.Json source generation for native AOT applications.")]
-[RequiresUnreferencedCode("JSON serialization and deserialization might require types that cannot be statically analyzed. Use the overload that takes a JsonTypeInfo or JsonSerializerContext, or make sure all of the required types are preserved.")]
-#endif
 internal sealed class FusionSettingsSetCommand : Command
 {
     public FusionSettingsSetCommand() : base("set")
@@ -77,7 +70,9 @@ internal sealed class FusionSettingsSetCommand : Command
                 {
                     throw new ExitException(
                         $"Expected one of the following values for setting '{settingName}': "
-                        + $"{string.Join(", ", DirectiveMergeBehaviorParser.Values)}");
+                        + string.Join(
+                            ", ",
+                            DirectiveMergeBehaviorParser.Values.Select(v => $"'{v}'")));
                 }
 
                 compositionSettings.Merger.CacheControlMergeBehavior = cacheControlMergeBehavior;
@@ -109,7 +104,9 @@ internal sealed class FusionSettingsSetCommand : Command
                 {
                     throw new ExitException(
                         $"Expected one of the following values for setting '{settingName}': "
-                        + $"{string.Join(", ", EnumValuesMergeBehaviorParser.Values)}");
+                        + string.Join(
+                            ", ",
+                            EnumValuesMergeBehaviorParser.Values.Select(v => $"'{v}'")));
                 }
 
                 compositionSettings.Merger.EnumValuesMergeBehavior = enumValuesMergeBehavior;
@@ -150,7 +147,7 @@ internal sealed class FusionSettingsSetCommand : Command
                     "source-schema" => NodeResolution.SourceSchema,
                     _ => throw new ExitException(
                         $"Expected one of the following values for setting '{settingName}': "
-                        + "gateway, source-schema")
+                        + "'gateway', 'source-schema'")
                 };
                 break;
 
@@ -163,7 +160,7 @@ internal sealed class FusionSettingsSetCommand : Command
                             ShareableFieldRuntimeTypeRouting.CommonRuntimeTypes,
                         _ => throw new ExitException(
                             $"Expected one of the following values for setting '{settingName}': "
-                            + "source-local, common-runtime-types")
+                            + "'source-local', 'common-runtime-types'")
                     };
                 break;
 
@@ -174,7 +171,9 @@ internal sealed class FusionSettingsSetCommand : Command
                 {
                     throw new ExitException(
                         $"Expected one of the following values for setting '{settingName}': "
-                        + $"{string.Join(", ", DirectiveMergeBehaviorParser.Values)}");
+                        + string.Join(
+                            ", ",
+                            DirectiveMergeBehaviorParser.Values.Select(v => $"'{v}'")));
                 }
 
                 compositionSettings.Merger.TagMergeBehavior = tagMergeBehavior;

@@ -166,6 +166,7 @@ public sealed class RouterContextComposerTests
         // arrange
         var options = new SchemaComposerOptions
         {
+            Merger = { AddFusionDefinitions = false },
             RouterContextSourceText =
                 """
                 input AuthContext {
@@ -251,7 +252,7 @@ public sealed class RouterContextComposerTests
         log.Single().ToString().MatchInlineSnapshot(
             """
             {
-              "message": "The router context field 'ShopContext.tenant' has more than one binding directive (@fromEnvironmentVariable, @fromSettings). A field can have at most one binding directive.",
+              "message": "The router context field 'ShopContext.tenant' has more than one binding directive ('@fromEnvironmentVariable', '@fromSettings'). A field can have at most one binding directive.",
               "code": "ROUTER_CONTEXT_FIELD_MULTIPLE_BINDINGS",
               "severity": "Error",
               "coordinate": "ShopContext.tenant",
@@ -263,7 +264,6 @@ public sealed class RouterContextComposerTests
     }
 
     [Theory]
-    [InlineData("fromSettings", "$")]
     [InlineData("fromSettings", "tenant")]
     [InlineData("fromSettings", "$.tenant[0]")]
     [InlineData("fromRouterContext", "$.items.*")]
@@ -286,10 +286,10 @@ public sealed class RouterContextComposerTests
         // assert
         Assert.True(result.IsFailure);
         Assert.Equal(
-            $"The path '{path}' of the @{directive} directive on the router context field "
-            + "'ShopContext.tenant' is invalid. A path is '$' followed by '.name' segments, "
-            + "where a segment can be quoted, and must not contain functions, wildcards or "
-            + "indexes.",
+            $"The path '{path}' of the '@{directive}' directive on the router context field "
+            + "'ShopContext.tenant' is invalid. A path is '$' optionally followed by '.name' "
+            + "segments, where a segment can be quoted with single or double quotes, and must "
+            + "not contain functions, wildcards or indexes.",
             log.Single().Message);
     }
 
@@ -298,7 +298,7 @@ public sealed class RouterContextComposerTests
     [InlineData("$.sourceSchemas.orders-api.url", true)]
     [InlineData("$.\"max orders\".limit", true)]
     [InlineData("$.\"quo\\\"te\\\\d\"", true)]
-    [InlineData("$", false)]
+    [InlineData("$", true)]
     [InlineData("", false)]
     [InlineData("tenant", false)]
     [InlineData("$tenant", false)]

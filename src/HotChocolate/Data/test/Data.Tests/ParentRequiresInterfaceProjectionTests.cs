@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class ParentRequiresInterfaceProjectionTests
+public sealed class ParentRequiresInterfaceProjectionTests
 {
     [Fact]
     public async Task ParentRequires_Should_ProjectRequiredColumn_When_ResolverDeclaredOnInterface()

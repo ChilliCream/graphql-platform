@@ -478,7 +478,7 @@ export function WhyMessagingVisual() {
         r={6}
         fill={color}
         opacity={0.2}
-        filter="url(#whym-soft)"
+        filter="url(#why-messaging-soft)"
       />
       <circle ref={set(p + "core")} r={2.5} fill={color} />
       <circle ref={set(p + "in")} r={1.1} fill={inner} />
@@ -508,11 +508,17 @@ export function WhyMessagingVisual() {
           className="block"
         >
           <defs>
-            <filter id="whym-soft" x="-60%" y="-60%" width="220%" height="220%">
+            <filter
+              id="why-messaging-soft"
+              x="-60%"
+              y="-60%"
+              width="220%"
+              height="220%"
+            >
               <feGaussianBlur stdDeviation="2.4" />
             </filter>
             <pattern
-              id="whym-grid"
+              id="why-messaging-grid"
               width={28}
               height={28}
               patternUnits="userSpaceOnUse"
@@ -521,7 +527,13 @@ export function WhyMessagingVisual() {
             </pattern>
           </defs>
 
-          <rect x={0} y={0} width={lw} height={H} fill="url(#whym-grid)" />
+          <rect
+            x={0}
+            y={0}
+            width={lw}
+            height={H}
+            fill="url(#why-messaging-grid)"
+          />
 
           <path
             d={`M${L.gwR} ${REQ_Y} H${L.ox}`}
@@ -729,7 +741,7 @@ export function WhyMessagingVisual() {
                 fill="none"
                 stroke={CORAL}
                 strokeWidth={1.5}
-                filter="url(#whym-soft)"
+                filter="url(#why-messaging-soft)"
                 opacity={0}
               />
               <circle
@@ -773,7 +785,7 @@ export function WhyMessagingVisual() {
             fill="none"
             stroke={CYAN}
             strokeWidth={1.5}
-            filter="url(#whym-soft)"
+            filter="url(#why-messaging-soft)"
             opacity={0}
           />
           <circle

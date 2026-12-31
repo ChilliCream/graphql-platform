@@ -5,7 +5,7 @@ using static HotChocolate.Data.Sorting.SortTypeAttributeTests.GenericTypeSortAtt
 
 namespace HotChocolate.Data.Sorting;
 
-public class SortTypeAttributeTests
+public sealed class SortTypeAttributeTests
 {
     [Fact]
     public void GenericTypeDescriptorAttribute_Changes_Name()

@@ -103,7 +103,7 @@ INSERT INTO agents (name, registered_at, started_at, last_seen_at, deleted_at) V
 -- lowercase Crockford base32 characters: 0-9 and a-z minus i, l, o, u), the
 -- same check MemoryStore.LoadJournalAsync runs via MemoryId.Require before a
 -- popover load can render these rows; a human-readable id like 'mj-nora-1'
--- fails that check and surfaces as an "Invalid memory id" ExitException.
+-- fails that check and surfaces as an "Invalid memory ID" ExitException.
 INSERT INTO memory_journal (id, body, created_at, created_by) VALUES
     ('e2enramemj0000000000000001', 'Prefer small PRs over big changes.', '2026-01-01 08:00:00.0000000+00:00', 'nora'),
     ('e2enramemj0000000000000002', 'Staging resets nightly at 02:00 UTC.', '2026-01-01 08:05:00.0000000+00:00', 'nora'),

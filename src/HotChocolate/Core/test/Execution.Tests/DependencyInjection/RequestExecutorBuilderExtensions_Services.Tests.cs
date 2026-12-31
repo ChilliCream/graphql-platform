@@ -4,7 +4,7 @@ using Moq;
 
 namespace HotChocolate.Execution.DependencyInjection;
 
-public class RequestExecutorBuilderExtensionsServicesTests
+public sealed class RequestExecutorBuilderExtensionsServicesTests
 {
     [Fact]
     public void AddScopedServiceInitializer_1_Builder_Is_Null()

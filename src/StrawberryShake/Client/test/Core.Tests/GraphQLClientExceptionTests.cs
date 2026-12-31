@@ -1,6 +1,6 @@
 namespace StrawberryShake;
 
-public class GraphQLClientExceptionTests
+public sealed class GraphQLClientExceptionTests
 {
     [Fact]
     public void Constructor_ZeroErrors()

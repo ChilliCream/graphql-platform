@@ -81,7 +81,7 @@ public sealed class NitroSeedCacheTests : IDisposable
         Assert.Null(entry);
         Assert.False(File.Exists(cache.GetArchivePath(key)));
         Assert.Equal(
-            "The cached fusion configuration for the api api-1 and the stage dev at "
+            "The cached Fusion configuration for the API api-1 and the stage dev at "
             + $"{cache.GetArchivePath(key)} was discarded because its metadata does not describe "
             + "the cached file, which means a previous download was interrupted while it was "
             + "promoted into the cache.",
@@ -187,8 +187,8 @@ public sealed class NitroSeedCacheTests : IDisposable
                 cache.GetArchivePath(key),
                 TestContext.Current.CancellationToken));
         Assert.Equal(
-            "The fusion configuration that was downloaded for the api api-1 and the stage dev "
-            + "from https://api.chillicream.com/ is not a valid fusion archive and was discarded.",
+            "The Fusion configuration that was downloaded for the API api-1 and the stage dev "
+            + "from https://api.chillicream.com/ is not a valid Fusion archive and was discarded.",
             Assert.Single(logger.Collector.GetSnapshot()).Message);
     }
 
@@ -212,8 +212,8 @@ public sealed class NitroSeedCacheTests : IDisposable
         Assert.Null(entry);
         Assert.False(File.Exists(cache.GetArchivePath(key)));
         Assert.Equal(
-            "The cached fusion configuration for the api api-1 and the stage dev at "
-            + $"{cache.GetArchivePath(key)} was discarded because it is not a valid fusion "
+            "The cached Fusion configuration for the API api-1 and the stage dev at "
+            + $"{cache.GetArchivePath(key)} was discarded because it is not a valid Fusion "
             + "archive.",
             Assert.Single(logger.Collector.GetSnapshot()).Message);
     }
@@ -265,7 +265,7 @@ public sealed class NitroSeedCacheTests : IDisposable
         // assert
         Assert.Null(entry);
         Assert.EndsWith(
-            "was discarded because its metadata describes another api url, api or stage.",
+            "was discarded because its metadata describes another API URL, API or stage.",
             Assert.Single(logger.Collector.GetSnapshot()).Message);
     }
 

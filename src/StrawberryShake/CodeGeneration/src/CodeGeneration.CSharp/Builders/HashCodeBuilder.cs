@@ -1,6 +1,6 @@
 namespace StrawberryShake.CodeGeneration.CSharp.Builders;
 
-internal class HashCodeBuilder : ICode
+internal sealed class HashCodeBuilder : ICode
 {
     public const string VariableName = "hash";
     public const int Prime = 397;

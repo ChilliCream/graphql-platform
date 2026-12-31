@@ -12,8 +12,8 @@ internal static class ThrowHelper
         => new("The operation document must have a document ID before it can be normalized.");
 
     public static InvalidOperationException OperationId_NoDocument()
-        => new("The request context has no operation document to compute an operation id from.");
+        => new("The request context has no operation document to compute an operation ID from.");
 
     public static InvalidOperationException OperationId_DocumentIdEmpty()
-        => new("The operation document must have a document ID before an operation id can be computed.");
+        => new("The operation document must have a document ID before an operation ID can be computed.");
 }

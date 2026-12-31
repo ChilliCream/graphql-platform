@@ -1,5 +1,5 @@
 {
-  "message": "Can not specify `inheritMaxAge: true` for the @cacheControl directive on the type UnionType.",
+  "message": "Cannot specify 'inheritMaxAge: true' for the @cacheControl directive on the type 'UnionType'.",
   "type": "UnionType",
   "extensions": {}
 }

@@ -143,7 +143,7 @@ internal sealed class ListClientPublishedVersionsCommand : Command
             PublishedAt = edge.Node.PublishedAt
         };
 
-    public class ClientPublishedVersionResult
+    public sealed class ClientPublishedVersionResult
     {
         public required string Tag { get; init; }
 

@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace HotChocolate.Fusion;
 
-public class SourceSchemaClientReuseTests : FusionTestBase
+public sealed class SourceSchemaClientReuseTests : FusionTestBase
 {
     private const string ForwardedHeader = "X-Forwarded-Test";
     private const string HandlerIdHeader = "X-Handler-Id";

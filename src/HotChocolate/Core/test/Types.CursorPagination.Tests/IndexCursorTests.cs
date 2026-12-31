@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Pagination;
 
-public class IndexCursorTests
+public sealed class IndexCursorTests
 {
     [Fact]
     public void TryParse_Should_ReturnIndex_When_CursorHas16Characters()

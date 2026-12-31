@@ -5,7 +5,7 @@ using Record = GreenDonut.Data.TestContext.Record;
 namespace GreenDonut.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resource)
+public sealed class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resource)
 {
     private string CreateConnectionString()
         => resource.GetConnectionString($"db_{Guid.NewGuid():N}");
@@ -67,10 +67,7 @@ public class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resource)
             .ToPageAsync(arguments, Xunit.TestContext.Current.CancellationToken);
 
         // Assert
-        var snapshot = new Snapshot(
-            postFix: TestEnvironment.TargetFramework == "NET10_0" || TestEnvironment.TargetFramework == "NET11_0"
-                ? TestEnvironment.TargetFramework
-                : null);
+        var snapshot = new Snapshot(postFix: TestEnvironment.TargetFramework);
         snapshot.Add(page1);
         snapshot.Add(page2);
         snapshot.AddSql(interceptor);
@@ -134,10 +131,7 @@ public class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resource)
             .ToPageAsync(arguments, Xunit.TestContext.Current.CancellationToken);
 
         // Assert
-        var snapshot = new Snapshot(
-            postFix: TestEnvironment.TargetFramework == "NET10_0" || TestEnvironment.TargetFramework == "NET11_0"
-                ? TestEnvironment.TargetFramework
-                : null);
+        var snapshot = new Snapshot(postFix: TestEnvironment.TargetFramework);
         snapshot.Add(page1);
         snapshot.Add(page2);
         snapshot.AddSql(interceptor);
@@ -201,10 +195,7 @@ public class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resource)
             .ToPageAsync(arguments, Xunit.TestContext.Current.CancellationToken);
 
         // Assert
-        var snapshot = new Snapshot(
-            postFix: TestEnvironment.TargetFramework == "NET10_0" || TestEnvironment.TargetFramework == "NET11_0"
-                ? TestEnvironment.TargetFramework
-                : null);
+        var snapshot = new Snapshot(postFix: TestEnvironment.TargetFramework);
         snapshot.Add(page1);
         snapshot.Add(page2);
         snapshot.AddSql(interceptor);
@@ -268,10 +259,7 @@ public class PagingHelperPostgreSqlNullableTests(PostgreSqlResource resource)
             .ToPageAsync(arguments, Xunit.TestContext.Current.CancellationToken);
 
         // Assert
-        var snapshot = new Snapshot(
-            postFix: TestEnvironment.TargetFramework == "NET10_0" || TestEnvironment.TargetFramework == "NET11_0"
-                ? TestEnvironment.TargetFramework
-                : null);
+        var snapshot = new Snapshot(postFix: TestEnvironment.TargetFramework);
         snapshot.Add(page1);
         snapshot.Add(page2);
         snapshot.AddSql(interceptor);

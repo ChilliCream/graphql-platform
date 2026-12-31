@@ -128,7 +128,7 @@ internal static class OperationDocumentHelper
                     throw new CodeGeneratorException(
                         ErrorBuilder.New()
                             .SetMessage(
-                                "The operation name `{0}` is not unique.",
+                                "The operation name '{0}' is not unique.",
                                 op.Name.Value)
                             .AddLocation(op)
                             .Build());
@@ -142,7 +142,7 @@ internal static class OperationDocumentHelper
                     throw new CodeGeneratorException(
                         ErrorBuilder.New()
                             .SetMessage(
-                                "The fragment name `{0}` is not unique.",
+                                "The fragment name '{0}' is not unique.",
                                 fd.Name.Value)
                             .AddLocation(fd)
                             .Build());

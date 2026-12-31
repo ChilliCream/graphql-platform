@@ -8,7 +8,7 @@ using HotChocolate.Fusion.Execution.Nodes;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class CostAnalysisMiddlewareTests : FusionTestBase
+public sealed class CostAnalysisMiddlewareTests : FusionTestBase
 {
     private const string Schema =
         """

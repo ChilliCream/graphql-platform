@@ -5,7 +5,7 @@ using static HotChocolate.Types.Interceptors.FlagEnumInterceptorTests.FlagsEnum;
 
 namespace HotChocolate.Types.Interceptors;
 
-public class FlagEnumInterceptorTests
+public sealed class FlagEnumInterceptorTests
 {
     [Fact]
     public async Task Schema_Should_Generate_Outputs()

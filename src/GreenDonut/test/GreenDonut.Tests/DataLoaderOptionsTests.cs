@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class DataLoaderOptionsTests
+public sealed class DataLoaderOptionsTests
 {
     [Fact(DisplayName = "Constructor: Should set all properties 1")]
     public void ConstructorAllProps1()

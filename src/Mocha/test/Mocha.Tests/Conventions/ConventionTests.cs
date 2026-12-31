@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class ConventionTests
+public sealed class ConventionTests
 {
     [Fact]
     public void MessageTypeIdentity_Should_FollowURNConvention_When_MessageTypeIsRegistered()

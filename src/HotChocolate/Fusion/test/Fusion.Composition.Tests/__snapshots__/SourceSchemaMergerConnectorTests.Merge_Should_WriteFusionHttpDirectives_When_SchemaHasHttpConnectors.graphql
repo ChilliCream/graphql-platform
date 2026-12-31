@@ -4,7 +4,7 @@ schema
     name: "crm"
     baseUrl: "https://crm.example.com"
     headers: [{ name: "x-api-key", from: "x-api-key" }]
-    isSuccess: "status < 400"
+    isSuccess: "$response.status->lt(400)"
     errors: { message: "error.message" }
   )
   @fusion__execution(
@@ -64,10 +64,10 @@ type User
       route: "/users/{$args.userId}/orders"
       headers: [{ name: "x-tenant", value: "acme" }]
       body: "{ status: $args.status }"
-      queryParams: "limit=10"
+      queryParams: "{ limit: $(10) }"
       pathSegments: "v2"
       selection: "items[{ id }]"
-      isSuccess: "status = 200"
+      isSuccess: "$response.status->eq(200)"
       errors: { message: "error.title", extensions: "{ code: error.code }" }
       requirements: [{ argument: "userId", map: "id" }]
     )
@@ -125,7 +125,7 @@ enum fusion__ShareableFieldRuntimeTypeRouting {
 "The fusion__FieldDefinition scalar is used to represent a GraphQL field definition specified in the GraphQL spec."
 scalar fusion__FieldDefinition
 
-"The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Composite Schemas Spec."
+"The fusion__FieldSelectionMap scalar is used to represent the FieldSelectionMap type specified in the GraphQL Federation Spec."
 scalar fusion__FieldSelectionMap
 
 "The fusion__FieldSelectionPath scalar is used to represent a path of field names relative to the Query type."

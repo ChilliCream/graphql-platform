@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class PartialClassHandlerTests
+public sealed class PartialClassHandlerTests
 {
     [Fact]
     public async Task Generate_PartialClassHandler_MatchesSnapshot()

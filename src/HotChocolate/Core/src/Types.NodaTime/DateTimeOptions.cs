@@ -1,4 +1,5 @@
 using HotChocolate.Properties;
+using HotChocolate.Types.NodaTime.Properties;
 
 namespace HotChocolate.Types.NodaTime;
 

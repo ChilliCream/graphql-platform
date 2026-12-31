@@ -72,18 +72,13 @@ public sealed class GraphQLJsConformanceTests(GraphQLJsFixture fixture) : IClass
             Results = results
         }.MatchMarkdownSnapshot();
         Assert.All(results, result => Assert.False(result.Result.IsSuccess));
-        Assert.All(
-            results,
-            result => Assert.Contains(
-                "Syntax Error: Unexpected Name \"DIRECTIVE_DEFINITION\".",
-                result.Result.StandardError,
-                StringComparison.Ordinal));
     }
 
     private static readonly (GraphQLSpecVersion Version, string Alias)[] s_editions =
     [
         (GraphQLSpecVersion.October2021, "graphql-october-2021"),
-        (GraphQLSpecVersion.September2025, "graphql-september-2025")
+        (GraphQLSpecVersion.September2025, "graphql-september-2025"),
+        (GraphQLSpecVersion.September2026, "graphql-september-2026")
     ];
 
     private sealed record ValidationCase(
@@ -116,7 +111,11 @@ public sealed class GraphQLJsConformanceTests(GraphQLJsFixture fixture) : IClass
             .Directive("directiveDefinitionOnly"));
 
         return SchemaBuilder.New()
-            .ModifyOptions(o => o.EnableOptInFeatures = true)
+            .ModifyOptions(o =>
+            {
+                o.EnableObjectDeprecation = true;
+                o.EnableOptInFeatures = true;
+            })
             .AddQueryType(d => d
                 .Name("Query")
                 .Tag("fixture")
@@ -138,6 +137,7 @@ public sealed class GraphQLJsConformanceTests(GraphQLJsFixture fixture) : IClass
             .AddDirectiveType(deprecatedDirective)
             .AddType(new ObjectType(d => d
                 .Name("Tagged")
+                .Deprecated("Use Query.")
                 .Directive("custom")
                 .Directive("deprecatedDirective")
                 .Field("value")

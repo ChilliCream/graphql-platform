@@ -7,7 +7,7 @@ namespace HotChocolate.Fusion.Execution;
 
 // If one of these tests fails, when fixing, you also need to update the
 // FusionBenchmarkBase.cs in Fusion.Execution.Benchmarks.
-public class FusionBenchmarkTests : FusionTestBase
+public sealed class FusionBenchmarkTests : FusionTestBase
 {
     [Fact]
     public void Simple_Query_With_Requirements()

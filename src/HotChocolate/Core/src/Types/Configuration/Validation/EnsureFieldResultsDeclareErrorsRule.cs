@@ -63,7 +63,7 @@ internal sealed class EnsureFieldResultsDeclareErrorsRule : ISchemaValidationRul
             errors.Add(
                 SchemaErrorBuilder.New()
                     .SetMessage(
-                        "The field `{0}` must declare errors to use a FieldResult<T>.",
+                        "The field '{0}' must declare errors to use a FieldResult<T>.",
                         field.Coordinate)
                     .SetTypeSystemObject(field.DeclaringType)
                     .Build());

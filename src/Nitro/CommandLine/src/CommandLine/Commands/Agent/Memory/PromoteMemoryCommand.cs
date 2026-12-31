@@ -31,7 +31,7 @@ internal sealed class PromoteMemoryCommand : Command
 
             if (!idGiven && (typeGiven || tagGiven))
             {
-                result.AddError("'--type' and '--tag' require a journal entry id.");
+                result.AddError("'--type' and '--tag' require a journal entry ID.");
             }
         });
 

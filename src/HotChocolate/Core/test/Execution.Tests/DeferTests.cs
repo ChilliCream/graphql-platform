@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class DeferTests
+public sealed class DeferTests
 {
     [Fact]
     public async Task VariableBatch_Defer_Should_Deliver_Payloads_Per_Item_When_Executed()
@@ -538,7 +538,7 @@ public class DeferTests
         Assert.IsType<ResponseStream>(result).MatchMarkdownSnapshot();
     }
 
-    private class StateRequestInterceptor : DefaultHttpRequestInterceptor
+    private sealed class StateRequestInterceptor : DefaultHttpRequestInterceptor
     {
         public override ValueTask OnCreateAsync(
             HttpContext context,
@@ -556,14 +556,14 @@ public class DeferTests
 // tests can pin exactly when a deferred branch is allowed to complete.
 internal static class GatedDeferTestSchema
 {
-    public class Query
+    public sealed class Query
     {
         private static readonly Dictionary<int, string> s_names = new() { [1] = "Pascal", [2] = "Rafi" };
 
         public Person GetPerson(int id) => new(id, s_names[id]);
     }
 
-    public class Person(int id, string name)
+    public sealed class Person(int id, string name)
     {
         public int Id { get; } = id;
 

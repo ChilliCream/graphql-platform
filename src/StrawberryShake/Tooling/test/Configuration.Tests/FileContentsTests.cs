@@ -1,6 +1,6 @@
 namespace StrawberryShake.Tools.Configuration;
 
-public class FileContentsTests
+public sealed class FileContentsTests
 {
     [Fact]
     public void Ensure_Extensions_Are_Correct()

@@ -8,7 +8,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class OperationPlanDeliveryPathTests : FusionTestBase
+public sealed class OperationPlanDeliveryPathTests : FusionTestBase
 {
     [Theory]
     [InlineData("Root", "0:  (0)")]

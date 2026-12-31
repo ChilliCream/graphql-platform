@@ -238,8 +238,8 @@ public sealed class TakeoverAgentCommandTests(NitroCommandFixture fixture)
 
     [Theory]
     [InlineData("maya", "maya", "The source and target actors must be different.")]
-    [InlineData("unknown", "nora", "Unknown actor 'unknown'. Run `nitro agent list` to see the actors this workspace knows.")]
-    [InlineData("maya", "unknown", "Unknown actor 'unknown'. Run `nitro agent list` to see the actors this workspace knows.")]
+    [InlineData("unknown", "nora", "Unknown actor 'unknown'. Run 'nitro agent list' to see the actors this workspace knows.")]
+    [InlineData("maya", "unknown", "Unknown actor 'unknown'. Run 'nitro agent list' to see the actors this workspace knows.")]
     public async Task Takeover_Should_RejectEqualOrUnknownActors(
         string from,
         string to,

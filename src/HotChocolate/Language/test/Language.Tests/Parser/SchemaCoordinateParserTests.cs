@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class SchemaCoordinateParserTests
+public sealed class SchemaCoordinateParserTests
 {
     [Fact]
     public void ParseName()

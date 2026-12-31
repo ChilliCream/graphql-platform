@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace HotChocolate.Types;
 
-public partial class ObjectTypeDisableXmlDocumentationTests
+public sealed partial class ObjectTypeDisableXmlDocumentationTests
 {
     private static readonly Regex s_description = DescriptionExtractorRegex();
 

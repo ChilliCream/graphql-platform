@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class NodeFieldSupportTests
+public sealed class NodeFieldSupportTests
 {
     [Fact]
     public async Task Node_Resolve_Separated_Resolver()
@@ -396,7 +396,7 @@ public class NodeFieldSupportTests
         // assert
         var error = Assert.Single(result.ExpectOperationResult().Errors);
         Assert.Equal(
-            "There is no node resolver registered for type `" + new string('A', 128) + "...`.",
+            "There is no node resolver registered for type '" + new string('A', 128) + "...'.",
             error.Message);
     }
 

@@ -247,7 +247,7 @@ public sealed class DocumentValidatorBuilder
         if (instance is not T casted)
         {
             throw new InvalidOperationException(
-                $"The type {type.FullName} is not of type {typeof(T).FullName}.");
+                $"The type '{type.FullName}' is not of type '{typeof(T).FullName}'.");
         }
 
         return casted;

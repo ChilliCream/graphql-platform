@@ -5,7 +5,7 @@ using HotChocolate.Text.Json;
 
 namespace HotChocolate.Types;
 
-public class ScalarBindingTests
+public sealed class ScalarBindingTests
 {
     [Fact]
     public void Ensure_That_Explicit_Binding_Behavior_Is_Respected_On_Scalars()

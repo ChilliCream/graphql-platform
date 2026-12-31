@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace GreenDonut.Data;
 
-public class PageTests
+public sealed class PageTests
 {
     [Fact]
     public void CreateCursor_UsesMatchingElementIndex_WhenValuesRepeat()

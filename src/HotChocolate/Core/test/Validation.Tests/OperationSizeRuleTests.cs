@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class OperationSizeRuleTests
+public sealed class OperationSizeRuleTests
 {
     [Fact]
     public void Validate_Should_AcceptOperation_When_ChainedFragmentsAreWithinLimit()
@@ -184,7 +184,7 @@ public class OperationSizeRuleTests
 
         // assert
         Assert.Equal(
-            "The specified fragment `Unknown` does not exist.",
+            "The specified fragment 'Unknown' does not exist.",
             Assert.Single(result.Errors).Message);
     }
 

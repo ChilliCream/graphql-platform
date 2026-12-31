@@ -8,7 +8,7 @@ namespace Mocha.Transport.RabbitMQ.Tests;
 /// Verifies the Phase 1 endpoint-owns-queue invariant: the endpoint is the sole creator of its
 /// backing queue, and a parallel <c>DeclareQueue</c> with the same name folds instead of throwing.
 /// </summary>
-public class RabbitMQEndpointQueueOwnershipTests
+public sealed class RabbitMQEndpointQueueOwnershipTests
 {
     [Fact]
     public void Describe_Should_StayByteIdentical_When_EndpointQueueUntouched()

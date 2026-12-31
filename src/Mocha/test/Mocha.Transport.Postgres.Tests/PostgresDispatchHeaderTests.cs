@@ -3,7 +3,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresDispatchHeaderTests
+public sealed class PostgresDispatchHeaderTests
 {
     private readonly PostgresMessageEnvelopeParser _parser = PostgresMessageEnvelopeParser.Instance;
 

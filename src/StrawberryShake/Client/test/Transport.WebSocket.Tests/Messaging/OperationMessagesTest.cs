@@ -3,7 +3,7 @@ using StrawberryShake.Transport.WebSockets.Messages;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class OperationMessagesTest
+public sealed class OperationMessagesTest
 {
     [Fact]
     public void CancelledOperationMessage_Default_IsMatch()

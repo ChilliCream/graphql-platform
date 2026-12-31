@@ -5,7 +5,8 @@ using static HotChocolate.AspNetCore.Tests.Utilities.TestServerExtensions;
 
 namespace HotChocolate.Transport.Http;
 
-public class VariableBatchRequestTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class VariableBatchRequestTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task Should_WriteNullValues()

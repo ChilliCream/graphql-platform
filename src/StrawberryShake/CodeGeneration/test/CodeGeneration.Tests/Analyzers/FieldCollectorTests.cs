@@ -7,7 +7,7 @@ using Path = HotChocolate.Path;
 
 namespace StrawberryShake.CodeGeneration.Analyzers;
 
-public class FieldCollectorTests
+public sealed class FieldCollectorTests
 {
     [Fact]
     public async Task Collect_First_Level_No_Fragments()

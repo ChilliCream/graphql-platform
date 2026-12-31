@@ -9,7 +9,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Outbox;
 
-public class OutboxDispatchPipelineTests
+public sealed class OutboxDispatchPipelineTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
     private static readonly DateTimeOffset s_start = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);

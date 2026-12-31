@@ -1,6 +1,6 @@
 namespace HotChocolate.AspNetCore.Parsers;
 
-public class LengthLimitedReadStreamTests
+public sealed class LengthLimitedReadStreamTests
 {
     [Fact]
     public async Task ReadAsync_Should_ReturnEveryByte_When_LengthEqualsLimit()

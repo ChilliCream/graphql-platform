@@ -1,6 +1,6 @@
 namespace HotChocolate.Subscriptions.Postgres;
 
-public class AsyncTaskDispatcherTests
+public sealed class AsyncTaskDispatcherTests
 {
     [Fact]
     public async Task Dispatch_Should_InvokeHandler()

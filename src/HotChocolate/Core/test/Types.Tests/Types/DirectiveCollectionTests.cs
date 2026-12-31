@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class DirectiveCollectionTests : TypeTestBase
+public sealed class DirectiveCollectionTests : TypeTestBase
 {
     [Fact]
     public void DirectiveOrderIsSignificant()
@@ -63,7 +63,7 @@ public class DirectiveCollectionTests : TypeTestBase
         // assert
         var error = Assert.Single(Assert.Throws<SchemaException>(action).Errors);
         Assert.Equal(
-            "The specified directive `@foo` "
+            "The specified directive '@foo' "
             + "is unique and cannot be added twice.",
             error.Message);
     }
@@ -123,9 +123,9 @@ public class DirectiveCollectionTests : TypeTestBase
         // assert
         var error = Assert.Single(Assert.Throws<SchemaException>(action).Errors);
         Assert.Equal(
-            "The specified directive `@foo` "
+            "The specified directive '@foo' "
             + "is not allowed on the current location "
-            + $"`{DirectiveLocation.FieldDefinition}`.",
+            + $"'{DirectiveLocation.FieldDefinition}'.",
             error.Message);
     }
 }

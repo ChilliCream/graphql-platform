@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Introspection;
 
-public class BM25SearchProviderTests
+public sealed class BM25SearchProviderTests
 {
     [Fact]
     public async Task SearchAsync_Should_ReturnResults_When_QueryMatchesField()
@@ -483,7 +483,7 @@ public class BM25SearchProviderTests
             .Create();
     }
 
-    private record Product(string Name, decimal Price);
+    private sealed record Product(string Name, decimal Price);
 
     private sealed class ProductType : ObjectType<Product>
     {
@@ -503,7 +503,7 @@ public class BM25SearchProviderTests
         }
     }
 
-    private record Category(string Name);
+    private sealed record Category(string Name);
 
     private sealed class CategoryType : ObjectType<Category>
     {

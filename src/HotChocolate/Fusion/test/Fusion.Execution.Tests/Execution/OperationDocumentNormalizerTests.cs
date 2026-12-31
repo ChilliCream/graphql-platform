@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class OperationDocumentNormalizerTests : FusionTestBase
+public sealed class OperationDocumentNormalizerTests : FusionTestBase
 {
     [Fact]
     public async Task Normalized_Document_Should_Inline_Fragments_And_Drop_Statically_Excluded_Selections()

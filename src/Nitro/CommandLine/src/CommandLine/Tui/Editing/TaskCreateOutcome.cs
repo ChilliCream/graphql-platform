@@ -13,7 +13,7 @@ internal abstract record TaskCreateOutcome
     }
 
     /// <summary>
-    /// The task was created, carrying the id the store allocated for it.
+    /// The task was created, carrying the ID the store allocated for it.
     /// </summary>
     public sealed record Succeeded(string TaskId, string ToastText) : TaskCreateOutcome;
 

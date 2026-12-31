@@ -1,0 +1,36 @@
+id: 2134b9798f3d34e5efde062dcf55c25ef9c896b619fadb073fce3c4b30a9ea8d
+operation:
+  - document: |
+      {
+        user {
+          orders(userId: "1") {
+            id
+          }
+        }
+      }
+    kind: Query
+    id: "123456789101112"
+    hash: "123456789101112"
+    shortHash: "123456789101112"
+searchSpace: 1
+expandedNodes: 1
+nodes:
+  - id: 1
+    type: Operation
+    schema: crm_UserQueries_orders_0
+    operation:
+      name: Op_123456789101112_1
+      kind: Query
+      document: |
+        query Op_123456789101112_1 {
+          user {
+            orders(userId: "1") {
+              id
+            }
+          }
+        }
+      hash: 0ce09156abf56f0b3b931d91c9ff5d13205670dba914a45c403de577533b8070
+      shortHash: 0ce09156
+      xxHash: 11087835015170334548
+    resultSelectionSet: >-
+      { user }

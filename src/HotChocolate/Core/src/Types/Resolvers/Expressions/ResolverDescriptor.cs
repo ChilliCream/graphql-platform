@@ -3,7 +3,7 @@ namespace HotChocolate.Resolvers.Expressions;
 /// <summary>
 /// Describes a resolver that is based on a resolver type.
 /// </summary>
-internal class ResolverDescriptor
+internal sealed class ResolverDescriptor
 {
     /// <summary>
     /// Creates a new instance of <see cref="ResolverType"/>

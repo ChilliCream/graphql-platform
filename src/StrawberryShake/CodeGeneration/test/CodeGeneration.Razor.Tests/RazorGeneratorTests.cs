@@ -3,7 +3,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class RazorGeneratorTests
+public sealed class RazorGeneratorTests
 {
     [Fact]
     public void Query_And_Mutation()

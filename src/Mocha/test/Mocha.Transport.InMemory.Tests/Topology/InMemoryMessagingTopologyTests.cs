@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class InMemoryMessagingTopologyTests
+public sealed class InMemoryMessagingTopologyTests
 {
     [Fact]
     public void AddTopic_Should_CreateTopic_When_NameProvided()

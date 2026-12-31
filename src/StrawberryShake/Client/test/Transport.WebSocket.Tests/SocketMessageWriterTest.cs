@@ -2,7 +2,7 @@ using System.Text;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class SocketMessageWriterTest
+public sealed class SocketMessageWriterTest
 {
     [Fact]
     public void WriteStartObject_EmptyBuffer_StartObject()

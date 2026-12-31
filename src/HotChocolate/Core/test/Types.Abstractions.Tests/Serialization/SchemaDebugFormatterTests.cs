@@ -4,7 +4,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Serialization;
 
-public class SchemaDebugFormatterTests
+public sealed class SchemaDebugFormatterTests
 {
     [Fact]
     public void Format_Should_PrependDeprecatedDirective_When_ObjectTypeIsDeprecated()

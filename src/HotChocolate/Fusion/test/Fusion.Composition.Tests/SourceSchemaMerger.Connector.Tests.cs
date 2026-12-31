@@ -15,7 +15,7 @@ public sealed class SourceSchemaMergerConnectorTests
                     name: "crm"
                     baseUrl: "https://crm.example.com"
                     headers: [{ name: "x-api-key", from: "x-api-key" }]
-                    isSuccess: "status < 400"
+                    isSuccess: "$response.status->lt(400)"
                     errors: { message: "error.message" }
                 ) {
                 query: Query
@@ -37,9 +37,9 @@ public sealed class SourceSchemaMergerConnectorTests
                         route: "/users/{$args.userId}/orders"
                         body: "{ status: $args.status }"
                         headers: [{ name: "x-tenant", value: "acme" }]
-                        queryParams: "limit=10"
+                        queryParams: "{ limit: $(10) }"
                         pathSegments: "v2"
-                        isSuccess: "status = 200"
+                        isSuccess: "$response.status->eq(200)"
                         errors: { message: "error.title", extensions: "{ code: error.code }" }
                         selection: "items[{ id }]"
                     )

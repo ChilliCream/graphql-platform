@@ -1,5 +1,5 @@
 {
-  "message": "The variable \u0060$dog\u0060 assigned to the field \u0060dog\u0060 of the OneOf Input Object \u0060PetInput\u0060 must be non-null.",
+  "message": "The variable \u0027$dog\u0027 assigned to the field \u0027dog\u0027 of the OneOf Input Object \u0027PetInput\u0027 must be non-null.",
   "locations": [
     {
       "line": 2,

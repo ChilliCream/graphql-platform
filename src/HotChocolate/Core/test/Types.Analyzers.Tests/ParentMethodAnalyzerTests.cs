@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class ParentMethodAnalyzerTests
+public sealed class ParentMethodAnalyzerTests
 {
     [Fact]
     public async Task ParentMethod_MatchingType_NoError()

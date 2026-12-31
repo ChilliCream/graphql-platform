@@ -1,6 +1,6 @@
 namespace HotChocolate.Internal;
 
-public class ExtendedTypeNullabilityTests
+public sealed class ExtendedTypeNullabilityTests
 {
     private readonly TypeCache _typeCache = new TypeCache();
 

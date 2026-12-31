@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Types;
 
-public class ObjectFieldExpressionTests
+public sealed class ObjectFieldExpressionTests
 {
     [Fact]
     public void Infer_Field_Types_From_Expression()

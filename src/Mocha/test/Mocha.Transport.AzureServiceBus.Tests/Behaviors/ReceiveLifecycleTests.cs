@@ -8,7 +8,7 @@ namespace Mocha.Transport.AzureServiceBus.Tests.Behaviors;
 /// idempotency and restart after stop.
 /// </summary>
 [Collection("AzureServiceBus")]
-public class ReceiveLifecycleTests
+public sealed class ReceiveLifecycleTests
 {
     private readonly AzureServiceBusFixture _fixture;
 

@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class DirectiveDefinitionNodeTests
+public sealed class DirectiveDefinitionNodeTests
 {
     [InlineData(true)]
     [InlineData(false)]

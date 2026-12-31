@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class IgnoreAdditionalInputFieldsTests : FusionTestBase
+public sealed class IgnoreAdditionalInputFieldsTests : FusionTestBase
 {
     [Fact]
     public async Task Gateway_Should_SkipUndefinedInputFields_When_IgnoreAdditionalInputFieldsIsEnabled()

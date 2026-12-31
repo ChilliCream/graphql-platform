@@ -6,6 +6,7 @@ using HotChocolate.Fusion.Extensions;
 using HotChocolate.Fusion.Features;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
+using HotChocolate.Fusion.Mapping;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.PostMergeValidationRules;
 using HotChocolate.Fusion.PreMergeValidationRules;
@@ -91,11 +92,11 @@ internal sealed class SchemaComposer
             parsingResult.Value.ToImmutableSortedSet(new SchemaByNameComparer<MutableSchemaDefinition>());
 
         // Compose Router Context
-        var routerContextResult =
-            new RouterContextComposer(
-                schemas,
-                _schemaComposerOptions.RouterContextSourceText,
-                _log).Compose();
+        var routerContextComposer = new RouterContextComposer(
+            schemas,
+            _schemaComposerOptions.RouterContextSourceText,
+            _log);
+        var routerContextResult = routerContextComposer.Compose();
 
         if (routerContextResult.IsFailure)
         {
@@ -124,6 +125,12 @@ internal sealed class SchemaComposer
             return preprocessingResult.Errors;
         }
 
+        routerContextResult = routerContextComposer.AddTranslatedFields(routerContextResult.Value);
+        if (routerContextResult.IsFailure)
+        {
+            return routerContextResult.Errors;
+        }
+
         // Validate Connector Schemas
         var connectorValidationFailed = false;
 
@@ -137,6 +144,21 @@ internal sealed class SchemaComposer
         }
 
         if (connectorValidationFailed)
+        {
+            return ErrorHelper.SourceSchemaValidationFailed();
+        }
+
+        // Validate mappings against the authored schema, before splitting changes their coordinates.
+        foreach (var schema in schemas)
+        {
+            SourceMappingValidation.Validate(
+                schema,
+                routerContextResult.Value,
+                ConnectorSchemaDetector.IsConnectorSchema(schema),
+                _log);
+        }
+
+        if (_log.HasErrors)
         {
             return ErrorHelper.SourceSchemaValidationFailed();
         }
@@ -249,7 +271,8 @@ internal sealed class SchemaComposer
                 schemas,
                 sourceSchemaMergerOptions,
                 _schemaComposerOptions.ApolloFederationCompatibility
-                    .ShareableFieldRuntimeTypeRouting).Merge();
+                    .ShareableFieldRuntimeTypeRouting,
+                routerContextResult.Value).Merge();
 
         if (isMergeFailure)
         {
@@ -281,6 +304,13 @@ internal sealed class SchemaComposer
         if (satisfiabilityResult.IsFailure)
         {
             return satisfiabilityResult;
+        }
+
+        if (schemas.Any(static schema =>
+            schema.Features.Get<ApolloFederation.ConnectorKindMetadata>()?.Kind is "Http" or "Map"
+                || schema.Features.Get<RequiresNitroRouter>() is not null))
+        {
+            mergedSchema.Features.Set(RequiresNitroRouter.Instance);
         }
 
         return mergedSchema;

@@ -3,7 +3,7 @@ using static CookieCrumble.Formatters.SnapshotValueFormatters;
 
 namespace HotChocolate.Language;
 
-public class QueryParserTests
+public sealed class QueryParserTests
 {
     [Fact]
     public void Default_MaxAllowedRecursionDepth_Is_200()
@@ -804,6 +804,6 @@ public class QueryParserTests
             .Throws<SyntaxException>(Action)
             .Message
             .MatchInlineSnapshot(
-                "Expected a `Name`-token, but found a `LeftParenthesis`-token.");
+                "Expected a 'Name'-token, but found a 'LeftParenthesis'-token.");
     }
 }

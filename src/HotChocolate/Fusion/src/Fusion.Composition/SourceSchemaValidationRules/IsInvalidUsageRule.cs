@@ -9,7 +9,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// When using the <c>@is</c> directive, the field declaring the argument must be a lookup field
 /// (i.e. have the <c>@lookup</c> directive applied).
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Is-Invalid-Usage">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Is-Invalid-Usage">
 /// Specification
 /// </seealso>
 internal sealed class IsInvalidUsageRule : IEventHandler<FieldArgumentEvent>

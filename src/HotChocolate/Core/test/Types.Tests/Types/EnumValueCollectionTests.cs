@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Types;
 
-public class EnumValueCollectionTests
+public sealed class EnumValueCollectionTests
 {
     [Fact]
     public void TryGetValue_Should_ReturnValue_When_SmallEnumContainsUtf8Name()

@@ -56,11 +56,7 @@ internal sealed partial class FetchResultStore : IDisposable
     private static readonly ArrayPool<byte> s_bytePool = ArrayPool<byte>.Shared;
     private static readonly ArrayPool<int> s_intPool = ArrayPool<int>.Shared;
 
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private readonly List<IDisposable> _memory = [];
     private readonly ArenaBufferWriter _variableWriter = new();
     private bool _variableWriterHasArena;
@@ -1091,7 +1087,7 @@ AddErrors_Next:
 
     /// <summary>
     /// Resolves the row offsets of the collected leaf values in the selection set with the given
-    /// id, once per selection set and merge call. An offset of <c>-1</c> marks a leaf the selection
+    /// ID, once per selection set and merge call. An offset of <c>-1</c> marks a leaf the selection
     /// set does not select.
     /// </summary>
     /// <returns>
@@ -3545,7 +3541,7 @@ AddErrors_Next:
         var length = _variableWriter.Position - startPosition;
         var hash = _variableWriter.GetHashCode(startPosition, length);
 
-        // we we already track the sae variables we will track them as additional paths
+        // we already track the same variables we will track them as additional paths
         // on the existing index.
         //
         // this allows us to fetch once and then insert the data at different locations.
@@ -4022,7 +4018,8 @@ AddErrors_Next:
                     break;
 
                 default:
-                    throw new NotImplementedException($"Segment kind {segment.Kind} is not supported.");
+                    throw new NotImplementedException(
+                        $"Segment kind '{segment.Kind}' is not supported.");
             }
         }
 
@@ -4078,7 +4075,8 @@ AddErrors_Next:
                     break;
 
                 default:
-                    throw new NotImplementedException($"Segment kind {segment.Kind} is not supported.");
+                    throw new NotImplementedException(
+                        $"Segment kind '{segment.Kind}' is not supported.");
             }
         }
 

@@ -3,7 +3,7 @@ using HotChocolate.Language.Utilities;
 
 namespace StrawberryShake.CodeGeneration.Utilities;
 
-public class TypeNameQueryRewriterTests
+public sealed class TypeNameQueryRewriterTests
 {
     [Fact]
     public void Rewrite_Should_AddTypeName_When_OperationSelectionSetIsEmpty()

@@ -1,6 +1,6 @@
 namespace StrawberryShake.Transport.InMemory;
 
-public class InMemoryConnectionTests
+public sealed class InMemoryConnectionTests
 {
     [Fact]
     public void Constructor_AllArgs_NoException()

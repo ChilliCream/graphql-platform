@@ -10,7 +10,7 @@ internal abstract record QuickPickerResult
     }
 
     /// <summary>
-    /// Enter was pressed: carries the id of the option that was selected.
+    /// Enter was pressed: carries the ID of the option that was selected.
     /// </summary>
     public sealed record Applied(string SelectedId) : QuickPickerResult;
 

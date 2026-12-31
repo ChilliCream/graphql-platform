@@ -1,6 +1,6 @@
 namespace HotChocolate.Subscriptions;
 
-public class MessageEnvelopeTests
+public sealed class MessageEnvelopeTests
 {
     [Fact]
     public void CreateDefaultMessage()

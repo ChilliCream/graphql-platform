@@ -26,7 +26,8 @@ using OperationRequest = HotChocolate.Transport.OperationRequest;
 namespace HotChocolate.Diagnostics;
 
 [Collection("Instrumentation")]
-public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class ActivityServerDiagnosticListenerTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     private static readonly Uri s_url = new("http://localhost:5000/graphql");
     private static readonly Uri s_webSocketUrl = new("ws://localhost:5000/graphql");
@@ -138,7 +139,7 @@ public class ActivityServerDiagnosticListenerTests(TestServerFactory serverFacto
             await result.ReadAsResultAsync(TestContext.Current.CancellationToken);
 
             // assert
-            activities.MatchSnapshot(Postfix([NET9_0], [NET11_0]));
+            activities.MatchSnapshot(Postfix([NET11_0]));
         }
     }
 

@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingEventHandlerGeneratorTests
+public sealed class MessagingEventHandlerGeneratorTests
 {
     [Fact]
     public async Task Generate_SingleEventHandler_MatchesSnapshot()

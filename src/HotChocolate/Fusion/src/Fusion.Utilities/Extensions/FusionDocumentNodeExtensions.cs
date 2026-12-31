@@ -91,7 +91,7 @@ public static class FusionDocumentNodeExtensions
         DocumentNode documentNode,
         string operationName) =>
         new(ErrorBuilder.New()
-            .SetMessage("The specified operation `{0}` cannot be found.", operationName)
+            .SetMessage("The specified operation '{0}' cannot be found.", operationName)
             .AddLocation(documentNode)
             .SetExtension("operationName", operationName)
             .Build());

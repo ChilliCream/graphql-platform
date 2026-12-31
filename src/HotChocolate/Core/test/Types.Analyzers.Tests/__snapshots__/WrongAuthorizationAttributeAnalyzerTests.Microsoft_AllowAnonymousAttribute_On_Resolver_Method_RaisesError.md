@@ -116,8 +116,8 @@ namespace TestNamespace
     "Severity": "Error",
     "WarningLevel": 0,
     "Location": ": (9,5)-(9,19)",
-    "MessageFormat": "Use HotChocolate.Authorization.{0} instead",
-    "Message": "Use HotChocolate.Authorization.AllowAnonymousAttribute instead",
+    "MessageFormat": "Use 'HotChocolate.Authorization.{0}' instead",
+    "Message": "Use 'HotChocolate.Authorization.AllowAnonymousAttribute' instead",
     "Category": "TypeSystem",
     "CustomTags": []
   }

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Resolvers;
 
-public class ParameterBindingResolverTests
+public sealed class ParameterBindingResolverTests
 {
     [Fact]
     public void GetBinding_Should_PreservePurityAndExecuteExpression_When_BuilderMatchesType()

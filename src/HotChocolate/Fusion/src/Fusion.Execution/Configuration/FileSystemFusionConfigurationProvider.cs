@@ -15,11 +15,7 @@ namespace HotChocolate.Fusion.Configuration;
 
 public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvider
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _syncRoot = new();
-#else
-    private readonly object _syncRoot = new();
-#endif
     private readonly string _fileName;
     private readonly FileSystemWatcher _watcher;
 
@@ -160,7 +156,7 @@ public class FileSystemFusionConfigurationProvider : IFusionConfigurationProvide
                     using var archive = FusionArchive.Open(_fileName);
                     using var config = await archive
                         .TryGetGatewayConfigurationAsync(
-                            WellKnownVersions.LatestGatewayFormatVersion,
+                            WellKnownVersions.ConnectorGatewayFormatVersion,
                             ct)
                         .ConfigureAwait(false);
 

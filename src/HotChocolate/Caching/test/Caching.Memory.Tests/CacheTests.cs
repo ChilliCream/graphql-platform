@@ -1,6 +1,6 @@
 namespace HotChocolate.Caching.Memory;
 
-public class CacheTests
+public sealed class CacheTests
 {
     [Fact]
     public void Fill_Cache_Up()
@@ -277,7 +277,6 @@ public class CacheTests
         Assert.Throws<ArgumentException>(() => cache.GetOrCreate(string.Empty, _ => "value"));
     }
 
-#if NET9_0_OR_GREATER
     [Fact]
     public void TryGet_Should_ReturnTrue_When_KeyExists_UsingSpan()
     {
@@ -490,7 +489,6 @@ public class CacheTests
         // assert
         Assert.Throws<ArgumentException>(() => cache.GetOrCreate([], (k, s) => $"{k}:{s}", 1));
     }
-#endif
 
     private sealed class TestDiagnostics : CacheDiagnostics
     {

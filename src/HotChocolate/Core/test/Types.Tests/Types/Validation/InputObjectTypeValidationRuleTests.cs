@@ -3,7 +3,7 @@ using HotChocolate.Configuration.Validation;
 
 namespace HotChocolate.Types.Validation;
 
-public class InputObjectTypeValidationRuleTests : TypeValidationTestBase
+public sealed class InputObjectTypeValidationRuleTests : TypeValidationTestBase
 {
     [Fact]
     public void RejectInputTypeWithoutFields()

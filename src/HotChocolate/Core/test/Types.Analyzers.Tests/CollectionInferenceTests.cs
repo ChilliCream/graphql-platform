@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class CollectionInferenceTests
+public sealed class CollectionInferenceTests
 {
     [Fact]
     public async Task Infer_Dictionary_As_List_Of_KeyValuePair()

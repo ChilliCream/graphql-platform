@@ -4,53 +4,53 @@ using HotChocolate.Types.Mutable;
 
 namespace HotChocolate.Fusion.Events;
 
-internal record ComplexTypeEvent(
+internal sealed record ComplexTypeEvent(
     MutableComplexTypeDefinition ComplexType,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record DirectiveArgumentEvent(
+internal sealed record DirectiveArgumentEvent(
     MutableInputFieldDefinition Argument,
     MutableDirectiveDefinition Directive,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record EnumTypeEvent(
+internal sealed record EnumTypeEvent(
     MutableEnumTypeDefinition EnumType,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record FieldArgumentEvent(
+internal sealed record FieldArgumentEvent(
     MutableInputFieldDefinition Argument,
     MutableOutputFieldDefinition Field,
     ITypeDefinition Type,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record InputFieldEvent(
+internal sealed record InputFieldEvent(
     MutableInputFieldDefinition InputField,
     MutableInputObjectTypeDefinition InputType,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record InputTypeEvent(
+internal sealed record InputTypeEvent(
     MutableInputObjectTypeDefinition InputType,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record InterfaceTypeEvent(
+internal sealed record InterfaceTypeEvent(
     MutableInterfaceTypeDefinition InterfaceType,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record ObjectTypeEvent(
+internal sealed record ObjectTypeEvent(
     MutableObjectTypeDefinition ObjectType,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record OutputFieldEvent(
+internal sealed record OutputFieldEvent(
     MutableOutputFieldDefinition Field,
     ITypeDefinition Type,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record SchemaEvent(MutableSchemaDefinition Schema) : IEvent;
+internal sealed record SchemaEvent(MutableSchemaDefinition Schema) : IEvent;
 
-internal record TypeEvent(
+internal sealed record TypeEvent(
     ITypeDefinition Type,
     MutableSchemaDefinition Schema) : IEvent;
 
-internal record UnionTypeEvent(
+internal sealed record UnionTypeEvent(
     MutableUnionTypeDefinition UnionType,
     MutableSchemaDefinition Schema) : IEvent;

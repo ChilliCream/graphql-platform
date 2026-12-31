@@ -2,7 +2,7 @@
 
 namespace HotChocolate.Utilities.Introspection;
 
-internal class Field
+internal sealed class Field
 {
     public string Name { get; set; }
     public string Description { get; set; }

@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 
 namespace HotChocolate.AspNetCore;
 
-public class DefaultValueTests
+public sealed class DefaultValueTests
 {
     public class MyInputObjectOut
     {

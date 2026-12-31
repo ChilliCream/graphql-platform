@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class FragmentSpreadTypeExistenceRuleTests
+public sealed class FragmentSpreadTypeExistenceRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FragmentSpreadTypeExistenceRuleTests()
@@ -118,7 +118,7 @@ public class FragmentSpreadTypeExistenceRuleTests
         // assert
         var error = Assert.Single(context.Errors);
         Assert.Equal(
-            "Unknown type `NotInSchema`.",
+            "Unknown type 'NotInSchema'.",
             error.Message);
         context.Errors.MatchSnapshot();
     }
@@ -150,7 +150,7 @@ public class FragmentSpreadTypeExistenceRuleTests
         // assert
         var error = Assert.Single(context.Errors);
         Assert.Equal(
-            "Unknown type `NotInSchema`.",
+            "Unknown type 'NotInSchema'.",
             error.Message);
         context.Errors.MatchSnapshot();
     }

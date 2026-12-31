@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Configuration;
 
-public class SchemaTypeResolverTests
+public sealed class SchemaTypeResolverTests
 {
     private readonly ITypeInspector _typeInspector = new DefaultTypeInspector();
 

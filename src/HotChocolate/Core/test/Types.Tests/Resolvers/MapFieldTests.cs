@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Resolvers;
 
-public class MapFieldTests
+public sealed class MapFieldTests
 {
     [Fact]
     public async Task MapField_WithDelegate()

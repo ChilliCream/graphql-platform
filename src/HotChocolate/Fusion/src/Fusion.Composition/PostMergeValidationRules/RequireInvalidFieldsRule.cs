@@ -22,7 +22,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// A context path is validated against the types that set the context in the declaring source
 /// schema and is not part of the first level check.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Require-Invalid-Fields">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Require-Invalid-Fields">
 /// Specification
 /// </seealso>
 internal sealed class RequireInvalidFieldsRule : IEventHandler<SchemaEvent>

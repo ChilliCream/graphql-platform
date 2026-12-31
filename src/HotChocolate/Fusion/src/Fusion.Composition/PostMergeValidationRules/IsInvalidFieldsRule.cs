@@ -18,7 +18,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// be referenced by <c>@is</c>. In addition, fields referencing unknown fields break the valid
 /// usage of <c>@is</c>, leading to an <c>IS_INVALID_FIELDS</c> error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Is-Invalid-Fields">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Is-Invalid-Fields">
 /// Specification
 /// </seealso>
 internal sealed class IsInvalidFieldsRule : IEventHandler<SchemaEvent>

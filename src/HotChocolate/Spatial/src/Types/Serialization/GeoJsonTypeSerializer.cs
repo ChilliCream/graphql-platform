@@ -7,7 +7,7 @@ using static HotChocolate.Types.Spatial.ThrowHelper;
 
 namespace HotChocolate.Types.Spatial.Serialization;
 
-internal class GeoJsonTypeSerializer : GeoJsonSerializerBase<GeoJsonGeometryType>
+internal sealed class GeoJsonTypeSerializer : GeoJsonSerializerBase<GeoJsonGeometryType>
 {
     private static readonly IDictionary<string, GeoJsonGeometryType> s_nameLookup =
         new Dictionary<string, GeoJsonGeometryType>

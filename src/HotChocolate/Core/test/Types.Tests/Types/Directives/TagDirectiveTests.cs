@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Directives;
 
-public class TagDirectiveTests
+public sealed class TagDirectiveTests
 {
     [Fact]
     public async Task SchemaFirst_Tag()

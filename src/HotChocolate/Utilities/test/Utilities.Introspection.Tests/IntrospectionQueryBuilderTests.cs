@@ -2,7 +2,7 @@ using HotChocolate.Language.Utilities;
 
 namespace HotChocolate.Utilities.Introspection;
 
-public class IntrospectionQueryBuilderTests
+public sealed class IntrospectionQueryBuilderTests
 {
     [Fact]
     public void Create_Default_Query()

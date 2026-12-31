@@ -4,7 +4,7 @@ using HotChocolate.Execution.Pipeline;
 namespace HotChocolate.Fusion.Execution.Pipeline;
 
 /// <summary>
-/// Provides the fusion middleware configurations.
+/// Provides the Fusion middleware configurations.
 /// </summary>
 public static class FusionMiddleware
 {

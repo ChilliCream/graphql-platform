@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -309,4 +308,3 @@ public sealed class PostgresOutboxOptionsScopeTests(PostgresFixture fixture) : I
             => Task.Delay(Timeout.Infinite, cancellationToken);
     }
 }
-#endif

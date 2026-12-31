@@ -28,19 +28,4 @@
     <PackageReference Include="NodaTime" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\NodaTimeResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>NodaTimeResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\NodaTimeResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>NodaTimeResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
 </Project>

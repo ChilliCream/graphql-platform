@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class CustomScalarTests
+public sealed class CustomScalarTests
 {
     [Fact]
     public async Task CustomDirective_With_Directives_Fluent()

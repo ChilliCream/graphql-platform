@@ -125,4 +125,21 @@ public sealed class MappingTemplateParserTests
         // assert
         Assert.Equal((position, line, column), (error.Position, error.Line, error.Column));
     }
+
+    [Theory]
+    [InlineData("a{$('{')}b", "a{$(\"{\")}b")]
+    [InlineData("{$('}')}", "{$(\"}\")}")]
+    [InlineData("/x/{$('{}')}/y", "/x/{$(\"{}\")}/y")]
+    [InlineData("{$args.'a}b'}", "{$args.'a}b'}")]
+    [InlineData("{$args.'a{b'->first()}", "{$args.'a{b'->first()}")]
+    public void ParseTemplate_Should_KeepExpressionOpen_When_QuotedStringContainsBrace(
+        string source,
+        string expected)
+    {
+        // act
+        var template = MappingTemplateParser.Parse(source);
+
+        // assert
+        Assert.Equal(expected, template.ToString());
+    }
 }

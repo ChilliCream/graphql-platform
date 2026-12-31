@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class OperationTests
+public sealed class OperationTests
 {
     [Fact]
     public async Task Partial_Static_QueryType()

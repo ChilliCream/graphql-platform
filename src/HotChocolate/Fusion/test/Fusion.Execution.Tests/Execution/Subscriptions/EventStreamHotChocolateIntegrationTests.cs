@@ -666,8 +666,8 @@ public sealed class EventStreamHotChocolateIntegrationTests
         ServiceCollection services,
         string sourceSchemaSdl)
     {
-        // The executor needs the full fusion definitions in the execution schema, so compose with
-        // the default fusion definitions and feed the resulting document into the gateway.
+        // The executor needs the full Fusion definitions in the execution schema, so compose with
+        // the default Fusion definitions and feed the resulting document into the gateway.
         var schemaDocument = ComposeSchema(sourceSchemaSdl, addFusionDefinitions: true)
             .ToSyntaxNode();
 

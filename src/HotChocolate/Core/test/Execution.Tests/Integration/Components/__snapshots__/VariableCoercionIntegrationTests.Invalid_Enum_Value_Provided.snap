@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "GenderEnum cannot coerce the given value JSON element of type `String` to a runtime value.",
+      "message": "'GenderEnum' cannot coerce the given value JSON element of type 'String' to a runtime value.",
       "extensions": {
         "inputPath": [
           "user",

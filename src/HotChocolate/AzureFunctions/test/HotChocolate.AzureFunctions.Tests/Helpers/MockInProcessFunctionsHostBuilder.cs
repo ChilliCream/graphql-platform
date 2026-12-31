@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AzureFunctions.Tests.Helpers;
 
-internal class MockInProcessFunctionsHostBuilder : IFunctionsHostBuilder
+internal sealed class MockInProcessFunctionsHostBuilder : IFunctionsHostBuilder
 {
     public IServiceCollection Services { get; } = new ServiceCollection();
 

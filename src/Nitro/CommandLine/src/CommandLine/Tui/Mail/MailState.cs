@@ -13,7 +13,7 @@ internal sealed class MailState(MailDataLoader loader)
     /// <summary>
     /// Every workspace thread matching <see cref="AgentFilter"/> and <see cref="SearchText"/>,
     /// as loaded by the last <see cref="RefreshAsync"/> or <see cref="SelectAgentFilterAsync"/>
-    /// call: last-message time descending, then thread id descending.
+    /// call: last-message time descending, then thread ID descending.
     /// </summary>
     public IReadOnlyList<MailThreadSummary> Threads { get; private set; } = [];
 
@@ -48,7 +48,7 @@ internal sealed class MailState(MailDataLoader loader)
     /// <summary>
     /// Reloads every workspace thread for <see cref="AgentFilter"/> from the mail store,
     /// re-applies the search filter, and keeps the previously selected thread selected by
-    /// id when it is still present; otherwise clamps the selection to the new list's bounds.
+    /// ID when it is still present; otherwise clamps the selection to the new list's bounds.
     /// </summary>
     public async Task RefreshAsync(CancellationToken cancellationToken)
     {

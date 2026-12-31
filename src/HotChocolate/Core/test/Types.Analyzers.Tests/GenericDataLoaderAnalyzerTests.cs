@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class GenericDataLoaderAnalyzerTests
+public sealed class GenericDataLoaderAnalyzerTests
 {
     [Fact]
     public async Task InvalidGenericDataLoaderContracts_RaiseExpectedDiagnostics()

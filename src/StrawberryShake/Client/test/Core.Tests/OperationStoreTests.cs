@@ -2,7 +2,7 @@ using Moq;
 
 namespace StrawberryShake;
 
-public class OperationStoreTests
+public sealed class OperationStoreTests
 {
     [Fact]
     public void Store_And_Retrieve_Result()

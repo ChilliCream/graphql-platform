@@ -7,7 +7,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 namespace Mocha.Transport.AzureServiceBus.Tests.Behaviors;
 
 [Collection("AzureServiceBus")]
-public class InboxTests
+public sealed class InboxTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
     private readonly AzureServiceBusFixture _fixture;

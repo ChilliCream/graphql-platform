@@ -3,7 +3,9 @@
     <PropertyPageSchema Include="$(MSBuildThisFileDirectory)StrawberryShake.MSBuild.xaml" />
     <PropertyPageSchema Include="$(MSBuildThisFileDirectory)StrawberryShake.MSBuild.ContentType.xaml" />
     <AvailableItemName Include="GraphQL"/>
-    <GenerateGraphQLCodeItems Include="@(GraphQL)" />
+    <GraphQLConfigurationFile Include="**/.graphqlrc.json" Exclude="bin/**;obj/**" />
+    <GenerateGraphQLCodeItems Include="@(GraphQL)" Exclude="bin/**;obj/**" />
+    <GenerateGraphQLCodeItems Include="@(GraphQLConfigurationFile)" />
     <GenerateGraphQLCodeItems Include="$(MSBuildProjectFullPath)" />
     <GenerateGraphQLCodeItems Include="$(MSBuildThisFileFullPath)" />
   </ItemGroup>
@@ -18,7 +20,7 @@
   <Target
     Name="GenerateGraphQLCode"
     BeforeTargets="BeforeBuild"
-    DependsOnTargets="_GraphQLCodeGenerationRoot; _GenerateGraphQLCode">
+    DependsOnTargets="_GraphQLCodeGenerationRoot; _GraphQLCodeGenerationInputs; _RemoveOutdatedGraphQLCode; _RemoveUnusedGraphQLCode; _GenerateGraphQLCode">
     <ItemGroup>
       <Compile Include="$(GraphQLCodeGenerationRoot)\**\*.cs" Condition="'$(GraphQLCodeGenerationRoot)' != ''"/>
     </ItemGroup>
@@ -31,28 +33,19 @@
     </PropertyGroup>
   </Target>
 
+  <!-- Records the command and the names of the input files. The files change only with their content. -->
   <Target
-    Name="_GenerateGraphQLCode"
-    Inputs="@(GenerateGraphQLCodeItems)"
-    Outputs="$(GraphQLCodeGenerationRoot)\.build.info"
+    Name="_GraphQLCodeGenerationInputs"
     DependsOnTargets="_GraphQLCodeGenerationRoot"
     Condition="'@(GraphQL)' != ''">
 
     <PropertyGroup>
-      <DotNetMajor Condition="$([MSBuild]::VersionGreaterThanOrEquals($(NETCoreSdkVersion), 8))">8</DotNetMajor>
-      <DotNetMajor Condition="$([MSBuild]::VersionGreaterThanOrEquals($(NETCoreSdkVersion), 9))">9</DotNetMajor>
       <DotNetMajor Condition="$([MSBuild]::VersionGreaterThanOrEquals($(NETCoreSdkVersion), 10))">10</DotNetMajor>
       <DotNetMajor Condition="$([MSBuild]::VersionGreaterThanOrEquals($(NETCoreSdkVersion), 11))">11</DotNetMajor>
     </PropertyGroup>
 
-    <Error
-      Text="The Strawberry Shake code generation requires .NET SDK 8, 9, 10, or 11 to work."
-      Condition="'$(DotNetMajor)' != '8' AND '$(DotNetMajor)' != '9' AND '$(DotNetMajor)' != '10' AND '$(DotNetMajor)' != '11'" />
-
     <PropertyGroup>
       <GraphQLOperationGenerationRoot>$(MSBuildProjectDirectory)\$(GraphQLPersistedOperationOutput.TrimEnd('/').TrimEnd('\'))</GraphQLOperationGenerationRoot>
-      <GenTool Condition="'$(DotNetMajor)' == '8'">$([System.IO.Path]::Combine($(MSBuildThisFileDirectory), "..", "tools", "net8", "dotnet-graphql.dll"))</GenTool>
-      <GenTool Condition="'$(DotNetMajor)' == '9'">$([System.IO.Path]::Combine($(MSBuildThisFileDirectory), "..", "tools", "net9", "dotnet-graphql.dll"))</GenTool>
       <GenTool Condition="'$(DotNetMajor)' == '10'">$([System.IO.Path]::Combine($(MSBuildThisFileDirectory), "..", "tools", "net10", "dotnet-graphql.dll"))</GenTool>
       <GenTool Condition="'$(DotNetMajor)' == '11'">$([System.IO.Path]::Combine($(MSBuildThisFileDirectory), "..", "tools", "net11", "dotnet-graphql.dll"))</GenTool>
     </PropertyGroup>
@@ -69,13 +62,71 @@
       <GenCommand Condition="'$(GraphQLPersistedOperationFormat)' == 'relay'">$(GenCommand) --relayFormat</GenCommand>
     </PropertyGroup>
 
+    <!-- The generator writes these files. -->
+    <ItemGroup Condition="'$(GraphQLPersistedOperationOutput)' != '' AND '$(GraphQLPersistedOperationFormat)' != 'relay'">
+      <_PersistedGraphQLOperation Include="$(GraphQLOperationGenerationRoot)\*.graphql" />
+      <GenerateGraphQLCodeItems Remove="@(_PersistedGraphQLOperation)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+      <GraphQL Remove="@(_PersistedGraphQLOperation)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+    </ItemGroup>
+
+    <WriteLinesToFile
+      File="$(GraphQLCodeGenerationRoot)\.build.inputs"
+      Lines="$(GenCommand);@(GenerateGraphQLCodeItems)"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile
+      File="$(GraphQLCodeGenerationRoot)\.build.configurations"
+      Lines="@(GraphQLConfigurationFile)"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <!-- A changed configuration can rename or remove a client, whose code stays in its own files. -->
+  <Target
+    Name="_RemoveOutdatedGraphQLCode"
+    Inputs="@(GraphQLConfigurationFile);$(GraphQLCodeGenerationRoot)\.build.configurations"
+    Outputs="$(GraphQLCodeGenerationRoot)\.build.info"
+    DependsOnTargets="_GraphQLCodeGenerationRoot; _GraphQLCodeGenerationInputs"
+    Condition="'@(GraphQL)' != ''">
+    <ItemGroup>
+      <_OutdatedGraphQLCode Include="$(GraphQLCodeGenerationRoot)\**\*.cs" />
+    </ItemGroup>
+
+    <Delete Files="@(_OutdatedGraphQLCode)" />
+  </Target>
+
+  <Target
+    Name="_RemoveUnusedGraphQLCode"
+    DependsOnTargets="_GraphQLCodeGenerationRoot"
+    Condition="'@(GraphQL)' == ''">
+    <RemoveDir Directories="$(GraphQLCodeGenerationRoot)" ContinueOnError="true" />
+  </Target>
+
+  <Target
+    Name="_GenerateGraphQLCode"
+    Inputs="@(GenerateGraphQLCodeItems);$(GraphQLCodeGenerationRoot)\.build.inputs"
+    Outputs="$(GraphQLCodeGenerationRoot)\.build.info"
+    DependsOnTargets="_GraphQLCodeGenerationRoot; _GraphQLCodeGenerationInputs"
+    Condition="'@(GraphQL)' != ''">
+
+    <Error
+      Text="The Strawberry Shake code generation requires .NET SDK 10 or 11 to work."
+      Condition="'$(DotNetMajor)' != '10' AND '$(DotNetMajor)' != '11'" />
+
     <Message Text="MSBuildProjectDirectory: $(MSBuildProjectDirectory)" Importance="High" Condition="'$(GraphQLDebug)' == 'enable'" />
     <Message Text="MSBuildThisFileDirectory: $(MSBuildThisFileDirectory)" Importance="High" Condition="'$(GraphQLDebug)' == 'enable'" />
     <Message Text="$(GenCommand)" Importance="High" Condition="'$(GraphQLDebug)' == 'enable'" />
-    <Exec Command="$(GenCommand)" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMsBuild="true" />
+    <Exec Command="$(GenCommand)" WorkingDirectory="$(MSBuildThisFileDirectory)" />
 
     <MakeDir Directories="$(GraphQLCodeGenerationRoot)" Condition="!EXISTS('$(GraphQLCodeGenerationRoot)\.build.info')" />
     <Touch Files="$(GraphQLCodeGenerationRoot)\.build.info" AlwaysCreate="true" />
+  </Target>
+
+  <Target
+    Name="_CleanGraphQLCode"
+    BeforeTargets="CoreClean"
+    DependsOnTargets="_GraphQLCodeGenerationRoot">
+    <RemoveDir Directories="$(GraphQLCodeGenerationRoot)" ContinueOnError="true" />
   </Target>
 
 </Project>

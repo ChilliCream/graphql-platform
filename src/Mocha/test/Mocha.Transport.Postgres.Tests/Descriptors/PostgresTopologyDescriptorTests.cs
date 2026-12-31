@@ -2,7 +2,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Descriptors;
 
-public class PostgresTopologyDescriptorTests
+public sealed class PostgresTopologyDescriptorTests
 {
     [Fact]
     public void DeclareTopic_Should_SetName_When_Created()

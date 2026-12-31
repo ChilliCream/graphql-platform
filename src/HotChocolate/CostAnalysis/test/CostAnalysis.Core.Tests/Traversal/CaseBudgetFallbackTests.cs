@@ -8,7 +8,7 @@ namespace HotChocolate.CostAnalysis;
 /// <summary>
 /// Tests that budget fallback bounds decision growth and does not underestimate costs.
 /// </summary>
-public class CaseBudgetFallbackTests
+public sealed class CaseBudgetFallbackTests
 {
     private const int VariableCount = 14;
 

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Regressions;
 
-public class Issue_4811
+public sealed class Issue_4811
 {
     [Fact]
     public async Task Compatible_Constructor_Can_Be_Found_For_Inputs()

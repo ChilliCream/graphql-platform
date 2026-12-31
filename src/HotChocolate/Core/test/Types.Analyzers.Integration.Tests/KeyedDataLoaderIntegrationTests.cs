@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class KeyedDataLoaderIntegrationTests
+public sealed class KeyedDataLoaderIntegrationTests
 {
     [Fact]
     public async Task GeneratedDataLoader_Should_Resolve_ServiceAttribute_Keyed_Service()

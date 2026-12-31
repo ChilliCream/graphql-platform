@@ -1,6 +1,6 @@
 namespace Mocha.Transport.AzureServiceBus.Tests;
 
-public class AzureServiceBusMessageHeadersTests
+public sealed class AzureServiceBusMessageHeadersTests
 {
     [Theory]
     [InlineData(AzureServiceBusMessageHeaders.SentAt)]

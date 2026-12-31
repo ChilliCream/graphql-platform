@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class AuthenticationSchemeResolverTests
+public sealed class AuthenticationSchemeResolverTests
 {
     [Fact]
     public async Task GetChallengeAsync_Should_AdvertiseProtocolChallenge_When_HandlerFixesOne()

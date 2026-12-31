@@ -6,7 +6,7 @@ using CliWrap.Buffered;
 
 namespace ChilliCream.Nitro.CommandLine.Smoke.Tests;
 
-public class SmokeTests
+public sealed class SmokeTests
 {
     private static readonly string s_projectPath = ResolveProjectPath();
     private static readonly string s_targetFramework = ResolveTargetFramework();

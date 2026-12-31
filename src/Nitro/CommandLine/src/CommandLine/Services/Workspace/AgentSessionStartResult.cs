@@ -6,17 +6,17 @@ namespace ChilliCream.Nitro.CommandLine.Services.Workspace;
 internal enum AgentSessionStartKind
 {
     /// <summary>
-    /// A new agent was minted for a harness session id not seen before.
+    /// A new agent was minted for a harness session ID not seen before.
     /// </summary>
     Minted,
 
     /// <summary>
-    /// An existing, non-deleted agent row was reused for a known harness session id.
+    /// An existing, non-deleted agent row was reused for a known harness session ID.
     /// </summary>
     Reused,
 
     /// <summary>
-    /// The harness session id belongs to a deleted agent; nothing was written.
+    /// The harness session ID belongs to a deleted agent; nothing was written.
     /// </summary>
     Ignored
 }

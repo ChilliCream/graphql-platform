@@ -3,7 +3,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class PlannerBehaviorTests : FusionTestBase
+public sealed class PlannerBehaviorTests : FusionTestBase
 {
     private const int ProductDetailFieldCount = 20;
     private const int DetailWindowCount = 7;

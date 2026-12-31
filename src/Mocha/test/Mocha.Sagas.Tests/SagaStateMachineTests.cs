@@ -369,7 +369,7 @@ public sealed class SagaStateMachineTests
 
         // Assert
         Assert.Equal(
-            "No instance of saga 'Saga.FluentSaga<TestState>' exists for correlation id "
+            "No instance of saga 'Saga.FluentSaga<TestState>' exists for correlation ID "
             + "'b396c409-f0d5-4888-a6d2-a940482adc4b', so the event 'Trigger' cannot be applied.",
             ex.Message);
     }

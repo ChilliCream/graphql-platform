@@ -2,7 +2,7 @@ using Cursor = HotChocolate.Text.Json.ResultDocument.Cursor;
 
 namespace HotChocolate.Text.Json;
 
-public class ResultDocumentCursorTests
+public sealed class ResultDocumentCursorTests
 {
     public static TheoryData<int> RampChunks()
     {

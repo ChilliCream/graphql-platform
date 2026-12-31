@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class NodeIdValueSerializerTests
+public sealed class NodeIdValueSerializerTests
 {
     [Fact]
     public async Task Generate_Serializer_For_Record_Struct_With_Two_Int_Properties()

@@ -3,7 +3,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class IntegrationTests : FusionTestBase
+public sealed class IntegrationTests : FusionTestBase
 {
     [Fact]
     public async Task Recursive_Input_Object_Type()

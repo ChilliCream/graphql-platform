@@ -11,7 +11,7 @@ directive @fusion__field(
     external: Boolean! = false
 ) repeatable on FIELD_DEFINITION
 */
-internal class FieldDirective(
+internal sealed class FieldDirective(
     SchemaKey schemaKey,
     string? sourceName,
     ITypeNode? sourceType,

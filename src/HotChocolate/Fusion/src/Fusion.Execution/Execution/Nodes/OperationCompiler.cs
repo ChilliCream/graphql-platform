@@ -54,7 +54,7 @@ public sealed class OperationCompiler
     internal int MaxAllowedDeferConditions => _maxAllowedDeferConditions;
 
     /// <summary>
-    /// Gets the largest id a selection set or a selection of an operation can have.
+    /// Gets the largest ID a selection set or a selection of an operation can have.
     /// </summary>
     internal int MaxElementId { get; init; } = CompositeResultDocument.DbRow.OperationReferenceIdMask;
 
@@ -330,7 +330,8 @@ public sealed class OperationCompiler
                     if (!first.Node.Name.Value.Equals(next.Node.Name.Value, StringComparison.Ordinal))
                     {
                         throw new InvalidOperationException(
-                            $"The syntax nodes for the response name {responseName} are not all the same.");
+                            "The syntax nodes for the response name "
+                            + $"'{responseName}' are not all the same.");
                     }
 
                     AddIncludeFlags(
@@ -464,10 +465,10 @@ public sealed class OperationCompiler
     }
 
     /// <summary>
-    /// Gets the next operation unique id for a selection set or a selection.
+    /// Gets the next operation unique ID for a selection set or a selection.
     /// </summary>
     /// <exception cref="GraphQLException">
-    /// The operation needs more ids than a result document can reference.
+    /// The operation needs more IDs than a result document can reference.
     /// </exception>
     private int NewElementId(ref int lastId)
     {
@@ -767,7 +768,7 @@ public sealed class OperationCompiler
         }
     }
 
-    private class IncludeConditionVisitor : SyntaxWalker<IncludeConditionCollection>
+    private sealed class IncludeConditionVisitor : SyntaxWalker<IncludeConditionCollection>
     {
         public static readonly IncludeConditionVisitor Instance = new();
 
@@ -796,7 +797,7 @@ public sealed class OperationCompiler
         }
     }
 
-    private class DeferConditionVisitor : SyntaxWalker<DeferConditionCollection>
+    private sealed class DeferConditionVisitor : SyntaxWalker<DeferConditionCollection>
     {
         public static readonly DeferConditionVisitor Instance = new();
 
@@ -813,7 +814,7 @@ public sealed class OperationCompiler
         }
     }
 
-    private class CompilationContext(object[] elementsById)
+    private sealed class CompilationContext(object[] elementsById)
     {
         private object[] _elementsById = elementsById;
 

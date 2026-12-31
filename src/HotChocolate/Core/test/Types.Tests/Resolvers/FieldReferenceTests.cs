@@ -1,6 +1,6 @@
 namespace HotChocolate.Resolvers;
 
-public class FieldReferenceTests
+public sealed class FieldReferenceTests
 {
     [Fact]
     public void Create()

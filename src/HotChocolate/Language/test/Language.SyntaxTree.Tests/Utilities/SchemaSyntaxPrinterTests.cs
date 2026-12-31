@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree.Utilities;
 
-public class SchemaSyntaxPrinterTests
+public sealed class SchemaSyntaxPrinterTests
 {
     [Fact]
     public void Serialize_ObjectTypeDefNoIndent_InOutShouldBeTheSame()
@@ -603,7 +603,7 @@ public class SchemaSyntaxPrinterTests
     }
 
     [Fact]
-    public void Serialize_InputObjectTypeDefWithDescriptionNoIndentt_OutHasIndentation()
+    public void Serialize_InputObjectTypeDefWithDescriptionNoIndent_OutHasIndentation()
     {
         // arrange
         const string schema = "\"abc\" input A { \"abc\" b: String }";

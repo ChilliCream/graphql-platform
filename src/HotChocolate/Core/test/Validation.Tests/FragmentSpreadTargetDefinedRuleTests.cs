@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Validation;
 
-public class FragmentSpreadTargetDefinedRuleTests
+public sealed class FragmentSpreadTargetDefinedRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FragmentSpreadTargetDefinedRuleTests()
@@ -32,7 +32,7 @@ public class FragmentSpreadTargetDefinedRuleTests
         // assert
         var error = Assert.Single(context.Errors);
         Assert.Equal(
-            "The specified fragment `undefinedFragment` "
+            "The specified fragment 'undefinedFragment' "
             + "does not exist.",
             error.Message);
         context.Errors.MatchSnapshot();

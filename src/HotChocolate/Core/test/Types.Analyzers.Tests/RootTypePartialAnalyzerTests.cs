@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class RootTypePartialAnalyzerTests
+public sealed class RootTypePartialAnalyzerTests
 {
     [Fact]
     public async Task StaticPartialQueryType_NoDiagnostic()

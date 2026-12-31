@@ -10,7 +10,7 @@ namespace Mocha.Transport.RabbitMQ.Tests;
 /// Asserts that the envelope serializer and the RabbitMQ dispatcher agree on what a header value
 /// becomes.
 /// </summary>
-public class HeaderValueConsistencyTests
+public sealed class HeaderValueConsistencyTests
 {
     [Theory]
     [MemberData(nameof(TextValues))]

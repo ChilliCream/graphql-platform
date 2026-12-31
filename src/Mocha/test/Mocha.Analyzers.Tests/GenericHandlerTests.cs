@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class GenericHandlerTests
+public sealed class GenericHandlerTests
 {
     [Fact]
     public async Task Generate_GenericBaseHandler_MatchesSnapshot()

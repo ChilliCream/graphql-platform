@@ -3,7 +3,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class AutoProvisionTests
+public sealed class AutoProvisionTests
 {
     [Fact]
     public void AutoProvision_Should_BeTrue_When_NotConfigured()

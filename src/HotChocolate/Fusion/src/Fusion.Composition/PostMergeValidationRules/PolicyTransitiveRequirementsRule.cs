@@ -303,7 +303,8 @@ internal sealed class PolicyTransitiveRequirementsRule : IEventHandler<SchemaEve
                                 field.Location,
                                 field.Name,
                                 field.Arguments,
-                                variant))));
+                                variant,
+                                field.IsNameQuoted))));
             }
 
             foreach (var fields in combinations)

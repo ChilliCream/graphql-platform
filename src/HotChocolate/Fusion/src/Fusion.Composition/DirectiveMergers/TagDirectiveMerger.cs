@@ -11,7 +11,7 @@ using DirectiveNames = HotChocolate.Fusion.WellKnownDirectiveNames;
 
 namespace HotChocolate.Fusion.DirectiveMergers;
 
-internal class TagDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
+internal sealed class TagDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
     : DirectiveMergerBase(mergeBehavior)
 {
     public override string DirectiveName { get; } =

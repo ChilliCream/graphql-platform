@@ -152,7 +152,7 @@ public sealed class FileMapTrieTests
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
             "The variable paths must either all start with an operation index "
-            + "or all start with `variables`.",
+            + "or all start with 'variables'.",
             error.Message);
         Assert.Equal("HC0141", error.Code);
     }
@@ -177,6 +177,25 @@ public sealed class FileMapTrieTests
 
         // assert
         Assert.Equal(message, exception.Message);
+    }
+
+    [Fact]
+    public void Parse_Should_BindEveryFile_When_PathsShareAParentNode()
+    {
+        // arrange
+        var fileKeys = Enumerable.Range(0, 100)
+            .Select(i => i.ToString(CultureInfo.InvariantCulture))
+            .ToArray();
+        var map = fileKeys.ToDictionary(key => key, key => new[] { $"variables.files.{key}" });
+
+        // act
+        var trie = FileMapTrie.Parse(map);
+
+        // assert
+        Assert.True(trie.Root.TryGetNode("files", out var files));
+        Assert.Equal(
+            fileKeys,
+            fileKeys.Select(key => files.TryGetNode(key, out var node) ? node.FileKey : null));
     }
 
     private static IEnumerable<(string Key, string? FileKey)> GetNodes(FileMapTrie trie, string[] path)

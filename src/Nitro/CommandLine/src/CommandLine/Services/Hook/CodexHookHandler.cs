@@ -195,7 +195,7 @@ internal sealed class CodexHookHandler(
     }
 
     /// <summary>
-    /// Resolves the session's workspace directory, or null when the session id or cwd is
+    /// Resolves the session's workspace directory, or null when the session ID or cwd is
     /// missing, no workspace is found, or the payload and process workspaces differ.
     /// </summary>
     private string? Resolve(CodexHookPayload payload)
@@ -213,7 +213,7 @@ internal sealed class CodexHookHandler(
 
     private AgentSessionStartRequest BuildStartRequest(CodexHookPayload payload, string workspaceDirectory)
     {
-        // The Codex endpoint address is the thread id itself, which equals the session id.
+        // The Codex endpoint address is the thread ID itself, which equals the session ID.
         var (endpointKind, endpointAddr) = EndpointAddress.IsValid(payload.SessionId!)
             ? (AgentSessionEndpointKind.CodexThread, payload.SessionId!)
             : (AgentSessionEndpointKind.None, string.Empty);

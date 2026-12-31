@@ -119,7 +119,7 @@ public partial class JsonResultBuilderGenerator : ClassBaseGenerator<ResultBuild
                         ExceptionBuilder
                             .Inline(TypeNames.ArgumentException)
                             .AddArgument(
-                                $"\"No serializer for type `{valueParser.Name}` found.\""))
+                                $"\"No serializer for type '{valueParser.Name}' found.\""))
                     .SetLeftHandSide(parserFieldName)
                     .SetRightHandSide(getLeaveValueParser));
         }

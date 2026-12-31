@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public partial class InterfaceTypeTests : TypeTestBase
+public sealed partial class InterfaceTypeTests : TypeTestBase
 {
     [Fact]
     public void InterfaceType_DynamicName()
@@ -32,6 +32,7 @@ public partial class InterfaceTypeTests : TypeTestBase
     public void InterfaceType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddInterfaceType(d => d
                 .Name(dep => dep.Name + "Foo")
@@ -40,6 +41,7 @@ public partial class InterfaceTypeTests : TypeTestBase
                 .Type<StringType>())
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<InterfaceType>("StringFoo");
@@ -66,12 +68,14 @@ public partial class InterfaceTypeTests : TypeTestBase
     public void GenericInterfaceType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddInterfaceType<IFoo>(d => d
                 .Name(dep => dep.Name + "Foo")
                 .DependsOn(typeof(StringType)))
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<InterfaceType>("StringFoo");

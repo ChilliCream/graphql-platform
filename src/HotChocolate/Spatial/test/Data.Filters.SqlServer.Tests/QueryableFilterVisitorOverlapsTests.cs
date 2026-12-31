@@ -1,12 +1,11 @@
 using HotChocolate.Data.Filters;
 using HotChocolate.Execution;
 using NetTopologySuite.Geometries;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Spatial.Filters;
 
 [Collection("Postgres")]
-public class QueryableFilterVisitorOverlapsTests : SchemaCache
+public sealed class QueryableFilterVisitorOverlapsTests : SchemaCache
 {
     private static readonly Polygon s_truePolygon =
         new(new LinearRing(
@@ -114,7 +113,7 @@ public class QueryableFilterVisitorOverlapsTests : SchemaCache
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "true")
             .AddResult(res2, "false")
             .MatchAsync(TestContext.Current.CancellationToken);

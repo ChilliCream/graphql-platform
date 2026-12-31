@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace HotChocolate.Types;
 
-public class DataLoaderKeyedServiceAttributeIgnoredAnalyzerTests
+public sealed class DataLoaderKeyedServiceAttributeIgnoredAnalyzerTests
 {
     [Fact]
     public async Task Analyze_Should_ReportEachKeyedAttribute_WhenParameterIsNotAService()

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace StrawberryShake.Json;
 
-public class JsonErrorParserTests
+public sealed class JsonErrorParserTests
 {
     [Fact]
     public void Error_With_Message()
@@ -30,7 +30,7 @@ public class JsonErrorParserTests
         // assert
         var error = Assert.Single(errors!);
         Assert.Equal(
-            "The error format is invalid and was missing the property `message`.",
+            "The error format is invalid and was missing the property 'message'.",
             error.Message);
     }
 

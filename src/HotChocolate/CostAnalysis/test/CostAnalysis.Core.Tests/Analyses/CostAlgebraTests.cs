@@ -6,7 +6,7 @@ namespace HotChocolate.CostAnalysis;
 /// <summary>
 /// Tests field-cost and type-cost arithmetic.
 /// </summary>
-public class CostAlgebraTests
+public sealed class CostAlgebraTests
 {
     [Fact]
     public void Empty_Should_Be_ZeroZero_When_Read()

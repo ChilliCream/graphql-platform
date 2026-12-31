@@ -152,7 +152,7 @@ public sealed class FusionSettingsSetCommandTests(NitroCommandFixture fixture) :
         // assert
         result.AssertError(
             """
-            Expected one of the following values for setting 'cache-control-merge-behavior': ignore, include, include-private
+            Expected one of the following values for setting 'cache-control-merge-behavior': 'ignore', 'include', 'include-private'
             """);
     }
 
@@ -178,7 +178,7 @@ public sealed class FusionSettingsSetCommandTests(NitroCommandFixture fixture) :
         // assert
         result.AssertError(
             """
-            Expected one of the following values for setting 'tag-merge-behavior': ignore, include, include-private
+            Expected one of the following values for setting 'tag-merge-behavior': 'ignore', 'include', 'include-private'
             """);
     }
 
@@ -480,7 +480,7 @@ public sealed class FusionSettingsSetCommandTests(NitroCommandFixture fixture) :
 
         result.AssertError(
             """
-            Expected one of the following values for setting 'node-resolution': gateway, source-schema
+            Expected one of the following values for setting 'node-resolution': 'gateway', 'source-schema'
             """);
     }
 
@@ -535,7 +535,7 @@ public sealed class FusionSettingsSetCommandTests(NitroCommandFixture fixture) :
 
         result.AssertError(
             """
-            Expected one of the following values for setting 'shareable-field-runtime-type-routing': source-local, common-runtime-types
+            Expected one of the following values for setting 'shareable-field-runtime-type-routing': 'source-local', 'common-runtime-types'
             """);
     }
 

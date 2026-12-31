@@ -17,7 +17,7 @@ sequenceDiagram
 
 These operations can get quite big and it doesn't make much sense to always send the full operation document to your server. If your client is developed in close collaboration with your GraphQL server and your GraphQL endpoint isn't public, it also doesn't make sense to allow clients to send _any_ GraphQL operation document they desire.
 
-With persisted operations you extract the GraphQL operations out of your client and export them to your server. During that process each operation is assigned a unique Id. Your client can now simply send such an Id to your server to request a specific operation. You no longer need to send the full operation document:
+With persisted operations you extract the GraphQL operations out of your client and export them to your server. During that process each operation is assigned a unique ID. Your client can now simply send such an ID to your server to request a specific operation. You no longer need to send the full operation document:
 
 ```mermaid
 sequenceDiagram

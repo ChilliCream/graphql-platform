@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class IdAttributeTests
+public sealed class IdAttributeTests
 {
     [Fact]
     public async Task Id_On_Arguments()
@@ -503,7 +503,7 @@ public class IdAttributeTests
             {
               "errors": [
                 {
-                  "message": "The value could not be formatted into an ID for the type `Thing`.",
+                  "message": "The value could not be formatted into an ID for the type 'Thing'.",
                   "path": [
                     "thing",
                     "anotherTypeId"

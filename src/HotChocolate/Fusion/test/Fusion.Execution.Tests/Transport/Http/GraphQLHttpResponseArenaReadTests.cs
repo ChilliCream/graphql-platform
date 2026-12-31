@@ -8,7 +8,7 @@ using HotChocolate.Fusion.Transport.Http;
 
 namespace HotChocolate.Fusion.Transport;
 
-public class GraphQLHttpResponseArenaReadTests
+public sealed class GraphQLHttpResponseArenaReadTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

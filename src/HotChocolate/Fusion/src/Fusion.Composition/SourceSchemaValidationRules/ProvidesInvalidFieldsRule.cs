@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// selecting non-existent fields, referencing fields on the wrong type, or incorrectly omitting
 /// required nested selections—lead to a <c>PROVIDES_INVALID_FIELDS</c> error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Provides-Invalid-Fields">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Provides-Invalid-Fields">
 /// Specification
 /// </seealso>
 internal sealed class ProvidesInvalidFieldsRule : IEventHandler<OutputFieldEvent>

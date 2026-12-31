@@ -5,7 +5,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQRoutingKeyTests
+public sealed class RabbitMQRoutingKeyTests
 {
     [Fact]
     public void UseRabbitMQRoutingKey_Should_StoreExtractorOnMessageType()

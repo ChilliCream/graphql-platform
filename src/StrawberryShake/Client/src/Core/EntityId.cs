@@ -1,7 +1,7 @@
 namespace StrawberryShake;
 
 /// <summary>
-/// Represents the internal entity id which is used to interact with the client store.
+/// Represents the internal entity ID which is used to interact with the client store.
 /// </summary>
 public readonly struct EntityId
 {

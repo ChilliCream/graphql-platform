@@ -4,7 +4,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public partial class SubgraphErrorTests
+public sealed partial class SubgraphErrorTests
 {
     [Theory]
     [InlineData(ErrorHandlingMode.Propagate, false)]

@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class SourceResultShapeSelectorTests
+public sealed class SourceResultShapeSelectorTests
 {
     [Theory]
     [InlineData("""{"requestIndex":0,"data":{"a":1}}""", 0)]

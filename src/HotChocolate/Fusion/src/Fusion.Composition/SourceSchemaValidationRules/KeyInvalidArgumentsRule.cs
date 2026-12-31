@@ -18,7 +18,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// argument definitions: argument names must be defined on the field, values must be coercible to
 /// the corresponding argument types, and required arguments without defaults must be supplied.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Key-Invalid-Arguments">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Key-Invalid-Arguments">
 /// Specification
 /// </seealso>
 internal sealed class KeyInvalidArgumentsRule : IEventHandler<ComplexTypeEvent>

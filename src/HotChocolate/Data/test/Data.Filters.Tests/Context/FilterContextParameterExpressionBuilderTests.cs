@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Filters;
 
-public class FilterContextParameterExpressionBuilderTests
+public sealed class FilterContextParameterExpressionBuilderTests
 {
     [Fact]
     public async Task Should_InjectFilterContext()

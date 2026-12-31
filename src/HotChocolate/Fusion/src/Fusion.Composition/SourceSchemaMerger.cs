@@ -13,6 +13,7 @@ using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Options;
 using HotChocolate.Fusion.Results;
 using HotChocolate.Fusion.Rewriters;
+using HotChocolate.Fusion.RouterContext;
 using HotChocolate.Fusion.SchemaVisitors;
 using HotChocolate.Fusion.SyntaxRewriters;
 using HotChocolate.Language;
@@ -50,6 +51,7 @@ internal sealed partial class SourceSchemaMerger
     private readonly FrozenDictionary<string, string> _schemaConstantNames;
     private readonly SourceSchemaMergerOptions _options;
     private readonly ShareableFieldRuntimeTypeRouting _shareableFieldRuntimeTypeRouting;
+    private readonly RouterContextDefinition? _routerContext;
     private readonly bool _hasConnectors;
     private readonly FrozenDictionary<string, ITypeDefinition> _fusionTypeDefinitions;
     private readonly FrozenDictionary<string, MutableDirectiveDefinition>
@@ -72,11 +74,23 @@ internal sealed partial class SourceSchemaMerger
         ImmutableSortedSet<MutableSchemaDefinition> schemas,
         SourceSchemaMergerOptions? options,
         ShareableFieldRuntimeTypeRouting shareableFieldRuntimeTypeRouting)
+        : this(schemas, options, shareableFieldRuntimeTypeRouting, null)
+    {
+    }
+
+    public SourceSchemaMerger(
+        ImmutableSortedSet<MutableSchemaDefinition> schemas,
+        SourceSchemaMergerOptions? options,
+        ShareableFieldRuntimeTypeRouting shareableFieldRuntimeTypeRouting,
+        RouterContextDefinition? routerContext)
     {
         _schemas = schemas;
         _schemaConstantNames = schemas.ToFrozenDictionary(s => s.Name, s => ToConstantCase(s.Name));
         _options = options ?? new SourceSchemaMergerOptions();
         _shareableFieldRuntimeTypeRouting = shareableFieldRuntimeTypeRouting;
+        _routerContext = routerContext is { IsUsed: true } && _options.AddFusionDefinitions
+            ? routerContext
+            : null;
         _hasConnectors = schemas.Any(static s => s.Features.Get<ConnectorOriginMetadata>() is not null);
         _fusionTypeDefinitions = CreateFusionTypeDefinitions();
         _fusionDirectiveDefinitions = CreateFusionDirectiveDefinitions();
@@ -162,6 +176,7 @@ internal sealed partial class SourceSchemaMerger
         {
             AddFusionDefinitions(mergedSchema);
             LiftConnectorKindOntoSchemaMetadata(mergedSchema);
+            AddFusionRouterContext(mergedSchema);
         }
 
         return mergedSchema;
@@ -423,7 +438,7 @@ internal sealed partial class SourceSchemaMerger
     /// Takes two arguments with the same name but possibly differing in type, description, or
     /// default value, and returns a single, unified argument definition.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Argument">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Arguments">
     /// Specification
     /// </seealso>
     private static MutableInputFieldDefinition MergeArguments(
@@ -449,7 +464,7 @@ internal sealed partial class SourceSchemaMerger
     /// Merges multiple arguments that share the same name across different field definitions into a
     /// single composed argument definition.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Argument-Definitions">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Argument-Definitions">
     /// Specification
     /// </seealso>
     private MutableInputFieldDefinition? MergeArgumentDefinitions(
@@ -507,7 +522,7 @@ internal sealed partial class SourceSchemaMerger
     /// Consolidates multiple enum definitions (all sharing the <i>same name</i>) into one final
     /// enum type.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Enum-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Enum-Types">
     /// Specification
     /// </seealso>
     private MutableEnumTypeDefinition MergeEnumTypes(
@@ -616,7 +631,7 @@ internal sealed partial class SourceSchemaMerger
     /// <i>same name</i>. Each of these input types may come from different sources, yet must align
     /// into one coherent definition.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Input-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Input-Types">
     /// Specification
     /// </seealso>
     private MutableInputObjectTypeDefinition MergeInputTypes(
@@ -679,7 +694,7 @@ internal sealed partial class SourceSchemaMerger
     /// composed input field. This ensures the final input type in a composed schema maintains a
     /// consistent type, description, and default value for that field.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Input-Field">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Input-Fields">
     /// Specification
     /// </seealso>
     private MutableInputFieldDefinition MergeInputFields(
@@ -741,7 +756,7 @@ internal sealed partial class SourceSchemaMerger
     /// Unifies multiple interface definitions (all sharing the same name) into a single composed
     /// interface type.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Interface-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Interface-Types">
     /// Specification
     /// </seealso>
     private MutableInterfaceTypeDefinition MergeInterfaceTypes(
@@ -827,7 +842,7 @@ internal sealed partial class SourceSchemaMerger
     /// composed type. It processes each candidate type, discarding any that are internal, and then
     /// unifies their descriptions, deprecation state, and fields.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Object-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Object-Types">
     /// Specification
     /// </seealso>
     private MutableObjectTypeDefinition? MergeObjectTypes(
@@ -926,7 +941,7 @@ internal sealed partial class SourceSchemaMerger
     /// composed schema has one definitive definition for that field, resolving differences in type,
     /// description, and arguments.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Output-Field">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Output-Fields">
     /// Specification
     /// </seealso>
     private MutableOutputFieldDefinition? MergeOutputFields(
@@ -1041,7 +1056,7 @@ internal sealed partial class SourceSchemaMerger
     /// unifies descriptions so that the final type retains the first available non-<c>null</c>
     /// description.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Scalar-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Scalar-Types">
     /// Specification
     /// </seealso>
     private MutableScalarTypeDefinition? MergeScalarTypes(
@@ -1100,7 +1115,7 @@ internal sealed partial class SourceSchemaMerger
     /// Aggregates multiple union type definitions that share the <i>same name</i> into one unified
     /// union type. This process excludes possible types marked with <c>@internal</c>.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Merge-Union-Types">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Merge-Union-Types">
     /// Specification
     /// </seealso>
     private MutableUnionTypeDefinition MergeUnionTypes(
@@ -1170,7 +1185,7 @@ internal sealed partial class SourceSchemaMerger
     /// allow <c>null</c>, the merged type remains nullable. The same principle applies to list
     /// types, where the more restrictive settings (non-null list or non-null elements) are used.
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Most-Restrictive-Type">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Most-Restrictive-Type">
     /// Specification
     /// </seealso>
     private static IType MostRestrictiveType(
@@ -2407,6 +2422,24 @@ internal sealed partial class SourceSchemaMerger
             }
         };
 
+        // The router context definitions are only part of an execution schema that has a router
+        // context.
+        if (_routerContext is not null)
+        {
+            definitions.Add(
+                DirectiveNames.FusionFromEnvironmentVariable,
+                new FusionFromEnvironmentVariableMutableDirectiveDefinition(stringType));
+            definitions.Add(
+                DirectiveNames.FusionFromHttpContext,
+                new FusionFromHttpContextMutableDirectiveDefinition());
+            definitions.Add(
+                DirectiveNames.FusionFromRouterContext,
+                new FusionFromRouterContextMutableDirectiveDefinition(stringType));
+            definitions.Add(
+                DirectiveNames.FusionFromSettings,
+                new FusionFromSettingsMutableDirectiveDefinition(stringType));
+        }
+
         // The connector definitions are only part of an execution schema that has connectors.
         if (_hasConnectors)
         {
@@ -2596,7 +2629,8 @@ internal sealed partial class SourceSchemaMerger
                     arguments.Add(
                         new ArgumentAssignment(
                             ArgumentNames.Label,
-                            $"{origin.TypeName}.{origin.FieldName}#{origin.Index}"));
+                            origin.Label
+                                ?? $"{origin.TypeName}.{origin.FieldName}#{origin.Index}"));
                 }
 
                 if (schema.Features.Get<ApolloFederationCompatibilityMetadata>()

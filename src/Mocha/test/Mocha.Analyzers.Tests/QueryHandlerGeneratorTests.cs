@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class QueryHandlerGeneratorTests
+public sealed class QueryHandlerGeneratorTests
 {
     [Fact]
     public async Task Generate_QueryHandler_MatchesSnapshot()

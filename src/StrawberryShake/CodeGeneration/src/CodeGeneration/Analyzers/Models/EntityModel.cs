@@ -42,7 +42,7 @@ public class EntityModel : ITypeModel
     public ITypeDefinition Type { get; }
 
     /// <summary>
-    /// Gets the entity definition that specifies the fields that make up the id fields.
+    /// Gets the entity definition that specifies the fields that make up the ID fields.
     /// </summary>
     public SelectionSetNode Definition { get; }
 

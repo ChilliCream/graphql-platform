@@ -75,7 +75,7 @@ public sealed class InputWithMissingOneOfRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The input type 'BookFilter' in schema 'B' must be annotated with the '@oneOf` directive, since the same type has been annotated with it in schema 'A'.",
+                  "message": "The input type 'BookFilter' in schema 'B' must be annotated with the '@oneOf' directive, since the same type has been annotated with it in schema 'A'.",
                   "code": "INPUT_WITH_MISSING_ONEOF",
                   "severity": "Error",
                   "coordinate": "BookFilter",
@@ -112,7 +112,7 @@ public sealed class InputWithMissingOneOfRuleTests : RuleTestBase
             [
                 """
                 {
-                  "message": "The input type 'BookFilter' in schema 'A' must be annotated with the '@oneOf` directive, since the same type has been annotated with it in schema 'B'.",
+                  "message": "The input type 'BookFilter' in schema 'A' must be annotated with the '@oneOf' directive, since the same type has been annotated with it in schema 'B'.",
                   "code": "INPUT_WITH_MISSING_ONEOF",
                   "severity": "Error",
                   "coordinate": "BookFilter",

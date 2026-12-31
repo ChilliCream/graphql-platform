@@ -103,6 +103,18 @@ public interface IFilterConventionDescriptor
     IFilterConventionDescriptor MaxAllowedFilterOperations(int? maxAllowedFilterOperations);
 
     /// <summary>
+    /// Defines the maximum depth of nested list operations (<c>some</c>, <c>all</c>, and
+    /// <c>none</c>) allowed in a single filter argument.
+    /// </summary>
+    /// <param name="maxAllowedListOperationDepth">
+    /// The maximum list operation depth. If <c>null</c>, no limit is applied.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="maxAllowedListOperationDepth"/> is less than 1.
+    /// </exception>
+    IFilterConventionDescriptor MaxAllowedListOperationDepth(int? maxAllowedListOperationDepth);
+
+    /// <summary>
     /// Adds an extension that is applied to <see cref="FilterProvider{TContext}"/>
     /// </summary>
     /// <typeparam name="TExtension">The filter provider extension type.</typeparam>

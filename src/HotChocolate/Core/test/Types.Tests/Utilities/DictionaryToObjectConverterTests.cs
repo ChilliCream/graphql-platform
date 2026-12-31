@@ -1,6 +1,6 @@
 namespace HotChocolate.Utilities;
 
-public class DictionaryToObjectConverterTests
+public sealed class DictionaryToObjectConverterTests
 {
     [Fact]
     public void Convert_Dictionary_FooObject()

@@ -5,7 +5,7 @@ using StackExchange.Redis;
 
 namespace HotChocolate.PersistedOperations.Redis;
 
-public class ServiceCollectionExtensionsTests
+public sealed class ServiceCollectionExtensionsTests
 {
     private readonly IDatabase _database;
 

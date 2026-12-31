@@ -4,7 +4,7 @@
     <PackageId>HotChocolate.Transport.Sockets.Client</PackageId>
     <AssemblyName>HotChocolate.Transport.Sockets.Client</AssemblyName>
     <RootNamespace>HotChocolate.Transport.Sockets.Client</RootNamespace>
-    <Description>This package contains a graphql-ws and a graphql-transport-ws client.</Description>
+    <Description>This package contains a graphql-transport-ws client.</Description>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -16,26 +16,6 @@
     <ProjectReference Include="..\..\..\Utilities\src\Utilities\HotChocolate.Utilities.csproj" />
     <ProjectReference Include="..\Transport.Abstractions\HotChocolate.Transport.Abstractions.csproj" />
     <ProjectReference Include="..\Transport.Sockets\HotChocolate.Transport.Sockets.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\SocketClientResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>SocketClientResources.resx</DependentUpon>
-    </Compile>
-    <Compile Update="Properties\SocketClientResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>SocketClientResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\SocketClientResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>SocketClientResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

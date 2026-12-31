@@ -10,7 +10,7 @@ using static HotChocolate.ApolloFederation.TestHelper;
 
 namespace HotChocolate.ApolloFederation;
 
-public class Issue6232ReproTests
+public sealed class Issue6232ReproTests
 {
     [Fact]
     public async Task External_List_Field_Is_Set_From_Representation()

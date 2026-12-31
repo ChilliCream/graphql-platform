@@ -13,7 +13,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotChocolate.AspNetCore.Authorization;
 
-public class AuthorizationTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class AuthorizationTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Theory]
     [ClassData(typeof(AuthorizationTestData))]
@@ -140,7 +141,7 @@ public class AuthorizationTests(TestServerFactory serverFactory) : ServerTestBas
               },
               "Errors": [
                 {
-                  "message": "The `HasAgeDefined` authorization policy does not exist.",
+                  "message": "The 'HasAgeDefined' authorization policy does not exist.",
                   "path": [
                     "age"
                   ],

@@ -4,7 +4,7 @@ using static StrawberryShake.CodeGeneration.Mappers.TestDataHelper;
 
 namespace StrawberryShake.CodeGeneration.Mappers;
 
-public class ClientDescriptorMapperTests
+public sealed class ClientDescriptorMapperTests
 {
     [Fact]
     public async Task MapClientDescriptor()

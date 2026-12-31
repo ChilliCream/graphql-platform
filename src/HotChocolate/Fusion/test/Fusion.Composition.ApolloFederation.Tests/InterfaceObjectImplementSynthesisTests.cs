@@ -9,8 +9,8 @@ public sealed class InterfaceObjectImplementSynthesisTests
 {
     // Apollo Federation has no @implement marker. When an implementing type redeclares a field
     // that an @interfaceObject stand-in also contributes, Apollo relies on @shareable to make the
-    // field resolvable from both subgraphs. The connector bridges this to the Composite Schema
-    // Spec by synthesizing @implement onto the shareable declaration, so a valid Apollo subgraph
+    // field resolvable from both subgraphs. The connector bridges this to the GraphQL Federation
+    // spec by synthesizing @implement onto the shareable declaration, so a valid Apollo subgraph
     // composes. A non-shareable redeclaration is left untouched: the native
     // INTERFACE_OBJECT_FIELD_REQUIRES_IMPLEMENT rule rejects it, mirroring Apollo's own rejection
     // of a field resolvable from two subgraphs without @shareable.

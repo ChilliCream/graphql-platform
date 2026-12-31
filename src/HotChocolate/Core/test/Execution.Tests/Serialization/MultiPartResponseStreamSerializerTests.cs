@@ -6,7 +6,7 @@ using Moq;
 
 namespace HotChocolate.Execution.Serialization;
 
-public class MultiPartResponseStreamSerializerTests
+public sealed class MultiPartResponseStreamSerializerTests
 {
     [Fact]
     public async Task Serialize_Response_Stream()

@@ -1,6 +1,6 @@
 namespace HotChocolate;
 
-public class OptionalTests
+public sealed class OptionalTests
 {
     [Fact]
     public void Optional_Is_Not_Set()

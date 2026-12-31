@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class DocumentCacheTests
+public sealed class DocumentCacheTests
 {
     [Fact]
     public async Task Document_Cache_Should_Have_Configured_Capacity()

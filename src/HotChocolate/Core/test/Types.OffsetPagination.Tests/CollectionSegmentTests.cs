@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Pagination;
 
-public class CollectionSegmentTests
+public sealed class CollectionSegmentTests
 {
     [Fact]
     public void CreateCollectionSegment_PageInfoAndItems_PassedCorrectly()

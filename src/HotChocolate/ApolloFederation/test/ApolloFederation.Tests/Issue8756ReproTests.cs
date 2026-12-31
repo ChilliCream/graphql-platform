@@ -6,7 +6,7 @@ using static HotChocolate.ApolloFederation.TestHelper;
 
 namespace HotChocolate.ApolloFederation;
 
-public class Issue8756ReproTests
+public sealed class Issue8756ReproTests
 {
     [Fact]
     public async Task Enum_Value_Is_Parsed_In_Reference_Resolver_When_Representation_Uses_String()

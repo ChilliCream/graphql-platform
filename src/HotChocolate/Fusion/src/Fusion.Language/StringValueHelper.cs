@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.Language;
 internal static class StringValueHelper
 {
     /// <summary>
-    /// Resolves the escape sequences of a regular double-quoted string value.
+    /// Resolves the escape sequences of a regular double-quoted or single-quoted string value.
     /// </summary>
     public static string UnescapeString(ReadOnlySpan<char> escaped, FieldSelectionMapReader reader)
     {
@@ -180,6 +180,9 @@ internal static class StringValueHelper
         {
             case Quote:
                 unescaped = Quote;
+                return true;
+            case SingleQuote:
+                unescaped = SingleQuote;
                 return true;
             case '/':
                 unescaped = '/';

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Mutable;
 
-public class MutableDirectiveDefinitionTests
+public sealed class MutableDirectiveDefinitionTests
 {
     [Fact]
     public void SetDeprecationReason_Should_MarkAsDeprecated()

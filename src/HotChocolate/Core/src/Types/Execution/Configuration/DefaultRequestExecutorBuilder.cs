@@ -1,6 +1,6 @@
 namespace HotChocolate.Execution.Configuration;
 
-internal class DefaultRequestExecutorBuilder : IRequestExecutorBuilder
+internal sealed class DefaultRequestExecutorBuilder : IRequestExecutorBuilder
 {
     public DefaultRequestExecutorBuilder(
         IServiceCollection services,

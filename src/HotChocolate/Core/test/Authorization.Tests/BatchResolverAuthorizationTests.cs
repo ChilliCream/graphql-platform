@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Authorization;
 
-public class BatchResolverAuthorizationTests
+public sealed class BatchResolverAuthorizationTests
 {
     [Theory]
     [InlineData("{ users { value } }", "value")]

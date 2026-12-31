@@ -71,7 +71,7 @@ public sealed class SelectionSetValidatorTests
     {
         return new TheoryData<string, string>
         {
-            // From https://graphql.github.io/composite-schemas-spec/draft/#sec--provides.
+            // From https://graphql.github.io/graphql-federation-spec/draft/#sec--provides.
             {
                 """
                 type Review {

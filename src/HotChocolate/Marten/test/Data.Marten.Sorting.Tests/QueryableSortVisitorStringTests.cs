@@ -4,7 +4,7 @@ using HotChocolate.Execution;
 namespace HotChocolate.Data;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableSortVisitorStringTests
+public sealed class QueryableSortVisitorStringTests
 {
     private static readonly Foo[] s_fooEntities =
     [

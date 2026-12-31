@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Mutable;
 
-public class SpecScalarTests
+public sealed class SpecScalarTests
 {
     [Fact]
     public void CreateStringTypeDefinition()

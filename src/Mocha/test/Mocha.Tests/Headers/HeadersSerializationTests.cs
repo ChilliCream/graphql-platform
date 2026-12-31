@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Mocha.Tests;
 
-public class HeadersSerializationTests
+public sealed class HeadersSerializationTests
 {
     [Theory]
     [MemberData(nameof(ExactRoundTripCases))]

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace HotChocolate.Subscriptions.Postgres;
 
-public class BackgroundTaskTests
+public sealed class BackgroundTaskTests
 {
     [Fact]
     public async Task DisposeAsync_Should_CancelAndDisposeCompletion_When_Invoked()

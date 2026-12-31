@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The fragment on type \"User\" has an empty selection set. Fragments without selections are disallowed.",
+      "message": "The fragment on type 'User' has an empty selection set. Fragments without selections are disallowed.",
       "locations": [
         {
           "line": 1,

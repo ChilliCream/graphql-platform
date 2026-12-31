@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Descriptors;
 
-public class InterfaceTypeDescriptorTests : DescriptorTestBase
+public sealed class InterfaceTypeDescriptorTests : DescriptorTestBase
 {
     [Fact]
     public void InterfaceType_Issue_6222_CreateConfiguration_DoesNotDuplicateFields()

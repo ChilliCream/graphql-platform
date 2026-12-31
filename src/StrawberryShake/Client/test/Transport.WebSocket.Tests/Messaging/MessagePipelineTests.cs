@@ -3,7 +3,7 @@ using Moq;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class MessagePipelineTests
+public sealed class MessagePipelineTests
 {
     [Fact]
     public async Task Constructor_AllArgs_Construct()

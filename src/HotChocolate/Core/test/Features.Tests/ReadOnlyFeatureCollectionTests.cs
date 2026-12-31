@@ -1,6 +1,6 @@
 namespace HotChocolate.Features;
 
-public class ReadOnlyFeatureCollectionTests
+public sealed class ReadOnlyFeatureCollectionTests
 {
     [Fact]
     public void Constructor_Should_CopyFeatures_When_SourceHoldsFewFeatures()

@@ -1,6 +1,6 @@
 namespace HotChocolate.Execution;
 
-public class ConditionFlagsTests
+public sealed class ConditionFlagsTests
 {
     [Theory]
     [InlineData(0, 1)]

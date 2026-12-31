@@ -6,7 +6,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Data.Spatial;
 
-public class Issue6645ReproTests
+public sealed class Issue6645ReproTests
 {
     [Fact]
     public async Task Schema_With_Geometry_Field_Should_Build()

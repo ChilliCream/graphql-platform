@@ -92,7 +92,7 @@ namespace Microsoft.Extensions.DependencyInjection
     "WarningLevel": 0,
     "Location": ": (4,14)-(4,32)",
     "MessageFormat": "Message type '{0}' has multiple handlers: {1}",
-    "Message": "Message type 'global::TestApp.DeleteOrderCommand' has multiple handlers: global::TestApp.DeleteOrderHandlerA, global::TestApp.DeleteOrderHandlerB",
+    "Message": "Message type 'global::TestApp.DeleteOrderCommand' has multiple handlers: 'global::TestApp.DeleteOrderHandlerA', 'global::TestApp.DeleteOrderHandlerB'",
     "Category": "Mediator",
     "CustomTags": []
   }

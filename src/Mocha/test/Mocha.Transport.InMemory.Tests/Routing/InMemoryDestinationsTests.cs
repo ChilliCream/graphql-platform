@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests.Routing;
 
-public class InMemoryDestinationsTests
+public sealed class InMemoryDestinationsTests
 {
     [Fact]
     public void ResolveDestination_Should_UseConventionTopic_When_DestinationNotConfigured()

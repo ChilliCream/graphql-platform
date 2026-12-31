@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class SubscriptionSingleRootFieldRuleTests
+public sealed class SubscriptionSingleRootFieldRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public SubscriptionSingleRootFieldRuleTests()

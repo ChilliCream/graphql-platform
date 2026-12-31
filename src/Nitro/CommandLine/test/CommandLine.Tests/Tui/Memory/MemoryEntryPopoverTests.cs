@@ -444,7 +444,7 @@ public sealed class MemoryEntryPopoverModelTests
             [
                 new("up/down", "prev/next"),
                 new("pgup/pgdn", "scroll"),
-                new("y", "copy id"),
+                new("y", "copy ID"),
                 new("esc", "close")
             ],
             hints);

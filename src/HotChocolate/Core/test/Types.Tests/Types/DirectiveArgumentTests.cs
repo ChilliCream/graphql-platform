@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class DirectiveArgumentTests
+public sealed class DirectiveArgumentTests
 {
     [Fact]
     public void Coordinate_Should_NameTheDirective_When_ArgumentBelongsToDirective()

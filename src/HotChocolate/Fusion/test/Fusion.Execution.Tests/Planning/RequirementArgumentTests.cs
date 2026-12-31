@@ -2,7 +2,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class RequirementArgumentTests : FusionTestBase
+public sealed class RequirementArgumentTests : FusionTestBase
 {
     [Fact]
     public void Fed_Audit_Requires_With_Argument_Conflict()

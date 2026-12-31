@@ -35,7 +35,8 @@ internal static class PostgresDispatchTargetResolver
             }
 
             throw new InvalidOperationException(
-                $"Cannot determine topic or queue name from destination address {destinationAddress}");
+                "Cannot determine topic or queue name from destination address "
+                + $"'{destinationAddress}'");
         }
 
         if (endpoint.Topic is not null)

@@ -2,7 +2,7 @@ namespace HotChocolate.Fetching;
 
 public sealed partial class BatchDispatcher
 {
-    private class ExecutorSession : IDisposable
+    private sealed class ExecutorSession : IDisposable
     {
         private readonly IObserver<BatchDispatchEventArgs> _observer;
         private readonly BatchDispatcher _dispatcher;

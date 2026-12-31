@@ -1,6 +1,6 @@
 using HotChocolate.Subscriptions.Diagnostics;
 using Npgsql;
-using static HotChocolate.Subscriptions.Postgres.PostgresResources;
+using static HotChocolate.Subscriptions.Postgres.Properties.PostgresResources;
 
 namespace HotChocolate.Subscriptions.Postgres;
 

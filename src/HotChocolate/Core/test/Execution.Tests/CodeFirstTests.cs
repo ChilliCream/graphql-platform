@@ -9,7 +9,7 @@ using Moq;
 
 namespace HotChocolate.Execution;
 
-public class CodeFirstTests
+public sealed class CodeFirstTests
 {
     [Fact]
     public async Task ExecuteOneFieldQueryWithProperty()

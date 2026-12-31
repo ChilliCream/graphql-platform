@@ -1,5 +1,5 @@
 {
-  "message": "The argument \u0060stringArg\u0060 is required.",
+  "message": "The argument \u0027stringArg\u0027 is required.",
   "locations": [
     {
       "line": 3,

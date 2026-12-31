@@ -7,31 +7,17 @@ internal static class ErrorBuilderExtensions
     public static ErrorBuilder SpecifiedBy(
         this ErrorBuilder errorBuilder,
         string section,
-        bool isDraft = false,
-        int? rfc = null)
-    {
-        if (isDraft || rfc.HasValue)
-        {
-            errorBuilder.SetExtension(
-                "specifiedBy",
-                "https://spec.graphql.org/draft/#" + section);
+        bool isDraft = false)
+        => errorBuilder.SetExtension(
+            "specifiedBy",
+            $"https://spec.graphql.org/{(isDraft ? "draft" : "September2025")}/#{section}");
 
-            if (rfc.HasValue)
-            {
-                errorBuilder.SetExtension(
-                    "rfc",
-                    "https://github.com/graphql/graphql-spec/pull/" + rfc.Value);
-            }
-        }
-        else
-        {
-            errorBuilder.SetExtension(
-                "specifiedBy",
-                "https://spec.graphql.org/September2025/#" + section);
-        }
-
-        return errorBuilder;
-    }
+    public static ErrorBuilder SetRfc(
+        this ErrorBuilder errorBuilder,
+        int pullRequest)
+        => errorBuilder.SetExtension(
+            "rfc",
+            "https://github.com/graphql/graphql-spec/pull/" + pullRequest);
 
     public static ErrorBuilder SetFragmentName(
         this ErrorBuilder errorBuilder,

@@ -467,7 +467,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got ` `.",
+            "Invalid number, expected a digit but got ' '.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -486,7 +486,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got `a`.",
+            "Invalid number, expected a digit but got 'a'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -504,7 +504,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, unexpected digit after 0: `1`.",
+            "Invalid number, unexpected digit after 0: '1'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -522,7 +522,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `f` following a number.",
+            "Unexpected character 'f' following a number.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -540,7 +540,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `.` following a number.",
+            "Unexpected character '.' following a number.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -560,7 +560,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got ` `.",
+            "Invalid number, expected a digit but got ' '.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -578,7 +578,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Invalid number, expected a digit but got `)`.",
+            "Invalid number, expected a digit but got ')'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -614,7 +614,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `*`.",
+            "Unexpected character '*'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -803,7 +803,7 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `=`.",
+            "Unexpected character '='.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
     }
 
@@ -874,7 +874,125 @@ public sealed class FieldSelectionMapReaderTests
 
         // assert
         Assert.Equal(
-            "Unexpected character `?`.",
+            "Unexpected character '?'.",
             Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("'hello'", "hello")]
+    [InlineData("''", "")]
+    [InlineData("'say \"hi\"'", "say \"hi\"")]
+    [InlineData("'it\\'s'", "it\\'s")]
+    [InlineData("'a\\\\'", "a\\\\")]
+    [InlineData("'a,b'", "a,b")]
+    public void Read_Should_ProduceStringValueToken_When_StringIsSingleQuoted(
+        string sourceText,
+        string expectedValue)
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader(sourceText);
+
+        // act
+        reader.Read();
+
+        // assert
+        Assert.Equal(FieldSelectionMapTokenKind.StringValue, reader.TokenKind);
+        Assert.Equal(expectedValue, reader.Value.ToString());
+        Assert.Equal(0, reader.Start);
+        Assert.Equal(sourceText.Length, reader.End);
+    }
+
+    [Fact]
+    public void Read_Should_ProduceStringValueTokens_When_QuoteStylesAreMixed()
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader("a.'b-c'.\"d-e\"");
+        List<FieldSelectionMapTokenKind> kinds = [];
+
+        // act
+        while (reader.Read())
+        {
+            kinds.Add(reader.TokenKind);
+        }
+
+        // assert
+        Assert.Equal(
+            [
+                FieldSelectionMapTokenKind.Name,
+                FieldSelectionMapTokenKind.Period,
+                FieldSelectionMapTokenKind.StringValue,
+                FieldSelectionMapTokenKind.Period,
+                FieldSelectionMapTokenKind.StringValue
+            ],
+            kinds);
+    }
+
+    [Theory]
+    [InlineData("'abc")]
+    [InlineData("'abc\\'")]
+    [InlineData("'abc\\")]
+    [InlineData("'abc\"")]
+    [InlineData("'abc\ndef'")]
+    public void Read_Should_ThrowSyntaxException_When_SingleQuotedStringIsUnterminated(string sourceText)
+    {
+        // arrange & act
+        void Act()
+        {
+            var reader = new FieldSelectionMapReader(sourceText);
+
+            while (reader.Read())
+            { }
+        }
+
+        // assert
+        Assert.Equal(
+            "Unterminated string value.",
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("'\\q'", "Invalid character escape sequence: '\\q'.")]
+    [InlineData("\"\\'\"", "Invalid character escape sequence: '\\''.")]
+    [InlineData("'a\u0001'", "Invalid character within string: '\u0001'.")]
+    public void Read_Should_ThrowSyntaxException_When_StringEscapeOrCharacterIsInvalid(
+        string sourceText,
+        string expectedMessage)
+    {
+        // arrange & act
+        void Act()
+        {
+            var reader = new FieldSelectionMapReader(sourceText);
+
+            while (reader.Read())
+            { }
+        }
+
+        // assert
+        Assert.Equal(
+            expectedMessage,
+            Assert.Throws<FieldSelectionMapSyntaxException>(Act).Message);
+    }
+
+    [Theory]
+    [InlineData("a 'b'", true)]
+    [InlineData("a , 'b'", true)]
+    [InlineData("a , 'b'", false)]
+    public void GetNextTokenKind_Should_ReturnStringValue_When_SingleQuotedStringFollows(
+        string sourceText,
+        bool skipCommas)
+    {
+        // arrange
+        var reader = new FieldSelectionMapReader(sourceText);
+        reader.Read(); // a
+
+        // act
+        var tokenKind = reader.GetNextTokenKind(skipCommas);
+
+        // assert
+        Assert.Equal(
+            skipCommas || !sourceText.Contains(',')
+                ? FieldSelectionMapTokenKind.StringValue
+                : FieldSelectionMapTokenKind.Comma,
+            tokenKind);
     }
 }

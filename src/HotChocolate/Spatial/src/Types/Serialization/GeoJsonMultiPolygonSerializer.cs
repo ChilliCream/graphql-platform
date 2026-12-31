@@ -7,7 +7,7 @@ using static HotChocolate.Types.Spatial.ThrowHelper;
 
 namespace HotChocolate.Types.Spatial.Serialization;
 
-internal class GeoJsonMultiPolygonSerializer
+internal sealed class GeoJsonMultiPolygonSerializer
     : GeoJsonInputObjectSerializer<MultiPolygon>
 {
     private GeoJsonMultiPolygonSerializer()

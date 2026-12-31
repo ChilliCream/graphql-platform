@@ -2,7 +2,7 @@ using static HotChocolate.Language.SyntaxTree.TestLocations;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class ScalarTypeDefinitionNodeTests
+public sealed class ScalarTypeDefinitionNodeTests
 {
     private readonly NameNode _name1 = new("name1");
     private readonly StringValueNode _description1 = new("value1");

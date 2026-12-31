@@ -77,6 +77,6 @@ internal static class IntrospectionQueryHelper
             }
         }
 
-        throw new IntrospectionException("Could not find query file: " + fileName);
+        throw new IntrospectionException($"Could not find query file: '{fileName}'");
     }
 }

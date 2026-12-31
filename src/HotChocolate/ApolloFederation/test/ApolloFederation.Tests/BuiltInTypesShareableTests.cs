@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation;
 
-public class BuiltInTypesShareableTests
+public sealed class BuiltInTypesShareableTests
 {
     [Fact]
     public async Task Ensure_PagingInfo_Is_Shareable()
@@ -29,7 +29,7 @@ public class BuiltInTypesShareableTests
             .AddGraphQL()
             .AddApolloFederation()
             .AddQueryType<Query>()
-            .AddType(typeof(ShareableDirective))
+            .AddType<ShareableDirective>()
             .BuildSchemaAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // act/assert

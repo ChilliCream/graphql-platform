@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate;
 
-public class CodeFirstTests
+public sealed class CodeFirstTests
 {
     [Fact]
     public void InferSchemaWithNonNullRefTypes()
@@ -279,7 +279,7 @@ public class CodeFirstTests
         // assert
         var exception = Assert.Throws<SchemaException>(Action);
         var error = Assert.Single(exception.Errors);
-        Assert.Equal("The name `ID` was already registered by another type.", error.Message);
+        Assert.Equal("The name 'ID' was already registered by another type.", error.Message);
         Assert.Equal("HC0065", error.Code);
     }
 

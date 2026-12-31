@@ -9,7 +9,7 @@ namespace StrawberryShake.Transport.WebSockets.Protocols;
 internal ref struct GraphQLWebSocketMessage
 {
     /// <summary>
-    /// The Id of the operation this message belongs to.
+    /// The ID of the operation this message belongs to.
     /// </summary>
     public string? Id { get; set; }
 

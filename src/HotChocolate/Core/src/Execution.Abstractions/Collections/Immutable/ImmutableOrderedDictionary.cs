@@ -38,12 +38,7 @@ public sealed class ImmutableOrderedDictionary<TKey, TValue> : IImmutableDiction
     /// Gets an empty immutable ordered dictionary.
     /// </summary>
     /// <value>An empty immutable ordered dictionary.</value>
-    public static ImmutableOrderedDictionary<TKey, TValue> Empty { get; } =
-#if NET10_0_OR_GREATER
-        new([], []);
-#else
-        new([], ImmutableDictionary<TKey, TValue>.Empty);
-#endif
+    public static ImmutableOrderedDictionary<TKey, TValue> Empty { get; } = new([], []);
 
     /// <summary>
     /// Gets the number of key/value pairs in the immutable ordered dictionary.
@@ -313,7 +308,7 @@ public sealed class ImmutableOrderedDictionary<TKey, TValue> : IImmutableDiction
             if (map.ContainsKey(pair.Key))
             {
                 throw new ArgumentException(
-                    $"An item with the same key has already been added: {pair.Key}",
+                    $"An item with the same key has already been added: '{pair.Key}'",
                     nameof(pairs));
             }
             keys = keys.Add(pair.Key);

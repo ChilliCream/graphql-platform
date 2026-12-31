@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class SubscriptionsOverHttpStoreTests : FusionTestBase
+public sealed class SubscriptionsOverHttpStoreTests : FusionTestBase
 {
     [Fact]
     public async Task Subscribe_Simple()

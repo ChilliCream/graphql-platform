@@ -15,7 +15,7 @@ interface TravelTokenProps {
   /** The path the message travels, start to end. */
   readonly pts: readonly Pt[];
   readonly color: string;
-  /** Id of the blur filter defined by the diagram the token rides in. */
+  /** ID of the blur filter defined by the diagram the token rides in. */
   readonly glowFilter: string;
   /** Travel time in milliseconds. */
   readonly ms?: number;

@@ -104,7 +104,7 @@ public sealed class OperationPlanContextPoolingTests : FusionTestBase
             var exception = Assert.Throws<InvalidOperationException>(
                 () => failing.Initialize(failingPlan));
 
-            Assert.Equal("The variable include has an invalid value.", exception.Message);
+            Assert.Equal("The variable 'include' has an invalid value.", exception.Message);
         }
 
         await using var recovered = fixture.Rent();

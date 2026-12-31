@@ -4,7 +4,7 @@ using HotChocolate.Types.Relay;
 
 namespace HotChocolate.Data.Filters;
 
-public class Issue7110ReproTests : IClassFixture<SchemaCache>
+public sealed class Issue7110ReproTests : IClassFixture<SchemaCache>
 {
     private readonly SchemaCache _cache;
 

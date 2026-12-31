@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -158,4 +157,3 @@ public sealed class PostgresDbContextOutboxTransactionIdTests(PostgresFixture fi
 
     public sealed record OrderPlaced(int OrderId);
 }
-#endif

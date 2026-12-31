@@ -5,7 +5,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsEmptySelectionSets;
 
-public class StarWarsEmptySelectionSetsTest : ServerTestBase
+public sealed class StarWarsEmptySelectionSetsTest : ServerTestBase
 {
     public StarWarsEmptySelectionSetsTest(TestServerFactory serverFactory) : base(serverFactory)
     {

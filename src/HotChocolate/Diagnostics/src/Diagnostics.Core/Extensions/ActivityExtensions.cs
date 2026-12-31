@@ -27,23 +27,6 @@ internal static class ActivityExtensions
 
     extension(Activity activity)
     {
-#if !NET9_0_OR_GREATER
-        public void AddException(Exception exception)
-        {
-            activity.AddEvent(
-                new ActivityEvent(
-                    "exception",
-                    tags: new ActivityTagsCollection
-                    {
-                        { "exception.message", exception.Message },
-                        { "exception.stacktrace", exception.ToString() },
-                        { "exception.type", exception.GetType().ToString() }
-                    }));
-
-            activity.SetErrorType(exception);
-        }
-#endif
-
         public void AddGraphQLErrorEvent(
             IError error,
             string? operationType = null,

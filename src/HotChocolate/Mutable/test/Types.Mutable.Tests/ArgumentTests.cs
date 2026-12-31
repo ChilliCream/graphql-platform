@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types.Mutable;
 
-public class ArgumentTests
+public sealed class ArgumentTests
 {
     [Fact]
     public void Argument_WithStringValueNode_CreatesInstanceWithNameAndValueNode()

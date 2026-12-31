@@ -39,7 +39,7 @@ public sealed class StatusCommandTests(NitroCommandFixture fixture) : SessionCom
         // assert
         result.AssertError(
             """
-            Not logged in. Run `nitro login` first.
+            Not logged in. Run 'nitro login' first.
             """);
     }
 

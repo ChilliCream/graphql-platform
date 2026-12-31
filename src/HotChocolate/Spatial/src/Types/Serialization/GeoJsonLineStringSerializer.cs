@@ -7,7 +7,7 @@ using static HotChocolate.Types.Spatial.ThrowHelper;
 
 namespace HotChocolate.Types.Spatial.Serialization;
 
-internal class GeoJsonLineStringSerializer : GeoJsonInputObjectSerializer<LineString>
+internal sealed class GeoJsonLineStringSerializer : GeoJsonInputObjectSerializer<LineString>
 {
     private GeoJsonLineStringSerializer()
         : base(GeoJsonGeometryType.LineString)

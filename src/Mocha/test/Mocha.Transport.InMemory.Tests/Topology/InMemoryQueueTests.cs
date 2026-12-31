@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class InMemoryQueueTests
+public sealed class InMemoryQueueTests
 {
     [Fact]
     public async Task Messages_Should_Be_Consumed_In_Send_Order()

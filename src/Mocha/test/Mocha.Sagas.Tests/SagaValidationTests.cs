@@ -1,6 +1,6 @@
 namespace Mocha.Sagas.Tests;
 
-public class SagaValidationTests
+public sealed class SagaValidationTests
 {
     private readonly IMessagingSetupContext _context = TestMessagingSetupContext.Instance;
 
@@ -133,7 +133,7 @@ public class SagaValidationTests
 
         // Assert
         Assert.Equal(
-            "The following states cannot reach a final state: __Initial, Started, Processing",
+            "The following states cannot reach a final state: '__Initial', 'Started', 'Processing'",
             exception.Message);
     }
 
@@ -164,7 +164,7 @@ public class SagaValidationTests
             });
 
         // Assert
-        Assert.Equal("The following states cannot reach a final state: Cycle", exception.Message);
+        Assert.Equal("The following states cannot reach a final state: 'Cycle'", exception.Message);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class SagaValidationTests
         saga.Initialize(_context);
     }
 
-    private class TestState(Guid id, string state) : SagaStateBase(id, state);
+    private sealed class TestState(Guid id, string state) : SagaStateBase(id, state);
 
     private sealed class StartEvent;
 

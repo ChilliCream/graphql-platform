@@ -1,9 +1,8 @@
 using HotChocolate.Execution;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Filters;
 
-public class QueryableFilterVisitorExpressionTests : IClassFixture<SchemaCache>
+public sealed class QueryableFilterVisitorExpressionTests : IClassFixture<SchemaCache>
 {
     private static readonly Foo[] s_fooEntities =
     [
@@ -58,7 +57,7 @@ public class QueryableFilterVisitorExpressionTests : IClassFixture<SchemaCache>
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "Sam_Sampleman")
             .AddResult(res2, "NoMatch")
             .AddResult(res3, "null")
@@ -92,7 +91,7 @@ public class QueryableFilterVisitorExpressionTests : IClassFixture<SchemaCache>
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "1")
             .AddResult(res2, "0")
             .AddResult(res3, "null")

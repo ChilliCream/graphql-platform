@@ -4,7 +4,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonMultiPolygonTypeTests
+public sealed class GeoJsonMultiPolygonTypeTests
 {
     private readonly MultiPolygon _geom = new(
     [

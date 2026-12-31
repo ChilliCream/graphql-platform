@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class BindMemberAnalyzerTests
+public sealed class BindMemberAnalyzerTests
 {
     [Fact]
     public async Task BindMember_WithNameof_ValidMember_NoError()

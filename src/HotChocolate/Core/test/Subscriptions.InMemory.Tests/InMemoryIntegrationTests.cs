@@ -4,7 +4,7 @@ using HotChocolate.Execution.Configuration;
 
 namespace HotChocolate.Subscriptions.InMemory;
 
-public class InMemoryIntegrationTests : SubscriptionIntegrationTestBase
+public sealed class InMemoryIntegrationTests : SubscriptionIntegrationTestBase
 {
     public InMemoryIntegrationTests(ITestOutputHelper output)
         : base(output)
@@ -44,7 +44,7 @@ public class InMemoryIntegrationTests : SubscriptionIntegrationTestBase
         => base.Subscribe_And_Complete_Topic_With_ValueTypeMessage();
 
     [Fact]
-    public virtual async Task Invalid_Message_Type()
+    public async Task Invalid_Message_Type()
     {
         // arrange
         using var cts = new CancellationTokenSource(5000);

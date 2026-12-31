@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class OperationRequestBuilderTests
+public sealed class OperationRequestBuilderTests
 {
     [Fact]
     public void BuildRequest_OnlyQueryIsSet_RequestHasOnlyQuery()

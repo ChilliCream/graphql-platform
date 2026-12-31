@@ -2,7 +2,7 @@ using HotChocolate.AspNetCore.Tests.Utilities;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetFriendsDeferInList;
 
-public class StarWarsGetFriendsDeferInListTest : ServerTestBase
+public sealed class StarWarsGetFriendsDeferInListTest : ServerTestBase
 {
     public StarWarsGetFriendsDeferInListTest(TestServerFactory serverFactory) : base(serverFactory)
     {

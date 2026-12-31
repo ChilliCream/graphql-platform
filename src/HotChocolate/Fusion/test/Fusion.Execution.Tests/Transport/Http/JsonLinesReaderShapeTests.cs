@@ -8,7 +8,7 @@ using HotChocolate.Fusion.Transport.Http;
 
 namespace HotChocolate.Fusion.Transport;
 
-public class JsonLinesReaderShapeTests
+public sealed class JsonLinesReaderShapeTests
 {
     private const string User = """{"user":{"id":1,"name":"a","reviews":[{"body":"x","stars":5}]}}""";
     private const string Product = """{"product":{"upc":"1","price":2}}""";

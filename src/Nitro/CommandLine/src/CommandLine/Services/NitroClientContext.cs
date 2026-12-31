@@ -9,7 +9,9 @@ internal sealed class NitroClientContext : INitroClientContextProvider
     {
         get
         {
-            return field ?? throw new InvalidOperationException($"{nameof(NitroClientContext)} hasn't been initialized.");
+            return field
+                ?? throw new InvalidOperationException(
+                    $"{nameof(NitroClientContext)} has not been initialized.");
         }
         private set;
     }

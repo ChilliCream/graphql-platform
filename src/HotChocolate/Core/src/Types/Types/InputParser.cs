@@ -1,9 +1,7 @@
 using System.Buffers;
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
-#if NET10_0_OR_GREATER
 using System.Runtime.InteropServices;
-#endif
 using System.Text.Json;
 using HotChocolate.Features;
 using HotChocolate.Language;
@@ -686,11 +684,7 @@ public sealed class InputParser
     {
         if (!_ignoreAdditionalInputFields)
         {
-#if NET9_0_OR_GREATER
             return value.GetPropertyCount();
-#else
-            return value.EnumerateObject().Count();
-#endif
         }
 
         var count = 0;
@@ -714,7 +708,6 @@ public sealed class InputParser
         JsonProperty property,
         [NotNullWhen(true)] out InputField? field)
     {
-#if NET10_0_OR_GREATER
         var utf8Name = JsonMarshal.GetRawUtf8PropertyName(property);
 
         if (fields.TryGetField(utf8Name, out field))
@@ -726,7 +719,6 @@ public sealed class InputParser
         {
             return false;
         }
-#endif
 
         return fields.TryGetField(property.Name, out field);
     }

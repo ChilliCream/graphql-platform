@@ -11,10 +11,10 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static partial class CoreFusionGatewayBuilderExtensions
 {
     /// <summary>
-    /// Adds an http client configuration to the fusion gateway.
+    /// Adds an http client configuration to the Fusion gateway.
     /// </summary>
     /// <param name="builder">
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </param>
     /// <param name="name">
     /// The name of the source schema.
@@ -56,7 +56,7 @@ public static partial class CoreFusionGatewayBuilderExtensions
     /// The action to call after a <see cref="SourceSchemaResult"/> was materialized.
     /// </param>
     /// <returns>
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </returns>
     public static IFusionGatewayBuilder AddHttpClientConfiguration(
         this IFusionGatewayBuilder builder,
@@ -89,10 +89,10 @@ public static partial class CoreFusionGatewayBuilderExtensions
             onSourceSchemaResult);
 
     /// <summary>
-    /// Adds an http client configuration to the fusion gateway.
+    /// Adds an http client configuration to the Fusion gateway.
     /// </summary>
     /// <param name="builder">
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </param>
     /// <param name="name">
     /// The name of the source schema.
@@ -137,7 +137,7 @@ public static partial class CoreFusionGatewayBuilderExtensions
     /// The action to call after a <see cref="SourceSchemaResult"/> was materialized.
     /// </param>
     /// <returns>
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </returns>
     public static IFusionGatewayBuilder AddHttpClientConfiguration(
         this IFusionGatewayBuilder builder,
@@ -179,16 +179,16 @@ public static partial class CoreFusionGatewayBuilderExtensions
     }
 
     /// <summary>
-    /// Adds an http client configuration to the fusion gateway.
+    /// Adds an http client configuration to the Fusion gateway.
     /// </summary>
     /// <param name="builder">
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </param>
     /// <param name="configuration">
     /// The http client configuration.
     /// </param>
     /// <returns>
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </returns>
     public static IFusionGatewayBuilder AddHttpClientConfiguration(
         this IFusionGatewayBuilder builder,
@@ -201,16 +201,16 @@ public static partial class CoreFusionGatewayBuilderExtensions
     }
 
     /// <summary>
-    /// Adds an http client configuration to the fusion gateway.
+    /// Adds an http client configuration to the Fusion gateway.
     /// </summary>
     /// <param name="builder">
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </param>
     /// <param name="create">
     /// A function that creates the http client configuration.
     /// </param>
     /// <returns>
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </returns>
     public static IFusionGatewayBuilder AddHttpClientConfiguration(
         this IFusionGatewayBuilder builder,

@@ -26,7 +26,7 @@ internal sealed class EnvironmentDetailPrompt
     public static EnvironmentDetailPrompt From(IEnvironmentDetailPrompt_Environment data)
         => new(data);
 
-    public class EnvironmentDetailPromptResult
+    public sealed class EnvironmentDetailPromptResult
     {
         public required string Id { get; init; }
 
@@ -35,7 +35,7 @@ internal sealed class EnvironmentDetailPrompt
         public required EnvironmentDetailPromptWorkspace? Workspace { get; init; }
     }
 
-    public class EnvironmentDetailPromptWorkspace
+    public sealed class EnvironmentDetailPromptWorkspace
     {
         public required string Name { get; init; }
     }

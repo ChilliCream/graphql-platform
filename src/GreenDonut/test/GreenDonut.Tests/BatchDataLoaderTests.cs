@@ -1,6 +1,6 @@
 namespace GreenDonut;
 
-public class BatchDataLoaderTests
+public sealed class BatchDataLoaderTests
 {
     [Fact]
     public async Task LoadSingleAsync()

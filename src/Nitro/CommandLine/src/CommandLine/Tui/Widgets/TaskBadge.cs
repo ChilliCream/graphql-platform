@@ -5,7 +5,7 @@ namespace ChilliCream.Nitro.CommandLine.Tui.Widgets;
 
 /// <summary>
 /// Renders one task row as a single Spectre markup line: selection prefix,
-/// status glyph, type code, priority, id, and title.
+/// status glyph, type code, priority, ID, and title.
 /// </summary>
 internal static class TaskBadge
 {

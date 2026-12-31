@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors.Configurations;
 
 namespace HotChocolate.Configuration;
 
-public class TypeInitializationOrderTests
+public sealed class TypeInitializationOrderTests
 {
     [Fact]
     public void Merge_Type_Extensions_AB_KeepOrder()

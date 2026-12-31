@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution;
 
-public class SchemaDirectiveTests
+public sealed class SchemaDirectiveTests
 {
     [Fact]
     public void DirectivesOnObjectType()

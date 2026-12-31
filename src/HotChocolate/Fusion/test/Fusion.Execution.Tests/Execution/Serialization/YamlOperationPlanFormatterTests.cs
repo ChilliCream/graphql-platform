@@ -6,7 +6,7 @@ using HotChocolate.Fusion.Text.Json;
 
 namespace HotChocolate.Fusion.Execution.Serialization;
 
-public class YamlOperationPlanFormatterTests : FusionTestBase
+public sealed class YamlOperationPlanFormatterTests : FusionTestBase
 {
     [Fact]
     public void Format_Should_IncludeVariableSetsAndTransport_When_NodeHasTrace()

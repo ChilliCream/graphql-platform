@@ -130,7 +130,7 @@ public sealed partial class CompositeResultDocument
         public bool IsUnknownSize => _sizeOrLengthUnion == UnknownSize;
 
         /// <summary>
-        /// Number of metadb rows this element spans.
+        /// Number of MetaDb rows this element spans.
         /// </summary>
         /// <remarks>
         /// 29 bits

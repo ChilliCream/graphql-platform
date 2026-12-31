@@ -1,5 +1,7 @@
+using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Options;
+using HotChocolate.Fusion.SyntaxWalkers;
 using HotChocolate.Language;
 using HotChocolate.Types.Mutable;
 
@@ -7,6 +9,110 @@ namespace HotChocolate.Fusion;
 
 public sealed class SchemaComposerTests
 {
+    [Fact]
+    public void Compose_Should_ResolveOnlyParentContext_When_RequireMapMixesParentAndRouterContext()
+    {
+        // arrange
+        const string map = "$tenant.locale ?? $context.locale";
+        var source = new SourceSchemaText(
+            "A",
+            $$"""
+            type Query {
+                tenant: Tenant
+                orderById(id: ID!): Order @lookup @internal
+            }
+
+            type Tenant @context(name: "tenant") {
+                locale: String!
+                orders: [Order!]!
+            }
+
+            type Order @key(fields: "id") {
+                id: ID!
+                label(locale: String! @require(field: "{{map}}")): String!
+            }
+
+            input RouterContext @routerContext {
+                locale: String @fromEnvironmentVariable(name: "LOCALE")
+            }
+            """);
+        var composer = new SchemaComposer([source], new SchemaComposerOptions(), new CompositionLog());
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Errors[0].Message : null);
+        Assert.Equal(["tenant"], FieldSelectionMapContextNamesExtractor.Instance.Extract(
+            new FieldSelectionMapParser(map).Parse()));
+    }
+
+    [Fact]
+    public void Compose_Should_ReportUnsetContext_When_RequireMapReferencesArgs()
+    {
+        // arrange
+        var source = new SourceSchemaText(
+            "A",
+            """
+            type Query {
+                value(x: ID!, input: ID! @require(field: "$args.x")): ID
+            }
+            """);
+        var log = new CompositionLog();
+        var composer = new SchemaComposer([source], new SchemaComposerOptions(), log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Single(log).ToString().MatchInlineSnapshot(
+            """
+            {
+                "message": "The @require directive on argument 'Query.value(input:)' in schema 'A' references the context 'args', which is not set by any type in the schema.",
+                "code": "REQUIRE_CONTEXT_NOT_SET",
+                "severity": "Error",
+                "coordinate": "Query.value(input:)",
+                "member": "require",
+                "schema": "A",
+                "extensions": {}
+            }
+            """);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportUnsetContext_When_RequireMapReferencesResponse()
+    {
+        // arrange
+        var source = new SourceSchemaText(
+            "A",
+            """
+            type Query {
+                value(input: Int! @require(field: "$response.status")): ID
+            }
+            """);
+        var log = new CompositionLog();
+        var composer = new SchemaComposer([source], new SchemaComposerOptions(), log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Single(log).ToString().MatchInlineSnapshot(
+            """
+            {
+                "message": "The @require directive on argument 'Query.value(input:)' in schema 'A' references the context 'response', which is not set by any type in the schema.",
+                "code": "REQUIRE_CONTEXT_NOT_SET",
+                "severity": "Error",
+                "coordinate": "Query.value(input:)",
+                "member": "require",
+                "schema": "A",
+                "extensions": {}
+            }
+            """);
+    }
+
     [Fact]
     public void Compose_Should_EmitExecutionMetadataDefinitions()
     {
@@ -1924,6 +2030,115 @@ public sealed class SchemaComposerTests
               MEDIUM @fusion__enumValue(schema: B)
             }
             """);
+    }
+
+    [Fact]
+    public void Compose_Should_ReportKeyInvalidFieldsType_When_LookupReturnsTypeWithNonStringKey()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "Accounts",
+                    """
+                    type Query { userById(id: ID!): User @lookup }
+
+                    type User @key(fields: true) { id: ID! name: String }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            [
+                "KEY_INVALID_FIELDS_TYPE: A @key directive on type 'User' in schema 'Accounts' "
+                + "must specify a string value for the 'fields' argument."
+            ],
+            log.Select(e => $"{e.Code}: {e.Message}"));
+    }
+
+    [Fact]
+    public void Compose_Should_ReportKeyInvalidFieldsType_When_ImplementedInterfaceHasNonStringKey()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "Accounts",
+                    """
+                    type Query { nodes: [Entity] }
+
+                    interface Entity @key(fields: true) { id: ID! }
+
+                    type User implements Entity { id: ID! name: String }
+                    """)
+            ],
+            new SchemaComposerOptions(),
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            [
+                "KEY_INVALID_FIELDS_TYPE: A @key directive on type 'Entity' in schema 'Accounts' "
+                + "must specify a string value for the 'fields' argument."
+            ],
+            log.Select(e => $"{e.Code}: {e.Message}"));
+    }
+
+    [Fact]
+    public void Compose_Should_ReportKeyInvalidFieldsType_When_ShareableIsInferredForTypeWithNonStringKey()
+    {
+        // arrange
+        var log = new CompositionLog();
+        var options = new SchemaComposerOptions();
+        options.SourceSchemas["Accounts"] = new SourceSchemaOptions
+        {
+            Preprocessor = { InferShareable = true }
+        };
+        var composer = new SchemaComposer(
+            [
+                new SourceSchemaText(
+                    "Accounts",
+                    """
+                    type Query { user: User }
+
+                    type User @key(fields: true) { id: ID! name: String }
+                    """),
+                new SourceSchemaText(
+                    "Reviews",
+                    """
+                    type Query { reviewedUser: User }
+
+                    type User @key(fields: true) { id: ID! name: String }
+                    """)
+            ],
+            options,
+            log);
+
+        // act
+        var result = composer.Compose();
+
+        // assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(
+            [
+                "KEY_INVALID_FIELDS_TYPE: A @key directive on type 'User' in schema 'Accounts' "
+                + "must specify a string value for the 'fields' argument.",
+                "KEY_INVALID_FIELDS_TYPE: A @key directive on type 'User' in schema 'Reviews' "
+                + "must specify a string value for the 'fields' argument."
+            ],
+            log.Select(e => $"{e.Code}: {e.Message}"));
     }
 
     private static string PrintClientDirectivesAndTypes(

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class ExtendObjectTypeAnalyzerTests
+public sealed class ExtendObjectTypeAnalyzerTests
 {
     [Fact]
     public async Task ExtendObjectType_WithGenericType_RaisesInfo()

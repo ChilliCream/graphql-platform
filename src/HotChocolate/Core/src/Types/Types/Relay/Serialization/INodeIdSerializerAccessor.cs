@@ -1,12 +1,12 @@
 namespace HotChocolate.Types.Relay;
 
 /// <summary>
-/// The node id serializer accessor provides access to the node id serializer.
+/// The node ID serializer accessor provides access to the node ID serializer.
 /// </summary>
 public interface INodeIdSerializerAccessor
 {
     /// <summary>
-    /// Gets the node id serializer.
+    /// Gets the node ID serializer.
     /// </summary>
     INodeIdSerializer Serializer { get; }
 }

@@ -8,7 +8,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Data.Filters;
 
-public class QueryableFilterCombinatorTests
+public sealed class QueryableFilterCombinatorTests
 {
     private static readonly Foo[] s_fooEntities =
     [

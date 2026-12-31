@@ -122,4 +122,4 @@ namespace ChilliCream.Nitro.CommandLine.Results;
 [JsonSerializable(typeof(ShowLogCommand.LogDetail))]
 [JsonSerializable(typeof(ShowServiceCommand.ServiceDetail))]
 [JsonSerializable(typeof(TraceJson))]
-internal partial class JsonSourceGenerationContext : JsonSerializerContext;
+internal sealed partial class JsonSourceGenerationContext : JsonSerializerContext;

@@ -7,7 +7,7 @@ using RabbitMQ.Client.Exceptions;
 namespace Mocha.Transport.RabbitMQ.Tests.Connection;
 
 [Collection(RabbitMQCollections.ConsumerAttachment)]
-public class RabbitMQConsumerManagerRecoveryTests
+public sealed class RabbitMQConsumerManagerRecoveryTests
 {
     private const string QueueName = "recovery-queue";
 

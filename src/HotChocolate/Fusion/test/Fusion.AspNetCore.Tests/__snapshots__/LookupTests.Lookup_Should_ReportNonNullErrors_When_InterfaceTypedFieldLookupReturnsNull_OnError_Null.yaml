@@ -1,0 +1,213 @@
+title: Lookup_Should_ReportNonNullErrors_When_InterfaceTypedFieldLookupReturnsNull
+request:
+  onError: "Null"
+  document: |
+    {
+      review {
+        content {
+          id
+          ... on Article {
+            title
+          }
+        }
+      }
+    }
+response:
+  body: |
+    {
+      "data": {
+        "review": {
+          "content": {
+            "id": "QXJ0aWNsZTozNDcyNDU2ODY1",
+            "title": null
+          }
+        }
+      },
+      "errors": [
+        {
+          "message": "Cannot return null for non-nullable field.",
+          "path": [
+            "review",
+            "content",
+            "title"
+          ],
+          "extensions": {
+            "code": "HC0018"
+          }
+        }
+      ]
+    }
+sourceSchemas:
+  - name: a
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        review: Review!
+      }
+
+      type Article implements Content @key(fields: "id") {
+        id: ID! @shareable
+      }
+
+      type Review {
+        id: ID!
+        content: Content
+      }
+
+      interface Content {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_34f250a3_1 {
+              review {
+                content {
+                  __typename
+                  id
+                  ... on Article {
+                    id
+                  }
+                }
+              }
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "review": {
+                    "content": {
+                      "__typename": "Article",
+                      "id": "QXJ0aWNsZTozNDcyNDU2ODY1"
+                    }
+                  }
+                }
+              }
+  - name: b
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable @null
+      }
+
+      type Article implements Node & Content @key(fields: "id") {
+        id: ID! @shareable
+        title: String!
+      }
+
+      interface Content {
+        id: ID!
+      }
+
+      interface Node {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query Op_34f250a3_2($__fusion_1_id: ID!) {
+              node(id: $__fusion_1_id) {
+                __typename
+                ... on Article {
+                  title
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "QXJ0aWNsZTozNDcyNDU2ODY1"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": null
+                }
+              }
+operationPlan:
+  id: a5fb520ae117ed31b38bfa4f8e866b2cfffb89e1dcc388fb67e80ce92b9eacb8
+  operation:
+    - document: |
+        {
+          review {
+            content {
+              __typename @fusion__requirement
+              id
+              ... on Article {
+                title
+                id @fusion__requirement
+              }
+            }
+          }
+        }
+      kind: Query
+      id: 1182ec24f1c5921074fd5de9b2533e89
+      hash: 34f250a3d8b0c86f4d576c860b2360cc
+      shortHash: 34f250a3
+  searchSpace: 1
+  expandedNodes: 2
+  nodes:
+    - id: 1
+      type: Operation
+      schema: a
+      operation:
+        name: Op_34f250a3_1
+        kind: Query
+        document: |
+          query Op_34f250a3_1 {
+            review {
+              content {
+                __typename
+                id
+                ... on Article {
+                  id
+                }
+              }
+            }
+          }
+        hash: 3bd87bb94108a59bb41fce7d3a2db1aecad8ded10cda1a9ee2632b0250cd22b4
+        shortHash: 3bd87bb9
+        xxHash: 9394025253819497907
+      resultSelectionSet: >-
+        { review { content { __typename id ... on Article { id } } } }
+    - id: 2
+      type: Operation
+      schema: b
+      operation:
+        name: Op_34f250a3_2
+        kind: Query
+        document: |
+          query Op_34f250a3_2($__fusion_1_id: ID!) {
+            node(id: $__fusion_1_id) {
+              __typename
+              ... on Article {
+                title
+              }
+            }
+          }
+        hash: 2138f424528f2bb1d90b25cdbdeab7277d6d69057d6fc7b98135529bf474cbdb
+        shortHash: 2138f424
+        xxHash: 6457259292069345355
+      lookupTypeName: Article
+      resultSelectionSet: >-
+        { title }
+      source: $.node<Article>
+      target: $.review.content<Article>
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.review.content<Article>
+          selectionMap: >-
+            id
+      dependencies:
+        - id: 1

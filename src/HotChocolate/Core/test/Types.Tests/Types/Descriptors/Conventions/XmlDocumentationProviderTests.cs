@@ -5,7 +5,7 @@ using System.Xml.Linq;
 
 namespace HotChocolate.Types.Descriptors;
 
-public class XmlDocumentationProviderTests
+public sealed class XmlDocumentationProviderTests
 {
     [Fact]
     public void When_xml_doc_is_missing_then_description_is_empty()

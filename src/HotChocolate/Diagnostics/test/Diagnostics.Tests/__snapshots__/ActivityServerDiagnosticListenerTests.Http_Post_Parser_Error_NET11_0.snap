@@ -78,7 +78,7 @@
                   "Tags": [
                     {
                       "Key": "graphql.error.message",
-                      "Value": "Found a NameStart character `n` (110) following a number, which is disallowed."
+                      "Value": "Found a NameStart character 'n' (110) following a number, which is disallowed."
                     },
                     {
                       "Key": "graphql.error.code",

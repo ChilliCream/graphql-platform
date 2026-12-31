@@ -1,6 +1,6 @@
 namespace Mocha.Sagas.Tests;
 
-public class SagaTransitionDescriptorTests
+public sealed class SagaTransitionDescriptorTests
 {
     private static readonly IMessagingConfigurationContext s_context = TestMessagingSetupContext.Instance;
 

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class OperationNotSupportedFieldRuleTests()
+public sealed class OperationNotSupportedFieldRuleTests()
     : DocumentValidatorVisitorTestBase(builder => builder.AddOperationRules())
 {
     [Fact]
@@ -24,7 +24,7 @@ public class OperationNotSupportedFieldRuleTests()
         // assert
         var error = Assert.Single(context.Errors);
         Assert.Equal(
-            "This GraphQL schema does not support `Subscription` operations.",
+            "This GraphQL schema does not support 'Subscription' operations.",
             error.Message);
     }
 

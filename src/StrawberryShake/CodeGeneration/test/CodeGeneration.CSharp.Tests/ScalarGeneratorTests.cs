@@ -3,7 +3,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class ScalarGeneratorTests
+public sealed class ScalarGeneratorTests
 {
     [Fact]
     public void Generate_Should_CreateClient_When_ObjectTypesAreNamedLikeDefaultScalars() =>

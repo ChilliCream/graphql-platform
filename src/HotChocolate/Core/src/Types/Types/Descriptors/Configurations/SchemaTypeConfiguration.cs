@@ -53,7 +53,8 @@ public partial class SchemaTypeConfiguration : TypeSystemConfiguration
     internal IDirectiveConfigurationProvider GetLegacyConfiguration()
         => new CompatibilityLayer(this);
 
-    private class CompatibilityLayer(SchemaTypeConfiguration definition) : IDirectiveConfigurationProvider
+    private sealed class CompatibilityLayer(SchemaTypeConfiguration definition)
+        : IDirectiveConfigurationProvider
     {
         public bool HasDirectives => definition.HasDirectives;
 

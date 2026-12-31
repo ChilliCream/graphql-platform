@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class IntValueNodeTests
+public sealed class IntValueNodeTests
 {
     [InlineData(1)]
     [InlineData(-1)]

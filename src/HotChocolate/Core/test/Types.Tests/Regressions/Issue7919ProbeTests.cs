@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Regressions;
 
-public class Issue7919ProbeTests
+public sealed class Issue7919ProbeTests
 {
     [Fact]
     public async Task Dictionary_Derived_Object_Uses_Metadata_As_Resolver_Parent()

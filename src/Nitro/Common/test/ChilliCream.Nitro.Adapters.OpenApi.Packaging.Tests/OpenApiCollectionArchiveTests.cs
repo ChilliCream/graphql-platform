@@ -7,7 +7,7 @@ using HotChocolate.Language.Utilities;
 
 namespace ChilliCream.Nitro.Adapters.OpenApi.Packaging;
 
-public class OpenApiCollectionArchiveTests : IDisposable
+public sealed class OpenApiCollectionArchiveTests : IDisposable
 {
     private readonly List<Stream> _streamsToDispose = [];
 
@@ -103,23 +103,21 @@ public class OpenApiCollectionArchiveTests : IDisposable
 
         // assert - Reopen and verify persistence
         stream.Position = 0;
-        using (var readArchive = OpenApiCollectionArchive.Open(stream, leaveOpen: true))
-        {
-            var retrievedMetadata = await readArchive.GetArchiveMetadataAsync(TestContext.Current.CancellationToken);
-            Assert.NotNull(retrievedMetadata);
-            Assert.Equal(metadata.FormatVersion, retrievedMetadata.FormatVersion);
+        using var readArchive = OpenApiCollectionArchive.Open(stream, leaveOpen: true);
+        var retrievedMetadata = await readArchive.GetArchiveMetadataAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(retrievedMetadata);
+        Assert.Equal(metadata.FormatVersion, retrievedMetadata.FormatVersion);
 
-            var endpoint = await readArchive.TryGetOpenApiEndpointAsync(key, TestContext.Current.CancellationToken);
-            Assert.NotNull(endpoint);
-            Assert.Equal(operation, endpoint.Document.ToArray());
-            endpoint.Dispose();
+        var endpoint = await readArchive.TryGetOpenApiEndpointAsync(key, TestContext.Current.CancellationToken);
+        Assert.NotNull(endpoint);
+        Assert.Equal(operation, endpoint.Document.ToArray());
+        endpoint.Dispose();
 
-            using var model = await readArchive.TryGetOpenApiModelAsync(
-                "UserFields",
-                TestContext.Current.CancellationToken);
-            Assert.NotNull(model);
-            Assert.Equal(fragment, model.Document.ToArray());
-        }
+        using var model = await readArchive.TryGetOpenApiModelAsync(
+            "UserFields",
+            TestContext.Current.CancellationToken);
+        Assert.NotNull(model);
+        Assert.Equal(fragment, model.Document.ToArray());
     }
 
     [Fact]
@@ -157,18 +155,16 @@ public class OpenApiCollectionArchiveTests : IDisposable
 
         // assert - Verify both endpoints exist
         stream.Position = 0;
-        using (var readArchive = OpenApiCollectionArchive.Open(stream, leaveOpen: true))
-        {
-            var endpoint1 = await readArchive.TryGetOpenApiEndpointAsync(key1, TestContext.Current.CancellationToken);
-            Assert.NotNull(endpoint1);
-            Assert.Equal(operation1, endpoint1.Document.ToArray());
-            endpoint1.Dispose();
+        using var readArchive = OpenApiCollectionArchive.Open(stream, leaveOpen: true);
+        var endpoint1 = await readArchive.TryGetOpenApiEndpointAsync(key1, TestContext.Current.CancellationToken);
+        Assert.NotNull(endpoint1);
+        Assert.Equal(operation1, endpoint1.Document.ToArray());
+        endpoint1.Dispose();
 
-            var endpoint2 = await readArchive.TryGetOpenApiEndpointAsync(key2, TestContext.Current.CancellationToken);
-            Assert.NotNull(endpoint2);
-            Assert.Equal(operation2, endpoint2.Document.ToArray());
-            endpoint2.Dispose();
-        }
+        var endpoint2 = await readArchive.TryGetOpenApiEndpointAsync(key2, TestContext.Current.CancellationToken);
+        Assert.NotNull(endpoint2);
+        Assert.Equal(operation2, endpoint2.Document.ToArray());
+        endpoint2.Dispose();
     }
 
     [Fact]
@@ -339,17 +335,15 @@ public class OpenApiCollectionArchiveTests : IDisposable
 
         // assert - Reopen and verify persistence
         stream.Position = 0;
-        using (var readArchive = OpenApiCollectionArchive.Open(stream, leaveOpen: true))
-        {
-            var endpoint = await readArchive.TryGetOpenApiEndpointAsync(key, TestContext.Current.CancellationToken);
+        using var readArchive = OpenApiCollectionArchive.Open(stream, leaveOpen: true);
+        var endpoint = await readArchive.TryGetOpenApiEndpointAsync(key, TestContext.Current.CancellationToken);
 
-            Assert.NotNull(endpoint);
-            Assert.Equal(operation, endpoint.Document.ToArray());
-            Assert.Equal("GET", endpoint.Settings.RootElement.GetProperty("method").GetString());
-            Assert.Equal("/api/users/{id}", endpoint.Settings.RootElement.GetProperty("route").GetString());
+        Assert.NotNull(endpoint);
+        Assert.Equal(operation, endpoint.Document.ToArray());
+        Assert.Equal("GET", endpoint.Settings.RootElement.GetProperty("method").GetString());
+        Assert.Equal("/api/users/{id}", endpoint.Settings.RootElement.GetProperty("route").GetString());
 
-            endpoint.Dispose();
-        }
+        endpoint.Dispose();
     }
 
     [Fact]
@@ -526,15 +520,13 @@ public class OpenApiCollectionArchiveTests : IDisposable
 
         // assert - Reopen and verify persistence
         stream.Position = 0;
-        using (var readArchive = OpenApiCollectionArchive.Open(stream, leaveOpen: true))
-        {
-            using var model = await readArchive.TryGetOpenApiModelAsync(
-                "UserFields",
-                TestContext.Current.CancellationToken);
+        using var readArchive = OpenApiCollectionArchive.Open(stream, leaveOpen: true);
+        using var model = await readArchive.TryGetOpenApiModelAsync(
+            "UserFields",
+            TestContext.Current.CancellationToken);
 
-            Assert.NotNull(model);
-            Assert.Equal(fragment, model.Document.ToArray());
-        }
+        Assert.NotNull(model);
+        Assert.Equal(fragment, model.Document.ToArray());
     }
 
     [Fact]

@@ -59,10 +59,10 @@ const REPLY_SOFT = "#c9f7e4";
 const REQ_Y = 44;
 const REP_Y = 100;
 const CY = 72;
-const REQR_X = 8;
-const REQR_W = 108;
-const REQR_TOP = 26;
-const REQR_H = 92;
+const REQUESTER_X = 8;
+const REQUESTER_W = 108;
+const REQUESTER_TOP = 26;
+const REQUESTER_H = 92;
 const PANEL_W = 170;
 /** Advance of one handler-row glyph (10px mono, 0.04em tracking), rounded up. */
 const ROW_CHAR_W = 6.6;
@@ -104,7 +104,7 @@ function loopFlash(t: number, at: number, fall: number): number {
 
 function buildLayout(lw: number, panelW: number): Layout {
   const panelX = lw - 8 - panelW;
-  const x1 = REQR_X + REQR_W;
+  const x1 = REQUESTER_X + REQUESTER_W;
   const x2 = panelX;
   const span = x2 - x1;
   const rowX = panelX + 12;
@@ -378,7 +378,7 @@ export function RequestReplyVisual({
         r={6}
         fill={color}
         opacity={0.2}
-        filter="url(#reqrep-soft)"
+        filter="url(#request-reply-soft)"
       />
       <circle ref={set(p + "core")} r={2.5} fill={color} />
       <circle ref={set(p + "in")} r={1.1} fill={inner} />
@@ -407,7 +407,7 @@ export function RequestReplyVisual({
         >
           <defs>
             <filter
-              id="reqrep-soft"
+              id="request-reply-soft"
               x="-60%"
               y="-60%"
               width="220%"
@@ -416,7 +416,7 @@ export function RequestReplyVisual({
               <feGaussianBlur stdDeviation="2.4" />
             </filter>
             <pattern
-              id="reqrep-grid"
+              id="request-reply-grid"
               width={28}
               height={28}
               patternUnits="userSpaceOnUse"
@@ -430,7 +430,7 @@ export function RequestReplyVisual({
             y={0}
             width={lw}
             height={DIAG_H}
-            fill="url(#reqrep-grid)"
+            fill="url(#request-reply-grid)"
           />
 
           <path
@@ -511,8 +511,8 @@ export function RequestReplyVisual({
 
           <text
             ref={set("await")}
-            x={REQR_X + REQR_W / 2}
-            y={REQR_TOP + REQR_H + 14}
+            x={REQUESTER_X + REQUESTER_W / 2}
+            y={REQUESTER_TOP + REQUESTER_H + 14}
             textAnchor="middle"
             fontFamily={MONO_FONT}
             fontSize={9}
@@ -538,46 +538,51 @@ export function RequestReplyVisual({
 
           <g>
             <rect
-              x={REQR_X}
-              y={REQR_TOP}
-              width={REQR_W}
-              height={REQR_H}
+              x={REQUESTER_X}
+              y={REQUESTER_TOP}
+              width={REQUESTER_W}
+              height={REQUESTER_H}
               rx={3}
               fill="rgba(139,160,188,0.03)"
               stroke={PANEL_STROKE}
               strokeWidth={1}
             />
-            <circle cx={REQR_X + 6} cy={REQR_TOP + 6} r={1.2} fill={SILK} />
+            <circle
+              cx={REQUESTER_X + 6}
+              cy={REQUESTER_TOP + 6}
+              r={1.2}
+              fill={SILK}
+            />
             <rect
-              x={REQR_X + REQR_W - 30}
-              y={REQR_TOP + REQR_H - 17}
+              x={REQUESTER_X + REQUESTER_W - 30}
+              y={REQUESTER_TOP + REQUESTER_H - 17}
               width={8}
               height={3}
               fill="rgba(154,172,200,0.12)"
             />
             <rect
-              x={REQR_X + REQR_W - 30}
-              y={REQR_TOP + REQR_H - 11}
+              x={REQUESTER_X + REQUESTER_W - 30}
+              y={REQUESTER_TOP + REQUESTER_H - 11}
               width={8}
               height={3}
               fill="rgba(154,172,200,0.12)"
             />
             <rect
               ref={set("pw0")}
-              x={REQR_X}
-              y={REQR_TOP}
-              width={REQR_W}
-              height={REQR_H}
+              x={REQUESTER_X}
+              y={REQUESTER_TOP}
+              width={REQUESTER_W}
+              height={REQUESTER_H}
               rx={3}
               fill={CORAL}
               opacity={0}
             />
             <rect
               ref={set("pe0")}
-              x={REQR_X}
-              y={REQR_TOP}
-              width={REQR_W}
-              height={REQR_H}
+              x={REQUESTER_X}
+              y={REQUESTER_TOP}
+              width={REQUESTER_W}
+              height={REQUESTER_H}
               rx={3}
               fill="none"
               stroke={CORAL}
@@ -586,10 +591,10 @@ export function RequestReplyVisual({
             />
             <rect
               ref={set("cEcho")}
-              x={REQR_X}
-              y={REQR_TOP}
-              width={REQR_W}
-              height={REQR_H}
+              x={REQUESTER_X}
+              y={REQUESTER_TOP}
+              width={REQUESTER_W}
+              height={REQUESTER_H}
               rx={3}
               fill="none"
               stroke={GREEN}
@@ -597,8 +602,8 @@ export function RequestReplyVisual({
               opacity={0}
             />
             <text
-              x={REQR_X + 12}
-              y={REQR_TOP + 18}
+              x={REQUESTER_X + 12}
+              y={REQUESTER_TOP + 18}
               fontFamily={MONO_FONT}
               fontSize={10}
               letterSpacing="0.16em"
@@ -607,27 +612,27 @@ export function RequestReplyVisual({
               ORDERS SVC
             </text>
             <circle
-              cx={REQR_X + REQR_W - 10}
-              cy={REQR_TOP + 10}
+              cx={REQUESTER_X + REQUESTER_W - 10}
+              cy={REQUESTER_TOP + 10}
               r={2}
               fill={SILK}
               opacity={0.25}
             />
             <circle
               ref={set("ph0")}
-              cx={REQR_X + REQR_W - 10}
-              cy={REQR_TOP + 10}
+              cx={REQUESTER_X + REQUESTER_W - 10}
+              cy={REQUESTER_TOP + 10}
               r={6}
               fill="none"
               stroke={CORAL}
               strokeWidth={1.5}
-              filter="url(#reqrep-soft)"
+              filter="url(#request-reply-soft)"
               opacity={0}
             />
             <circle
               ref={set("pl0")}
-              cx={REQR_X + REQR_W - 10}
-              cy={REQR_TOP + 10}
+              cx={REQUESTER_X + REQUESTER_W - 10}
+              cy={REQUESTER_TOP + 10}
               r={2}
               fill={CORAL}
               opacity={0}
@@ -699,7 +704,7 @@ export function RequestReplyVisual({
               fill="none"
               stroke={CORAL}
               strokeWidth={1.5}
-              filter="url(#reqrep-soft)"
+              filter="url(#request-reply-soft)"
               opacity={0}
             />
             <circle

@@ -1,6 +1,6 @@
 "errors": [
   {
-    "message": "Unknown type `NotInSchema`.",
+    "message": "Unknown type 'NotInSchema'.",
     "locations": [
       {
         "line": 8,

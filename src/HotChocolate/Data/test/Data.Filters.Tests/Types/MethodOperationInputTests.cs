@@ -1,6 +1,6 @@
 namespace HotChocolate.Data.Filters;
 
-public class MethodOperationInputTests
+public sealed class MethodOperationInputTests
 {
     [Fact]
     public void Create_Explicit_Operation()

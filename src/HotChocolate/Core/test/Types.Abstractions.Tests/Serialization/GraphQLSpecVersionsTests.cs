@@ -1,12 +1,14 @@
 namespace HotChocolate.Serialization;
 
-public class GraphQLSpecVersionsTests
+public sealed class GraphQLSpecVersionsTests
 {
     [Theory]
     [InlineData("  OcToBeR-2021  ", GraphQLSpecVersion.October2021)]
     [InlineData("2021-10", GraphQLSpecVersion.October2021)]
     [InlineData("SePtEmBeR-2025", GraphQLSpecVersion.September2025)]
     [InlineData("2025-09", GraphQLSpecVersion.September2025)]
+    [InlineData("SePtEmBeR-2026", GraphQLSpecVersion.September2026)]
+    [InlineData("2026-09", GraphQLSpecVersion.September2026)]
     public void TryParse_Should_Parse_Supported_Spellings_When_Value_Has_Mixed_Casing(
         string value,
         GraphQLSpecVersion expected)
@@ -36,6 +38,7 @@ public class GraphQLSpecVersionsTests
     [Theory]
     [InlineData(GraphQLSpecVersion.October2021)]
     [InlineData(GraphQLSpecVersion.September2025)]
+    [InlineData(GraphQLSpecVersion.September2026)]
     public void GetWireName_Should_RoundTrip_When_Version_IsSupported(GraphQLSpecVersion expected)
     {
         // act
@@ -53,7 +56,7 @@ public class GraphQLSpecVersionsTests
         var values = GraphQLSpecVersions.SupportedValues;
 
         // assert
-        Assert.Equal(["october-2021", "september-2025"], values);
+        Assert.Equal(["october-2021", "september-2025", "september-2026"], values);
     }
 
     [Fact]

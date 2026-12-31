@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class TransportCapabilitiesProviderTests
+public sealed class TransportCapabilitiesProviderTests
 {
     [Fact]
     public void GetCapabilities_Should_DeclareOnlyVariableBatching_When_ServerOptionsAreDefault()

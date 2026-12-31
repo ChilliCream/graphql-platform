@@ -10,7 +10,7 @@ namespace HotChocolate.Transport.Serialization;
 public static class Utf8GraphQLRequestProperties
 {
     /// <summary>
-    /// Gets the name of the id property.
+    /// Gets the name of the <c>id</c> property.
     /// </summary>
     public static ReadOnlySpan<byte> IdProp => "id"u8;
 

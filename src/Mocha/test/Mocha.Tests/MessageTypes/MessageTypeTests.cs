@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class MessageTypeTests
+public sealed class MessageTypeTests
 {
     [Fact]
     public void EventHandler_Should_RegisterMessageType_When_AddingEventHandler()

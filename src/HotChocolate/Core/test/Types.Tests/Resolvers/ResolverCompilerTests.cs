@@ -14,7 +14,7 @@ using EmptyServiceProvider = HotChocolate.Utilities.EmptyServiceProvider;
 
 namespace HotChocolate.Resolvers;
 
-public class ResolverCompilerTests
+public sealed class ResolverCompilerTests
 {
     private readonly IParameterExpressionBuilder[] _empty = [];
 

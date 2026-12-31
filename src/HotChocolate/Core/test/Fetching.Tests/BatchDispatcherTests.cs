@@ -4,7 +4,7 @@ using GreenDonut;
 
 namespace HotChocolate.Fetching;
 
-public class BatchDispatcherTests
+public sealed class BatchDispatcherTests
 {
     [Fact]
     public async Task BeginDispatch_Evaluates_And_Dispatches_Enqueued_Batch()

@@ -248,7 +248,7 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
                 // Assert - parse the JSON error
                 using var doc = JsonDocument.Parse(rows[0]!);
                 Assert.Equal(
-                    "Cannot determine topic or queue name from destination address memory://localhost/q/missing",
+                    "Cannot determine topic or queue name from destination address 'memory://localhost/q/missing'",
                     doc.RootElement.GetProperty("message").GetString());
                 Assert.Equal(
                     "System.InvalidOperationException",
@@ -669,11 +669,7 @@ public sealed class PostgresSchedulingIntegrationTests(PostgresFixture fixture) 
     /// </summary>
     private sealed class ResilientSchedulerSignal : ISchedulerSignal
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _lock = new();
-#else
-        private readonly object _lock = new();
-#endif
         private TaskCompletionSource _tcs;
         private long _currentWakeTargetTicks = long.MaxValue;
 

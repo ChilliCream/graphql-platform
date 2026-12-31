@@ -2,7 +2,7 @@ using System.Buffers;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-internal class SequenceSegment : ReadOnlySequenceSegment<byte>
+internal sealed class SequenceSegment : ReadOnlySequenceSegment<byte>
 {
     public SequenceSegment(byte[] memory, int length)
     {

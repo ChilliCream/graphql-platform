@@ -11,4 +11,4 @@ namespace ChilliCream.Nitro.CommandLine.Services.Configuration;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     PropertyNameCaseInsensitive = true)]
-internal partial class NitroCLIJsonContext : JsonSerializerContext;
+internal sealed partial class NitroCLIJsonContext : JsonSerializerContext;

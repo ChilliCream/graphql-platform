@@ -4,7 +4,7 @@ using static HotChocolate.Fusion.Policies.PolicyTestHelper;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class BuiltInPolicyTests
+public sealed class BuiltInPolicyTests
 {
     [Fact]
     public async Task AuthenticatedPolicy_Should_AllowAllEntries_When_PrincipalIsAuthenticated()

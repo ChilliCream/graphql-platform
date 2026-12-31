@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Resolvers;
 
-public class IsSelectedTests
+public sealed class IsSelectedTests
 {
     [Fact]
     public async Task IsSelected_Attribute_1_Selected()

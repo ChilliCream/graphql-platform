@@ -7,7 +7,7 @@ using HotChocolate.Text.Json;
 
 namespace HotChocolate.Fusion;
 
-public class JsonSegmentTests
+public sealed class JsonSegmentTests
 {
     [Fact]
     public void AsSequence_Should_ReturnWrittenBytes_When_ArenaValueSpansSegments()

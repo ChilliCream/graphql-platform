@@ -2,7 +2,7 @@
 
 namespace HotChocolate.Utilities.Introspection;
 
-internal class FullType
+internal sealed class FullType
 {
     public TypeKind Kind { get; set; }
     public string Name { get; set; }

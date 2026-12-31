@@ -16,7 +16,7 @@ public sealed record GraphQLRequest : IDisposable
     /// The GraphQL operation document that contains the operation definitions.
     /// </param>
     /// <param name="documentId">
-    /// The GraphQL operation document id which references
+    /// The GraphQL operation document ID which references
     /// an operation document in a persisted operation document store.
     /// </param>
     /// <param name="documentHash">
@@ -67,7 +67,7 @@ public sealed record GraphQLRequest : IDisposable
     }
 
     /// <summary>
-    /// Gets the GraphQL operation document id which references
+    /// Gets the GraphQL operation document ID which references
     /// an operation document in a persisted operation document store.
     /// </summary>
     public OperationDocumentId? DocumentId { get; init; }

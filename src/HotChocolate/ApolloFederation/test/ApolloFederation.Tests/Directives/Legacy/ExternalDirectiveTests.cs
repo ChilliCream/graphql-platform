@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation.Directives.Legacy;
 
-public class ExternalDirectiveTests : FederationTypesTestBase
+public sealed class ExternalDirectiveTests : FederationTypesTestBase
 {
     [Fact]
     public async Task AnnotateExternalToTypeFieldCodeFirst()

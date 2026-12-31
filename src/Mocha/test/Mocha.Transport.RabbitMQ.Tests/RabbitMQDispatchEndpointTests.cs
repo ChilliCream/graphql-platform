@@ -4,7 +4,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQDispatchEndpointTests
+public sealed class RabbitMQDispatchEndpointTests
 {
     [Fact]
     public void DispatchEndpoint_Should_TargetQueue_When_QueueConfigured()

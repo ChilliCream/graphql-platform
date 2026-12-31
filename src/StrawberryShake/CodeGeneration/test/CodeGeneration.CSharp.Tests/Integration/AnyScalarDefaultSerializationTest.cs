@@ -6,7 +6,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.AnyScalarDefaultSerialization;
 
-public class AnyScalarDefaultSerializationTest : ServerTestBase
+public sealed class AnyScalarDefaultSerializationTest : ServerTestBase
 {
     public AnyScalarDefaultSerializationTest(TestServerFactory serverFactory) : base(serverFactory)
     {

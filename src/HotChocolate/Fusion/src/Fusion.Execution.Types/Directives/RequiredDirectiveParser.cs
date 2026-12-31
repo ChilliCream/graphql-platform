@@ -45,26 +45,26 @@ internal static class RequiredDirectiveParser
 
                 default:
                     throw new DirectiveParserException(
-                        $"The argument `{argument.Name.Value}` is not supported on @require.");
+                        $"The argument '{argument.Name.Value}' is not supported on @require.");
             }
         }
 
         if (string.IsNullOrEmpty(schemaKey))
         {
             throw new DirectiveParserException(
-                "The `schema` argument is required on the @require directive.");
+                "The 'schema' argument is required on the @require directive.");
         }
 
         if (field is null)
         {
             throw new DirectiveParserException(
-                "The `field` argument is required on the @require directive.");
+                "The 'field' argument is required on the @require directive.");
         }
 
         if (map is null)
         {
             throw new DirectiveParserException(
-                "The `map` argument is required on the @require directive.");
+                "The 'map' argument is required on the @require directive.");
         }
 
         return new RequireDirective(new SchemaKey(schemaKey), requirements, field, map.Value);

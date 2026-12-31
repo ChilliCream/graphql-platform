@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class FusionCostOptionsTests : FusionTestBase
+public sealed class FusionCostOptionsTests : FusionTestBase
 {
     [Fact]
     public void Defaults_Should_Match_Expected_Values_When_Constructed()

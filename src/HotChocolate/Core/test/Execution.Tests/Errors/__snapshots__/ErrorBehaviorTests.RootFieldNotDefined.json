@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The field `doesNotExist` does not exist on the type `Query`.",
+      "message": "The field 'doesNotExist' does not exist on the type 'Query'.",
       "locations": [
         {
           "line": 1,

@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution;
 
-public class OperationRequestBuilderExtensionsTests
+public sealed class OperationRequestBuilderExtensionsTests
 {
     [Fact]
     public void AddFile_Should_RegisterFileInLookup_When_NamedFileProvided()

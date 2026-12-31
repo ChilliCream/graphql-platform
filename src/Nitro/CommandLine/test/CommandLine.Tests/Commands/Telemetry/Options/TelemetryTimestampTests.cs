@@ -72,7 +72,7 @@ public sealed class TelemetryTimestampTests
         Assert.False(success);
         Assert.Equal(
             """
-            Option '--since' received an invalid value: yesterday
+            Option '--since' received an invalid value: 'yesterday'
             """,
             error);
     }
@@ -142,7 +142,7 @@ public sealed class TelemetryTimestampTests
         // assert
         Assert.Equal(
             $"""
-            Option '{optionName}' received an invalid value: yesterday
+            Option '{optionName}' received an invalid value: 'yesterday'
             """,
             Assert.Single(result.Errors).Message);
     }

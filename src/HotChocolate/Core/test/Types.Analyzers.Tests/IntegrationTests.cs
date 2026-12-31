@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class IntegrationTests
+public sealed class IntegrationTests
 {
     [Fact]
     public async Task Schema()

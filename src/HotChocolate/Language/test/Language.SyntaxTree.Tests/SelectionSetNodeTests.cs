@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class SelectionSetNodeTests
+public sealed class SelectionSetNodeTests
 {
     [Fact]
     public void Equals_With_Same_Location()

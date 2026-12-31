@@ -8,7 +8,7 @@ namespace Mocha.Tests.Middlewares.Receive;
 /// Tests for the RoutingMiddleware which selects consumers for the current endpoint by evaluating
 /// each route's condition against the received message.
 /// </summary>
-public class RoutingMiddlewareTests : ReceiveMiddlewareTestBase
+public sealed class RoutingMiddlewareTests : ReceiveMiddlewareTestBase
 {
     private static readonly ContextDataKey<string> s_correlationKey = new("test-correlation");
 

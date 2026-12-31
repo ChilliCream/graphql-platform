@@ -10,7 +10,7 @@ namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 /// register a fallback scheduling store (e.g. UsePostgresScheduling()).
 /// </summary>
 [Collection(RabbitMQCollections.Messaging)]
-public class SchedulingTests
+public sealed class SchedulingTests
 {
     private readonly RabbitMQFixture _fixture;
 

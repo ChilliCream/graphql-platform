@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace StrawberryShake.Serialization;
 
-public class AnySerializerTests
+public sealed class AnySerializerTests
 {
     private readonly AnySerializer _serializer = new();
 

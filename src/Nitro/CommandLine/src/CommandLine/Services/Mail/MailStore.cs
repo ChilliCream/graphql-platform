@@ -31,7 +31,7 @@ internal sealed class MailStore(
     {
         var workspaceDirectory = FindWorkspaceDirectory()
             ?? throw new ExitException(
-                "No agent workspace found. Run `nitro agent init` first.");
+                "No agent workspace found. Run 'nitro agent init' first.");
 
         return await database.ConnectAsync(workspaceDirectory, cancellationToken);
     }
@@ -835,7 +835,8 @@ internal sealed class MailStore(
         if (notAddressed.Count > 0)
         {
             throw new ExitException(
-                $"'{actor}' is not a recipient of: {string.Join(", ", notAddressed)}.");
+                $"'{actor}' is not a recipient of: "
+                + $"{string.Join(", ", notAddressed.Select(id => $"'{id}'"))}.");
         }
     }
 
@@ -1055,7 +1056,7 @@ internal sealed class MailStore(
             return [];
         }
 
-        // Thread ids are our own generated ids (never external input), so they are
+        // Thread IDs are our own generated IDs (never external input), so they are
         // inlined directly into an IN-list rather than bound as a parameter: a dynamic
         // thread count cannot be expanded by Dapper.AOT's compile-time query analysis.
         var threadIdList = string.Join(", ", rankedThreadIds.Select(id => $"'{id.Replace("'", "''")}'"));
@@ -1211,7 +1212,7 @@ internal sealed class MailStore(
 
     /// <summary>
     /// Builds thread summaries from <paramref name="rollups"/>, ordered by last-message time
-    /// and thread id newest first, or in rollup order when <paramref name="preserveOrder"/> is
+    /// and thread ID newest first, or in rollup order when <paramref name="preserveOrder"/> is
     /// true. <paramref name="lastMessagesByThreadId"/>, <paramref name="countsByThreadId"/>, and
     /// <paramref name="recipientsByMessageId"/> each supply their per-thread data when non-null;
     /// unread and archived counts are null when <paramref name="unreadActor"/> is null.
@@ -1685,7 +1686,7 @@ internal sealed class MailStore(
     }
 
     /// <summary>
-    /// A thread id, message count, and last-message timestamp.
+    /// A thread ID, message count, and last-message timestamp.
     /// </summary>
     internal sealed class ThreadRollupRow
     {

@@ -14,7 +14,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// <c>@provides</c> to select. Consequently, attaching <c>@provides</c> to such a field is
 /// invalid and raises a PROVIDES_ON_NON_COMPOSITE_FIELD error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Provides-on-Non-Composite-Field">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Provides-on-Non-Composite-Field">
 /// Specification
 /// </seealso>
 internal sealed class ProvidesOnNonCompositeFieldRule : IEventHandler<OutputFieldEvent>

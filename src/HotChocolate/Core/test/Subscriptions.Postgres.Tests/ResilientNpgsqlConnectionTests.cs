@@ -5,7 +5,7 @@ using Npgsql;
 
 namespace HotChocolate.Subscriptions.Postgres;
 
-public class ResilientNpgsqlConnectionTests
+public sealed class ResilientNpgsqlConnectionTests
 {
     private readonly PostgreSqlResource _resource;
     private readonly SubscriptionTestDiagnostics _events;

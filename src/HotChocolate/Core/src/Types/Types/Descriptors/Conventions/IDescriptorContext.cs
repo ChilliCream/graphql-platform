@@ -66,7 +66,7 @@ public interface IDescriptorContext : IFeatureProvider, IDisposable
     IList<IDescriptor> Descriptors { get; }
 
     /// <summary>
-    /// Gets an accessor to get access to the current node id serializer.
+    /// Gets an accessor to get access to the current node ID serializer.
     /// </summary>
     INodeIdSerializerAccessor NodeIdSerializerAccessor { get; }
 

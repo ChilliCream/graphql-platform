@@ -4,7 +4,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Serialization;
 
-public class SchemaDocumentFormatterTests
+public sealed class SchemaDocumentFormatterTests
 {
     [Fact]
     public void Format_Without_Formatter_Feature_Returns_Document_Unchanged()

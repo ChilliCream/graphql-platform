@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Planning;
 
-public class OperationPlannerTests : FusionTestBase
+public sealed class OperationPlannerTests : FusionTestBase
 {
     [Fact]
     public void Plan_Empty_SelectionSet_On_Composite_Field()

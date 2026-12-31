@@ -2,7 +2,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class ApolloRequiresPlanningTests : FusionTestBase
+public sealed class ApolloRequiresPlanningTests : FusionTestBase
 {
     [Fact]
     public void Plan_Should_ResolveFieldFromSecondProvider_When_RequiringSchemaKeyIsNotResolvable()

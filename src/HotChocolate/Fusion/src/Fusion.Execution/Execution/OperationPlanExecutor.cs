@@ -917,6 +917,8 @@ internal static partial class OperationPlanExecutor
         var executionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         OperationPlanContext? context = null;
         CancellationTokenRegistration? cancellationRegistration = null;
+        IAsyncDisposable? subscription = null;
+        ResponseStream? stream = null;
 
         try
         {
@@ -931,20 +933,29 @@ internal static partial class OperationPlanExecutor
 
             var subscriptionResult = root switch
             {
-                OperationExecutionNode subscriptionNode => subscriptionNode.Subscribe(context),
-                EventStreamExecutionNode eventStreamNode => eventStreamNode.Subscribe(context),
+                OperationExecutionNode subscriptionNode
+                    => await subscriptionNode
+                        .SubscribeAsync(context, cancellationToken)
+                        .ConfigureAwait(false),
+                EventStreamExecutionNode eventStreamNode
+                    => await eventStreamNode
+                        .SubscribeAsync(context, cancellationToken)
+                        .ConfigureAwait(false),
                 _ => throw new InvalidOperationException("The specified operation plan is not supported.")
             };
+            subscription = subscriptionResult.Subscription;
+
+            if (subscriptionResult.Status is not ExecutionStatus.Success)
+            {
+                return ErrorHelper.SubscriptionStartFailed(
+                    HandleRequestErrors(context, subscriptionResult.Errors));
+            }
+
             var executionState = context.ExecutionState;
 
             cancellationRegistration = executionCts.Token.Register(
                 static state => Unsafe.As<AsyncAutoResetEvent>(state)!.TryResetToIdle(),
                 executionState.Signal);
-
-            if (subscriptionResult.Status is not ExecutionStatus.Success)
-            {
-                throw new InvalidOperationException("We could not subscribe to the underlying source schema.");
-            }
 
             // The subscription setup is complete and nothing writes into the subscribe-scoped request
             // arena anymore; each event rents its own arena. Sealing it here lets its pages be returned
@@ -961,27 +972,78 @@ internal static partial class OperationPlanExecutor
                 executionCts.Token,
                 cancellationToken);
 
-            var stream = new ResponseStream(() => subscriptionEnumerable);
+            stream = new ResponseStream(() => subscriptionEnumerable);
+
+            if (subscription is not null)
+            {
+                var startedSubscription = subscription;
+                var diagnosticEvents = context.DiagnosticEvents;
+
+                stream.RegisterForCleanup(
+                    async () =>
+                    {
+                        try
+                        {
+                            await startedSubscription.DisposeAsync().ConfigureAwait(false);
+                        }
+                        catch (Exception ex)
+                        {
+                            diagnosticEvents.RequestError(requestContext, ex);
+                        }
+                    });
+            }
+
             stream.RegisterForCleanup(context);
             stream.RegisterForCleanup(executionCts);
             return stream;
         }
-        catch (Exception)
+        finally
         {
-            executionCts.Dispose();
-
-            if (cancellationRegistration is { } r)
+            // Without a response stream nothing else owns the started subscription, the context,
+            // or the cancellation source.
+            if (stream is null)
             {
-                await r.DisposeAsync().ConfigureAwait(false);
-            }
+                if (subscription is not null)
+                {
+                    try
+                    {
+                        await subscription.DisposeAsync().ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        context?.DiagnosticEvents.RequestError(requestContext, ex);
+                    }
+                }
 
-            if (context is { } c)
-            {
-                await c.DisposeAsync().ConfigureAwait(false);
-            }
+                executionCts.Dispose();
 
-            throw;
+                if (cancellationRegistration is { } r)
+                {
+                    await r.DisposeAsync().ConfigureAwait(false);
+                }
+
+                if (context is { } c)
+                {
+                    await c.DisposeAsync().ConfigureAwait(false);
+                }
+            }
         }
+    }
+
+    private static IError[] HandleRequestErrors(
+        OperationPlanContext context,
+        IReadOnlyList<IError> errors)
+    {
+        var requestErrors = new IError[errors.Count];
+
+        for (var i = 0; i < errors.Count; i++)
+        {
+            var error = ErrorHelper.WithoutPathAndLocations(context.ErrorHandler.Handle(errors[i]));
+            context.DiagnosticEvents.RequestError(context.RequestContext, error);
+            requestErrors[i] = error;
+        }
+
+        return requestErrors;
     }
 
     private static async Task ExecuteQueryAsync(
@@ -1181,6 +1243,19 @@ internal static partial class OperationPlanExecutor
                         subscriptionNode,
                         schemaName,
                         subscriptionResult.Id);
+
+                    if (!eventArgs.RequestErrors.IsEmpty)
+                    {
+                        // The source schema rejected the request inside its stream. The rejection
+                        // is the last result of the stream, the enumerator ends it. It is not a
+                        // delivered subscription event.
+                        var rejectionErrors = eventArgs.RequestErrors;
+                        eventArgs.Dispose();
+
+                        yield return ErrorHelper.SubscriptionRejected(
+                            HandleRequestErrors(context, rejectionErrors));
+                        continue;
+                    }
 
                     OperationResult result;
 

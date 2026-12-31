@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class AbstractTypeTests : FusionTestBase
+public sealed class AbstractTypeTests : FusionTestBase
 {
     [Fact]
     public async Task Abstract_Type()

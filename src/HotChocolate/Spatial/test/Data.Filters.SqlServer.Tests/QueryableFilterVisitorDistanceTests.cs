@@ -6,7 +6,7 @@ using static CookieCrumble.TestEnvironment;
 namespace HotChocolate.Data.Spatial.Filters;
 
 [Collection("Postgres")]
-public class QueryableFilterVisitorDistanceTests
+public sealed class QueryableFilterVisitorDistanceTests
     : SchemaCache
 {
     private static readonly Polygon s_truePolygon = new(
@@ -96,7 +96,7 @@ public class QueryableFilterVisitorDistanceTests
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0], [NET10_0]))
+            .Create(Postfix([NET10_0]))
             .AddResult(res1, "2")
             .AddResult(res2, "1")
             .MatchAsync(TestContext.Current.CancellationToken);

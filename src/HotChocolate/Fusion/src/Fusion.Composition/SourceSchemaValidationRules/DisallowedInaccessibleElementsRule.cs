@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// These types are fundamental to GraphQL. Making these elements inaccessible would break core
 /// GraphQL functionality.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Disallowed-Inaccessible-Elements">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Disallowed-Inaccessible-Elements">
 /// Specification
 /// </seealso>
 internal sealed class DisallowedInaccessibleElementsRule

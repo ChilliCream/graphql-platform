@@ -32,6 +32,7 @@ import { MochaVisual } from "@/src/components/MochaVisual";
 import { MochaTopologyVisualization } from "@/src/components/MochaTopologyVisualization";
 import { FusionMemoryPressureChart } from "@/src/components/FusionMemoryPressureChart";
 import { FusionSubscriptionsDiagram } from "@/src/components/FusionSubscriptionsDiagram";
+import { BuildCacheVisual } from "@/src/components/BuildCacheVisual";
 import { FusionThroughputChart } from "@/src/components/FusionThroughputChart";
 import { DocHeading } from "@/src/components/DocHeading";
 import { PackageInstallation } from "@/src/components/PackageInstallation";
@@ -105,6 +106,7 @@ const components: MDXComponents = {
   MochaTopologyVisualization,
   FusionMemoryPressureChart,
   FusionSubscriptionsDiagram,
+  BuildCacheVisual,
   FusionThroughputChart,
   PhotoGrid,
 

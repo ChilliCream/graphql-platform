@@ -2,7 +2,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresDispatchEndpointTests
+public sealed class PostgresDispatchEndpointTests
 {
     [Fact]
     public void DispatchEndpoint_Should_TargetQueue_When_QueueConfigured()

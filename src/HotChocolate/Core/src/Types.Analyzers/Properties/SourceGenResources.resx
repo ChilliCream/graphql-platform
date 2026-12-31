@@ -1,43 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
     <xsd:element name="root" msdata:IsDataSet="true">
-
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
     </xsd:element>
   </xsd:schema>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
   </resheader>
   <resheader name="version">
-    <value>1.3</value>
+    <value>2.0</value>
   </resheader>
   <resheader name="reader">
-    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <resheader name="writer">
-    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="DataLoader_KeyParameterMissing" xml:space="preserve">
-    <value>A DataLoader must at least provides a key or keys parameter</value>
+  <data name="DataLoader_DuplicateType" xml:space="preserve">
+    <value>The DataLoader type '{0}' is used by multiple [DataLoader&lt;T&gt;] methods in this assembly and cannot be injected by interface</value>
   </data>
   <data name="DataLoader_InvalidAccessModifier" xml:space="preserve">
     <value>The DataLoader access modifier must be public or internal</value>
-  </data>
-  <data name="DataLoader_KeyParameterInvalid" xml:space="preserve">
-    <value>The first parameter of a [DataLoader&lt;T&gt;] method must be {0}</value>
-  </data>
-  <data name="DataLoader_ParameterModifierInvalid" xml:space="preserve">
-    <value>DataLoader method parameters must not be ref/in/out/ref readonly</value>
-  </data>
-  <data name="InterceptsAttribute" xml:space="preserve">
-    <value>#pragma warning disable CS9113 // Parameter is unread.
-namespace System.Runtime.CompilerServices
-{
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
-    file sealed class InterceptsLocationAttribute(string filePath, int line, int column) : Attribute;
-}
-#pragma warning restore CS9113 // Parameter is unread.</value>
   </data>
   <data name="DataLoader_KeyedServiceAttributeConflict" xml:space="preserve">
     <value>A DataLoader service parameter cannot use both [Service(key)] and [FromKeyedServices]. Use one keyed-service attribute.</value>
@@ -45,20 +70,26 @@ namespace System.Runtime.CompilerServices
   <data name="DataLoader_KeyedServiceAttributeIgnored" xml:space="preserve">
     <value>This keyed-service attribute has no effect here. Remove it or apply it to a DataLoader service parameter.</value>
   </data>
+  <data name="DataLoader_KeyedServiceKeyNotDeterminable" xml:space="preserve">
+    <value>The key of this derived [Service] attribute cannot be determined at compile time. Define the attribute in source or apply the key directly.</value>
+  </data>
   <data name="DataLoader_KeyedServiceOnConstructorParameter" xml:space="preserve">
     <value>A keyed [Service] attribute on a hand-written DataLoader constructor parameter is resolved as an unkeyed service. Use [FromKeyedServices] instead.</value>
   </data>
-  <data name="DataLoader_KeyedServiceKeyNotDeterminable" xml:space="preserve">
-    <value>The key of this derived [Service] attribute cannot be determined at compile time. Define the attribute in source or apply the key directly.</value>
+  <data name="DataLoader_KeyParameterInvalid" xml:space="preserve">
+    <value>The first parameter of a [DataLoader&lt;T&gt;] method must be '{0}'</value>
+  </data>
+  <data name="DataLoader_KeyParameterMissing" xml:space="preserve">
+    <value>A DataLoader must at least provides a key or keys parameter</value>
+  </data>
+  <data name="DataLoader_MissingInterfaceImplementation" xml:space="preserve">
+    <value>The DataLoader type '{0}' declares members that must be implemented by the partial '{1}' class</value>
   </data>
   <data name="DataLoader_MultipleAttributes" xml:space="preserve">
     <value>A method can have only one [DataLoader] attribute</value>
   </data>
-  <data name="DataLoader_DuplicateType" xml:space="preserve">
-    <value>The DataLoader type '{0}' is used by multiple [DataLoader&lt;T&gt;] methods in this assembly and cannot be injected by interface</value>
-  </data>
-  <data name="DataLoader_MissingInterfaceImplementation" xml:space="preserve">
-    <value>The DataLoader type '{0}' declares members that must be implemented by the partial '{1}' class</value>
+  <data name="DataLoader_ParameterModifierInvalid" xml:space="preserve">
+    <value>DataLoader method parameters must not be ref/in/out/ref readonly</value>
   </data>
   <data name="DataLoader_PublicInterfaceAccessModifier" xml:space="preserve">
     <value>DataLoaderAccessModifier.PublicInterface is treated as Public on [DataLoader&lt;T&gt;] methods</value>
@@ -68,5 +99,14 @@ namespace System.Runtime.CompilerServices
   </data>
   <data name="DataLoader_TypeInvalid" xml:space="preserve">
     <value>The type argument of [DataLoader&lt;T&gt;] must be an interface that derives from exactly one closed IBatchDataLoader&lt;TKey, TValue&gt; or ICacheDataLoader&lt;TKey, TValue&gt; contract</value>
+  </data>
+  <data name="InterceptsAttribute" xml:space="preserve">
+    <value>#pragma warning disable CS9113 // Parameter is unread.
+namespace System.Runtime.CompilerServices
+{
+    [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+    file sealed class InterceptsLocationAttribute(string filePath, int line, int column) : Attribute;
+}
+#pragma warning restore CS9113 // Parameter is unread.</value>
   </data>
 </root>

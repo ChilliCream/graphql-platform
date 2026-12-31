@@ -4,7 +4,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 
 namespace Mocha.Transport.AzureServiceBus.Tests.Topology;
 
-public class AzureServiceBusDispatchTargetTests
+public sealed class AzureServiceBusDispatchTargetTests
 {
     private const string DummyConnectionString =
         "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=test";

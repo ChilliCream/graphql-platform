@@ -9,10 +9,10 @@ using static HotChocolate.Language.SyntaxComparer;
 
 namespace HotChocolate.Types;
 
-public class LongitudeTypeTests : ScalarTypeTestBase
+public sealed class LongitudeTypeTests : ScalarTypeTestBase
 {
     [Fact]
-    protected void Schema_WithScalar_IsMatch()
+    public void Schema_WithScalar_IsMatch()
     {
         // arrange
         var schema = BuildSchema<LongitudeType>();
@@ -34,7 +34,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectIsStringInstanceToMatch()
+    public void Longitude_ExpectIsStringInstanceToMatch()
     {
         // arrange
         var scalar = CreateType<LongitudeType>();
@@ -48,7 +48,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectValueToLiteralToThrowOnInvalidString()
+    public void Longitude_ExpectValueToLiteralToThrowOnInvalidString()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -62,7 +62,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectValueToLiteralToMatchInt()
+    public void Longitude_ExpectValueToLiteralToMatchInt()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -76,7 +76,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectValueToLiteralToThrowOnInvalidInt()
+    public void Longitude_ExpectValueToLiteralToThrowOnInvalidInt()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -90,7 +90,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectValueToLiteralToMatchDouble()
+    public void Longitude_ExpectValueToLiteralToMatchDouble()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -104,7 +104,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectValueToLiteralToThrowOnInvalidDouble()
+    public void Longitude_ExpectValueToLiteralToThrowOnInvalidDouble()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -118,7 +118,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectValueToLiteralToThrowOnInvalidType()
+    public void Longitude_ExpectValueToLiteralToThrowOnInvalidType()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -151,7 +151,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     [InlineData("54° 33' 12.699\" W", -54.5535275, 7)]
     [InlineData("148° 34' 9.124\" W", -148.56920111, 8)]
     [InlineData("44° 44' 2.119\" W", -44.73392194, 8)]
-    protected void Longitude_ExpectParseLiteralToMatch(
+    public void Longitude_ExpectParseLiteralToMatch(
         string literal,
         double runtime,
         int precision)
@@ -168,7 +168,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectParseLiteralToThrowSerializationException()
+    public void Longitude_ExpectParseLiteralToThrowSerializationException()
     {
         // arrange
         var scalar = CreateType<LongitudeType>();
@@ -182,7 +182,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectValueToLiteralToMatchType()
+    public void Longitude_ExpectValueToLiteralToMatchType()
     {
         // arrange
         var scalar = CreateType<LongitudeType>();
@@ -222,7 +222,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     [InlineData(10.00000001, "10° 0' 0.000036\" E")]
     [InlineData(-10.2, "10° 12' 0\" W")]
     [InlineData(9.999999999999, "10° 0' 0\" E")]
-    protected void Longitude_ExpectValueToLiteralToMatch(double runtime, string literal)
+    public void Longitude_ExpectValueToLiteralToMatch(double runtime, string literal)
     {
         // arrange
         var scalar = CreateType<LongitudeType>();
@@ -246,7 +246,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     [InlineData(179.999999999999)]
     [InlineData(180d)]
     [InlineData(-180d)]
-    protected void CoerceInputLiteral_Should_ReturnOriginalValue_When_LiteralIsFromValueToLiteral(
+    public void CoerceInputLiteral_Should_ReturnOriginalValue_When_LiteralIsFromValueToLiteral(
         double runtimeValue)
     {
         // arrange
@@ -263,7 +263,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     [Theory]
     [InlineData("180° 0' 1\" E")]
     [InlineData("180° 0' 1\" W")]
-    protected void CoerceInputLiteral_Should_Throw_When_ValueIsPastLimit(string literal)
+    public void CoerceInputLiteral_Should_Throw_When_ValueIsPastLimit(string literal)
     {
         // arrange
         var scalar = CreateType<LongitudeType>();
@@ -277,7 +277,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectValueToLiteralToThrowSerializationException_GreaterThanMax()
+    public void Longitude_ExpectValueToLiteralToThrowSerializationException_GreaterThanMax()
     {
         // arrange
         var scalar = CreateType<LongitudeType>();
@@ -291,7 +291,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectValueToLiteralToThrowSerializationException_LessThanMin()
+    public void Longitude_ExpectValueToLiteralToThrowSerializationException_LessThanMin()
     {
         // arrange
         var scalar = CreateType<LongitudeType>();
@@ -305,7 +305,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectCoerceInputValueToMatch()
+    public void Longitude_ExpectCoerceInputValueToMatch()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -323,7 +323,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectCoerceInputValueToThrowSerializationException_LessThanMin()
+    public void Longitude_ExpectCoerceInputValueToThrowSerializationException_LessThanMin()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -340,7 +340,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectCoerceInputValueToThrowSerializationException_GreaterThanMax()
+    public void Longitude_ExpectCoerceInputValueToThrowSerializationException_GreaterThanMax()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -374,7 +374,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectCoerceOutputValueIntToThrowSerializationException_LessThanMin()
+    public void Longitude_ExpectCoerceOutputValueIntToThrowSerializationException_LessThanMin()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -391,7 +391,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectCoerceOutputValueIntToThrowSerializationException_GreaterThanMax()
+    public void Longitude_ExpectCoerceOutputValueIntToThrowSerializationException_GreaterThanMax()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -425,7 +425,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectCoerceOutputValueDoubleToThrowSerializationException_LessThanMin()
+    public void Longitude_ExpectCoerceOutputValueDoubleToThrowSerializationException_LessThanMin()
     {
         // arrange
         ScalarType scalar = new LongitudeType();
@@ -442,7 +442,7 @@ public class LongitudeTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void Longitude_ExpectCoerceOutputValueDoubleToThrowSerializationException_GreaterThanMax()
+    public void Longitude_ExpectCoerceOutputValueDoubleToThrowSerializationException_GreaterThanMax()
     {
         // arrange
         ScalarType scalar = new LongitudeType();

@@ -15,7 +15,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class PersistedOperationMiddlewareTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class PersistedOperationMiddlewareTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     private const string OperationIdUrl =
         "http://localhost:5000/graphql/persisted/60ddx_GGk4FDObSa6eK0sg";

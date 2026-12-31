@@ -224,6 +224,6 @@ public sealed class SaveMemoryCommandTests(NitroCommandFixture fixture)
         var result = await ExecuteCommandAsync("agent", "memory", "save", "some text", "--type", "fact");
 
         // assert
-        result.AssertError("No agent workspace found. Run `nitro agent init` first.");
+        result.AssertError("No agent workspace found. Run 'nitro agent init' first.");
     }
 }

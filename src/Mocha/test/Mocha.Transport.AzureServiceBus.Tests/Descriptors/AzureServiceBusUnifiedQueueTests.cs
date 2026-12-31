@@ -6,7 +6,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Topology;
 
 namespace Mocha.Transport.AzureServiceBus.Tests.Descriptors;
 
-public class AzureServiceBusUnifiedQueueTests
+public sealed class AzureServiceBusUnifiedQueueTests
 {
     [Fact]
     public void Queue_Should_MaterializeEndpointAndTopologyEntity_When_NoConsumerAttached()

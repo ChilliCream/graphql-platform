@@ -14,7 +14,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// <c>Union</c> cannot be part of a <c>@key</c> because they do not have a well-defined unique
 /// value.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Key-Fields-Select-Invalid-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Key-Fields-Select-Invalid-Type">
 /// Specification
 /// </seealso>
 internal sealed class KeyFieldsSelectInvalidTypeRule : IEventHandler<ComplexTypeEvent>

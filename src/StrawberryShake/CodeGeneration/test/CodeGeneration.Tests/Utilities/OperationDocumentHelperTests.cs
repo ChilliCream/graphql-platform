@@ -5,7 +5,7 @@ using static StrawberryShake.CodeGeneration.Utilities.OperationDocumentHelper;
 
 namespace StrawberryShake.CodeGeneration.Utilities;
 
-public class OperationDocumentHelperTests
+public sealed class OperationDocumentHelperTests
 {
     // This test ensures that each operation becomes one document that
     // only has the fragments needed by the extracted operation.

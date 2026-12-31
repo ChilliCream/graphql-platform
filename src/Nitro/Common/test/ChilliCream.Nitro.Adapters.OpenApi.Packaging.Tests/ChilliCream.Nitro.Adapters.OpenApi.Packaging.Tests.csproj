@@ -5,7 +5,6 @@
   <PropertyGroup>
     <RootNamespace>ChilliCream.Nitro.Adapters.OpenApi.Packaging</RootNamespace>
     <PackageId>ChilliCream.Nitro.Adapters.OpenApi.Packaging.Tests</PackageId>
-    <TargetFrameworks>$(OpenApiTargetFrameworks)</TargetFrameworks>
   </PropertyGroup>
 
   <ItemGroup>

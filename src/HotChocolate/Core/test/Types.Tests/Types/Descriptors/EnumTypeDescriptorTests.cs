@@ -3,13 +3,15 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class EnumTypeDescriptorTests : DescriptorTestBase
+public sealed class EnumTypeDescriptorTests : DescriptorTestBase
 {
     [Fact]
     public void InferNameFromType()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var descriptor = EnumTypeDescriptor.New(Context, typeof(FooEnum));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         Assert.Equal("FooEnum", descriptor.CreateConfiguration().Name);
@@ -29,7 +31,9 @@ public class EnumTypeDescriptorTests : DescriptorTestBase
     public void InferValuesFromType()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var descriptor = EnumTypeDescriptor.New(Context, typeof(FooEnum));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var description = descriptor.CreateConfiguration();
@@ -50,7 +54,9 @@ public class EnumTypeDescriptorTests : DescriptorTestBase
     public void SpecifyOneValueInferTheOthers()
     {
         // arrange
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var descriptor = EnumTypeDescriptor.New(Context, typeof(FooEnum));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // act
         IEnumTypeDescriptor desc = descriptor;
@@ -75,7 +81,9 @@ public class EnumTypeDescriptorTests : DescriptorTestBase
     public void ExplicitValueBinding()
     {
         // arrange
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var descriptor = EnumTypeDescriptor.New(Context, typeof(FooEnum));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // act
         IEnumTypeDescriptor desc = descriptor;

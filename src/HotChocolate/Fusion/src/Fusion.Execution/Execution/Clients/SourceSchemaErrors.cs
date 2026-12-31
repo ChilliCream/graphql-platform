@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Collections.Immutable;
 using System.Text.Json;
 using HotChocolate.Execution;
@@ -13,7 +12,6 @@ namespace HotChocolate.Fusion.Execution.Clients;
 /// </summary>
 public sealed class SourceSchemaErrors
 {
-    private static readonly ArrayPool<object> s_objectPool = ArrayPool<object>.Shared;
     /// <summary>
     /// Gets the collection of errors that are not associated with specific GraphQL field paths.
     /// </summary>
@@ -46,6 +44,7 @@ public sealed class SourceSchemaErrors
 
         ImmutableArray<IError>.Builder? rootErrors = null;
         var root = new ErrorTrie();
+        var errorIndex = 0;
 
         foreach (var jsonError in json.EnumerateArray())
         {
@@ -63,7 +62,7 @@ public sealed class SourceSchemaErrors
                 continue;
             }
 
-            AddToTrie(root, error);
+            root.AddError(error, errorIndex++);
         }
 
         return new SourceSchemaErrors
@@ -82,57 +81,39 @@ public sealed class SourceSchemaErrors
     {
         var root = new ErrorTrie();
 
-        foreach (var error in errors)
+        for (var i = 0; i < errors.Length; i++)
         {
-            AddToTrie(root, error);
+            root.AddError(errors[i], i);
         }
 
         return new SourceSchemaErrors { RootErrors = [], Trie = root };
     }
 
     /// <summary>
-    /// Adds an error to the trie at the position its path describes, creating the tries of the
-    /// path segments that the trie does not hold yet.
+    /// Creates the errors of a rejected request with their message and extensions, but without
+    /// path and locations. Entries without a message are skipped.
     /// </summary>
-    /// <param name="root">The trie that the error is added to.</param>
-    /// <param name="error">The error to add. Its path must not be <c>null</c>.</param>
-    private static void AddToTrie(ErrorTrie root, IError error)
+    /// <param name="errors">The <c>errors</c> array of the response.</param>
+    internal static ImmutableArray<IError> CreateRequestErrors(SourceResultElement errors)
     {
-        var currentTrie = root;
-        var path = error.Path!;
-        var rented = s_objectPool.Rent(path.Length);
-        var pathSegments = rented.AsSpan(0, path.Length);
-        path.CopyTo(pathSegments);
-        var lastPathIndex = pathSegments.Length - 1;
-
-        try
+        if (errors.ValueKind != JsonValueKind.Array)
         {
-            for (var i = 0; i < pathSegments.Length; i++)
+            return [];
+        }
+
+        var requestErrors = ImmutableArray.CreateBuilder<IError>();
+
+        foreach (var jsonError in errors.EnumerateArray())
+        {
+            var error = CreateError(jsonError, rootName: null, includePath: false);
+
+            if (error is not null)
             {
-                var pathSegment = pathSegments[i];
-
-                if (currentTrie.TryGetValue(pathSegment, out var trieAtPath))
-                {
-                    currentTrie = trieAtPath;
-                }
-                else
-                {
-                    var newTrie = new ErrorTrie();
-                    currentTrie[pathSegment] = newTrie;
-                    currentTrie = newTrie;
-                }
-
-                if (i == lastPathIndex)
-                {
-                    currentTrie.Error = error;
-                }
+                requestErrors.Add(error);
             }
         }
-        finally
-        {
-            pathSegments.Clear();
-            s_objectPool.Return(rented);
-        }
+
+        return requestErrors.ToImmutable();
     }
 
     /// <summary>
@@ -143,12 +124,15 @@ public sealed class SourceSchemaErrors
     /// <param name="jsonError">The JSON error to read.</param>
     /// <param name="rootName">The response name that replaces the leading path segment.</param>
     internal static IError? CreateRoutedError(SourceResultElement jsonError, string rootName)
-        => CreateError(jsonError, rootName);
+        => CreateError(jsonError, rootName, includePath: true);
 
     private static IError? CreateError(SourceResultElement jsonError)
-        => CreateError(jsonError, rootName: null);
+        => CreateError(jsonError, rootName: null, includePath: true);
 
-    private static IError? CreateError(SourceResultElement jsonError, string? rootName)
+    private static IError? CreateError(
+        SourceResultElement jsonError,
+        string? rootName,
+        bool includePath)
     {
         if (jsonError.ValueKind is not JsonValueKind.Object)
         {
@@ -161,7 +145,9 @@ public sealed class SourceSchemaErrors
             var errorBuilder = ErrorBuilder.New()
                 .SetMessage(message.GetString()!);
 
-            if (jsonError.TryGetProperty("path", out var path) && path.ValueKind == JsonValueKind.Array)
+            if (includePath
+                && jsonError.TryGetProperty("path", out var path)
+                && path.ValueKind == JsonValueKind.Array)
             {
                 errorBuilder.SetPath(CreatePathFromJson(path, rootName));
             }

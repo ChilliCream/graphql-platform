@@ -11,7 +11,7 @@ import { TraceScreen } from "./demos/tabs/TraceScreen";
 import { DiagnoseScreen } from "./demos/tabs/DiagnoseScreen";
 import { SchemaScreen } from "./demos/tabs/SchemaScreen";
 import { FusionScreen } from "./demos/tabs/FusionScreen";
-import { TABREEL_CANVAS } from "./primitives/reel/TabReel";
+import { TAB_REEL_CANVAS } from "./primitives/reel/TabReel";
 
 interface NitroWrapperProps {
   readonly className?: string;
@@ -54,7 +54,7 @@ function StandaloneScreen({
         style={{
           position: "relative",
           width: "100%",
-          aspectRatio: `${TABREEL_CANVAS.w} / ${TABREEL_CANVAS.h}`,
+          aspectRatio: `${TAB_REEL_CANVAS.w} / ${TAB_REEL_CANVAS.h}`,
           overflow: "hidden",
           background: "var(--t-bg)",
         }}

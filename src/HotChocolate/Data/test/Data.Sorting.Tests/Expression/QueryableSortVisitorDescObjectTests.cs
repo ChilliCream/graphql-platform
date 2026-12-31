@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Data.Sorting.Expressions;
 
-public class QueryableSortVisitorDescObjectTests
+public sealed class QueryableSortVisitorDescObjectTests
     : SortVisitorTestBase
 {
     [Theory]
@@ -148,7 +148,7 @@ public class QueryableSortVisitorDescObjectTests
         }
     }
 
-    protected void Test_Desc<T>(params T[] data)
+    private void Test_Desc<T>(params T[] data)
     {
         // arrange
         var value = Utf8GraphQLParser.Syntax.ParseValueLiteral(

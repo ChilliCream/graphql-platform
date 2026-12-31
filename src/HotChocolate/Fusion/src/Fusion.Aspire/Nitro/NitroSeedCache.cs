@@ -7,11 +7,11 @@ using IOPath = System.IO.Path;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// The last known good fusion configuration per Nitro API, api and stage. The cache lets a
+/// The last known good Fusion configuration per Nitro API URL, API, and stage. The cache lets a
 /// gateway start while Nitro cannot be reached.
 /// </summary>
 /// <remarks>
-/// A download is promoted into the cache only after it validated as a fusion archive, and the
+/// A download is promoted into the cache only after it validated as a Fusion archive, and the
 /// promotion replaces the entry in a single move, so a failed or invalid download never destroys
 /// the previous entry. Entries are validated again when they are read, and an entry that no
 /// longer validates is discarded and reported as absent. The metadata carries a marker of the
@@ -31,7 +31,7 @@ internal sealed class NitroSeedCache
     /// Initializes a new instance of <see cref="NitroSeedCache"/>.
     /// </summary>
     /// <param name="cacheDirectory">
-    /// The directory that holds the cached fusion configurations.
+    /// The directory that holds the cached Fusion configurations.
     /// </param>
     /// <param name="timeProvider">
     /// The time source that stamps a promoted entry.
@@ -46,12 +46,12 @@ internal sealed class NitroSeedCache
     }
 
     /// <summary>
-    /// Gets the directory that holds the cached fusion configurations.
+    /// Gets the directory that holds the cached Fusion configurations.
     /// </summary>
     public string CacheDirectory => _cacheDirectory;
 
     /// <summary>
-    /// Gets the cached fusion configuration for a key.
+    /// Gets the cached Fusion configuration for a key.
     /// </summary>
     /// <param name="key">
     /// The key of the entry.
@@ -93,7 +93,7 @@ internal sealed class NitroSeedCache
             || !string.Equals(metadata.ApiId, key.ApiId, StringComparison.Ordinal)
             || !string.Equals(metadata.Stage, key.Stage, StringComparison.Ordinal))
         {
-            Discard(key, logger, "its metadata describes another api url, api or stage");
+            Discard(key, logger, "its metadata describes another API URL, API or stage");
             return null;
         }
 
@@ -109,7 +109,7 @@ internal sealed class NitroSeedCache
 
         if (!await IsFusionArchiveAsync(archivePath, cancellationToken).ConfigureAwait(false))
         {
-            Discard(key, logger, "it is not a valid fusion archive");
+            Discard(key, logger, "it is not a valid Fusion archive");
             return null;
         }
 
@@ -149,7 +149,7 @@ internal sealed class NitroSeedCache
     }
 
     /// <summary>
-    /// Promotes a downloaded file into the cache after validating it as a fusion archive.
+    /// Promotes a downloaded file into the cache after validating it as a Fusion archive.
     /// </summary>
     /// <param name="key">
     /// The key of the entry.
@@ -164,7 +164,7 @@ internal sealed class NitroSeedCache
     /// The cancellation token.
     /// </param>
     /// <returns>
-    /// The promoted entry, or <c>null</c> when the download did not validate as a fusion archive.
+    /// The promoted entry, or <c>null</c> when the download did not validate as a Fusion archive.
     /// In that case a previously cached entry is kept.
     /// </returns>
     public async Task<NitroSeedCacheEntry?> TryPromoteAsync(
@@ -180,8 +180,8 @@ internal sealed class NitroSeedCache
         if (!await IsFusionArchiveAsync(tempFilePath, cancellationToken).ConfigureAwait(false))
         {
             logger.LogWarning(
-                "The fusion configuration that was downloaded for the api {ApiId} and the stage "
-                + "{Stage} from {ApiUrl} is not a valid fusion archive and was discarded.",
+                "The Fusion configuration that was downloaded for the API {ApiId} and the stage "
+                + "{Stage} from {ApiUrl} is not a valid Fusion archive and was discarded.",
                 key.ApiId,
                 key.Stage,
                 key.ApiUrl);
@@ -198,7 +198,7 @@ internal sealed class NitroSeedCache
         if (contentMarker is null)
         {
             logger.LogWarning(
-                "The fusion configuration that was downloaded for the api {ApiId} and the stage "
+                "The Fusion configuration that was downloaded for the API {ApiId} and the stage "
                 + "{Stage} from {ApiUrl} could not be read and was discarded.",
                 key.ApiId,
                 key.Stage,
@@ -260,7 +260,7 @@ internal sealed class NitroSeedCache
     private void Discard(NitroSeedKey key, ILogger logger, string reason)
     {
         logger.LogWarning(
-            "The cached fusion configuration for the api {ApiId} and the stage {Stage} at "
+            "The cached Fusion configuration for the API {ApiId} and the stage {Stage} at "
             + "{FilePath} was discarded because {Reason}.",
             key.ApiId,
             key.Stage,

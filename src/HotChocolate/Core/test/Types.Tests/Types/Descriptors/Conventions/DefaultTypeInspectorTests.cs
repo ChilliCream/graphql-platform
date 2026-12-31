@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace HotChocolate.Types.Descriptors;
 
-public class DefaultTypeInspectorTests
+public sealed class DefaultTypeInspectorTests
 {
     [Fact]
     public void Discover_Property_That_Returns_Object_And_Has_TypeAttribute()

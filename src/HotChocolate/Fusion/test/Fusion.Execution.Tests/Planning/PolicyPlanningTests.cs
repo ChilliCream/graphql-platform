@@ -12,7 +12,7 @@ using static HotChocolate.Fusion.Policies.PolicyTestHelper;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class PolicyPlanningTests : FusionTestBase
+public sealed class PolicyPlanningTests : FusionTestBase
 {
     private const string Directives =
         """

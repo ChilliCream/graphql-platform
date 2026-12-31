@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class EnumTypeUnsafeTests
+public sealed class EnumTypeUnsafeTests
 {
     [Fact]
     public async Task Create_Enum_Unsafe_With_Two_Values()

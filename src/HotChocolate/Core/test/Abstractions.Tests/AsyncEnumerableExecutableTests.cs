@@ -102,7 +102,7 @@ public static class AsyncEnumerableExecutableTests
         }
     }
 
-    private class EmptyAsyncEnumerable : IQueryable<string>, IAsyncEnumerable<string>
+    private sealed class EmptyAsyncEnumerable : IQueryable<string>, IAsyncEnumerable<string>
     {
         public Type ElementType
             => throw new NotSupportedException();
@@ -126,7 +126,8 @@ public static class AsyncEnumerableExecutableTests
         }
     }
 
-    private class ListAsyncEnumerable(string[] items) : IQueryable<string>, IAsyncEnumerable<string>
+    private sealed class ListAsyncEnumerable(string[] items)
+        : IQueryable<string>, IAsyncEnumerable<string>
     {
         public Type ElementType
             => throw new NotSupportedException();

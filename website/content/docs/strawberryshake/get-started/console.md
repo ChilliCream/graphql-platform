@@ -6,7 +6,7 @@ description: "Add a Strawberry Shake GraphQL client to a .NET console applicatio
 
 In this tutorial we will walk you through the basics of adding a Strawberry Shake GraphQL client to a console project. For this example we will create a simple console application and fetch some simple data from our demo backend.
 
-Strawberry Shake is not limited to console application and can be used with any .NET standard compliant library.
+Strawberry Shake is not limited to console applications and can be used in any application or library that targets a supported version of .NET.
 
 In this tutorial, we will teach you:
 

@@ -45,7 +45,7 @@ public static class SingleOrDefaultObjectFieldDescriptorExtensions
                     {
                         var resultType = definition.ResolverType ?? typeof(object);
                         throw new ArgumentException(
-                            $"Cannot handle the specified type `{resultType.FullName}`.",
+                            $"Cannot handle the specified type '{resultType.FullName}'.",
                             nameof(descriptor));
                     }
 

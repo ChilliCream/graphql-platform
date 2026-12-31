@@ -29,7 +29,7 @@ internal sealed class DoctorTaskCommand : Command
 
         var workspaceDirectory = store.FindWorkspaceDirectory()
             ?? throw new ExitException(
-                "No agent workspace found. Run `nitro agent init` first.");
+                "No agent workspace found. Run 'nitro agent init' first.");
 
         var prefix = await store.GetPrefixAsync(cancellationToken);
         var taskCount = await store.CountTasksAsync(cancellationToken);

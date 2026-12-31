@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution.Pipeline;
 
-public class DocumentCacheMiddlewareTests : FusionTestBase
+public sealed class DocumentCacheMiddlewareTests : FusionTestBase
 {
     [Fact]
     public async Task InvokeAsync_Should_UseCachedDocument_When_RequestHasCachedDocumentId()

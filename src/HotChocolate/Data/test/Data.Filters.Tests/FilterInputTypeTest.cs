@@ -7,7 +7,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Tests;
 
-public class FilterInputTypeTest : FilterTestBase
+public sealed class FilterInputTypeTest : FilterTestBase
 {
     [Fact]
     public void FilterInputType_DynamicName()
@@ -31,12 +31,14 @@ public class FilterInputTypeTest : FilterTestBase
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = CreateSchema(
             s => s.AddType(
                 new FilterInputType<Foo>(
                     d => d.Name(dep => dep.Name + "Foo")
                         .DependsOn(typeof(StringType))
                         .Field(x => x.Bar))));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         schema.MatchSnapshot();
@@ -264,8 +266,8 @@ public class FilterInputTypeTest : FilterTestBase
         // assert
         var exception = Assert.Throws<SchemaException>(builder.Create);
         Assert.Contains(
-            "No filter convention found for scope `Foo`. Register a convention with "
-            + "`AddConvention<IFilterConvention, TYourConvention>(\"Foo\")` on the schema builder.",
+            "No filter convention found for scope 'Foo'. Register a convention with "
+            + "'AddConvention<IFilterConvention, TYourConvention>(\"Foo\")' on the schema builder.",
             exception.Message);
     }
 
@@ -285,7 +287,7 @@ public class FilterInputTypeTest : FilterTestBase
         // assert
         var exception = Assert.Throws<SchemaException>(builder.Create);
         Assert.Contains(
-            "No default filter convention found. Call `AddFiltering()` on the schema builder.",
+            "No default filter convention found. Call 'AddFiltering()' on the schema builder.",
             exception.Message);
     }
 
@@ -735,7 +737,7 @@ public class FilterInputTypeTest : FilterTestBase
         string Foo,
         [property: GraphQLDeprecated("old")] string? DeprecatedField = null);
 
-    private class BookFilterInput : FilterInputType<Book>
+    private sealed class BookFilterInput : FilterInputType<Book>
     {
         protected override void Configure(IFilterInputTypeDescriptor<Book> descriptor)
         {

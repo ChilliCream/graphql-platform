@@ -8,7 +8,7 @@ namespace Mocha.Transport.Postgres.Tests.Descriptors;
 /// propagation to the backing queue's auto-delete lifecycle, and conflict detection against an
 /// explicit <c>AutoDelete(false)</c>.
 /// </summary>
-public class PostgresTemporaryEndpointTests
+public sealed class PostgresTemporaryEndpointTests
 {
     [Fact]
     public void Temporary_Should_SetIsTemporaryAndAutoDelete_When_CalledOnExplicitEndpoint()

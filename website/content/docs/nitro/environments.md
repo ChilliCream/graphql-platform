@@ -13,7 +13,7 @@ If the API key changes, you can just update the environment variable without hav
 
 You can define multiple environments for a single workspace corresponding to various contexts or project stages (e.g., development, testing, production). The environments can be switched in the status bar.
 
-When you have different project stages such as such as development (`https://serivce1.dev.company.com`), testing (`https://serivce1.test.company.com`), and production (`https://serivce1.prod.company.com`), you can for example set up the dynamic part of the url as a variable URL and incorporate it in all your urls (`https://serivce1.{{subdomain}}.company.com`).
+When you have different project stages such as such as development (`https://serivce1.dev.company.com`), testing (`https://serivce1.test.company.com`), and production (`https://serivce1.prod.company.com`), you can for example set up the dynamic part of the URL as a variable URL and incorporate it in all your URLs (`https://serivce1.{{subdomain}}.company.com`).
 By switching the active environment in Nitro, the base URL will update automatically, streamlining your workflow.
 Similarly, identifiers such as client ID and client secret can be defined as environment variable, which make it convenient to work with.
 

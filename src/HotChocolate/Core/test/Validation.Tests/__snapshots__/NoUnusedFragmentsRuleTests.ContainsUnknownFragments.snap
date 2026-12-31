@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "The specified fragment \u0060Unused1\u0060 is not used within the current document.",
+  "message": "The specified fragment \u0027Unused1\u0027 is not used within the current document.",
   "locations": [
     {
       "line": 21,
@@ -16,7 +16,7 @@
 
 ---------------
 {
-  "message": "The specified fragment \u0060Unused2\u0060 is not used within the current document.",
+  "message": "The specified fragment \u0027Unused2\u0027 is not used within the current document.",
   "locations": [
     {
       "line": 24,

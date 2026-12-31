@@ -584,7 +584,7 @@ In addition, the default output for such errors has been standardized: earlier, 
 {
   "errors": [
     {
-      "message": "The value provided for `[name of field or argument that caused the error]` is not in a valid format.",
+      "message": "The value provided for '[name of field or argument that caused the error]' is not in a valid format.",
       "locations": [
         {
           "line": <lineNumber>,

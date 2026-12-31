@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class FusionOptionsTests : FusionTestBase
+public sealed class FusionOptionsTests : FusionTestBase
 {
     /// <summary>
     /// Verifies that setting <c>EnableOptInFeatures</c> via <c>ModifyOptions</c> results in

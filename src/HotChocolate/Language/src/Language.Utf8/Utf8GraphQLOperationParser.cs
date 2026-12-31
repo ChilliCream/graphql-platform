@@ -678,7 +678,7 @@ public ref struct Utf8GraphQLOperationParser
     {
         if (IsKeyword(GraphQLKeywords.On))
         {
-            throw Error("A fragment name cannot be `on`.");
+            throw Error("A fragment name cannot be 'on'.");
         }
 
         ReadName(out start, out length);
@@ -714,7 +714,7 @@ public ref struct Utf8GraphQLOperationParser
     {
         if (_reader.Kind != kind)
         {
-            throw Error($"Expected {kind}, found {_reader.Kind}.");
+            throw Error($"Expected '{kind}', found '{_reader.Kind}'.");
         }
 
         MoveNext();

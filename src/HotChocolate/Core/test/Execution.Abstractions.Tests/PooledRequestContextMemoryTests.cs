@@ -2,7 +2,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Execution;
 
-public class PooledRequestContextMemoryTests
+public sealed class PooledRequestContextMemoryTests
 {
     [Fact]
     public void AttachMemory_Should_SetMemory_When_Attached()

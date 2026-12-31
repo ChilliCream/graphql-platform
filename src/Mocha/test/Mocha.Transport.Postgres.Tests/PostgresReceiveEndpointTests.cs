@@ -4,7 +4,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresReceiveEndpointTests
+public sealed class PostgresReceiveEndpointTests
 {
     [Fact]
     public void ReceiveEndpoint_Should_ResolveQueue_When_QueueNameConfigured()

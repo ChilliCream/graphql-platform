@@ -15,7 +15,8 @@ using Newtonsoft.Json;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class HttpMultipartMiddlewareTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task EmptyForm_Test()
@@ -407,7 +408,7 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
                   "message": "The multipart form could not be read.",
                   "extensions": {
                     "code": "HC0033",
-                    "underlyingError": "The `map` field has more than 1,024 variable paths."
+                    "underlyingError": "The 'map' field has more than 1,024 variable paths."
                   }
                 }
               ],
@@ -541,7 +542,7 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
                   "message": "The multipart form could not be read.",
                   "extensions": {
                     "code": "HC0033",
-                    "underlyingError": "A file key in the `map` field is longer than 256 bytes."
+                    "underlyingError": "A file key in the 'map' field is longer than 256 bytes."
                   }
                 }
               ],
@@ -1163,7 +1164,7 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
                   "message": "The multipart form could not be read.",
                   "extensions": {
                     "code": "HC0033",
-                    "underlyingError": "This form is being accessed with a failed antiforgery validation. Validate the `IAntiforgeryValidationFeature` on the request before reading from the form."
+                    "underlyingError": "This form is being accessed with a failed antiforgery validation. Validate the 'IAntiforgeryValidationFeature' on the request before reading from the form."
                   }
                 }
               ]
@@ -1464,7 +1465,7 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
                 -------------------------->
                 Status Code: BadRequest
                 -------------------------->
-                {"errors":[{"message":"The variable paths must either all start with an operation index or all start with `variables`.","extensions":{"code":"HC0141"}}]}
+                {"errors":[{"message":"The variable paths must either all start with an operation index or all start with 'variables'.","extensions":{"code":"HC0141"}}]}
                 """);
     }
 
@@ -1574,11 +1575,7 @@ public class HttpMultipartMiddlewareTests(TestServerFactory serverFactory) : Ser
     private sealed class PooledBufferTracker : EventListener
     {
         private static readonly AsyncLocal<bool> s_isTrackedFlow = new();
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private readonly Dictionary<int, int> _rentedBuffers = [];
         private int _rentCount;
 

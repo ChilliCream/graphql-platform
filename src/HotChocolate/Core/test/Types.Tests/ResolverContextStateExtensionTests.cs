@@ -9,7 +9,7 @@ using Moq;
 
 namespace HotChocolate;
 
-public class ResolverContextStateExtensionTests
+public sealed class ResolverContextStateExtensionTests
 {
     [Fact]
     public async Task GetUserClaims()

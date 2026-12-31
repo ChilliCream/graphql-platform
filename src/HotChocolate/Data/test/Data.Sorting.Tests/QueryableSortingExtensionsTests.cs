@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Sorting;
 
-public class QueryableSortingExtensionsTests
+public sealed class QueryableSortingExtensionsTests
 {
     private static readonly Foo[] s_fooEntities =
     [

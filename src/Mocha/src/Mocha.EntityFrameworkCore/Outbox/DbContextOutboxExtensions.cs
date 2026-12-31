@@ -1,8 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-#if NET9_0_OR_GREATER
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
-#endif
 
 namespace Mocha.EntityFrameworkCore;
 
@@ -27,9 +25,6 @@ public static class DbContextOutboxExtensions
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(bus);
 
-#if !NET9_0_OR_GREATER
-        throw ThrowHelper.OutboxRequiresEntityFrameworkCore9();
-#else
         if (bus is not DefaultMessageBus defaultBus)
         {
             throw ThrowHelper.OutboxBusNotSupported(bus.GetType());
@@ -45,6 +40,5 @@ public static class DbContextOutboxExtensions
         }
 
         return new DbContextOutbox(defaultBus, sink, state);
-#endif
     }
 }

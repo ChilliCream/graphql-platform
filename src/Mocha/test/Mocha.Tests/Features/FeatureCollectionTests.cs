@@ -2,7 +2,7 @@ using Mocha.Features;
 
 namespace Mocha.Tests.Features;
 
-public class FeatureCollectionTests
+public sealed class FeatureCollectionTests
 {
     [Theory]
     [InlineData(0)]

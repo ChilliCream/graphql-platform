@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Mocha.Mediator.Tests;
 
-public class AddHandlerTests
+public sealed class AddHandlerTests
 {
     [Fact]
     public async Task AddHandler_Should_DispatchVoidCommand()

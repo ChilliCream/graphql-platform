@@ -3,7 +3,7 @@ using Mocha.Sagas;
 
 namespace Mocha.Tests;
 
-public class InMemorySagaStoreTests
+public sealed class InMemorySagaStoreTests
 {
     [Fact]
     public void StorageLoad_Should_ReturnSeparateStates_When_SameIdUsedWithDifferentSagaNames()

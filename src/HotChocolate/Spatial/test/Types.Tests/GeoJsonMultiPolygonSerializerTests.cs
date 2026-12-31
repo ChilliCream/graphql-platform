@@ -5,7 +5,7 @@ using static HotChocolate.Types.Spatial.WellKnownTypeNames;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonMultiPolygonSerializerTests
+public sealed class GeoJsonMultiPolygonSerializerTests
 {
     private readonly IValueNode _coordinatesSyntaxNode = new ListValueNode(
         new ListValueNode(

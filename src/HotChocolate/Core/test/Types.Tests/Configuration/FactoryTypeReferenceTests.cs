@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Configuration;
 
-public class FactoryTypeReferenceTests
+public sealed class FactoryTypeReferenceTests
 {
     [Fact]
     public async Task FactoryTypeReference_Is_Handled()

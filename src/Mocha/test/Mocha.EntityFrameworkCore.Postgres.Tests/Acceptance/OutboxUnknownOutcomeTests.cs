@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
@@ -195,4 +194,3 @@ public sealed class OutboxUnknownOutcomeTests(PostgresFixture fixture) : IClassF
         public ValueTask HandleAsync(OrderPlaced message, CancellationToken cancellationToken) => default;
     }
 }
-#endif

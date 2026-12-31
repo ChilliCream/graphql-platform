@@ -146,7 +146,7 @@ public sealed class PromoteMemoryCommandTests(NitroCommandFixture fixture)
 
         // assert
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("'--type' and '--tag' require a journal entry id.", result.StdErr);
+        Assert.Contains("'--type' and '--tag' require a journal entry ID.", result.StdErr);
     }
 
     [Fact]

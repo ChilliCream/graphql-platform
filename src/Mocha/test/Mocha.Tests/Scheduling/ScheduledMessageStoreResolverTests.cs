@@ -5,7 +5,7 @@ using Mocha.Scheduling;
 
 namespace Mocha.Tests.Scheduling;
 
-public class ScheduledMessageStoreResolverTests
+public sealed class ScheduledMessageStoreResolverTests
 {
     [Fact]
     public void TryResolve_Should_UseTransportSpecificStoreBeforeFallback()

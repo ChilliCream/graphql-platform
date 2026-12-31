@@ -1,6 +1,6 @@
 namespace HotChocolate.CostAnalysis;
 
-public class CostSchemaIndexOptionsTests
+public sealed class CostSchemaIndexOptionsTests
 {
     [Fact]
     public void DefaultListSize_Should_Default_To_PositiveInfinity_When_Constructed()

@@ -4,7 +4,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.MultiProfile;
 
-public class MultiProfileTest : ServerTestBase
+public sealed class MultiProfileTest : ServerTestBase
 {
     public MultiProfileTest(TestServerFactory serverFactory) : base(serverFactory)
     {

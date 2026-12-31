@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Tests;
 
-public class ExtensionTests
+public sealed class ExtensionTests
 {
     [Fact]
     public void Convention_DefaultScope_Extensions()
@@ -88,9 +88,11 @@ public class ExtensionTests
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var builder = SchemaBuilder.New()
             .AddFiltering()
             .AddQueryType<Query>(c => c.Field(x => x.GetFoos()).UseFiltering(typeof(Bar)));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         var schema = builder.Create();
 
@@ -103,11 +105,13 @@ public class ExtensionTests
     {
         // arrange
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var builder = SchemaBuilder.New()
             .AddFiltering()
             .AddQueryType<Query>(
                 c =>
                     c.Field(x => x.GetFoos()).UseFiltering(typeof(BarFilterInput)));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         var schema = builder.Create();
 

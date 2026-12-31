@@ -9,8 +9,8 @@ const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
  * variables are configured, so local and unconfigured deployments stay free of
  * any third-party requests.
  *
- * - `NEXT_PUBLIC_COOKIEBOT_CBID`: Cookiebot domain group id (enables consent).
- * - `NEXT_PUBLIC_GTM_ID`: Google Tag Manager container id (enables analytics).
+ * - `NEXT_PUBLIC_COOKIEBOT_CBID`: Cookiebot domain group ID (enables consent).
+ * - `NEXT_PUBLIC_GTM_ID`: Google Tag Manager container ID (enables analytics).
  *
  * Loading strategy: the tiny Consent Mode default runs `beforeInteractive` so
  * the denied-by-default consent state exists before any tag can fire. Cookiebot

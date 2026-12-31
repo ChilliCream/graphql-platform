@@ -2,7 +2,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class RequirementParityTests : FusionTestBase
+public sealed class RequirementParityTests : FusionTestBase
 {
     [Fact]
     public void Simplest_Requires()

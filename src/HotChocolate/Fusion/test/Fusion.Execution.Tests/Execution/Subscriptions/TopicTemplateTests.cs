@@ -119,8 +119,8 @@ public sealed class TopicTemplateTests
         // assert
         var exception = Assert.Throws<InvalidOperationException>(Act);
         Assert.Equal(
-            "The topic template `foo-{bad}` contains an unescaped `{`. "
-            + "Use `{{` to write a literal brace.",
+            "The topic template 'foo-{bad}' contains an unescaped '{'. "
+            + "Use '{{' to write a literal brace.",
             exception.Message);
     }
 
@@ -137,8 +137,8 @@ public sealed class TopicTemplateTests
         // assert
         var exception = Assert.Throws<InvalidOperationException>(Act);
         Assert.Equal(
-            "The topic template `foo-}` contains an unescaped `}`. "
-            + "Use `}}` to write a literal brace.",
+            "The topic template 'foo-}' contains an unescaped '}'. "
+            + "Use '}}' to write a literal brace.",
             exception.Message);
     }
 
@@ -155,7 +155,7 @@ public sealed class TopicTemplateTests
         // assert
         var exception = Assert.Throws<InvalidOperationException>(Act);
         Assert.Equal(
-            "The topic template `foo-{$args.id` contains an unterminated placeholder.",
+            "The topic template 'foo-{$args.id' contains an unterminated placeholder.",
             exception.Message);
     }
 

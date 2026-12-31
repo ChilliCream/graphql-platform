@@ -47,7 +47,8 @@ public sealed class SagaConsumer(Saga saga) : Consumer(saga.GetType())
                                 SagaTransitionKind.Send => InboundRouteKind.Send,
                                 SagaTransitionKind.Request => InboundRouteKind.Request,
                                 SagaTransitionKind.Reply => InboundRouteKind.Reply,
-                                _ => throw new InvalidOperationException($"Invalid transition kind: {transitionKind}")
+                                _ => throw new InvalidOperationException(
+                                    $"Invalid transition kind: '{transitionKind}'")
                             });
 
                     if (transitionKind == SagaTransitionKind.Reply)

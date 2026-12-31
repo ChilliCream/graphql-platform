@@ -3,7 +3,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresHandlerClaimTests
+public sealed class PostgresHandlerClaimTests
 {
     [Fact]
     public void Handler_Should_CreateEndpoint_When_Called()

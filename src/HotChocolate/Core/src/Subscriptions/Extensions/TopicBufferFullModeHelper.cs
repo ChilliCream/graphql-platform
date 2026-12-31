@@ -14,6 +14,6 @@ internal static class TopicBufferFullModeExtensions
             _ => throw new ArgumentOutOfRangeException(
                 nameof(fullMode),
                 fullMode,
-                Resources.ConvertFullMode_Value_NotSupported)
+                Resources.TopicBufferFullModeExtensions_ToBoundedChannelFullMode_NotSupported)
         };
 }

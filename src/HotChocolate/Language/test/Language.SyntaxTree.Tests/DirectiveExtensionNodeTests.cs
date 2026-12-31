@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class DirectiveExtensionNodeTests
+public sealed class DirectiveExtensionNodeTests
 {
     private readonly NameNode _name1 = new("name1");
     private readonly NameNode _name2 = new("name2");

@@ -27,11 +27,7 @@ public class DefaultTypeInspector(bool ignoreRequiredAttribute = false) : Conven
     private const string EqualsMethodName = "Equals";
     private const string CloneMethodName = "<Clone>$";
 
-#if NET9_0_OR_GREATER
     private readonly Lock _parametersLock = new();
-#else
-    private readonly object _parametersLock = new();
-#endif
     private readonly TypeCache _typeCache = new();
     private readonly ConcurrentDictionary<MethodInfo, ExtendedMethodInfo> _methods = [];
     private readonly ConcurrentDictionary<(Type, bool, bool), MemberInfo[]> _membersCache = new();

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.SDL;
 
-public class InputObjectTypeSchemaFirstTests
+public sealed class InputObjectTypeSchemaFirstTests
 {
     [Fact]
     public void Declare_Simple_Input_Type()

@@ -34,7 +34,7 @@ internal sealed class DependencyTreeView : ITuiMode
     }
 
     /// <summary>
-    /// The id of the tree's current root.
+    /// The ID of the tree's current root.
     /// </summary>
     public string RootId => _rootId;
 
@@ -54,7 +54,7 @@ internal sealed class DependencyTreeView : ITuiMode
     public IReadOnlyList<TreeNodeRow> Rows => _rows;
 
     /// <summary>
-    /// The task id at the cursor, or null when the cursor has no row.
+    /// The task ID at the cursor, or null when the cursor has no row.
     /// </summary>
     public string? SelectedTaskId
         => _cursorIndex >= 0 && _cursorIndex < _rows.Count ? _rows[_cursorIndex].TaskId : null;
@@ -170,7 +170,7 @@ internal sealed class DependencyTreeView : ITuiMode
 
     /// <summary>
     /// Pops the breadcrumb stack and rebuilds the tree rooted at the popped
-    /// task id. Returns whether the stack had an entry to pop.
+    /// task ID. Returns whether the stack had an entry to pop.
     /// </summary>
     public bool NavigateBack()
     {
@@ -279,9 +279,9 @@ internal sealed class DependencyTreeView : ITuiMode
     }
 
     /// <summary>
-    /// Builds the panel header: the breadcrumb of ids the tree has been
+    /// Builds the panel header: the breadcrumb of IDs the tree has been
     /// refocused through, followed by the edge mode and direction. As
-    /// <paramref name="maxWidth"/> shrinks, the id chain is middle-truncated
+    /// <paramref name="maxWidth"/> shrinks, the ID chain is middle-truncated
     /// first, then the edge mode is dropped, then the direction.
     /// </summary>
     private string BuildTitle(int maxWidth)

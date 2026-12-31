@@ -45,7 +45,7 @@ app.MapGraphQL();
 app.Run();
 ```
 
-4. Retrieve the API id and API key from Nitro using the `nitro api list` and `nitro api-key create` commands respectively. Instructions for these commands can be found [here](./cli/installation.md).
+4. Retrieve the API ID and API key from Nitro using the `nitro api list` and `nitro api-key create` commands respectively. Instructions for these commands can be found [here](./cli/installation.md).
 
 Congratulations! You have successfully integrated Nitro into your HotChocolate server. You can now publish new versions of your clients and your server will automatically retrieve the latest persisted operations.
 

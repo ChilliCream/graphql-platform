@@ -6,7 +6,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class SelectionSetPartitionerTests
+public sealed class SelectionSetPartitionerTests
 {
     [Fact]
     public void Extract_Name_Enqueue_Reviews()

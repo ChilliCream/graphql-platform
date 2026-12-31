@@ -7,4 +7,4 @@ namespace ChilliCream.Nitro.Adapters.OpenApi.Serialization;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
-internal partial class OpenApiSettingsSerializerContext : JsonSerializerContext;
+internal sealed partial class OpenApiSettingsSerializerContext : JsonSerializerContext;

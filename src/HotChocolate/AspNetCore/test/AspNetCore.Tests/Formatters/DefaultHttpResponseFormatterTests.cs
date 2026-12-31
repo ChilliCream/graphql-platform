@@ -54,7 +54,7 @@ public sealed class DefaultHttpResponseFormatterTests
         Assert.Equal("options", exception.ParamName);
         Assert.Equal((HttpTransportVersion)99, exception.ActualValue);
         Assert.Equal(
-            "The specified HTTP transport version `99` is not supported. (Parameter 'options')"
+            "The specified HTTP transport version '99' is not supported. (Parameter 'options')"
             + Environment.NewLine
             + "Actual value was 99.",
             exception.Message);

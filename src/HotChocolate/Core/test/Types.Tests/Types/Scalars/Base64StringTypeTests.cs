@@ -4,7 +4,7 @@ using HotChocolate.Text.Json;
 
 namespace HotChocolate.Types;
 
-public class Base64StringTypeTests
+public sealed class Base64StringTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()

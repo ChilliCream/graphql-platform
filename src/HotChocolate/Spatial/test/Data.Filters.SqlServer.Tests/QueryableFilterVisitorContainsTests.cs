@@ -1,12 +1,11 @@
 using HotChocolate.Data.Filters;
 using HotChocolate.Execution;
 using NetTopologySuite.Geometries;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data.Spatial.Filters;
 
 [Collection("Postgres")]
-public class QueryableFilterVisitorContainsTests : SchemaCache
+public sealed class QueryableFilterVisitorContainsTests : SchemaCache
 {
     private static readonly Polygon s_truePolygon = new(
         new LinearRing(
@@ -91,7 +90,7 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "1")
             .AddResult(res2, "2")
             .MatchAsync(TestContext.Current.CancellationToken);
@@ -150,7 +149,7 @@ public class QueryableFilterVisitorContainsTests : SchemaCache
 
         // assert
         await Snapshot
-            .Create(Postfix([NET8_0, NET9_0]))
+            .Create()
             .AddResult(res1, "2")
             .AddResult(res2, "1")
             .MatchAsync(TestContext.Current.CancellationToken);

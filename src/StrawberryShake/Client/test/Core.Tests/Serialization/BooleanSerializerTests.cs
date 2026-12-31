@@ -1,6 +1,6 @@
 namespace StrawberryShake.Serialization;
 
-public class BooleanSerializerTests
+public sealed class BooleanSerializerTests
 {
     [Fact]
     public void Parse()

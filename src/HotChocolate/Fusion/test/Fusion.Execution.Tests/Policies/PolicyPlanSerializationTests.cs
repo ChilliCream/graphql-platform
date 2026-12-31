@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class PolicyPlanSerializationTests : PolicyExecutionTestBase
+public sealed class PolicyPlanSerializationTests : PolicyExecutionTestBase
 {
     private const string Schema =
         """

@@ -5,7 +5,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Language;
 
-public class Utf8GraphQLOperationParserTests
+public sealed class Utf8GraphQLOperationParserTests
 {
     [Fact]
     public void ParseOperationDocument_Should_ExposePackedExecutableStructure_When_DocumentIsComplex()

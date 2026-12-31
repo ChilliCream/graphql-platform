@@ -22,7 +22,7 @@ internal sealed class MemoryState(MemoryDataLoader loader)
 
     /// <summary>
     /// Every row matching <see cref="Filter"/> and <see cref="SearchText"/>, curated and
-    /// journal entries merged, sorted by <see cref="MemoryRow.Time"/> descending then id.
+    /// journal entries merged, sorted by <see cref="MemoryRow.Time"/> descending then ID.
     /// </summary>
     public IReadOnlyList<MemoryRow> Rows { get; private set; } = [];
 
@@ -45,7 +45,7 @@ internal sealed class MemoryState(MemoryDataLoader loader)
 
     /// <summary>
     /// Reloads every row matching <see cref="Filter"/> and <see cref="SearchText"/>. The
-    /// selected row stays selected by id when it is still present; otherwise the selection is
+    /// selected row stays selected by ID when it is still present; otherwise the selection is
     /// clamped to the new list's bounds.
     /// </summary>
     public async Task RefreshAsync(CancellationToken cancellationToken)

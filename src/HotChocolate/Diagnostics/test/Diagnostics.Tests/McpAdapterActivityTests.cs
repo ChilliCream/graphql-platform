@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Text.RegularExpressions;
 using HotChocolate.Adapters.Mcp.Storage;
 using HotChocolate.Language;
@@ -17,7 +16,7 @@ using static HotChocolate.Diagnostics.ActivityTestHelper;
 namespace HotChocolate.Diagnostics;
 
 [Collection("Instrumentation")]
-public partial class McpAdapterActivityTests
+public sealed partial class McpAdapterActivityTests
 {
     [Fact]
     public async Task Mcp_CallTool()
@@ -237,4 +236,3 @@ public partial class McpAdapterActivityTests
         }
     }
 }
-#endif

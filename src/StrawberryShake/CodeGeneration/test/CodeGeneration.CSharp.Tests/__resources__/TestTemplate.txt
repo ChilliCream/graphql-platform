@@ -8,7 +8,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace {Namespace};
 
-public class {TestName}Test : ServerTestBase
+public sealed class {TestName}Test : ServerTestBase
 {
     public {TestName}Test(TestServerFactory serverFactory) : base(serverFactory)
     {

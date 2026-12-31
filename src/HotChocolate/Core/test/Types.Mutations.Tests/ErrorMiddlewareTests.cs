@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class ErrorMiddlewareTests
+public sealed class ErrorMiddlewareTests
 {
     private const string Query =
         """

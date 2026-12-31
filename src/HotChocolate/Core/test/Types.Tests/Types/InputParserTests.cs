@@ -9,7 +9,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class InputParserTests
+public sealed class InputParserTests
 {
     [Fact]
     public void Deserialize_InputObject_AllIsSet()
@@ -972,13 +972,9 @@ public class InputParserTests
         resolverArgumentsAccessor.Arguments.MatchSnapshot();
     }
 
-    private class ResolverArgumentsAccessor
+    private sealed class ResolverArgumentsAccessor
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _lock = new();
-#else
-        private readonly object _lock = new();
-#endif
         internal SortedDictionary<string, IDictionary<string, object?>?> Arguments { get; } = [];
 
         internal string? ResolveWith(IDictionary<string, object?> args)

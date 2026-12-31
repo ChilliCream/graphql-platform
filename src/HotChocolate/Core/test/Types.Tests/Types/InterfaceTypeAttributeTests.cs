@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class InterfaceTypeAttributeTests
+public sealed class InterfaceTypeAttributeTests
     : TypeTestBase
 {
     [Fact]

@@ -3,7 +3,7 @@ using static HotChocolate.Language.Visitors.SyntaxVisitor;
 
 namespace HotChocolate.Language.Visitors;
 
-public class SyntaxVisitorTests
+public sealed class SyntaxVisitorTests
 {
     [Fact]
     public void Visit_With_Navigator()

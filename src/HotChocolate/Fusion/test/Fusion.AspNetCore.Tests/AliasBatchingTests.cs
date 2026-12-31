@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class AliasBatchingTests : FusionTestBase
+public sealed class AliasBatchingTests : FusionTestBase
 {
     [Fact]
     public async Task BatchedLookup_Should_SendOneAliasedRequest_When_AliasBatchingIsEnabled()

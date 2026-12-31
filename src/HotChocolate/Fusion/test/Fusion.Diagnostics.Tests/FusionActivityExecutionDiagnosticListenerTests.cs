@@ -15,13 +15,16 @@ using HotChocolate.Types;
 using HotChocolate.Types.Composite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.ObjectPool;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
+using Newtonsoft.Json.Linq;
 using static CookieCrumble.TestEnvironment;
 using static HotChocolate.Fusion.Diagnostics.ActivityTestHelper;
 
 namespace HotChocolate.Fusion.Diagnostics;
 
 [Collection("Instrumentation")]
-public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
+public sealed class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
 {
     private const string BatchOperationCountTag = "graphql.source_schema.batch.operation_count";
 
@@ -268,7 +271,7 @@ public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
             await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
 
             // assert
-            activities.MatchSnapshot(Postfix([NET11_0]));
+            MatchSnapshotWithoutStackFrames(activities);
         }
     }
 
@@ -1064,7 +1067,7 @@ public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
         }
     }
 
-    [Fact(Skip = "Errors are not correctly triggered")]
+    [Fact]
     public async Task SubscriptionRequestFails_When_SourceSchema_Is_Offline()
     {
         using (CaptureActivities(out var activities))
@@ -1088,28 +1091,44 @@ public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
                 cancellationToken: TestContext.Current.CancellationToken);
 
             // act
-            IExecutionResult? result = null;
-
-            try
-            {
-                result = await executor.ExecuteAsync(
-                    "subscription OnMessageSubscription { onMessage }",
-                    TestContext.Current.CancellationToken);
-            }
-            catch
-            {
-                // expected for failed subscription handshake.
-            }
-            finally
-            {
-                if (result is not null)
-                {
-                    await result.DisposeAsync();
-                }
-            }
+            await using var result = await executor.ExecuteAsync(
+                "subscription OnMessageSubscription { onMessage }",
+                TestContext.Current.CancellationToken);
 
             // assert
             activities.MatchSnapshot();
+        }
+    }
+
+    [Fact]
+    public async Task SubscriptionRequestFails_When_SourceSchema_Rejects_Subscription()
+    {
+        using (CaptureActivities(out var activities))
+        {
+            // arrange
+            using var server1 = CreateSourceSchema(
+                "a",
+                b => b
+                    .AddQueryType<Query>()
+                    .AddSubscriptionType<Subscription>());
+
+            using var gateway = await CreateCompositeSchemaAsync(
+            [
+                ("a", server1)
+            ],
+            configureGatewayBuilder: b => b.AddInstrumentation(o =>
+                o.Scopes = FusionActivityScopes.All));
+
+            var executor = await gateway.Services.GetRequestExecutorAsync(
+                cancellationToken: TestContext.Current.CancellationToken);
+
+            // act
+            await using var result = await executor.ExecuteAsync(
+                "subscription OnRejectedMessageSubscription { onRejectedMessage }",
+                TestContext.Current.CancellationToken);
+
+            // assert
+            activities.MatchSnapshot(Postfix([NET11_0]));
         }
     }
 
@@ -1285,6 +1304,16 @@ public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
                     .SetCode("CUSTOM_ERROR_CODE")
                     .SetPath(context.Path)
                     .Build());
+
+        public IAsyncEnumerable<string> OnRejectedMessageStream()
+            => throw new GraphQLException(
+                ErrorBuilder.New()
+                    .SetMessage("Subscription rejected.")
+                    .SetCode("CUSTOM_ERROR_CODE")
+                    .Build());
+
+        [Subscribe(With = nameof(OnRejectedMessageStream))]
+        public string OnRejectedMessage([EventMessage] string message) => message;
     }
 
     private sealed class NoopOperationDocumentStorage : IOperationDocumentStorage
@@ -1347,5 +1376,25 @@ public class FusionActivityExecutionDiagnosticListenerTests : FusionTestBase
             new PolicyResolver(new BuiltInPolicyProvider(), []));
 
         return planner.CreatePlan("123456789101112", "123456789101112", "123456789101112", operation);
+    }
+
+    private static void MatchSnapshotWithoutStackFrames(Capture activities)
+    {
+        // The frames of an exception stack trace depend on the build configuration, on runtime
+        // async (net11.0 only) and on code coverage instrumentation. The snapshot keeps the
+        // first line of each stack trace, which is the exception type and message.
+        var serializer = Newtonsoft.Json.JsonSerializer.Create(
+            new JsonSerializerSettings { Converters = { new StringEnumConverter() } });
+        var capture = JObject.FromObject(activities, serializer);
+
+        foreach (var tag in capture
+            .SelectTokens("$..Tags[?(@.Key == 'exception.stacktrace')]")
+            .ToList())
+        {
+            var stackTrace = (string)tag["Value"]!;
+            tag["Value"] = stackTrace.Split(Environment.NewLine)[0];
+        }
+
+        capture.ToString(Formatting.Indented).MatchSnapshot();
     }
 }

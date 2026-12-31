@@ -1,6 +1,6 @@
 namespace StrawberryShake.Serialization;
 
-public class UnsignedLongSerializerTests
+public sealed class UnsignedLongSerializerTests
 {
     private UnsignedLongSerializer Serializer { get; } = new();
 

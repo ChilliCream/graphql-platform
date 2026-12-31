@@ -10,7 +10,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Execution.Processing;
 
-public class VariableCoercionHelperTests
+public sealed class VariableCoercionHelperTests
 {
     [Fact]
     public void VariableCoercionHelper_Schema_Is_Null()
@@ -489,7 +489,7 @@ public class VariableCoercionHelperTests
                 """
                 "errors": [
                   {
-                    "message": "String cannot coerce the given value JSON element of type `Number` to a runtime value.",
+                    "message": "'String' cannot coerce the given value JSON element of type 'Number' to a runtime value.",
                     "extensions": {
                       "inputPath": [
                         "abc"
@@ -531,7 +531,7 @@ public class VariableCoercionHelperTests
             """
             "errors": [
               {
-                "message": "Variable `abc` is not an input type.",
+                "message": "Variable 'abc' is not an input type.",
                 "extensions": {
                   "code": "HC0017",
                   "variable": "abc",
@@ -575,7 +575,7 @@ public class VariableCoercionHelperTests
                 """
                 "errors": [
                   {
-                    "message": "The required input field `stars` is missing.",
+                    "message": "The required input field 'stars' is missing.",
                     "extensions": {
                       "inputPath": [
                         "abc",
@@ -660,7 +660,7 @@ public class VariableCoercionHelperTests
                 """
                 "errors": [
                   {
-                    "message": "Int cannot coerce the given value JSON element of type `String` to a runtime value.",
+                    "message": "'Int' cannot coerce the given value JSON element of type 'String' to a runtime value.",
                     "extensions": {
                       "inputPath": [
                         "abc",
@@ -1563,7 +1563,7 @@ public class VariableCoercionHelperTests
         return variableDefinitions;
     }
 
-    private class MockFeatureProvider : IFeatureProvider
+    private sealed class MockFeatureProvider : IFeatureProvider
     {
         public IFeatureCollection Features { get; } = new FeatureCollection();
     }

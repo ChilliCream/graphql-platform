@@ -25,7 +25,7 @@ internal sealed class TaskDetailModel
     public TaskItem? Task { get; private set; }
 
     /// <summary>
-    /// The id last passed to <see cref="LoadAsync"/>, even when it did not
+    /// The ID last passed to <see cref="LoadAsync"/>, even when it did not
     /// resolve to a task.
     /// </summary>
     public string? CurrentTaskId { get; private set; }
@@ -36,7 +36,7 @@ internal sealed class TaskDetailModel
     public IReadOnlyList<string> Labels { get; private set; } = [];
 
     /// <summary>
-    /// The loaded task's comments, ordered by created_at then id.
+    /// The loaded task's comments, ordered by <c>created_at</c> then <c>id</c>.
     /// </summary>
     public IReadOnlyList<TaskComment> Comments { get; private set; } = [];
 
@@ -64,7 +64,7 @@ internal sealed class TaskDetailModel
     public bool CanGoBack => _backStack.Count > 0;
 
     /// <summary>
-    /// Loads the task with the given id and its related data, without
+    /// Loads the task with the given ID and its related data, without
     /// affecting the navigation stack. Resets the row cursor. Returns whether
     /// the task exists.
     /// </summary>
@@ -122,7 +122,7 @@ internal sealed class TaskDetailModel
 
     /// <summary>
     /// Loads the task targeted by the selected row, pushing the current
-    /// task's id onto the navigation stack. Has no effect, and returns false,
+    /// task's ID onto the navigation stack. Has no effect, and returns false,
     /// when no row is selected or the target task no longer exists.
     /// </summary>
     public async Task<bool> OpenSelectedRowAsync(CancellationToken cancellationToken)
@@ -154,7 +154,7 @@ internal sealed class TaskDetailModel
     }
 
     /// <summary>
-    /// Pops the navigation stack and loads the popped task id. Has no
+    /// Pops the navigation stack and loads the popped task ID. Has no
     /// effect, and returns false, when the stack is empty.
     /// </summary>
     public async Task<bool> GoBackAsync(CancellationToken cancellationToken)

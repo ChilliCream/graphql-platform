@@ -35,8 +35,4 @@ internal static class ThrowHelper
             $"The message bus '{type.Name}' wraps or replaces the message bus that Mocha registers, and a "
             + $"{nameof(DbContext)} outbox cannot stage messages through it. "
             + "Register behavior for outgoing messages as dispatch middleware instead.");
-
-    public static NotSupportedException OutboxRequiresEntityFrameworkCore9()
-        => new($"The {nameof(DbContext)} outbox requires Entity Framework Core 9 or later. "
-            + "Target .NET 9 or later to use it.");
 }

@@ -6,7 +6,7 @@ using static HotChocolate.Fusion.Policies.PolicyTestHelper;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class PolicyEvaluationContextTests
+public sealed class PolicyEvaluationContextTests
 {
     [Fact]
     public void Verdicts_Should_BeUnanswered_When_NoEntryWasTouched()

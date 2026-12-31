@@ -80,7 +80,7 @@ internal static class SagaValidator
         var unreachableStates = states.Keys.Where(s => !visited.Contains(s)).ToArray();
         if (unreachableStates.Length > 0)
         {
-            var unreachableList = string.Join(", ", unreachableStates);
+            var unreachableList = string.Join(", ", unreachableStates.Select(s => $"'{s}'"));
 
             throw new SagaInitializationException(
                 saga,

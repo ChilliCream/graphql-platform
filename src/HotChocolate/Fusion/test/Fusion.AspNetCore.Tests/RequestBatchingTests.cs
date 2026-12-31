@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class RequestBatchingTests : FusionTestBase
+public sealed class RequestBatchingTests : FusionTestBase
 {
     [Fact]
     public async Task Execute_Should_WriteRequestIndex_When_RequestBatchIsSent()
@@ -105,7 +105,7 @@ public class RequestBatchingTests : FusionTestBase
                   "requestIndex": 1,
                   "errors": [
                     {
-                      "message": "The field `unknownField` does not exist on the type `Query`.",
+                      "message": "The field 'unknownField' does not exist on the type 'Query'.",
                       "locations": [
                         {
                           "line": 1,

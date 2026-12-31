@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class OperationPlannerInterceptorTests : FusionTestBase
+public sealed class OperationPlannerInterceptorTests : FusionTestBase
 {
     [Fact]
     public async Task Intercept_Plan_With_Single_Interceptor()
@@ -152,7 +152,7 @@ public class OperationPlannerInterceptorTests : FusionTestBase
         Assert.Equal(OperationPlanner.Version, interceptor.PlannerVersion);
     }
 
-    private class MockInterceptor : IOperationPlannerInterceptor
+    private sealed class MockInterceptor : IOperationPlannerInterceptor
     {
         public bool HasHitOnAfterPlanCompleted;
 
@@ -164,7 +164,7 @@ public class OperationPlannerInterceptorTests : FusionTestBase
         }
     }
 
-    private class VersionMockInterceptor : IOperationPlannerInterceptor
+    private sealed class VersionMockInterceptor : IOperationPlannerInterceptor
     {
         public Version? PlannerVersion;
 

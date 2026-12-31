@@ -1,7 +1,7 @@
 namespace ChilliCream.Nitro.CommandLine.Services.Workspace;
 
 /// <summary>
-/// Maps a canonical harness id to the display name shown by the CLI list and the board.
+/// Maps a canonical harness ID to the display name shown by the CLI list and the board.
 /// </summary>
 internal static class AgentHarnessDisplay
 {

@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Mocha.Tests.IntegrationTests;
 
-public class PublishSubscribeIntegrationTests : ConsumerIntegrationTestsBase
+public sealed class PublishSubscribeIntegrationTests : ConsumerIntegrationTestsBase
 {
     [Fact]
     public async Task OrderCreatedHandler_Should_ReceiveEvent_When_EventPublished()

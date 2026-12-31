@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class PaginationTests
+public sealed class PaginationTests
 {
     [Fact]
     public async Task Execute_NestedOffsetPaging_NoCyclicDependencies()

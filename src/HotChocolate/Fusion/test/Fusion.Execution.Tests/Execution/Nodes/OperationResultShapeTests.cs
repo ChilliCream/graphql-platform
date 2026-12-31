@@ -8,7 +8,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
 
-public class OperationResultShapeTests : FusionTestBase
+public sealed class OperationResultShapeTests : FusionTestBase
 {
     [Theory]
     [InlineData(

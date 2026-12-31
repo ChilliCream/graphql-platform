@@ -9,7 +9,7 @@ namespace Mocha.Tests.Infrastructure;
 /// Every bus operation rents a <see cref="DispatchContext"/> from the pool and has to return it, so
 /// that a steady stream of messages does not allocate a context per message.
 /// </summary>
-public class DispatchContextPoolingTests
+public sealed class DispatchContextPoolingTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

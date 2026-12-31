@@ -4,7 +4,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 namespace Mocha.Transport.Postgres.Tests.Behaviors;
 
 [Collection("Postgres")]
-public class ConcurrencyTests
+public sealed class ConcurrencyTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
     private readonly PostgresFixture _fixture;

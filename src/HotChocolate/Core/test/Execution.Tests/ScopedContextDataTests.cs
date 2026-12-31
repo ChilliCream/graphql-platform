@@ -1,6 +1,6 @@
 namespace HotChocolate.Execution;
 
-public class ScopedContextDataTests
+public sealed class ScopedContextDataTests
 {
     [Fact]
     public async Task ScopedContextDataIsPassedAlongCorrectly()

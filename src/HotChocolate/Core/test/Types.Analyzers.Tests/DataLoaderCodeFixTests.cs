@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace HotChocolate.Types;
 
-public class DataLoaderCodeFixTests
+public sealed class DataLoaderCodeFixTests
 {
     [Fact]
     public async Task KeyParameterCodeFix_Should_UseContractKeyType_When_BatchAndCacheKeysAreInvalid()

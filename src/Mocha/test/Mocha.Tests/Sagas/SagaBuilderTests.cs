@@ -5,7 +5,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class SagaBuilderTests
+public sealed class SagaBuilderTests
 {
     private static MessagingRuntime CreateRuntime(Action<IMessageBusHostBuilder> configure)
     {

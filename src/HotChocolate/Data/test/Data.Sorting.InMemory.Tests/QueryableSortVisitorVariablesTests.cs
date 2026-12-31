@@ -8,7 +8,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Sorting;
 
-public class QueryableSortVisitorVariablesTests : IClassFixture<SchemaCache>
+public sealed class QueryableSortVisitorVariablesTests : IClassFixture<SchemaCache>
 {
     private static readonly Foo[] s_fooEntities =
     [

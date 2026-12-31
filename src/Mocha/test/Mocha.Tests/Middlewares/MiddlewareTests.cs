@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class MiddlewareTests
+public sealed class MiddlewareTests
 {
     [Fact]
     public void Runtime_Should_NotBeStarted_When_JustBuilt()

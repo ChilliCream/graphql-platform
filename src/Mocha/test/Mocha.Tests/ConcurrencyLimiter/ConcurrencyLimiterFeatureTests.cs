@@ -1,6 +1,6 @@
 namespace Mocha.Tests;
 
-public class ConcurrencyLimiterFeatureTests
+public sealed class ConcurrencyLimiterFeatureTests
 {
     [Fact]
     public void ConcurrencyLimiterFeature_Should_HaveDefaultValues()

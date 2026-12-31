@@ -182,6 +182,6 @@ public sealed class CountTaskCommandTests(NitroCommandFixture fixture)
 
         // assert
         result.AssertError(
-            "Invalid --by value 'bogus'. Use status, type, priority, assignee, or label.");
+            "Invalid --by value 'bogus'. Use 'status', 'type', 'priority', 'assignee', or 'label'.");
     }
 }

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Sorting;
 
-public class SortingContextParameterExpressionBuilderTests
+public sealed class SortingContextParameterExpressionBuilderTests
 {
     [Fact]
     public async Task Should_InjectSortingContext()

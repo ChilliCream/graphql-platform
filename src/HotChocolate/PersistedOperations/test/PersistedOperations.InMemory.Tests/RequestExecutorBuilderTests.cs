@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.PersistedOperations.InMemory;
 
-public class RequestExecutorBuilderTests
+public sealed class RequestExecutorBuilderTests
 {
     [Fact]
     public void AddFileSystemOperationDocumentStorage_2_Services_Is_Null()

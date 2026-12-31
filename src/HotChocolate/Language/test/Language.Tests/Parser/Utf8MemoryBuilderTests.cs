@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class Utf8MemoryBuilderTests
+public sealed class Utf8MemoryBuilderTests
 {
     [Fact]
     public void NextIndex_Should_Throw_When_Sealed()

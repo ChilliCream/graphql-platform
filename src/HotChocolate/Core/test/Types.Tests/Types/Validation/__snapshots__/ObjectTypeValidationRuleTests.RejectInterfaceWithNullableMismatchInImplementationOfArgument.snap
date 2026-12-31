@@ -1,5 +1,5 @@
 {
-  "message": "The named argument `first` on field `first` must accept the same type `String!` (invariant) as that named argument on the interface `Test`.",
+  "message": "The named argument 'first' on field 'first' must accept the same type 'String!' (invariant) as that named argument on the interface 'Test'.",
   "type": "Foo",
   "extensions": {
     "argument": "first",

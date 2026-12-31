@@ -6,7 +6,7 @@ namespace ChilliCream.Nitro.CommandLine.Services.Memory;
 /// <summary>
 /// Parses curated memory metadata between two <c>---</c> delimiter lines and the
 /// following markdown body. Rejects invalid metadata, unsupported schema versions,
-/// unknown keys, and ids that differ from the expected filename id.
+/// unknown keys, and IDs that differ from the expected filename ID.
 /// </summary>
 internal static class MemoryFrontmatterParser
 {
@@ -118,7 +118,7 @@ internal static class MemoryFrontmatterParser
         if (!MemoryId.IsValid(id))
         {
             failure = Fail(MemoryFrontmatterFailureReason.InvalidValue,
-                "The 'id' value is not a well-formed memory id.");
+                "The 'id' value is not a well-formed memory ID.");
             return false;
         }
 

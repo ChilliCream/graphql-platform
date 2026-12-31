@@ -3,7 +3,7 @@ using HotChocolate.Buffers.Text;
 
 namespace HotChocolate.Utilities;
 
-public class Base36Tests
+public sealed class Base36Tests
 {
     [Fact]
     public void Encode_EmptyInput_ReturnsEmptyString()

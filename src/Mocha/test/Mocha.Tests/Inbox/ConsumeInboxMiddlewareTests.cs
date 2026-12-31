@@ -5,7 +5,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Tests.Inbox;
 
-public class ConsumeInboxMiddlewareTests
+public sealed class ConsumeInboxMiddlewareTests
 {
     [Fact]
     public async Task InvokeAsync_Should_CallNext_When_MessageIdIsNull()

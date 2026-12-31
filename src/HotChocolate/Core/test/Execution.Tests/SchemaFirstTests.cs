@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace HotChocolate.Execution;
 
-public class SchemaFirstTests
+public sealed class SchemaFirstTests
 {
     [Fact]
     public async Task BindObjectTypeImplicit()

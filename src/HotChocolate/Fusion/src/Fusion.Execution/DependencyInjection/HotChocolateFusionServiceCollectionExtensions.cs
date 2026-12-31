@@ -138,8 +138,7 @@ public static class HotChocolateFusionServiceCollectionExtensions
             static (sp, schemaName) =>
             {
                 var optionsMonitor = sp.GetRequiredService<IOptionsMonitor<FusionGatewaySetup>>();
-                // The keyed-service key is non-nullable 'object' on net11.0 but nullable
-                // 'object?' on net8.0-net10.0, where the cast still needs the suppression.
+                // The keyed-service key is nullable on net10.0.
 #if NET11_0_OR_GREATER
                 var setup = optionsMonitor.Get((string)schemaName);
 #else

@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate;
 
-public class ErrorBuilderTests
+public sealed class ErrorBuilderTests
 {
     [Fact]
     public void FromError()

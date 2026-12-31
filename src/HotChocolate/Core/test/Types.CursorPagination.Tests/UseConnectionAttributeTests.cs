@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class UseConnectionAttributeTests
+public sealed class UseConnectionAttributeTests
 {
     [Fact]
     public async Task UseConnectionAttribute_Validates_Max_Page_Size()

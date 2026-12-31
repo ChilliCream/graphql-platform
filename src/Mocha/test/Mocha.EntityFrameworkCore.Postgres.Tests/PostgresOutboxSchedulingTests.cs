@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -482,4 +481,3 @@ public sealed class PostgresOutboxSchedulingTests(PostgresFixture fixture) : ICl
         Fallback
     }
 }
-#endif

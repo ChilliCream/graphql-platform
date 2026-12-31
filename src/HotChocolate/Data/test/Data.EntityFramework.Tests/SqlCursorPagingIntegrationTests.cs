@@ -2,7 +2,7 @@ using HotChocolate.Execution;
 
 namespace HotChocolate.Data;
 
-public class SqlCursorPagingIntegrationTests : SqlLiteCursorTestBase
+public sealed class SqlCursorPagingIntegrationTests : SqlLiteCursorTestBase
 {
     public TestData[] Data =>
     [

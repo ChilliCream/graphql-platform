@@ -3,7 +3,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class InterfaceInheritanceExecutionTests : FusionTestBase
+public sealed class InterfaceInheritanceExecutionTests : FusionTestBase
 {
     // Ordering owns the interface hierarchy OrderBase <- MultiOrderBase <- OrderA/OrderB and a
     // Product stub (id only). Products resolves the remaining Product fields through a lookup.

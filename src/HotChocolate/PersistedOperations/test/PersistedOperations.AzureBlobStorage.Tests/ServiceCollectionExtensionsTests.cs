@@ -5,7 +5,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate.PersistedOperations.AzureBlobStorage;
 
-public class ServiceCollectionExtensionsTests
+public sealed class ServiceCollectionExtensionsTests
 {
     private readonly BlobContainerClient _client;
 

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class DataLoaderTests
+public sealed class DataLoaderTests
 {
     [Fact]
     public void GeneratedDataLoaders_Should_DocumentOnlyImplementation_When_XmlDocumentationIsGenerated()

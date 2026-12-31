@@ -62,7 +62,7 @@ public sealed class SagaTesterFaultTests
         Assert.Equal(
             new Rejection(
                 "Exception",
-                "The message faulted with an exception of type System.InvalidOperationException"),
+                "The message faulted with an exception of type 'System.InvalidOperationException'"),
             Assert.Single(step.Replies<Rejection>()).Message);
     }
 
@@ -98,7 +98,7 @@ public sealed class SagaTesterFaultTests
                 find.Record.CorrelationId,
                 find.Record.MessageId,
                 "Exception",
-                "The message faulted with an exception of type System.TimeoutException"),
+                "The message faulted with an exception of type 'System.TimeoutException'"),
             delivered);
     }
 

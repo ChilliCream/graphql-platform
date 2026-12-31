@@ -1,24 +1,29 @@
 using Microsoft.Extensions.Options;
+using static HotChocolate.Fusion.Subscriptions.AmazonSqs.Properties.AmazonSqsResources;
 
 namespace HotChocolate.Fusion.Subscriptions.AmazonSqs;
 
 internal sealed class AmazonSqsEventStreamBrokerProvider : IEventStreamBrokerProvider
 {
     private readonly AmazonSqsEventStreamOptions _options;
+    private readonly TimeProvider _timeProvider;
 
     public AmazonSqsEventStreamBrokerProvider(
         string name,
-        IOptionsMonitor<AmazonSqsEventStreamOptions> options)
+        IOptionsMonitor<AmazonSqsEventStreamOptions> options,
+        TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(timeProvider);
 
         _options = options.Get(name);
+        _timeProvider = timeProvider;
         Validate(_options);
     }
 
     public IEventStreamBroker Create()
-        => new AmazonSqsEventStreamBroker(_options);
+        => new AmazonSqsEventStreamBroker(_options, _timeProvider);
 
     private static void Validate(AmazonSqsEventStreamOptions options)
     {
@@ -54,6 +59,13 @@ internal sealed class AmazonSqsEventStreamBrokerProvider : IEventStreamBrokerPro
         {
             throw new InvalidOperationException(
                 "Amazon SQS visibility timeout must be greater than zero seconds.");
+        }
+
+        if (options.TeardownTimeout <= TimeSpan.Zero
+            && options.TeardownTimeout != Timeout.InfiniteTimeSpan)
+        {
+            throw new InvalidOperationException(
+                AmazonSqsEventStreamBrokerProvider_InvalidTeardownTimeout);
         }
 
         if (string.IsNullOrWhiteSpace(options.QueueNamePrefix))

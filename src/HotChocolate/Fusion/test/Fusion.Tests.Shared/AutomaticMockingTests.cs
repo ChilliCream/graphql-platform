@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class AutomaticMockingTests
+public sealed class AutomaticMockingTests
 {
     #region Objects
 

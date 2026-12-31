@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using static HotChocolate.Language.Properties.Resources;
+using static HotChocolate.Language.Visitors.Properties.Resources;
 
 namespace HotChocolate.Language.Visitors;
 

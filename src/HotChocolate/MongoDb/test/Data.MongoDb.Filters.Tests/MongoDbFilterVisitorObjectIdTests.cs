@@ -6,7 +6,7 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace HotChocolate.Data.MongoDb.Filters;
 
-public class MongoDbFilterVisitorObjectIdTests
+public sealed class MongoDbFilterVisitorObjectIdTests
     : SchemaCache
 {
     private static readonly Foo[] s_fooEntities =

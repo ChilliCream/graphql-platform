@@ -13,7 +13,7 @@ using OperationResult = HotChocolate.Transport.OperationResult;
 
 namespace HotChocolate.Fusion;
 
-public class CancellationTests : FusionTestBase
+public sealed class CancellationTests : FusionTestBase
 {
     [Fact]
     public async Task Request_Is_Running_Into_Execution_Timeout_While_Http_Request_In_Node_Is_Still_Ongoing()

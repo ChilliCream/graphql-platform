@@ -21,10 +21,5 @@ public record NodeFieldPlanStep : PlanStep
     /// </summary>
     public bool SourceSchemaResolution { get; init; }
 
-    public ImmutableDictionary<string, OperationPlanStep> Branches { get; set; }
-#if NET10_0_OR_GREATER
-        = [];
-#else
-        = ImmutableDictionary<string, OperationPlanStep>.Empty;
-#endif
+    public ImmutableDictionary<string, OperationPlanStep> Branches { get; set; } = [];
 }

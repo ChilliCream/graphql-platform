@@ -4,7 +4,7 @@ using HotChocolate.Execution.Relay;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class DefaultNodeIdParserTests
+public sealed class DefaultNodeIdParserTests
 {
     #region Base64 Tests (Original functionality)
 

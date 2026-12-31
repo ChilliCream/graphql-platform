@@ -2,7 +2,7 @@ using Cursor = HotChocolate.Fusion.Text.Json.CompositeResultDocument.Cursor;
 
 namespace HotChocolate.Fusion.Text.Json;
 
-public class CompositeResultDocumentCursorTests
+public sealed class CompositeResultDocumentCursorTests
 {
     // The cursor uses a fixed [chunk:13][row:13] split and derives the chunk-size bucket from the
     // chunk index through the chunk schedule. These cover chunk 0 (Size1K), the first and the last

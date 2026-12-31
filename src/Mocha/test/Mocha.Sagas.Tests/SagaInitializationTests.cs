@@ -2,7 +2,7 @@ using System.Buffers;
 
 namespace Mocha.Sagas.Tests;
 
-public class SagaInitializationTests
+public sealed class SagaInitializationTests
 {
     private readonly IMessagingSetupContext _context = TestMessagingSetupContext.Instance;
 
@@ -512,7 +512,7 @@ public class SagaInitializationTests
         public void Serialize(object message, IBufferWriter<byte> writer) { }
     }
 
-    private class TestState(Guid id, string state) : SagaStateBase(id, state);
+    private sealed class TestState(Guid id, string state) : SagaStateBase(id, state);
 
     private sealed class StartEvent;
 

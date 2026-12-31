@@ -59,6 +59,63 @@ internal static class MessageRows
     }
 
     /// <summary>
+    /// Inserts a new outbox row with the ordering key and the identifier.
+    /// </summary>
+    public static async Task InsertOutboxAsync(
+        string connectionString,
+        MessageEnvelope envelope,
+        Guid id,
+        Guid transactionId,
+        string? orderingKey,
+        TimeSpan dueIn,
+        CancellationToken cancellationToken)
+    {
+        const string sql =
+            $"""
+             INSERT INTO "{OutboxTable}" (
+                "id", "envelope", "times_sent", "created_at", "transaction_id", "ordering_key")
+             VALUES (@id, @envelope, 0, NOW() + @dueIn, @transactionId, @orderingKey);
+             """;
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("@id", id);
+        command.Parameters.AddWithValue("@envelope", NpgsqlDbType.Json, Serialize(envelope));
+        command.Parameters.AddWithValue("@dueIn", dueIn);
+        command.Parameters.AddWithValue("@transactionId", transactionId);
+        command.Parameters.AddWithValue("@orderingKey", NpgsqlDbType.Text, (object?)orderingKey ?? DBNull.Value);
+
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the ordering key of every outbox row in the order the rows were inserted.
+    /// </summary>
+    public static async Task<List<string?>> ReadOutboxOrderingKeysAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""SELECT "ordering_key" FROM "{OutboxTable}" ORDER BY "sequence_number";""";
+
+        var keys = new List<string?>();
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            keys.Add(reader.IsDBNull(0) ? null : reader.GetString(0));
+        }
+
+        return keys;
+    }
+
+    /// <summary>
     /// Reads the identifier, transaction identifier and attempt count of every outbox row in identifier order.
     /// </summary>
     public static async Task<List<(Guid Id, Guid? TransactionId, int TimesSent)>> ReadOutboxAsync(

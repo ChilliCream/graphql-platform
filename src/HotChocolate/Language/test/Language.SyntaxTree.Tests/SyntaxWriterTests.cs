@@ -2,7 +2,7 @@ using HotChocolate.Language.Utilities;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class SyntaxWriterTests
+public sealed class SyntaxWriterTests
 {
     [Fact]
     public void WriteMany_WithNewlineSeparator_WritesIndentation()

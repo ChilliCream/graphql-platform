@@ -25,7 +25,8 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
         {
             if (!variableValues.TryGetValue<BooleanValueNode>(_skip, out var value))
             {
-                throw new InvalidOperationException($"The variable {_skip} has an invalid value.");
+                throw new InvalidOperationException(
+                    $"The variable '{_skip}' has an invalid value.");
             }
 
             if (value.Value)
@@ -38,7 +39,8 @@ internal readonly struct IncludeCondition : IEquatable<IncludeCondition>
         {
             if (!variableValues.TryGetValue<BooleanValueNode>(_include, out var value))
             {
-                throw new InvalidOperationException($"The variable {_include} has an invalid value.");
+                throw new InvalidOperationException(
+                    $"The variable '{_include}' has an invalid value.");
             }
 
             if (!value.Value)

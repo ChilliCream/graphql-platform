@@ -9,7 +9,7 @@ using OperationRequest = HotChocolate.Transport.OperationRequest;
 
 namespace HotChocolate.Fusion;
 
-public class OperationPlanTelemetryTests : FusionTestBase
+public sealed class OperationPlanTelemetryTests : FusionTestBase
 {
     [Fact]
     public async Task Trace_VariableSets_Should_Report_Own_Paths_When_Dependent_Lookup_Builds_Deeper_Paths()

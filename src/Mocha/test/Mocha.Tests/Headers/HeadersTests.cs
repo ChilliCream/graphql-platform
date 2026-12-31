@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Mocha.Tests;
 
-public class HeadersTests
+public sealed class HeadersTests
 {
     [Fact]
     public void Set_And_GetValue_Should_ReturnStoredValue_When_ValueIsSet()

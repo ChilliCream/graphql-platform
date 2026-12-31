@@ -1,6 +1,6 @@
 namespace HotChocolate.Language;
 
-public class ValueParserTests
+public sealed class ValueParserTests
 {
     [InlineData("true", true, typeof(BooleanValueNode))]
     [InlineData("false", false, typeof(BooleanValueNode))]

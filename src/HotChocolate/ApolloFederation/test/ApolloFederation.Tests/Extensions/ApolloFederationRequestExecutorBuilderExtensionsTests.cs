@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation.Extensions;
 
-public class ApolloFederationRequestExecutorBuilderExtensionsTests
+public sealed class ApolloFederationRequestExecutorBuilderExtensionsTests
 {
     [Fact]
     public async Task AddApolloFederation_Should_LinkVersion_When_VersionSetThroughOptions()

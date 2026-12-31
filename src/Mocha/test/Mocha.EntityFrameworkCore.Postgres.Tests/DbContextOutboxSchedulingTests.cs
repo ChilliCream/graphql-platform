@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
@@ -222,4 +221,3 @@ public sealed class DbContextOutboxSchedulingTests(PostgresFixture fixture) : IC
             => Task.Delay(Timeout.Infinite, cancellationToken);
     }
 }
-#endif

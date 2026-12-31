@@ -42,8 +42,8 @@ internal sealed class RegisterAgentCommand : Command
         if (existing is null)
         {
             throw new ExitException(
-                $"Unknown actor '{actor}'. Run `nitro agent login` to allocate one, "
-                + "or `nitro agent list` to see the actors this workspace knows.");
+                $"Unknown actor '{actor}'. Run 'nitro agent login' to allocate one, "
+                + "or 'nitro agent list' to see the actors this workspace knows.");
         }
 
         if (existing.IsDeleted)

@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// entity matching the provided criteria is not found, following the standard GraphQL practices for
 /// representing missing data.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Lookup-Returns-Non-Nullable-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Lookup-Returns-Non-Nullable-Type">
 /// Specification
 /// </seealso>
 internal sealed class LookupReturnsNonNullableTypeRule : IEventHandler<OutputFieldEvent>

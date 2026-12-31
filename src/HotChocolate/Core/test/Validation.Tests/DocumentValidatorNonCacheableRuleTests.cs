@@ -7,7 +7,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Validation;
 
-public class DocumentValidatorNonCacheableRuleTests
+public sealed class DocumentValidatorNonCacheableRuleTests
 {
     [Fact]
     public void Validate_Should_NotRunNonCacheableRules_When_DocumentHasNoIntrospectionField()

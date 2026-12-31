@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// <c>INVALID_PROJECTED_FIELD_SHARING</c> error unless every contributing declaration is marked
 /// <c>@shareable</c>.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Invalid-Projected-Field-Sharing">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Invalid-Projected-Field-Sharing">
 /// Specification
 /// </seealso>
 internal sealed class InvalidProjectedFieldSharingRule : IEventHandler<SchemaEvent>

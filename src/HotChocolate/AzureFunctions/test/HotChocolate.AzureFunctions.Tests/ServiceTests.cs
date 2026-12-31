@@ -4,7 +4,7 @@ using static HotChocolate.AzureFunctions.Tests.Helpers.AzFuncTestHelper;
 
 namespace HotChocolate.AzureFunctions.Tests;
 
-public class ServiceTests
+public sealed class ServiceTests
 {
     [Fact]
     public void AddGraphQLFunction_RegisterExecutor()

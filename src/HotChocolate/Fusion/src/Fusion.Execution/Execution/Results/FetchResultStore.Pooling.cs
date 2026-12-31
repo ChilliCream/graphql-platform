@@ -217,7 +217,7 @@ internal sealed partial class FetchResultStore
             _leafValues = [];
         }
 
-        // clear dictionaries/hashsets; drop oversized ones.
+        // clear dictionaries/hash sets; drop oversized ones.
         TrimOrClear(ref _seenPaths, maxDictionaryRetainCapacity, ReferenceEqualityComparer.Instance);
 
         // null out per-request references

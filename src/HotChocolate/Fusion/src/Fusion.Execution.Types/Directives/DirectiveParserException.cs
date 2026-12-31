@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Types.Directives;
 
-internal class DirectiveParserException : Exception
+internal sealed class DirectiveParserException : Exception
 {
     public DirectiveParserException()
     {

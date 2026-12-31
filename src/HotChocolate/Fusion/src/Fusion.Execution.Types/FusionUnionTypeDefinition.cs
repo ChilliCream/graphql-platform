@@ -10,7 +10,7 @@ using static HotChocolate.Fusion.Types.ThrowHelper;
 namespace HotChocolate.Fusion.Types;
 
 /// <summary>
-/// Represents a GraphQL union type definition in a fusion schema.
+/// Represents a GraphQL union type definition in a Fusion schema.
 /// </summary>
 public sealed class FusionUnionTypeDefinition : IUnionTypeDefinition, IFusionTypeDefinition
 {

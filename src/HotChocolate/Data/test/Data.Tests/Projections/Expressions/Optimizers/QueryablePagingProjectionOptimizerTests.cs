@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Projections.Expressions.Optimizers;
 
-public class QueryablePagingProjectionOptimizerTests
+public sealed class QueryablePagingProjectionOptimizerTests
 {
     [Theory]
     [InlineData("users { nodes { orderCount } }", 2)]

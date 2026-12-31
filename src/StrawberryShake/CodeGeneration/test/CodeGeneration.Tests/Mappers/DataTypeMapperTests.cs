@@ -5,7 +5,7 @@ using static StrawberryShake.CodeGeneration.Mappers.TestDataHelper;
 
 namespace StrawberryShake.CodeGeneration.Mappers;
 
-public class DataTypeMapperTests
+public sealed class DataTypeMapperTests
 {
     [Fact]
     public async Task MapDataTypeDescriptors_SimpleCase()

@@ -182,7 +182,7 @@ public sealed class InMemoryConnectorTests
 
     private static class SingleSchema
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             public Product? GetProductById(int id)
@@ -192,14 +192,14 @@ public sealed class InMemoryConnectorTests
         }
 
         [EntityKey("id")]
-        public record Product(int Id, string Name);
+        public sealed record Product(int Id, string Name);
     }
 
     private static class TwoSchemas
     {
         public static class ProductsSchema
         {
-            public class Query
+            public sealed class Query
             {
                 [Lookup]
                 public Product? GetProductById(int id)
@@ -209,12 +209,12 @@ public sealed class InMemoryConnectorTests
             }
 
             [EntityKey("id")]
-            public record Product(int Id, string Name);
+            public sealed record Product(int Id, string Name);
         }
 
         public static class ReviewsSchema
         {
-            public class Query
+            public sealed class Query
             {
                 [Lookup]
                 [Internal]
@@ -226,7 +226,7 @@ public sealed class InMemoryConnectorTests
 
             [EntityKey("id")]
             [GraphQLName("Product")]
-            public record Product(int Id);
+            public sealed record Product(int Id);
         }
     }
 
@@ -234,7 +234,7 @@ public sealed class InMemoryConnectorTests
     {
         public static class ProductsSchema
         {
-            public class Query
+            public sealed class Query
             {
                 public IEnumerable<Product> GetProducts()
                     =>
@@ -255,12 +255,12 @@ public sealed class InMemoryConnectorTests
             }
 
             [EntityKey("id")]
-            public record Product(int Id, string Name);
+            public sealed record Product(int Id, string Name);
         }
 
         public static class ReviewsSchema
         {
-            public class Query
+            public sealed class Query
             {
                 [Lookup]
                 [Internal]
@@ -272,7 +272,7 @@ public sealed class InMemoryConnectorTests
 
             [EntityKey("id")]
             [GraphQLName("Product")]
-            public record Product(int Id)
+            public sealed record Product(int Id)
             {
                 public IEnumerable<Review> GetReviews()
                     =>
@@ -282,7 +282,7 @@ public sealed class InMemoryConnectorTests
                     ];
             }
 
-            public record Review(int Id, string Body, int Stars);
+            public sealed record Review(int Id, string Body, int Stars);
         }
     }
 
@@ -290,7 +290,7 @@ public sealed class InMemoryConnectorTests
     {
         public static class CatalogSchema
         {
-            public class Query
+            public sealed class Query
             {
                 public IEnumerable<User> GetUsers() => [new User(1), new User(2)];
 
@@ -298,15 +298,15 @@ public sealed class InMemoryConnectorTests
             }
 
             [EntityKey("id")]
-            public record User(int Id);
+            public sealed record User(int Id);
 
             [EntityKey("id")]
-            public record Product(int Id);
+            public sealed record Product(int Id);
         }
 
         public static class ReviewsSchema
         {
-            public class Query
+            public sealed class Query
             {
                 [Lookup]
                 [Internal]
@@ -319,19 +319,19 @@ public sealed class InMemoryConnectorTests
 
             [EntityKey("id")]
             [GraphQLName("User")]
-            public record User(int Id)
+            public sealed record User(int Id)
             {
                 public IEnumerable<Review> GetReviews() => [new Review($"Review by user {Id}")];
             }
 
             [EntityKey("id")]
             [GraphQLName("Product")]
-            public record Product(int Id)
+            public sealed record Product(int Id)
             {
                 public IEnumerable<Review> GetReviews() => [new Review($"Review of product {Id}")];
             }
 
-            public record Review(string Body);
+            public sealed record Review(string Body);
         }
     }
 }

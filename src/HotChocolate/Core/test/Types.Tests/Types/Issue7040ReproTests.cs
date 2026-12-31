@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class Issue7040ReproTests
+public sealed class Issue7040ReproTests
 {
     [Fact]
     public void Enum_DefaultValueAttribute_With_Integer_Default_Does_Not_Downgrade_To_Int()

@@ -258,8 +258,8 @@ internal sealed class TaskEditorForm
             : null;
 
     /// <summary>
-    /// Returns the options unchanged if they contain the current id, or appends
-    /// an option for that id otherwise.
+    /// Returns the options unchanged if they contain the current ID, or appends
+    /// an option for that ID otherwise.
     /// </summary>
     private static IReadOnlyList<SelectOption> WithCurrentOption(
         IReadOnlyList<SelectOption> wellKnown, string currentId)

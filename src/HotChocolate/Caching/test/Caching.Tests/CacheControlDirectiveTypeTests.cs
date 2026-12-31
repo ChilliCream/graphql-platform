@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Caching.Tests;
 
-public class CacheControlDirectiveTypeTests
+public sealed class CacheControlDirectiveTypeTests
 {
     [Fact]
     public void CreateCacheControlDirective()

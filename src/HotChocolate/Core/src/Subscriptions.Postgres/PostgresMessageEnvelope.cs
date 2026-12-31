@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
-using static HotChocolate.Subscriptions.Postgres.PostgresResources;
+using static HotChocolate.Subscriptions.Postgres.Properties.PostgresResources;
 
 namespace HotChocolate.Subscriptions.Postgres;
 
@@ -38,7 +38,7 @@ internal readonly struct PostgresMessageEnvelope
 
         var slicedBuffer = buffer;
 
-        // prefix with id
+        // prefix with ID
         var id = buffer[..MessageIdLength];
         s_random.NextBytes(id);
 
@@ -107,7 +107,7 @@ internal readonly struct PostgresMessageEnvelope
         // slice the buffer to the actual length
         buffer = buffer[..utf8ByteLength];
 
-        // remove message id and separator
+        // remove message ID and separator
         buffer = buffer[(MessageIdLength + 1)..];
 
         // find the separator

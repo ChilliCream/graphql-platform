@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class RequestBatchResultOrderTests
+public sealed class RequestBatchResultOrderTests
 {
     private const string DeferredQuery =
         """

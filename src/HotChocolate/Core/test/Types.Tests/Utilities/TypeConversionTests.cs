@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Utilities;
 
-public class TypeConverterTests
+public sealed class TypeConverterTests
 {
     [InlineData((ushort)1, (short)1, typeof(ushort), typeof(short))]
     [InlineData((ushort)1, 1, typeof(ushort), typeof(int))]

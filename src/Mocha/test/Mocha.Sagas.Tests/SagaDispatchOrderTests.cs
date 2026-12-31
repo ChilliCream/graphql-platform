@@ -7,7 +7,7 @@ namespace Mocha.Sagas.Tests;
 /// Tests that a saga's state is durable before the messages of a transition leave the bus, so a
 /// reply cannot be consumed before the state that handles it exists.
 /// </summary>
-public class SagaDispatchOrderTests
+public sealed class SagaDispatchOrderTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

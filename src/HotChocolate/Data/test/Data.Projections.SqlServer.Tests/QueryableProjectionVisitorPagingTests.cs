@@ -5,7 +5,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionVisitorPagingTests
+public sealed class QueryableProjectionVisitorPagingTests
 {
     private static readonly Foo[] s_fooEntities =
     [

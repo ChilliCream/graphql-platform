@@ -4,7 +4,7 @@ using StackExchange.Redis;
 
 namespace HotChocolate.PersistedOperations.Redis;
 
-public class RequestExecutorBuilderTests
+public sealed class RequestExecutorBuilderTests
 {
     private readonly IConnectionMultiplexer _multiplexer;
     private readonly IDatabase _database;

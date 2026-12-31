@@ -4,7 +4,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Descriptors;
 
-public class RabbitMQHandlerBindingTests
+public sealed class RabbitMQHandlerBindingTests
 {
     [Fact]
     public void BindImplicitly_Should_AutoDiscoverHandlers_When_HandlersRegistered()

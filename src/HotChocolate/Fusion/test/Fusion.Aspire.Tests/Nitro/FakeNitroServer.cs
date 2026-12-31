@@ -27,7 +27,7 @@ internal sealed class FakeNitroServer : IAsyncDisposable
     public Uri BaseAddress { get; private set; } = null!;
 
     /// <summary>
-    /// Gets or sets the handler for the fusion configuration download endpoint.
+    /// Gets or sets the handler for the Fusion configuration download endpoint.
     /// </summary>
     public Func<RecordedRequest, FakeNitroResponse>? DownloadHandler { get; set; }
 

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class RelaySchemaTests
+public sealed class RelaySchemaTests
 {
     [Fact]
     public async Task AddGlobalObjectIdentification_Node_Field_On_Query_Exists()

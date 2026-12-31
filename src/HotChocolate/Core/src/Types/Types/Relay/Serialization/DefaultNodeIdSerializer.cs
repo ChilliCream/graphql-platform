@@ -202,7 +202,7 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
 
             span = span[..written];
 
-            // make urls safe base64
+            // make URLs safe base64
             if (urlSafeBase64)
             {
                 for (var i = 0; i < span.Length; i++)
@@ -234,12 +234,7 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
             var dataLength = typeName.Length + delimiterLength + written;
             var sourceData = span[..dataLength];
 
-#if NET9_0_OR_GREATER
             return lowerCase ? Convert.ToHexStringLower(sourceData) : Convert.ToHexString(sourceData);
-#else
-            var value = Convert.ToHexString(sourceData);
-            return lowerCase ? value.ToLowerInvariant() : value;
-#endif
         }
 
         static string FormatBase36(
@@ -273,7 +268,7 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
         }
 
         // if we need to produce the legacy identifier format we need
-        // to look up the value code for the id value.
+        // to look up the value code for the ID value.
         valueSpan[0] = LegacyDelimiter;
         valueSpan[1] = LegacyNodeIdSerializer.GetLegacyValueCode(value);
         return valueSpan[2..];
@@ -396,7 +391,6 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
 
         try
         {
-#if NET9_0_OR_GREATER
             var status = Convert.FromHexString(formattedId, decodedIdSpan, out _, out var written);
 
             if (status is not OperationStatus.Done)
@@ -405,18 +399,6 @@ public sealed class DefaultNodeIdSerializer : INodeIdSerializer
             }
 
             decodedIdSpan = decodedIdSpan[..written];
-#else
-            try
-            {
-                var buffer = Convert.FromHexString(formattedId);
-                buffer.CopyTo(decodedIdSpan);
-                decodedIdSpan = decodedIdSpan[..buffer.Length];
-            }
-            catch (FormatException)
-            {
-                throw new NodeIdInvalidFormatException(formattedId);
-            }
-#endif
 
             return ParseDecodedData(decodedIdSpan, formattedId, getType);
         }

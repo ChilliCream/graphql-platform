@@ -65,8 +65,8 @@ internal sealed class DocumentCacheMiddleware
             else if (request.DocumentId.IsEmpty
                 && request.Document is OperationDocumentSourceText sourceText)
             {
-                // Source text without an id or hash is looked up by the hash of the text,
-                // which is the id the document is cached under after its first validation.
+                // Source text without an ID or hash is looked up by the hash of the text,
+                // which is the ID the document is cached under after its first validation.
                 var hash = ComputeHash(sourceText.SourceText);
                 if (_documentCache.TryGetDocument(hash.Value, out document))
                 {
@@ -126,7 +126,7 @@ internal sealed class DocumentCacheMiddleware
                     documentInfo.Hash,
                     documentInfo.IsPersisted));
 
-            // The hash and the documentId can differ if the id is not a hash or
+            // The hash and the documentId can differ if the ID is not a hash or
             // if the hash algorithm is different from the one that Hot Chocolate uses internally.
             // In case they differ, we just add another lookup to the cache.
             if (!documentInfo.Hash.IsEmpty

@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.CostAnalysis;
 
-public class PagingTests
+public sealed class PagingTests
 {
     [Fact]
     public async Task Ensure_Paging_Defaults_Are_Applied()

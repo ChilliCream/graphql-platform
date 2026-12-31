@@ -536,7 +536,7 @@ export function isShownVariant({ gateway, variant }: BenchmarkCatalogEntry) {
   );
 }
 
-/** Returns the ids of the gateways with at least one variant that is not a preview. */
+/** Returns the IDs of the gateways with at least one variant that is not a preview. */
 export function releasedGateways(
   variants: ReadonlyMap<string, BenchmarkCatalogEntry>,
 ): ReadonlySet<string> {

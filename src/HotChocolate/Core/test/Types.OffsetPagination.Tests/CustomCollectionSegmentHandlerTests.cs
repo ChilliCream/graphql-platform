@@ -3,7 +3,7 @@ using HotChocolate.Tests;
 
 namespace HotChocolate.Types.Pagination;
 
-public class CustomCollectionSegmentHandlerTests
+public sealed class CustomCollectionSegmentHandlerTests
 {
     [Fact]
     public void Infer_Schema_Correctly_When_CollectionSegment_IsUsed()

@@ -104,6 +104,12 @@ public interface IFilterConvention : IConvention
     int? GetMaxAllowedFilterOperations();
 
     /// <summary>
+    /// Gets the maximum depth of nested list operations (<c>some</c>, <c>all</c>, and
+    /// <c>none</c>) allowed in a single filter argument, or <c>null</c> if no limit applies.
+    /// </summary>
+    int? GetMaxAllowedListOperationDepth();
+
+    /// <summary>
     /// Applies configurations to a filter type.
     /// </summary>
     /// <param name="typeReference">

@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// as it implies both local and transferred ownership of the field within one schema. If the
 /// <c>from</c> value matches the local schema name, it triggers an <c>OVERRIDE_FROM_SELF</c> error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Override-from-Self">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Override-from-Self">
 /// Specification
 /// </seealso>
 internal sealed class OverrideFromSelfRule : IEventHandler<OutputFieldEvent>

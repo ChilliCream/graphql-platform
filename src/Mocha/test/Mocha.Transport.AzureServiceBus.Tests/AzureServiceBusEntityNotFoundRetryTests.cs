@@ -11,7 +11,7 @@ namespace Mocha.Transport.AzureServiceBus.Tests;
 /// for a cached sender: the sender is retired, the destination endpoint is reprovisioned, and the send
 /// is retried exactly once against a freshly acquired sender.
 /// </summary>
-public class AzureServiceBusEntityNotFoundRetryTests
+public sealed class AzureServiceBusEntityNotFoundRetryTests
 {
     [Fact]
     public async Task SendAsync_Should_RecreateSenderAndRetryOnce_When_EntityWasDeleted()

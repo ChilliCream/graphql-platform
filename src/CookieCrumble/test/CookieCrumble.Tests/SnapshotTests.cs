@@ -7,7 +7,7 @@ using Xunit.Sdk;
 
 namespace CookieCrumble;
 
-public class SnapshotTests
+public sealed class SnapshotTests
 {
     private const string StrictModeExceptionMessage =
         "Strict mode is enabled and no snapshot has been found "

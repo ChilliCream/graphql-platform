@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate;
 
-public class IgnoreTests
+public sealed class IgnoreTests
 {
     [Fact]
     public async Task IgnoreOutputField()

@@ -8,7 +8,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class AotMessageTypeTests
+public sealed class AotMessageTypeTests
 {
     [Fact]
     public void Complete_Should_ResolveFrameworkIdentityViaRuntimeNaming_When_AotConfigurationIncludesFrameworkBaseType()
@@ -240,4 +240,4 @@ public class AotMessageTypeTests
 }
 
 [JsonSerializable(typeof(AotMessageTypeTests.GetOrderStatus))]
-internal partial class AotMessageTypeJsonContext : JsonSerializerContext;
+internal sealed partial class AotMessageTypeJsonContext : JsonSerializerContext;

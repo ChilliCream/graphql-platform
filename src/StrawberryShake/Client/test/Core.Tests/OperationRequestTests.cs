@@ -3,7 +3,7 @@ using Moq;
 
 namespace StrawberryShake;
 
-public class OperationRequestTests
+public sealed class OperationRequestTests
 {
     [Fact]
     public void Equals_With_Variables_1()

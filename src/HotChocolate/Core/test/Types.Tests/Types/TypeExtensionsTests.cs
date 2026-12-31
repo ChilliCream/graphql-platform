@@ -3,7 +3,7 @@ using Moq;
 namespace HotChocolate.Types;
 
 [Obsolete("Use IsStructurallyEqual(this IType x, IType y) instead.")]
-public class TypeExtensionsTests
+public sealed class TypeExtensionsTests
 {
     [Fact]
     public void IsEquals_TwoStringNonNullTypes_True()

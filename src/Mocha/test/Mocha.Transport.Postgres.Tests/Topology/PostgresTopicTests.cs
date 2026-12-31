@@ -2,7 +2,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Topology;
 
-public class PostgresTopicTests
+public sealed class PostgresTopicTests
 {
     [Fact]
     public void Topic_Should_HaveCorrectName_When_Created()

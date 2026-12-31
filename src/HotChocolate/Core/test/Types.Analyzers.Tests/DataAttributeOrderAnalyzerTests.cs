@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class DataAttributeOrderAnalyzerTests
+public sealed class DataAttributeOrderAnalyzerTests
 {
     [Fact]
     public async Task CorrectOrder_AllAttributes_NoError()

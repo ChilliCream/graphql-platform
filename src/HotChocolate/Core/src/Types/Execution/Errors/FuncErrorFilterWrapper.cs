@@ -1,6 +1,6 @@
 namespace HotChocolate.Execution.Errors;
 
-internal class FuncErrorFilterWrapper
+internal sealed class FuncErrorFilterWrapper
     : IErrorFilter
 {
     private readonly Func<IError, IError> _errorFilter;

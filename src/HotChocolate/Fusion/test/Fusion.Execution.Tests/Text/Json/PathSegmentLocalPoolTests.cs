@@ -1,6 +1,6 @@
 namespace HotChocolate.Fusion.Text.Json;
 
-public class PathSegmentLocalPoolTests
+public sealed class PathSegmentLocalPoolTests
 {
     [Fact]
     public void Rent_Should_RentBatchFromSharedPool_When_NoArrayIsFree()

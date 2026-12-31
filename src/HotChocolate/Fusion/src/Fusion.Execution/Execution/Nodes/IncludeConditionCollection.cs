@@ -2,7 +2,7 @@ using System.Collections;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
 
-internal class IncludeConditionCollection : ICollection<IncludeCondition>
+internal sealed class IncludeConditionCollection : ICollection<IncludeCondition>
 {
     private readonly OrderedDictionary<IncludeCondition, int> _dictionary = [];
     private readonly int _maxAllowedConditions;

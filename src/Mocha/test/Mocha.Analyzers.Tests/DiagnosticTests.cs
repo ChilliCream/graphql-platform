@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class DiagnosticTests
+public sealed class DiagnosticTests
 {
     [Fact]
     public async Task MO0001_CommandWithNoHandler_ReportsWarning()

@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The default coordinate reference system `26918` was not found.\n      Register it on the schema with `.AddSpatialTypes(x => x.DefaultSRID(26918).AddAddCoordinateSystemFromString(26918, \"...\"))`",
+      "message": "The coordinate reference system '26918' is not supported by this server",
       "path": [
         "test"
       ],

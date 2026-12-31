@@ -66,7 +66,7 @@ public sealed class RunFailureReportingTests
         // assert
         var tracking = Assert.IsType<MessageTrackingException>(error);
         Assert.StartsWith(
-            "The run failed: RemoteErrorException: Remote error occurred: Exception - "
+            "The run failed: RemoteErrorException: Remote error occurred: 'Exception' - "
                 + "stock service faulted. ",
             tracking.Headline());
         Assert.DoesNotContain("shelf full", tracking.Headline());

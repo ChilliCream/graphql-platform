@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class IntegrationTests(AuthorFixture authorFixture) : IClassFixture<AuthorFixture>
+public sealed class IntegrationTests(AuthorFixture authorFixture) : IClassFixture<AuthorFixture>
 {
     private readonly Author[] _authors = authorFixture.Authors;
 
@@ -845,7 +845,7 @@ public class IntegrationTests(AuthorFixture authorFixture) : IClassFixture<Autho
         var error = await Assert.ThrowsAsync<SchemaException>(Error);
         error.Errors[0].Message.MatchInlineSnapshot(
             """
-            The field `DuplicateAttribute.addBook` declares the data middleware `UseFiltering` more than once.
+            The field 'DuplicateAttribute.addBook' declares the data middleware 'UseFiltering' more than once.
             """);
     }
 

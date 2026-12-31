@@ -252,15 +252,19 @@ export function OutboxVisual() {
         }
       };
 
-      const writeTyped = (prefix: string, segs: readonly Seg[], n: number) => {
+      const writeTyped = (
+        prefix: string,
+        segments: readonly Seg[],
+        n: number,
+      ) => {
         let cum = 0;
-        for (let i = 0; i < segs.length; i++) {
+        for (let i = 0; i < segments.length; i++) {
           const el = E.get(prefix + i);
           if (el) {
-            const len = Math.max(0, Math.min(segs[i].t.length, n - cum));
-            el.textContent = segs[i].t.slice(0, len);
+            const len = Math.max(0, Math.min(segments[i].t.length, n - cum));
+            el.textContent = segments[i].t.slice(0, len);
           }
-          cum += segs[i].t.length;
+          cum += segments[i].t.length;
         }
       };
 
@@ -427,7 +431,7 @@ export function OutboxVisual() {
           setO("p2", 0);
         }
         const rt = ramp(t, 6645, 6975) * (1 - ramp(t, 7620, 8070));
-        setO("redeliv", rt * 0.9);
+        setO("redelivery", rt * 0.9);
         setRing("ringA", ((t - 7500 + T) % T) / 700, 3, 11);
         const e4 = t < 7650 ? ramp(t, 7500, 7650) : 1 - ramp(t, 7650, 8475);
         setO("inEchoA", Math.max(0, e4) * 0.75);
@@ -1022,7 +1026,7 @@ export function OutboxVisual() {
             </g>
           ))}
           <text
-            ref={set("redeliv")}
+            ref={set("redelivery")}
             x={L.midX}
             y={LANE_Y + 28}
             textAnchor="middle"

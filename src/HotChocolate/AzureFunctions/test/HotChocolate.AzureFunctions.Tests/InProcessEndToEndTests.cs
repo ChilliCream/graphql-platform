@@ -9,7 +9,7 @@ using Newtonsoft.Json.Linq;
 
 namespace HotChocolate.AzureFunctions.Tests;
 
-public class InProcessEndToEndTests
+public sealed class InProcessEndToEndTests
 {
     [Theory]
     [InlineData(null)]

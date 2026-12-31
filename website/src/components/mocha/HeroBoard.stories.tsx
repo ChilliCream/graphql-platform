@@ -7,7 +7,7 @@ const meta = {
   component: HeroBoard,
   parameters: { layout: "fullscreen" },
   // The board pre-renders once but then runs a canvas rAF loop (breathing
-  // node halos, travelling message pulses), so visual snapshots would be
+  // node halos, traveling message pulses), so visual snapshots would be
   // nondeterministic.
   tags: ["no-snapshot"],
   decorators: [

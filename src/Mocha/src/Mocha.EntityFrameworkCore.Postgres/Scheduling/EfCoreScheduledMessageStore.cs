@@ -156,11 +156,7 @@ internal sealed class EfCoreScheduledMessageStore(
 
     private static Guid NewVersion()
     {
-#if NET9_0_OR_GREATER
         return Guid.CreateVersion7();
-#else
-        return Guid.NewGuid();
-#endif
     }
 
     /// <summary>

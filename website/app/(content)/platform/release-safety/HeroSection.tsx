@@ -77,7 +77,7 @@ const HERO_DIFF: readonly HeroDiffLine[] = [
     sign: " ",
     code: (
       <>
-        {tk.kw("type")} {tk.ty("Order")} {tk.punc("{")}
+        {tk.kw("type")} {tk.ty("Order")} {tk.punctuation("{")}
       </>
     ),
   },
@@ -90,7 +90,7 @@ const HERO_DIFF: readonly HeroDiffLine[] = [
       <>
         {"  "}
         {tk.fld("id")}
-        {tk.punc(": ID!")}
+        {tk.punctuation(": ID!")}
       </>
     ),
   },
@@ -103,7 +103,7 @@ const HERO_DIFF: readonly HeroDiffLine[] = [
       <>
         {"  "}
         {tk.fld("totalAmount")}
-        {tk.punc(": ")}
+        {tk.punctuation(": ")}
         {tk.ty("Money!")}
       </>
     ),
@@ -118,7 +118,7 @@ const HERO_DIFF: readonly HeroDiffLine[] = [
       <>
         {"  "}
         {tk.fld("total")}
-        {tk.punc(": ")}
+        {tk.punctuation(": ")}
         {tk.ty("Float!")}
       </>
     ),
@@ -134,7 +134,7 @@ const HERO_DIFF: readonly HeroDiffLine[] = [
       <>
         {"  "}
         {tk.fld("status")}
-        {tk.punc(": ")}
+        {tk.punctuation(": ")}
         {tk.ty("OrderStatus!")}
       </>
     ),
@@ -148,9 +148,9 @@ const HERO_DIFF: readonly HeroDiffLine[] = [
       <>
         {"  "}
         {tk.fld("placedAt")}
-        {tk.punc(": ")}
+        {tk.punctuation(": ")}
         {tk.ty("DateTime")} {tk.dir("@deprecated")}
-        {tk.punc('(reason: "use createdAt")')}
+        {tk.punctuation('(reason: "use createdAt")')}
       </>
     ),
     status: "dangerous",
@@ -160,7 +160,7 @@ const HERO_DIFF: readonly HeroDiffLine[] = [
     old: 45,
     nw: 46,
     sign: " ",
-    code: <>{tk.punc("}")}</>,
+    code: <>{tk.punctuation("}")}</>,
   },
 ];
 

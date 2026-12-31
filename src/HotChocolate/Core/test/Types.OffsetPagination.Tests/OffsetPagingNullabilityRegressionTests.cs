@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class OffsetPagingNullabilityRegressionTests
+public sealed class OffsetPagingNullabilityRegressionTests
 {
     [Fact]
     public async Task OffsetPaging_TaskEnumerableOfNonNullReferenceType_Infers_NonNull_Items()

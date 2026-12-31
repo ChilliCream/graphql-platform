@@ -6,7 +6,7 @@ using HotChocolate.Fusion.Packaging;
 namespace HotChocolate.Fusion.Aspire.Nitro;
 
 /// <summary>
-/// Builds fusion archives that stand in for the fusion configurations that Nitro serves.
+/// Builds Fusion archives that stand in for the Fusion configurations that Nitro serves.
 /// </summary>
 internal static class NitroTestArchive
 {
@@ -34,7 +34,7 @@ internal static class NitroTestArchive
 
     /// <summary>
     /// Creates an archive that carries the schema and the settings of every source schema, which
-    /// is what a fusion configuration of Nitro looks like.
+    /// is what a Fusion configuration of Nitro looks like.
     /// </summary>
     public static async Task<byte[]> CreateAsync(
         CancellationToken cancellationToken,
@@ -81,7 +81,7 @@ internal static class NitroTestArchive
 }
 
 /// <summary>
-/// A source schema of a fusion configuration that Nitro serves.
+/// A source schema of a Fusion configuration that Nitro serves.
 /// </summary>
 /// <param name="Name">
 /// The name of the source schema.

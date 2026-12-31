@@ -28,6 +28,8 @@ public static class FilterConventionDescriptorExtensions
             .AddDefaultOperations()
             .BindDefaultTypes(compatibilityMode)
             .MaxAllowedFilterOperations(FilterConventionConfiguration.DefaultMaxAllowedFilterOperations)
+            .MaxAllowedListOperationDepth(
+                FilterConventionConfiguration.DefaultMaxAllowedListOperationDepth)
             .UseQueryableProvider();
 
     /// <summary>

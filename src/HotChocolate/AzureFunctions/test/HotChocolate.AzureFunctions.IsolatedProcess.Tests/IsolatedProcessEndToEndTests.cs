@@ -14,7 +14,7 @@ using Newtonsoft.Json.Linq;
 
 namespace HotChocolate.AzureFunctions.IsolatedProcess.Tests;
 
-public class IsolatedProcessEndToEndTests
+public sealed class IsolatedProcessEndToEndTests
 {
     [Theory]
     [InlineData(null)]

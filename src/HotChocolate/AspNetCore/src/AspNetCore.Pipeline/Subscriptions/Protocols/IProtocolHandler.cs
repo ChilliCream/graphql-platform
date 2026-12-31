@@ -51,7 +51,7 @@ public interface IProtocolHandler
     /// The socket session.
     /// </param>
     /// <param name="operationSessionId">
-    /// The operation session id.
+    /// The operation session ID.
     /// </param>
     /// <param name="result">
     /// The query result object.
@@ -72,7 +72,7 @@ public interface IProtocolHandler
     /// The socket session.
     /// </param>
     /// <param name="operationSessionId">
-    /// The operation session id.
+    /// The operation session ID.
     /// </param>
     /// <param name="errors">
     /// The validation or syntax errors.
@@ -94,7 +94,7 @@ public interface IProtocolHandler
     /// The socket session.
     /// </param>
     /// <param name="operationSessionId">
-    /// The operation session id.
+    /// The operation session ID.
     /// </param>
     /// <param name="cancellationToken">
     /// The cancellation token.

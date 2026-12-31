@@ -8,7 +8,7 @@ using RabbitMQ.Client;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQMessageEnvelopeFormatterTests
+public sealed class RabbitMQMessageEnvelopeFormatterTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 8, 12, 10, 30, 0, TimeSpan.Zero);
     private static readonly TimeProvider s_timeProvider = new FakeTimeProvider(s_now);

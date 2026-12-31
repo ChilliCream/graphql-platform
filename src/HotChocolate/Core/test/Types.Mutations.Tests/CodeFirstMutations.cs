@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class CodeFirstMutations
+public sealed class CodeFirstMutations
 {
     [Fact]
     public async Task SimpleMutation_Inferred()

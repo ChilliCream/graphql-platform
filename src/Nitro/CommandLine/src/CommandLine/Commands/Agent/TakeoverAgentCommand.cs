@@ -127,7 +127,7 @@ internal sealed class TakeoverAgentCommand : Command
     }
 
     private static ExitException UnknownActor(string actor)
-        => new($"Unknown actor '{actor}'. Run `nitro agent list` to see the actors this workspace knows.");
+        => new($"Unknown actor '{actor}'. Run 'nitro agent list' to see the actors this workspace knows.");
 
     private static ExitException DeletedActor(string actor)
         => new($"Agent '{actor}' was deleted.");

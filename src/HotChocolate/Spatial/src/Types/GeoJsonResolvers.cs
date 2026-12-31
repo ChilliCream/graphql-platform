@@ -3,7 +3,7 @@ using static HotChocolate.Types.Spatial.ThrowHelper;
 
 namespace HotChocolate.Types.Spatial;
 
-internal class GeoJsonResolvers
+internal sealed class GeoJsonResolvers
 {
     public Coordinate[][] GetGeometryCollectionCoordinates(
         [Parent] GeometryCollection collection)

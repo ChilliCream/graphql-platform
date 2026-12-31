@@ -15,7 +15,7 @@ namespace HotChocolate.Fusion;
 /// entity lookup. Exercises a transport-unavailable lookup, a subgraph field error, a wrong-typed
 /// relay node key, and an unavailable non-null mutation root.
 /// </summary>
-public class MutationErrorBehaviorTests : FusionTestBase
+public sealed class MutationErrorBehaviorTests : FusionTestBase
 {
     [Fact]
     public async Task Mutation_Should_NullFieldAndReportError_When_LookupSubgraphUnavailable()

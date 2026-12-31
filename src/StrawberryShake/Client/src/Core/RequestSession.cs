@@ -1,6 +1,6 @@
 namespace StrawberryShake;
 
-internal class RequestSession : IDisposable
+internal sealed class RequestSession : IDisposable
 {
     private readonly CancellationTokenSource _cts;
     private bool _disposed;

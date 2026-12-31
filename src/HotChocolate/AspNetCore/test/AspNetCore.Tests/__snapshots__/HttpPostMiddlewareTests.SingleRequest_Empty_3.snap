@@ -4,7 +4,7 @@
   "Data": null,
   "Errors": [
     {
-      "message": "Request must contain either a query or a document id.",
+      "message": "Request must contain either a query or a document ID.",
       "extensions": {
         "code": "HC0012"
       }

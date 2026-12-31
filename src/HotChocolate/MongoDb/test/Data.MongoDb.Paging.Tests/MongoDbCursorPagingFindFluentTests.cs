@@ -10,7 +10,7 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace HotChocolate.Data.MongoDb.Paging;
 
-public class MongoDbCursorPagingFindFluentTests
+public sealed class MongoDbCursorPagingFindFluentTests
 {
     private readonly List<Foo> _foos =
     [

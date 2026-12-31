@@ -10,7 +10,7 @@ namespace Mocha.Transport.RabbitMQ.Tests.Descriptors;
 /// Verifies the identity, endpoint materialization, convergence, saga placement, and axis-A claim
 /// behavior of the unified <c>t.Queue(name)</c> API.
 /// </summary>
-public class RabbitMQUnifiedQueueTests
+public sealed class RabbitMQUnifiedQueueTests
 {
     [Fact]
     public void Queue_Should_CreateEndpoint_When_ConsumerAttached()

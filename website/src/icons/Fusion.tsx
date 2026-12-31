@@ -18,8 +18,8 @@ export const FUSION_ARTWORK = { width: 59, height: 84 };
  * sized and positioned with CSS. Decorative by default.
  */
 export function Fusion({ className, style }: FusionProps) {
-  // Gradient ids must be unique per instance: the icon is rendered several
-  // times on a page (e.g. responsive layouts), and shared ids collide so a
+  // Gradient IDs must be unique per instance: the icon is rendered several
+  // times on a page (e.g. responsive layouts), and shared IDs collide so a
   // hidden duplicate can steal the reference and blank out the visible fill.
   const uid = useId();
   const spectrumId = `fusion-spectrum-${uid}`;

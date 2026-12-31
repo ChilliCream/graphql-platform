@@ -5,7 +5,7 @@ using CookieCrumble;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Topology;
 
-public class RabbitMQExplicitTopologyTests
+public sealed class RabbitMQExplicitTopologyTests
 {
     [Fact]
     public void Describe_Should_OmitConventionEntities_When_ExplicitBindingAndQueueInheritsDefault()

@@ -1,6 +1,6 @@
 namespace StrawberryShake.Json;
 
-public class JsonSerializationHelperTests
+public sealed class JsonSerializationHelperTests
 {
     [Fact]
     public void ReadScalarList()

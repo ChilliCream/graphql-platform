@@ -336,7 +336,7 @@ public sealed class FusionPolicyDirectiveTests : FusionTestBase
         // assert
         Assert.IsType<DirectiveParserException>(exception);
         Assert.Equal(
-            "The `scopes` argument of @fusion__policy must be a list of string lists.",
+            "The 'scopes' argument of @fusion__policy must be a list of string lists.",
             exception.Message);
     }
 }

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class Issue8407ProbeTests
+public sealed class Issue8407ProbeTests
 {
     [Fact]
     public async Task Sorting_With_Navigation_OrderBy_In_Projection_Does_Not_Throw()

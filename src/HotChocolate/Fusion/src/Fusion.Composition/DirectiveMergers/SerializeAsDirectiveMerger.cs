@@ -13,7 +13,7 @@ using DirectiveNames = HotChocolate.Fusion.WellKnownDirectiveNames;
 
 namespace HotChocolate.Fusion.DirectiveMergers;
 
-internal class SerializeAsDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
+internal sealed class SerializeAsDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
     : DirectiveMergerBase(mergeBehavior)
 {
     public override string DirectiveName => DirectiveNames.SerializeAs;

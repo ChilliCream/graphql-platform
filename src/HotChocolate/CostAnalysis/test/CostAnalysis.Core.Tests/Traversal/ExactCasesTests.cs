@@ -1,6 +1,6 @@
 namespace HotChocolate.CostAnalysis;
 
-public class ExactCasesTests
+public sealed class ExactCasesTests
 {
     [Fact]
     public void Evaluate_Should_Take_The_Max_Not_The_Sum_When_Type_Branches_Are_Mutually_Exclusive()

@@ -8,7 +8,7 @@ using IOPath = System.IO.Path;
 
 namespace HotChocolate.Data;
 
-public class InterfaceFieldProjectionTests : IDisposable
+public sealed class InterfaceFieldProjectionTests : IDisposable
 {
     private readonly string _fileName = IOPath.Combine(
         IOPath.GetTempPath(),

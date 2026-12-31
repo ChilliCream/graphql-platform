@@ -13,7 +13,7 @@ using NonNullTypeNode = HotChocolate.Language.NonNullTypeNode;
 
 namespace HotChocolate.Authorization;
 
-public class AnnotationBasedAuthorizationTests
+public sealed class AnnotationBasedAuthorizationTests
 {
     [Fact]
     public async Task Authorize_Person_NoAccess()

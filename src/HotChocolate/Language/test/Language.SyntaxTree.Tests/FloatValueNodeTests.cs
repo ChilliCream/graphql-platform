@@ -3,7 +3,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Language.SyntaxTree;
 
-public class FloatValueNodeTests
+public sealed class FloatValueNodeTests
 {
     [InlineData("1.568")]
     [InlineData("2.0")]

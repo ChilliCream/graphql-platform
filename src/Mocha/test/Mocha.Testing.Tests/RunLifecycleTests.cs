@@ -142,7 +142,7 @@ public sealed class RunLifecycleTests
         await finished.Task.WaitAsync(ct);
 
         // assert
-        Assert.IsAssignableFrom<OperationCanceledException>(cancelled);
+        Assert.IsType<OperationCanceledException>(cancelled, exactMatch: false);
         Assert.True(actionWasRunning);
         var refused = Assert.IsType<MessageTrackingException>(refusal);
         Assert.Equal(WorkLeftRunning, refused.Headline());

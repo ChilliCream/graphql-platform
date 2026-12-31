@@ -5,7 +5,7 @@ using HotChocolate.Language;
 namespace HotChocolate.Fusion.Execution.Caching;
 
 /// <summary>
-/// Caches normalized operation documents by operation id.
+/// Caches normalized operation documents by operation ID.
 /// </summary>
 internal sealed class NormalizedDocumentCache(int capacity = 256)
 {

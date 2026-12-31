@@ -5,7 +5,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Serialization;
 
-public class SchemaFormatterTests
+public sealed class SchemaFormatterTests
 {
     [Fact]
     public void FormatAsString_Schema_Is_Null_Throws()

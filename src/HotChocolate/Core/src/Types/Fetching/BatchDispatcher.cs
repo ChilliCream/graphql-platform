@@ -23,11 +23,7 @@ public sealed partial class BatchDispatcher : IBatchDispatcher
     private const long MinEscalationThresholdUs = 2_000;
 
     private readonly AsyncAutoResetEvent _signal = new();
-#if NET9_0_OR_GREATER
     private readonly Lock _sync = new();
-#else
-    private readonly object _sync = new();
-#endif
     private readonly HashSet<Batch> _enqueuedBatches = [];
     private readonly IDataLoaderDiagnosticEvents _diagnosticEvents;
     private readonly BatchDispatcherOptions _options;

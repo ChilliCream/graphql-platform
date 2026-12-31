@@ -86,11 +86,7 @@ public sealed class ContinuousTask : IAsyncDisposable
 
         if (!_completion.IsCancellationRequested)
         {
-#if NET8_0_OR_GREATER
             await _completion.CancelAsync().ConfigureAwait(false);
-#else
-            _completion.Cancel();
-#endif
         }
 
         // Wait for the background loop to finish before disposing the CTS.

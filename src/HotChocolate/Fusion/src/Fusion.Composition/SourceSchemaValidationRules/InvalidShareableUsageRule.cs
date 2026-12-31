@@ -19,7 +19,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// unambiguous.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Invalid-Shareable-Usage">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Invalid-Shareable-Usage">
 /// Specification
 /// </seealso>
 internal sealed class InvalidShareableUsageRule : IEventHandler<OutputFieldEvent>

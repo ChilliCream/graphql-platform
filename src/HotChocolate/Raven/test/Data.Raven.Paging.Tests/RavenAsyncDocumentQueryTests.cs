@@ -12,7 +12,7 @@ using Raven.Client.Documents.Session;
 namespace HotChocolate.Data;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class RavenAsyncDocumentQueryTests
+public sealed class RavenAsyncDocumentQueryTests
 {
     private readonly List<Foo> _foos =
     [
@@ -416,12 +416,10 @@ public class RavenAsyncDocumentQueryTests
                         .Use(
                             next => async context =>
                             {
-                                using (var session = database.OpenAsyncSession())
-                                {
-                                    context.LocalContextData =
-                                        context.LocalContextData.SetItem("session", session);
-                                    await next(context);
-                                }
+                                using var session = database.OpenAsyncSession();
+                                context.LocalContextData =
+                                    context.LocalContextData.SetItem("session", session);
+                                await next(context);
                             })
                         .Use(
                             next => async context =>
@@ -442,12 +440,10 @@ public class RavenAsyncDocumentQueryTests
                         .Use(
                             next => async context =>
                             {
-                                using (var session = database.OpenAsyncSession())
-                                {
-                                    context.LocalContextData =
-                                        context.LocalContextData.SetItem("session", session);
-                                    await next(context);
-                                }
+                                using var session = database.OpenAsyncSession();
+                                context.LocalContextData =
+                                    context.LocalContextData.SetItem("session", session);
+                                await next(context);
                             })
                         .Use(
                             next => async context =>

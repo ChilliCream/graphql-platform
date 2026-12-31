@@ -15,11 +15,7 @@ namespace CookieCrumble;
 
 public class Snapshot
 {
-#if NET9_0_OR_GREATER
     private static readonly Lock s_sync = new();
-#else
-    private static readonly object s_sync = new();
-#endif
     private static readonly Encoding s_utf8 = Encoding.UTF8;
     private static ImmutableStack<ISnapshotValueFormatter> s_formatters =
         CreateRange(new ISnapshotValueFormatter[]

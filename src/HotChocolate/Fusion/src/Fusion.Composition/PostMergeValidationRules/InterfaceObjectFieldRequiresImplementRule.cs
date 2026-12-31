@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// that collides with a less specific interface's default. An unmarked collision fails composition
 /// with an <c>INTERFACE_OBJECT_FIELD_REQUIRES_IMPLEMENT</c> error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Interface-Object-Field-Requires-Implement">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Interface-Object-Field-Requires-Implement">
 /// Specification
 /// </seealso>
 internal sealed class InterfaceObjectFieldRequiresImplementRule : IEventHandler<SchemaEvent>

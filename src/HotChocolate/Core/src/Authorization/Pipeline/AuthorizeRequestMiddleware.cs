@@ -12,7 +12,7 @@ internal sealed class AuthorizeRequestMiddleware(
         if (!context.TryGetOperationDocument(out var document, out var documentId))
         {
             throw new InvalidOperationException(
-                "The document or document id is not set.");
+                "The document or document ID is not set.");
         }
 
         var directives = context.GetAuthorizeDirectives();

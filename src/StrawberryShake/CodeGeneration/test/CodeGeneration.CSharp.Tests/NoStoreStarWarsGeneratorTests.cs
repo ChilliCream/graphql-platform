@@ -2,7 +2,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class NoStoreStarWarsGeneratorTests
+public sealed class NoStoreStarWarsGeneratorTests
 {
     [Fact]
     public void Interface_With_Default_Names()

@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class CostTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class CostTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task Request_No_Cost_Header()

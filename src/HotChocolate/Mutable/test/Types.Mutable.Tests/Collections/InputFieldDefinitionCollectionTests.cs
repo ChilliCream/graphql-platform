@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Mutable;
 
-public class InputFieldDefinitionCollectionTests
+public sealed class InputFieldDefinitionCollectionTests
 {
     [Fact]
     public void Add_Should_SetDeclaringMember_When_OwnerIsInputObjectType()

@@ -2,7 +2,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class InterfaceFieldDescriptorTests : DescriptorTestBase
+public sealed class InterfaceFieldDescriptorTests : DescriptorTestBase
 {
     [Fact]
     public void Type_Syntax_Type_Null()

@@ -4,7 +4,7 @@ using HotChocolate.Transport.Http;
 
 namespace HotChocolate.Fusion;
 
-public class GlobalObjectIdentificationTests : FusionTestBase
+public sealed class GlobalObjectIdentificationTests : FusionTestBase
 {
     [Fact]
     public async Task Node_Entry_With_Required_Field_And_Nested_Lookup()
@@ -2266,6 +2266,98 @@ public class GlobalObjectIdentificationTests : FusionTestBase
 
         // assert
         await MatchSnapshotAsync(gateway, request, result);
+    }
+
+    [Fact]
+    public async Task Node_Should_MergeSharedObjectFieldWithRequire_When_SubFieldLivesInAnotherSchema()
+    {
+        // arrange
+        using var accounts = CreateSourceSchema(
+            "ACCOUNTS",
+            """
+            type Query {
+              node(id: ID!): Node @lookup @shareable
+              accountById(id: ID!): Account @lookup
+            }
+
+            interface Node {
+              id: ID!
+            }
+
+            type Account implements Node @key(fields: "id") {
+              id: ID!
+              tier: String!
+              settings: AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canRename: Boolean!
+            }
+            """);
+        using var billing = CreateSourceSchema(
+            "BILLING",
+            """
+            type Query {
+              accountById(id: ID!): Account @lookup @internal
+            }
+
+            type Account @key(fields: "id") {
+              id: ID!
+              settings(tier: String! @require(field: "tier")): AccountSettings! @shareable
+            }
+
+            type AccountSettings {
+              canManageBilling: Boolean!
+            }
+            """);
+
+        using var gateway = await CreateCompositeSchemaAsync(
+        [
+            ("ACCOUNTS", accounts),
+            ("BILLING", billing)
+        ]);
+
+        // act
+        using var client = GraphQLHttpClient.Create(gateway.CreateClient());
+
+        var request = new OperationRequest(
+            """
+            query GetAccount($id: ID!) {
+              node(id: $id) {
+                ... on Account {
+                  settings {
+                    canRename
+                    canManageBilling
+                  }
+                }
+              }
+            }
+            """,
+            variables: new Dictionary<string, object?>
+            {
+                ["id"] = /* Account:1 */ "QWNjb3VudDox"
+            });
+
+        using var result = await client.PostAsync(
+            request,
+            new Uri("http://localhost:5000/graphql"),
+            TestContext.Current.CancellationToken);
+
+        // assert
+        await AssertAndMatchSnapshotAsync(
+            gateway,
+            request,
+            result,
+            results =>
+            {
+                var response = Assert.Single(results);
+                Assert.Equal(JsonValueKind.Undefined, response.Errors.ValueKind);
+                Assert.Equal(
+                    """
+                    {"node":{"settings":{"canRename":true,"canManageBilling":true}}}
+                    """,
+                    response.Data.GetRawText());
+            });
     }
 
     private Task<Gateway> CreateNodeEntryWithRequiredFieldGatewayAsync()

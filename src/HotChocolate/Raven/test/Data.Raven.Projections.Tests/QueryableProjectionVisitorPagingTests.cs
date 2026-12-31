@@ -6,7 +6,7 @@ using HotChocolate.Types.Descriptors;
 namespace HotChocolate.Data.Raven;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableProjectionVisitorPagingTests
+public sealed class QueryableProjectionVisitorPagingTests
 {
     private static readonly Foo[] s_fooEntities =
     [

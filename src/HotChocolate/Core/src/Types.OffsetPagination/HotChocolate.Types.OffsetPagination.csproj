@@ -15,19 +15,4 @@
     <ProjectReference Include="..\Types\HotChocolate.Types.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\OffsetResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>OffsetResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\OffsetResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>OffsetResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
 </Project>

@@ -378,7 +378,7 @@ export default async function ComparisonSlugPage({ params }: PageProps) {
               {frontmatter.featuredVideoId ? (
                 <YouTubeVideo
                   videoId={frontmatter.featuredVideoId}
-                  playlabel={`Play ${current.title}`}
+                  playLabel={`Play ${current.title}`}
                 />
               ) : featuredImage ? (
                 <Picture

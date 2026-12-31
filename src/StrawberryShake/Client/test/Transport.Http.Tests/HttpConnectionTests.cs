@@ -8,7 +8,7 @@ using StrawberryShake.Json;
 
 namespace StrawberryShake.Transport.Http;
 
-public class HttpConnectionTests : ServerTestBase
+public sealed class HttpConnectionTests : ServerTestBase
 {
     public HttpConnectionTests(TestServerFactory serverFactory)
         : base(serverFactory)

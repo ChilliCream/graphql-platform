@@ -41,6 +41,7 @@
           },
           "Value": "items"
         },
+        "IsFieldNameQuoted": false,
         "Arguments": [],
         "TypeName": null,
         "PathSegment": null
@@ -99,6 +100,7 @@
       },
       "Value": "city"
     },
+    "IsFieldNameQuoted": false,
     "Arguments": [],
     "TypeName": null,
     "PathSegment": null

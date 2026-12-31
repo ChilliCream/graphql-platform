@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Mocha.Mediator.Tests;
 
-public class MediatorDispatchTests
+public sealed class MediatorDispatchTests
 {
     [Fact]
     public async Task SendAsync_Should_DispatchToHandler_When_VoidCommandSent()

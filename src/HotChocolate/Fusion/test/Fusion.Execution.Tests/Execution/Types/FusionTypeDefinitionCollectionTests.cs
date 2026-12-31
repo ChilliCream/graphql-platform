@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Fusion.Execution.Types;
 
-public class FusionTypeDefinitionCollectionTests : FusionTestBase
+public sealed class FusionTypeDefinitionCollectionTests : FusionTestBase
 {
     [Fact]
     public void GetType_Should_Resolve_Type_When_Utf8Name_Matches_Accessible_Type()

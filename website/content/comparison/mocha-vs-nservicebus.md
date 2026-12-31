@@ -541,7 +541,6 @@ This is where some of Mocha's architectural choices become especially visible. H
 | Native AOT           | Yes                                                                                                    | No                                                 |
 | OpenTelemetry        | Yes                                                                                                    | Yes                                                |
 | Test harness         | <FeatureStatus status="planned" href="https://github.com/ChilliCream/graphql-platform/issues/11038" /> | Yes                                                |
-| Target frameworks    | .NET 8 to 11                                                                                           | .NET 10 (v10), .NET 8 (v9)                         |
 
 # A Different Approach to .NET Messaging
 

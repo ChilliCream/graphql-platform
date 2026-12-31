@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.SourceSchemaValidationRules;
 /// additional nested fields from the local schema, conflicting with the notion of an external field
 /// whose definition resides elsewhere.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-External-Provides-Collision">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-External-Provides-Collision">
 /// Specification
 /// </seealso>
 internal sealed class ExternalProvidesCollisionRule : IEventHandler<OutputFieldEvent>

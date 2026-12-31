@@ -23,7 +23,7 @@ internal sealed class McpFeatureCollectionDetailPrompt
     public static McpFeatureCollectionDetailPrompt From(IMcpFeatureCollectionDetailPrompt_McpFeatureCollection data)
         => new(data);
 
-    public class McpFeatureCollectionDetailPromptResult
+    public sealed class McpFeatureCollectionDetailPromptResult
     {
         public required string Id { get; init; }
 

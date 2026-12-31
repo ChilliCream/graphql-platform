@@ -1,6 +1,6 @@
 "errors": [
   {
-    "message": "The specified fragment `undefinedFragment` does not exist.",
+    "message": "The specified fragment 'undefinedFragment' does not exist.",
     "locations": [
       {
         "line": 3,

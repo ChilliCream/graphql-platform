@@ -3,7 +3,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Utilities;
 
-public class ChunkedArrayWriterTests
+public sealed class ChunkedArrayWriterTests
 {
     [Theory]
     [InlineData(JsonMemory.BufferSize - 20, 40)]

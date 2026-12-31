@@ -1,6 +1,6 @@
 namespace HotChocolate.Validation.Options;
 
-public class ValidationOptionsTests
+public sealed class ValidationOptionsTests
 {
     [InlineData(5, 5)]
     [InlineData(1, 1)]

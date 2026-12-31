@@ -32,7 +32,7 @@ namespace HotChocolate.Types.Composite;
 /// </code>
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--key"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--key"/>
 /// </para>
 /// </summary>
 [AttributeUsage(
@@ -71,7 +71,7 @@ public class EntityKeyAttribute : DescriptorAttribute
 
             default:
                 throw new NotSupportedException(
-                    $"The {descriptor.GetType().Name} descriptor is not supported.");
+                    $"The '{descriptor.GetType().Name}' descriptor is not supported.");
         }
     }
 }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using HotChocolate.Execution;
 using HotChocolate.Language;
@@ -7,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class DateTimeTypeTests
+public sealed class DateTimeTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()
@@ -65,22 +64,14 @@ public class DateTimeTypeTests
 
         // assert
         Assert.Equal(
-            "DateTime cannot coerce the given literal of type `StringValue` to a runtime value.",
+            "'DateTime' cannot coerce the given literal of type 'StringValue' to a runtime value.",
             Assert.Throws<LeafCoercionException>(Action).Message);
     }
 
-    [Theory]
-    [InlineData("en-US")]
-    [InlineData("en-AU")]
-    [InlineData("en-GB")]
-    [InlineData("de-CH")]
-    [InlineData("de-de")]
-    public void CoerceInputLiteral_DifferentCulture(string cultureName)
+    [CulturedFact(["en-US", "en-AU", "en-GB", "de-CH", "de-DE"])]
+    public void CoerceInputLiteral_DifferentCulture()
     {
         // arrange
-        Thread.CurrentThread.CurrentCulture =
-            CultureInfo.GetCultureInfo(cultureName);
-
         var type = new DateTimeType();
         var literal = new StringValueNode("2018-06-29T08:46:14+04:00");
         var expectedDateTime = new DateTimeOffset(

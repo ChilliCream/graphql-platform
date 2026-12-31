@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Pagination;
 
-public class EdgeTests
+public sealed class EdgeTests
 {
     [InlineData("abc", "cde")]
     [InlineData("cde", null)]

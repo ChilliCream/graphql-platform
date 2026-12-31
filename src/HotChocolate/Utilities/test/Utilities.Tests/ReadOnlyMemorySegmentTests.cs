@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace HotChocolate.Buffers;
 
-public class ReadOnlyMemorySegmentTests
+public sealed class ReadOnlyMemorySegmentTests
 {
     [Fact]
     public void Span_Should_ReturnEntireArray_When_ConstructedFromArray()

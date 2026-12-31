@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree.Utilities.PrettierParity;
 
-public class PrettierParityTests
+public sealed class PrettierParityTests
 {
     [Theory]
     [InlineData("lists/lists.graphql")]

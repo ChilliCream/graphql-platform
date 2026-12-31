@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingIncrementalGeneratorTests
+public sealed class MessagingIncrementalGeneratorTests
 {
     [Fact]
     public async Task Generate_Should_RefreshMessageMetadata_When_OnlyMessageFileChanges()

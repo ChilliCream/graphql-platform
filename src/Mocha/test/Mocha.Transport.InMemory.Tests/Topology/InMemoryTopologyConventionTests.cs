@@ -5,7 +5,7 @@ using CookieCrumble;
 
 namespace Mocha.Transport.InMemory.Tests;
 
-public class InMemoryTopologyConventionTests
+public sealed class InMemoryTopologyConventionTests
 {
     [Fact]
     public void Topology_Should_MatchSnapshot_When_EventHandler()

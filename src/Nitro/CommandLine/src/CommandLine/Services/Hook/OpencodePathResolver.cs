@@ -33,5 +33,5 @@ internal sealed class OpencodePathResolver(
     private string ResolveProjectRoot()
         => Workspace.AgentWorkspace.FindLocation(fileSystem, fileSystem.GetCurrentDirectory())
             ?.CheckoutDirectory
-            ?? throw new ExitException("No agent workspace found. Run `nitro agent init` first.");
+            ?? throw new ExitException("No agent workspace found. Run 'nitro agent init' first.");
 }

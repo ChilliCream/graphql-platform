@@ -2,7 +2,7 @@ using HotChocolate.Types.Descriptors.Configurations;
 
 namespace HotChocolate.Types.Descriptors;
 
-internal class CompletedDependencyDescriptor
+internal sealed class CompletedDependencyDescriptor
     : DependencyDescriptorBase
     , ICompletedDependencyDescriptor
 {

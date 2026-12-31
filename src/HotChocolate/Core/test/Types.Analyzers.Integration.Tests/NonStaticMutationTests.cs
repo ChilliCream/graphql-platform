@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class NonStaticMutationTests
+public sealed class NonStaticMutationTests
 {
     [Fact]
     public async Task Mutation_Should_InvokeInstanceResolver_When_MutationConventionsAndDescriptorAttributeAreApplied()

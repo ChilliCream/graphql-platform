@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Sorting;
 
-public class SortingContextTests
+public sealed class SortingContextTests
 {
     [Fact]
     public async Task GetFields_Should_ReturnScalarField()

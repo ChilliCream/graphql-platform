@@ -8,7 +8,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class OperationMergePolicyTests : FusionTestBase
+public sealed class OperationMergePolicyTests : FusionTestBase
 {
     [Fact]
     public void Aggressive_Merges_Cross_Depth_Operations()

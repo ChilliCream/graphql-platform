@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class PunctuatorTokenReaderTests
+public sealed class PunctuatorTokenReaderTests
 {
     [Fact]
     public void ReadBangToken()

@@ -48,7 +48,7 @@ internal sealed class TypeMergeHelper
     /// composite named types are unified to the least restrictive declared supertype. Returns
     /// <c>false</c> when no such type exists (the fields are not mergeable).
     /// </summary>
-    /// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Least-Restrictive-Type">
+    /// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Least-Restrictive-Type">
     /// Specification
     /// </seealso>
     public static bool TryGetLeastRestrictiveType(

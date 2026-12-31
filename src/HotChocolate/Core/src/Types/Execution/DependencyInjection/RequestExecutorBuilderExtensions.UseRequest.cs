@@ -86,7 +86,7 @@ public static partial class RequestExecutorBuilderExtensions
                     if (index == -1)
                     {
                         throw new InvalidOperationException(
-                            $"The middleware with the key `{anchor}` was not found.");
+                            $"The middleware with the key '{anchor}' was not found.");
                     }
 
                     pipeline.Insert(before is not null ? index : index + 1, configuration);
@@ -170,7 +170,7 @@ public static partial class RequestExecutorBuilderExtensions
                     if (index == -1)
                     {
                         throw new InvalidOperationException(
-                            $"The middleware with the key `{anchor}` was not found.");
+                            $"The middleware with the key '{anchor}' was not found.");
                     }
 
                     pipeline.Insert(before is not null ? index : index + 1, configuration);
@@ -246,7 +246,7 @@ public static partial class RequestExecutorBuilderExtensions
                     if (index == -1)
                     {
                         throw new InvalidOperationException(
-                            $"The middleware with the key `{anchor}` was not found.");
+                            $"The middleware with the key '{anchor}' was not found.");
                     }
 
                     pipeline.Insert(before is not null ? index : index + 1, configuration);
@@ -337,7 +337,7 @@ public static partial class RequestExecutorBuilderExtensions
                     if (index == -1)
                     {
                         throw new InvalidOperationException(
-                            $"The middleware with the key `{anchor}` was not found.");
+                            $"The middleware with the key '{anchor}' was not found.");
                     }
 
                     pipeline.Insert(before is not null ? index : index + 1, configuration);

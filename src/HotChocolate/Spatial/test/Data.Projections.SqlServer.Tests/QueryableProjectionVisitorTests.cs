@@ -3,7 +3,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Data.Projections.Spatial;
 
-public class QueryableProjectionVisitorTests(PostgisResource resource)
+public sealed class QueryableProjectionVisitorTests(PostgisResource resource)
     : SchemaCache(resource)
     , IClassFixture<PostgisResource>
 {

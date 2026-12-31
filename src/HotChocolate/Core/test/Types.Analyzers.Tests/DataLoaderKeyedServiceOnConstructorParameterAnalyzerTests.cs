@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace HotChocolate.Types;
 
-public class DataLoaderKeyedServiceOnConstructorParameterAnalyzerTests
+public sealed class DataLoaderKeyedServiceOnConstructorParameterAnalyzerTests
 {
     [Fact]
     public async Task Analyze_Should_ReportDirectAndSourceDerivedKeyedServices_WhenOnDataLoaderConstructorParameters()

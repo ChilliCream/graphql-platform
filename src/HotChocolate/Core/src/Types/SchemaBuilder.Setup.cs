@@ -552,7 +552,7 @@ public partial class SchemaBuilder
             {
                 throw SchemaErrorBuilder.New()
                     .SetMessage(
-                        "Cannot register `{0}` as {1} type as it is not an object type. `{0}` is of type `{2}`.",
+                        "Cannot register '{0}' as {1} type as it is not an object type. '{0}' is of type '{2}'.",
                         namedType.Name,
                         operation,
                         namedType.GetType().FullName)
@@ -583,7 +583,8 @@ public partial class SchemaBuilder
         services.TryAddSingleton(static sp => sp.GetRequiredService<LazySchema>().Schema);
         services.TryAddSingleton<ISchemaDefinition>(sp => sp.GetRequiredService<LazySchema>().Schema);
 
-        // If there was now node id serializer registered, we will register the default one as a fallback.
+        // If there was no node ID serializer registered, we will register the default one as a
+        // fallback.
         services.TryAddSingleton<INodeIdSerializer>(static sp =>
         {
             var appServices = sp.GetService<IRootServiceProviderAccessor>()?.ServiceProvider;

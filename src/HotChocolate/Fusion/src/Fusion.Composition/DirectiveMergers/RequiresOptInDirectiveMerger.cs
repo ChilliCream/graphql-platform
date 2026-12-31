@@ -10,7 +10,7 @@ using DirectiveNames = HotChocolate.Types.DirectiveNames;
 
 namespace HotChocolate.Fusion.DirectiveMergers;
 
-internal class RequiresOptInDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
+internal sealed class RequiresOptInDirectiveMerger(DirectiveMergeBehavior mergeBehavior)
     : DirectiveMergerBase(mergeBehavior)
 {
     public override string DirectiveName => DirectiveNames.RequiresOptIn.Name;

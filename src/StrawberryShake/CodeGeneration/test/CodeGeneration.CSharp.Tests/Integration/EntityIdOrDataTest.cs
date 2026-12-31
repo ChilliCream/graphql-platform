@@ -4,7 +4,7 @@ using HotChocolate.Types;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.EntityIdOrData;
 
-public class EntityIdOrDataTest : ServerTestBase
+public sealed class EntityIdOrDataTest : ServerTestBase
 {
     public EntityIdOrDataTest(TestServerFactory serverFactory) : base(serverFactory)
     {

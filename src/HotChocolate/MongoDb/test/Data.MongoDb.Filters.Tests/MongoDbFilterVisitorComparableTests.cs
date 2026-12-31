@@ -7,7 +7,7 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace HotChocolate.Data.MongoDb.Filters;
 
-public class MongoDbFilterVisitorComparableTests
+public sealed class MongoDbFilterVisitorComparableTests
     : SchemaCache
 {
     private static readonly Foo[] s_fooEntities =

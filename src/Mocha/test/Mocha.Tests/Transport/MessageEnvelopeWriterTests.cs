@@ -6,7 +6,7 @@ using Mocha.Middlewares;
 
 namespace Mocha.Tests;
 
-public class MessageEnvelopeWriterTests
+public sealed class MessageEnvelopeWriterTests
 {
     [Fact]
     public void WriteMessage_Should_ProduceValidJson_When_AllFieldsPopulated()

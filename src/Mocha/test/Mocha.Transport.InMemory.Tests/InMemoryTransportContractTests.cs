@@ -160,8 +160,9 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
         Assert.Equal(
             [$"Enqueued {queue}", $"SettlementSkipped {queue}"],
             OrderedQueueFacts(recorder, messageId));
-        Assert.IsAssignableFrom<OperationCanceledException>(
-            recorder.Of(SettlementSkipped).Single().Exception);
+        Assert.IsType<OperationCanceledException>(
+            recorder.Of(SettlementSkipped).Single().Exception,
+            exactMatch: false);
         Assert.Single(recorder.Of(ReceiverStopped), f => f.Queue == queue);
     }
 
@@ -252,7 +253,7 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
         await queue.SendAsync(new MessageEnvelope(envelope) { MessageId = "accepted" }, TestToken);
 
         // assert
-        Assert.IsAssignableFrom<OperationCanceledException>(error);
+        Assert.IsType<OperationCanceledException>(error, exactMatch: false);
         Assert.Equal(["accepted"], recorder.Of(Enqueued).Select(f => f.MessageId));
     }
 

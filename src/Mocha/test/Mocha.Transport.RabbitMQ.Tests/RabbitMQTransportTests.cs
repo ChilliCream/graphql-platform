@@ -5,7 +5,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests;
 
-public class RabbitMQTransportTests
+public sealed class RabbitMQTransportTests
 {
     [Fact]
     public void TryGetDispatchEndpoint_Should_ResolveQueue_When_DestinationAddressUsed()

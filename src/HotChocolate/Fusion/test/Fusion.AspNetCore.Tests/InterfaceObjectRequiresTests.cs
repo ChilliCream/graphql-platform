@@ -10,7 +10,7 @@ namespace HotChocolate.Fusion;
 // @interfaceObject stand-in whose projected "username" field @requires the "name" field that
 // A owns; "name" is declared @external on the stand-in. Values produced by B's root list are
 // opaque: their concrete identity and A-owned fields are recovered through A's covering lookup.
-public class InterfaceObjectRequiresTests : FusionTestBase
+public sealed class InterfaceObjectRequiresTests : FusionTestBase
 {
     private const string SchemaA =
         """

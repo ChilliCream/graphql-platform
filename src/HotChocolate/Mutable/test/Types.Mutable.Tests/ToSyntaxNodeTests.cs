@@ -4,7 +4,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.Types.Mutable;
 
-public class ToSyntaxNodeTests
+public sealed class ToSyntaxNodeTests
 {
     [Fact]
     public void ObjectType_ToSyntaxNode()

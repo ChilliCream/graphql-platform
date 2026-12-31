@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionSortingTests
+public sealed class QueryableProjectionSortingTests
 {
     private static readonly Bar[] s_barEntities =
     [

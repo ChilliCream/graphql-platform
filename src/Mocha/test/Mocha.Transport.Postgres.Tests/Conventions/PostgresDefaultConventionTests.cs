@@ -5,7 +5,7 @@ using Mocha.Features;
 
 namespace Mocha.Transport.Postgres.Tests.Conventions;
 
-public class PostgresDefaultConventionTests
+public sealed class PostgresDefaultConventionTests
 {
     [Fact]
     public void Convention_Should_SetErrorEndpoint_When_DefaultEndpointCreated()

@@ -7,7 +7,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Integration.TypeConverter;
 
-public partial class TypeConverterTests
+public sealed partial class TypeConverterTests
 {
     [Fact]
     public async Task VariablesAreCoercedToTypesOtherThanTheDefinedClrTypes()

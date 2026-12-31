@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class ScalarTypeExtensionNodeTests
+public sealed class ScalarTypeExtensionNodeTests
 {
     private readonly NameNode _name1 = new("name1");
     private readonly NameNode _name2 = new("name2");

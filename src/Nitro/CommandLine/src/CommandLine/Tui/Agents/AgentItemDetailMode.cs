@@ -11,7 +11,7 @@ namespace ChilliCream.Nitro.CommandLine.Tui.Agents;
 /// <summary>
 /// A read-only nested view drilled into from a popover row or its show-more list: a mail
 /// thread, a ticket, or a memory entry, loaded once and rendered with the owning tab's own
-/// detail renderer. Scrolls one line at a time and exposes the drilled item's id for the
+/// detail renderer. Scrolls one line at a time and exposes the drilled item's ID for the
 /// popover's copy-id gesture.
 /// </summary>
 internal sealed class AgentItemDetailMode
@@ -29,12 +29,12 @@ internal sealed class AgentItemDetailMode
     }
 
     /// <summary>
-    /// The id the popover's copy-id gesture copies: the thread, task, or memory id.
+    /// The ID the popover's copy-id gesture copies: the thread, task, or memory ID.
     /// </summary>
     public string CopyId { get; }
 
     /// <summary>
-    /// Loads the mail thread with the given id and renders it with the Mail tab's thread
+    /// Loads the mail thread with the given ID and renders it with the Mail tab's thread
     /// renderer, oldest message first. Never marks any message read.
     /// </summary>
     public static AgentItemDetailMode ForThread(IMailStore mailStore, string threadId)
@@ -53,7 +53,7 @@ internal sealed class AgentItemDetailMode
     }
 
     /// <summary>
-    /// Loads the task with the given id and renders it with the Tasks tab's detail
+    /// Loads the task with the given ID and renders it with the Tasks tab's detail
     /// renderer: body, comments, and sidebar.
     /// </summary>
     public static AgentItemDetailMode ForTask(ITaskStore taskStore, string taskId)
@@ -73,7 +73,7 @@ internal sealed class AgentItemDetailMode
     }
 
     /// <summary>
-    /// Loads the curated memory or journal entry with the given id and kind and renders it
+    /// Loads the curated memory or journal entry with the given ID and kind and renders it
     /// with the Memory tab's detail renderer.
     /// </summary>
     public static AgentItemDetailMode ForMemory(IMemoryStore memoryStore, MemoryParticipationKind kind, string id)

@@ -8,29 +8,41 @@ internal sealed class SubscriptionResult
         ulong id,
         ExecutionStatus status,
         IAsyncEnumerable<EventMessageResult>? stream,
-        Exception? exception)
+        IAsyncDisposable? subscription,
+        IReadOnlyList<IError> errors)
     {
         Id = id;
         Status = status;
         _stream = stream;
-        Exception = exception;
+        Subscription = subscription;
+        Errors = errors;
     }
 
     internal static SubscriptionResult Success(
         ulong id,
-        IAsyncEnumerable<EventMessageResult> stream)
-        => new(id, ExecutionStatus.Success, stream, null);
+        IAsyncEnumerable<EventMessageResult> stream,
+        IAsyncDisposable? subscription)
+        => new(id, ExecutionStatus.Success, stream, subscription, []);
 
     internal static SubscriptionResult Failed(
         ulong id,
-        Exception? exception = null)
-        => new(id, ExecutionStatus.Failed, null, exception);
+        IReadOnlyList<IError> errors)
+        => new(id, ExecutionStatus.Failed, stream: null, subscription: null, errors);
 
     public ulong Id { get; }
 
     public ExecutionStatus Status { get; }
 
-    public Exception? Exception { get; }
+    /// <summary>
+    /// Gets the started subscription, which must be disposed whether or not its stream is read.
+    /// It is <c>null</c> when the start failed.
+    /// </summary>
+    public IAsyncDisposable? Subscription { get; }
+
+    /// <summary>
+    /// Gets the errors that failed the start of the subscription, which are empty when it started.
+    /// </summary>
+    public IReadOnlyList<IError> Errors { get; }
 
     public IAsyncEnumerable<EventMessageResult> ReadStreamAsync()
     {

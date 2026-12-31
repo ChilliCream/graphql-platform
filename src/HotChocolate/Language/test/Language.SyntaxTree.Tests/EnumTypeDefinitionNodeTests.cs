@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class EnumTypeDefinitionNodeTests
+public sealed class EnumTypeDefinitionNodeTests
 {
     [Fact]
     public void EnumTypeDefinitionWithLocation()

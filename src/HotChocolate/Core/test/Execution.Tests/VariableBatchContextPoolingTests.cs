@@ -4,7 +4,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Execution;
 
-public class VariableBatchContextPoolingTests
+public sealed class VariableBatchContextPoolingTests
 {
     [Fact]
     public async Task Execute_Should_ReturnAllContextsToPool_When_VariableBatchCompletes()

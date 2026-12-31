@@ -7,7 +7,7 @@ namespace Mocha.Tests.MessageTypes;
 /// Tests for the condition that <see cref="InboundRoute.Initialize"/> derives for a route, covering
 /// the default type condition, the non-null invariant for all routes, and the no-match reply route.
 /// </summary>
-public class InboundRouteTests
+public sealed class InboundRouteTests
 {
     [Fact]
     public void Initialize_Should_DeriveMessageTypeCondition_When_SubscribeRoute()

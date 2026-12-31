@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class LoneAnonymousOperationRuleTests
+public sealed class LoneAnonymousOperationRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public LoneAnonymousOperationRuleTests()

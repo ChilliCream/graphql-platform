@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Serialization;
 
-public class SpecVersionSchemaRewriterTests
+public sealed class SpecVersionSchemaRewriterTests
 {
     [Fact]
     public void Rewrite_Should_Remove_Unsupported_Directive_Definition_Locations_When_October2021()
@@ -65,6 +65,95 @@ public class SpecVersionSchemaRewriterTests
 
             type Query @tag(name: "query") {
               value: String
+            }
+            """);
+    }
+
+    [Fact]
+    public void Rewrite_Should_Remove_Undeclared_Directive_Definition_Directives_When_September2025()
+    {
+        // arrange
+        var schema = Utf8GraphQLParser.Parse(
+            """
+            directive @annotated @undeclared on OBJECT
+            """);
+
+        // act
+        var result = SpecVersionSchemaRewriter.Rewrite(schema, GraphQLSpecVersion.September2025);
+
+        // assert
+        result.ToString().MatchInlineSnapshot(
+            """
+            directive @annotated on OBJECT
+            """);
+    }
+
+    [Fact]
+    public void Rewrite_Should_Preserve_Directive_Definition_Directives_And_Extensions_When_September2026()
+    {
+        // arrange
+        var schema = Utf8GraphQLParser.Parse(
+            """
+            directive @tag(name: String!) repeatable on OBJECT | DIRECTIVE_DEFINITION
+            directive @onlyOnDirective on DIRECTIVE_DEFINITION
+            directive @annotated @tag(name: "definition") @onlyOnDirective on OBJECT
+            directive @old @deprecated(reason: "Use annotated") on OBJECT
+            extend directive @old @tag(name: "extension")
+
+            type Query @tag(name: "query") {
+              value: String
+            }
+            """);
+
+        // act
+        var result = SpecVersionSchemaRewriter.Rewrite(schema, GraphQLSpecVersion.September2026);
+
+        // assert
+        result.ToString().MatchInlineSnapshot(
+            """
+            directive @tag(name: String!) repeatable on OBJECT | DIRECTIVE_DEFINITION
+
+            directive @onlyOnDirective on DIRECTIVE_DEFINITION
+
+            directive @annotated @tag(name: "definition") @onlyOnDirective on OBJECT
+
+            directive @old @deprecated(reason: "Use annotated") on OBJECT
+
+            extend directive @old @tag(name: "extension")
+
+            type Query @tag(name: "query") {
+              value: String
+            }
+            """);
+    }
+
+    [Fact]
+    public void Rewrite_Should_Remove_Object_Type_Deprecation_When_September2026()
+    {
+        // arrange
+        var schema = Utf8GraphQLParser.Parse(
+            """
+            type Query {
+              value: Legacy
+            }
+
+            type Legacy @deprecated(reason: "Use value") {
+              value: String @deprecated(reason: "Use name")
+            }
+            """);
+
+        // act
+        var result = SpecVersionSchemaRewriter.Rewrite(schema, GraphQLSpecVersion.September2026);
+
+        // assert
+        result.ToString().MatchInlineSnapshot(
+            """
+            type Query {
+              value: Legacy
+            }
+
+            type Legacy {
+              value: String @deprecated(reason: "Use name")
             }
             """);
     }
@@ -193,6 +282,7 @@ public class SpecVersionSchemaRewriterTests
     [Theory]
     [InlineData(GraphQLSpecVersion.October2021)]
     [InlineData(GraphQLSpecVersion.September2025)]
+    [InlineData(GraphQLSpecVersion.September2026)]
     public void Rewrite_Should_Remove_Printed_Spec_Definitions_When_Version_IsRequested(
         GraphQLSpecVersion version)
     {

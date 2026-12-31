@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Adapters.OpenApi.Parsing;
 
-public class OpenApiDefinitionParserTests
+public sealed class OpenApiDefinitionParserTests
 {
     [Fact]
     public void Document_No_Endpoint_Or_Model_ThrowsException()

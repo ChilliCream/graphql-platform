@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The cursor specified in `after` has an invalid format.",
+      "message": "The cursor specified in 'after' has an invalid format.",
       "path": [
         "letters"
       ],

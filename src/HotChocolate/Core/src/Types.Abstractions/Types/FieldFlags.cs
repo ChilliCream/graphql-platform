@@ -97,12 +97,12 @@ public enum FieldFlags
     ConnectionBeforeArgument = 1 << 16,
 
     /// <summary>
-    /// Represents the global id node field.
+    /// Represents the global ID node field.
     /// </summary>
     GlobalIdNodeField = 1 << 17,
 
     /// <summary>
-    /// Represents the global id nodes field.
+    /// Represents the global ID nodes field.
     /// </summary>
     GlobalIdNodesField = 1 << 18,
 

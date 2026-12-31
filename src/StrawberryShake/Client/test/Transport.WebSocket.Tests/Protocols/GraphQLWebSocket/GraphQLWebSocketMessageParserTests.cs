@@ -4,7 +4,7 @@ using System.Text;
 
 namespace StrawberryShake.Transport.WebSockets.Protocols;
 
-public class GraphQLWebSocketMessageParserTests
+public sealed class GraphQLWebSocketMessageParserTests
 {
     [Fact]
     public void ParseMessage_EmptyObject_ThrowException()

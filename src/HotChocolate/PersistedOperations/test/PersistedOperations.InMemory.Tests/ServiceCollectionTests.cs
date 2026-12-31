@@ -1,6 +1,6 @@
 namespace HotChocolate.PersistedOperations.InMemory;
 
-public class ServiceCollectionTests
+public sealed class ServiceCollectionTests
 {
     [Fact]
     public void AddFileSystemOperationDocumentStorage_Services_Is_Null()

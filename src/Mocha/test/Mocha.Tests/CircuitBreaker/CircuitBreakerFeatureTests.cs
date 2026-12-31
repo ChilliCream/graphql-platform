@@ -1,6 +1,6 @@
 namespace Mocha.Tests;
 
-public class CircuitBreakerFeatureTests
+public sealed class CircuitBreakerFeatureTests
 {
     [Fact]
     public void CircuitBreakerFeature_Should_NotBeReadOnly_When_CreatedNew()

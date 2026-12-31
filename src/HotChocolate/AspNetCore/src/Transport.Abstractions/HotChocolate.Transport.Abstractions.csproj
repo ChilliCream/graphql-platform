@@ -24,18 +24,4 @@
     <ProjectReference Include="..\..\..\Utilities\src\Utilities.Buffers\HotChocolate.Utilities.Buffers.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\TransportAbstractionResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>TransportAbstractionResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\TransportAbstractionResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>TransportAbstractionResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
 </Project>

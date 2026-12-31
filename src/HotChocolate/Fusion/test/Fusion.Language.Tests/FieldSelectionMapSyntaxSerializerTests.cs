@@ -683,4 +683,83 @@ public sealed class FieldSelectionMapSyntaxSerializerTests
         Assert.Equal(sourceText, _writer.ToString());
         Assert.Equal(sourceText, reparsed.Print(indented: false));
     }
+
+    [Theory]
+    [InlineData("sold-to", "'sold-to'")]
+    [InlineData("it's", "'it\\'s'")]
+    [InlineData("say \"hi\"", "'say \"hi\"'")]
+    [InlineData("a\\b", "'a\\\\b'")]
+    [InlineData("a\nb\tc", "'a\\nb\\tc'")]
+    [InlineData("a\u0001b", "'a\\u0001b'")]
+    public void Serialize_Should_WriteSingleQuotedKey_When_PathSegmentIsQuoted(
+        string key,
+        string expected)
+    {
+        // arrange
+        var node = new PathSegmentNode(
+            null,
+            new NameNode(key),
+            [],
+            null,
+            null,
+            isFieldNameQuoted: true);
+
+        // act
+        _serializer.Serialize(node, _writer);
+
+        // assert
+        Assert.Equal(expected, _writer.ToString());
+    }
+
+    [Fact]
+    public void Serialize_Should_WriteQuotedKeyAfterUnquotedKey_When_PathSegmentsAreMixed()
+    {
+        // arrange
+        var node = new PathSegmentNode(
+            null,
+            new NameNode("a"),
+            [],
+            null,
+            new PathSegmentNode(null, new NameNode("b-c"), [], null, null, isFieldNameQuoted: true));
+
+        // act
+        _serializer.Serialize(node, _writer);
+
+        // assert
+        Assert.Equal("a.'b-c'", _writer.ToString());
+    }
+
+    [Fact]
+    public void Serialize_Should_WriteSingleQuotedMemberName_When_ObjectFieldIsQuoted()
+    {
+        // arrange
+        var node = new ObjectValueSelectionNode(
+            [
+                new ObjectFieldSelectionNode(
+                    null,
+                    new NameNode("sold-to"),
+                    [],
+                    new PathNode(new PathSegmentNode(new NameNode("soldTo"))),
+                    isNameQuoted: true)
+            ]);
+
+        // act
+        _serializerNoIndent.Serialize(node, _writer);
+
+        // assert
+        Assert.Equal("{ 'sold-to': soldTo }", _writer.ToString());
+    }
+
+    [Fact]
+    public void Serialize_Should_KeepDoubleQuotedStringValue_When_ValueContainsSingleQuote()
+    {
+        // arrange
+        var node = new StringValueNode("it's \"x\"");
+
+        // act
+        _serializer.Serialize(node, _writer);
+
+        // assert
+        Assert.Equal("\"it's \\\"x\\\"\"", _writer.ToString());
+    }
 }

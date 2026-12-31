@@ -7,7 +7,7 @@ namespace Mocha.Transport.AzureServiceBus.Tests.Descriptors;
 /// Proves that bus-level queue, topic, and endpoint defaults fill in unset values on auto-provisioned
 /// resources without overriding a value the resource set explicitly.
 /// </summary>
-public class AzureServiceBusDefaultsPrecedenceTests
+public sealed class AzureServiceBusDefaultsPrecedenceTests
 {
     private const string DummyConnectionString =
         "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=test";

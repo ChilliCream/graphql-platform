@@ -55,6 +55,19 @@ internal static class ErrorHelper
             .SetExtension(nameof(maxAllowedFilterOperations), maxAllowedFilterOperations)
             .Build();
 
+    public static IError MaxAllowedListOperationDepthExceeded(
+        int listOperationDepth,
+        int maxAllowedListOperationDepth) =>
+        ErrorBuilder.New()
+            .SetMessage(
+                DataResources.ErrorHelper_MaxAllowedListOperationDepthExceeded,
+                listOperationDepth,
+                maxAllowedListOperationDepth)
+            .SetCode(ErrorCodes.Data.MaxListOperationDepthExceeded)
+            .SetExtension(nameof(listOperationDepth), listOperationDepth)
+            .SetExtension(nameof(maxAllowedListOperationDepth), maxAllowedListOperationDepth)
+            .Build();
+
     public static IError CreateNonNullError<T>(
         ISortField field,
         ISortVisitorContext<T> context)

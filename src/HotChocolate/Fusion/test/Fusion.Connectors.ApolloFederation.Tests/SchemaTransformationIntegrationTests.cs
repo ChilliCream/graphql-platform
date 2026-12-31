@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class SchemaTransformationIntegrationTests
+public sealed class SchemaTransformationIntegrationTests
 {
     [Fact]
     public async Task Transform_FederationSubgraph_Should_ProduceValidSourceSchema()

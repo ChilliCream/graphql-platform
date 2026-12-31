@@ -7,7 +7,7 @@ namespace HotChocolate.Execution;
 /// that overlap on the same selection paths. These tests specifically target the bug where
 /// sibling defers caused an explosion of pending IDs and incomplete streams.
 /// </summary>
-public class DeferSiblingTests
+public sealed class DeferSiblingTests
 {
     /// <summary>
     /// Three sibling @defer fragments on the same type where two fragments overlap on

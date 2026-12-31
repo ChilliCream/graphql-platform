@@ -14,7 +14,7 @@ internal static class GraphQLWebSocketWriterExtension
     /// Writes a <see cref="GraphQLWebSocketMessageType.Start"/> message to the writer
     /// </summary>
     /// <param name="writer">The writer</param>
-    /// <param name="operationId">The operation id of the operation</param>
+    /// <param name="operationId">The operation ID of the operation</param>
     /// <param name="request">The operation request containing the payload</param>
     public static void WriteStartOperationMessage(
         this SocketMessageWriter writer,
@@ -36,7 +36,7 @@ internal static class GraphQLWebSocketWriterExtension
     /// Writes a <see cref="GraphQLWebSocketMessageType.Stop"/> message to the writer
     /// </summary>
     /// <param name="writer">The writer</param>
-    /// <param name="operationId">The operation id of the operation</param>
+    /// <param name="operationId">The operation ID of the operation</param>
     public static void WriteStopOperationMessage(
         this SocketMessageWriter writer,
         string operationId)

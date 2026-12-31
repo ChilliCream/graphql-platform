@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory.Tests.Helpers;
 
 namespace Mocha.Transport.InMemory.Tests.Behaviors;
 
-public class SendTests
+public sealed class SendTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

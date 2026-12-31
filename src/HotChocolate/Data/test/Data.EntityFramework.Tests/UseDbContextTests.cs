@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class UseDbContextTests
+public sealed class UseDbContextTests
 {
     [Fact]
     public async Task Execute_Queryable()

@@ -9,7 +9,7 @@ internal sealed class MemoryJournalIdArgument : Argument<string?>
         Description = "The journal entry ID. Omit to list unpromoted candidates";
         Arity = ArgumentArity.ZeroOrOne;
 
-        // Rejects anything that is not a well-formed id.
+        // Rejects anything that is not a well-formed ID.
         Validators.Add(result =>
         {
             var id = result.GetValue(this);

@@ -82,14 +82,18 @@ An operation whose field cost was close to `MaxFieldCost` can now exceed it and 
 
 ## 16.8.3
 
-### Multipart requests limit the paths and file keys in `map`
+### Latitude and Longitude scalars use the invariant culture
 
-The `map` field of a [multipart request](../server/files.md#options) can have at most 1,024 paths, counted across all files, and a path can have at most 64 segments after `variables`. The number of file keys in `map` is limited by `FormOptions.ValueCountLimit`, which also limits the number of sections. A `map` with more paths or file keys is rejected with the error code `HC0033`, and a longer path with the error code `HC0040`. Before 16.8.3, `map` had none of these limits.
+The `Latitude` and `Longitude` scalars parse and format numbers with the invariant culture. Before 16.8.3, they used the server's culture, so a server with a decimal comma, such as `de-DE`, misread input and wrote output like `51° 30' 28,8" N`. Update clients that expect a decimal comma.
 
-Split an upload that maps files to more than 1,024 paths across several requests. A path with more than 64 segments points deeper than the variables of a request can nest, so 16.8.2 ignored it: remove such paths from `map`. A client that sends a file part for each file key and lists each key once needs no change for the file key limit, because `ValueCountLimit` counts each file part as a section.
+### Latitude and Longitude scalars read back what they write
 
-### Multipart file keys are limited in length, and each path binds one value
+The `Latitude` and `Longitude` scalars write every value in a form they accept as input, accept latitude `±90` and longitude `±180`, and read a lowercase `s` or `w` as a negative value. Before 16.8.3, values between `-1` and `0` and seconds that rounded up to `60` were written in forms the scalars rejected, the limits were rejected, and a lowercase `s` or `w` read as positive. Update clients that depend on the previous output.
 
-A file key in the `map` field of a [multipart request](../server/files.md#options) can be at most 256 bytes once JSON-escaped, and each path can fill only one variable value. A longer file key is rejected with the error code `HC0033`, and a `map` that fills a path more than once with the error code `HC0040`. Before 16.8.3, `map` had neither limit.
+### Reading a cached result does not notify promise cache observers
 
-File keys are normally short, such as `0` or `1`, so a client needs no change. Shorten any file key longer than 256 bytes, and map each file so that no variable value is filled more than once.
+Reading a cached DataLoader result does not call `PromiseCacheObserver<TValue>.OnNext`, unless an entry that the observer added for that result was removed. `OnNext` is not called for `null` either. Before 16.8.3, it was called for each read and for `null`. Results added to the cache, published values, and results that were cached before the observer subscribed call it as before. Update custom observers that expect a call for each read or for `null`. Lookups declared with `[DataLoader(Lookups = [...])]` need no change.
+
+### Promise cache observers receive a view of the cache
+
+The `cache` argument of `PromiseCacheObserver<TValue>.OnNext` is an `IPromiseCache` that is not a `PromiseCache`. Before 16.8.3, it was the `PromiseCache` instance itself. Replace casts to `PromiseCache` with the members of `IPromiseCache`.

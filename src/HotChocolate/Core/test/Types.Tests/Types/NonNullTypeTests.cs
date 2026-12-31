@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class NonNullTypeTests
+public sealed class NonNullTypeTests
 {
     [Fact]
     public void EnsureInnerTypeIsCorrectlySet()

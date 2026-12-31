@@ -8,7 +8,7 @@ import {
 } from "motion/react";
 import { Stage } from "../../primitives/reel/Stage";
 import { Cursor } from "../../primitives/reel/Cursor";
-import { TABREEL_CANVAS } from "../../primitives/reel/TabReel";
+import { TAB_REEL_CANVAS } from "../../primitives/reel/TabReel";
 import { ease } from "../../lib/motion";
 import {
   FusionOverviewScreen,
@@ -22,14 +22,14 @@ import {
 } from "./fusion/FusionDeploymentsScreen";
 import {
   FusionQueryPlanScreen,
-  QUERYPLAN_MS,
-  QUERYPLAN_TL,
+  QUERY_PLAN_MS,
+  QUERY_PLAN_TL,
 } from "./fusion/FusionQueryPlanScreen";
 
-const W = TABREEL_CANVAS.w;
-const H = TABREEL_CANVAS.h;
+const W = TAB_REEL_CANVAS.w;
+const H = TAB_REEL_CANVAS.h;
 
-export const FUSION_MS = OVERVIEW_MS + DEPLOYMENTS_MS + QUERYPLAN_MS;
+export const FUSION_MS = OVERVIEW_MS + DEPLOYMENTS_MS + QUERY_PLAN_MS;
 const OV_END = OVERVIEW_MS / FUSION_MS;
 const DEP_END = (OVERVIEW_MS + DEPLOYMENTS_MS) / FUSION_MS;
 const BAND = 0.014;
@@ -37,8 +37,8 @@ const BAND = 0.014;
 const gOv = (l: number) => (l * OVERVIEW_MS) / FUSION_MS;
 const gDep = (l: number) => (OVERVIEW_MS + l * DEPLOYMENTS_MS) / FUSION_MS;
 const gQp = (l: number) =>
-  (OVERVIEW_MS + DEPLOYMENTS_MS + l * QUERYPLAN_MS) / FUSION_MS;
-const Q = QUERYPLAN_TL;
+  (OVERVIEW_MS + DEPLOYMENTS_MS + l * QUERY_PLAN_MS) / FUSION_MS;
+const Q = QUERY_PLAN_TL;
 
 const Z_IN0 = gQp(Q.start("zoomIn"));
 const Z_IN1 = gQp(Q.end("zoomIn"));

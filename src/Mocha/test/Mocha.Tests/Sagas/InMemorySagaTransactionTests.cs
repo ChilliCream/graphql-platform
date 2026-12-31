@@ -5,7 +5,7 @@ namespace Mocha.Tests;
 /// <summary>
 /// Unit tests for <see cref="InMemorySagaTransaction"/> and <see cref="NoOpSagaTransaction"/>.
 /// </summary>
-public class InMemorySagaTransactionTests
+public sealed class InMemorySagaTransactionTests
 {
     [Fact]
     public void Transaction_StageSave_And_TryGetStagedState_Returns_Staged_Value()
@@ -349,7 +349,7 @@ public class InMemorySagaTransactionTests
         await transaction.DisposeAsync();
     }
 
-    private class TestSagaState : SagaStateBase
+    private sealed class TestSagaState : SagaStateBase
     {
         public TestSagaState() : base() { }
 

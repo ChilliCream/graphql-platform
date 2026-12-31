@@ -4,9 +4,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
-#if !NET9_0_OR_GREATER
-using System.Text.Json.Nodes;
-#endif
 using HotChocolate.Buffers;
 using HotChocolate.Execution;
 using HotChocolate.Execution.Errors;
@@ -115,6 +112,60 @@ public sealed class FetchResultStoreTests : FusionTestBase
         Assert.Equal("x.a", error.Path?.Print());
     }
 
+    [Theory]
+    [InlineData("""{"data":{"byId":null}}""")]
+    [InlineData("""{"data":{"byId":null},"errors":[{"message":"boom","path":["byId"]}]}""")]
+    [InlineData("""{"data":{"byId":null},"errors":[{"message":"boom","path":["byId","value"]}]}""")]
+    public void AddPartialResult_Should_KeepAliasPending_When_LookupOnlySelectsItOnAnotherType(
+        string payload)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { content: Content }
+            interface Content { id: ID! }
+            type Article implements Content { id: ID! label: String! }
+            type Video implements Content { id: ID! duration: String! }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+        using var store = CreateEmptyStore(
+            schema,
+            """
+            {
+              content {
+                id
+                ... on Article { value: label }
+                ... on Video { value: duration }
+              }
+            }
+            """,
+            resultArena,
+            out var rootSelections);
+        var root = CreateSourceSchemaResult(
+            sourceArena,
+            CompactPath.Root,
+            """{"data":{"content":{"__typename":"Article","id":"1"}}}""");
+        store.AddPartialResult(SelectionPath.Root, root, rootSelections, containsErrors: false);
+        var content = store.Result.Data.GetProperty("content");
+        var lookup = CreateSourceSchemaResult(sourceArena, content.CompactPath, payload);
+        var lookupSelections = ResultSelectionSet.Create(
+            Utf8GraphQLParser.Syntax.ParseSelectionSet("{ ... on Video { value: duration } }"),
+            schema);
+
+        // act
+        store.AddPartialResult(
+            SelectionPath.Root.AppendField("byId"),
+            lookup,
+            lookupSelections,
+            lookup.HasErrors);
+
+        // assert
+        Assert.Null(store.Errors);
+        Assert.Equal(JsonValueKind.Undefined, content.GetProperty("value").ValueKind);
+    }
+
     [Fact]
     public void GetResultPaths_Should_ThrowInvalidOperationException_When_TargetTraversesScalar()
     {
@@ -208,7 +259,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
                 containsErrors));
 
         // assert
-        Assert.Contains("Expected StartArray but found StartObject.", exception.Message);
+        Assert.Contains("Expected 'StartArray' but found 'StartObject'.", exception.Message);
         Assert.Contains(results[0], store.MemoryOwners);
         Assert.Contains(results[1], store.MemoryOwners);
         Assert.Contains(results[2], store.MemoryOwners);
@@ -436,6 +487,45 @@ public sealed class FetchResultStoreTests : FusionTestBase
                 RenderData(store));
             return staging;
         }
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"items":null}""")]
+    public void AddPartialResults_Should_UseFirstReportedError_When_NullHasOnlyDescendantErrors(
+        string data)
+    {
+        // arrange
+        var schema = ComposeSchema(
+            """
+            # name: test
+            type Query { items: [Item] }
+            type Item { name: String }
+            """);
+        using var resultArena = new MemoryArena();
+        using var sourceArena = new MemoryArena();
+
+        // act
+        using var store = CreateLiveStore(
+            schema,
+            "{ items { name } }",
+            $$"""
+            {
+              "data": {{data}},
+              "errors": [
+                {"message":"first","path":["items",1,"name"]},
+                {"message":"second","path":["items",0,"name"]}
+              ]
+            }
+            """,
+            resultArena,
+            sourceArena);
+
+        // assert
+        RenderData(store).MatchInlineSnapshot("""{"items":null}""");
+        var error = Assert.Single(store.Errors!);
+        Assert.Equal("items", error.Path?.Print());
+        Assert.Equal("first", error.Message);
     }
 
     [Fact]
@@ -5235,11 +5325,12 @@ public sealed class FetchResultStoreTests : FusionTestBase
 
         var payload = Encoding.UTF8.GetBytes(payloadJson);
         var document = SourceResultDocument.Parse(sourceArena, payload, payload.Length);
+        var result = new SourceSchemaResult(CompactPath.Root, document);
         var added = store.AddPartialResults(
             SelectionPath.Root,
-            [new SourceSchemaResult(CompactPath.Root, document)],
+            [result],
             node.ResultSelectionSet,
-            containsErrors: false);
+            result.HasErrors);
         Assert.True(added);
 
         return store;
@@ -5462,14 +5553,7 @@ public sealed class FetchResultStoreTests : FusionTestBase
             {"text":"caf\u00E9 \u0022quoted\u0022 \\ \n \uD83D\uDE00 \u00FCber","plain":"plain","color":"GREEN","plainColor":"RED","count":42,"ratio":1.5e3}
             """);
         using var forwarded = JsonDocument.Parse(json);
-#if NET9_0_OR_GREATER
         Assert.True(JsonElement.DeepEquals(variables.RootElement, forwarded.RootElement));
-#else
-        Assert.True(
-            JsonNode.DeepEquals(
-                JsonNode.Parse(variables.RootElement.GetRawText()),
-                JsonNode.Parse(forwarded.RootElement.GetRawText())));
-#endif
     }
 
     private static FetchResultStore CreateSnapshotStore(MemoryArena arena)

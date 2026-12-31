@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.ComponentModel.DataAnnotations;
 using CookieCrumble.Resources;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenDonut.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class RelativeCursorTests(PostgreSqlResource resource)
+public sealed class RelativeCursorTests(PostgreSqlResource resource)
 {
     public PostgreSqlResource Resource { get; } = resource;
 
@@ -887,4 +886,3 @@ public class RelativeCursorTests(PostgreSqlResource resource)
         [MaxLength(100)] public required string Name { get; set; }
     }
 }
-#endif

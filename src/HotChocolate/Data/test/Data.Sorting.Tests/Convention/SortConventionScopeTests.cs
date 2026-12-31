@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Sorting;
 
-public class SortConventionScopeTests
+public sealed class SortConventionScopeTests
 {
     [Fact]
     public void SortConvention_Should_Work_When_ConfiguredWithAttributes()

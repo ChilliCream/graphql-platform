@@ -7,7 +7,7 @@ using static HotChocolate.Types.Spatial.ThrowHelper;
 
 namespace HotChocolate.Types.Spatial.Serialization;
 
-internal class GeoJsonMultiPointSerializer
+internal sealed class GeoJsonMultiPointSerializer
     : GeoJsonInputObjectSerializer<MultiPoint>
 {
     private GeoJsonMultiPointSerializer()

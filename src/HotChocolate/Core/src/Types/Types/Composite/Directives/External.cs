@@ -7,7 +7,7 @@ namespace HotChocolate.Types.Composite;
 /// specific composition purposes, for example as part of a @requires selection.
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--external"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--external"/>
 /// </para>
 /// <code>
 /// type User @key(fields: "id") {

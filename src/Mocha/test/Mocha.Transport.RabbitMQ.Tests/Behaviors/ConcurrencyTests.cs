@@ -5,7 +5,7 @@ using RabbitMQ.Client;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Messaging)]
-public class ConcurrencyTests
+public sealed class ConcurrencyTests
 {
     private readonly RabbitMQFixture _fixture;
 

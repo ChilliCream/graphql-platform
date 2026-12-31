@@ -3,7 +3,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Types;
 
-public class EnumTypeDescriptorAttributeTests
+public sealed class EnumTypeDescriptorAttributeTests
 {
     [Fact]
     public void Change_Value_Name_With_Attribute()

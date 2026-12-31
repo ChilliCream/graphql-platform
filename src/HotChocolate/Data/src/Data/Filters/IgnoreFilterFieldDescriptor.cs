@@ -3,10 +3,10 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Data.Filters;
 
-internal class IgnoreFilterFieldDescriptor
+internal sealed class IgnoreFilterFieldDescriptor
     : FilterFieldDescriptor
 {
-    protected IgnoreFilterFieldDescriptor(
+    private IgnoreFilterFieldDescriptor(
         IDescriptorContext context,
         string? scope,
         MemberInfo member)

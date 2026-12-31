@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 
 namespace HotChocolate.Fusion;
 
-public partial class SubgraphErrorTests : FusionTestBase
+public sealed partial class SubgraphErrorTests : FusionTestBase
 {
     #region Required list items
 

@@ -17,7 +17,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// and the resulting merged field will be the most permissive of the two.
 /// </para>
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Input-Field-Types-mergeable">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Input-Field-Types-mergeable">
 /// Specification
 /// </seealso>
 internal sealed class InputFieldTypesMergeableRule : IEventHandler<InputFieldGroupEvent>

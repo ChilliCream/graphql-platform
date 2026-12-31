@@ -22,16 +22,4 @@
     <!-- / -->
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="MongoDbResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>MongoDbResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-    <Compile Update="MongoDbResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>MongoDbResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
 </Project>

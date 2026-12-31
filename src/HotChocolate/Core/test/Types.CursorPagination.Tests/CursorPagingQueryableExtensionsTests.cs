@@ -6,7 +6,7 @@ using Moq;
 
 namespace HotChocolate.Types.Pagination;
 
-public class CursorPagingQueryableExtensionsTests
+public sealed class CursorPagingQueryableExtensionsTests
 {
     [Fact]
     public async Task Queryable_Query_Is_Null()

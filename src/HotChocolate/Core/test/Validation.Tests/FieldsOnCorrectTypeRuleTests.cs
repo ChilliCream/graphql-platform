@@ -2,7 +2,7 @@ using HotChocolate.Validation.Rules;
 
 namespace HotChocolate.Validation;
 
-public class FieldsOnCorrectTypeRuleTests()
+public sealed class FieldsOnCorrectTypeRuleTests()
     : DocumentValidatorVisitorTestBase(services => services.AddRule<FieldSelectionsRule>())
 {
     [Fact]

@@ -185,7 +185,7 @@ internal sealed class FieldCollector
         {
             // TODO : resources
             throw new CodeGeneratorException(
-                $"Field `{fieldName}` does not exist in type `{type.Name}`.");
+                $"Field '{fieldName}' does not exist in type '{type.Name}'.");
         }
     }
 
@@ -271,7 +271,7 @@ internal sealed class FieldCollector
 
         // TODO : resources
         throw new CodeGeneratorException(
-            $"Could not resolve fragment {fragmentName}.");
+            $"Could not resolve fragment '{fragmentName}'.");
     }
 
     private Fragment GetOrCreateInlineFragment(

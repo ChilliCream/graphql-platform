@@ -1,4 +1,3 @@
-using HotChocolate.ApolloFederation.Properties;
 using static HotChocolate.ApolloFederation.FederationTypeNames;
 
 namespace HotChocolate.ApolloFederation.Types;
@@ -33,7 +32,7 @@ namespace HotChocolate.ApolloFederation.Types;
     | DirectiveLocation.Interface
     | DirectiveLocation.Object
     | DirectiveLocation.Scalar)]
-[GraphQLDescription(FederationResources.RequiresScopesDirective_Description)]
+[GraphQLDescription(FederationDescriptions.RequiresScopesDirective_Description)]
 public sealed class RequiresScopesDirective(List<IReadOnlySet<Scope>> scopes)
 {
     /// <summary>

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.Integration.Spec;
 
-public class MutationTests
+public sealed class MutationTests
 {
     [Fact]
     public async Task Ensure_Mutations_Are_Executed_Serially()
@@ -139,11 +139,7 @@ public class MutationTests
         private int _order;
         private bool _a;
         private bool _b;
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
 
         public async Task<int> A()
         {

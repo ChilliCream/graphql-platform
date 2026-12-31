@@ -333,7 +333,7 @@ public sealed class FileUploadTests
 
     private static class UploadSchema
     {
-        public class Query
+        public sealed class Query
         {
             public async Task<FileUploadResult> SingleUpload(IFile file)
                 => await ReadFileAsync(file);
@@ -367,17 +367,17 @@ public sealed class FileUploadTests
                 return new FileUploadResult(file.Name, file.ContentType, content);
             }
 
-            public class FileInput
+            public sealed class FileInput
             {
                 public required IFile File { get; init; }
             }
 
-            public class FilesInput
+            public sealed class FilesInput
             {
                 public required IFile[] Files { get; init; }
             }
         }
 
-        public record FileUploadResult(string FileName, string? ContentType, string Content);
+        public sealed record FileUploadResult(string FileName, string? ContentType, string Content);
     }
 }

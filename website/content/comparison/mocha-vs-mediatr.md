@@ -455,12 +455,11 @@ Both libraries support the mediator pattern, but they make different trade-offs.
 
 ## Runtime and infrastructure
 
-| Feature                    | Mocha                          | MediatR                                               |
-| -------------------------- | ------------------------------ | ----------------------------------------------------- |
-| Handler registration       | Source generator at build time | Assembly scanning at startup                          |
-| Default handler lifetime   | Scoped                         | Transient                                             |
-| Target frameworks          | .NET 8 to 11                   | .NET 8 to 10, .NET Standard 2.0, .NET Framework 4.6.2 |
-| Messaging between services | Yes                            | No                                                    |
+| Feature                    | Mocha                          | MediatR                      |
+| -------------------------- | ------------------------------ | ---------------------------- |
+| Handler registration       | Source generator at build time | Assembly scanning at startup |
+| Default handler lifetime   | Scoped                         | Transient                    |
+| Messaging between services | Yes                            | No                           |
 
 # A familiar pattern, with room to grow
 

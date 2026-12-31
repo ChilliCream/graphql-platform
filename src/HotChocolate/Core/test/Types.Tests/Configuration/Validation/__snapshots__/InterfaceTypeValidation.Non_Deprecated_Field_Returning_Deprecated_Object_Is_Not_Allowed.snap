@@ -1,5 +1,5 @@
 {
-  "message": "The type of `Baz.foo` is the deprecated type `Foo`. Either deprecate the field or change its return type.",
+  "message": "The type of 'Baz.foo' is the deprecated type 'Foo'. Either deprecate the field or change its return type.",
   "type": "Baz",
   "extensions": {
     "field": "foo",
@@ -9,7 +9,7 @@
 }
 
 {
-  "message": "The type of `Bar.foo` is the deprecated type `Foo`. Either deprecate the field or change its return type.",
+  "message": "The type of 'Bar.foo' is the deprecated type 'Foo'. Either deprecate the field or change its return type.",
   "type": "Bar",
   "extensions": {
     "field": "foo",

@@ -8,6 +8,7 @@ public class FilterConventionConfiguration : IHasScope
 {
     public static readonly string DefaultArgumentName = "where";
     public const int DefaultMaxAllowedFilterOperations = 64;
+    public const int DefaultMaxAllowedListOperationDepth = 3;
     private string _argumentName = DefaultArgumentName;
 
     public string? Scope { get; set; }
@@ -35,6 +36,8 @@ public class FilterConventionConfiguration : IHasScope
     public List<Type> ProviderExtensionsTypes { get; } = [];
 
     public int? MaxAllowedFilterOperations { get; set; }
+
+    public int? MaxAllowedListOperationDepth { get; set; }
 
     public bool UseOr { get; set; } = true;
 

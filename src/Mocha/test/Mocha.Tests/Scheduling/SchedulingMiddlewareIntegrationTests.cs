@@ -8,7 +8,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Scheduling;
 
-public class SchedulingMiddlewareIntegrationTests
+public sealed class SchedulingMiddlewareIntegrationTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 

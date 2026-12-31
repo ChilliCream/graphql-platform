@@ -2,7 +2,7 @@ using HotChocolate.Types.Descriptors.Configurations;
 
 namespace HotChocolate.Types.Descriptors;
 
-internal class NamedDependencyDescriptor
+internal sealed class NamedDependencyDescriptor
     : DependencyDescriptorBase
     , INamedDependencyDescriptor
 {

@@ -22,7 +22,7 @@ public static class InternalDirectiveExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--internal"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--internal"/>
     /// </para>
     /// </summary>
     public static IObjectTypeDescriptor Internal(this IObjectTypeDescriptor descriptor)
@@ -45,7 +45,7 @@ public static class InternalDirectiveExtensions
     /// }
     /// </code>
     /// </para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--internal"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--internal"/>
     /// </para>
     /// </summary>
     public static IObjectFieldDescriptor Internal(this IObjectFieldDescriptor descriptor)

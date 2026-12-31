@@ -5,7 +5,7 @@ using StrawberryShake.Transport.WebSockets.Messages;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class WebSocketConnectionTests
+public sealed class WebSocketConnectionTests
 {
     [Fact]
     public void Constructor_AllArgs_CreateObject()

@@ -130,7 +130,7 @@ internal sealed class DiscoverLookupsSchemaVisitor(MutableSchemaDefinition schem
     }
 }
 
-internal class DiscoverLookupsContext
+internal sealed class DiscoverLookupsContext
 {
     public List<string> Path { get; } = [];
 

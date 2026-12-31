@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class EnumTypeExtensionTests
+public sealed class EnumTypeExtensionTests
 {
     [Fact]
     public void EnumTypeExtension_AddValue()

@@ -3,14 +3,16 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Execution.DependencyInjection;
 
-public class SchemaRequestExecutorBuilderExtensionsConventionsTests
+public sealed class SchemaRequestExecutorBuilderExtensionsConventionsTests
 {
     [Fact]
     public void AddConventionWithFactory_BuilderNull()
     {
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         void Verify() => default(ServiceCollection)!
             .AddGraphQL()
             .AddConvention(typeof(Foo), _ => new Foo());
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         Assert.Throws<ArgumentNullException>(Verify);
     }
@@ -58,9 +60,11 @@ public class SchemaRequestExecutorBuilderExtensionsConventionsTests
     [Fact]
     public void TryAddConventionWithFactory_BuilderNull()
     {
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         void Verify() => default(ServiceCollection)!
             .AddGraphQL()
             .TryAddConvention(typeof(Foo), _ => new Foo());
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         Assert.Throws<ArgumentNullException>(Verify);
     }

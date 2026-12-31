@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingConsumerGeneratorTests
+public sealed class MessagingConsumerGeneratorTests
 {
     [Fact]
     public async Task Generate_SingleConsumer_MatchesSnapshot()

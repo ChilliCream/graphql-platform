@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Relay;
 
-public class IdMiddlewareTests
+public sealed class IdMiddlewareTests
 {
     [Fact]
     public async Task ExecuteQueryThatReturnsId_IdShouldBeOpaque()

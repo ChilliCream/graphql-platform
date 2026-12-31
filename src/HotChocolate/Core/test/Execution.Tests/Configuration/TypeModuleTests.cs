@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.Configuration;
 
-public class TypeModuleTests
+public sealed class TypeModuleTests
 {
     [Fact]
     public async Task Use_Type_Module_From_DI()

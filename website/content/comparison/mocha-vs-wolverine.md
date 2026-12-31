@@ -546,7 +546,6 @@ Mocha uses interfaces and explicit contracts, with source generation integrated 
 | Native AOT        | Yes                                                                                                    | With pre-generated code               |
 | OpenTelemetry     | Yes                                                                                                    | Yes                                   |
 | Test harness      | <FeatureStatus status="planned" href="https://github.com/ChilliCream/graphql-platform/issues/11038" /> | Yes                                   |
-| Target frameworks | .NET 8 to 11                                                                                           | .NET 9 and 10                         |
 
 These differences influence how you write, change, and deploy an application. With Wolverine, you can write short handlers and rely on the framework to recognize them. Once you're familiar with its conventions, that can make implementing messaging behavior feel very natural. With Mocha, you explicitly declare the relationships between handlers and messages. The compiler verifies those contracts, and the source generator handles registration during the build.
 

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace HotChocolate.Transport.Http;
 
-public class GraphQLHttpResponseJsonLinesTests
+public sealed class GraphQLHttpResponseJsonLinesTests
 {
     private const string First = """{"data":{"a":1}}""";
     private const string Second = """{"data":{"a":2}}""";

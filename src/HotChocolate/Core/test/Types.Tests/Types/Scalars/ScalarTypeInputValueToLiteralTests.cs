@@ -4,7 +4,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class ScalarTypeInputValueToLiteralTests
+public sealed class ScalarTypeInputValueToLiteralTests
 {
     [Fact]
     public void InputValueToLiteral_Should_StoreMemoryBuilderOnContext_When_ParserCreatesIt()

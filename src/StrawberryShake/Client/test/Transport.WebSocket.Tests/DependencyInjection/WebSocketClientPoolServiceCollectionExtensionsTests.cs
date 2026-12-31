@@ -3,7 +3,7 @@ using Moq;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class WebSocketClientPoolServiceCollectionExtensionsTests
+public sealed class WebSocketClientPoolServiceCollectionExtensionsTests
 {
     [Fact]
     public void AddWebSocketClientPool_NonNullArgs_RegisterProtocol()

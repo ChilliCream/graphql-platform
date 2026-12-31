@@ -33,7 +33,7 @@ public interface IHttpRequestParser
     /// Parses a JSON GraphQL request from the request body.
     /// </summary>
     /// <param name="documentId">
-    /// The operation id.
+    /// The operation ID.
     /// </param>
     /// <param name="operationName">
     /// The operation name.
@@ -89,7 +89,7 @@ public interface IHttpRequestParser
     /// Parses the variables and extensions from the HTTP query parameters.
     /// </summary>
     /// <param name="documentId">
-    /// The operation id.
+    /// The operation ID.
     /// </param>
     /// <param name="operationName">
     /// The operation name.

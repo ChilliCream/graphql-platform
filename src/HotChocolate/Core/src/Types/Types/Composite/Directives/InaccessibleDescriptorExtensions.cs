@@ -24,7 +24,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -59,7 +59,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -93,7 +93,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -163,7 +163,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -197,7 +197,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -231,7 +231,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -265,7 +265,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -335,7 +335,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -368,7 +368,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -399,7 +399,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">
@@ -430,7 +430,7 @@ public static class InaccessibleDescriptorExtensions
     /// </code>
     /// </para>
     /// <para>
-    /// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+    /// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
     /// </para>
     /// </summary>
     /// <param name="descriptor">

@@ -15,9 +15,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Adapters\src\Fusion.Adapters.Mcp\HotChocolate.Fusion.Adapters.Mcp.csproj" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' != 'net8.0'">
     <ProjectReference Include="..\..\..\Adapters\src\Fusion.Adapters.OpenApi\HotChocolate.Fusion.Adapters.OpenApi.csproj" />
   </ItemGroup>
 

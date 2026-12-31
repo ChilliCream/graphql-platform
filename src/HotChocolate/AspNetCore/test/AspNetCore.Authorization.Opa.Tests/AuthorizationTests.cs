@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore.Authorization;
 
-public class AuthorizationTests : ServerTestBase, IAsyncLifetime
+public sealed class AuthorizationTests : ServerTestBase, IAsyncLifetime
 {
     private OpaProcess? _opaHandle;
 

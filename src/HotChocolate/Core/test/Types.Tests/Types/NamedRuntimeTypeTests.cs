@@ -2,7 +2,7 @@ using HotChocolate.Internal;
 
 namespace HotChocolate.Types;
 
-public class NamedRuntimeTypeTests
+public sealed class NamedRuntimeTypeTests
 {
     [Fact]
     public void Kind_NotSupportedException()

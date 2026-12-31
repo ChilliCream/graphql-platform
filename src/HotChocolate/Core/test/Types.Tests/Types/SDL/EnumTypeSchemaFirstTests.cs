@@ -4,7 +4,7 @@ using HotChocolate.Tests;
 
 namespace HotChocolate.Types.SDL;
 
-public class EnumTypeSchemaFirstTests
+public sealed class EnumTypeSchemaFirstTests
 {
     [Fact]
     public void Declare_EnumType_With_Explicit_Value_Binding()

@@ -633,7 +633,7 @@ The correlation lookup order is:
 
 An event that implements `ICorrelatable` can arrive for a saga instance that does not exist. The event may have overtaken the event that starts the saga, so the instance is not persisted yet. Or the saga already reached a final state, and its state was deleted. An event with a non-null `CorrelationId` never creates an instance, so the event that starts a saga must leave it `null`.
 
-By default, such an event faults. The saga logs a warning with the saga name, the event type, and the correlation id, and throws a `SagaInstanceNotFoundException`. The saga transaction is not committed, so [exception policies](./exception-policies.md) decide what happens next. A retry resolves a race with the saga start. Without a policy, the message is handled like any other failed message, see [Handle faults](./reliability.md#handle-faults).
+By default, such an event faults. The saga logs a warning with the saga name, the event type, and the correlation ID, and throws a `SagaInstanceNotFoundException`. The saga transaction is not committed, so [exception policies](./exception-policies.md) decide what happens next. A retry resolves a race with the saga start. Without a policy, the message is handled like any other failed message, see [Handle faults](./reliability.md#handle-faults).
 
 ```csharp
 builder.Services
@@ -798,8 +798,8 @@ The saga received a message in a state that has no matching transition. Verify t
 **Saga never completes.**
 Check that the downstream service is running and sending replies. If the saga is waiting for a reply that never arrives, consider adding a [timeout](#timeouts) to ensure the saga eventually reaches a final state.
 
-**"SagaInstanceNotFoundException: No instance of saga ... exists for correlation id ..."**
-The saga received an `ICorrelatable` event, but no instance exists for its correlation id. Retry the event when it can overtake the saga start, or ignore late events after completion. If the event starts the saga, leave its `CorrelationId` `null`. See [Events for a missing saga instance](#events-for-a-missing-saga-instance).
+**"SagaInstanceNotFoundException: No instance of saga ... exists for correlation ID ..."**
+The saga received an `ICorrelatable` event, but no instance exists for its correlation ID. Retry the event when it can overtake the saga start, or ignore late events after completion. If the event starts the saga, leave its `CorrelationId` `null`. See [Events for a missing saga instance](#events-for-a-missing-saga-instance).
 
 **Two messages arrive for the same saga instance simultaneously.**
 The Postgres saga store uses optimistic concurrency. The second writer detects the version mismatch, reloads state, and retries automatically. See [Concurrency](#concurrency).

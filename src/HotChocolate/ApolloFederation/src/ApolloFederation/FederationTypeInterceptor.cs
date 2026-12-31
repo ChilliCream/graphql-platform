@@ -254,7 +254,7 @@ internal sealed class FederationTypeInterceptor : TypeInterceptor
                         .SetMessage(
                             "The following federation types were used and are not supported by "
                             + "the current federation version: {0}",
-                            string.Join(", ", import.Value))
+                            string.Join(", ", import.Value.Select(t => $"'{t}'")))
                         .Build());
             }
 

@@ -4,7 +4,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 
 namespace Mocha.Transport.AzureServiceBus.Tests.Routing;
 
-public class AzureServiceBusTransportResolverWiringTests
+public sealed class AzureServiceBusTransportResolverWiringTests
 {
     [Fact]
     public void CreateEndpointConfiguration_Should_UseConventionQueueName_When_DestinationNotConfigured()

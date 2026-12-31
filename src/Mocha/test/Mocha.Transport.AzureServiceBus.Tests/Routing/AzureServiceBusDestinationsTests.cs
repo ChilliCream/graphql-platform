@@ -3,7 +3,7 @@ using Mocha.Transport.AzureServiceBus.Tests.Helpers;
 
 namespace Mocha.Transport.AzureServiceBus.Tests.Routing;
 
-public class AzureServiceBusDestinationsTests
+public sealed class AzureServiceBusDestinationsTests
 {
     [Fact]
     public void Resolve_Should_UseConventionQueue_When_RouteIsSend()
@@ -273,7 +273,7 @@ public class AzureServiceBusDestinationsTests
         var exception = Record.Exception(() => runtime.GetDispatchEndpoint(address));
 
         Assert.Equal(
-            "No transport can handle address: " + address,
+            "No transport can handle address: '" + address + "'",
             Assert.IsType<InvalidOperationException>(exception).Message);
     }
 

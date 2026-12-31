@@ -1,15 +1,20 @@
 using System.Buffers.Text;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using HotChocolate.Features;
+using HotChocolate.Fusion.ApolloConnect;
 using HotChocolate.Fusion.ApolloFederation;
 using HotChocolate.Fusion.Comparers;
 using HotChocolate.Fusion.Errors;
 using HotChocolate.Fusion.Extensions;
+using HotChocolate.Fusion.Features;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Logging;
 using HotChocolate.Fusion.Logging.Contracts;
 using HotChocolate.Fusion.Results;
+using HotChocolate.Fusion.SchemaVisitors;
+using HotChocolate.Fusion.SyntaxWalkers;
 using HotChocolate.Language;
 using HotChocolate.Serialization;
 using HotChocolate.Types;
@@ -122,6 +127,8 @@ internal static class ConnectorSchemaSplitter
         var invalidBatchFields = ValidateBatchLookups(schema, log, out var batchMaxSizes);
         var generatedSchemas = new List<MutableSchemaDefinition>();
         var success = invalidBatchFields.Count == 0;
+        var plans = new List<(SplitPlan Plan, ProvidedSelectionSet Selections, string[] KeyFieldNames,
+            ImmutableArray<ConnectorRequirement> Requirements)>();
 
         foreach (var occurrence in GetConnectorOccurrences(schema))
         {
@@ -137,14 +144,15 @@ internal static class ConnectorSchemaSplitter
             plan.KeepField(occurrence.Type, occurrence.Field);
 
             if (occurrence.Directive.Arguments.TryGetValue(ArgumentNames.Selection, out var selection)
-                && selection is StringValueNode { Value: { Length: > 0 } selectionText })
+                && selection is StringValueNode { Value: { Length: > 0 } selectionText }
+                && TryParse(selectionText, out var selectionMap))
             {
-                var selectionResult = ConnectorSelectionReader.ReadProvidedFields(
+                var providedFields = ProvidedFieldsSyntaxWalker.Instance.Collect(
                     schema,
-                    selectionText,
+                    selectionMap,
                     occurrence.Field.Type.AsTypeDefinition());
 
-                AddProvidedFields(selectionResult, plan, providedSelections);
+                AddProvidedFields(providedFields, plan, providedSelections);
             }
 
             string[] keyFieldNames = [];
@@ -181,6 +189,76 @@ internal static class ConnectorSchemaSplitter
                 continue;
             }
 
+            plans.Add((plan, providedSelections, keyFieldNames, requirements));
+        }
+
+        var batchLookups = new List<(string TypeName, HashSet<string> Keys, ProvidedSelectionSet Selections)>();
+
+        var batchSchemas = new Dictionary<SplitPlan, MutableSchemaDefinition?>();
+
+        foreach (var (plan, selections, keyFieldNames, requirements) in plans)
+        {
+            var occurrence = plan.Occurrence;
+
+            if (occurrence.Directive.Name == Http
+                && occurrence.Field.Directives.ContainsName(Batch)
+                && GetLookupKeys(schema, occurrence.Field, plan) is { } keys)
+            {
+                var generatedSchema = GenerateSchema(plan, keyFieldNames, requirements);
+                batchSchemas.Add(plan, generatedSchema);
+
+                if (generatedSchema is not null && IsBatchLookupReachable(generatedSchema, occurrence))
+                {
+                    batchLookups.Add((occurrence.Field.Type.AsTypeDefinition().Name, keys, selections));
+                }
+            }
+        }
+
+        foreach (var (plan, selections, keyFieldNames, requirements) in plans)
+        {
+            var occurrence = plan.Occurrence;
+            var field = occurrence.Field;
+
+            if (batchLookups.Count > 0
+                && occurrence.Directive.Name == Http
+                && field.Directives.ContainsName(Lookup)
+                && !field.Directives.ContainsName(Batch)
+                && !field.Type.IsListType()
+                && GetLookupKeys(schema, field, plan) is { } keys
+                && batchLookups.Exists(b => b.TypeName == field.Type.AsTypeDefinition().Name
+                    && b.Keys.SetEquals(keys)
+                    && b.Selections.Covers(selections)))
+            {
+                if (field.Directives.ContainsName(WellKnownDirectiveNames.Internal))
+                {
+                    continue;
+                }
+
+                plan.RemoveLookup = true;
+            }
+
+            if (!batchSchemas.TryGetValue(plan, out var generatedSchema))
+            {
+                generatedSchema = GenerateSchema(plan, keyFieldNames, requirements);
+            }
+
+            if (generatedSchema is not null)
+            {
+                generatedSchemas.Add(generatedSchema);
+            }
+        }
+
+        MarkSharedFieldsShareable(generatedSchemas);
+        result.AddRange(generatedSchemas);
+
+        return success;
+
+        MutableSchemaDefinition? GenerateSchema(
+            SplitPlan plan,
+            string[] keyFieldNames,
+            ImmutableArray<ConnectorRequirement> requirements)
+        {
+            var occurrence = plan.Occurrence;
             var name = $"{schema.Name}_{occurrence.Type.Name}_{occurrence.Field.Name}_{occurrence.Index}";
             var sourceText = CreateDocument(schema, document, plan).ToString();
             var parsingResult = new SourceSchemaParser(new SourceSchemaText(name, sourceText), log).Parse();
@@ -188,7 +266,7 @@ internal static class ConnectorSchemaSplitter
             if (parsingResult.IsFailure)
             {
                 success = false;
-                continue;
+                return null;
             }
 
             var generatedSchema = parsingResult.Value;
@@ -205,7 +283,9 @@ internal static class ConnectorSchemaSplitter
                     schema.Name,
                     occurrence.Type.Name,
                     occurrence.Field.Name,
-                    occurrence.Index));
+                    occurrence.Index,
+                    schema.Features.Get<TranslatedConnectDirectives>()
+                        ?.GetLabel(occurrence.Directive)));
             generatedSchema.Features.Set(new ConnectorRequirementMetadata(requirements));
 
             if (batchMaxSizes.TryGetValue(occurrence.Field, out var maxSize))
@@ -218,13 +298,86 @@ internal static class ConnectorSchemaSplitter
                         maxSize));
             }
 
-            generatedSchemas.Add(generatedSchema);
+            return generatedSchema;
+        }
+    }
+
+    private static bool IsBatchLookupReachable(MutableSchemaDefinition schema, ConnectorOccurrence occurrence)
+    {
+        if (schema.QueryType is null)
+        {
+            return false;
         }
 
-        MarkSharedFieldsShareable(generatedSchemas);
-        result.AddRange(generatedSchemas);
+        // The generated schema has not been enriched yet. Lookup discovery needs only the lookup flag.
+        foreach (var type in schema.Types.OfType<MutableObjectTypeDefinition>())
+        {
+            foreach (var field in type.Fields)
+            {
+                field.Features.GetOrSet<SourceOutputFieldMetadata>().IsLookup = field.Directives.ContainsName(Lookup);
+            }
+        }
 
-        return success;
+        var declaringType = (MutableComplexTypeDefinition)schema.Types[occurrence.Type.Name];
+        var lookup = declaringType.Fields[LookupFieldPrefix + occurrence.Field.Name];
+        var lookups = new DiscoverLookupsSchemaVisitor(schema).Discover();
+
+        return lookups.TryGetValue(lookup.Type.AsTypeDefinition().Name, out var candidates)
+            && candidates.Exists(candidate => ReferenceEquals(candidate.LookupField, lookup));
+    }
+
+    private static HashSet<string>? GetLookupKeys(
+        MutableSchemaDefinition schema,
+        MutableOutputFieldDefinition field,
+        SplitPlan plan)
+    {
+        foreach (var argument in field.Arguments)
+        {
+            if (argument.Directives.FirstOrDefault(Is) is { } mapping
+                && (!mapping.Arguments.TryGetValue(ArgumentNames.Field, out var value)
+                    || value is not StringValueNode { Value.Length: > 0 }))
+            {
+                return null;
+            }
+        }
+
+        try
+        {
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            var typeName = field.Type.AsTypeDefinition().Name;
+
+            foreach (var group in field.GetValueSelectionGroups())
+            {
+                var key = field.GetKeyFields(group, schema);
+
+                if (key.Length == 0 || !IsKeyKept(schema, typeName, key, plan))
+                {
+                    return null;
+                }
+
+                var selection = Utf8GraphQLParser.Syntax.ParseSelectionSet($"{{ {key} }}");
+                keys.Add(NormalizeKey(selection));
+            }
+
+            return keys.Count == 0 ? null : keys;
+        }
+        catch (FieldSelectionMapSyntaxException)
+        {
+            return null;
+        }
+
+        static string NormalizeKey(SelectionSetNode selectionSet)
+            => string.Join(' ', selectionSet.Selections.Select(FormatSelection).Order(StringComparer.Ordinal));
+
+        static string FormatSelection(ISelectionNode selection)
+            => selection switch
+            {
+                FieldNode { SelectionSet: { } nested } fieldNode =>
+                    $"{fieldNode.WithSelectionSet(null).ToString(indented: false)} {{ {NormalizeKey(nested)} }}",
+                InlineFragmentNode fragment =>
+                    $"... on {fragment.TypeCondition?.Name.Value} {{ {NormalizeKey(fragment.SelectionSet)} }}",
+                _ => selection.ToString(indented: false)
+            };
     }
 
     /// <summary>
@@ -678,14 +831,14 @@ internal static class ConnectorSchemaSplitter
     /// selection set on the type the connected field returns.
     /// </summary>
     private static void AddProvidedFields(
-        ConnectorSelectionResult selectionResult,
+        ImmutableArray<ConnectorProvidedField> fields,
         SplitPlan plan,
         ProvidedSelectionSet selectionSet)
     {
         var providedFields = new Dictionary<ConnectorProvidedField, ProvidedField>(
             ReferenceEqualityComparer.Instance);
 
-        foreach (var provided in selectionResult.Fields)
+        foreach (var provided in fields)
         {
             plan.KeepField(provided.DeclaringType, provided.Field);
 
@@ -718,10 +871,11 @@ internal static class ConnectorSchemaSplitter
 
         foreach (var argument in occurrence.Field.Arguments)
         {
-            if (argument.Directives.FirstOrDefault(Require) is not { } require
+            if (plan.IsArgumentOwnedByAnotherConnector(argument)
+                || argument.Directives.FirstOrDefault(Require) is not { } require
                 || !require.Arguments.TryGetValue(ArgumentNames.Field, out var value)
                 || value is not StringValueNode { Value: { Length: > 0 } map }
-                || !ConnectorSelectionReader.TryParse(map, out var selectionMap, out _))
+                || !TryParse(map, out var selectionMap))
             {
                 continue;
             }
@@ -815,7 +969,7 @@ internal static class ConnectorSchemaSplitter
 
     private static string? GetPlainFieldName(string fieldSelectionMap)
     {
-        if (ConnectorSelectionReader.TryParse(fieldSelectionMap, out var selectionMap, out _)
+        if (TryParse(fieldSelectionMap, out var selectionMap)
             && selectionMap is PathNode
             {
                 ContextName: null,
@@ -827,6 +981,22 @@ internal static class ConnectorSchemaSplitter
         }
 
         return null;
+    }
+
+    private static bool TryParse(
+        string text,
+        [NotNullWhen(true)] out IValueSelectionNode? selectionMap)
+    {
+        try
+        {
+            selectionMap = FieldSelectionMapParser.Parse(text);
+            return true;
+        }
+        catch (FieldSelectionMapSyntaxException)
+        {
+            selectionMap = null;
+            return false;
+        }
     }
 
     private static bool IsKeyField(MutableComplexTypeDefinition type, string fieldName)
@@ -941,12 +1111,15 @@ internal static class ConnectorSchemaSplitter
         SplitPlan plan)
     {
         var definitions = new List<IDefinitionNode>();
+        var hasSchemaDefinition = false;
 
         foreach (var definition in document.Definitions)
         {
             switch (definition)
             {
                 case SchemaDefinitionNode schemaDefinition:
+                    hasSchemaDefinition = true;
+
                     var operationTypes = schemaDefinition.OperationTypes
                         .Where(t => plan.IsTypeKept(t.Type.Name.Value))
                         .ToArray();
@@ -981,12 +1154,59 @@ internal static class ConnectorSchemaSplitter
                                 FilterKeys(schema, interfaceType.Name.Value, interfaceType.Directives, plan)));
                     break;
 
+                case ObjectTypeExtensionNode objectExtension
+                    when plan.IsTypeKept(objectExtension.Name.Value):
+                    definitions.Add(
+                        objectExtension
+                            .WithFields(
+                                FilterFields(
+                                    objectExtension.Name.Value,
+                                    objectExtension.Fields,
+                                    plan))
+                            .WithInterfaces(FilterNamedTypes(objectExtension.Interfaces, plan))
+                            .WithDirectives(
+                                FilterKeys(
+                                    schema,
+                                    objectExtension.Name.Value,
+                                    objectExtension.Directives,
+                                    plan)));
+                    break;
+
+                case InterfaceTypeExtensionNode interfaceExtension
+                    when plan.IsTypeKept(interfaceExtension.Name.Value):
+                    definitions.Add(
+                        interfaceExtension
+                            .WithFields(
+                                FilterFields(
+                                    interfaceExtension.Name.Value,
+                                    interfaceExtension.Fields,
+                                    plan))
+                            .WithInterfaces(FilterNamedTypes(interfaceExtension.Interfaces, plan))
+                            .WithDirectives(
+                                FilterKeys(
+                                    schema,
+                                    interfaceExtension.Name.Value,
+                                    interfaceExtension.Directives,
+                                    plan)));
+                    break;
+
                 case UnionTypeDefinitionNode unionType when plan.IsTypeKept(unionType.Name.Value):
                     definitions.Add(unionType.WithTypes(FilterNamedTypes(unionType.Types, plan)));
                     break;
 
+                case UnionTypeExtensionNode unionExtension
+                    when plan.IsTypeKept(unionExtension.Name.Value):
+                    definitions.Add(
+                        unionExtension.WithTypes(FilterNamedTypes(unionExtension.Types, plan)));
+                    break;
+
                 case INamedSyntaxNode namedType
-                    and (InputObjectTypeDefinitionNode or EnumTypeDefinitionNode or ScalarTypeDefinitionNode)
+                    and (InputObjectTypeDefinitionNode
+                        or EnumTypeDefinitionNode
+                        or ScalarTypeDefinitionNode
+                        or InputObjectTypeExtensionNode
+                        or EnumTypeExtensionNode
+                        or ScalarTypeExtensionNode)
                     when plan.IsTypeKept(namedType.Name.Value):
                     definitions.Add(definition);
                     break;
@@ -996,6 +1216,20 @@ internal static class ConnectorSchemaSplitter
                     definitions.Add(definition);
                     break;
             }
+        }
+
+        // A schema without a root operation type is formatted without a schema definition, so
+        // its directives are carried over on a schema extension.
+        if (!hasSchemaDefinition && schema.Directives.Count > 0)
+        {
+            var directives = new List<DirectiveNode>(schema.Directives.Count);
+
+            foreach (var directive in schema.Directives)
+            {
+                directives.Add(directive.ToSyntaxNode());
+            }
+
+            definitions.Insert(0, new SchemaExtensionNode(null, directives, []));
         }
 
         return new DocumentNode(definitions);
@@ -1026,6 +1260,11 @@ internal static class ConnectorSchemaSplitter
 
             foreach (var directive in field.Directives)
             {
+                if (isConnectedField && plan.RemoveLookup && directive.Name.Value == Lookup)
+                {
+                    continue;
+                }
+
                 if (!IsConnectorDirective(directive.Name.Value))
                 {
                     directives.Add(directive);
@@ -1060,8 +1299,15 @@ internal static class ConnectorSchemaSplitter
 
             // The @require arguments of another connected field belong to its own connector.
             var arguments = isConnectedField
-                ? field.Arguments.Where(a => !plan.IsArgumentRemoved(a.Name.Value))
+                ? field.Arguments.Where(a => !plan.IsArgumentRemoved(a.Name.Value)
+                    && !plan.IsArgumentOwnedByAnotherConnector(
+                        occurrence.Field.Arguments[a.Name.Value]))
                 : field.Arguments.Where(a => !a.Directives.Any(d => d.Name.Value == Require));
+
+            if (isConnectedField && plan.RemoveLookup)
+            {
+                arguments = arguments.Select(a => a.WithDirectives([.. a.Directives.Where(d => d.Name.Value != Is)]));
+            }
 
             keptFields.Add(field.WithArguments([.. arguments]).WithDirectives(directives));
         }
@@ -1426,6 +1672,12 @@ internal static class ConnectorSchemaSplitter
 
         public IReadOnlyList<(string TypeName, ProvidedSelectionSet SelectionSet)> Fragments => _fragments;
 
+        public bool Covers(ProvidedSelectionSet other)
+            => other._fields.All(f => _fields.Exists(p => p.Field.Name == f.Field.Name
+                    && p.SelectionSet.Covers(f.SelectionSet)))
+                && other._fragments.All(f => _fragments.Exists(p => p.TypeName == f.TypeName
+                    && p.SelectionSet.Covers(f.SelectionSet)));
+
         public ProvidedField GetOrAddField(
             MutableComplexTypeDefinition declaringType,
             MutableOutputFieldDefinition field)
@@ -1480,6 +1732,12 @@ internal static class ConnectorSchemaSplitter
         private readonly HashSet<string> _removedArguments = [with(StringComparer.Ordinal)];
 
         public ConnectorOccurrence Occurrence { get; } = occurrence;
+
+        public bool IsArgumentOwnedByAnotherConnector(MutableInputFieldDefinition argument)
+            => schema.Features.Get<TranslatedConnectDirectives>()
+                ?.IsArgumentOwnedByAnotherDirective(Occurrence.Directive, argument) == true;
+
+        public bool RemoveLookup { get; set; }
 
         /// <summary>
         /// Gets or sets the <c>@provides</c> selection of the connected field.

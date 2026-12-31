@@ -2,7 +2,7 @@
 
 namespace HotChocolate.Utilities.Introspection;
 
-internal class TypeRef
+internal sealed class TypeRef
 {
     public TypeKind Kind { get; set; }
     public string Name { get; set; }

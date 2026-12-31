@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class InputObjectTypeTests : TypeTestBase
+public sealed class InputObjectTypeTests : TypeTestBase
 {
     [Fact]
     public void InputObjectType_DynamicName()
@@ -29,6 +29,7 @@ public class InputObjectTypeTests : TypeTestBase
     public void InputObjectType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddInputObjectType(d => d
                 .Name(dep => dep.Name + "Foo")
@@ -37,6 +38,7 @@ public class InputObjectTypeTests : TypeTestBase
                 .Type<StringType>())
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<InputObjectType>("StringFoo");
@@ -63,12 +65,14 @@ public class InputObjectTypeTests : TypeTestBase
     public void GenericInputObjectType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddInputObjectType<SimpleInput>(d => d
                 .Name(dep => dep.Name + "Foo")
                 .DependsOn(typeof(StringType)))
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<InputObjectType>("StringFoo");

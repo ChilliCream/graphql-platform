@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Authorization;
 
-public class CodeFirstAuthorizationTests
+public sealed class CodeFirstAuthorizationTests
 {
     [Fact]
     public async Task Authorize_Field_Roles_Apply_And_Policy_Roles_Apply()

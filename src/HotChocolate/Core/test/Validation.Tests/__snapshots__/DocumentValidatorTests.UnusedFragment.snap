@@ -1,5 +1,5 @@
 {
-  "message": "The specified fragment \u0060nameFragment\u0060 is not used within the current document.",
+  "message": "The specified fragment \u0027nameFragment\u0027 is not used within the current document.",
   "locations": [
     {
       "line": 1,

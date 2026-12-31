@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingSagaGeneratorTests
+public sealed class MessagingSagaGeneratorTests
 {
     [Fact]
     public async Task Generate_SimpleSaga_MatchesSnapshot()

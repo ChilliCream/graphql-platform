@@ -62,7 +62,7 @@ import {
 // populations. Raised roughly 3-4x from the legacy live count rather than
 // all the way to the 40-60% band-count share the fix direction names: at
 // this ticket's per-streak draw cost (each live streak strokes its
-// far/near runs twice -- colour, then a white-hot overlay -- plus once more
+// far/near runs twice -- color, then a white-hot overlay -- plus once more
 // into the glow pass), a literal 40-60% SHARE BY COUNT measured against the
 // starting commit's frame budget headroom (roughly 2x avg at both required
 // widths, see the ticket's own baseline comment) would not fit; the ticket
@@ -133,7 +133,7 @@ const ENERGETIC_BREATHE_BASE = 0.85;
 const ENERGETIC_BREATHE_AMPLITUDE = 0.15;
 /** hc-0-540 fix direction 3: the surge sweep's own target average streak count (within the ticket's 10-30 range), fed to `computeSurge`. */
 const SURGE_TARGET_STREAKS = 26;
-/** hc-0-540 fix direction 3's "brightens 1.5-2x": `computeSurge`'s own envelope already peaks at 1, so `hot` peaks at `1 + SURGE_BOOST_GAIN` -- 0.5 lands the surge's own peak at 1.5x, the low end of that range, paired with a small `DESKTOP_ALPHA_TRIM` reduction so a surge (which brightens 10-30 neighbouring streaks AT ONCE) still doesn't push the exposure gate's 85%-luminance fraction over its own 15% ceiling at 1440. */
+/** hc-0-540 fix direction 3's "brightens 1.5-2x": `computeSurge`'s own envelope already peaks at 1, so `hot` peaks at `1 + SURGE_BOOST_GAIN` -- 0.5 lands the surge's own peak at 1.5x, the low end of that range, paired with a small `DESKTOP_ALPHA_TRIM` reduction so a surge (which brightens 10-30 neighboring streaks AT ONCE) still doesn't push the exposure gate's 85%-luminance fraction over its own 15% ceiling at 1440. */
 const SURGE_BOOST_GAIN = 0.5;
 /**
  * hc-0-540: every live streak's own alpha ceiling (the sharp strokes AND
@@ -805,7 +805,7 @@ export default function Tokamak() {
       // straddle the far/near boundary, and a whole-streak split would draw
       // its head or tail on the wrong side of the column. Streaks on the
       // torus' far side already project at greater depth (`near` is small
-      // from `nearFactor`) and carry a lower `weight`/dimmer colour of
+      // from `nearFactor`) and carry a lower `weight`/dimmer color of
       // their own (see `createStreak`); the far runs below are additionally
       // drawn BEFORE the column layer and the near runs AFTER it, so the
       // column's own tiles occlude whichever far points actually fall

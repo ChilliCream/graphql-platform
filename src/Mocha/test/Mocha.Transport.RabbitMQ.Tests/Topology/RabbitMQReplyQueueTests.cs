@@ -3,7 +3,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Topology;
 
-public class RabbitMQReplyQueueTests
+public sealed class RabbitMQReplyQueueTests
 {
     [Theory]
     [InlineData(1_000)]

@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.EntityFrameworkCore.Postgres.Tests.Helpers;
 using Mocha.Outbox;
@@ -271,4 +270,3 @@ public sealed class OutboxRunTests(PostgresFixture fixture) : IClassFixture<Post
         }
     }
 }
-#endif

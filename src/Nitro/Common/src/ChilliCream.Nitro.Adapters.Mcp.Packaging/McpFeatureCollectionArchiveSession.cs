@@ -171,13 +171,8 @@ internal sealed class McpFeatureCollectionArchiveSession : IDisposable
 
         var source = File.OpenRead(sourceFileName);
         await using var sourceDisposal = source.ConfigureAwait(false);
-#if NET10_0_OR_GREATER
         var destination = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var destinationDisposal = destination.ConfigureAwait(false);
-#else
-        var destination = entry.Open();
-        await using var destinationDisposal = destination.ConfigureAwait(false);
-#endif
         await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 
@@ -258,7 +253,7 @@ internal sealed class McpFeatureCollectionArchiveSession : IDisposable
         _disposed = true;
     }
 
-    private class FileEntry
+    private sealed class FileEntry
     {
         private FileEntry(string path, string tempPath, FileState state)
         {

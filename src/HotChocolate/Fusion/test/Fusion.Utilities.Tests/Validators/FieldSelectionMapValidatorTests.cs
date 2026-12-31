@@ -273,7 +273,7 @@ public sealed class FieldSelectionMapValidatorTests
 
     [Theory]
     [InlineData(
-        // From https://graphql.github.io/composite-schemas-spec/draft/#sec--is.
+        // From https://graphql.github.io/graphql-federation-spec/draft/#sec--is.
         "{ id } | { addressId: address.id } | { name }",
         new string[] { })]
     [InlineData(
@@ -341,7 +341,7 @@ public sealed class FieldSelectionMapValidatorTests
             // For non-leaf fields, the Path must continue to specify subselections until a leaf
             // field is reached.
             { "ID", "Book", "author.id" },
-            // https://graphql.github.io/composite-schemas-spec/draft/#sec-SelectedValue
+            // https://graphql.github.io/graphql-federation-spec/draft/#sec-SelectedValue
             { "String", "Query", "mediaById<Book>.title | mediaById<Movie>.movieTitle" },
             { "FindMediaInput", "Media", "{ bookId: <Book>.id } | { movieId: <Movie>.id }" },
             { "Nested", "Media", "{ nested: { bookId: <Book>.id } | { movieId: <Movie>.id } }" },
@@ -408,7 +408,7 @@ public sealed class FieldSelectionMapValidatorTests
             },
             // TODO: 6.3.5 Selected Object Field Names examples.
             // TODO: 6.3.6 Selected Object Field Uniqueness examples.
-            // Blocked by https://github.com/graphql/composite-schemas-spec/issues/171.
+            // Blocked by https://github.com/graphql/graphql-federation-spec/issues/171.
             // Additional tests.
             {
                 "BookIdAndTitleInput",
@@ -901,6 +901,69 @@ public sealed class FieldSelectionMapValidatorTests
         Assert.Equal(["The field 'locale' does not exist on the type 'Organization'."], errors);
     }
 
+    [Theory]
+    [InlineData("$context.payload.{ locale: unknownRouterField }", "SettingsInput")]
+    [InlineData("$context.payload[unknownRouterField]", "[String!]!")]
+    [InlineData("$context.payload.{ locale: $tenant.locale }", "SettingsInput")]
+    public void Validate_Should_AcceptOpaqueRouterFieldsAndValidContextReads_When_UsingRouterProjections(
+        string map,
+        string inputType)
+    {
+        // arrange
+        var contextTypes = ContextTypes(("tenant", ["User"]));
+
+        // act
+        var errors = ValidateContextPath(map, inputType, contextTypes);
+
+        // assert
+        Assert.Empty(errors);
+    }
+
+    [Theory]
+    [InlineData("$context.payload.{ locale: $tenant.missing }", "SettingsInput")]
+    [InlineData("$context.payload[$tenant.missing]", "[String!]!")]
+    public void Validate_Should_ReportMissingParentContextFields_When_UsingRouterProjections(
+        string map,
+        string inputType)
+    {
+        // arrange
+        var contextTypes = ContextTypes(("tenant", ["Tenant"]));
+
+        // act
+        var errors = ValidateContextPath(map, inputType, contextTypes);
+
+        // assert
+        Assert.Equal(["The field 'missing' does not exist on the type 'Tenant'."], errors);
+    }
+
+    [Theory]
+    [InlineData("[String!]!", null)]
+    [InlineData("String!", "Expected a list input type but found 'String!'.")]
+    public void Validate_Should_RequireAListDestination_When_ProjectingARouterList(string inputType, string? error)
+    {
+        // arrange
+        var contextTypes = ContextTypes(("tenant", ["User"]));
+
+        // act
+        var errors = ValidateContextPath("$context.payload[$tenant.locale]", inputType, contextTypes);
+
+        // assert
+        Assert.Equal(error is null ? [] : [error], errors);
+    }
+
+    [Fact]
+    public void Validate_Should_ReportContextTypeMismatch_When_AListProjectionHasADifferentDestinationType()
+    {
+        // arrange
+        var contextTypes = ContextTypes(("tenant", ["User"]));
+
+        // act
+        var errors = ValidateContextPath("$context.payload[$tenant.locale]", "[Float!]!", contextTypes);
+
+        // assert
+        Assert.Equal(["The field 'locale' is of type 'String!' instead of the expected input type 'Float!'."], errors);
+    }
+
     private static ImmutableArray<string> ValidateContextPath(
         string fieldSelectionMap,
         string inputTypeReference,
@@ -1008,7 +1071,7 @@ public sealed class FieldSelectionMapValidatorTests
             """);
 
     private static readonly MutableSchemaDefinition s_schema1 =
-        // From https://graphql.github.io/composite-schemas-spec/draft/#sec-Validation.
+        // From https://graphql.github.io/graphql-federation-spec/draft/#sec-FieldSelectionMap.Validation.
         SchemaParser.Parse(
             """
             type Query {

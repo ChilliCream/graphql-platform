@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class DirectiveLocationTests
+public sealed class DirectiveLocationTests
 {
     // flag values must be set correct
     [Fact]
@@ -14,8 +14,7 @@ public class DirectiveLocationTests
             (int)DirectiveLocation.Fragment
         };
 
-        Enum.GetValues(typeof(DirectiveLocation))
-            .Cast<DirectiveLocation>()
+        Enum.GetValues<DirectiveLocation>()
             .Where(t => skip.Add((int)t))
             .Aggregate(0, (acc, loc) =>
             {

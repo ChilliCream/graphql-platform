@@ -2,7 +2,7 @@ using HotChocolate.Fusion.Policies;
 
 namespace HotChocolate.Fusion;
 
-public class SubscriptionPoliciesSseTests : SubscriptionPoliciesTransportTestBase
+public sealed class SubscriptionPoliciesSseTests : SubscriptionPoliciesTransportTestBase
 {
     [Fact]
     public async Task StartAsync_Should_RefuseWithUnauthorized_When_TheSubscribeFieldIsDeniedForAnonymous()

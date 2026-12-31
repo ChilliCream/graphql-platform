@@ -118,7 +118,7 @@ internal sealed class KeyMap
         new KeyBinding(
             new KeyChord(ConsoleKey.Y, ConsoleModifiers.None, 'y'),
             () => new TuiMessage.CopySelectedId(),
-            new KeyHint("y", "copy id")),
+            new KeyHint("y", "copy ID")),
         new KeyBinding(
             new KeyChord(ConsoleKey.C, ConsoleModifiers.Control, '\u0003'),
             () => new TuiMessage.QuitRequested()),

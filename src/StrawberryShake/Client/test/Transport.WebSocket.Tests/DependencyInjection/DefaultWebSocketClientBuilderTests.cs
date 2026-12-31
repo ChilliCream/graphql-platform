@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class DefaultWebSocketClientBuilderTests
+public sealed class DefaultWebSocketClientBuilderTests
 {
     [Fact]
     public void Constructor_AllArgsProvided_NotThrow()

@@ -1,6 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
 using System.Numerics;
 #endif
 using static HotChocolate.Buffers.MemoryArenaEventSource;
@@ -175,7 +175,7 @@ internal static class MemorySegmentTablePool
             return MinLength;
         }
 
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return (int)BitOperations.RoundUpToPowerOf2((uint)minLength);
 #else
         var value = (uint)(minLength - 1);
@@ -193,7 +193,7 @@ internal static class MemorySegmentTablePool
     // The index of the bucket that holds tables of the given power-of-two length.
     private static int BucketIndex(int length)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         return BitOperations.TrailingZeroCount(length) - BitOperations.TrailingZeroCount(MinLength);
 #else
         var index = 0;

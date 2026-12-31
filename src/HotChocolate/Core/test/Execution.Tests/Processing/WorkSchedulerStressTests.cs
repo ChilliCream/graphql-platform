@@ -10,7 +10,7 @@ namespace HotChocolate.Execution.Processing;
 // It lives in its own non-parallel collection because it observes process-wide unobserved task
 // exceptions, which concurrently running tests could otherwise contribute to.
 [Collection(WorkSchedulerStressCollection.Name)]
-public class WorkSchedulerStressTests(ITestOutputHelper output)
+public sealed class WorkSchedulerStressTests(ITestOutputHelper output)
 {
     private const string EnableVariable = "HC_STRESS_TESTS";
     private const string SecondsVariable = "HC_STRESS_SECONDS";

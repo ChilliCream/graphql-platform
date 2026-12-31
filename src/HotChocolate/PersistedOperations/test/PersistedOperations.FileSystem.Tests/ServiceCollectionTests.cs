@@ -3,7 +3,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate.PersistedOperations.FileSystem;
 
-public class ServiceCollectionTests
+public sealed class ServiceCollectionTests
 {
     [Fact]
     public void AddFileSystemOperationDocumentStorage_Services_Is_Null()

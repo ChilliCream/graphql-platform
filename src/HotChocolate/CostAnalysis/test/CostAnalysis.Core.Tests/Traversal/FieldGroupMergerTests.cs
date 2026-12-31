@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.CostAnalysis;
 
-public class FieldGroupMergerTests
+public sealed class FieldGroupMergerTests
 {
     [Theory]
     [InlineData(1)]

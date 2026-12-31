@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.DependencyInjection;
 
-public class RequestExecutorBuilderExtensionsOptInFeaturesTests
+public sealed class RequestExecutorBuilderExtensionsOptInFeaturesTests
 {
     [Fact]
     public void OptInFeatureStability_NullBuilder_ThrowsArgumentNullException()

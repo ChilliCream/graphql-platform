@@ -1,8 +1,6 @@
-using static CookieCrumble.TestEnvironment;
-
 namespace HotChocolate.Data;
 
-public class ExecutableTests(AuthorFixture authorFixture) : IClassFixture<AuthorFixture>
+public sealed class ExecutableTests(AuthorFixture authorFixture) : IClassFixture<AuthorFixture>
 {
     private readonly Author[] _authors = authorFixture.Authors;
 
@@ -57,7 +55,7 @@ public class ExecutableTests(AuthorFixture authorFixture) : IClassFixture<Author
 
         // assert
         new { result, executable = executable.Print() }
-            .MatchSnapshot(Postfix([NET8_0]));
+            .MatchSnapshot();
     }
 
     [Fact]

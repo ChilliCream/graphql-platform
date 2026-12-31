@@ -7,7 +7,7 @@ using StackExchange.Redis;
 
 namespace HotChocolate.Subscriptions.Redis;
 
-public class RedisIntegrationTests : SubscriptionIntegrationTestBase
+public sealed class RedisIntegrationTests : SubscriptionIntegrationTestBase
 {
     // Redis channel names are the hex MD5 of the topic name.
     private static readonly string s_onMessageChannel =

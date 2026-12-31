@@ -4,7 +4,7 @@ using HotChocolate.Types.Relay;
 
 namespace HotChocolate.Data.Filters;
 
-internal class FilterGlobalIdInputValueFormatter(
+internal sealed class FilterGlobalIdInputValueFormatter(
     INodeIdSerializerAccessor serializerAccessor,
     Type namedType,
     IDictionary<string, Type>? nodeIdTypes = null)

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class InterfaceFieldFilterAndSortTests
+public sealed class InterfaceFieldFilterAndSortTests
 {
     [Fact]
     public async Task Interface_Field_Exposes_Filter_And_Sort_Arguments()

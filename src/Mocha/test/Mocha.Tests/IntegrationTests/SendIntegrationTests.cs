@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Mocha.Tests.IntegrationTests;
 
-public class SendIntegrationTests : ConsumerIntegrationTestsBase
+public sealed class SendIntegrationTests : ConsumerIntegrationTestsBase
 {
     [Fact]
     public async Task ProcessPaymentHandler_Should_ReceiveRequest_When_RequestSent()

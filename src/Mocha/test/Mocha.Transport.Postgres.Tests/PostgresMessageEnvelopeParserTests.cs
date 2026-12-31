@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresMessageEnvelopeParserTests
+public sealed class PostgresMessageEnvelopeParserTests
 {
     private readonly PostgresMessageEnvelopeParser _parser = PostgresMessageEnvelopeParser.Instance;
 

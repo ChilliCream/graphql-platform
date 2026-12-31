@@ -3,7 +3,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class K6PlanTests : FusionTestBase
+public sealed class K6PlanTests : FusionTestBase
 {
     [Fact]
     public void DeepNesting()

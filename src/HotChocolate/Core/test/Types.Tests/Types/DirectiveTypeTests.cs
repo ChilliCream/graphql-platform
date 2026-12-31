@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class DirectiveTypeTests : TypeTestBase
+public sealed class DirectiveTypeTests : TypeTestBase
 {
     [Fact]
     public void ConfigureTypedDirectiveWithResolver()
@@ -163,7 +163,7 @@ public class DirectiveTypeTests : TypeTestBase
         var exception = Assert.Throws<SchemaException>(Action);
         var error = Assert.Single(exception.Errors);
         Assert.Equal(
-            "The specified directive `@foo` "
+            "The specified directive '@foo' "
             + "is unique and cannot be added twice.",
             error.Message);
     }

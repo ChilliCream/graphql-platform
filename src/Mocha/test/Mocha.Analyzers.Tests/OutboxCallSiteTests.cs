@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 
 namespace Mocha.Analyzers.Tests;
 
-public class OutboxCallSiteTests
+public sealed class OutboxCallSiteTests
 {
     [Theory]
     [InlineData("db.Outbox(bus).PublishAsync(new OutboundMessage(), cancellationToken)")]

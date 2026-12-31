@@ -5,7 +5,7 @@ using HotChocolate.Fusion.Execution.CostAnalysis;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class CostResultHelperTests
+public sealed class CostResultHelperTests
 {
     [Fact]
     public async Task AddCost_Should_PreserveSingleResult_When_EstimatesContainMultipleItems()

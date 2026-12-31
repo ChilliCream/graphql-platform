@@ -120,7 +120,7 @@ function PageButton({
 type PageListItem = number | "ellipsis";
 
 function buildPageList(current: number, total: number): PageListItem[] {
-  // Always show first, last, current, and one neighbour either side; collapse
+  // Always show first, last, current, and one neighbor either side; collapse
   // the rest with single-step ellipses.
   const set = new Set<number>([1, total, current, current - 1, current + 1]);
   const sorted = [...set]

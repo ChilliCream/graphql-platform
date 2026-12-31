@@ -108,7 +108,7 @@ public sealed class UpdateMemoryCommandTests(NitroCommandFixture fixture)
             "agent", "memory", "update", "01hqzxk8xdtd3fk3f0z7c5g8vm", "--type", "decision");
 
         // assert
-        result.AssertError("No agent workspace found. Run `nitro agent init` first.");
+        result.AssertError("No agent workspace found. Run 'nitro agent init' first.");
     }
 
     [Fact]

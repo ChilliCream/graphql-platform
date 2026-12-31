@@ -46,7 +46,7 @@ public sealed class SagaStateTableInfo
     public string UpdatedAt { get; set; } = "updated_at";
 
     /// <summary>
-    /// Gets or sets the name of the composite primary key index on id and saga name. Defaults to <c>"ix_saga_states_primary_key"</c>.
+    /// Gets or sets the name of the composite primary key index on ID and saga name. Defaults to <c>"ix_saga_states_primary_key"</c>.
     /// </summary>
     public string IxPrimaryKey { get; set; } = "ix_saga_states_primary_key";
 

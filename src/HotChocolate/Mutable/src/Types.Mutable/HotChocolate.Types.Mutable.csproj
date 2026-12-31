@@ -12,19 +12,4 @@
     <ProjectReference Include="..\..\..\Primitives\src\Primitives\HotChocolate.Primitives.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\MutableResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>MutableResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\MutableResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>MutableResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
 </Project>

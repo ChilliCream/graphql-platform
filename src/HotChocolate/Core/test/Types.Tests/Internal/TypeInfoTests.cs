@@ -5,7 +5,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Internal;
 
-public class TypeInfoTests
+public sealed class TypeInfoTests
 {
     private readonly ITypeInspector _typeInspector = new DefaultTypeInspector();
     private readonly TypeCache _cache = new TypeCache();

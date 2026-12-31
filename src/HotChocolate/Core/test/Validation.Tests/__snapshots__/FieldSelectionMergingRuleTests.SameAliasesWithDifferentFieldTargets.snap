@@ -1,5 +1,5 @@
 {
-  "message": "Fields \u0060nickname\u0060 conflict because they return conflicting types \u0060String!\u0060 and \u0060String\u0060. Use different aliases on the fields to fetch both if this was intentional.",
+  "message": "Fields \u0027nickname\u0027 conflict because they return conflicting types \u0027String!\u0027 and \u0027String\u0027. Use different aliases on the fields to fetch both if this was intentional.",
   "locations": [
     {
       "line": 8,

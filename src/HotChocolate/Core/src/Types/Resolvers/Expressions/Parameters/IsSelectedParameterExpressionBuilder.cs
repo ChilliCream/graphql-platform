@@ -150,7 +150,7 @@ internal sealed class IsSelectedParameterExpressionBuilder
         }
     }
 
-    private class IsSelectedBinding(string key) : IParameterBinding
+    private sealed class IsSelectedBinding(string key) : IParameterBinding
     {
         public ArgumentKind Kind => ArgumentKind.LocalState;
 

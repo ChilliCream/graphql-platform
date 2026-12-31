@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Resolvers;
 
-public class Issue7399Tests
+public sealed class Issue7399Tests
 {
     [Fact]
     public async Task AddParameterExpressionBuilder_For_GlobalState_Does_Not_AutoInject_Cost()

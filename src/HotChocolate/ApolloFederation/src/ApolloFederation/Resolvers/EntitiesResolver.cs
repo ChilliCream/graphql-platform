@@ -12,11 +12,7 @@ namespace HotChocolate.ApolloFederation.Resolvers;
 /// </summary>
 internal static class EntitiesResolver
 {
-#if NET9_0_OR_GREATER
     private static readonly Lock s_representationCounterLock = new();
-#else
-    private static readonly object s_representationCounterLock = new();
-#endif
 
     public static Task<IReadOnlyList<object?>> ResolveAsync(
         IResolverContext context,

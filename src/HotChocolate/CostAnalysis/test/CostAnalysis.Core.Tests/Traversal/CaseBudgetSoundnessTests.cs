@@ -8,7 +8,7 @@ namespace HotChocolate.CostAnalysis;
 /// produces once its case budget is exhausted must be componentwise
 /// greater than or equal to the unbudgeted exact result.
 /// </summary>
-public class CaseBudgetSoundnessTests
+public sealed class CaseBudgetSoundnessTests
 {
     private const int SampleCount = 200;
     private const int BaseSeed = 20260908;

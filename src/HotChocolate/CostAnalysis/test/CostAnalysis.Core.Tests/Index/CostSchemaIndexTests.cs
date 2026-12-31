@@ -2,7 +2,7 @@ using HotChocolate.Types.Mutable.Serialization;
 
 namespace HotChocolate.CostAnalysis;
 
-public class CostSchemaIndexTests
+public sealed class CostSchemaIndexTests
 {
     private static CostSchemaIndex BuildSchemaIndex(string sdl, CostSchemaIndexOptions? options = null)
     {

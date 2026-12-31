@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotChocolate.Fusion;
 
-public class ValidationTests : FusionTestBase
+public sealed class ValidationTests : FusionTestBase
 {
     [Fact]
     public async Task DisableIntrospection_NotAllowed()
@@ -256,7 +256,7 @@ public class ValidationTests : FusionTestBase
             """);
     }
 
-    private class CustomHttpRequestInterceptor : DefaultHttpRequestInterceptor
+    private sealed class CustomHttpRequestInterceptor : DefaultHttpRequestInterceptor
     {
         public override ValueTask OnCreateAsync(
             HttpContext context,

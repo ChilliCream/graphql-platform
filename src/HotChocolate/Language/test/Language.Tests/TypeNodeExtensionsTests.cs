@@ -2,7 +2,7 @@ using HotChocolate.Language.Utilities;
 
 namespace HotChocolate.Language;
 
-public class TypeNodeExtensionsTests
+public sealed class TypeNodeExtensionsTests
 {
     [Fact]
     public void InnerTypeFromListType()

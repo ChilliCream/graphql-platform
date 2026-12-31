@@ -33,18 +33,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Update="Properties\LangUtf8Resources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>LangUtf8Resources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\LangUtf8Resources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>LangUtf8Resources.resx</DependentUpon>
-    </Compile>
     <Compile Update="Utf8GraphQLParser.Directives.cs">
       <DependentUpon>Utf8GraphQLParser.cs</DependentUpon>
     </Compile>

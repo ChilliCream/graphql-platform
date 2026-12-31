@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class MessageTypeRegistryTests
+public sealed class MessageTypeRegistryTests
 {
     [Fact]
     public void GetMessageType_Should_ReturnSameInstance_When_LookingUpByTypeAndIdentity()

@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class ProjectionConventionExtensionsTests
+public sealed class ProjectionConventionExtensionsTests
 {
     [Fact]
     public void Merge_Should_Merge_Provider()

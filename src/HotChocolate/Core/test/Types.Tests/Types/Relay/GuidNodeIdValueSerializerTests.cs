@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Types.Relay;
 
-public class GuidNodeIdValueSerializerTests
+public sealed class GuidNodeIdValueSerializerTests
 {
     private static readonly Guid s_guid = new("1ae27b14-8cf6-440d-9a46-09090a4af6f3");
 

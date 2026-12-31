@@ -1,6 +1,6 @@
 namespace StrawberryShake.Transport.WebSockets;
 
-internal class DefaultSocketConnectionInterceptor : ISocketConnectionInterceptor
+internal sealed class DefaultSocketConnectionInterceptor : ISocketConnectionInterceptor
 {
     public ValueTask<object?> CreateConnectionInitPayload(
         ISocketProtocol protocol,
@@ -9,11 +9,11 @@ internal class DefaultSocketConnectionInterceptor : ISocketConnectionInterceptor
         return default;
     }
 
-    public virtual void OnConnectionOpened(ISocketClient client)
+    public void OnConnectionOpened(ISocketClient client)
     {
     }
 
-    public virtual void OnConnectionClosed(ISocketClient client)
+    public void OnConnectionClosed(ISocketClient client)
     {
     }
 

@@ -6,7 +6,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class EnumTypeTests : TypeTestBase
+public sealed class EnumTypeTests : TypeTestBase
 {
     [Fact]
     public void EnumType_DynamicName()
@@ -43,6 +43,7 @@ public class EnumTypeTests : TypeTestBase
     public void EnumType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddEnumType(d => d
                 .Name(dep => dep.Name + "Enum")
@@ -50,6 +51,7 @@ public class EnumTypeTests : TypeTestBase
                 .Value("BAR"))
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<EnumType>("StringEnum");
@@ -77,6 +79,7 @@ public class EnumTypeTests : TypeTestBase
     public void GenericEnumType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddEnumType(d => d
                 .Name(dep => dep.Name + "Enum")
@@ -84,6 +87,7 @@ public class EnumTypeTests : TypeTestBase
                 .Value("ABC"))
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<EnumType>("StringEnum");
@@ -305,7 +309,7 @@ public class EnumTypeTests : TypeTestBase
         Assert.Throws<SchemaException>(Action)
             .Errors.Single().Message.MatchInlineSnapshot(
                 """
-                `SÆT` is not a valid GraphQL name.
+                'SÆT' is not a valid GraphQL name.
                 https://spec.graphql.org/September2025/#sec-Names
                  (Parameter 'value')
                 """);

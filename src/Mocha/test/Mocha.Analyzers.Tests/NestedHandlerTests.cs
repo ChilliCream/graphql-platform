@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class NestedHandlerTests
+public sealed class NestedHandlerTests
 {
     [Fact]
     public async Task Generate_NestedClassHandler_MatchesSnapshot()

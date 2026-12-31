@@ -7,7 +7,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class SelectionSetByTypePartitionerTests : FusionTestBase
+public sealed class SelectionSetByTypePartitionerTests : FusionTestBase
 {
     [Fact]
     public void Only_Selections_On_Concrete_Type()

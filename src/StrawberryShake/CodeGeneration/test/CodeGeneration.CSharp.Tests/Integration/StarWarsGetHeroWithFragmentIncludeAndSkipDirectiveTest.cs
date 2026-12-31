@@ -4,7 +4,7 @@ using StrawberryShake.Transport.WebSockets;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHeroWithFragmentIncludeAndSkipDirective;
 
-public class StarWarsGetHeroWithFragmentIncludeAndSkipDirectiveTest : ServerTestBase
+public sealed class StarWarsGetHeroWithFragmentIncludeAndSkipDirectiveTest : ServerTestBase
 {
     public StarWarsGetHeroWithFragmentIncludeAndSkipDirectiveTest(TestServerFactory serverFactory) : base(serverFactory)
     {

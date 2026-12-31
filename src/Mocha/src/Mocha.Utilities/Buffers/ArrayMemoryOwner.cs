@@ -18,14 +18,7 @@ public sealed class ArrayMemoryOwner : IMemoryOwner<byte>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="buffer"/> is <c>null</c>.</exception>
     public ArrayMemoryOwner(byte[] buffer)
     {
-#if NET8_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(buffer);
-#else
-        if (buffer is null)
-        {
-            throw new ArgumentNullException(nameof(buffer));
-        }
-#endif
 
         _buffer = buffer;
         _start = 0;
@@ -42,25 +35,9 @@ public sealed class ArrayMemoryOwner : IMemoryOwner<byte>
     /// <exception cref="ArgumentOutOfRangeException">Thrown if <paramref name="start"/> or <paramref name="length"/> is negative.</exception>
     public ArrayMemoryOwner(byte[] buffer, int start, int length)
     {
-#if NET8_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(buffer);
         ArgumentOutOfRangeException.ThrowIfLessThan(start, 0);
         ArgumentOutOfRangeException.ThrowIfLessThan(length, 0);
-#else
-        if (buffer is null)
-        {
-            throw new ArgumentNullException(nameof(buffer));
-        }
-        if (start < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(start));
-        }
-
-        if (length < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(length));
-        }
-#endif
 
         _buffer = buffer;
         _start = start;

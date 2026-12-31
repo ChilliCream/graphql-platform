@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class VariableDefinitionNodeTests
+public sealed class VariableDefinitionNodeTests
 {
     [Fact]
     public void Equals_With_Same_Location()

@@ -397,6 +397,30 @@ public sealed partial class SourceResultDocument
             return (JsonTokenType)(union >> 28);
         }
 
+        /// <summary>
+        /// Gets the rows of the chunk at <paramref name="chunkIndex"/>, indexed by
+        /// <see cref="Cursor.Row"/>.
+        /// </summary>
+        /// <remarks>
+        /// The last chunk holds rows only up to the end of the document; the rest of it is not
+        /// written.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal ReadOnlySpan<DbRow> GetChunkRows(int chunkIndex)
+        {
+            ref readonly var chunk = ref _chunks[chunkIndex];
+
+            Debug.Assert(chunk.Buffer is not null, $"chunk {chunkIndex} is not allocated");
+
+            // A chunk is a slice of its buffer, so the span is created without checking it again.
+            return MemoryMarshal.CreateReadOnlySpan(
+                ref Unsafe.As<byte, DbRow>(
+                    ref Unsafe.Add(
+                        ref MemoryMarshal.GetArrayDataReference(chunk.Buffer),
+                        chunk.Offset)),
+                chunk.Length / DbRow.Size);
+        }
+
         [Conditional("DEBUG")]
         private void AssertValidCursor(Cursor cursor)
         {

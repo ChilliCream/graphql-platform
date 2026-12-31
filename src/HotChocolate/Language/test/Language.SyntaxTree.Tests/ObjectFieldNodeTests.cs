@@ -1,6 +1,6 @@
 namespace HotChocolate.Language.SyntaxTree;
 
-public class ObjectFieldNodeTests
+public sealed class ObjectFieldNodeTests
 {
     [Fact]
     public void EqualsObjectFieldNode_SameLocation()

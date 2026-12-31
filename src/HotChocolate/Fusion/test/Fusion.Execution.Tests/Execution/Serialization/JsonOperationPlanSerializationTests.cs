@@ -19,7 +19,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Execution.Serialization;
 
-public class JsonOperationPlanSerializationTests : FusionTestBase
+public sealed class JsonOperationPlanSerializationTests : FusionTestBase
 {
     [Fact]
     public void Parse_Plan()
@@ -85,7 +85,7 @@ public class JsonOperationPlanSerializationTests : FusionTestBase
 
         // assert
         var unsupportedNode = Assert.IsType<NotSupportedException>(exception);
-        Assert.Equal("Unsupported node type: Unsupported", unsupportedNode.Message);
+        Assert.Equal("Unsupported node type: 'Unsupported'", unsupportedNode.Message);
     }
 
     private const string PolicyDirectives =

@@ -53,6 +53,11 @@ internal static class MessageHeaders
     public static readonly ContextDataKey<string?> MessageKind = new("message-kind");
 
     /// <summary>
+    /// The key by which an outbox orders messages of different transactions.
+    /// </summary>
+    public static readonly ContextDataKey<string?> OrderingKey = new("x-ordering-key");
+
+    /// <summary>
     /// Defines header keys used by the retry infrastructure.
     /// </summary>
     public static class Retry

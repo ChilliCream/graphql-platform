@@ -60,7 +60,7 @@ internal sealed class McpManager : IDisposable
         var storageFactory = setup.StorageFactory
             ?? throw new InvalidOperationException(
                 $"No {nameof(IMcpStorage)} is registered for schema '{name}'. "
-                + "Call `AddMcpStorage(...)` when configuring the GraphQL server.");
+                + "Call 'AddMcpStorage(...)' when configuring the GraphQL server.");
 
         var storage = storageFactory(_applicationServices);
 

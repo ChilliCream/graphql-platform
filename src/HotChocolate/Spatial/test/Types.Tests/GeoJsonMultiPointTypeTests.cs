@@ -4,7 +4,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonMultiPointTypeTests
+public sealed class GeoJsonMultiPointTypeTests
 {
     private readonly MultiPoint _geom = new(
     [

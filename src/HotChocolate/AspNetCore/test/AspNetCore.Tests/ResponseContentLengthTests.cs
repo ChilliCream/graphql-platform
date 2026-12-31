@@ -11,7 +11,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class ResponseContentLengthTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class ResponseContentLengthTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     private readonly ResultGate _gate = new();
 

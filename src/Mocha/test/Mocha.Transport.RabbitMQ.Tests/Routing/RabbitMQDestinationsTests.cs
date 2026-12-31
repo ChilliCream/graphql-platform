@@ -3,7 +3,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Routing;
 
-public class RabbitMQDestinationsTests
+public sealed class RabbitMQDestinationsTests
 {
     [Fact]
     public void ResolveDestination_Should_UseConventionExchange_When_DestinationNotConfigured()

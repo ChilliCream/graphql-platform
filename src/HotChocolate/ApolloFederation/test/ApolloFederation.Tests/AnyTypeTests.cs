@@ -6,7 +6,7 @@ using AnyType = HotChocolate.ApolloFederation.Types._AnyType;
 
 namespace HotChocolate.ApolloFederation;
 
-public class AnyTypeTests
+public sealed class AnyTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()

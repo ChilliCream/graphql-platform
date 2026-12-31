@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using System.Data.Common;
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
@@ -2326,4 +2325,3 @@ public sealed class PostgresOutboxOutcomeTests(PostgresFixture fixture)
             => default;
     }
 }
-#endif

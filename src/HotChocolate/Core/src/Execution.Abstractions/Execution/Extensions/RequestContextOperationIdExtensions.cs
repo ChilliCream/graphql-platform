@@ -6,25 +6,25 @@ using static HotChocolate.Language.GraphQLCharacters;
 namespace HotChocolate.Execution;
 
 /// <summary>
-/// Provides the operation id accessor for <see cref="RequestContext"/>.
+/// Provides the operation ID accessor for <see cref="RequestContext"/>.
 /// </summary>
 public static class RequestContextOperationIdExtensions
 {
-    // The '.' separator between the operation document id and the operation name.
+    // The '.' separator between the operation document ID and the operation name.
     private const int OperationIdSeparatorLength = 1;
     private const string DefaultOperationName = "Default";
 
     /// <summary>
-    /// Tries to get the operation id without computing it.
+    /// Tries to get the operation ID without computing it.
     /// </summary>
     /// <param name="context">
     /// The request context.
     /// </param>
     /// <param name="operationId">
-    /// The operation id, or <c>null</c> when it has not been computed yet.
+    /// The operation ID, or <c>null</c> when it has not been computed yet.
     /// </param>
     /// <returns>
-    /// <c>true</c> if the operation id has already been computed, otherwise <c>false</c>.
+    /// <c>true</c> if the operation ID has already been computed, otherwise <c>false</c>.
     /// </returns>
     public static bool TryGetOperationId(
         this RequestContext context,
@@ -37,13 +37,13 @@ public static class RequestContextOperationIdExtensions
     }
 
     /// <summary>
-    /// Gets the unique id for the selected operation.
+    /// Gets the unique ID for the selected operation.
     /// </summary>
     /// <param name="context">
     /// The request context.
     /// </param>
     /// <returns>
-    /// The operation id.
+    /// The operation ID.
     /// </returns>
     public static string GetOperationId(this RequestContext context)
     {

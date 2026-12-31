@@ -2,7 +2,7 @@ using HotChocolate.Fusion.Types;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class RequirementCrossEntityTests : FusionTestBase
+public sealed class RequirementCrossEntityTests : FusionTestBase
 {
     [Fact]
     public void Plan_Should_Resolve_ByNovice_When_Require_Crosses_Entity_Boundary()

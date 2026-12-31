@@ -1,6 +1,6 @@
 namespace HotChocolate.Subscriptions;
 
-public class NewtonsoftJsonMessageSerializerTests
+public sealed class NewtonsoftJsonMessageSerializerTests
 {
     [Fact]
     public void DeserializeCacheCompletedMessage()

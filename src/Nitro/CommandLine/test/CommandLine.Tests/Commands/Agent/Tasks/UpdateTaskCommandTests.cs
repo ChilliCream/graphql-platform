@@ -578,7 +578,7 @@ public sealed class UpdateTaskCommandTests(NitroCommandFixture fixture)
         var result = await ExecuteCommandAsync("agent", "tasks", "update", b, "--parent", a);
 
         // assert
-        result.AssertError($"Setting this parent would create a cycle: {b} -> {a} -> {b}.");
+        result.AssertError($"Setting this parent would create a cycle: '{b} -> {a} -> {b}'.");
         Assert.Equal(
             "0",
             await QueryScalarAsync(
@@ -640,15 +640,15 @@ public sealed class UpdateTaskCommandTests(NitroCommandFixture fixture)
         // assert
         closeAttempt.AssertError(
             """
-            Use `nitro agent tasks close` to close a task.
+            Use 'nitro agent tasks close' to close a task.
             """);
         deleteAttempt.AssertError(
             """
-            Use `nitro agent tasks delete` to delete a task.
+            Use 'nitro agent tasks delete' to delete a task.
             """);
         reopenAttempt.AssertError(
             """
-            Use `nitro agent tasks reopen` to reopen a task.
+            Use 'nitro agent tasks reopen' to reopen a task.
             """);
     }
 }

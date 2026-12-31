@@ -5,10 +5,10 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class UtcOffsetTypeTests : ScalarTypeTestBase
+public sealed class UtcOffsetTypeTests : ScalarTypeTestBase
 {
     [Fact]
-    protected void Schema_WithScalar_IsMatch()
+    public void Schema_WithScalar_IsMatch()
     {
         // arrange
         var schema = BuildSchema<UtcOffsetType>();
@@ -30,7 +30,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectIsStringValueToMatch()
+    public void UtcOffset_ExpectIsStringValueToMatch()
     {
         // arrange
         var scalar = CreateType<UtcOffsetType>();
@@ -44,7 +44,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectNegativeIsStringValueToMatch()
+    public void UtcOffset_ExpectNegativeIsStringValueToMatch()
     {
         // arrange
         var scalar = CreateType<UtcOffsetType>();
@@ -58,7 +58,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectPositiveIsStringValueToMatch()
+    public void UtcOffset_ExpectPositiveIsStringValueToMatch()
     {
         // arrange
         var scalar = CreateType<UtcOffsetType>();
@@ -72,7 +72,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectCoerceInputLiteralToMatch()
+    public void UtcOffset_ExpectCoerceInputLiteralToMatch()
     {
         // arrange
         var scalar = CreateType<UtcOffsetType>();
@@ -87,7 +87,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectCoerceInputLiteralToThrowSerializationException()
+    public void UtcOffset_ExpectCoerceInputLiteralToThrowSerializationException()
     {
         // arrange
         var scalar = CreateType<UtcOffsetType>();
@@ -101,7 +101,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectValueToLiteralToMatchTimeSpan()
+    public void UtcOffset_ExpectValueToLiteralToMatchTimeSpan()
     {
         // arrange
         var scalar = CreateType<UtcOffsetType>();
@@ -115,7 +115,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectValueToLiteralToThrowSerializationException()
+    public void UtcOffset_ExpectValueToLiteralToThrowSerializationException()
     {
         // arrange
         var scalar = CreateType<UtcOffsetType>();
@@ -129,7 +129,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectCoerceOutputValueToMatch()
+    public void UtcOffset_ExpectCoerceOutputValueToMatch()
     {
         // arrange
         // act
@@ -138,7 +138,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectCoerceInputValueStringToMatch()
+    public void UtcOffset_ExpectCoerceInputValueStringToMatch()
     {
         // arrange
         var scalar = CreateType<UtcOffsetType>();
@@ -171,7 +171,7 @@ public class UtcOffsetTypeTests : ScalarTypeTestBase
     }
 
     [Fact]
-    protected void UtcOffset_ExpectCoerceOutputValueToThrowSerializationException()
+    public void UtcOffset_ExpectCoerceOutputValueToThrowSerializationException()
     {
         // arrange
         // act

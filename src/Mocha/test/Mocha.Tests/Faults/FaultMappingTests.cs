@@ -23,7 +23,7 @@ public class FaultMappingTests
                 "correlation-1",
                 "message-1",
                 "Exception",
-                "The message faulted with an exception of type System.InvalidOperationException"),
+                "The message faulted with an exception of type 'System.InvalidOperationException'"),
             notAcknowledged);
     }
 
@@ -45,12 +45,12 @@ public class FaultMappingTests
                 null,
                 null,
                 "Exception",
-                "The message faulted with an exception of type System.ArgumentNullException"),
+                "The message faulted with an exception of type 'System.ArgumentNullException'"),
             notAcknowledged);
     }
 
     [Fact]
-    public void ToNotAcknowledged_Should_LeaveTypeEmpty_When_FaultHasNoException()
+    public void ToNotAcknowledged_Should_OmitType_When_FaultHasNoException()
     {
         // arrange
         var fault = new FaultInfo(Guid.NewGuid(), DateTimeOffset.UtcNow, "Custom", []);
@@ -64,7 +64,7 @@ public class FaultMappingTests
                 "correlation-1",
                 "message-1",
                 "Custom",
-                "The message faulted with an exception of type "),
+                "The message faulted"),
             notAcknowledged);
     }
 

@@ -6,7 +6,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Configuration;
 
-public class SchemaTypeDiscoveryTests
+public sealed class SchemaTypeDiscoveryTests
 {
     [Fact]
     public void DiscoverInputArgumentTypes()

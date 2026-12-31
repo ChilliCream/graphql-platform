@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class DeferAndStreamDirectiveLabelsAreUniqueTests()
+public sealed class DeferAndStreamDirectiveLabelsAreUniqueTests()
     : DocumentValidatorVisitorTestBase(builder => builder.AddDirectiveRules())
 {
     [Fact]

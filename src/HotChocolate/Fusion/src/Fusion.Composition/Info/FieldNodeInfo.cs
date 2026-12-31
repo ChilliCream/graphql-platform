@@ -3,6 +3,6 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Info;
 
-internal record FieldNodeInfo(
+internal sealed record FieldNodeInfo(
     FieldNode FieldNode,
     ImmutableArray<string> FieldNamePath);

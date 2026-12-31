@@ -4,7 +4,7 @@ using Moq;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonTypeSerializerTests
+public sealed class GeoJsonTypeSerializerTests
 {
     [Fact]
     public void IsValueCompatible_Should_Throw_When_Null()

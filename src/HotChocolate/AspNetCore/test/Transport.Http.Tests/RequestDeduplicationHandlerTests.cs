@@ -3,7 +3,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Transport.Http;
 
-public class RequestDeduplicationHandlerTests
+public sealed class RequestDeduplicationHandlerTests
 {
     [Fact]
     public async Task SendAsync_Should_DeduplicateIdenticalRequests_When_InFlight()

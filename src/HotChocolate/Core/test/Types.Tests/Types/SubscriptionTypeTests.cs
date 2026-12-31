@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class SubscriptionTypeTests : TypeTestBase
+public sealed class SubscriptionTypeTests : TypeTestBase
 {
     [Fact]
     public async Task Subscribe_With_Enumerable()
@@ -288,7 +288,7 @@ public class SubscriptionTypeTests : TypeTestBase
             {
               "errors": [
                 {
-                  "message": "The topic resolved from the arguments of `MySubscription.onMessage` is the topic of another subscription field."
+                  "message": "The topic resolved from the arguments of 'MySubscription.onMessage' is the topic of another subscription field."
                 }
               ]
             }
@@ -329,7 +329,7 @@ public class SubscriptionTypeTests : TypeTestBase
             {
               "errors": [
                 {
-                  "message": "The topic resolved from the arguments of `Subscription.onChannel` is the topic of another subscription field."
+                  "message": "The topic resolved from the arguments of 'Subscription.onChannel' is the topic of another subscription field."
                 }
               ]
             }

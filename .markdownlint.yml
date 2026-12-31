@@ -13,6 +13,7 @@ MD033:
     - a
     - AgentPrompt
     - br
+    - BuildCacheVisual
     - Code
     - CodeComparison
     - CSharp

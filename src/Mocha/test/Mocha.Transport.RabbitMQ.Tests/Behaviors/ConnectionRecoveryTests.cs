@@ -4,7 +4,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.ConsumerRecovery)]
-public class ConnectionRecoveryTests
+public sealed class ConnectionRecoveryTests
 {
     private readonly RabbitMQFixture _fixture;
 

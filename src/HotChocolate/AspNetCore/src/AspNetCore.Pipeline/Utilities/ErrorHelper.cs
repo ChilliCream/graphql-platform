@@ -71,7 +71,7 @@ internal static class ErrorHelper
                 Message = string.Format(
                     ErrorHelper_InvalidSpecVersion,
                     value,
-                    string.Join(", ", GraphQLSpecVersions.SupportedValues)),
+                    string.Join(", ", GraphQLSpecVersions.SupportedValues.Select(v => $"'{v}'"))),
                 Extensions = ImmutableOrderedDictionary<string, object?>.Empty
                     .Add("code", ErrorCodes.Server.InvalidSpecVersion)
                     .Add("specVersion", value)

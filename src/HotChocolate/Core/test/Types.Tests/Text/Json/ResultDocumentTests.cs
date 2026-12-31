@@ -6,7 +6,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Text.Json;
 
-public class ResultDocumentTests
+public sealed class ResultDocumentTests
 {
     // Collecting a document whose constructor threw must not end the process.
     [Fact]

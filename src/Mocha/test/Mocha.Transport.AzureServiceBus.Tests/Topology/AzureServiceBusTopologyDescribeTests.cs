@@ -8,7 +8,7 @@ namespace Mocha.Transport.AzureServiceBus.Tests.Topology;
 /// Snapshots the structural shape of <see cref="AzureServiceBusMessagingTransport.Describe"/> for
 /// explicitly declared, implicitly discovered, and forwarding topology layouts.
 /// </summary>
-public class AzureServiceBusTopologyDescribeTests
+public sealed class AzureServiceBusTopologyDescribeTests
 {
     private const string DummyConnectionString =
         "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=test";

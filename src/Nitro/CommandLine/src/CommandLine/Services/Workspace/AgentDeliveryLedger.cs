@@ -123,7 +123,7 @@ internal sealed class AgentDeliveryLedger(IFileSystem fileSystem, AgentDatabase 
     private async Task<SqliteConnection> ConnectAsync(CancellationToken cancellationToken)
     {
         var workspaceDirectory = AgentWorkspace.Find(fileSystem, fileSystem.GetCurrentDirectory())
-            ?? throw new ExitException("No agent workspace found. Run `nitro agent init` first.");
+            ?? throw new ExitException("No agent workspace found. Run 'nitro agent init' first.");
 
         return await database.ConnectAsync(workspaceDirectory, cancellationToken);
     }

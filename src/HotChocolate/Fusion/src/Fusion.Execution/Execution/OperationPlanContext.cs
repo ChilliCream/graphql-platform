@@ -204,12 +204,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
     /// Gets the execution traces collected during plan execution.
     /// Only populated when <see cref="CollectTelemetry"/> is <c>true</c>.
     /// </summary>
-    public ImmutableDictionary<int, ExecutionNodeTrace> Traces { get; internal set; } =
-#if NET10_0_OR_GREATER
-        [];
-#else
-        ImmutableDictionary<int, ExecutionNodeTrace>.Empty;
-#endif
+    public ImmutableDictionary<int, ExecutionNodeTrace> Traces { get; internal set; } = [];
 
     /// <summary>
     /// Gets the diagnostic events handler for the Fusion execution pipeline.
@@ -756,9 +751,9 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
             "A deferred incremental plan fetch references a mix of imported parent-sourced and local "
             + "requirement keys. The planner is expected to keep these scopes separate so that "
             + "each fetch sources its requirements from a single scope. Imported parent keys: ["
-            + string.Join(", ", imported)
+            + string.Join(", ", imported.Select(static k => $"'{k}'"))
             + "]. Local requested keys: ["
-            + string.Join(", ", local)
+            + string.Join(", ", local.Select(static k => $"'{k}'"))
             + "].");
     }
 
@@ -1153,11 +1148,7 @@ public sealed partial class OperationPlanContext : IFeatureProvider, IAsyncDispo
 
     private sealed class NodeCompletionSet(int bitsetWordCount) : IDisposable
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private ExecutionNode[] _dependents = [];
         private ulong[]? _seenDependents;
         private int _count;

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class QueryContextProjectionAnalyzerTests
+public sealed class QueryContextProjectionAnalyzerTests
 {
     [Fact]
     public async Task QueryContext_WithUseProjection_RaisesError()

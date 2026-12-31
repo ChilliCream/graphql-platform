@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class SerializationTests
+public sealed class SerializationTests
 {
     [Fact]
     public void SerializerRegistry_Should_Exist_When_RuntimeIsCreated()

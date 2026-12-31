@@ -6,6 +6,7 @@ using System.Globalization;
 using HotChocolate.Execution;
 using HotChocolate.Fusion.Converters;
 using HotChocolate.Fusion.Execution.Nodes;
+using HotChocolate.Fusion.Execution.Rewriters;
 using HotChocolate.Fusion.Language;
 using HotChocolate.Fusion.Planning.Partitioners;
 using HotChocolate.Fusion.Policies;
@@ -18,6 +19,7 @@ using HotChocolate.Language.Visitors;
 using HotChocolate.Types;
 using ArgumentNode = HotChocolate.Language.ArgumentNode;
 using NameNode = HotChocolate.Language.NameNode;
+using ThrowHelper = HotChocolate.Fusion.Execution.ThrowHelper;
 
 namespace HotChocolate.Fusion.Planning;
 
@@ -72,7 +74,7 @@ public sealed partial class OperationPlanner
         }
     }
 
-    public static Version Version { get; } = new(2, 15, 0);
+    public static Version Version { get; } = new(2, 18, 0);
 
     private static FrozenSet<string> CollectProtectedFieldNames(FusionSchemaDefinition schema)
     {
@@ -95,6 +97,17 @@ public sealed partial class OperationPlanner
         }
 
         return names.ToFrozenSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Removes every <c>@defer</c> directive from the normalized operation and normalizes the
+    /// result, so it equals the normalized operation written without the directives.
+    /// </summary>
+    private OperationDefinitionNode RemoveDeferDirectives(OperationDefinitionNode operationDefinition)
+    {
+        var rewriter = new DocumentRewriter(_schema, removeStaticallyExcludedSelections: true);
+        var document = new DocumentNode([DeferOperationRewriter.RemoveDeferDirectives(operationDefinition)]);
+        return rewriter.RewriteDocument(document).GetOperation(operationDefinition.Name?.Value);
     }
 
     /// <summary>
@@ -129,13 +142,7 @@ public sealed partial class OperationPlanner
             }
         }
 
-        return names is null
-#if NET9_0_OR_GREATER
-            ? []
-#else
-            ? FrozenSet<string>.Empty
-#endif
-            : names.ToFrozenSet(StringComparer.Ordinal);
+        return names is null ? [] : names.ToFrozenSet(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -163,13 +170,7 @@ public sealed partial class OperationPlanner
             }
         }
 
-        return requirementIds is null
-#if NET9_0_OR_GREATER
-            ? []
-#else
-            ? FrozenSet<uint>.Empty
-#endif
-            : requirementIds.ToFrozenSet();
+        return requirementIds is null ? [] : requirementIds.ToFrozenSet();
     }
 
     internal OperationPlannerOptions Options => _options;
@@ -195,7 +196,7 @@ public sealed partial class OperationPlanner
         ArgumentException.ThrowIfNullOrEmpty(shortHash);
         ArgumentNullException.ThrowIfNull(operationDefinition);
 
-        // We make sire that the cancellation token is observed right at the beginning of the method,
+        // We make sure that the cancellation token is observed right at the beginning of the method,
         // so that if the caller passed in an already canceled token we don't do any unnecessary work.
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -216,6 +217,14 @@ public sealed partial class OperationPlanner
 
         try
         {
+            // @defer is not applied in subscription operations, so the fields of a deferred
+            // fragment are planned as part of the operation and arrive with every event.
+            if (operationDefinition.Operation is OperationType.Subscription
+                && DeferOperationRewriter.HasDeferDirective(operationDefinition))
+            {
+                operationDefinition = RemoveDeferDirectives(operationDefinition);
+            }
+
             var reservedVariableNames = CollectReservedVariableNames(operationDefinition);
             var reservedRequirementIds = GetReservedRequirementIds(reservedVariableNames);
             var policyContext = _protectedFieldNames is null
@@ -228,8 +237,8 @@ public sealed partial class OperationPlanner
             // Interface fields whose ownership diverges across concrete types (for example after an
             // @override) are expanded into per-concrete inline fragments up front. This runs before
             // the defer split so deferred selections carry the expansion too, and before selection
-            // set indexing so the synthesized fragments receive stable ids like any query-authored
-            // fragment (the lookup requirement inlining later resolves ids against this operation).
+            // set indexing so the synthesized fragments receive stable IDs like any query-authored
+            // fragment (the lookup requirement inlining later resolves IDs against this operation).
             // The __typename injection for abstract selections runs after planning and naturally
             // covers the expanded fragments. The schema-level guard skips the walk entirely for the
             // common case where no interface field diverges.
@@ -835,7 +844,7 @@ public sealed partial class OperationPlanner
 
     /// <summary>
     /// Orders two complete plans of equal cost: fewer operation steps that survive the plan step
-    /// transforms first, then fewer operation steps, then step ids and schema names.
+    /// transforms first, then fewer operation steps, then step IDs and schema names.
     /// </summary>
     internal static int ComparePlansForTieBreak(
         PlanNode left,
@@ -1666,7 +1675,7 @@ public sealed partial class OperationPlanner
             return false;
         }
 
-        // A node field branch is entered with the client's id argument, so no parent selection
+        // A node field branch is entered with the client's `id` argument, so no parent selection
         // can be fetched again to provide the key.
         foreach (var planStep in steps)
         {
@@ -1925,7 +1934,7 @@ public sealed partial class OperationPlanner
 
         var updatedStep = currentStep with { Definition = operation, Requirements = requirements };
 
-        steps = steps.SetItem(stepConsumer.StepId - 1, updatedStep);
+        steps = steps.SetById(updatedStep);
         var remainingCost =
             PlannerCostEstimator.EstimateRemainingCost(
                 current.Options,
@@ -2118,13 +2127,7 @@ public sealed partial class OperationPlanner
                 workItem.SourceSchemaNodePolicy);
         }
 
-        var requirements = mergeWithExistingStep
-            ? existingStep.Requirements
-#if NET10_0_OR_GREATER
-            : [];
-#else
-            : ImmutableDictionary<string, OperationRequirement>.Empty;
-#endif
+        var requirements = mergeWithExistingStep ? existingStep.Requirements : [];
         var arguments = new List<ArgumentNode>(workItem.Selection.Node.Arguments);
         var requirementArguments = fieldRequirements?.Arguments ?? [];
 
@@ -2443,9 +2446,12 @@ public sealed partial class OperationPlanner
         PlanQueue possiblePlans,
         Backlog backlog)
     {
+        if (current.Steps.ById(workItem.NodeStepId) is not NodeFieldPlanStep nodePlanStep)
+        {
+            throw ThrowHelper.NodeFieldPlanStepExpected(workItem.NodeStepId);
+        }
+
         var stepId = current.Steps.NextId();
-        var nodePlanStep = current.Steps.OfType<NodeFieldPlanStep>().LastOrDefault() ??
-            throw new InvalidOperationException($"Expected to find a {nameof(NodeFieldPlanStep)} in the existing steps.");
         var stepDepth = workItem.EstimatedDepth;
         var index = current.SelectionSetIndex;
 
@@ -2543,11 +2549,7 @@ public sealed partial class OperationPlanner
             RootSelectionSetId = index.GetId(resolvable),
             SelectionSets = SelectionSetIndexer.CreateIdSet(definition.SelectionSet, index),
             Dependents = workItem.Dependents,
-#if NET10_0_OR_GREATER
             Requirements = [],
-#else
-            Requirements = ImmutableDictionary<string, OperationRequirement>.Empty,
-#endif
             Target = SelectionPath.Root,
             Source = SelectionPath.Root,
             Lookup = lookup
@@ -2556,7 +2558,7 @@ public sealed partial class OperationPlanner
         var steps = current.Steps;
 
         // Add a new branch to the existing node plan step
-        steps = steps.Replace(nodePlanStep,
+        steps = steps.SetById(
             nodePlanStep with
             {
                 Branches = nodePlanStep.Branches.SetItem(workItem.SelectionSet.Type.Name, operationPlanStep)
@@ -2727,11 +2729,7 @@ public sealed partial class OperationPlanner
             RootSelectionSetId = index.GetId(fallbackQuery.SelectionSet),
             SelectionSets = SelectionSetIndexer.CreateIdSet(fallbackQuery.SelectionSet, index),
             Dependents = [],
-#if NET10_0_OR_GREATER
             Requirements = [],
-#else
-            Requirements = ImmutableDictionary<string, OperationRequirement>.Empty,
-#endif
             Target = SelectionPath.Root,
             Source = SelectionPath.Root
         };
@@ -2768,6 +2766,7 @@ public sealed partial class OperationPlanner
                 selectionPath.AppendFragment(type.Name));
 
             var newWorkItem = new NodeLookupWorkItem(
+                NodeStepId: nodeStep.Id,
                 Lookup: null,
                 responseName,
                 idArgumentValue,
@@ -4093,8 +4092,9 @@ public sealed partial class OperationPlanner
         if (!didInline)
         {
             throw new InvalidOperationException(
-                $"Selections `{selectionsToInline}` could not be inlined into selection set of type "
-                + $"'{selectionSetType.Name}', as no selection set with the id {targetSelectionSetId} was found.");
+                $"Selections '{selectionsToInline}' could not be inlined into selection set of type "
+                + $"'{selectionSetType.Name}', as no selection set with the ID "
+                + $"'{targetSelectionSetId}' was found.");
         }
 
         return rewrittenOperation;

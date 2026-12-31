@@ -307,7 +307,7 @@ public sealed partial class VentiHooksCommandTests : AgentCommandTestBase
         Assert.Equal(settings, await File.ReadAllTextAsync(SettingsPath, TestContext.Current.CancellationToken));
         result.StdErr.Replace(SettingsPath, "<settings>").MatchInlineSnapshot(
             """
-            '<settings>' already runs Nitro's `agent hook claude` hooks under Stop, SessionEnd. Next to the `agent hook venti` hooks in '<settings>' they would handle every event twice. Remove the `agent hook claude` entries from '<settings>', keeping any other hooks, then run the command again. Nothing was written.
+            '<settings>' already runs Nitro's 'agent hook claude' hooks under 'Stop', 'SessionEnd'. Next to the 'agent hook venti' hooks in '<settings>' they would handle every event twice. Remove the 'agent hook claude' entries from '<settings>', keeping any other hooks, then run the command again. Nothing was written.
             """);
     }
 
@@ -343,7 +343,7 @@ public sealed partial class VentiHooksCommandTests : AgentCommandTestBase
                 await File.ReadAllTextAsync(SettingsPath, TestContext.Current.CancellationToken)));
         ReplacePaths(result.StdErr).MatchInlineSnapshot(
             """
-            '<user-settings>' already runs Nitro's `agent hook claude` hooks under SessionStart. Next to the `agent hook venti` hooks in '<settings>' they would handle every event twice. Remove the `agent hook claude` entries from '<user-settings>', keeping any other hooks, then run the command again. Nothing was written.
+            '<user-settings>' already runs Nitro's 'agent hook claude' hooks under 'SessionStart'. Next to the 'agent hook venti' hooks in '<settings>' they would handle every event twice. Remove the 'agent hook claude' entries from '<user-settings>', keeping any other hooks, then run the command again. Nothing was written.
             """);
     }
 
@@ -380,7 +380,7 @@ public sealed partial class VentiHooksCommandTests : AgentCommandTestBase
                 await File.ReadAllTextAsync(SettingsPath, TestContext.Current.CancellationToken)));
         ReplacePaths(result.StdErr).MatchInlineSnapshot(
             """
-            '<settings>' already runs Nitro's `agent hook claude` hooks under Stop. Next to the `agent hook venti` hooks in '<user-settings>' they would handle every event twice. Remove the `agent hook claude` entries from '<settings>', keeping any other hooks, then run the command again. Nothing was written.
+            '<settings>' already runs Nitro's 'agent hook claude' hooks under 'Stop'. Next to the 'agent hook venti' hooks in '<user-settings>' they would handle every event twice. Remove the 'agent hook claude' entries from '<settings>', keeping any other hooks, then run the command again. Nothing was written.
             """);
     }
 

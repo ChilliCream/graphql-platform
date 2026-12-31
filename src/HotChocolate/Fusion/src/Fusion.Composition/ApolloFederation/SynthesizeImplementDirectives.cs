@@ -7,7 +7,7 @@ namespace HotChocolate.Fusion.ApolloFederation;
 /// Apollo Federation has no <c>@implement</c> marker: an implementing type simply redeclares a
 /// field that an <c>@interfaceObject</c> stand-in also contributes, relying on <c>@shareable</c>
 /// to make the field resolvable from both the implementing type's schema and the stand-in's
-/// schema. The Composite Schema Spec instead requires such a colliding declaration to carry
+/// schema. The GraphQL Federation spec instead requires such a colliding declaration to carry
 /// <c>@implement</c>. This transform bridges the two models by stamping <c>@implement</c> onto a
 /// shareable field that collides with a stand-in default, so a valid Apollo subgraph composes
 /// without an <c>INTERFACE_OBJECT_FIELD_REQUIRES_IMPLEMENT</c> error. A non-shareable collision is

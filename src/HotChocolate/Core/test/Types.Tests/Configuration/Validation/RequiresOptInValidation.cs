@@ -1,6 +1,6 @@
 namespace HotChocolate.Configuration.Validation;
 
-public class RequiresOptInValidation : TypeValidationTestBase
+public sealed class RequiresOptInValidation : TypeValidationTestBase
 {
     [Fact]
     public void Must_Not_Appear_On_Required_Input_Object_Field()

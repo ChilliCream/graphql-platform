@@ -34,6 +34,7 @@
           },
           "Value": "field1"
         },
+        "IsFieldNameQuoted": false,
         "Arguments": [],
         "TypeName": {
           "Kind": "Name",
@@ -63,6 +64,7 @@
             },
             "Value": "field2"
           },
+          "IsFieldNameQuoted": false,
           "Arguments": [],
           "TypeName": null,
           "PathSegment": null
@@ -97,6 +99,7 @@
           },
           "Value": "field1"
         },
+        "IsFieldNameQuoted": false,
         "Arguments": [],
         "TypeName": {
           "Kind": "Name",
@@ -126,6 +129,7 @@
             },
             "Value": "field2"
           },
+          "IsFieldNameQuoted": false,
           "Arguments": [],
           "TypeName": null,
           "PathSegment": null

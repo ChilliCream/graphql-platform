@@ -240,7 +240,7 @@ public class SortingContext : ISortingContext
             };
         }
 
-        public class Context
+        public sealed class Context
         {
             public Stack<InputObjectType> Types { get; } = new();
 

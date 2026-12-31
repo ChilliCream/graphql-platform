@@ -5,7 +5,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Integration.HelloWorldSchemaFirst;
 
-public class HelloWorldSchemaFirstTests
+public sealed class HelloWorldSchemaFirstTests
 {
     [Fact]
     public async Task SimpleHelloWorldWithoutTypeBinding()

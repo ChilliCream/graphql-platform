@@ -3,7 +3,7 @@ using Mocha.Events;
 
 namespace Mocha.Tests;
 
-public class DeferredResponseManagerTests
+public sealed class DeferredResponseManagerTests
 {
     [Fact]
     public async Task AddPromise_Should_CancelDispatch_When_DefaultTimeoutExpires()

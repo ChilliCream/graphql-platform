@@ -69,7 +69,7 @@ export function Button({ label, onClick }: ButtonProps) {
   `currentColor` and be sized/positioned with CSS.
 - Accept `className` (and `style` when the caller positions the icon). Default
   decorative icons to `aria-hidden="true"`.
-- If the SVG uses element ids (e.g. gradient ids), prefix them per icon so
+- If the SVG uses element IDs (e.g. gradient IDs), prefix them per icon so
   several inlined icons on the same page do not collide.
 
 ## Typography

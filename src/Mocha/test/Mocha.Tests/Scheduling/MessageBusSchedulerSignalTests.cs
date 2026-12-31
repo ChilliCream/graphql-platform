@@ -3,7 +3,7 @@ using Mocha.Scheduling;
 
 namespace Mocha.Tests.Scheduling;
 
-public class MessageBusSchedulerSignalTests
+public sealed class MessageBusSchedulerSignalTests
 {
     private static readonly DateTimeOffset s_baseTime =
         new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);

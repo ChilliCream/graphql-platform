@@ -14,7 +14,7 @@ namespace HotChocolate.Fusion;
 /// a transport error on the root subgraph (data null + single unexpected error) and a coercion
 /// error raised when a wrong-typed entity key flows into a relay node enrichment lookup.
 /// </summary>
-public class QueryErrorBehaviorTests : FusionTestBase
+public sealed class QueryErrorBehaviorTests : FusionTestBase
 {
     [Fact]
     public async Task Query_Should_ReturnDataNullAndSingleUnexpectedError_When_RootSubgraphUnavailable()

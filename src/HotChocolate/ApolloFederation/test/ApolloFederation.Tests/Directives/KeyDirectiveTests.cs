@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation.Directives;
 
-public class KeyDirectiveTests : FederationTypesTestBase
+public sealed class KeyDirectiveTests : FederationTypesTestBase
 {
     [Fact]
     public async Task AnnotateKeyToObjectTypeCodeFirst()

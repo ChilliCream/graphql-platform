@@ -5,7 +5,7 @@ using Mocha.Transport.RabbitMQ.Tests.Helpers;
 
 namespace Mocha.Transport.RabbitMQ.Tests.Routing;
 
-public class RabbitMQReceiveTopologyConventionTests
+public sealed class RabbitMQReceiveTopologyConventionTests
 {
     [Fact]
     public void DiscoverTopology_Should_BindQueueFromExplicitExchange_When_PublishDestinationConfigured()

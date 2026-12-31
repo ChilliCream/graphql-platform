@@ -2,7 +2,7 @@ using Mocha.Transport.Postgres.Tests.Helpers;
 
 namespace Mocha.Transport.Postgres.Tests.Topology;
 
-public class PostgresSubscriptionTests
+public sealed class PostgresSubscriptionTests
 {
     [Fact]
     public void Subscription_Should_HaveCorrectSource_When_Created()

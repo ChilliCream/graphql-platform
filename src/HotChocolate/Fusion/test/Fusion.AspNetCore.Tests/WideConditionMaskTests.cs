@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class WideConditionMaskTests : FusionTestBase
+public sealed class WideConditionMaskTests : FusionTestBase
 {
     [Fact]
     public async Task Executes_Operation_With_More_Than_64_Include_Conditions()

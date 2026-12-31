@@ -5,7 +5,7 @@ using Raven.Client.Documents;
 namespace HotChocolate.Data.Filters;
 
 [Collection(SchemaCacheCollectionFixture.DefinitionName)]
-public class QueryableFilterVisitorObjectTests
+public sealed class QueryableFilterVisitorObjectTests
 {
     private static readonly Bar[] s_barEntities =
     [

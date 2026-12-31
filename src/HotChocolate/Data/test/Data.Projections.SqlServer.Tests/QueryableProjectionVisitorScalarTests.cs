@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Projections;
 
-public class QueryableProjectionVisitorScalarTests
+public sealed class QueryableProjectionVisitorScalarTests
 {
     private static readonly Foo[] s_fooEntities =
     [

@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class IdAttributeOnRecordParameterAnalyzerTests
+public sealed class IdAttributeOnRecordParameterAnalyzerTests
 {
     [Fact]
     public async Task RecordWithPropertyTargetedIdAttribute_NoError()

@@ -1,0 +1,247 @@
+title: Node_Should_MergeSharedObjectFieldWithRequire_When_SubFieldLivesInAnotherSchema
+request:
+  document: |
+    query GetAccount($id: ID!) {
+      node(id: $id) {
+        ... on Account {
+          settings {
+            canRename
+            canManageBilling
+          }
+        }
+      }
+    }
+  variables: |
+    {
+      "id": "QWNjb3VudDox"
+    }
+response:
+  body: |
+    {
+      "data": {
+        "node": {
+          "settings": {
+            "canRename": true,
+            "canManageBilling": true
+          }
+        }
+      }
+    }
+sourceSchemas:
+  - name: ACCOUNTS
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        node(id: ID!): Node @lookup @shareable
+        accountById(id: ID!): Account @lookup
+      }
+
+      type Account implements Node @key(fields: "id") {
+        id: ID!
+        tier: String!
+        settings: AccountSettings! @shareable
+      }
+
+      type AccountSettings {
+        canRename: Boolean!
+      }
+
+      interface Node {
+        id: ID!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query GetAccount_d4537e67_3($id: ID!) {
+              node: accountById(id: $id) {
+                __typename
+                settings {
+                  canRename
+                }
+                id
+                tier
+              }
+            }
+          variables: |
+            {
+              "id": "QWNjb3VudDox"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "node": {
+                    "__typename": "Account",
+                    "settings": {
+                      "canRename": true
+                    },
+                    "id": "QWNjb3VudDox",
+                    "tier": "Account: QWNjb3VudDox"
+                  }
+                }
+              }
+  - name: BILLING
+    schema: |
+      schema {
+        query: Query
+      }
+
+      type Query {
+        accountById(id: ID!): Account @lookup @internal
+      }
+
+      type Account @key(fields: "id") {
+        id: ID!
+        settings(tier: String! @require(field: "tier")): AccountSettings! @shareable
+      }
+
+      type AccountSettings {
+        canManageBilling: Boolean!
+      }
+    interactions:
+      - request:
+          accept: application/graphql-response+json; charset=utf-8, application/json; charset=utf-8, application/jsonl; charset=utf-8, text/event-stream; charset=utf-8
+          document: |
+            query GetAccount_d4537e67_4($__fusion_1_id: ID!, $__fusion_2_tier: String!) {
+              accountById(id: $__fusion_1_id) {
+                settings(tier: $__fusion_2_tier) {
+                  canManageBilling
+                }
+              }
+            }
+          variables: |
+            {
+              "__fusion_1_id": "QWNjb3VudDox",
+              "__fusion_2_tier": "Account: QWNjb3VudDox"
+            }
+        response:
+          results:
+            - |
+              {
+                "data": {
+                  "accountById": {
+                    "settings": {
+                      "canManageBilling": true
+                    }
+                  }
+                }
+              }
+operationPlan:
+  id: 194b345db28185c914a088e0636ff3e13efd25eb383d847609a33bdaf927c50d
+  operation:
+    - document: |
+        query GetAccount($id: ID!) {
+          node(id: $id) {
+            __typename @fusion__requirement
+            ... on Account {
+              settings {
+                canRename
+                canManageBilling
+              }
+              id @fusion__requirement
+              tier @fusion__requirement
+            }
+          }
+        }
+      name: GetAccount
+      kind: Query
+      id: 4433ea7122aa6f76d1a73599697cec94
+      hash: d4537e67c0fdac19b0a1f1b27d111b3b
+      shortHash: d4537e67
+  searchSpace: 1
+  expandedNodes: 3
+  nodes:
+    - id: 1
+      type: Node
+      idValue: $id
+      responseName: node
+      branches:
+        Account: 3
+      fallback: 2
+    - id: 2
+      type: Operation
+      operation:
+        name: GetAccount_d4537e67_2
+        kind: Query
+        document: |
+          query GetAccount_d4537e67_2($id: ID!) {
+            node(id: $id) {
+              __typename
+            }
+          }
+        hash: cafce5a6b94be4f7f3670d510d1601f1d9b453af9b5a87f4a61a7232b01eb49d
+        shortHash: cafce5a6
+        xxHash: 8004934220536279872
+      resultSelectionSet: >-
+        { node }
+      forwardedVariables:
+        - id
+      dependencies:
+        - id: 1
+    - id: 3
+      type: Operation
+      schema: ACCOUNTS
+      operation:
+        name: GetAccount_d4537e67_3
+        kind: Query
+        document: |
+          query GetAccount_d4537e67_3($id: ID!) {
+            node: accountById(id: $id) {
+              __typename
+              settings {
+                canRename
+              }
+              id
+              tier
+            }
+          }
+        hash: 4a69bb4d4ee8ec3ac2c13c88473d9fade1f062516592fd1d5766d1090b52cbfc
+        shortHash: 4a69bb4d
+        xxHash: 5550749986562665030
+      lookupTypeName: Account
+      resultSelectionSet: >-
+        { node { __typename settings { canRename } id tier } }
+      forwardedVariables:
+        - id
+      dependencies:
+        - id: 1
+    - id: 4
+      type: Operation
+      schema: BILLING
+      operation:
+        name: GetAccount_d4537e67_4
+        kind: Query
+        document: |
+          query GetAccount_d4537e67_4($__fusion_1_id: ID!, $__fusion_2_tier: String!) {
+            accountById(id: $__fusion_1_id) {
+              settings(tier: $__fusion_2_tier) {
+                canManageBilling
+              }
+            }
+          }
+        hash: 321f5066d69fe91ecbeb573615fc462601d2a54dcd253d40019b24cc9497937e
+        shortHash: 321f5066
+        xxHash: 7461737708429444281
+      lookupTypeName: Account
+      resultSelectionSet: >-
+        { settings { canManageBilling } }
+      source: $.accountById
+      target: $.node<Account>
+      requirements:
+        - name: __fusion_1_id
+          type: ID!
+          path: $.node<Account>
+          selectionMap: >-
+            id
+        - name: __fusion_2_tier
+          type: String!
+          path: $.node<Account>
+          selectionMap: >-
+            tier
+      dependencies:
+        - id: 3

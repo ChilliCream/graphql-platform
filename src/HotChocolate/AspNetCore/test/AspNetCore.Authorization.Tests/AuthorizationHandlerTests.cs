@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore.Authorization;
 
-public class AuthorizationHandlerTests
+public sealed class AuthorizationHandlerTests
 {
     [InlineData(AuthorizeResult.Allowed)]
     [InlineData(AuthorizeResult.NoDefaultPolicy)]

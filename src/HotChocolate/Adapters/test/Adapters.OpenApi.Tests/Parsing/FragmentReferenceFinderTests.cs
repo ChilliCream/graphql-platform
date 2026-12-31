@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Adapters.OpenApi.Parsing;
 
-public class FragmentReferenceFinderTests
+public sealed class FragmentReferenceFinderTests
 {
     [Fact]
     public void Find_Should_Not_Report_Anchor_As_External_When_Sibling_Fragment_Spreads_It()

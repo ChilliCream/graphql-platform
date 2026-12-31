@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HotChocolate.Language;
 
-public class ReaderTests
+public sealed class ReaderTests
 {
     [Fact]
     public void Read_Two_NameTokens()

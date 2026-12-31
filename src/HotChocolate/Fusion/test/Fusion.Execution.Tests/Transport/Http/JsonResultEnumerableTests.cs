@@ -4,7 +4,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Fusion.Transport.Http;
 
-public class JsonResultEnumerableTests
+public sealed class JsonResultEnumerableTests
 {
     [Theory]
     [InlineData("[]", new string[0])]

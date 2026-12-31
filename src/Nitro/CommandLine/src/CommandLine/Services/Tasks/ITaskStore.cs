@@ -23,7 +23,7 @@ internal interface ITaskStore
     /// Returns the non-tombstone tasks an agent participated in, either through an event
     /// whose actor is the agent or through a current assignment, ordered by the agent's
     /// latest event on the task (falling back to updated_at when only assigned), newest
-    /// first then by id. A null limit returns every matching task.
+    /// first then by ID. A null limit returns every matching task.
     /// </summary>
     Task<IReadOnlyList<TaskItem>> QueryParticipationAsync(
         string agent,
@@ -31,7 +31,7 @@ internal interface ITaskStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns the task, including a tombstone, or null when its id does not exist.
+    /// Returns the task, including a tombstone, or null when its ID does not exist.
     /// </summary>
     Task<TaskItem?> GetTaskAsync(
         string id,
@@ -60,7 +60,7 @@ internal interface ITaskStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns a task's comments, ordered by created_at then id.
+    /// Returns a task's comments, ordered by <c>created_at</c> then <c>id</c>.
     /// </summary>
     Task<IReadOnlyList<TaskComment>> GetCommentsAsync(
         string taskId,
@@ -83,7 +83,7 @@ internal interface ITaskStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns every dependency edge ordered by task id and target id.
+    /// Returns every dependency edge ordered by task ID and target ID.
     /// </summary>
     Task<IReadOnlyList<TaskDependency>> GetDependencyEdgesAsync(
         CancellationToken cancellationToken);
@@ -97,7 +97,7 @@ internal interface ITaskStore
 
     /// <summary>
     /// Returns every non-tombstone epic with its direct, non-tombstone child
-    /// completion counts, ordered by id.
+    /// completion counts, ordered by ID.
     /// </summary>
     Task<IReadOnlyList<TaskEpicStatus>> GetEpicStatusesAsync(
         CancellationToken cancellationToken);
@@ -150,7 +150,7 @@ internal interface ITaskStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Initializes the workspace database and schema, then sets its task id prefix.
+    /// Initializes the workspace database and schema, then sets its task ID prefix.
     /// </summary>
     Task InitializeWorkspaceAsync(
         string workspaceDirectory,
@@ -197,7 +197,7 @@ internal interface ITaskStore
     }
 
     /// <summary>
-    /// Reassigns active tasks and adds the supplied comment to each, returning their ids
+    /// Reassigns active tasks and adds the supplied comment to each, returning their IDs
     /// in ascending order. The default implementation processes tasks individually
     /// without guaranteeing an atomic batch.
     /// </summary>
@@ -371,7 +371,7 @@ internal interface ITaskStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Replaces the task's parent, or removes it for a null or empty parent id, updating
+    /// Replaces the task's parent, or removes it for a null or empty parent ID, updating
     /// its modification time and recording edge changes; an unchanged parent is a no-op.
     /// Invalid tasks, duplicate edges, and blocking cycles are rejected, but the default
     /// implementation can leave previous parents removed when adding the new parent fails.
@@ -418,7 +418,7 @@ internal interface ITaskStore
 
     /// <summary>
     /// Creates the workspace database and schema if the database file is absent,
-    /// without setting a task id prefix. An existing database is unchanged.
+    /// without setting a task ID prefix. An existing database is unchanged.
     /// </summary>
     Task EnsureWorkspaceAsync(
         string workspaceDirectory,

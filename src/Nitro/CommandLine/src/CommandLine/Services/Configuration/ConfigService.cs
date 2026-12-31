@@ -5,7 +5,7 @@ using static System.Environment.SpecialFolderOption;
 
 namespace ChilliCream.Nitro.CommandLine.Services.Configuration;
 
-internal class ConfigurationService(IFileSystem fileSystem) : IConfigurationService
+internal sealed class ConfigurationService(IFileSystem fileSystem) : IConfigurationService
 {
     private static readonly string s_configFolder =
         Path.Combine(Environment.GetFolderPath(ApplicationData, Create), "nitro");
@@ -53,7 +53,7 @@ internal class ConfigurationService(IFileSystem fileSystem) : IConfigurationServ
         catch
         {
             await ResetAsync<T>(cancellationToken);
-            throw new ExitException($"Could not read configuration file {T.FileName}");
+            throw new ExitException($"Could not read configuration file '{T.FileName}'");
         }
     }
 
@@ -79,7 +79,7 @@ internal class ConfigurationService(IFileSystem fileSystem) : IConfigurationServ
         catch
         {
             await ResetAsync<T>(cancellationToken);
-            throw new ExitException($"Could not write configuration file {T.FileName}");
+            throw new ExitException($"Could not write configuration file '{T.FileName}'");
         }
     }
 

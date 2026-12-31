@@ -14,16 +14,13 @@ namespace HotChocolate.Fusion.Types;
 
 public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private readonly ConcurrentDictionary<string, ImmutableArray<FusionObjectTypeDefinition>> _possibleTypes = new();
     private readonly ConcurrentDictionary<string, ImmutableArray<FusionObjectTypeDefinition>> _possibleTypesWithInaccessible = new();
     private readonly ConcurrentDictionary<(string, string?), ImmutableArray<Lookup>> _possibleLookups = new();
     private readonly IServiceProvider _services;
     private readonly ImmutableDictionary<string, SourceSchemaInfo> _sourceSchemaLookup;
+    private readonly ConnectorMetadata _connectorMetadata;
     private PlannerTopologyCache? _plannerTopologyCache;
     private ImmutableArray<FusionUnionTypeDefinition> _unionTypes;
     private IFeatureCollection _features;
@@ -44,7 +41,8 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         ShareableFieldRuntimeTypeRouting shareableFieldRuntimeTypeRouting,
         int? defaultListSize,
         IFeatureCollection features,
-        ImmutableDictionary<string, SourceSchemaInfo> sourceSchemaLookup)
+        ImmutableDictionary<string, SourceSchemaInfo> sourceSchemaLookup,
+        ConnectorMetadata connectorMetadata)
     {
         Name = name;
         Description = description;
@@ -60,6 +58,7 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         DefaultListSize = defaultListSize;
         _features = features;
         _sourceSchemaLookup = sourceSchemaLookup;
+        _connectorMetadata = connectorMetadata;
     }
 
     public static FusionSchemaDefinition Create(
@@ -165,6 +164,27 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
     public IFeatureCollection Features => _features;
 
     /// <summary>
+    /// Gets the router context, or <see langword="null"/> when none is declared.
+    /// </summary>
+    public RouterContextDefinition? RouterContext => _connectorMetadata.RouterContext;
+
+    /// <summary>
+    /// Finds a connector by generated source schema name or enum key.
+    /// </summary>
+    public bool TryGetConnector(
+        string sourceSchemaName,
+        [NotNullWhen(true)] out ConnectorDefinition? connector)
+        => _connectorMetadata.Connectors.TryGetValue(sourceSchemaName, out connector)
+            || (_sourceSchemaLookup.TryGetValue(sourceSchemaName, out var sourceSchema)
+                && _connectorMetadata.Connectors.TryGetValue(sourceSchema.Name, out connector));
+
+    /// <summary>
+    /// Gets a named HTTP source within an authored schema, or <see langword="null"/> if absent.
+    /// </summary>
+    public HttpSourceDefinition? GetHttpSource(string origin, string name)
+        => _connectorMetadata.HttpSources.GetValueOrDefault((origin, name));
+
+    /// <summary>
     /// Gets the connector kind declared by the specified source schema.
     /// </summary>
     /// <param name="sourceSchemaName">The source schema name.</param>
@@ -187,7 +207,7 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
             }
         }
 
-        return null;
+        return TryGetConnector(sourceSchemaName, out var connector) ? connector.SourceSchema.ConnectorKind : null;
     }
 
     /// <summary>
@@ -401,7 +421,7 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
         if (type is null)
         {
             throw new InvalidOperationException(
-                $"The specified operation type `{operation}` is not supported.");
+                $"The specified operation type '{operation}' is not supported.");
         }
 
         return type;
@@ -788,7 +808,8 @@ public sealed class FusionSchemaDefinition : ISchemaDefinition, IAsyncDisposable
 
         _sealed = true;
         _features = _features.ToReadOnly();
-        _unionTypes = [.. Types.AsEnumerable().OfType<FusionUnionTypeDefinition>()];
+        _unionTypes = [.. Types.AsEnumerable(allowInaccessibleFields: true)
+            .OfType<FusionUnionTypeDefinition>()];
     }
 
     [MemberNotNull(nameof(_plannerTopologyCache))]

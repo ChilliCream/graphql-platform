@@ -2,7 +2,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Types.Descriptors;
 
-public class SchemaTypeReferenceTests
+public sealed class SchemaTypeReferenceTests
 {
     [Fact]
     public async Task TypeReference_Create_From_OutputType()

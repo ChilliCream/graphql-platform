@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class FusionRequestExecutorProxyTests : FusionTestBase
+public sealed class FusionRequestExecutorProxyTests : FusionTestBase
 {
     [Fact]
     public async Task Ensure_Executor_Is_Cached()
@@ -76,7 +76,7 @@ public class FusionRequestExecutorProxyTests : FusionTestBase
         Assert.NotSame(a, b);
     }
 
-    private class TestProxy(
+    private sealed class TestProxy(
         IRequestExecutorProvider executorProvider,
         IRequestExecutorEvents executorEvents,
         string schemaName)

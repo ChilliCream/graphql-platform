@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class KnownFragmentNamesTests
+public sealed class KnownFragmentNamesTests
     : DocumentValidatorVisitorTestBase
 {
     public KnownFragmentNamesTests()

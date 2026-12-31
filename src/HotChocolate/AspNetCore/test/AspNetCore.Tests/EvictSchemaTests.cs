@@ -2,7 +2,8 @@ using HotChocolate.AspNetCore.Tests.Utilities;
 
 namespace HotChocolate.AspNetCore;
 
-public class EvictSchemaTests(TestServerFactory serverFactory) : ServerTestBase(serverFactory)
+public sealed class EvictSchemaTests(TestServerFactory serverFactory)
+    : ServerTestBase(serverFactory)
 {
     [Fact]
     public async Task Evict_Default_Schema()

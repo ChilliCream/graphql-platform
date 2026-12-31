@@ -1,6 +1,6 @@
 namespace StrawberryShake.Extensions;
 
-public class OperationResultExtensionTests
+public sealed class OperationResultExtensionTests
 {
     [Fact]
     public void EnsureNoErrors_WithNoErrors()

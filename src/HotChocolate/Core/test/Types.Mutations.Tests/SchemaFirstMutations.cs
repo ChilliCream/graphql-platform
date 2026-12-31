@@ -5,7 +5,7 @@ using CookieCrumble.Formatters;
 
 namespace HotChocolate.Types;
 
-public class SchemaFirstMutations
+public sealed class SchemaFirstMutations
 {
     [Fact]
     public async Task SimpleMutation_Inferred()

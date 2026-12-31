@@ -4,7 +4,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Execution.Processing;
 
-public class VisibilityTests
+public sealed class VisibilityTests
 {
     [Fact]
     public void Equals_Skip_With_Variable_True()
@@ -79,7 +79,7 @@ public class VisibilityTests
         Assert.True(includeCondition.IsIncluded(variables));
     }
 
-    private class MockVariables(BooleanValueNode value) : IVariableValueCollection
+    private sealed class MockVariables(BooleanValueNode value) : IVariableValueCollection
     {
         public BooleanValueNode Value { get; } = value;
 

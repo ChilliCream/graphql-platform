@@ -1,12 +1,9 @@
-using System.Text.Json;
-using HotChocolate.Language;
-using HotChocolate.Types;
-
-#if NET10_0_OR_GREATER
 using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Text;
-#endif
+using System.Text.Json;
+using HotChocolate.Language;
+using HotChocolate.Types;
 
 namespace HotChocolate.Execution.Processing;
 
@@ -16,18 +13,14 @@ namespace HotChocolate.Execution.Processing;
 internal sealed class VariableCoercionPlan
 {
     private const int LinearScanThreshold = 8;
-#if NET10_0_OR_GREATER
     private const int NameStackallocThreshold = 128;
-#endif
 
     private readonly IReadOnlyList<VariableDefinitionNode> _definitions;
     private readonly IInputType?[] _types;
     private readonly Path?[] _paths;
     private readonly Dictionary<string, int>? _slotByName;
     private readonly int[]? _slots;
-#if NET10_0_OR_GREATER
     private readonly int _maxNameLength;
-#endif
 
     /// <summary>
     /// Initializes a new instance of <see cref="VariableCoercionPlan"/>.
@@ -76,9 +69,7 @@ internal sealed class VariableCoercionPlan
             }
 
             _slots[i] = slot;
-#if NET10_0_OR_GREATER
             _maxNameLength = Math.Max(_maxNameLength, name.Length);
-#endif
         }
     }
 
@@ -130,18 +121,14 @@ internal sealed class VariableCoercionPlan
     public void ReadValues(JsonElement variableValues, Span<JsonElement> values)
     {
         var slotByName = _slotByName!;
-
-#if NET10_0_OR_GREATER
         var spanLookup = slotByName.GetAlternateLookup<ReadOnlySpan<char>>();
         var nameBuffer = _maxNameLength <= NameStackallocThreshold
             ? stackalloc char[NameStackallocThreshold]
             : new char[_maxNameLength];
-#endif
 
         // like with TryGetProperty the last property with a given name wins.
         foreach (var property in variableValues.EnumerateObject())
         {
-#if NET10_0_OR_GREATER
             var utf8Name = JsonMarshal.GetRawUtf8PropertyName(property);
 
             if (utf8Name.IndexOf((byte)'\\') == -1)
@@ -156,7 +143,6 @@ internal sealed class VariableCoercionPlan
 
                 continue;
             }
-#endif
 
             if (slotByName.TryGetValue(property.Name, out var slot))
             {

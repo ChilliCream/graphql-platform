@@ -109,7 +109,7 @@ internal sealed class CannedSourceSchemaClient(CannedResponses responses) : ISou
         }
     }
 
-    public IAsyncEnumerable<SourceSchemaResult> SubscribeAsync(
+    public ValueTask<ISourceSchemaSubscription> StartSubscriptionAsync(
         OperationPlanContext context,
         SourceSchemaClientRequest request,
         CancellationToken cancellationToken)

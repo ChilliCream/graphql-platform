@@ -8,7 +8,7 @@ namespace StrawberryShake.Transport.WebSockets;
 public interface ISocketOperation : IAsyncDisposable
 {
     /// <summary>
-    /// The id of the operation
+    /// The ID of the operation
     /// </summary>
     string Id { get; }
 

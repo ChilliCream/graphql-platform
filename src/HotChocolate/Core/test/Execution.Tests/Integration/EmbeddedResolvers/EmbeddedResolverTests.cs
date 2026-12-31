@@ -5,7 +5,7 @@ using static HotChocolate.Tests.TestHelper;
 
 namespace HotChocolate.Execution.Integration.EmbeddedResolvers;
 
-public class EmbeddedResolverTests
+public sealed class EmbeddedResolverTests
 {
     [Fact]
     public async Task ResolverResultIsObject()

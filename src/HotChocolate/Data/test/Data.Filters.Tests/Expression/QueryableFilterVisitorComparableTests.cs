@@ -3,7 +3,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Filters.Expressions;
 
-public class QueryableFilterVisitorComparableTests
+public sealed class QueryableFilterVisitorComparableTests
     : FilterVisitorTestBase
 {
     [Fact]

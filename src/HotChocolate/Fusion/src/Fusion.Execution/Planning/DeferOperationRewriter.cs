@@ -137,7 +137,7 @@ internal sealed class DeferOperationRewriter
         Dictionary<FieldLocation, DeliveryGroupSetKey> effectiveSetByLocation)
     {
         // Bucket occurrences by effective delivery group set. The key is sorted
-        // by DeliveryGroup Id so the order is stable.
+        // by DeliveryGroup ID so the order is stable.
         var buckets = new Dictionary<DeliveryGroupSetKey, IncrementalPlanBucket>();
 
         foreach (var occurrence in occurrences)
@@ -166,7 +166,7 @@ internal sealed class DeferOperationRewriter
         // Synthesize one OperationDefinitionNode per bucket. The output is a
         // query operation rooted at Query, with the wrapping path fields
         // looked up in the original AST so arguments, aliases and directives
-        // are preserved. Buckets are ordered by DeliveryGroup Id for stable
+        // are preserved. Buckets are ordered by DeliveryGroup ID for stable
         // output.
         var ordered = buckets.Values.ToList();
         ordered.Sort(static (a, b) => a.Key.CompareTo(b.Key));
@@ -190,6 +190,39 @@ internal sealed class DeferOperationRewriter
         }
 
         return incrementalPlanDescriptors.ToImmutable();
+    }
+
+    /// <summary>
+    /// Removes every <c>@defer</c> directive from the operation and keeps the fragments it was on.
+    /// </summary>
+    /// <param name="operation">The operation definition that may contain @defer directives.</param>
+    public static OperationDefinitionNode RemoveDeferDirectives(OperationDefinitionNode operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+
+        return operation.WithSelectionSet(RemoveDeferDirectives(operation.SelectionSet));
+    }
+
+    private static SelectionSetNode RemoveDeferDirectives(SelectionSetNode selectionSet)
+    {
+        var selections = new ISelectionNode[selectionSet.Selections.Count];
+
+        for (var i = 0; i < selectionSet.Selections.Count; i++)
+        {
+            selections[i] = selectionSet.Selections[i] switch
+            {
+                InlineFragmentNode inlineFragment
+                    => StripDeferDirective(inlineFragment)
+                        .WithSelectionSet(RemoveDeferDirectives(inlineFragment.SelectionSet)),
+                FragmentSpreadNode fragmentSpread
+                    => fragmentSpread.WithDirectives(RemoveDeferDirective(fragmentSpread.Directives)),
+                FieldNode { SelectionSet: not null } field
+                    => field.WithSelectionSet(RemoveDeferDirectives(field.SelectionSet)),
+                var selection => selection
+            };
+        }
+
+        return selectionSet.WithSelections(selections);
     }
 
     private OperationDefinitionNode BuildMainOperation(
@@ -651,20 +684,23 @@ internal sealed class DeferOperationRewriter
     }
 
     private static InlineFragmentNode StripDeferDirective(InlineFragmentNode node)
-    {
-        var directives = new List<DirectiveNode>(node.Directives.Count);
+        => node.WithDirectives(RemoveDeferDirective(node.Directives));
 
-        for (var i = 0; i < node.Directives.Count; i++)
+    private static List<DirectiveNode> RemoveDeferDirective(IReadOnlyList<DirectiveNode> directives)
+    {
+        var remaining = new List<DirectiveNode>(directives.Count);
+
+        for (var i = 0; i < directives.Count; i++)
         {
-            if (!node.Directives[i].Name.Value.Equals(
+            if (!directives[i].Name.Value.Equals(
                 DirectiveNames.Defer.Name,
                 StringComparison.Ordinal))
             {
-                directives.Add(node.Directives[i]);
+                remaining.Add(directives[i]);
             }
         }
 
-        return node.WithDirectives(directives);
+        return remaining;
     }
 
     private static bool HasDeferDirective(InlineFragmentNode node)

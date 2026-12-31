@@ -7,7 +7,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Text.Json;
 
-public class ResultDocumentWriteTests
+public sealed class ResultDocumentWriteTests
 {
     [Theory]
     [InlineData("none", """{"first":"a\u003Cb"}""")]

@@ -1,6 +1,6 @@
 namespace HotChocolate.Transport.Http.Tests;
 
-public class GraphQLHttpRequestTests
+public sealed class GraphQLHttpRequestTests
 {
     [Fact]
     public void DefaultAcceptContentTypes_Should_WeighJsonBelowGraphQLResponse()

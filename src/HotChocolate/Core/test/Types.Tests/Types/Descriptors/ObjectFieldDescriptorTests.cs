@@ -7,7 +7,7 @@ using Moq;
 
 namespace HotChocolate.Types;
 
-public class ObjectFieldDescriptorTests : DescriptorTestBase
+public sealed class ObjectFieldDescriptorTests : DescriptorTestBase
 {
     [Fact]
     public void SetGenericType()
@@ -35,7 +35,9 @@ public class ObjectFieldDescriptorTests : DescriptorTestBase
             ObjectFieldDescriptor.New(Context, "field");
 
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         descriptor.Type(typeof(StringType));
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var description = descriptor.CreateConfiguration();

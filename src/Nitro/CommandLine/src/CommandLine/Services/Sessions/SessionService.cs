@@ -9,7 +9,7 @@ using static ChilliCream.Nitro.CommandLine.Configuration.WellKnownClaims;
 
 namespace ChilliCream.Nitro.CommandLine.Services.Sessions;
 
-internal class SessionService : ISessionService
+internal sealed class SessionService : ISessionService
 {
     private readonly IConfigurationService _configurationService;
     private readonly IBrowserLauncher _browserLauncher;
@@ -154,7 +154,7 @@ internal class SessionService : ISessionService
     private async Task EnsureSessionAsync(CancellationToken cancellationToken)
     {
         Session ??= await _configurationService.GetAsync<Session>(cancellationToken)
-            ?? throw new ExitException("User session could not be loaded, run `nitro login` first.");
+            ?? throw new ExitException("User session could not be loaded, run 'nitro login' first.");
     }
 
     private OidcClient CreateClient(Action<OidcClientOptions>? configure = null)

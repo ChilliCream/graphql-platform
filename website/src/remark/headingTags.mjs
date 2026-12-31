@@ -94,7 +94,7 @@ function parseTagLine(paragraph) {
 
 /**
  * Tags travel as `data-*` attributes on the heading itself rather than as
- * extra children, so heading text, anchor ids and the TOC stay untouched and
+ * extra children, so heading text, anchor IDs and the TOC stay untouched and
  * the heading component decides where to place the badges.
  */
 function applyTags(heading, tags) {

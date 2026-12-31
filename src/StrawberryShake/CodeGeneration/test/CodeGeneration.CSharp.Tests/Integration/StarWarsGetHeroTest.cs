@@ -7,7 +7,7 @@ using StrawberryShake.Persistence.SQLite;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.StarWarsGetHero;
 
-public class StarWarsGetHeroTest : ServerTestBase
+public sealed class StarWarsGetHeroTest : ServerTestBase
 {
     public StarWarsGetHeroTest(TestServerFactory serverFactory) : base(serverFactory)
     {

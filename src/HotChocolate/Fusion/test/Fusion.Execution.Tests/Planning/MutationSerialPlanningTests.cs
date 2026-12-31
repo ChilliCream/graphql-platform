@@ -5,7 +5,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class MutationSerialPlanningTests : FusionTestBase
+public sealed class MutationSerialPlanningTests : FusionTestBase
 {
     [Fact]
     public void Plan_Should_KeepEachEntityLookupWithItsRoot_When_ApolloMutationRootsSelectSameEntityField()

@@ -12,7 +12,7 @@ using static HotChocolate.AspNetCore.Tests.Utilities.TestServerExtensions;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpQueryMiddlewareTests(TestServerFactory serverFactory)
+public sealed class HttpQueryMiddlewareTests(TestServerFactory serverFactory)
     : ServerTestBase(serverFactory)
 {
     private static readonly HttpMethod s_query = new("QUERY");

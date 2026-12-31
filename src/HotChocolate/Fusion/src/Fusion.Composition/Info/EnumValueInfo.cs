@@ -2,7 +2,7 @@ using HotChocolate.Types.Mutable;
 
 namespace HotChocolate.Fusion.Info;
 
-internal record EnumValueInfo(
+internal sealed record EnumValueInfo(
     MutableEnumValue EnumValue,
     MutableEnumTypeDefinition EnumType,
     MutableSchemaDefinition Schema);

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Transport.Http;
 
-public class RequestDeduplicationHttpClientBuilderExtensionsTests
+public sealed class RequestDeduplicationHttpClientBuilderExtensionsTests
 {
     private const string TenantHeader = "X-Tenant-Id";
     private static readonly HttpRequestOptionsKey<string> s_tenant = new("Tenant");

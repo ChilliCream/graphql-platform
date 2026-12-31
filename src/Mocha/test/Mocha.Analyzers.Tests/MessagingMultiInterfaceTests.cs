@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingMultiInterfaceTests
+public sealed class MessagingMultiInterfaceTests
 {
     [Fact]
     public async Task Generate_HandlerWithBatchAndEvent_RegistersAsBatch_MatchesSnapshot()

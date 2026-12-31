@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class BindingBehaviorTests
+public sealed class BindingBehaviorTests
 {
     [Fact]
     public async Task BindingBehavior_Explicit_All_Attributes()
@@ -71,9 +71,9 @@ public class BindingBehaviorTests
 
         error.Message.MatchInlineSnapshot(
             """
-            For more details look at the `Errors` property.
+            For more details look at the 'Errors' property.
 
-            1. The enum type `BookCategory2` has no values. (HotChocolate.Types.EnumType<HotChocolate.Types.BindingBehaviorTests.BookCategory2>)
+            1. The enum type 'BookCategory2' has no values. (HotChocolate.Types.EnumType<HotChocolate.Types.BindingBehaviorTests.BookCategory2>)
 
             """);
     }

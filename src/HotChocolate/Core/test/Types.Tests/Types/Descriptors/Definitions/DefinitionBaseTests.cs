@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types.Descriptors.Configurations;
 
-public class DefinitionBaseTests
+public sealed class DefinitionBaseTests
 {
     [Fact]
     public async Task MergeInto_MultipleTypeExtensionXmlDescriptions_UsesQueryTypeDescription()

@@ -1,6 +1,6 @@
 ---------------
 {
-  "message": "Field \u0022__type\u0022 of type \u0022__Type\u0022 must have a selection of subfields. Did you mean \u0022__type { ... }\u0022?",
+  "message": "Field \u0027__type\u0027 of type \u0027__Type\u0027 must have a selection of subfields. Did you mean \u0027__type { ... }\u0027?",
   "locations": [
     {
       "line": 1,
@@ -19,7 +19,7 @@
 
 ---------------
 {
-  "message": "Field \u0022__type\u0022 of type \u0022__Type\u0022 must have a selection of subfields. Did you mean \u0022__type { ... }\u0022?",
+  "message": "Field \u0027__type\u0027 of type \u0027__Type\u0027 must have a selection of subfields. Did you mean \u0027__type { ... }\u0027?",
   "locations": [
     {
       "line": 1,
@@ -38,7 +38,7 @@
 
 ---------------
 {
-  "message": "Field \u0022__type\u0022 of type \u0022__Type\u0022 must have a selection of subfields. Did you mean \u0022__type { ... }\u0022?",
+  "message": "Field \u0027__type\u0027 of type \u0027__Type\u0027 must have a selection of subfields. Did you mean \u0027__type { ... }\u0027?",
   "locations": [
     {
       "line": 1,
@@ -57,7 +57,7 @@
 
 ---------------
 {
-  "message": "Field \u0022__type\u0022 of type \u0022__Type\u0022 must have a selection of subfields. Did you mean \u0022__type { ... }\u0022?",
+  "message": "Field \u0027__type\u0027 of type \u0027__Type\u0027 must have a selection of subfields. Did you mean \u0027__type { ... }\u0027?",
   "locations": [
     {
       "line": 1,
@@ -76,7 +76,7 @@
 
 ---------------
 {
-  "message": "Field \u0022__type\u0022 of type \u0022__Type\u0022 must have a selection of subfields. Did you mean \u0022__type { ... }\u0022?",
+  "message": "Field \u0027__type\u0027 of type \u0027__Type\u0027 must have a selection of subfields. Did you mean \u0027__type { ... }\u0027?",
   "locations": [
     {
       "line": 1,

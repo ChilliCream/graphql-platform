@@ -93,7 +93,7 @@ internal sealed class FusionConfigurationPublishBeginCommand : Command
         }
     }
 
-    public class FusionConfigurationPublishBeginCommandResult
+    public sealed class FusionConfigurationPublishBeginCommandResult
     {
         public required string RequestId { get; init; }
     }

@@ -19,7 +19,7 @@ public sealed class JsonDocumentOwner : IDisposable
     /// </param>
     public JsonDocumentOwner(JsonDocument document)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(document);
 #else
         if (document is null)
@@ -41,7 +41,7 @@ public sealed class JsonDocumentOwner : IDisposable
     /// </param>
     public JsonDocumentOwner(JsonDocument document, IDisposable memoryOwner)
     {
-#if NET8_0_OR_GREATER
+#if NET10_0_OR_GREATER
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(memoryOwner);
 #else

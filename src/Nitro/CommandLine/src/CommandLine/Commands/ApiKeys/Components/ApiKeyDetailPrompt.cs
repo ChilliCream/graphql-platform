@@ -26,7 +26,7 @@ internal sealed class ApiKeyDetailPrompt
     public static ApiKeyDetailPrompt From(IApiKeyDetailPrompt_ApiKey data)
         => new(data);
 
-    public class ApiKeyDetailPromptResult
+    public sealed class ApiKeyDetailPromptResult
     {
         public required string Id { get; init; }
 
@@ -35,7 +35,7 @@ internal sealed class ApiKeyDetailPrompt
         public required ApiKeyDetailPromptWorkspace? Workspace { get; init; }
     }
 
-    public class ApiKeyDetailPromptWorkspace
+    public sealed class ApiKeyDetailPromptWorkspace
     {
         public required string Name { get; init; }
     }

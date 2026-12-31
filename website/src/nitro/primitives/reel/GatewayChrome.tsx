@@ -11,9 +11,9 @@ import {
   IconSettings,
 } from "../icons";
 
-export const GW_DOCTABS_H = 38;
-export const GW_VIEWNAV_H = 36;
-export const GW_HEADER_H = GW_DOCTABS_H + GW_VIEWNAV_H;
+export const GW_DOC_TABS_H = 38;
+export const GW_VIEW_NAV_H = 36;
+export const GW_HEADER_H = GW_DOC_TABS_H + GW_VIEW_NAV_H;
 
 export type GatewayView =
   | "Overview"
@@ -43,7 +43,7 @@ export function GatewayChrome({ activeView }: { activeView: GatewayView }) {
     <>
       <div
         style={{
-          height: GW_DOCTABS_H,
+          height: GW_DOC_TABS_H,
           flex: "0 0 auto",
           display: "flex",
           alignItems: "flex-end",
@@ -94,7 +94,7 @@ export function GatewayChrome({ activeView }: { activeView: GatewayView }) {
       </div>
       <div
         style={{
-          height: GW_VIEWNAV_H,
+          height: GW_VIEW_NAV_H,
           flex: "0 0 auto",
           display: "flex",
           alignItems: "center",

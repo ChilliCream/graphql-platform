@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace StrawberryShake.CodeGeneration.CSharp.Integration.UploadScalar_InMemory;
 
-public class UploadScalarInMemoryTest : ServerTestBase
+public sealed class UploadScalarInMemoryTest : ServerTestBase
 {
     public UploadScalarInMemoryTest(TestServerFactory serverFactory) : base(serverFactory)
     {

@@ -295,7 +295,7 @@ internal sealed class SourceSchemaEnricher(
             try
             {
                 var selectedValue = new FieldSelectionMapParser(fieldArgument.Value).Parse();
-                if (FieldSelectionMapBaseSyntaxValidator.Instance.IsBaseSyntax(selectedValue))
+                if (FieldSelectionMapBaseSyntaxValidator.Instance.IsRequireSyntax(selectedValue))
                 {
                     requireInfo.ContextNames =
                         FieldSelectionMapContextNamesExtractor.Instance.Extract(selectedValue);

@@ -465,7 +465,6 @@ Mocha uses source generation for handler registration and supports Native AOT. B
 | Handler registration | Source generator at build time | Assembly scanning or manual, at startup |
 | Native AOT           | Yes                            | No                                      |
 | OpenTelemetry        | Yes                            | Yes                                     |
-| Target frameworks    | .NET 8 to 11                   | .NET 8 to 10, .NET Standard 2.0         |
 
 # Choosing between Mocha and Brighter
 

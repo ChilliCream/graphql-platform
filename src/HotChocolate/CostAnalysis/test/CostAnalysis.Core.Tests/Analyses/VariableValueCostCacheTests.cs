@@ -1,6 +1,6 @@
 namespace HotChocolate.CostAnalysis;
 
-public class VariableValueCostCacheTests
+public sealed class VariableValueCostCacheTests
 {
     [Fact]
     public void SetCost_Should_AllocateNothing_When_OneCostIsStored()

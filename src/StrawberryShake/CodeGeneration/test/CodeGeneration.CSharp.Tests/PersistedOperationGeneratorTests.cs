@@ -3,7 +3,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class PersistedOperationGeneratorTests
+public sealed class PersistedOperationGeneratorTests
 {
     [Fact]
     public void Simple_Custom_Scalar() =>

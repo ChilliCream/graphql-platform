@@ -12,13 +12,13 @@ public static partial class CoreFusionGatewayBuilderExtensions
     /// asked about is available from the <see cref="InMemoryPolicyRecorder"/> of the application services.
     /// </summary>
     /// <param name="builder">
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </param>
     /// <param name="configure">
     /// A delegate that configures the verdicts.
     /// </param>
     /// <returns>
-    /// The fusion gateway builder.
+    /// The Fusion gateway builder.
     /// </returns>
     public static IFusionGatewayBuilder AddInMemoryPolicies(
         this IFusionGatewayBuilder builder,

@@ -3,7 +3,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class GeoJsonPositionScalarTest
+public sealed class GeoJsonPositionScalarTest
 {
     [Fact]
     public void IsValueCompatible_Valid2ElementCoordinate_True()

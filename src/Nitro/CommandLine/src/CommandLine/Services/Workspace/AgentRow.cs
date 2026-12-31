@@ -28,14 +28,14 @@ internal sealed record AgentRow
     public required string Role { get; init; }
 
     /// <summary>
-    /// The canonical harness id, or null for a login-only agent.
+    /// The canonical harness ID, or null for a login-only agent.
     /// </summary>
     public string? Harness { get; init; }
 
     public required string HarnessVersion { get; init; }
 
     /// <summary>
-    /// The harness session id, or null for a login-only agent.
+    /// The harness session ID, or null for a login-only agent.
     /// </summary>
     public string? SessionId { get; init; }
 
@@ -72,7 +72,7 @@ internal sealed record AgentRow
     public DateTimeOffset? LastPingAt { get; init; }
 
     /// <summary>
-    /// The most recent ping attempt id, or null before an attempt is claimed.
+    /// The most recent ping attempt ID, or null before an attempt is claimed.
     /// </summary>
     public string? LastPingAttempt { get; init; }
 

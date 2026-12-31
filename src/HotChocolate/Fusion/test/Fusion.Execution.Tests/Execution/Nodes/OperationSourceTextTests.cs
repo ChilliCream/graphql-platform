@@ -4,7 +4,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Fusion.Execution.Nodes;
 
-public class OperationSourceTextTests
+public sealed class OperationSourceTextTests
 {
     [Fact]
     public void Create_Should_RenderCompactText_When_SyntaxNodeIsProvided()

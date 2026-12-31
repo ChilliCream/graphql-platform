@@ -2,7 +2,7 @@ using static ChilliCream.Nitro.CommandLine.ThrowHelper;
 
 namespace ChilliCream.Nitro.CommandLine.Helpers;
 
-internal class ForwardPaginationContainer<TResult, TEdge>
+internal sealed class ForwardPaginationContainer<TResult, TEdge>
     : IPaginationContainer<TEdge>
     where TResult : class
 {

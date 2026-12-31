@@ -1,6 +1,6 @@
 namespace StrawberryShake.Transport.WebSockets;
 
-public class SynchronizedMessageWriterTests
+public sealed class SynchronizedMessageWriterTests
 {
     [Fact]
     public async Task WriteObject_EmptyBuffer_Object()

@@ -67,6 +67,54 @@ public sealed class InMemorySubscriptionTests
         Assert.Equal(3, events.Count);
     }
 
+    [Fact]
+    public async Task Subscribe_Should_ReturnRequestError_When_SubscribeResolverRejects()
+    {
+        // arrange
+        var services = new ServiceCollection();
+
+        services.AddGraphQL("books")
+            .AddQueryType<BooksSchema.Query>()
+            .AddSubscriptionType<BooksSchema.Subscription>()
+            .AddSourceSchemaDefaults();
+
+        services.AddGraphQL("titles")
+            .AddQueryType<TitlesSchema.Query>()
+            .AddSourceSchemaDefaults();
+
+        services.AddGraphQLGateway()
+            .AddInMemorySchema("books")
+            .AddInMemorySchema("titles");
+
+        var executor = await services.BuildGatewayAsync(TestContext.Current.CancellationToken);
+        var request = OperationRequestBuilder.New()
+            .SetDocument(
+                """
+                subscription {
+                  onBookRejected {
+                    id
+                  }
+                }
+                """)
+            .Build();
+
+        // act
+        await using var result = await executor.ExecuteAsync(
+            request,
+            TestContext.Current.CancellationToken);
+
+        // assert
+        var operationResult = Assert.IsType<OperationResult>(result);
+        operationResult.Errors.MatchInlineSnapshot(
+            """
+            "errors": [
+              {
+                "message": "Subscribe rejected"
+              }
+            ]
+            """);
+    }
+
     private static async Task<List<string>> CollectEventsAsync(
         IRequestExecutor executor,
         CancellationToken cancellationToken)
@@ -102,14 +150,14 @@ public sealed class InMemorySubscriptionTests
     private static class BooksSchema
     {
         [EntityKey("id")]
-        public record Book(int Id);
+        public sealed record Book(int Id);
 
-        public class Query
+        public sealed class Query
         {
             public string Foo() => "Foo";
         }
 
-        public class Subscription
+        public sealed class Subscription
         {
             public async IAsyncEnumerable<Book> OnBookCreatedStream()
             {
@@ -125,14 +173,21 @@ public sealed class InMemorySubscriptionTests
             [Subscribe(With = nameof(OnBookCreatedStream))]
             public Book OnBookCreated([EventMessage] Book book)
                 => book;
+
+            public IAsyncEnumerable<Book> OnBookRejectedStream()
+                => throw new GraphQLException("Subscribe rejected");
+
+            [Subscribe(With = nameof(OnBookRejectedStream))]
+            public Book OnBookRejected([EventMessage] Book book)
+                => book;
         }
     }
 
     private static class TitlesSchema
     {
-        public record Book(int Id, string Title);
+        public sealed record Book(int Id, string Title);
 
-        public class Query
+        public sealed class Query
         {
             [Internal, Lookup]
             public Book? GetBookById(int id)

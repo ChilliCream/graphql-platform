@@ -10,7 +10,7 @@ namespace ChilliCream.Nitro.CommandLine.Tui.Tree;
 internal sealed class TreeNodeRow
 {
     /// <summary>
-    /// The id of the task this row names.
+    /// The ID of the task this row names.
     /// </summary>
     public required string TaskId { get; init; }
 

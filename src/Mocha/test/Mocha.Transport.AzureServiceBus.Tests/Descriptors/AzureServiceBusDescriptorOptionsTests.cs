@@ -9,7 +9,7 @@ namespace Mocha.Transport.AzureServiceBus.Tests.Descriptors;
 /// topic, and subscription descriptors reaches the materialized configuration object the runtime
 /// consumes.
 /// </summary>
-public class AzureServiceBusDescriptorOptionsTests
+public sealed class AzureServiceBusDescriptorOptionsTests
 {
     private const string DummyConnectionString =
         "Endpoint=sb://localhost/;SharedAccessKeyName=test;SharedAccessKey=test";

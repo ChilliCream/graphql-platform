@@ -5,7 +5,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Text.Json;
 
-public class ResultDocumentValueTests
+public sealed class ResultDocumentValueTests
 {
     [Fact]
     public void SetStringValue_Should_RoundTripBytes_When_WritingSingleMultiMegabyteValue()

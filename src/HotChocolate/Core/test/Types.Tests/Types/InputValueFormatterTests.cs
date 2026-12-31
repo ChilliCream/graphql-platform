@@ -3,7 +3,7 @@ using HotChocolate.Tests;
 
 namespace HotChocolate.Types;
 
-public class InputValueFormatterTests
+public sealed class InputValueFormatterTests
 {
     [Fact]
     public async Task Add_Input_Formatter_To_Argument()

@@ -103,7 +103,7 @@ public abstract class ValidationTestBase : OpenApiTestBase
                 error.Message),
             error => Assert.Equal(
                 "Endpoint 'GetUser' has an invalid document: "
-                + "The specified fragment `UserPreferences` does not exist.",
+                + "The specified fragment 'UserPreferences' does not exist.",
                 error.Message));
     }
 
@@ -871,7 +871,7 @@ public abstract class ValidationTestBase : OpenApiTestBase
         var error = Assert.Single(eventListener.Errors);
         Assert.Equal(
             "Endpoint 'GetUser' has an invalid document: "
-            + "The specified fragment `User` does not exist.",
+            + "The specified fragment 'User' does not exist.",
             error.Message);
     }
 
@@ -912,7 +912,7 @@ public abstract class ValidationTestBase : OpenApiTestBase
         var error = Assert.Single(eventListener.Errors);
         Assert.Equal(
             "Endpoint 'GetUser' has an invalid document: "
-            + "The specified fragment `UserContact` does not exist.",
+            + "The specified fragment 'UserContact' does not exist.",
             error.Message);
     }
 
@@ -941,7 +941,7 @@ public abstract class ValidationTestBase : OpenApiTestBase
         var error = Assert.Single(eventListener.Errors);
         Assert.Equal(
             "Endpoint 'GetUser' has an invalid document: "
-            + "The field `nonExistentField` does not exist on the type `User`.",
+            + "The field 'nonExistentField' does not exist on the type 'User'.",
             error.Message);
     }
 

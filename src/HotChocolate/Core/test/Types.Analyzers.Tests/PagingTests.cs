@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class PagingTests
+public sealed class PagingTests
 {
     [Fact]
     public async Task GenerateSource_ConnectionT_MatchesSnapshot()

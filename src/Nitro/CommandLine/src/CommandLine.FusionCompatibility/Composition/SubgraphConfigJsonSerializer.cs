@@ -198,7 +198,7 @@ internal static class SubgraphConfigJsonSerializer
 
                 default:
                     throw new NotSupportedException(
-                        $"Configuration property `{property.Value}` is not supported.");
+                        $"Configuration property '{property.Value}' is not supported.");
             }
         }
 

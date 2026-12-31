@@ -104,7 +104,7 @@ internal sealed class AgentDatabase
 
         await connection.ExecuteAsync(TakeoverLedgerSchema.Create, transaction: transaction);
 
-        // Imports legacy markdown entries whose ids are absent from the database.
+        // Imports legacy markdown entries whose IDs are absent from the database.
         await MemoryMarkdownImport.ImportAsync(
             connection, transaction, workspaceDirectory, cancellationToken);
 
@@ -314,7 +314,7 @@ internal sealed class AgentDatabase
         if (version != 0 && !IsUpgradableVersion(version) && version != CurrentVersion)
         {
             throw new ExitException(
-                $"The database at this path has schema v{version}, which the unified agent "
+                $"The database at this path has schema 'v{version}', which the unified agent "
                 + "workspace does not support.");
         }
     }
@@ -332,8 +332,9 @@ internal sealed class AgentDatabase
         if (version != CurrentVersion)
         {
             throw new AgentWorkspaceSchemaMismatchException(
-                $"The agent workspace database has schema v{version}, expected v{CurrentVersion}. "
-                + "Run `nitro agent init` to migrate it.");
+                $"The agent workspace database has schema 'v{version}', "
+                + $"expected 'v{CurrentVersion}'. "
+                + "Run 'nitro agent init' to migrate it.");
         }
     }
 

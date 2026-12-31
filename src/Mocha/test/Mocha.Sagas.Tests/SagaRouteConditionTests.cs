@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Sagas.Tests;
 
-public class SagaRouteConditionTests
+public sealed class SagaRouteConditionTests
 {
     [Fact]
     public void Configure_Should_GateOnSagaIdAndExcludeFaults_When_OnAnyReply()

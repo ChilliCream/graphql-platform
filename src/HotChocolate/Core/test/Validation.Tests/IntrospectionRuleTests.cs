@@ -4,7 +4,7 @@ using static HotChocolate.Validation.TestHelper;
 
 namespace HotChocolate.Validation;
 
-public class IntrospectionRuleTests
+public sealed class IntrospectionRuleTests
 {
     [Fact]
     public void IntrospectionNotAllowed_Schema_Field()

@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.AspNetCore;
 
-public class HttpGetMiddlewareTests : ServerTestBase
+public sealed class HttpGetMiddlewareTests : ServerTestBase
 {
     public HttpGetMiddlewareTests(TestServerFactory serverFactory)
         : base(serverFactory) { }
@@ -955,7 +955,7 @@ public class HttpGetMiddlewareTests : ServerTestBase
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    private class ErrorRequestInterceptor : DefaultHttpRequestInterceptor
+    private sealed class ErrorRequestInterceptor : DefaultHttpRequestInterceptor
     {
         public override ValueTask OnCreateAsync(
             HttpContext context,

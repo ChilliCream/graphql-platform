@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace StrawberryShake.Json;
 
-public class JsonOperationRequestSerializerTests
+public sealed class JsonOperationRequestSerializerTests
 {
     [Fact]
     public void Serialize_Request_With_InputObject()

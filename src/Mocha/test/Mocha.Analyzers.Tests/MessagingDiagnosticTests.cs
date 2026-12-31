@@ -2,7 +2,7 @@ using Microsoft.CodeAnalysis;
 
 namespace Mocha.Analyzers.Tests;
 
-public class MessagingDiagnosticTests
+public sealed class MessagingDiagnosticTests
 {
     [Fact]
     public async Task MO0011_DuplicateRequestHandler_ReportsError()

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data;
 
-public class Issue6258ReproTests
+public sealed class Issue6258ReproTests
 {
     [Fact]
     public async Task Filter_For_Nested_Inherited_Id_Matches_Author_Id()

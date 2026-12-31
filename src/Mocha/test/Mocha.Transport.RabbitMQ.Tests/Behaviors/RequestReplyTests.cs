@@ -6,7 +6,7 @@ using RabbitMQ.Client;
 namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 
 [Collection(RabbitMQCollections.Messaging)]
-public class RequestReplyTests
+public sealed class RequestReplyTests
 {
     private readonly RabbitMQFixture _fixture;
 

@@ -460,11 +460,7 @@ internal sealed class DefaultRequestExecutor : IRequestExecutor
     /// </summary>
     private sealed class BatchResultQueue(int itemCount)
     {
-#if NET9_0_OR_GREATER
         private readonly Lock _sync = new();
-#else
-        private readonly object _sync = new();
-#endif
         private List<OperationResult>? _results;
         private AsyncManualResetEvent? _signal;
         private int _runningItems = itemCount;

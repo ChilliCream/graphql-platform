@@ -16,7 +16,7 @@ namespace HotChocolate.Fusion;
 /// <summary>
 /// Verifies that GraphQL cost report and validate modes return per-result operation costs.
 /// </summary>
-public class CostReportingTests : FusionTestBase
+public sealed class CostReportingTests : FusionTestBase
 {
     private const string CostHeader = "GraphQL-Cost";
     private const string ReportCost = "report";

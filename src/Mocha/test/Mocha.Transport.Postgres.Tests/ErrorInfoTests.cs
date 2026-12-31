@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class ErrorInfoTests
+public sealed class ErrorInfoTests
 {
     [Fact]
     public void From_Should_CaptureExceptionType_When_ExceptionProvided()

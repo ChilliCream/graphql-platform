@@ -9,7 +9,7 @@ using Microsoft.Extensions.ObjectPool;
 
 namespace HotChocolate.Fusion.Planning;
 
-public class EntityReuseSplittingTests : FusionTestBase
+public sealed class EntityReuseSplittingTests : FusionTestBase
 {
     [Fact]
     public void Plan_Should_KeepIdenticalLookupsApart_When_EntityReuseCanServeDeeperLookup()

@@ -6,7 +6,8 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static partial class RequestExecutorBuilderExtensions
 {
     /// <summary>
-    /// Applies recommended defaults for source schemas following the Composite Schema Specification.
+    /// Applies recommended defaults for source schemas following the GraphQL Federation
+    /// specification.
     /// </summary>
     /// <remarks>
     /// This method registers the schema as a source schema, which automatically enables

@@ -1,6 +1,6 @@
 interface BenchmarkHintButtonProps {
   readonly label: string;
-  /** The id of the BenchmarkHintTooltip that the button shows. */
+  /** The ID of the BenchmarkHintTooltip that the button shows. */
   readonly tooltipId: string;
   /** The key of a tooltip shared within the enclosing `data-hints` element, or undefined when the tooltip directly follows the button. */
   readonly hintKey: string | undefined;

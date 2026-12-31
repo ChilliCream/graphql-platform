@@ -42,7 +42,7 @@ public sealed class OpaOptions
         handler = FindHandler(policyPath, PolicyResultHandlers);
         return handler ??
             throw new InvalidOperationException(
-                $"No result handler found for policy: {policyPath}");
+                $"No result handler found for policy: '{policyPath}'");
     }
 
     private THandler? FindHandler<THandler>(string policyPath, Dictionary<string, THandler> handlers)

@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresTransportConfigurationTests
+public sealed class PostgresTransportConfigurationTests
 {
     [Fact]
     public async Task AddPostgres_Should_UseApplicationServices_When_ConfiguringRuntime()

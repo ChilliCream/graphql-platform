@@ -13,7 +13,7 @@ namespace HotChocolate.Fusion.Execution.Results;
 /// Holds the <see cref="EntityReuseCandidateList"/> of every lookup in an operation plan that may
 /// take entities from the composite result instead of fetching them again.
 /// </summary>
-internal sealed class EntityReuseCandidateMap
+internal sealed partial class EntityReuseCandidateMap
 {
     private readonly EntityReuseCandidateList?[] _candidatesById;
 
@@ -26,7 +26,7 @@ internal sealed class EntityReuseCandidateMap
     /// Gets the reuse candidates of a lookup, or <c>null</c> if the lookup always fetches.
     /// </summary>
     /// <param name="lookupId">
-    /// The id of an <see cref="OperationExecutionNode"/>, of an <see cref="ApolloOperationExecutionNode"/>,
+    /// The ID of an <see cref="OperationExecutionNode"/>, of an <see cref="ApolloOperationExecutionNode"/>,
     /// or of an <see cref="OperationDefinition"/> in a batch.
     /// </param>
     public EntityReuseCandidateList? GetCandidates(int lookupId)
@@ -158,8 +158,17 @@ internal sealed class EntityReuseCandidateMap
                     break;
 
                 default:
-                    // Other node kinds can write anywhere in the result.
-                    return null;
+                    // Other node kinds can write anywhere in the result, unless a host of the
+                    // planner records what they write.
+                    var recorded = false;
+                    RecordAdditionalNodeWriters(node, writers, ref recorded);
+
+                    if (!recorded)
+                    {
+                        return null;
+                    }
+
+                    break;
             }
         }
 

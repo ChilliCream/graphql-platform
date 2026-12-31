@@ -15,7 +15,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// would still implicitly demand a value for a field that no longer exists in the composed schema,
 /// making it impossible to fulfill the requirement.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Non-Null-Input-Fields-cannot-be-inaccessible">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Non-Null-Input-Fields-cannot-be-inaccessible">
 /// Specification
 /// </seealso>
 internal sealed class NonNullInputFieldIsInaccessibleRule : IEventHandler<SchemaEvent>

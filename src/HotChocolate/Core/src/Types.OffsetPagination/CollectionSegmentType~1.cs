@@ -8,7 +8,7 @@ using static HotChocolate.Properties.TypeResources;
 
 namespace HotChocolate.Types.Pagination;
 
-internal class CollectionSegmentType : ObjectType, IPageType
+internal sealed class CollectionSegmentType : ObjectType, IPageType
 {
     internal CollectionSegmentType(
         string? collectionSegmentName,

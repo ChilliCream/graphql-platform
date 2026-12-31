@@ -404,7 +404,7 @@ export function TopologyVisual() {
         r={6}
         fill={color}
         opacity={0.2}
-        filter="url(#topo-soft)"
+        filter="url(#topology-soft)"
       />
       <circle ref={set(p + "core")} r={2.5} fill={color} />
       <circle ref={set(p + "in")} r={1.1} fill={inner} />
@@ -429,11 +429,17 @@ export function TopologyVisual() {
           className="block"
         >
           <defs>
-            <filter id="topo-soft" x="-60%" y="-60%" width="220%" height="220%">
+            <filter
+              id="topology-soft"
+              x="-60%"
+              y="-60%"
+              width="220%"
+              height="220%"
+            >
               <feGaussianBlur stdDeviation="2.4" />
             </filter>
             <pattern
-              id="topo-grid"
+              id="topology-grid"
               width={28}
               height={28}
               patternUnits="userSpaceOnUse"
@@ -442,7 +448,7 @@ export function TopologyVisual() {
             </pattern>
           </defs>
 
-          <rect x={0} y={0} width={lw} height={H} fill="url(#topo-grid)" />
+          <rect x={0} y={0} width={lw} height={H} fill="url(#topology-grid)" />
 
           {L.routes.map((r, i) => (
             <path
@@ -670,7 +676,7 @@ export function TopologyVisual() {
                 fill="none"
                 stroke={CORAL}
                 strokeWidth={1.5}
-                filter="url(#topo-soft)"
+                filter="url(#topology-soft)"
                 opacity={0}
               />
               <circle

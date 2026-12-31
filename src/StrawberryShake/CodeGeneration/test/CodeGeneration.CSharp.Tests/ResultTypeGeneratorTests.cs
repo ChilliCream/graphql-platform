@@ -2,7 +2,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class ResultTypeGeneratorTests
+public sealed class ResultTypeGeneratorTests
 {
     [Fact]
     public void Operation_With_Complex_Types()

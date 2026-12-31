@@ -5,7 +5,7 @@ using Raven.Client.Documents.Session;
 
 namespace HotChocolate.Data;
 
-public class RavenCursorPagingProviderTests
+public sealed class RavenCursorPagingProviderTests
 {
     [Theory]
     [InlineData(nameof(RavenQueryable), true)]

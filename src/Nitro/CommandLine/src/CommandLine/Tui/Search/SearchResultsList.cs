@@ -27,7 +27,7 @@ internal sealed class SearchResultsList
     public int SelectedIndex { get; private set; }
 
     /// <summary>
-    /// The id of the task at <see cref="SelectedIndex"/>, or null when the
+    /// The ID of the task at <see cref="SelectedIndex"/>, or null when the
     /// list is empty.
     /// </summary>
     public string? SelectedTaskId

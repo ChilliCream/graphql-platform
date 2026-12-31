@@ -8,7 +8,7 @@ using StrawberryShake.Transport.WebSockets.Protocols;
 
 namespace StrawberryShake.Transport.InMemory;
 
-public class IntegrationTests : ServerTestBase
+public sealed class IntegrationTests : ServerTestBase
 {
     public IntegrationTests(TestServerFactory serverFactory)
         : base(serverFactory)

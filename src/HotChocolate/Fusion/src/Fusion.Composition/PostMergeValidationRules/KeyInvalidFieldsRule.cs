@@ -17,7 +17,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// referenced field is missing or incorrectly named, composition fails with a
 /// <c>KEY_INVALID_FIELDS</c> error because the entity key cannot be resolved correctly.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Key-Invalid-Fields">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Key-Invalid-Fields">
 /// Specification
 /// </seealso>
 internal sealed class KeyInvalidFieldsRule : IEventHandler<SchemaEvent>

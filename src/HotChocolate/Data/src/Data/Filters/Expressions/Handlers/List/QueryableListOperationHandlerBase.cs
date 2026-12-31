@@ -85,6 +85,11 @@ public abstract class QueryableListOperationHandlerBase
         // an empty element filter produces no lambda, so the list operation adds no condition.
         if (lambda is not null)
         {
+            if (context.InMemory)
+            {
+                lambda = ElementResultCache.Apply(lambda);
+            }
+
             var expression = HandleListOperation(
                 context,
                 field,

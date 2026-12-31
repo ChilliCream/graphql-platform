@@ -1,6 +1,6 @@
 namespace HotChocolate.Types;
 
-public class NodeResolverAnalyzerTests
+public sealed class NodeResolverAnalyzerTests
 {
     [Fact]
     public async Task NodeResolver_WithIdAttribute_RaisesError()

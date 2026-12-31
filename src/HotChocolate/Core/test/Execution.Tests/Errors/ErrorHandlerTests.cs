@@ -4,7 +4,7 @@ using static HotChocolate.Execution.SnapshotHelpers;
 
 namespace HotChocolate.Execution.Errors;
 
-public class ErrorHandlerTests
+public sealed class ErrorHandlerTests
 {
     [Fact]
     public async Task AddFuncErrorFilter()

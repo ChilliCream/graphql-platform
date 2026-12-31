@@ -2,7 +2,7 @@ using HotChocolate.Utilities;
 
 namespace HotChocolate.Types.Directives;
 
-public class SpeccedDirectiveTypeTests : TypeTestBase
+public sealed class SpeccedDirectiveTypeTests : TypeTestBase
 {
     [Fact]
     public void EnsureSkipDirectiveIsAvailable()

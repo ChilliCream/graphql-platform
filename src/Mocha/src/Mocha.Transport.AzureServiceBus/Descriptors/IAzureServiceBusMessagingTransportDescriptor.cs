@@ -85,7 +85,7 @@ public interface IAzureServiceBusMessagingTransportDescriptor
     /// <summary>
     /// Sets the fully qualified namespace and token credential for this transport.
     /// </summary>
-    /// <param name="fullyQualifiedNamespace">The fully qualified namespace (e.g., "mynamespace.servicebus.windows.net").</param>
+    /// <param name="fullyQualifiedNamespace">The fully qualified namespace (e.g., "my-namespace.servicebus.windows.net").</param>
     /// <param name="credential">The token credential for authentication.</param>
     /// <returns>The descriptor for method chaining.</returns>
     IAzureServiceBusMessagingTransportDescriptor Namespace(

@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types;
 
-public class UnionTypeTests
+public sealed class UnionTypeTests
     : TypeTestBase
 {
     [Fact]
@@ -27,6 +27,7 @@ public class UnionTypeTests
     public void UnionType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddUnionType(d => d
                 .Name(dep => dep.Name + "Foo")
@@ -35,6 +36,7 @@ public class UnionTypeTests
                 .Type<BarType>())
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<UnionType>("StringFoo");
@@ -63,6 +65,7 @@ public class UnionTypeTests
     public void GenericUnionType_DynamicName_NonGeneric()
     {
         // act
+#pragma warning disable CA2263 // Prefer generic overload when type is known
         var schema = SchemaBuilder.New()
             .AddUnionType(d => d
                 .Name(dep => dep.Name + "Foo")
@@ -71,6 +74,7 @@ public class UnionTypeTests
                 .Type<BarType>())
             .ModifyOptions(o => o.StrictValidation = false)
             .Create();
+#pragma warning restore CA2263 // Prefer generic overload when type is known
 
         // assert
         var type = schema.Types.GetType<UnionType>("StringFoo");

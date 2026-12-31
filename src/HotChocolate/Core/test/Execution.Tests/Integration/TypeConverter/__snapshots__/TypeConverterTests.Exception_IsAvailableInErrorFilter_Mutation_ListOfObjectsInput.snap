@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "The value provided for `id` is not in a valid format.",
+      "message": "The value provided for 'id' is not in a valid format.",
       "path": [
         "fieldWithListOfObjectsInput"
       ],

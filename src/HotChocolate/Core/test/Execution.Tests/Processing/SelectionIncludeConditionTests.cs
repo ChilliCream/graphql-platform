@@ -5,7 +5,7 @@ using Moq;
 
 namespace HotChocolate.Execution.Processing;
 
-public class SelectionIncludeConditionTests
+public sealed class SelectionIncludeConditionTests
 {
     [Fact]
     public void Skip_True_Is_Visible_False()

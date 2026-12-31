@@ -12,7 +12,7 @@ using NameNode = HotChocolate.Language.NameNode;
 
 namespace HotChocolate.Fusion;
 
-public class LookupEntityQueryRewriterTests
+public sealed class LookupEntityQueryRewriterTests
 {
     private const string CatalogSchema =
         """

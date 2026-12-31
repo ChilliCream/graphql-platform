@@ -1,9 +1,9 @@
 /**
  * Converts a `#rrggbb` hex literal from `BRAND` to an
  * `rgba(...)` string, the only way canvas code in this hero gets an
- * alpha-blended colour. Each hex is parsed once and the RGB triple is
+ * alpha-blended color. Each hex is parsed once and the RGB triple is
  * cached, the same idea as `board.ts`'s `GLOW_RGB` constant: no re-parse at
- * every call site, no new colour library.
+ * every call site, no new color library.
  */
 const rgbCache = new Map<string, readonly [number, number, number]>();
 
@@ -63,7 +63,7 @@ export function blackToRgba(alpha: number): string {
  * Linearly blends two `#rrggbb` hex literals by `t` (0 = pure `hexA`, 1 =
  * pure `hexB`) and returns an `rgba(...)` string, parsed through the same
  * cached `parseHex` as `hexToRgba`. Used for the tiles' coral warmth tint
- * near the plasma band, not a new colour source.
+ * near the plasma band, not a new color source.
  */
 export function mixHexToRgba(
   hexA: string,

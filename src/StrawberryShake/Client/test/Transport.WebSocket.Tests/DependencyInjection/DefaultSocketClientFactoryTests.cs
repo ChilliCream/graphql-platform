@@ -4,7 +4,7 @@ using Moq;
 
 namespace StrawberryShake.Transport.WebSockets;
 
-public class DefaultSocketClientFactoryTests
+public sealed class DefaultSocketClientFactoryTests
 {
     [Fact]
     public void Constructor_AllArgs_CreateObject()

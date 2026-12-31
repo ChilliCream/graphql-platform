@@ -94,7 +94,7 @@ public sealed class PublishMcpFeatureCollectionCommandTests(NitroCommandFixture 
         // assert
         result.AssertError(
             """
-            This command requires an authenticated user. Either specify '--api-key' or run `nitro login`.
+            This command requires an authenticated user. Either specify '--api-key' or run 'nitro login'.
             """);
     }
 
@@ -399,7 +399,7 @@ public sealed class PublishMcpFeatureCollectionCommandTests(NitroCommandFixture 
             ├── ! Failed validation.
             │   └── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │       └── Tool 'Fail'
-            │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             ├── Your request has been approved.
             └── ✓ Published new version 'v1' of MCP feature collection 'mcp-1' to stage 'dev'.
@@ -439,7 +439,7 @@ public sealed class PublishMcpFeatureCollectionCommandTests(NitroCommandFixture 
             ├── ! Failed validation.
             │   └── MCP Feature Collection 'mcp-collection' (ID: mcp-1)
             │       └── Tool 'Fail'
-            │           └── The field `person` does not exist on the type `Query`. (1:14)
+            │           └── The field 'person' does not exist on the type 'Query'. (1:14)
             ├── ⏳ Waiting for approval. Approve in Nitro to continue.
             └── ✕ MCP feature collection version was rejected.
             """);

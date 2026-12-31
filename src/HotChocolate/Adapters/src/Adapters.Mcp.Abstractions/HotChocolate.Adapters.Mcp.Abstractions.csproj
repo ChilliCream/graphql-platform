@@ -19,28 +19,8 @@
     <PackageReference Include="ChilliCream.ModelContextProtocol.AspNetCore" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0' or '$(TargetFramework)' == 'net9.0'">
-    <!-- Dependency of ChilliCream.ModelContextProtocol.AspNetCore. Pinned to secure version. -->
-    <PackageReference Include="System.Text.Json" VersionOverride="10.0.16" />
-  </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\..\..\Language\src\Language\HotChocolate.Language.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\McpAdapterResources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>McpAdapterResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Properties\McpAdapterResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>McpAdapterResources.resx</DependentUpon>
-    </Compile>
   </ItemGroup>
 
 </Project>

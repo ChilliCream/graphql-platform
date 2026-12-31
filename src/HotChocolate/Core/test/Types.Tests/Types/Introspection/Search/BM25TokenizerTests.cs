@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Introspection;
 
-public class BM25TokenizerTests
+public sealed class BM25TokenizerTests
 {
     [Fact]
     public void Tokenize_Should_ReturnEmpty_When_InputIsNull()

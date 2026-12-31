@@ -74,7 +74,7 @@ function RunPanel({ report }: RunPanelProps) {
   );
 }
 
-/** The ids of the gateways the introduction names, in order, when they have had a stable release. */
+/** The IDs of the gateways the introduction names, in order, when they have had a stable release. */
 const FEATURED_ROUTERS = ["apollo-router", "fusion", "hive-router", "cosmo"];
 
 /** Lists the featured gateways by product name, followed by "other routers" when the report contains more. */

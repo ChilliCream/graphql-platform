@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class FieldSelectionMergingRuleTests
+public sealed class FieldSelectionMergingRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public FieldSelectionMergingRuleTests()
@@ -1501,7 +1501,7 @@ public class FieldSelectionMergingRuleTests
         // assert
         var error = Assert.Single(context.Errors);
         Assert.Equal(
-            "Fields `x` conflict because they have differing arguments. "
+            "Fields 'x' conflict because they have differing arguments. "
             + "Use different aliases on the fields to fetch both if this was intentional. ",
             error.Message);
     }
@@ -1695,8 +1695,8 @@ public class FieldSelectionMergingRuleTests
 
         // assert
         Assert.Equal(
-            "Fields `stringBox` conflict because they return conflicting types `[StringBox]` "
-            + "and `StringBox`. Use different aliases on the fields to fetch both if this was "
+            "Fields 'stringBox' conflict because they return conflicting types '[StringBox]' "
+            + "and 'StringBox'. Use different aliases on the fields to fetch both if this was "
             + "intentional.",
             Assert.Single(context.Errors).Message);
     }
@@ -1725,7 +1725,7 @@ public class FieldSelectionMergingRuleTests
 
         // assert
         Assert.Equal(
-            "Fields `scalar` conflict because they return conflicting types `Int` and `String`. "
+            "Fields 'scalar' conflict because they return conflicting types 'Int' and 'String'. "
             + "Use different aliases on the fields to fetch both if this was intentional.",
             Assert.Single(context.Errors).Message);
     }
@@ -1951,8 +1951,8 @@ public class FieldSelectionMergingRuleTests
 
         // assert
         Assert.Equal(
-            "Fields `nickname` conflict because they return conflicting types `String!` "
-            + "and `String`. Use different aliases on the fields to fetch both if this was "
+            "Fields 'nickname' conflict because they return conflicting types 'String!' "
+            + "and 'String'. Use different aliases on the fields to fetch both if this was "
             + "intentional.",
             Assert.Single(context.Errors).Message);
     }

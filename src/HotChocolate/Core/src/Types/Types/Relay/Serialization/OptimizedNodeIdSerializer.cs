@@ -179,7 +179,6 @@ internal sealed class OptimizedNodeIdSerializer : INodeIdSerializer
 
         try
         {
-#if NET9_0_OR_GREATER
             var status = Convert.FromHexString(formattedId, decodedIdSpan, out _, out var written);
 
             if (status is not OperationStatus.Done)
@@ -188,11 +187,6 @@ internal sealed class OptimizedNodeIdSerializer : INodeIdSerializer
             }
 
             decodedIdSpan = decodedIdSpan[..written];
-#else
-            var buffer = Convert.FromHexString(formattedId);
-            buffer.CopyTo(decodedIdSpan);
-            decodedIdSpan = decodedIdSpan[..buffer.Length];
-#endif
 
             return ParseDecodedData(decodedIdSpan, formattedId, getType);
         }
@@ -256,7 +250,7 @@ internal sealed class OptimizedNodeIdSerializer : INodeIdSerializer
 
         if (_spanSerializerMap.TryGetValue(typeName, out var serializer))
         {
-            // we resolve the runtime type for every id as there can be cases
+            // we resolve the runtime type for every ID as there can be cases
             // where we have multiple runtime types per type.
             typeNameString = serializer.TypeName;
             var runtimeType = getType(typeNameString) ?? s_objectType;
@@ -458,12 +452,7 @@ internal sealed class OptimizedNodeIdSerializer : INodeIdSerializer
             var dataLength = _formattedTypeName.Length + delimiterLength + written;
             var sourceData = span[..dataLength];
 
-#if NET9_0_OR_GREATER
             return lowerCase ? Convert.ToHexStringLower(sourceData) : Convert.ToHexString(sourceData);
-#else
-            var value = Convert.ToHexString(sourceData);
-            return lowerCase ? value.ToLowerInvariant() : value;
-#endif
         }
 
         private string FormatBase36(Span<byte> span, int written)

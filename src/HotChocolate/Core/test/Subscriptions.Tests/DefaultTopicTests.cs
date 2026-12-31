@@ -4,7 +4,7 @@ using HotChocolate.Tests;
 
 namespace HotChocolate.Subscriptions;
 
-public class DefaultTopicTests(ITestOutputHelper outputHelper)
+public sealed class DefaultTopicTests(ITestOutputHelper outputHelper)
 {
     private const int Rounds = 200;
     private const int ConcurrentSubscribers = 32;
@@ -221,7 +221,7 @@ public class DefaultTopicTests(ITestOutputHelper outputHelper)
         }
     }
 
-    private class StubAsyncDisposableSession : IAsyncDisposable
+    private sealed class StubAsyncDisposableSession : IAsyncDisposable
     {
         public bool AsyncDisposableCalled { get; private set; }
 

@@ -1,5 +1,5 @@
 {
-  "message": "Field \u0022furColor\u0022 must not have a selection since type \u0022FurColor\u0022 has no subfields.",
+  "message": "Field \u0027furColor\u0027 must not have a selection since type \u0027FurColor\u0027 has no subfields.",
   "locations": [
     {
       "line": 4,

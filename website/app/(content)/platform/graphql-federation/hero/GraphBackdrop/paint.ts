@@ -1,7 +1,7 @@
 // The one-shot draw: a sparse constellation of clean discs and thin lines,
 // a vignette and a soft scrim behind the copy. Nothing here reads a clock
 // -- this is a still frame, painted once on mount and once per resize,
-// never from a loop. Node/edge size, alpha and colour are all resolved by
+// never from a loop. Node/edge size, alpha and color are all resolved by
 // graph.ts; this file only draws them.
 import type { GraphModel } from "./graph";
 import { rgba, WHITE } from "./color";
@@ -145,7 +145,7 @@ export function paint({
   // ever appears on a hub's own core dot) and get a touch more alpha and
   // width, which is what keeps the near band's rendered luminance clearly
   // above the "lines clearly visible" floor even after a thin, antialiased
-  // stroke dilutes its own per-pixel colour below the nominal alpha
+  // stroke dilutes its own per-pixel color below the nominal alpha
   // composite; far edges keep the lighter tint so depth fade still reads.
   ctx.lineCap = "round";
   for (const e of graph.edges) {

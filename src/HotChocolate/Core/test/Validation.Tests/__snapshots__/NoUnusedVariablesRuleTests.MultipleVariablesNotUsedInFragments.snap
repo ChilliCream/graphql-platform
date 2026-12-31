@@ -1,5 +1,5 @@
 {
-  "message": "The following variables were not used: c.",
+  "message": "The following variables were not used: \u0027c\u0027.",
   "locations": [
     {
       "line": 1,

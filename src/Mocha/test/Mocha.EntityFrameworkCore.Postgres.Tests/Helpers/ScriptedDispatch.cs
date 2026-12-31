@@ -75,6 +75,8 @@ internal sealed class DispatchAttempt(
 {
     public string MessageId => messageId;
 
+    public MessageEnvelope Envelope => context.Envelope!;
+
     /// <summary>
     /// Gets the number of this dispatch of the message, starting at one.
     /// </summary>

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 
 namespace HotChocolate.Execution;
 
-public class PipelineOrderTests
+public sealed class PipelineOrderTests
 {
     [Theory]
     [MemberData(nameof(Pipelines))]

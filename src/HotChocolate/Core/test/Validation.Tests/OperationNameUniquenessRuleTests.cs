@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class OperationNameUniquenessRuleTests
+public sealed class OperationNameUniquenessRuleTests
     : DocumentValidatorVisitorTestBase
 {
     public OperationNameUniquenessRuleTests()
@@ -51,7 +51,7 @@ public class OperationNameUniquenessRuleTests
             }
             """,
             t => Assert.Equal(
-                "The operation name `getName` is not unique.",
+                "The operation name 'getName' is not unique.",
                 t.Message));
     }
 
@@ -73,7 +73,7 @@ public class OperationNameUniquenessRuleTests
             }
             """,
             t => Assert.Equal(
-                "The operation name `dogOperation` is not unique.",
+                "The operation name 'dogOperation' is not unique.",
                 t.Message));
     }
 

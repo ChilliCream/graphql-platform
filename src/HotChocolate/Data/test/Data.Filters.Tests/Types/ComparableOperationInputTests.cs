@@ -2,7 +2,7 @@ using HotChocolate.Types;
 
 namespace HotChocolate.Data.Filters;
 
-public class ComparableOperationInputTests
+public sealed class ComparableOperationInputTests
 {
     [Fact]
     public void Create_OperationType()

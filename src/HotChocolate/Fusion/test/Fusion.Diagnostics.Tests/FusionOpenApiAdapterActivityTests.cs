@@ -1,4 +1,3 @@
-#if NET9_0_OR_GREATER
 using HotChocolate.Adapters.OpenApi;
 using HotChocolate.Adapters.OpenApi.Storage;
 using HotChocolate.Language;
@@ -12,7 +11,7 @@ using static HotChocolate.Fusion.Diagnostics.ActivityTestHelper;
 namespace HotChocolate.Fusion.Diagnostics;
 
 [Collection("Instrumentation")]
-public class FusionOpenApiAdapterActivityTests : FusionTestBase
+public sealed class FusionOpenApiAdapterActivityTests : FusionTestBase
 {
     [Fact]
     public async Task Http_Get_OpenApi()
@@ -181,4 +180,3 @@ public class FusionOpenApiAdapterActivityTests : FusionTestBase
         }
     }
 }
-#endif

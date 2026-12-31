@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Validation;
 
-public class MaxAllowedFieldCycleDepthRuleTests()
+public sealed class MaxAllowedFieldCycleDepthRuleTests()
     : DocumentValidatorVisitorTestBase(b => b.AddMaxAllowedFieldCycleDepthRule())
 {
     [Fact]

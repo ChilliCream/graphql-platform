@@ -77,14 +77,10 @@ Change the source schemas so that the merged types, default values, and deprecat
 
 ## 16.8.3
 
-### Multipart requests limit the paths and file keys in `map`
+### The gateway reports non-null errors when an interface or union lookup returns null
 
-The `map` field of a [multipart request](../../hotchocolate/server/files.md#options) can have at most 1,024 paths, counted across all files, and a path can have at most 64 segments after `variables`. The number of file keys in `map` is limited by `FormOptions.ValueCountLimit`, which also limits the number of sections. A `map` with more paths or file keys is rejected with the error code `HC0033`, and a longer path with the error code `HC0040`. Before 16.8.3, `map` had none of these limits.
+When a lookup returns `null` for an entity that is reached through an interface or union, such as with `node(id:)`, the gateway reports `HC0018` for the non-null fields it had to resolve and, with `ErrorHandlingMode.Propagate`, propagates the `null`, as it does for object lookups. Before 16.8.3, these fields were `null` without an error.
 
-Split an upload that maps files to more than 1,024 paths across several requests. A path with more than 64 segments points deeper than the variables of a request can nest, so 16.8.2 ignored it: remove such paths from `map`. A client that sends a file part for each file key and lists each key once needs no change for the file key limit, because `ValueCountLimit` counts each file part as a section.
+### The gateway reports the first error that a source schema reported for a field
 
-### Multipart file keys are limited in length, and each path binds one value
-
-A file key in the `map` field of a [multipart request](../../hotchocolate/server/files.md#options) can be at most 256 bytes once JSON-escaped, and each path can fill only one variable value. A longer file key is rejected with the error code `HC0033`, and a `map` that fills a path more than once with the error code `HC0040`. Before 16.8.3, `map` had neither limit.
-
-File keys are normally short, such as `0` or `1`, so a client needs no change. Shorten any file key longer than 256 bytes, and map each file so that no variable value is filled more than once.
+When a source schema reports several errors for a field, the gateway reports the first one. Before 16.8.3, it could report a later one.

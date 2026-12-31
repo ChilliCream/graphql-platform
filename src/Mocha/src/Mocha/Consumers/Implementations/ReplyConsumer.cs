@@ -34,7 +34,7 @@ public sealed class ReplyConsumer(DeferredResponseManager responseManager) : Con
     {
         if (context.CorrelationId is not { } correlationId)
         {
-            // Dispatch always stamps a correlation id, so a reply without one came from elsewhere.
+            // Dispatch always stamps a correlation ID, so a reply without one came from elsewhere.
             // It cannot match a promise, and only matters when no other consumer claimed it.
             ReportUnmatchedReply(context, null);
             return default;
@@ -94,13 +94,13 @@ internal static partial class ReplyConsumerLogs
     [LoggerMessage(
         LogLevel.Warning,
         "Discarded a reply that no pending request and no consumer claimed "
-            + "(correlation id {CorrelationId}, message id {MessageId})")]
+            + "(correlation ID {CorrelationId}, message ID {MessageId})")]
     public static partial void ReplyDiscarded(this ILogger logger, string? correlationId, string? messageId);
 
     [LoggerMessage(
         LogLevel.Error,
         "Failed to process a reply "
-            + "(correlation id {CorrelationId}, message id {MessageId})")]
+            + "(correlation ID {CorrelationId}, message ID {MessageId})")]
     public static partial void ReplyProcessingFailed(
         this ILogger logger,
         Exception exception,

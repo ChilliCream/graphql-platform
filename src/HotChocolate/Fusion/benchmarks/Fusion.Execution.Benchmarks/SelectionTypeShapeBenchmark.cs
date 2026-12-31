@@ -42,7 +42,7 @@ namespace HotChocolate.Fusion.Execution.Benchmarks;
 /// </para>
 /// <para>
 /// The baseline replays the exact product derivation sequence over real compiled
-/// <see cref="Selection"/> instances from a composed fusion schema; the optimized
+/// <see cref="Selection"/> instances from a composed Fusion schema; the optimized
 /// variant reads a benchmark-local shape holder standing in for the new Selection
 /// fields (same load pattern: one object dereference plus field reads). Work that is
 /// identical in both variants (error building, target writes, source row reads and
@@ -749,7 +749,7 @@ public class SelectionTypeShapeBenchmark
     }
 
     /// <summary>
-    /// Composes a single-source fusion schema whose Product type covers every shape
+    /// Composes a single-source Fusion schema whose Product type covers every shape
     /// TryCompleteValue dispatches over: non-null and nullable scalars, enums,
     /// objects, lists with non-null and nullable elements, and an interface.
     /// Composition recipe follows FusionBenchmarkBase.CreateFusionSchema.

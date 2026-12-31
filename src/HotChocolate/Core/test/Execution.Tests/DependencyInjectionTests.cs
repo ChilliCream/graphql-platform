@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class DependencyInjectionTests
+public sealed class DependencyInjectionTests
 {
     [Fact]
     public async Task Extension_With_Constructor_Injection()

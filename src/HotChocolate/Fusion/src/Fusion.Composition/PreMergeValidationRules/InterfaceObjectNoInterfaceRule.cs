@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.PreMergeValidationRules;
 /// <c>@interfaceObject</c>, and none defines it as an interface, the stand-in has no interface to
 /// bind to and composition fails with an <c>INTERFACE_OBJECT_NO_INTERFACE</c> error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Interface-Object-No-Interface">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Interface-Object-No-Interface">
 /// Specification
 /// </seealso>
 internal sealed class InterfaceObjectNoInterfaceRule : IEventHandler<TypeGroupEvent>

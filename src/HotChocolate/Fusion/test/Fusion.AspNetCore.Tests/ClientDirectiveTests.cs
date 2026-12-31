@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class ClientDirectiveTests : FusionTestBase
+public sealed class ClientDirectiveTests : FusionTestBase
 {
     [Fact]
     public async Task Execute_Should_ForwardClientDirective_When_EverySourceDefinesIt()
@@ -134,7 +134,7 @@ public class ClientDirectiveTests : FusionTestBase
             {
               "errors": [
                 {
-                  "message": "The specified directive `marker` is not supported by the current schema.",
+                  "message": "The specified directive 'marker' is not supported by the current schema.",
                   "locations": [
                     {
                       "line": 2,

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public partial class SubgraphErrorTests
+public sealed partial class SubgraphErrorTests
 {
     [Theory]
     [InlineData(ErrorHandlingMode.Propagate)]

@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class ContextTests : FusionTestBase
+public sealed class ContextTests : FusionTestBase
 {
     [Fact]
     public async Task Execute_Should_ResolveAmountWithCurrencyOfUser_When_SingleUserReadsContext()
@@ -955,7 +955,7 @@ public class ContextTests : FusionTestBase
 
     private static class ContextOnlySelectionBilling
     {
-        public class Query
+        public sealed class Query
         {
             public Tenant GetTenant() => new Tenant(1);
 
@@ -965,20 +965,20 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("tenant")]
-        public record Tenant([property: ID] int Id)
+        public sealed record Tenant([property: ID] int Id)
         {
             public string GetCurrency() => "EUR";
 
             public User[] GetUsers() => [new User(1)];
         }
 
-        public record User([property: ID] int Id)
+        public sealed record User([property: ID] int Id)
         {
             public Order[] GetOrders() => [new Order(1), new Order(2)];
         }
 
         [EntityKey("id")]
-        public record Order([property: ID, Shareable] int Id)
+        public sealed record Order([property: ID, Shareable] int Id)
         {
             public string GetItemCurrencies(
                 [Require("items[{ currency: $tenant.currency }]")] CurrencyInput[] lines)
@@ -989,7 +989,7 @@ public class ContextTests : FusionTestBase
                 => box?.Currency;
         }
 
-        public class CurrencyInput
+        public sealed class CurrencyInput
         {
             public required string Currency { get; set; }
         }
@@ -997,7 +997,7 @@ public class ContextTests : FusionTestBase
 
     private static class ContextOnlySelectionItems
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
@@ -1005,21 +1005,21 @@ public class ContextTests : FusionTestBase
         }
 
         [EntityKey("id")]
-        public record Order([property: ID, Shareable] int Id)
+        public sealed record Order([property: ID, Shareable] int Id)
         {
             public OrderItem[] GetItems() => Id == 1 ? [new OrderItem(2), new OrderItem(5)] : [new OrderItem(3)];
 
             public Dimension? GetDimension() => Id == 1 ? null : new Dimension(10);
         }
 
-        public record OrderItem(int Weight);
+        public sealed record OrderItem(int Weight);
 
-        public record Dimension(int Width);
+        public sealed record Dimension(int Width);
     }
 
     private static class NestedContextBilling
     {
-        public class Query
+        public sealed class Query
         {
             public Tenant GetTenant() => new Tenant(1);
 
@@ -1029,27 +1029,27 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("tenant")]
-        public record Tenant([property: ID] int Id)
+        public sealed record Tenant([property: ID] int Id)
         {
             public string GetCurrency(string? region) => region is null ? "EUR" : $"EUR-{region}";
 
             public User[] GetUsers() => [new User(1)];
         }
 
-        public record User([property: ID] int Id)
+        public sealed record User([property: ID] int Id)
         {
             public Order[] GetOrders() => [new Order(1)];
         }
 
         [EntityKey("id")]
-        public record Order([property: ID, Shareable] int Id)
+        public sealed record Order([property: ID, Shareable] int Id)
         {
             public string GetShippingSummary(
                 [Require("items[{ weight: weight, currency: $tenant.currency }]")] LineInput[] lines)
                 => string.Join(",", lines.Select(l => $"{l.Weight}:{l.Currency}"));
         }
 
-        public class LineInput
+        public sealed class LineInput
         {
             public required int Weight { get; set; }
 
@@ -1059,7 +1059,7 @@ public class ContextTests : FusionTestBase
 
     private static class NestedContextItems
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
@@ -1067,31 +1067,31 @@ public class ContextTests : FusionTestBase
         }
 
         [EntityKey("id")]
-        public record Order([property: ID, Shareable] int Id)
+        public sealed record Order([property: ID, Shareable] int Id)
         {
             public OrderItem[] GetItems() => [new OrderItem(2), new OrderItem(5)];
         }
 
-        public record OrderItem(int Weight);
+        public sealed record OrderItem(int Weight);
     }
 
     private static class TenantReviews
     {
-        public class Query
+        public sealed class Query
         {
             public Review[] GetReviews() => [new Review(new Product(1)), new Review(new Product(2))];
         }
 
-        public record Review(Product Product);
+        public sealed record Review(Product Product);
 
         [EntityKey("id")]
-        public record Product([property: ID, Shareable] int Id);
+        public sealed record Product([property: ID, Shareable] int Id);
     }
 
     private static class TenantPricing
     {
         [Context("tenant")]
-        public class Query
+        public sealed class Query
         {
             public TenantSettings GetTenantSettings() => new TenantSettings("EUR");
 
@@ -1102,10 +1102,10 @@ public class ContextTests : FusionTestBase
             public Product? GetProductById([ID] int id) => new Product(id);
         }
 
-        public record TenantSettings(string Currency);
+        public sealed record TenantSettings(string Currency);
 
         [EntityKey("id")]
-        public record Product([property: ID, Shareable] int Id)
+        public sealed record Product([property: ID, Shareable] int Id)
         {
             public int GetPrice([Require("$tenant.tenantSettings.currency")] string currency)
                 => Id * 100 * Billing.Transaction.Rate(currency);
@@ -1115,7 +1115,7 @@ public class ContextTests : FusionTestBase
     private static class TenantRelatedPricing
     {
         [Context("tenant")]
-        public class Query
+        public sealed class Query
         {
             public TenantSettings GetTenantSettings() => new TenantSettings("EUR");
 
@@ -1126,10 +1126,10 @@ public class ContextTests : FusionTestBase
             public Product? GetProductById([ID] int id) => new Product(id);
         }
 
-        public record TenantSettings(string Currency);
+        public sealed record TenantSettings(string Currency);
 
         [EntityKey("id")]
-        public record Product([property: ID, Shareable] int Id)
+        public sealed record Product([property: ID, Shareable] int Id)
         {
             public Product[] GetRelated() => [new Product(Id + 10), new Product(Id + 20)];
 
@@ -1140,7 +1140,7 @@ public class ContextTests : FusionTestBase
 
     private static class AccountBilling
     {
-        public class Query
+        public sealed class Query
         {
             public Organization GetOrg()
                 => new Organization(
@@ -1157,7 +1157,9 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("account")]
-        public record Organization(string Currency, [property: GraphQLIgnore] IMember[] MemberList)
+        public sealed record Organization(
+            string Currency,
+            [property: GraphQLIgnore] IMember[] MemberList)
         {
             public IMember[] GetMembers() => MemberList;
         }
@@ -1171,19 +1173,23 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("account")]
-        public record User(int Id, string Currency, [property: GraphQLIgnore] int[] TransactionIds) : IMember
+        public sealed record User(
+            int Id,
+            string Currency,
+            [property: GraphQLIgnore] int[] TransactionIds)
+            : IMember
         {
             public Transaction[] GetTransactions()
                 => TransactionIds.Select(id => new Transaction(id)).ToArray();
         }
 
-        public record Bot(int Id, [property: GraphQLIgnore] int[] TransactionIds) : IMember
+        public sealed record Bot(int Id, [property: GraphQLIgnore] int[] TransactionIds) : IMember
         {
             public Transaction[] GetTransactions()
                 => TransactionIds.Select(id => new Transaction(id)).ToArray();
         }
 
-        public record Transaction([property: ID, Shareable] int Id)
+        public sealed record Transaction([property: ID, Shareable] int Id)
         {
             public int GetAmount([Require("$account.currency")] string currency)
                 => Id * 100 * Billing.Transaction.Rate(currency);
@@ -1192,7 +1198,7 @@ public class ContextTests : FusionTestBase
 
     private static class RegionalAccountBilling
     {
-        public class Query
+        public sealed class Query
         {
             public Organization GetOrg()
                 => new Organization(
@@ -1209,7 +1215,9 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("account")]
-        public record Organization(string CurrencyCode, [property: GraphQLIgnore] IMember[] MemberList)
+        public sealed record Organization(
+            string CurrencyCode,
+            [property: GraphQLIgnore] IMember[] MemberList)
         {
             public Billing.Currency GetCurrency(string? region)
                 => new Billing.Currency(region == "EU" ? "EUR" : CurrencyCode);
@@ -1226,7 +1234,7 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("account")]
-        public record User(
+        public sealed record User(
             int Id,
             [property: GraphQLIgnore] string CurrencyCode,
             [property: GraphQLIgnore] int[] TransactionIds) : IMember
@@ -1238,13 +1246,13 @@ public class ContextTests : FusionTestBase
                 => TransactionIds.Select(id => new Transaction(id)).ToArray();
         }
 
-        public record Bot(int Id, [property: GraphQLIgnore] int[] TransactionIds) : IMember
+        public sealed record Bot(int Id, [property: GraphQLIgnore] int[] TransactionIds) : IMember
         {
             public Transaction[] GetTransactions()
                 => TransactionIds.Select(id => new Transaction(id)).ToArray();
         }
 
-        public record Transaction([property: ID, Shareable] int Id)
+        public sealed record Transaction([property: ID, Shareable] int Id)
         {
             public int GetAmount([Require("$account.currency.isoCode")] string currency)
                 => Id * 100 * Billing.Transaction.Rate(currency);
@@ -1253,7 +1261,7 @@ public class ContextTests : FusionTestBase
 
     private static class OverlappingAccountBilling
     {
-        public class Query
+        public sealed class Query
         {
             public Organization GetOrg()
                 => new Organization(
@@ -1270,7 +1278,9 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("account")]
-        public record Organization(string CurrencyCode, [property: GraphQLIgnore] IMember[] MemberList)
+        public sealed record Organization(
+            string CurrencyCode,
+            [property: GraphQLIgnore] IMember[] MemberList)
         {
             public Billing.Currency GetCurrency(string? region)
                 => new Billing.Currency(region == "EU" ? "EUR" : CurrencyCode);
@@ -1293,7 +1303,7 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("account")]
-        public record User(
+        public sealed record User(
             int Id,
             [property: GraphQLIgnore] string CurrencyCode,
             [property: GraphQLIgnore] int[] TransactionIds) : IMember, IAccount
@@ -1305,13 +1315,13 @@ public class ContextTests : FusionTestBase
                 => TransactionIds.Select(id => new Transaction(id)).ToArray();
         }
 
-        public record Bot(int Id, [property: GraphQLIgnore] int[] TransactionIds) : IMember
+        public sealed record Bot(int Id, [property: GraphQLIgnore] int[] TransactionIds) : IMember
         {
             public Transaction[] GetTransactions()
                 => TransactionIds.Select(id => new Transaction(id)).ToArray();
         }
 
-        public record Transaction([property: ID, Shareable] int Id)
+        public sealed record Transaction([property: ID, Shareable] int Id)
         {
             public int GetAmount([Require("$account.currency.isoCode")] string currency)
                 => Id * 100 * Billing.Transaction.Rate(currency);
@@ -1320,7 +1330,7 @@ public class ContextTests : FusionTestBase
 
     private static class RegionalBilling
     {
-        public class Query
+        public sealed class Query
         {
             public User? GetMe() => new User(1, [1, 2]);
 
@@ -1331,7 +1341,7 @@ public class ContextTests : FusionTestBase
 
         [EntityKey("id")]
         [Context("userContext")]
-        public record User(
+        public sealed record User(
             [property: ID, Shareable] int Id,
             [property: GraphQLIgnore] int[] TransactionIds)
         {
@@ -1351,7 +1361,7 @@ public class ContextTests : FusionTestBase
             new User(2, new Currency("EUR"), [3, 4], [6])
         ];
 
-        public class Query
+        public sealed class Query
         {
             public User? GetMe() => s_users[0];
 
@@ -1364,7 +1374,7 @@ public class ContextTests : FusionTestBase
 
         [EntityKey("id")]
         [Context("userContext")]
-        public record User(
+        public sealed record User(
             [property: ID, Shareable] int Id,
             Currency UserCurrency,
             [property: GraphQLIgnore] int[] TransactionIds,
@@ -1377,13 +1387,13 @@ public class ContextTests : FusionTestBase
                 => new Account(AccountTransactionIds);
         }
 
-        public record Account([property: GraphQLIgnore] int[] TransactionIds)
+        public sealed record Account([property: GraphQLIgnore] int[] TransactionIds)
         {
             public Transaction[] GetTransactions()
                 => TransactionIds.Select(id => new Transaction(id)).ToArray();
         }
 
-        public record Transaction([property: ID, Shareable] int Id)
+        public sealed record Transaction([property: ID, Shareable] int Id)
         {
             public int GetAmount([Require("$userContext.userCurrency.isoCode")] string currency)
                 => Id * 100 * Rate(currency);
@@ -1398,7 +1408,7 @@ public class ContextTests : FusionTestBase
         }
 
         [ExtendObjectType<Transaction>]
-        public class TransactionTotalExtension
+        public sealed class TransactionTotalExtension
         {
             public int GetTotal(
                 [Parent] Transaction transaction,
@@ -1407,9 +1417,9 @@ public class ContextTests : FusionTestBase
                 => transaction.Id * 100 * Transaction.Rate(pricing.Currency) + pricing.TaxRate;
         }
 
-        public record Currency(string IsoCode);
+        public sealed record Currency(string IsoCode);
 
-        public class PricingInput
+        public sealed class PricingInput
         {
             public required string Currency { get; set; }
 
@@ -1419,7 +1429,7 @@ public class ContextTests : FusionTestBase
 
     private static class NoAlternativeAccounts
     {
-        public class Query
+        public sealed class Query
         {
             public User GetUser() => new User(1, "en-US", [1, 2]);
 
@@ -1443,7 +1453,7 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("account")]
-        public record User(
+        public sealed record User(
             [property: ID] int Id,
             string Locale,
             [property: GraphQLIgnore] int[] OrderIds) : IAccount
@@ -1452,7 +1462,7 @@ public class ContextTests : FusionTestBase
         }
 
         [Context("account")]
-        public record Organization(
+        public sealed record Organization(
             [property: ID] int Id,
             string DefaultLocale,
             [property: GraphQLIgnore] int[] OrderIds) : IAccount
@@ -1461,14 +1471,14 @@ public class ContextTests : FusionTestBase
         }
 
         [EntityKey("id")]
-        public record Order([property: ID] int Id)
+        public sealed record Order([property: ID] int Id)
         {
             public string GetGreeting([Require("$account<User>.locale")] string? locale)
                 => "locale: " + (locale ?? "none");
         }
 
         [ExtendObjectType<Order>]
-        public class OrderTotalExtension
+        public sealed class OrderTotalExtension
         {
             public int? GetTotal([Require("$account<User>.locale")] string locale) => 100;
         }
@@ -1482,7 +1492,7 @@ public class ContextTests : FusionTestBase
             new User(2, new Currency("EUR"), [3, 4])
         ];
 
-        public class Query
+        public sealed class Query
         {
             public User[] GetUsers() => s_users;
 
@@ -1497,7 +1507,7 @@ public class ContextTests : FusionTestBase
 
         [EntityKey("id")]
         [Context("userContext")]
-        public record User(
+        public sealed record User(
             [property: ID, Shareable] int Id,
             Currency UserCurrency,
             [property: GraphQLIgnore] int[] TransactionIds)
@@ -1506,13 +1516,13 @@ public class ContextTests : FusionTestBase
                 => TransactionIds.Select(id => new Transaction(id)).ToArray();
         }
 
-        public record Transaction([property: ID, Shareable] int Id)
+        public sealed record Transaction([property: ID, Shareable] int Id)
         {
             public int GetAmount([Require("$userContext.userCurrency.isoCode")] string currency)
                 => Id * 100 * Billing.Transaction.Rate(currency);
         }
 
-        public record Currency(string IsoCode);
+        public sealed record Currency(string IsoCode);
     }
 
     private static class UserCurrencies
@@ -1523,16 +1533,16 @@ public class ContextTests : FusionTestBase
             { 2, new Currency("EUR") }
         };
 
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
             public User? GetUserById([ID] int id) => new User(id, s_currencies[id]);
         }
 
-        public record User([property: ID, Shareable] int Id, Currency UserCurrency);
+        public sealed record User([property: ID, Shareable] int Id, Currency UserCurrency);
 
-        public record Currency(string IsoCode);
+        public sealed record Currency(string IsoCode);
     }
 
     private static class PendingTransactions
@@ -1543,7 +1553,7 @@ public class ContextTests : FusionTestBase
             { 2, [8] }
         };
 
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
@@ -1551,7 +1561,7 @@ public class ContextTests : FusionTestBase
         }
 
         [EntityKey("id")]
-        public record User(
+        public sealed record User(
             [property: ID, Shareable] int Id,
             [property: GraphQLIgnore] int[] PendingIds)
         {
@@ -1560,19 +1570,19 @@ public class ContextTests : FusionTestBase
         }
 
         [EntityKey("id")]
-        public record Transaction([property: ID, Shareable] int Id);
+        public sealed record Transaction([property: ID, Shareable] int Id);
     }
 
     private static class TaxRates
     {
-        public class Query
+        public sealed class Query
         {
             [Lookup]
             [Internal]
             public Transaction? GetTransactionById([ID] int id) => new Transaction(id);
         }
 
-        public record Transaction([property: ID, Shareable] int Id)
+        public sealed record Transaction([property: ID, Shareable] int Id)
         {
             public int TaxRate => Id;
         }

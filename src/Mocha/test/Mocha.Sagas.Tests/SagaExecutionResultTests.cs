@@ -377,11 +377,7 @@ public class SagaExecutionResultTests
     public sealed class Probe
     {
         private readonly Channel<Observation> _observations = Channel.CreateUnbounded<Observation>();
-#if NET9_0_OR_GREATER
         private readonly Lock _lock = new();
-#else
-        private readonly object _lock = new();
-#endif
         private readonly List<SagaExecutionResult?> _resultsDuringTransaction = [];
         private int _announcements;
 

@@ -11,7 +11,7 @@ namespace Mocha.Transport.RabbitMQ.Tests.Behaviors;
 /// never declares the queue, and still has to reach it on the broker.
 /// </summary>
 [Collection(RabbitMQCollections.Topology)]
-public class ExternalDestinationTests(RabbitMQFixture fixture)
+public sealed class ExternalDestinationTests(RabbitMQFixture fixture)
 {
     [Fact]
     public async Task SendAsync_Should_DeliverToForeignQueue_When_QueueNotDeclaredUnderExplicitBinding()

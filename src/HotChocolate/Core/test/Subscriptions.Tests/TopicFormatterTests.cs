@@ -1,6 +1,6 @@
 namespace HotChocolate.Subscriptions;
 
-public class TopicFormatterTests
+public sealed class TopicFormatterTests
 {
     [Fact]
     public void Format_Topic_Without_Prefix()

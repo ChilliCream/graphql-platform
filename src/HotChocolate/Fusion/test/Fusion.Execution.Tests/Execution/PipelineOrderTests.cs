@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace HotChocolate.Fusion.Execution;
 
-public class PipelineOrderTests
+public sealed class PipelineOrderTests
 {
     [Theory]
     [MemberData(nameof(Pipelines))]

@@ -3,7 +3,7 @@ using static HotChocolate.AspNetCore.Tests.Utilities.TestServerExtensions;
 
 namespace HotChocolate.Transport.Http.Tests;
 
-public class GraphQLHttpClientConfigurationTests
+public sealed class GraphQLHttpClientConfigurationTests
 {
     [Fact]
     public async Task DefaultRequestVersion()
@@ -25,7 +25,9 @@ public class GraphQLHttpClientConfigurationTests
         await client.SendAsync(new("{ __typename }", new(CreateUrl(null))), CancellationToken.None);
     }
 
-    internal class TestHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> sender) : HttpMessageHandler
+    internal sealed class TestHttpMessageHandler(
+        Func<HttpRequestMessage, HttpResponseMessage> sender)
+        : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,

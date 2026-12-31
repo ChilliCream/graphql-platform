@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class PolicyHttpTests : FusionTestBase
+public sealed class PolicyHttpTests : FusionTestBase
 {
     private const string SimpleSchema =
         """

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion;
 
-public class SubscriptionPoliciesWebSocketTests : SubscriptionPoliciesTransportTestBase
+public sealed class SubscriptionPoliciesWebSocketTests : SubscriptionPoliciesTransportTestBase
 {
     [Fact]
     public async Task ReceiveAsync_Should_SendTheDenialAsPerIdError_When_TheSubscribeFieldIsDeniedForAnonymous()

@@ -1,5 +1,7 @@
 title: Migrating
 items:
+  - path: migrate-from-16-to-17
+    title: Migrate from 16 to 17
   - path: migrate-from-14-to-15
     title: Migrate from 14 to 15
   - path: migrate-from-13-to-14

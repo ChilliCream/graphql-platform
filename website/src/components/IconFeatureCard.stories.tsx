@@ -41,7 +41,7 @@ type Story = StoryObj<typeof meta>;
 export const Stacked: Story = {
   args: {
     title: "Read a schema like a map",
-    copy: "Navigate a large GraphQL schema, recognise the common shapes, and explain why a type is modelled the way it is.",
+    copy: "Navigate a large GraphQL schema, recognize the common shapes, and explain why a type is modelled the way it is.",
   },
 };
 

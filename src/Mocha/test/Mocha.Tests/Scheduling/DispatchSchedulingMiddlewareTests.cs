@@ -8,7 +8,7 @@ using Mocha.Scheduling;
 
 namespace Mocha.Tests.Scheduling;
 
-public class DispatchSchedulingMiddlewareTests
+public sealed class DispatchSchedulingMiddlewareTests
 {
     [Fact]
     public void Create_Should_ReturnMiddleware()

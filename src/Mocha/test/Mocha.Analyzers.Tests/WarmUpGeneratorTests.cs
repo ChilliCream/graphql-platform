@@ -1,6 +1,6 @@
 namespace Mocha.Analyzers.Tests;
 
-public class WarmUpGeneratorTests
+public sealed class WarmUpGeneratorTests
 {
     [Fact]
     public async Task Generate_WarmUpMethod_WithAllHandlerTypes_MatchesSnapshot()

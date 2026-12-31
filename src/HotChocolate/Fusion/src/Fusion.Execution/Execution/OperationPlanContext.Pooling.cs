@@ -219,12 +219,7 @@ public sealed partial class OperationPlanContext
         }
         _requirementValues = default;
         _requirementKeys = null;
-        Traces =
-#if NET10_0_OR_GREATER
-            [];
-#else
-            ImmutableDictionary<int, ExecutionNodeTrace>.Empty;
-#endif
+        Traces = [];
         _traceId = null;
         _start = 0;
         _clientScopeCreatedAt = 0;

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Data.Sorting;
 
-public class QueryableSortVisitorExpressionTests : IClassFixture<SchemaCache>
+public sealed class QueryableSortVisitorExpressionTests : IClassFixture<SchemaCache>
 {
     private static readonly Foo[] s_fooEntities =
     [

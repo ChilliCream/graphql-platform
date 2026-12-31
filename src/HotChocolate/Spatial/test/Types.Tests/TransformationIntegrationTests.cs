@@ -7,7 +7,7 @@ using NetTopologySuite.Geometries;
 
 namespace HotChocolate.Types.Spatial;
 
-public class TransformationIntegrationTests
+public sealed class TransformationIntegrationTests
 {
     private const string WKT4326 =
         "GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563,"

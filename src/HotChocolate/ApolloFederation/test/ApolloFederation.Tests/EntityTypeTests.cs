@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.ApolloFederation;
 
-public class EntityTypeTests
+public sealed class EntityTypeTests
 {
     [Fact]
     public async Task TestEntityTypeCodeFirstNoEntities_ShouldOmitEntityField()

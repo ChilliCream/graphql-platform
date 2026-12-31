@@ -42,7 +42,7 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
             TestContext.Current.CancellationToken);
 
         // assert
-        // the api lookup only runs on the failure path, so the download is the only request
+        // the API lookup only runs on the failure path, so the download is the only request
         var request = Assert.Single(_server.Requests);
 
         Assert.Equal(NitroSeedOutcome.Downloaded, result.Outcome);
@@ -76,10 +76,10 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
         Assert.Equal(NitroSeedOutcome.ServedFromCache, result.Outcome);
         Assert.Equal(s_now, result.DownloadedAt);
         Normalize(GetFallbackWarning(logger)).MatchInlineSnapshot(
-            "A fresh fusion configuration could NOT be fetched from Nitro. The fusion "
-            + "configuration for the api 'QXBpCmc1YzhkY2Uz' and the stage 'dev' could not be "
+            "A fresh Fusion configuration could NOT be fetched from Nitro. The Fusion "
+            + "configuration for the API 'QXBpCmc1YzhkY2Uz' and the stage 'dev' could not be "
             + "downloaded from 'https://nitro.test/' after 2 attempts (Nitro returned the status "
-            + "code 503.). Falling back to the fusion configuration that was downloaded at "
+            + "code 503.). Falling back to the Fusion configuration that was downloaded at "
             + "2026-07-29 12:00:00Z, which may be out of date.");
     }
 
@@ -103,7 +103,7 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
         Assert.Equal(NitroSeedOutcome.Unavailable, result.Outcome);
         Assert.Null(result.FilePath);
         Normalize(result.Message!).MatchInlineSnapshot(
-            "The fusion configuration for the api 'QXBpCmc1YzhkY2Uz' and the stage 'dev' could "
+            "The Fusion configuration for the API 'QXBpCmc1YzhkY2Uz' and the stage 'dev' could "
             + "not be downloaded from 'https://nitro.test/' after 2 attempts (Nitro returned the "
             + "status code 503.).");
     }
@@ -183,9 +183,9 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
         Assert.Equal(NitroSeedOutcome.ServedFromCache, result.Outcome);
         Assert.Equal(requestsAfterSeeding, _server.Requests.Count);
         GetFallbackWarning(logger).MatchInlineSnapshot(
-            "A fresh fusion configuration could NOT be fetched from Nitro. The Nitro session "
+            "A fresh Fusion configuration could NOT be fetched from Nitro. The Nitro session "
             + "stored at '/tmp/session.json' expired at 2026-07-29 11:00:00Z. Run 'nitro login' "
-            + "to sign in again. Falling back to the fusion configuration that was downloaded at "
+            + "to sign in again. Falling back to the Fusion configuration that was downloaded at "
             + "2026-07-29 12:00:00Z, which may be out of date.");
     }
 
@@ -260,7 +260,7 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
         // arrange
         _server.DownloadHandler = _ => FakeNitroResponse.Status(StatusCodes.Status404NotFound);
         _server.GraphQLHandler = _ =>
-            FakeNitroResponse.Json("""{"data":{"node":{"name":"Demo Api"}}}""");
+            FakeNitroResponse.Json("""{"data":{"node":{"name":"Demo API"}}}""");
         var provider = CreateProvider();
 
         // act
@@ -274,7 +274,7 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
         // assert
         Assert.Equal(NitroSeedOutcome.NotFound, result.Outcome);
         Normalize(result.Message!).MatchInlineSnapshot(
-            "The api 'Demo Api' with the id 'QXBpCmc1YzhkY2Uz' has no fusion configuration for "
+            "The API 'Demo API' with the ID 'QXBpCmc1YzhkY2Uz' has no Fusion configuration for "
             + "the stage 'dev' in Nitro.");
     }
 
@@ -296,8 +296,8 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
 
         // assert
         Normalize(result.Message!).MatchInlineSnapshot(
-            "Nitro at 'https://nitro.test/' knows no api with the id 'QXBpCmc1YzhkY2Uz'. Check "
-            + "the api id that is passed to WithNitroApiId.");
+            "Nitro at 'https://nitro.test/' knows no API with the ID 'QXBpCmc1YzhkY2Uz'. Check "
+            + "the API ID that is passed to WithNitroApiId.");
     }
 
     [Fact]
@@ -322,10 +322,10 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
         Assert.Contains(
             logger.Collector.GetSnapshot(),
             entry => entry.Message
-                == "The Nitro api lookup for the api id QXBpCmc1YzhkY2Uz failed with the status "
+                == "The Nitro API lookup for the API ID QXBpCmc1YzhkY2Uz failed with the status "
                 + "code 500.");
         Normalize(result.Message!).MatchInlineSnapshot(
-            "Nitro at 'https://nitro.test/' returned no fusion configuration for the api id "
+            "Nitro at 'https://nitro.test/' returned no Fusion configuration for the API ID "
             + "'QXBpCmc1YzhkY2Uz' and the stage 'dev'.");
     }
 
@@ -376,7 +376,7 @@ public sealed class NitroSeedProviderTests : IAsyncLifetime
         => Assert.Single(
                 logger.Collector.GetSnapshot(),
                 entry => entry.Message.StartsWith(
-                    "A fresh fusion configuration could NOT be fetched",
+                    "A fresh Fusion configuration could NOT be fetched",
                     StringComparison.Ordinal))
             .Message;
 

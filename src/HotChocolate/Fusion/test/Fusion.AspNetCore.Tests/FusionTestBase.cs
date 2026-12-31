@@ -377,7 +377,7 @@ public abstract partial class FusionTestBase : IAsyncDisposable
         }
     }
 
-    private class Factory : IHttpClientFactory
+    private sealed class Factory : IHttpClientFactory
     {
         private readonly Dictionary<string, TestServerRegistration> _registrations;
 
@@ -431,7 +431,7 @@ public abstract partial class FusionTestBase : IAsyncDisposable
                 $"No test server registered with the name: {name}");
         }
 
-        private class ErrorHandler : HttpClientHandler
+        private sealed class ErrorHandler : HttpClientHandler
         {
             protected override Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request,
@@ -439,7 +439,7 @@ public abstract partial class FusionTestBase : IAsyncDisposable
                 => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
         }
 
-        private class TimeoutHandler : HttpClientHandler
+        private sealed class TimeoutHandler : HttpClientHandler
         {
             protected override async Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request,
@@ -451,7 +451,7 @@ public abstract partial class FusionTestBase : IAsyncDisposable
             }
         }
 
-        private class MockResponseHandler(
+        private sealed class MockResponseHandler(
             Func<HttpRequestMessage, Task<HttpResponseMessage>> handler) : HttpMessageHandler
         {
             protected override Task<HttpResponseMessage> SendAsync(
@@ -513,12 +513,12 @@ public abstract partial class FusionTestBase : IAsyncDisposable
         }
     }
 
-    private record TestServerRegistration(
+    private sealed record TestServerRegistration(
         string Name,
         TestServer Server,
         SourceSchemaOptions Options);
 
-    private class EmptyMemoryOwner : IMemoryOwner<byte>
+    private sealed class EmptyMemoryOwner : IMemoryOwner<byte>
     {
         public Memory<byte> Memory => default;
 

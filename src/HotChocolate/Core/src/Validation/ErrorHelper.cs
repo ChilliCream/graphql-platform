@@ -19,7 +19,7 @@ internal static class ErrorHelper
         => ErrorBuilder.New()
             .SetMessage(Resources.ErrorHelper_DeferAndStreamNotAllowedOnMutationOrSubscriptionRoot)
             .AddLocation(selection)
-            .SpecifiedBy("sec-Defer-And-Stream-Directives-Are-Used-On-Valid-Root-Field", rfc: 1110)
+            .SetRfc(1110)
             .Build();
 
     extension(DocumentValidatorContext context)
@@ -31,7 +31,7 @@ internal static class ErrorHelper
             return ErrorBuilder.New()
                 .SetMessage(
                     "The following variables were not used: "
-                    + $"{string.Join(", ", unusedVariables)}.")
+                    + $"{string.Join(", ", unusedVariables.Select(v => $"'{v}'"))}.")
                 .AddLocation(node)
                 .SetPath(context.CreateErrorPath())
                 .SpecifiedBy("sec-All-Variables-Used")
@@ -46,7 +46,7 @@ internal static class ErrorHelper
                 .SetMessage(
                     Resources.ErrorHelper_FragmentVariableNotUsed,
                     node.Name.Value,
-                    string.Join(", ", unusedVariables))
+                    string.Join(", ", unusedVariables.Select(v => $"'{v}'")))
                 .AddLocation(node)
                 .SetPath(context.CreateErrorPath())
                 .SpecifiedBy("sec-All-Variables-Used")
@@ -60,7 +60,7 @@ internal static class ErrorHelper
             return ErrorBuilder.New()
                 .SetMessage(
                     "The following variables were not declared: "
-                    + $"{string.Join(", ", usedVariables)}.")
+                    + $"{string.Join(", ", usedVariables.Select(v => $"'{v}'"))}.")
                 .AddLocation(node)
                 .SetPath(context.CreateErrorPath())
                 .SpecifiedBy("sec-All-Variable-Uses-Defined")
@@ -692,7 +692,7 @@ internal static class ErrorHelper
             => ErrorBuilder.New()
                 .SetMessage(Resources.ErrorHelper_DeferAndStreamDuplicateLabel)
                 .AddLocation(selection)
-                .SpecifiedBy("sec-Defer-And-Stream-Directive-Labels-Are-Unique", rfc: 1110)
+                .SetRfc(1110)
                 .SetExtension(nameof(label), label)
                 .SetPath(context.CreateErrorPath())
                 .Build();
@@ -701,7 +701,7 @@ internal static class ErrorHelper
             => ErrorBuilder.New()
                 .SetMessage(Resources.ErrorHelper_DeferAndStreamLabelIsVariable)
                 .AddLocation(selection)
-                .SpecifiedBy("sec-Defer-And-Stream-Directive-Labels-Are-Unique", rfc: 1110)
+                .SetRfc(1110)
                 .SetExtension(nameof(variable), $"${variable}")
                 .SetPath(context.CreateErrorPath())
                 .Build();
@@ -710,7 +710,7 @@ internal static class ErrorHelper
             => ErrorBuilder.New()
                 .SetMessage("@stream directive is only valid on list fields.")
                 .AddLocation(selection)
-                .SpecifiedBy("sec-Stream-Directives-Are-Used-On-List-Fields", rfc: 1110)
+                .SetRfc(1110)
                 .SetPath(context.CreateErrorPath())
                 .Build();
 

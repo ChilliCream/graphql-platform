@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution;
 
-public class BatchResolverTests
+public sealed class BatchResolverTests
 {
     [Fact]
     public async Task BatchResolver_Should_Resolve_Nested_Field()

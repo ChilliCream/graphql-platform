@@ -5,8 +5,8 @@ import { profiles } from "./config.mjs";
 
 const MD_RE = /\.(md|mdx)$/i;
 
-// Matches an 11-char YouTube id in any of the supported URL forms or in a
-// <Video src="..."> attribute (bare id or URL).
+// Matches an 11-char YouTube ID in any of the supported URL forms or in a
+// <Video src="..."> attribute (bare ID or URL).
 const YOUTUBE_RES = [
   /youtube\.com\/watch\?(?:[^"'\s]*&)?v=([A-Za-z0-9_-]{11})/g,
   /youtu\.be\/([A-Za-z0-9_-]{11})/g,
@@ -56,7 +56,7 @@ export async function collectRemoteImages(cwd) {
       }
     }
 
-    // YouTube ids from the body and from a video page's `youtubeId`.
+    // YouTube IDs from the body and from a video page's `youtubeId`.
     const ids = extractYouTubeIds(parsed.content);
     const frontmatterId = parsed.data?.youtubeId;
     if (
@@ -101,7 +101,7 @@ function extractYouTubeIds(body) {
     }
   }
 
-  // <YouTubeVideo ... videoId="<id>"> — extract the 11-char id from the value.
+  // <YouTubeVideo ... videoId="<id>"> — extract the 11-char ID from the value.
   const videoRe = /<YouTubeVideo\b[^>]*\bvideoId=["']([^"']+)["']/g;
   let videoMatch;
   while ((videoMatch = videoRe.exec(body)) !== null) {

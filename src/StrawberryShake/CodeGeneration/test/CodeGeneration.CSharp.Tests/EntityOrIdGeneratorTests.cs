@@ -2,7 +2,7 @@ using static StrawberryShake.CodeGeneration.CSharp.GeneratorTestHelper;
 
 namespace StrawberryShake.CodeGeneration.CSharp;
 
-public class EntityOrIdGeneratorTests
+public sealed class EntityOrIdGeneratorTests
 {
     [Fact]
     public void UnionList()

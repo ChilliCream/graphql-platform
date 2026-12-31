@@ -15,7 +15,7 @@ namespace HotChocolate.Fusion;
 /// every combination is exercised on both batching dimensions: the variable sets of one
 /// operation and the distinct operations of one batch.
 /// </summary>
-public class BatchingCapabilityMatrixTests : FusionTestBase
+public sealed class BatchingCapabilityMatrixTests : FusionTestBase
 {
     private const string Query =
         """

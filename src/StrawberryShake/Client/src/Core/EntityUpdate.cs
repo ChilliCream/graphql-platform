@@ -19,7 +19,7 @@ public sealed class EntityUpdate
     public IEntityStoreSnapshot Snapshot { get; }
 
     /// <summary>
-    /// Gets the ids of the updated entities.
+    /// Gets the IDs of the updated entities.
     /// </summary>
     public ISet<EntityId> UpdatedEntityIds { get; }
 

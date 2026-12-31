@@ -11,7 +11,7 @@ namespace HotChocolate.Fusion.Connectors;
 public sealed class ConnectorDirectiveTests
 {
     [Fact]
-    public void Compose_Should_ReportInvalidSyntax_When_GeneratedSchemaKeepsExtendedRequirement()
+    public void Compose_Should_Succeed_When_GeneratedSchemaKeepsExtendedRequirement()
     {
         // arrange
         var schema = new SourceSchemaText(
@@ -46,12 +46,7 @@ public sealed class ConnectorDirectiveTests
         var result = composer.Compose();
 
         // assert
-        Assert.True(result.IsFailure);
-        var entry = Assert.Single(compositionLog);
-        Assert.Equal("REQUIRE_INVALID_SYNTAX", entry.Code);
-        Assert.Equal(
-            "The @require directive on argument 'User.shipping(city:)' in schema 'crm_User_shipping_0' contains invalid syntax in the 'field' argument.",
-            entry.Message);
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, compositionLog));
     }
 
     [Fact]
@@ -66,34 +61,34 @@ public sealed class ConnectorDirectiveTests
                 name: "api"
                 baseUrl: "https://api.example.com"
                 headers: [{ name: "Accept", value: "application/json" }]
-                pathSegments: "v1"
-                queryParams: "key=abc"
-                isSuccess: "$status == 200"
-                errors: { message: "$.error", extensions: "$.details" }
+                pathSegments: "$([\"v1\"])"
+                queryParams: "{ key: $(\"abc\") }"
+                isSuccess: "$response.status->eq(200)"
+                errors: { message: "error", extensions: "details" }
             ) {
                 query: Query
             }
 
             type Query {
-                products: [Product!]!
+                products(filter: String): [Product!]!
                     @http(
                         source: "api"
                         method: POST
                         route: "/products"
                         headers: [{ name: "X-Id", from: "Id" }]
                         body: "{ filter: $args.filter }"
-                        queryParams: "limit=10"
-                        pathSegments: "list"
-                        selection: "$.items"
-                        isSuccess: "$status == 200"
-                        errors: { message: "$.error" }
+                        queryParams: "{ limit: $(10) }"
+                        pathSegments: "$([\"list\"])"
+                        selection: "items[{ id name }]"
+                        isSuccess: "$response.status->eq(200)"
+                        errors: { message: "error" }
                     )
                     @batch(maxSize: 50)
             }
 
             type Product {
                 id: ID!
-                title: String! @map(selection: "$.name")
+                title: String! @map(selection: "name")
             }
             """);
         var compositionLog = new CompositionLog();
@@ -108,9 +103,9 @@ public sealed class ConnectorDirectiveTests
 
     [Theory]
     [InlineData("""schema @httpSource(name: "api", baseUrl: "https://example.com") { query: Query } type Query { a: String }""")]
-    [InlineData("""type Query { a: String @http(route: "/a", selection: "$") }""")]
-    [InlineData("""type Query { a: String @map(selection: "$.a") }""")]
-    [InlineData("""type Query { a: A } interface A { b: String @map(selection: "$.b") }""")]
+    [InlineData("""type Query { a: String @http(route: "/a", selection: "a") }""")]
+    [InlineData("""type Query { a: String @map(selection: "a") }""")]
+    [InlineData("""type Query { a: A } interface A { b: String @map(selection: "b") }""")]
     public void Preprocess_Should_StampHttpKind_When_ConnectorDirectiveIsApplied(string sdl)
     {
         // arrange
@@ -185,7 +180,7 @@ public sealed class ConnectorDirectiveTests
             "Rest",
             $$"""
             type Query {
-                a: String @http(route: "/a", selection: "$")
+                a: String @http(route: "/a", selection: "a")
             }
 
             {{declaration}}
@@ -211,7 +206,7 @@ public sealed class ConnectorDirectiveTests
             // lang=graphql
             """
             type Query {
-                a: HttpMethod @http(route: "/a", selection: "$")
+                a: HttpMethod @http(route: "/a", selection: "a")
             }
 
             enum HttpMethod {
@@ -248,7 +243,7 @@ public sealed class ConnectorDirectiveTests
                 }
 
                 type Query {
-                    a: String @http(route: "https://api.example.com/a", method: POST, selection: "$")
+                    a: String @http(route: "https://api.example.com/a", method: POST, selection: "value")
                 }
                 """),
             new SourceSchemaText(
@@ -291,7 +286,7 @@ public sealed class ConnectorDirectiveTests
                 }
 
                 type Query {
-                    a: String @http(route: "https://api.example.com/a", selection: "$")
+                    a: String @http(route: "https://api.example.com/a", selection: "value")
                 }
                 """),
             new SourceSchemaText(
@@ -339,7 +334,7 @@ public sealed class ConnectorDirectiveTests
                 }
 
                 type Query {
-                    a: String @http(route: "https://api.example.com/a", selection: "$")
+                    a: String @http(route: "https://api.example.com/a", selection: "value")
                 }
                 """),
             new SourceSchemaText(
@@ -435,7 +430,7 @@ public sealed class ConnectorDirectiveTests
             directive @map(selection: String!) repeatable on FIELD_DEFINITION
 
             type Query {
-                a: String @map(selection: "$.a")
+                a: String @map(selection: "a")
             }
             """);
         var compositionLog = new CompositionLog();
@@ -463,7 +458,7 @@ public sealed class ConnectorDirectiveTests
             directive @map(selection: String!) on FIELD_DEFINITION
 
             type Query {
-                a: String @map(selection: "$.a")
+                a: String @map(selection: "a")
             }
             """);
         var compositionLog = new CompositionLog();
@@ -488,7 +483,7 @@ public sealed class ConnectorDirectiveTests
             directive @map(from: String) on FIELD_DEFINITION
 
             type Query {
-                a: String @http(route: "/a", selection: "$")
+                a: String @http(route: "/a", selection: "a")
             }
             """);
         var compositionLog = new CompositionLog();
@@ -501,7 +496,7 @@ public sealed class ConnectorDirectiveTests
         var entry = Assert.Single(compositionLog);
         Assert.Equal("CONNECTOR_DIRECTIVE_REDEFINED", entry.Code);
         Assert.Equal(
-            "Schema 'Rest' uses connectors and declares its own @map directive with a different signature. "
+            "Schema 'Rest' uses connectors and declares its own '@map' directive with a different signature. "
             + "Rename the directive or remove the declaration.",
             entry.Message);
     }
@@ -534,7 +529,7 @@ public sealed class ConnectorDirectiveTests
         var entry = Assert.Single(compositionLog);
         Assert.Equal("CONNECTOR_DIRECTIVE_REDEFINED", entry.Code);
         Assert.Equal(
-            "Schema 'Rest' uses connectors and declares its own @batch directive with a different signature. "
+            "Schema 'Rest' uses connectors and declares its own '@batch' directive with a different signature. "
             + "Rename the directive or remove the declaration.",
             entry.Message);
     }
@@ -665,7 +660,7 @@ public sealed class ConnectorDirectiveTests
             }
 
             type Query {
-                a: String @http(route: "/a", selection: "$")
+                a: String @http(route: "/a", selection: "a")
             }
             """);
         var compositionLog = new CompositionLog();

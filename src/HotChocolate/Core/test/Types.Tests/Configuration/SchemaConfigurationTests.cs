@@ -4,7 +4,7 @@ using Moq;
 
 namespace HotChocolate.Configuration;
 
-public class SchemaConfigurationTests
+public sealed class SchemaConfigurationTests
 {
     [Fact]
     public void BindResolverCollectionToObjectTypeImplicitly()

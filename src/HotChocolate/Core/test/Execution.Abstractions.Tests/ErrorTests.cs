@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace HotChocolate;
 
-public class ErrorTests
+public sealed class ErrorTests
 {
     [Fact]
     public void WithCode()

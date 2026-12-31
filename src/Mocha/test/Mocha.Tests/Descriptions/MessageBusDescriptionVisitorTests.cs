@@ -4,7 +4,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests.Descriptions;
 
-public class MessageBusDescriptionVisitorTests
+public sealed class MessageBusDescriptionVisitorTests
 {
     [Fact]
     public void Visit_Should_DescribeEventHandler_When_Registered()

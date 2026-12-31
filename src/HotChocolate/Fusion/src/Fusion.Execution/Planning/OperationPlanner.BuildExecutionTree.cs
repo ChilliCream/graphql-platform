@@ -137,7 +137,7 @@ public sealed partial class OperationPlanner
     }
 
     /// <summary>
-    /// Assigns the stable id and the parent node id of every incremental plan after the
+    /// Assigns the stable ID and the parent node ID of every incremental plan after the
     /// root plan has been created. Nested incremental plans are associated with the plan
     /// that owns their parent delivery group.
     /// </summary>
@@ -151,9 +151,9 @@ public sealed partial class OperationPlanner
             return;
         }
 
-        // Plan-time id: the parent id is known here because the root plan
+        // Plan-time ID: the parent ID is known here because the root plan
         // was just created, and OperationPlan.Create's content hash
-        // does not include incremental plan ids.
+        // does not include incremental plan IDs.
         for (var i = 0; i < incrementalPlans.Length; i++)
         {
             var incrementalPlan = incrementalPlans[i];
@@ -170,7 +170,7 @@ public sealed partial class OperationPlanner
             else if (path.IsRoot && owningNodes.IsDefaultOrEmpty)
             {
                 // The owning plan has no execution node, so the plan is anchored
-                // directly at the operation root and no node id applies.
+                // directly at the operation root and no node ID applies.
                 incrementalPlan.ParentNodeId = IncrementalPlan.NoParentNodeId;
             }
             else
@@ -552,29 +552,21 @@ public sealed partial class OperationPlanner
             }
         }
 
-        var updatedPlanSteps = planSteps;
+        var updatedPlanSteps = ImmutableList.CreateBuilder<PlanStep>();
 
         foreach (var step in planSteps)
         {
             if (step is not OperationPlanStep operationPlanStep)
             {
-                continue;
+                updatedPlanSteps.Add(step);
             }
-
-            if (!TryTransformOperationStep(operationPlanStep, out var transformed))
+            else if (TryTransformOperationStep(operationPlanStep, out var transformed))
             {
-                updatedPlanSteps = updatedPlanSteps.Remove(step);
-                continue;
+                updatedPlanSteps.Add(AddVariableDefinitions(transformed, forwardVariableContext));
             }
-
-            // Attach variable definitions so the operation is syntactically valid
-            // when sent to the downstream service.
-            updatedPlanSteps = updatedPlanSteps.Replace(
-                step,
-                AddVariableDefinitions(transformed, forwardVariableContext));
         }
 
-        return RemoveKeyOnlyLookupSteps(updatedPlanSteps);
+        return RemoveKeyOnlyLookupSteps(updatedPlanSteps.ToImmutable());
 
         static OperationPlanStep AddVariableDefinitions(
             OperationPlanStep step,
@@ -854,7 +846,9 @@ public sealed partial class OperationPlanner
 
             throw new InvalidOperationException(
                 "The execution plan could not be built because the following plan steps have a "
-                + $"cyclic dependency and cannot be scheduled: {string.Join(", ", unschedulableStepIds)}.");
+                + "cyclic dependency and cannot be scheduled: "
+                + string.Join(", ", unschedulableStepIds.Select(static id => $"'{id}'"))
+                + ".");
         }
     }
 
@@ -1469,7 +1463,7 @@ public sealed partial class OperationPlanner
 
     /// <summary>
     /// Merges a group of structurally identical operations into its primary node
-    /// and returns the id of the node that represents the group.
+    /// and returns the ID of the node that represents the group.
     /// </summary>
     private static int MergeGroup(
         ExecutionPlanBuildContext ctx,
@@ -2229,7 +2223,14 @@ public sealed partial class OperationPlanner
     {
         WireOperationDependencies(ctx);
         WireNodeFieldBranchesAndFallbacks(ctx);
+        WireAdditionalNodeDependencies(ctx);
     }
+
+    /// <summary>
+    /// Wires the dependencies of execution node kinds that a host of the planner adds,
+    /// after the dependencies of the built-in node kinds are wired.
+    /// </summary>
+    static partial void WireAdditionalNodeDependencies(ExecutionPlanBuildContext ctx);
 
     private static void WireOperationDependencies(ExecutionPlanBuildContext ctx)
     {
@@ -2296,28 +2297,36 @@ public sealed partial class OperationPlanner
             foreach (var dependencyId in stepDependencies)
             {
                 if (!ctx.ExecutionNodes.TryGetValue(dependencyId, out var childEntry)
-                    || childEntry is not (
-                        OperationExecutionNode
-                        or OperationBatchExecutionNode
-                        or ApolloOperationExecutionNode
-                        or ApolloOperationBatchExecutionNode
-                        or NodeFieldExecutionNode
-                        or EventStreamExecutionNode))
+                    || !IsWiredDependency(childEntry))
                 {
                     continue;
                 }
 
-                childEntry.AddDependent(entry);
-
-                if (IsEntityReuseOrderingDependency(entry, childEntry))
-                {
-                    entry.AddOptionalDependency(childEntry);
-                }
-                else
-                {
-                    entry.AddDependency(childEntry);
-                }
+                WireStandaloneDependency(entry, childEntry);
             }
+        }
+    }
+
+    private static bool IsWiredDependency(ExecutionNode node)
+        => node
+            is OperationExecutionNode
+            or OperationBatchExecutionNode
+            or ApolloOperationExecutionNode
+            or ApolloOperationBatchExecutionNode
+            or NodeFieldExecutionNode
+            or EventStreamExecutionNode;
+
+    private static void WireStandaloneDependency(ExecutionNode entry, ExecutionNode dependency)
+    {
+        dependency.AddDependent(entry);
+
+        if (IsEntityReuseOrderingDependency(entry, dependency))
+        {
+            entry.AddOptionalDependency(dependency);
+        }
+        else
+        {
+            entry.AddDependency(dependency);
         }
     }
 
@@ -2674,7 +2683,7 @@ public sealed partial class OperationPlanner
             apolloDefinitions);
 
     /// <summary>
-    /// Maps the id of every operation definition in an Apollo batch to its batch and index.
+    /// Maps the ID of every operation definition in an Apollo batch to its batch and index.
     /// </summary>
     internal static Dictionary<int, (ApolloOperationBatchExecutionNode Batch, int Index)> IndexApolloDefinitions(
         IEnumerable<IOperationPlanNode> nodes)

@@ -38,7 +38,13 @@ internal sealed class PostgresDbContextOutbox(ICurrentDbContext currentContext)
             var message = new OutboxMessage(
                 OutboxMessageIdGenerator.Next(),
                 document,
-                _timeProvider.GetUtcNow().UtcDateTime);
+                _timeProvider.GetUtcNow().UtcDateTime)
+            {
+                // A scheduled message is handed to the scheduler and is not ordered by key.
+                OrderingKey = envelope.ScheduledTime is null
+                    ? envelope.Headers?.Get(MessageHeaders.OrderingKey)
+                    : null
+            };
             var state = context.GetService<DbContextOutboxState>();
 
             if (state.IsSaving)

@@ -5,6 +5,7 @@ using System.Net.Http.Headers;
 using System.IO.Pipelines;
 using HotChocolate.Buffers;
 using HotChocolate.Fusion.Text.Json;
+using HotChocolate.Transport.Http;
 #else
 using System.Net;
 using System.Net.Http.Headers;
@@ -389,6 +390,36 @@ public sealed class GraphQLHttpResponse : IDisposable
         _message.EnsureSuccessStatusCode();
 
         throw new InvalidOperationException("Received a successful response with an unexpected content type.");
+    }
+
+    /// <summary>
+    /// Reads a response with the <c>application/graphql-response+json</c> or
+    /// <c>application/json</c> media type as a <see cref="SourceResultDocument"/>, whatever its
+    /// status code is.
+    /// </summary>
+    /// <param name="arena">
+    /// The memory arena that backs the document produced from the response payload.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A cancellation token that can be used to cancel the HTTP request.
+    /// </param>
+    internal ValueTask<SourceResultDocument> ReadAsResultIgnoringStatusAsync(
+        IMemoryArena arena,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(arena);
+
+        if (TryGetRawMediaTypeAndCharSet(out var mediaType, out var charSet)
+            && (mediaType.Equals(ContentType.GraphQL, StringComparison.OrdinalIgnoreCase)
+                || mediaType.Equals(ContentType.Json, StringComparison.OrdinalIgnoreCase)))
+        {
+            return ReadAsResultInternalAsync(arena, shape: null, charSet, cancellationToken);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        throw new InvalidOperationException(
+            HttpResources.GraphQLHttpResponse_UnexpectedContentType);
     }
 #else
     /// <summary>

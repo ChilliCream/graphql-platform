@@ -7,12 +7,11 @@ using HotChocolate.Data.Models;
 using HotChocolate.Data.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using static CookieCrumble.TestEnvironment;
 
 namespace HotChocolate.Data;
 
 [Collection(PostgresCacheCollectionFixture.DefinitionName)]
-public class DataLoaderTests(PostgreSqlResource resource)
+public sealed class DataLoaderTests(PostgreSqlResource resource)
 {
     [Fact]
     public async Task Include_On_List_Results()
@@ -37,7 +36,7 @@ public class DataLoaderTests(PostgreSqlResource resource)
 
         // assert
         Assert.Equal(10, products.Count);
-        interceptor.MatchSnapshot(Postfix([NET8_0, NET9_0]));
+        interceptor.MatchSnapshot();
     }
 
     [Fact]
@@ -63,7 +62,7 @@ public class DataLoaderTests(PostgreSqlResource resource)
 
         // assert
         Assert.Equal(10, products.Length);
-        interceptor.MatchSnapshot(Postfix([NET8_0, NET9_0]));
+        interceptor.MatchSnapshot();
     }
 
     [Fact]
@@ -90,7 +89,7 @@ public class DataLoaderTests(PostgreSqlResource resource)
 
         // assert
         Assert.Equal(5, products.Count);
-        interceptor.MatchSnapshot(Postfix([NET8_0], [NET9_0]));
+        interceptor.MatchSnapshot();
     }
 
     private ServiceProvider CreateServer()
@@ -126,11 +125,9 @@ public class DataLoaderTests(PostgreSqlResource resource)
 
 file static class Extensions
 {
-    public static void MatchSnapshot(
-        this TestQueryInterceptor queryInterceptor,
-        string? postfix)
+    public static void MatchSnapshot(this TestQueryInterceptor queryInterceptor)
     {
-        var snapshot = Snapshot.Create(postfix);
+        var snapshot = Snapshot.Create();
 
         for (var i = 0; i < queryInterceptor.Queries.Count; i++)
         {

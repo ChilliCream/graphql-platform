@@ -29,8 +29,8 @@ const CYCLE_MS = CYCLE_SECONDS * 1000;
 const ROW_HEIGHT_REM = 2.25;
 const TABLE_HEIGHT_REM = CLIENT_OPS.length * ROW_HEIGHT_REM;
 
-const VLANE_HEIGHT_REM = 12;
-const VLANE_TRAVEL_REM = 2;
+const VERTICAL_LANE_HEIGHT_REM = 12;
+const VERTICAL_LANE_TRAVEL_REM = 2;
 
 const SCAN_START_PCT = 20;
 const SCAN_END_PCT = 38;
@@ -115,9 +115,9 @@ const KEYFRAMES = `
 @keyframes pw-doc-travel-y {
   0% { opacity: 0; transform: translateY(0); }
   ${ARRIVE_PCT}% { opacity: 1; transform: translateY(0); }
-  18% { opacity: 1; transform: translateY(${VLANE_TRAVEL_REM}rem); }
-  46% { opacity: 1; transform: translateY(${VLANE_TRAVEL_REM}rem); }
-  50% { opacity: 0; transform: translateY(${VLANE_TRAVEL_REM}rem); }
+  18% { opacity: 1; transform: translateY(${VERTICAL_LANE_TRAVEL_REM}rem); }
+  46% { opacity: 1; transform: translateY(${VERTICAL_LANE_TRAVEL_REM}rem); }
+  50% { opacity: 0; transform: translateY(${VERTICAL_LANE_TRAVEL_REM}rem); }
   100% { opacity: 0; transform: translateY(0); }
 }
 @keyframes pw-scan {
@@ -211,7 +211,7 @@ export function ProtectWindow() {
             <DockLabel />
             <div
               className="relative w-full"
-              style={{ height: `${VLANE_HEIGHT_REM}rem` }}
+              style={{ height: `${VERTICAL_LANE_HEIGHT_REM}rem` }}
             >
               <span
                 aria-hidden="true"

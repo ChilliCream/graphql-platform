@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace HotChocolate.Transport.Http.Tests;
 
-public class OperationBatchRequestTests
+public sealed class OperationBatchRequestTests
 {
     [Fact]
     public async Task Should_WriteNullValues()

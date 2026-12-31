@@ -1,6 +1,6 @@
 namespace HotChocolate.Types.Mutable;
 
-public class MutableEnumValueTests
+public sealed class MutableEnumValueTests
 {
     [Fact]
     public void SetDeprecationReason_Should_MarkAsDeprecated()

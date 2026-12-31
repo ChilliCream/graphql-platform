@@ -4,7 +4,7 @@ using HotChocolate.Text.Json;
 
 namespace HotChocolate.Types;
 
-public class UnsignedIntTypeTests
+public sealed class UnsignedIntTypeTests
 {
     [Fact]
     public void Ensure_Type_Name_Is_Correct()

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Types;
 
-public class OneOfIntegrationTests : TypeValidationTestBase
+public sealed class OneOfIntegrationTests : TypeValidationTestBase
 {
     [Fact]
     public async Task A_is_set_and_B_is_set_Error()

@@ -6,7 +6,7 @@ namespace ChilliCream.Nitro.CommandLine.Services.Workspace;
 /// <summary>
 /// Finds the peer endpoint a Venti session advertises in Venti's peer registry
 /// (<c>~/.venti/peers/&lt;session id&gt;.json</c>). Only an interactive root session speaking
-/// peer protocol 1 advertises one; its session id is the endpoint name, and the version is empty.
+/// peer protocol 1 advertises one; its session ID is the endpoint name, and the version is empty.
 /// </summary>
 internal sealed class VentiPeerRegistryReader : IClaudeSessionFileReader
 {

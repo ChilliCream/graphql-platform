@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace StrawberryShake.CodeGeneration.Utilities;
 
-internal class OperationDocuments
+internal sealed class OperationDocuments
 {
     public OperationDocuments(
         DocumentNode document,

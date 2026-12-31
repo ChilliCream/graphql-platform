@@ -4,7 +4,7 @@ using MongoDB.Driver;
 
 namespace HotChocolate.Data.MongoDb.Paging;
 
-internal class FindFluentPagingContainer<TEntity> : IMongoPagingContainer<TEntity>
+internal sealed class FindFluentPagingContainer<TEntity> : IMongoPagingContainer<TEntity>
 {
     public readonly IFindFluent<TEntity, TEntity> _source;
     private readonly IFindFluent<TEntity, TEntity> _initSource;

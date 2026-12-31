@@ -188,11 +188,7 @@ internal static class MessagingTestHelper
     {
         IEnumerable<PortableExecutableReference> references =
         [
-#if NET8_0
-            .. Net80.References.All,
-#elif NET9_0
-            .. Net90.References.All,
-#elif NET10_0
+#if NET10_0
             .. Net100.References.All,
 #elif NET11_0
             .. Net110.References.All,

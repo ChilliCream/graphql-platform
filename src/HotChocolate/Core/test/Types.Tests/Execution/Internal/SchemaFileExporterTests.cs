@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Execution.Internal;
 
-public class SchemaFileExporterTests : IDisposable
+public sealed class SchemaFileExporterTests : IDisposable
 {
     private readonly string _directory = System.IO.Path.Combine(
         System.IO.Path.GetTempPath(),

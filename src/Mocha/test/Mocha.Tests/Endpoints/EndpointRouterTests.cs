@@ -3,7 +3,7 @@ using Mocha.Transport.InMemory;
 
 namespace Mocha.Tests;
 
-public class EndpointRouterTests
+public sealed class EndpointRouterTests
 {
     [Fact]
     public void GetOrCreate_Should_ReturnCachedEndpoint_When_AddressAlreadyKnown()

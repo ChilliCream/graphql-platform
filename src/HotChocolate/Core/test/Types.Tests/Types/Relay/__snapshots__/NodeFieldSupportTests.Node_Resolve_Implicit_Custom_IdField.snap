@@ -1,7 +1,7 @@
 {
   "errors": [
     {
-      "message": "Could not resolve the actual object type from `HotChocolate.Types.Relay.NodeFieldSupportTests+Bar2` for the abstract type `node`.",
+      "message": "Could not resolve the actual object type from 'HotChocolate.Types.Relay.NodeFieldSupportTests+Bar2' for the abstract type 'node'.",
       "path": [
         "node"
       ]

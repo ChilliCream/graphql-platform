@@ -2,7 +2,7 @@ using Mocha.Threading;
 
 namespace Mocha.Transport.Postgres.Tests;
 
-public class PostgresDelayedTriggerTests
+public sealed class PostgresDelayedTriggerTests
 {
     [Fact]
     public async Task DelayedTrigger_Should_SetSignal_When_ScheduledTimeArrives()

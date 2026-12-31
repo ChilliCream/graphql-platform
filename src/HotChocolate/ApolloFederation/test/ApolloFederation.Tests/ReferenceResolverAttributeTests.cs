@@ -10,7 +10,7 @@ using static HotChocolate.ApolloFederation.TestHelper;
 
 namespace HotChocolate.ApolloFederation;
 
-public class ReferenceResolverAttributeTests
+public sealed class ReferenceResolverAttributeTests
 {
     [Fact(Skip = "Needs to be fixed!")]
     public async Task InClassRefResolver_PureCodeFirst()

@@ -2,7 +2,7 @@ using HotChocolate.Language;
 
 namespace HotChocolate.Types.Descriptors;
 
-public class SyntaxTypeReferenceTests
+public sealed class SyntaxTypeReferenceTests
 {
     private readonly ITypeInspector _typeInspector = new DefaultTypeInspector();
 

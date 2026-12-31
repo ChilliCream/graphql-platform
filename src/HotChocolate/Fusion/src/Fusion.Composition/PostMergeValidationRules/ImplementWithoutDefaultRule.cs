@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// typo, a removed default, or a marker placed on a real interface field, fails composition with an
 /// <c>IMPLEMENT_WITHOUT_DEFAULT</c> error.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Implement-Without-Default">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Implement-Without-Default">
 /// Specification
 /// </seealso>
 internal sealed class ImplementWithoutDefaultRule : IEventHandler<SchemaEvent>

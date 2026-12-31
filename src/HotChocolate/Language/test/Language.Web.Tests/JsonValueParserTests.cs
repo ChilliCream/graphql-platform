@@ -5,7 +5,7 @@ using HotChocolate.Buffers;
 
 namespace HotChocolate.Language;
 
-public class JsonValueParserTests
+public sealed class JsonValueParserTests
 {
     [Fact]
     public void Parse_Should_AbandonCreatedBuilder_When_ParsingFailsWithDoNotSeal()

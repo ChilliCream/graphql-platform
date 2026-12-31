@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotChocolate.Fusion.Policies;
 
-public class PolicyEscalationTests : PolicyExecutionTestBase
+public sealed class PolicyEscalationTests : PolicyExecutionTestBase
 {
     private const string Schema =
         """

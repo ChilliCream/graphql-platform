@@ -23,7 +23,7 @@ namespace HotChocolate.Fusion;
 /// standard non-null propagation) and stay alive, not silently close.
 /// </summary>
 [Collection(NatsCollectionFixture.DefinitionName)]
-public class EventStreamEnrichmentErrorOverHttpTests(NatsResource nats) : FusionTestBase
+public sealed class EventStreamEnrichmentErrorOverHttpTests(NatsResource nats) : FusionTestBase
 {
     private const string BrokerName = "nats";
     private const string Topic = "onCreateReview";
@@ -118,7 +118,7 @@ public class EventStreamEnrichmentErrorOverHttpTests(NatsResource nats) : Fusion
                   "data": null,
                   "errors": [
                     {
-                      "message": "The argument literal representation is `HotChocolate.Language.IntValueNode` which is not compatible with the request literal type `HotChocolate.Language.StringValueNode`.",
+                      "message": "The argument literal representation is 'HotChocolate.Language.IntValueNode' which is not compatible with the request literal type 'HotChocolate.Language.StringValueNode'.",
                       "path": [
                         "onCreateReview",
                         "review",

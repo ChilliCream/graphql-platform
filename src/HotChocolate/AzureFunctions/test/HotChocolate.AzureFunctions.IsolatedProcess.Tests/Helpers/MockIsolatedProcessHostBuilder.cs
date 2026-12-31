@@ -4,7 +4,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace HotChocolate.AzureFunctions.IsolatedProcess.Tests.Helpers;
 
-internal class MockIsolatedProcessHostBuilder : IHostBuilder
+internal sealed class MockIsolatedProcessHostBuilder : IHostBuilder
 {
     public MockIsolatedProcessHostBuilder()
     {
@@ -12,9 +12,9 @@ internal class MockIsolatedProcessHostBuilder : IHostBuilder
         HostBuilderContext = new HostBuilderContext(Properties);
     }
 
-    protected virtual IServiceCollection Services { get; }
+    private IServiceCollection Services { get; }
 
-    protected virtual HostBuilderContext HostBuilderContext { get; }
+    private HostBuilderContext HostBuilderContext { get; }
 
     public IHost Build()
         => new MockIsolatedProcessHost(Services.BuildServiceProvider());
@@ -48,12 +48,12 @@ internal class MockIsolatedProcessHostBuilder : IHostBuilder
         where TContainerBuilder : notnull
         => DoNothing();
 
-    protected virtual IHostBuilder DoNothing() { return this; } //DO NOTHING;
+    private IHostBuilder DoNothing() { return this; } //DO NOTHING;
 
     public IDictionary<object, object> Properties { get; } = new Dictionary<object, object>();
 }
 
-internal class MockIsolatedProcessHost : IHost
+internal sealed class MockIsolatedProcessHost : IHost
 {
     public MockIsolatedProcessHost(IServiceProvider serviceProvider)
         => Services = serviceProvider;
@@ -67,7 +67,7 @@ internal class MockIsolatedProcessHost : IHost
         => DoNothingAsync();
 
     // DO NOTHING;
-    protected virtual Task<IHost> DoNothingAsync()
+    private Task<IHost> DoNothingAsync()
         => Task.FromResult((IHost)this);
 
     public IServiceProvider Services { get; }

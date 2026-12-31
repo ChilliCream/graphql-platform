@@ -7,6 +7,7 @@ namespace ChilliCream.Nitro.CommandLine.Services.Workspace;
 /// </summary>
 internal static class AgentNamePool
 {
+    // spell-checker:disable
     private static readonly string[] s_names =
     [
         "ackbar", "ahsoka", "aladdin", "albus", "alice", "anakin", "andy", "angel", "anna", "annabelle",
@@ -47,6 +48,7 @@ internal static class AgentNamePool
         "tyler", "ursula", "valkyrie", "victor", "viktor", "vincent", "vito", "wade", "walter", "wanda",
         "warren", "watto", "william", "willie", "wong", "woody", "wybie", "yoda", "yondu"
     ];
+    // spell-checker:enable
 
     /// <summary>
     /// The full name pool, in declaration order.

@@ -4,7 +4,7 @@ using HotChocolate.Types.Descriptors;
 
 namespace HotChocolate.Data.Sorting;
 
-public class SortAttributeTests
+public sealed class SortAttributeTests
 {
     [Fact]
     public void Create_Schema_With_SortType()

@@ -12,7 +12,7 @@ namespace HotChocolate.Fusion.PostMergeValidationRules;
 /// type. An interface type with no fields, after considering <c>@inaccessible</c> annotations, is
 /// considered empty and invalid.
 /// </summary>
-/// <seealso href="https://graphql.github.io/composite-schemas-spec/draft/#sec-Empty-Merged-Interface-Type">
+/// <seealso href="https://graphql.github.io/graphql-federation-spec/draft/#sec-Empty-Merged-Interface-Type">
 /// Specification
 /// </seealso>
 internal sealed class EmptyMergedInterfaceTypeRule : IEventHandler<InterfaceTypeEvent>

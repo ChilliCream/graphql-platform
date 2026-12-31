@@ -19,7 +19,7 @@ namespace HotChocolate.Types.Composite;
 /// </code>
 /// </para>
 /// <para>
-/// <see href="https://graphql.github.io/composite-schemas-spec/draft/#sec--inaccessible"/>
+/// <see href="https://graphql.github.io/graphql-federation-spec/draft/#sec--inaccessible"/>
 /// </para>
 /// </summary>
 [AttributeUsage(
@@ -98,7 +98,7 @@ public sealed class InaccessibleAttribute : DescriptorAttribute
 
             default:
                 throw new NotSupportedException(
-                    $"The {descriptor.GetType().Name} descriptor is not supported.");
+                    $"The '{descriptor.GetType().Name}' descriptor is not supported.");
         }
     }
 }

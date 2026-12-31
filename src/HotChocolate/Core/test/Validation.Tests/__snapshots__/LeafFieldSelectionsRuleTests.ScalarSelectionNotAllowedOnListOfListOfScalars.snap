@@ -1,5 +1,5 @@
 {
-  "message": "Field \u0022listOfListOfScalars\u0022 must not have a selection since type \u0022[[String]]\u0022 has no subfields.",
+  "message": "Field \u0027listOfListOfScalars\u0027 must not have a selection since type \u0027[[String]]\u0027 has no subfields.",
   "locations": [
     {
       "line": 2,

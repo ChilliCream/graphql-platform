@@ -9,7 +9,7 @@ using IOPath = System.IO.Path;
 
 namespace HotChocolate.Data;
 
-public class QueryContextProjectionTests : IDisposable
+public sealed class QueryContextProjectionTests : IDisposable
 {
     private readonly string _fileName = IOPath.Combine(
         IOPath.GetTempPath(),

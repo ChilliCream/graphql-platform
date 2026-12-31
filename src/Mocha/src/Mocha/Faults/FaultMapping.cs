@@ -10,12 +10,15 @@ internal static class FaultMapping
         string? messageId)
     {
         var exceptionType = fault.Exceptions.FirstOrDefault()?.ExceptionType;
+        var reason = exceptionType is null
+            ? "The message faulted"
+            : $"The message faulted with an exception of type '{exceptionType}'";
 
         return new NotAcknowledgedEvent(
             correlationId,
             messageId,
             fault.ErrorCode,
-            $"The message faulted with an exception of type {exceptionType}");
+            reason);
     }
 
     /// <summary>
