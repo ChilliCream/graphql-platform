@@ -1752,6 +1752,9 @@
   <data name="TypeNameDiagnostic_Build_Guide" xml:space="preserve">
     <value>Make the type accessible to generated code: use a public type for a public step, or an internal type for an internal step.</value>
   </data>
+  <data name="TypeNameDiagnostic_Build_GuideAmbiguousType" xml:space="preserve">
+    <value>Give the types different names or use references that separate them with distinct aliases.</value>
+  </data>
   <data name="TypeNameDiagnostic_Build_GuideAnonymousType" xml:space="preserve">
     <value>Use a named type or tuple for the computed value.</value>
   </data>
@@ -1763,6 +1766,9 @@
   </data>
   <data name="TypeNameDiagnostic_Build_What" xml:space="preserve">
     <value>Generated code cannot expose the inaccessible type '{0}' used in '{1}'.</value>
+  </data>
+  <data name="TypeNameDiagnostic_Build_WhatAmbiguousType" xml:space="preserve">
+    <value>Generated code cannot distinguish the type '{0}' used in '{1}' from a type in another assembly.</value>
   </data>
   <data name="TypeNameDiagnostic_Build_WhatAnonymousType" xml:space="preserve">
     <value>Generated code cannot name the anonymous type used in '{0}'.</value>

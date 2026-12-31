@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Foam.Analyzers.Analysis;
+using Foam.Analyzers.Binding;
 using Foam.Analyzers.Helpers;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
@@ -47,12 +48,19 @@ internal sealed class InspectionContext(
         SyntaxNode site,
         bool runtime = false,
         bool signature = false,
-        bool insideDeclaringType = false)
+        bool insideDeclaringType = false,
+        bool condition = false)
     {
-        var name = GeneratedTypeNames
-            .For(SemanticModel.Compilation)
-            .Write(type, out var unavailable, out var aliases, runtime);
+        var compilation = SemanticModel.Compilation;
+        var name = GeneratedTypeNames.For(compilation).Write(type, out var unavailable, out var aliases, runtime);
         var reason = unavailable is null ? null : TypeNameDiagnostic.Reason(unavailable);
+        if (unavailable is null
+            && condition
+            && ImportedStepContracts.For(compilation).FindConditionNameCollision(type) is { } collision)
+        {
+            unavailable = collision;
+            reason = TypeNameDiagnostic.Ambiguous;
+        }
         if (unavailable is null
             && FindInaccessible(type, signature) is { } inaccessible
             && (!insideDeclaringType || !SemanticModel.Compilation.IsSymbolAccessibleWithin(type, Type)))
@@ -158,7 +166,8 @@ internal sealed class InspectionContext(
             condition,
             attribute.ApplicationSyntaxReference?.GetSyntax(CancellationToken) ?? site,
             runtime,
-            insideDeclaringType: withinGroup);
+            insideDeclaringType: withinGroup,
+            condition: true);
         if (name is not null && withinGroup)
         {
             foreach (var scope in PrivateConditionScopes.Read(condition))

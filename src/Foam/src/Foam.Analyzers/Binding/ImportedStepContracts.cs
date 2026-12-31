@@ -24,6 +24,8 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         assembly.Modules.Any(static module => module.ReferencedAssemblies.Any(static r => r.Name == "Foam"))
     );
     private readonly ConcurrentDictionary<INamedTypeSymbol, bool> _globalTypes = new(SymbolEqualityComparer.Default);
+    private readonly ConcurrentDictionary<INamedTypeSymbol, bool> _conditionNameCollisions = new(
+        SymbolEqualityComparer.Default);
     private ConcurrentDictionary<INamedTypeSymbol, bool>? _globalErrorTypes;
     private readonly ConcurrentDictionary<string, bool> _sourceSteps = new(StringComparer.Ordinal);
 
@@ -59,10 +61,75 @@ internal sealed class ImportedStepContracts(Compilation compilation)
     public bool CanNameType(ITypeSymbol type) => CanNameType(type, NameKind.Type);
 
     public bool CanNameCondition(ITypeSymbol type, INamedTypeSymbol? owner)
-        => CanNameType(type)
-        || owner is { ContainingType: not null }
-            && CanNameType(type, NameKind.Type, owner)
-            && PrivateConditionScopes.IsVisibleInside(type, owner, compilation);
+        => FindConditionNameCollision(type) is null
+        && (
+            CanNameType(type)
+            || owner is { ContainingType: not null }
+                && CanNameType(type, NameKind.Type, owner)
+                && PrivateConditionScopes.IsVisibleInside(type, owner, compilation));
+
+    public INamedTypeSymbol? FindConditionNameCollision(ITypeSymbol type)
+    {
+        if (type is IArrayTypeSymbol array)
+        {
+            return FindConditionNameCollision(array.ElementType);
+        }
+        if (type is not INamedTypeSymbol { TypeKind: not TypeKind.Error } named)
+        {
+            return null;
+        }
+        named = named.TupleUnderlyingType ?? named;
+        if (!SymbolEqualityComparer.Default.Equals(named.ContainingAssembly, compilation.Assembly)
+            && _conditionNameCollisions.GetOrAdd(named.OriginalDefinition, HasConditionNameCollision))
+        {
+            return named;
+        }
+        for (var part = named; part is not null; part = part.ContainingType)
+        {
+            foreach (var argument in part.TypeArguments)
+            {
+                if (FindConditionNameCollision(argument) is { } collision)
+                {
+                    return collision;
+                }
+            }
+        }
+        return null;
+    }
+
+    private bool HasConditionNameCollision(INamedTypeSymbol type)
+    {
+        var names = GeneratedTypeNames.For(compilation);
+        var alias = GetAlias(type);
+        // A nested type and a type in a namespace can have the same C# spelling.
+        var name = type.GetQualifiedMetadataName().Replace('+', '.');
+        while (true)
+        {
+            if (HasOtherType(name))
+            {
+                return true;
+            }
+            var separator = name.LastIndexOf('.');
+            if (separator < 0)
+            {
+                return false;
+            }
+            name = name.Substring(0, separator) + "+" + name.Substring(separator + 1);
+        }
+
+        bool HasOtherType(string metadataName)
+            => alias is null && compilation.Assembly.GetTypeByMetadataName(metadataName) is not null
+            || compilation.SourceModule.ReferencedAssemblySymbols.Any(assembly =>
+                !SymbolEqualityComparer.Default.Equals(assembly, type.ContainingAssembly)
+                && assembly.GetTypeByMetadataName(metadataName) is { } other
+                && GetAlias(other) == alias
+            );
+
+        string? GetAlias(INamedTypeSymbol candidate)
+            => names.HasReferenceAliases && candidate.SpecialType == SpecialType.None
+                ? names.AliasFor(candidate.ContainingAssembly)
+                : null;
+    }
 
     public bool CanNameErrorType(ITypeSymbol type) => CanNameType(type, NameKind.Error);
 
@@ -1041,6 +1108,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
             return null;
         }
 
+        var hasConditionNameCollision = false;
         HashSet<(string Fact, string Scope)>? privateConditions = null;
         HashSet<(string Fact, string Scope)>? callerPrivateConditions = null;
         var forwardsValidatedInputs =
@@ -1123,14 +1191,22 @@ internal sealed class ImportedStepContracts(Compilation compilation)
                         return fact;
                     }))
             : StepInputInspector.ReadConditions(type, _symbols.RequiresAttribute, compilation, runtime: true);
-        if (declared
-            && full
-            && args[1] is { Kind: TypedConstantKind.Array, IsNull: false } ensured)
+        if (full)
         {
-            foreach (var condition in ensured.Values.Select(static item => item.Value).OfType<ITypeSymbol>())
+            foreach (var condition in ReadTypes(args[1]))
             {
                 Track(condition, GeneratedTypeNames.For(compilation).Format(condition));
             }
+        }
+        if (hasConditionNameCollision
+            || full && (ReadTypes(args[2]).Any(HasCollision) || ReadTypes(args[3]).Any(HasCollision)))
+        {
+            hasUnrepresentableTypes = true;
+            return null;
+        }
+        if (scope is not null && HasCollision(type))
+        {
+            scope = null;
         }
         var grouped = declared && type.ContainingType is not null;
         var stepNamespace = grouped ? type.GetStepIdentity().Namespace : type.NamespaceName();
@@ -1208,6 +1284,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
         string? ReadNamedCondition(ITypeSymbol condition)
         {
+            hasConditionNameCollision |= HasCollision(condition);
             var fact = OpenConditions.FindFact(condition, compilation, owner);
             if (fact is not null)
             {
@@ -1221,6 +1298,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
 
         void Track(ITypeSymbol condition, string fact)
         {
+            hasConditionNameCollision |= HasCollision(condition);
             foreach (var privateScope in PrivateConditionScopes.Read(condition, compilation))
             {
                 (privateConditions ??= []).Add((fact, privateScope));
@@ -1580,7 +1658,7 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         {
             var type = attribute.AttributeClass;
             if ((type.IsDefinition(_symbols.RequiresAttribute) || type.IsDefinition(_symbols.EnsuringAttributes))
-                && !CanNameType(type!.TypeArguments[0]))
+                && (!CanNameType(type!.TypeArguments[0]) || HasCollision(type.TypeArguments[0])))
             {
                 return false;
             }
@@ -1709,13 +1787,15 @@ internal sealed class ImportedStepContracts(Compilation compilation)
         return collision || scope is null;
     }
 
+    private bool HasCollision(ITypeSymbol type) => FindConditionNameCollision(type) is not null;
+
+    private static IEnumerable<ITypeSymbol> ReadTypes(TypedConstant value)
+        => value is { Kind: TypedConstantKind.Array, IsNull: false }
+            ? value.Values.Select(static item => item.Value).OfType<ITypeSymbol>()
+            : [];
+
     private EquatableArray<string> Types(TypedConstant value)
-        => value.Kind != TypedConstantKind.Array || value.IsNull
-            ? default
-            : new(
-                value
-                    .Values.Where(static item => item.Value is ITypeSymbol)
-                    .Select(item => GeneratedTypeNames.For(compilation).Format((ITypeSymbol)item.Value!)));
+        => new(ReadTypes(value).Select(type => GeneratedTypeNames.For(compilation).Format(type)));
 
     /// <summary>
     /// Reads the declared errors of a step from its <c>[StepContract]</c> attribute, without those that generated code

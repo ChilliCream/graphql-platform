@@ -1015,10 +1015,15 @@ internal sealed partial class PlanInspector(
         var resource = SymbolExtensions.ArgumentFor(args, 1, "resource");
         var suppliedChild = SymbolExtensions.ArgumentFor(args, 0, "child");
         var resourceFirst = resource.SpanStart < suppliedChild.SpanStart;
+        var type = FindResourceType(call, resource);
+        if (type is not null && _imports.FindConditionNameCollision(type) is not null)
+        {
+            return Unsupported(call);
+        }
         return new ProvideOperationInfo(
             site,
             _values.FindReference(resource),
-            FindResourceType(call, resource),
+            type is null ? null : GeneratedTypeNames.For(Model.Compilation).Format(type, runtime: true),
             new([Read(suppliedChild)]))
         {
             Syntax = ResourceSyntax(resourceFirst ? PlanForm.ResourceFirst : PlanForm.ChildFirst),
@@ -2048,7 +2053,7 @@ internal sealed partial class PlanInspector(
             }
         };
 
-    private string? FindResourceType(InvocationExpressionSyntax call, ExpressionSyntax expression)
+    private ITypeSymbol? FindResourceType(InvocationExpressionSyntax call, ExpressionSyntax expression)
     {
         var method = call.Expression is MemberAccessExpressionSyntax access ? access.Name : call.Expression;
         if (method is GenericNameSyntax { TypeArgumentList.Arguments.Count: 2 } generic)
@@ -2063,7 +2068,7 @@ internal sealed partial class PlanInspector(
             || type.IsAnonymousType
             || SymbolExtensions.HasOpenType(type)
             ? null
-            : GeneratedTypeNames.For(Model.Compilation).Format(type, runtime: true);
+            : type;
     }
 
     private static (ParameterSyntax Input, ExpressionSyntax Body)? ReadLambda(ExpressionSyntax expression)
