@@ -396,13 +396,64 @@ public sealed class WorkLedgerTests
         sender.Account(Scheduled("t1", s_later));
 
         // act
-        canceller.Account(Scheduled("t1", null) with
-        {
-            Delivery = MessageDeliveryKind.ScheduleCancelled
-        });
+        canceller.Account(Cancelled("t1"));
 
         // assert
         Assert.Empty(Pending(sender, canceller));
+    }
+
+    [Theory]
+    [InlineData(MessageDeliveryKind.Released, false)]
+    [InlineData(MessageDeliveryKind.Released, true)]
+    [InlineData(MessageDeliveryKind.SettlementFailed, false)]
+    public void Pending_Should_KeepOnlyTheDeliveredCopy_When_TheScheduleIsCancelled(
+        MessageDeliveryKind settlement,
+        bool otherLedger)
+    {
+        // arrange
+        var sender = Consuming(new FakeTimeProvider(s_later), Orders, Audit);
+        var receiver = otherLedger ? new WorkLedger(TimeProvider.System) : sender;
+        var delivered = ScheduledCopy(Orders, "d1", "t1");
+        sender.Account(delivered);
+        sender.Account(ScheduledCopy(Audit, "d2", "t1"));
+        sender.Account(Scheduled("t1", s_later));
+        receiver.Account(Copy(settlement, Orders, "d1"));
+
+        // act
+        sender.Account(Cancelled("t1"));
+
+        // assert
+        Assert.Equal(
+            [new PendingWork(PendingWorkKind.QueuedCopy, delivered)],
+            Pending(sender, receiver));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pending_Should_KeepTheCopy_When_TheScheduleIsCancelledWhileItIsHandled(
+        bool otherLedger)
+    {
+        // arrange
+        var sender = Consuming(new FakeTimeProvider(s_later), Orders);
+        var receiver = otherLedger ? new WorkLedger(TimeProvider.System) : sender;
+        var delivered = ScheduledCopy(Orders, "d1", "t1");
+        var work = new object();
+        sender.Account(delivered);
+        sender.Account(Scheduled("t1", s_later));
+        receiver.Account(Receive(HarnessStage.ReceiveStarted, work));
+
+        // act
+        sender.Account(Cancelled("t1"));
+        var handling = Pending(sender, receiver).Select(p => p.Kind).Order().ToArray();
+        receiver.Account(Copy(MessageDeliveryKind.Released, Orders));
+        receiver.Account(Receive(HarnessStage.ReceiveEnded, work));
+
+        // assert
+        Assert.Equal([PendingWorkKind.Receive, PendingWorkKind.QueuedCopy], handling);
+        Assert.Equal(
+            [new PendingWork(PendingWorkKind.QueuedCopy, delivered)],
+            Pending(sender, receiver));
     }
 
     [Theory]
@@ -626,10 +677,7 @@ public sealed class WorkLedgerTests
         var ledger = Consuming(new FakeTimeProvider(s_later), Orders);
         ledger.Account(Copy(MessageDeliveryKind.Acknowledged, Orders));
         ledger.Account(Retrying() with { DeliveryId = "d2" });
-        ledger.Account(Scheduled("t1", s_now) with
-        {
-            Delivery = MessageDeliveryKind.ScheduleCancelled
-        });
+        ledger.Account(Cancelled("t1"));
 
         // act
         ledger.Clear();
@@ -641,6 +689,22 @@ public sealed class WorkLedgerTests
         Assert.Equal(
             [PendingWorkKind.QueuedCopy, PendingWorkKind.QueuedCopy, PendingWorkKind.Scheduled],
             Kinds(ledger));
+    }
+
+    [Fact]
+    public void Clear_Should_ForgetStartedDeliveries_When_TheDeliveryIdIsUsedAgain()
+    {
+        // arrange
+        var ledger = Consuming(new FakeTimeProvider(s_later), Orders);
+        ledger.Account(Copy(MessageDeliveryKind.Released, Orders));
+
+        // act
+        ledger.Clear();
+        ledger.Account(ScheduledCopy(Orders, "d1", "t1"));
+        ledger.Account(Cancelled("t1"));
+
+        // assert
+        Assert.Empty(Pending(ledger));
     }
 
     [Fact]
@@ -667,10 +731,7 @@ public sealed class WorkLedgerTests
         for (var i = 0; i < count; i++)
         {
             ledger.Account(Copy(MessageDeliveryKind.Acknowledged, Orders, $"d{i}"));
-            ledger.Account(Scheduled($"t{i}", s_later) with
-            {
-                Delivery = MessageDeliveryKind.ScheduleCancelled
-            });
+            ledger.Account(Cancelled($"t{i}"));
         }
 
         // act
@@ -848,6 +909,9 @@ public sealed class WorkLedgerTests
             Token = token,
             DueTime = due
         };
+
+    private static HarnessEvent Cancelled(string token)
+        => Scheduled(token, null) with { Delivery = MessageDeliveryKind.ScheduleCancelled };
 
     private static HarnessEvent Send(MessageDeliveryKind kind, object context)
         => new() { Stage = HarnessStage.Delivery, Delivery = kind, Work = context };

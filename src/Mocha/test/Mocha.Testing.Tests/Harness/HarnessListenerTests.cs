@@ -154,6 +154,40 @@ public sealed class HarnessListenerTests
         Assert.Empty(host.Recorder.Pending());
     }
 
+    [Fact]
+    public async Task OnDelivery_Should_CopyWhatTheBusReports_When_ItRecordsTheEvent()
+    {
+        // arrange
+        await using var host = await HarnessTestHost.StartAsync(CT);
+        var runtime = (MessagingRuntime)host.Runtime;
+        var consumers = runtime.Consumers.ToArray();
+        var recorder = new HarnessRecorder();
+        var reported = new MessageDeliveryEvent(
+            MessageDeliveryKind.Scheduled,
+            Exception: new InvalidOperationException("declined"),
+            Token: "t1",
+            TransactionId: Guid.NewGuid(),
+            Delay: TimeSpan.FromSeconds(5))
+        {
+            Host = runtime.Host,
+            Consumer = consumers[0],
+            Sender = consumers[1],
+            Attempt = 3
+        };
+
+        // act
+        new HarnessListener(recorder).OnDelivery(reported);
+
+        // assert
+        var recorded = Assert.Single(recorder.Pending()).Event;
+        Assert.Equal(
+            (reported.Host, reported.Consumer, reported.Sender, reported.Attempt),
+            (recorded.Host, recorded.Consumer, recorded.Sender, recorded.Attempt));
+        Assert.Equal(
+            (reported.Exception, reported.Delay, reported.TransactionId),
+            (recorded.Exception, recorded.Delay, recorded.TransactionId));
+    }
+
     private static void RetryAfterOneHour(IMessageBusHostBuilder builder)
         => builder.AddResilience(
             policy => policy

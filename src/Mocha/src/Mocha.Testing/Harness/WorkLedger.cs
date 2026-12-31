@@ -12,6 +12,8 @@ internal sealed class WorkLedger(TimeProvider clock)
     private readonly Dictionary<QueueKey, int> _receivers = [];
     private readonly Dictionary<string, HarnessEvent> _scheduled = [];
     private readonly HashSet<string> _endedTokens = [];
+    private readonly HashSet<string> _cancelledTokens = [];
+    private readonly HashSet<DeliveryKey> _startedDeliveries = [];
     private readonly HashSet<DeliveryKey> _parkedRetries = [];
     private readonly Dictionary<string, HarnessEvent> _staged = [];
     private readonly Dictionary<string, HarnessEvent> _committed = [];
@@ -20,8 +22,13 @@ internal sealed class WorkLedger(TimeProvider clock)
     {
         switch (item.Stage)
         {
-            case HarnessStage.DispatchStarted or HarnessStage.ReceiveStarted:
+            case HarnessStage.DispatchStarted:
                 _scopes[item.Work!] = item;
+                break;
+
+            case HarnessStage.ReceiveStarted:
+                _scopes[item.Work!] = item;
+                Start(item);
                 break;
 
             case HarnessStage.DispatchEnded:
@@ -51,6 +58,8 @@ internal sealed class WorkLedger(TimeProvider clock)
         _closed.Clear();
         _scheduled.Clear();
         _endedTokens.Clear();
+        _cancelledTokens.Clear();
+        _startedDeliveries.Clear();
         _parkedRetries.Clear();
         _staged.Clear();
         _committed.Clear();
@@ -64,6 +73,8 @@ internal sealed class WorkLedger(TimeProvider clock)
     {
         var closed = ledgers.SelectMany(l => l._closed).ToHashSet();
         var endedTokens = ledgers.SelectMany(l => l._endedTokens).ToHashSet();
+        var cancelledTokens = ledgers.SelectMany(l => l._cancelledTokens).ToHashSet();
+        var started = ledgers.SelectMany(l => l._startedDeliveries).ToHashSet();
         var queuedTokens = ledgers
             .SelectMany(l => l._opened.Values)
             .Select(c => c.Token)
@@ -97,7 +108,11 @@ internal sealed class WorkLedger(TimeProvider clock)
                 if (!closed.Contains(key)
                     && consumed.Contains(new(key.Broker, key.Address))
                     && !parked.Contains(new(key.Address, key.DeliveryId))
-                    && (copy.Token is not { } token || !endedTokens.Contains(token))
+                    && (copy.Token is not { } token
+                        || (!endedTokens.Contains(token)
+                            // A cancel cannot take back a copy whose delivery has started.
+                            && (!cancelledTokens.Contains(token)
+                                || started.Contains(new(key.Address, key.DeliveryId)))))
                     && ledger.IsDue(copy))
                 {
                     pending.Add(new(PendingWorkKind.QueuedCopy, copy));
@@ -107,6 +122,7 @@ internal sealed class WorkLedger(TimeProvider clock)
             foreach (var (token, scheduled) in ledger._scheduled)
             {
                 if (!endedTokens.Contains(token)
+                    && !cancelledTokens.Contains(token)
                     && !queuedTokens.Contains(token)
                     && ledger.IsDue(scheduled))
                 {
@@ -197,6 +213,10 @@ internal sealed class WorkLedger(TimeProvider clock)
                 _closed.Add(new(item.Broker, address, id));
                 break;
 
+            case MessageDeliveryKind.Released or MessageDeliveryKind.SettlementFailed:
+                Start(item);
+                break;
+
             case MessageDeliveryKind.Discarded:
                 EndToken(item);
                 if (item is { Address: { } discardedAt, DeliveryId: { } discarded })
@@ -210,8 +230,8 @@ internal sealed class WorkLedger(TimeProvider clock)
                 _scheduled[token] = item;
                 break;
 
-            case MessageDeliveryKind.ScheduleCancelled:
-                EndToken(item);
+            case MessageDeliveryKind.ScheduleCancelled when item.Token is { Length: > 0 } token:
+                _cancelledTokens.Add(token);
                 break;
 
             case MessageDeliveryKind.Retrying
@@ -237,6 +257,15 @@ internal sealed class WorkLedger(TimeProvider clock)
         if (item.Token is { Length: > 0 } token)
         {
             _endedTokens.Add(token);
+        }
+    }
+
+    private void Start(HarnessEvent item)
+    {
+        // A receive context names its queue as the source, a transport settlement as the address.
+        if (item.DeliveryId is { } id && (item.Source ?? item.Address) is { } queue)
+        {
+            _startedDeliveries.Add(new(queue, id));
         }
     }
 
