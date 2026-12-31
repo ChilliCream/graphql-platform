@@ -95,12 +95,9 @@ public static class EntityFrameworkCoreBuilderExtensions
         builder.HostBuilder.ConfigureMessageBus(bus =>
         {
             bus.UseConsume(EntityFrameworkTransactionConsumeMiddleware.Create(contextType));
-
-            bus.ConfigureFeature(features =>
-            {
-                var feature = features.GetOrSet<RequestConsumerMiddlewareFeature>();
-                feature.Middlewares.Add(EntityFrameworkSavepointConsumeMiddleware.Create(contextType));
-            });
+            bus.UseConsume(
+                EntityFrameworkSavepointConsumeMiddleware.Create(contextType),
+                after: RequestReplyMiddleware.Key);
         });
         return builder;
     }

@@ -31,6 +31,7 @@ public static class MessageBusBuilderExtensions
     {
         builder.UseConsume(ConsumerMiddlewares.Retry, before: "Instrumentation");
         builder.UseConsume(ConsumerMiddlewares.Instrumentation);
+        builder.UseConsumeLast(RequestReplyMiddleware.Create());
 
         builder.UseReceive(ReceiveMiddlewares.TransportCircuitBreaker);
         builder.UseReceive(ReceiveMiddlewares.ConcurrencyLimiter);

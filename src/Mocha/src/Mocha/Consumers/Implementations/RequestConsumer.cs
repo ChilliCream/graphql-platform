@@ -23,18 +23,6 @@ internal sealed class RequestConsumer<THandler, TRequest, TResponse> : Consumer
             );
     }
 
-    protected override void OnAfterInitialize(IMessagingSetupContext context)
-    {
-        // Add Reply after the user's configuration so handler middleware still wraps the reply.
-        var middlewares = Configuration!.ConsumerMiddlewares;
-        middlewares.Add(RequestReplyMiddleware.Create());
-
-        if (context.Features.Get<RequestConsumerMiddlewareFeature>() is { } requestMiddleware)
-        {
-            middlewares.AddRange(requestMiddleware.Middlewares);
-        }
-    }
-
     protected override async ValueTask ConsumeAsync(IConsumeContext context)
     {
         var handler = context.Services.GetRequiredService<THandler>();

@@ -4,6 +4,8 @@ namespace Mocha;
 
 internal static class RequestReplyMiddleware
 {
+    internal const string Key = "RequestReply";
+
     private static async ValueTask InvokeAsync(IConsumeContext context, ConsumerDelegate next)
     {
         try
@@ -28,5 +30,16 @@ internal static class RequestReplyMiddleware
     }
 
     internal static ConsumerMiddlewareConfiguration Create()
-        => new(static (_, next) => context => InvokeAsync(context, next), "Reply");
+        => new(
+            static (factoryContext, next) =>
+            {
+                var routes = factoryContext.Consumer.Configuration!.Routes;
+                if (!routes.Any(static route => route.Kind == InboundRouteKind.Request))
+                {
+                    return next;
+                }
+
+                return context => InvokeAsync(context, next);
+            },
+            Key);
 }

@@ -67,7 +67,7 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
             if (insertMiddlewareAfterReply)
             {
                 descriptor.UseConsumer(
-                    new ConsumerMiddlewareConfiguration(static (_, next) => next, "InsideReply"), after: "Reply");
+                    new ConsumerMiddlewareConfiguration(static (_, next) => next, "InsideReply"), after: "RequestReply");
             }
 
             descriptor.Extend().Configuration.ConsumerPipelineModifiers
@@ -89,10 +89,12 @@ public sealed class EntityFrameworkTransactionConsumeMiddlewareTests(PostgresFix
         // assert
         string[] expected = ["Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox", "HandlerMiddleware"];
         expected = insertMiddlewareAfterReply
-            ? [.. expected, "Reply", "InsideReply", "EntityFrameworkSavepoint"]
-            : [.. expected, "Reply", "EntityFrameworkSavepoint"];
+            ? [.. expected, "RequestReply", "InsideReply", "EntityFrameworkSavepoint"]
+            : [.. expected, "RequestReply", "EntityFrameworkSavepoint"];
         Assert.Equal(expected, requestPipeline);
-        Assert.Equal(["Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox"], eventPipeline);
+        Assert.Equal(
+            ["Retry", "Instrumentation", "EntityFrameworkTransaction", "Inbox", "RequestReply", "EntityFrameworkSavepoint"],
+            eventPipeline);
     }
 
     public sealed record Request : IEventRequest<Reply>;

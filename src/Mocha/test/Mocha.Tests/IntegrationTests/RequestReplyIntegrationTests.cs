@@ -327,7 +327,7 @@ public sealed class RequestReplyIntegrationTests : ConsumerIntegrationTestsBase
                         {
                             await next(context);
                             throw new InvalidOperationException("Inner middleware failed deliberately.");
-                        }, "ThrowAfterHandler"), after: "Reply");
+                        }, "ThrowAfterHandler"), after: "RequestReply");
                     }
                 });
             }
