@@ -442,6 +442,7 @@ public sealed class ParkedDeliveryTests
         {
             await work.HandlerFinished.Task;
             await using var scope = scopes.CreateAsyncScope();
+            Assert.Null(scope.ServiceProvider.GetRequiredService<ConsumeContextAccessor>().Context);
             var lateBus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
             await lateBus.PublishAsync(new OrderShipped(), TestToken);
         }
