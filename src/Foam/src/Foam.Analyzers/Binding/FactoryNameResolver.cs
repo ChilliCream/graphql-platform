@@ -77,7 +77,10 @@ internal sealed class FactoryNameResolver(
         }
     }
 
-    public bool HasFactoryQualifier(ExpressionSyntax expression, out FactoryReceiverInfo? receiver)
+    public bool HasFactoryQualifier(
+        ExpressionSyntax expression,
+        out FactoryReceiverInfo? receiver,
+        OverloadBinder? overloads = null)
     {
         receiver = null;
         var target = expression is InvocationExpressionSyntax call ? call.Expression : expression;
@@ -86,7 +89,12 @@ internal sealed class FactoryNameResolver(
         {
             if (!IsGroupInScope(group, grouped.SpanStart)
                 || model.GetSymbolInfo(expression, cancellationToken).Symbol is IMethodSymbol method
-                    && !method.HasAttribute(symbols.StepFactoryAttribute))
+                    && !method.HasAttribute(symbols.StepFactoryAttribute)
+                    // A static extension visible before generation can lose to a local factory in a nearer scope.
+                    && (
+                        method is not { IsStatic: true, ContainingType.IsExtension: true }
+                        || !SymbolEqualityComparer.Default.Equals(group.ContainingAssembly, model.Compilation.Assembly)
+                        || overloads?.BindsFactory(expression, cancellationToken) is not true))
             {
                 return false;
             }

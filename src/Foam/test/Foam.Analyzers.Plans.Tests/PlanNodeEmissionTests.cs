@@ -724,46 +724,14 @@ public sealed class PlanNodeEmissionTests
         Assert.Equal(7, result.Error.Type.GetProperty("Id")!.GetValue(result.Error.Value));
     }
 
-    [Fact]
-    public async Task Emit_Should_UseTheGeneratedFactory_When_AnOuterHelperBindsBeforeGeneration()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Emit_Should_UseTheGeneratedFactory_When_AnOuterHelperBindsBeforeGeneration(bool grouped)
     {
         // arrange
-        var test = new CompilationTest(
-            """
-            using Foam;
-            namespace Alpha.App;
-            public record Deleted;
-            [Step] public partial record Load(int Id)
-            {
-                private Result<int> Execute() => Flow.Error(new Deleted());
-            }
-
-            """);
-        test.Add(
-            """
-            using Foam;
-            namespace Alpha;
-            public static class Steps
-            {
-                public static IStep<int> Load(int id) => Flow.Ok(id);
-            }
-
-            """,
-            "Outer.cs");
-        test.Add(
-            """
-            using Foam;
-            namespace Alpha.App
-            {
-
-                [Step] public partial record Read(int Id)
-                {
-                    private IStep<int> Execute() => Steps.Load(Id);
-                }
-            }
-
-            """,
-            "Read.cs");
+        var factory = grouped ? "S" : "Steps";
+        var test = CreateShadowedFactory(grouped, $"{factory}.Load(Id)");
         var input = test.Compilation;
         var token = TestContext.Current.CancellationToken;
         var call = input
@@ -773,20 +741,80 @@ public sealed class PlanNodeEmissionTests
             .OfType<InvocationExpressionSyntax>()
             .Single();
         Assert.Equal(
-            "Alpha.Steps",
-            input.GetSemanticModel(call.SyntaxTree).GetSymbolInfo(call, token).Symbol!.ContainingType.ToString());
+            "Alpha",
+            input.GetSemanticModel(call.SyntaxTree).GetSymbolInfo(call, token).Symbol!.ContainingNamespace.ToString());
 
         // act
         var run = Generate(input, out var output);
-        var assembly = Load(output, new AssemblyLoadContext("Shadowed factory", isCollectible: true));
-        var result = await Run(assembly, "Alpha.App.Read", 7);
 
         // assert
         Assert.Empty(run.Diagnostics);
+        Assert.Equal(
+            "Alpha.App",
+            output.GetSemanticModel(call.SyntaxTree).GetSymbolInfo(call, token).Symbol!.ContainingNamespace.ToString());
         var plan = run.GeneratedSources.Single(file => file.HintName == "Foam.PlanNodes.Alpha.App.Read.0.g.cs");
-        Assert.Contains("global::Alpha.App.Load", plan.SourceText.ToString(), StringComparison.Ordinal);
+        var step = grouped ? "Alpha.App.S.Load" : "Alpha.App.Load";
+        Assert.Contains("global::" + step, plan.SourceText.ToString(), StringComparison.Ordinal);
+        var assembly = Load(output, new AssemblyLoadContext("Shadowed factory", isCollectible: true));
+        var result = await Run(assembly, "Alpha.App.Read", 7);
         Assert.False(result.IsOk);
         Assert.Equal("Alpha.App.Deleted", result.Error.Type.FullName);
+    }
+
+    [Fact]
+    public void Emit_Should_ReportTheHelper_When_TheGeneratedFactoryDoesNotAcceptTheArgument()
+    {
+        // arrange
+        var test = CreateShadowedFactory(grouped: true, "S.Load((long)Id)", helperParameter: "long");
+
+        // act
+        var run = test.Run();
+
+        // assert
+        var issue = Assert.Single(run.Result.Diagnostics);
+        Assert.Equal("FOAM212", issue.Id);
+        Assert.Contains("Compose the helper's steps directly", issue.GetMessage(), StringComparison.Ordinal);
+    }
+
+    private static CompilationTest CreateShadowedFactory(bool grouped, string body, string helperParameter = "int")
+    {
+        const string leaf = """
+            [Step] public partial record Load(int Id)
+            {
+                private Result<int> Execute() => Flow.Error(new Deleted());
+            }
+            """;
+        var helper = $"public static IStep<int> Load({helperParameter} id) => Flow.Ok((int)id);";
+        var test = new CompilationTest(
+            $$"""
+            using Foam;
+            namespace Alpha.App;
+            public record Deleted;
+            {{(grouped ? "public static partial class S { " + leaf + " }" : leaf)}}
+            """);
+        test.Add(
+            $$"""
+            using Foam;
+            namespace Alpha;
+            {{(
+                grouped
+                    ? "public static class Outer { extension(App.S) { " + helper + " } }"
+                    : "public static class Steps { " + helper + " }")}}
+            """,
+            "Outer.cs");
+        test.Add(
+            $$"""
+            using Foam;
+            namespace Alpha.App
+            {
+                [Step] public partial record Read(int Id)
+                {
+                    private IStep<int> Execute() => {{body}};
+                }
+            }
+            """,
+            "Read.cs");
+        return test;
     }
 
     [Theory]

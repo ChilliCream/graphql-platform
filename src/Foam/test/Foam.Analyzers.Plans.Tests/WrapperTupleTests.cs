@@ -100,6 +100,7 @@ public sealed class WrapperTupleTests
     [InlineData("Lead((1, \"q\"), GetPair(Id)).Then(y => Write(y.Item1, y.Item2))")]
     [InlineData("from y in Lead((1, \"q\"), GetPair(Id)) from w in Write(y.Item1, y.Item2) select w")]
     [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Item1 + y.Item2)", true)]
+    [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Item1 + y.Item2)")]
     [InlineData("GetPair(Id).Then(p => Lead(p, GetPlain(Id))).Map(y => y.Item1 + y.Item2)")]
     [InlineData("GetPair(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Number + y.Text)")]
     [InlineData("Lead((1, \"q\"), Ok((Number: Id, Text: \"o\"))).Map(y => y.Item1 + y.Item2)")]
@@ -141,14 +142,13 @@ public sealed class WrapperTupleTests
     [InlineData("Lead(((1, 2), \"q\"), GetNested(Id)).Map(y => y.Point + \"\")", "CS1061")]
     [InlineData("Lead(new List<(int, string)>(), GetPairs(Id)).Map(y => y[0].Number + \"\")", "CS1061")]
     [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Number + \"\")", "CS1061", true)]
-    [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Number + \"\")", "CS1061", false, "FOAM206")]
+    [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Number + \"\")", "CS1061")]
     [InlineData("Lead((1L, \"q\"), GetPair(Id)).Map(y => \"z\")", "CS0411")]
     [InlineData("Lead((1, 2), GetPair(Id)).Map(y => \"z\")", "CS0411")]
     public async Task Generate_Should_LeaveTheErrorToCSharp_When_TheNameOrTheTypeDoesNotFit(
         string body,
         string id,
-        bool legacy = false,
-        string? referencedDiagnostic = null)
+        bool legacy = false)
     {
         foreach (var isReferenced in new[] { false, true })
         {
@@ -160,10 +160,7 @@ public sealed class WrapperTupleTests
             var authored = Assert.Single(errors[true]);
             Assert.Equal(id, authored.Id);
             Assert.All(errors[false], error => Assert.Equal(authored, error));
-            var reported = await run.AnalyzeAsync();
-            Assert.Equal(
-                isReferenced && referencedDiagnostic is not null ? [referencedDiagnostic] : [],
-                reported.Select(static issue => issue.Id));
+            Assert.Empty(await run.AnalyzeAsync());
         }
     }
 

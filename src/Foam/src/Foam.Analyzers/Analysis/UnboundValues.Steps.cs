@@ -23,6 +23,29 @@ internal static partial class UnboundValues
         || SelectsMember(model, expression, source, cancellationToken)
             && CanBecomeStep(model, expression, cancellationToken);
 
+    // An extension on another group can supply the recovery type of an invalid call without binding to it.
+    public static bool IsRecoveredGroupedCall(
+        SemanticModel model,
+        SimpleNameSyntax name,
+        CancellationToken cancellationToken)
+    {
+        if (name.Parent is not MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax call } member
+            || member.Name != name
+            || call.Expression != member
+            || model.GetSymbolInfo(call, cancellationToken).Symbol is not null
+            || model.GetTypeInfo(call, cancellationToken).Type
+                is not INamedTypeSymbol { ContainingType: { } group } type)
+        {
+            return false;
+        }
+
+        var symbols = KnownTypeSymbols.GetOrCreate(model.Compilation);
+        return type.HasAttribute(symbols.StepContractAttribute)
+            && FactoryNameResolver.FindQualifiedSourceScope(model, member, symbols, cancellationToken)
+                is INamedTypeSymbol source
+            && !SymbolEqualityComparer.Default.Equals(group, source);
+    }
+
     // A step meets a constraint such as 'where T : IStep<Box>' only when it has its interface.
     private static bool TakesStepAsTypeArgument(
         SemanticModel model,

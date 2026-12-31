@@ -19,6 +19,7 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
 {
     private readonly ConditionalWeakTable<SyntaxTree, FileInspection> _files = new();
     private readonly ConditionalWeakTable<SyntaxTree, ConcurrentDictionary<int, PlanNodeSemanticInput>> _plans = new();
+    private readonly ConditionalWeakTable<Compilation, FactoryRecovery> _recoveries = new();
     private readonly ConcurrentDictionary<EquatableArray<StepIdentityInfo>, FactoryDeclarations> _factories = new();
     private readonly object _importsLock = new();
     private EquatableArray<int>? _globalImportTreeIndices;
@@ -133,11 +134,12 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
                     (CSharpParseOptions)compilation.SyntaxTrees[0].Options,
                     cancellationToken));
         var binder = new OverloadBinder(compilation, factories);
+        Dictionary<SyntaxTree, ImmutableArray<int>>? recovered = null;
         for (var i = 0; i < files.Length; i++)
         {
+            var tree = compilation.SyntaxTrees[i];
             if (files[i].HasOverloads && files[i].Factories != factories)
             {
-                var tree = compilation.SyntaxTrees[i];
                 var file = InspectFile(compilation, tree, usingResolver, binder, cancellationToken) with
                 {
                     HasOverloads = true,
@@ -145,6 +147,14 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
                 };
                 files[i] = Remember(tree, file);
             }
+            if (!files[i].RecoveredMethods.IsEmpty)
+            {
+                (recovered ??= []).Add(tree, files[i].RecoveredMethods);
+            }
+        }
+        if (recovered is not null)
+        {
+            _recoveries.GetValue(compilation, _ => new(binder.CompilationWithFactories, recovered));
         }
     }
 
@@ -189,8 +199,14 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
             return existing;
         }
 
+        var input =
+            _recoveries.TryGetValue(compilation, out var recovery)
+            && recovery.Methods.TryGetValue(tree, out var methods)
+            && methods.Contains(source.Start)
+                ? recovery.Compilation
+                : compilation;
         // Keep one completed version per site, including when a driver forks.
-        return new(compilation, record) { Remember = read => byMethod[source.Start] = read };
+        return new(input, record) { Remember = read => byMethod[source.Start] = read };
     }
 
     private FileInspection InspectFile(
@@ -205,6 +221,7 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
         ImmutableArray<DeclarationInfo>.Builder? pendingLoops = null;
         var inspector = new DeclarationInspector(usingResolver, overloads);
         var symbols = KnownTypeSymbols.GetOrCreate(compilation);
+        overloads.RecoveredMethods?.Clear();
         foreach (var syntax in DeclarationInspector.FindCandidates(tree.GetRoot(cancellationToken)))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -228,12 +245,20 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
         var file = pendingLoops is null
             ? new FileInspection(inspected, inspector.HasExternalParts, dependencies)
             : new FileWithPendingLoops(inspected, inspector.HasExternalParts, dependencies, pendingLoops.ToImmutable());
-        return overloads.NeedsDeclarations ? file with { HasOverloads = true } : file;
+        return overloads.NeedsDeclarations || overloads.RecoveredMethods is { Count: > 0 }
+            ? file with
+            {
+                HasOverloads = overloads.NeedsDeclarations,
+                RecoveredMethods = overloads.RecoveredMethods is { } methods ? [.. methods] : []
+            }
+            : file;
     }
 
     internal readonly record struct InspectionBatch(
         ImmutableArray<InspectionInfo> Declarations,
         ForEachAnalysisInput? ForEach);
+
+    private sealed record FactoryRecovery(Compilation Compilation, Dictionary<SyntaxTree, ImmutableArray<int>> Methods);
 
     private sealed record FileWithPendingLoops(
         ImmutableArray<InspectionInfo> Results,
@@ -247,6 +272,8 @@ internal sealed class DeclarationInspectionCache(ConditionalWeakTable<SyntaxTree
         ImmutableArray<WeakReference<SyntaxTree>> Dependencies)
     {
         public bool HasOverloads { get; init; }
+
+        public ImmutableArray<int> RecoveredMethods { get; init; } = [];
 
         /// <summary>
         /// The factories that the overloaded calls were bound against.

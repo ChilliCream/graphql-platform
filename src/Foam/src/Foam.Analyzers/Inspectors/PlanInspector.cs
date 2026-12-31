@@ -789,8 +789,19 @@ internal sealed partial class PlanInspector(
         {
             return collectionForEach;
         }
-        if (_factories.HasFactoryQualifier(call, out var factory))
+        if (_factories.HasFactoryQualifier(call, out var factory, overloads))
         {
+            if (factory is { CanContainSourceFactory: true, IsGroup: true }
+                && call.Expression is MemberAccessExpressionSyntax memberAccess
+                && (
+                    UnboundValues.IsRecoveredGroupedCall(Model, memberAccess.Name, CancellationToken)
+                    || Model.GetSymbolInfo(call, CancellationToken).Symbol is IMethodSymbol method
+                        && !method.HasAttribute(Symbols.StepFactoryAttribute)))
+            {
+                context.AddGuess(call);
+                overloads.MarkRecoveredCall(call);
+            }
+
             return ReadCall(
                 call,
                 call.Expression.ToString(),

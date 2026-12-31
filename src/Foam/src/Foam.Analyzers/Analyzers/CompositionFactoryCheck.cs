@@ -116,7 +116,7 @@ internal sealed class CompositionFactoryCheck
         }
         return _model.GetSymbolInfo(expression, _cancellationToken).Symbol is not IMethodSymbol selected
             || !IsFactory(selected, _model.Compilation, _symbols)
-            || !SymbolEqualityComparer.Default.Equals(selected.ReturnType, expected);
+            || !_model.Compilation.ClassifyCommonConversion(selected.ReturnType, expected).IsIdentity;
     }
 
     /// <summary>

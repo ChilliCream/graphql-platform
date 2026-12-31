@@ -153,7 +153,6 @@ public sealed partial class QualifiedCallTests
         var losesBinding =
             !body.Contains("Echo<", StringComparison.Ordinal)
             && !body.Contains("Around(Flow.Ok(a.Id))", StringComparison.Ordinal);
-        var isTupleMethodGroup = body.Contains("Echo<(Project, int)>", StringComparison.Ordinal);
         if (!legacyMethodGroup)
         {
             qualified = QualifiedMethodGroup().Replace(qualified, "Then(value => $1(value))");
@@ -164,13 +163,12 @@ public sealed partial class QualifiedCallTests
         foreach (var setup in Enum.GetValues<Setup>())
         {
             results.Add(($"{setup}, bare", await ReadAsync(setup, StaticUsings, body, legacyMethodGroup)));
-            if (setup == Setup.SameNames && isTupleMethodGroup && !legacyMethodGroup)
+            results.Add(($"{setup}, qualified", await ReadAsync(setup, StaticUsings, qualified, legacyMethodGroup)));
+            if (setup == Setup.SameNames && losesBinding)
             {
-                continue;
+                results.Add(
+                    ($"{setup}, qualified legacy", await ReadAsync(setup, StaticUsings, qualified, legacy: true)));
             }
-
-            var keepQualifiedLegacy = legacyMethodGroup || setup == Setup.SameNames && losesBinding;
-            results.Add(($"{setup}, qualified", await ReadAsync(setup, StaticUsings, qualified, keepQualifiedLegacy)));
         }
 
         // assert
@@ -207,10 +205,12 @@ public sealed partial class QualifiedCallTests
         var results = new List<(string Call, OverloadObservation Result)>();
         foreach (var setup in Enum.GetValues<Setup>())
         {
-            results.Add(
-                (
-                    $"{setup}, qualified",
-                    await ReadAsync(setup, StaticUsings, qualified, keepSameNamesLegacy && setup == Setup.SameNames)));
+            results.Add(($"{setup}, qualified", await ReadAsync(setup, StaticUsings, qualified)));
+            if (keepSameNamesLegacy && setup == Setup.SameNames)
+            {
+                results.Add(
+                    ($"{setup}, qualified legacy", await ReadAsync(setup, StaticUsings, qualified, legacy: true)));
+            }
             // With another step of the same name, the bare call of Load is a guess.
             if (setup != Setup.SameNames)
             {
@@ -243,18 +243,20 @@ public sealed partial class QualifiedCallTests
         body += ".Then(v => S.Note(Describe.It(v)))";
 
         // act
+        var call = Qualify(body, "Leaves.S.", "Wrappers.S.");
         var first = await ReadAsync(setup, StaticUsings, body);
-        var second = await ReadAsync(
-            setup,
-            StaticUsings,
-            Qualify(body, "Leaves.S.", "Wrappers.S."),
-            legacy: setup == Setup.SameNames);
+        var second = await ReadAsync(setup, StaticUsings, call);
+        var legacy = setup == Setup.SameNames ? await ReadAsync(setup, StaticUsings, call, legacy: true) : null;
 
         // assert
         Assert.Equal((bare, qualified), (first.FoamDiagnostics, second.FoamDiagnostics));
         Assert.Equal(
             (OverloadObservation.None, OverloadObservation.None),
             (first.CSharpErrors, second.CSharpErrors));
+        if (legacy is not null)
+        {
+            Assert.Equal(legacy, WithoutGroupNames(second));
+        }
     }
 
     [Theory]
@@ -274,14 +276,20 @@ public sealed partial class QualifiedCallTests
         var isReferenced = leaves.StartsWith("Remote");
         foreach (var setup in isReferenced ? [Setup.Referenced] : Enum.GetValues<Setup>())
         {
-            // act
-            var legacy = setup == Setup.SameNames;
-            var expected = await ReadAsync(setup, StaticUsings, body, legacy);
-            var observation = await ReadAsync(setup, StaticUsings + usings, Qualify(body, leaves, wrappers), legacy);
+            foreach (var legacy in setup == Setup.SameNames ? new[] { true, false } : [false])
+            {
+                // act
+                var expected = await ReadAsync(setup, StaticUsings, body, legacy);
+                var observation = await ReadAsync(
+                    setup,
+                    StaticUsings + usings,
+                    Qualify(body, leaves, wrappers),
+                    legacy);
 
-            // assert
-            Assert.Equal((setup, expected), (setup, observation));
-            Assert.NotEqual(OverloadObservation.None, observation.Ran);
+                // assert
+                Assert.Equal((setup, expected), (setup, observation));
+                Assert.NotEqual(OverloadObservation.None, observation.Ran);
+            }
         }
     }
 
@@ -375,31 +383,6 @@ public sealed partial class QualifiedCallTests
                     (setup, call, inferred.FoamDiagnostics, inferred.CSharpErrors));
             }
         }
-    }
-
-    [Theory]
-    [InlineData("Number > 3 ? a : a")]
-    [InlineData("a with { Id = 2 }")]
-    public async Task Link_Should_ReportTheBindingError_When_TheQualifiedWrapperUsesAnInferredType(string value)
-    {
-        // arrange
-        var call = Qualify(
-            $"Load(Project).Then(a => S.CheckEntity(a).Then(Guard(a, Flow.Ok({value}))))"
-                + ".Then(v => S.Note(Describe.It(v)))",
-            "Leaves.S.",
-            "Wrappers.S.");
-
-        // act
-        var written = await ReadAsync(Setup.SameNames, StaticUsings, call.Replace("Flow.Ok(", "Flow.Ok<Project>("));
-        var inferred = await ReadAsync(Setup.SameNames, StaticUsings, call);
-
-        // assert
-        Assert.Equal(
-            ("FOAM206, FOAM401", OverloadObservation.None, OverloadObservation.None),
-            (written.FoamDiagnostics, written.CSharpErrors, written.Ran));
-        Assert.Equal(
-            ("FOAM206, FOAM206", OverloadObservation.None, OverloadObservation.None),
-            (inferred.FoamDiagnostics, inferred.CSharpErrors, inferred.Ran));
     }
 
     [Fact]

@@ -390,22 +390,16 @@ public sealed class GenericCompositionTests
         var run = test.Run();
 
         // assert
-        if (grouped)
-        {
-            Assert.Empty(run.GeneratorDiagnostics);
-        }
-
-        var diagnostic = grouped ? Assert.Single(await run.AnalyzeAsync()) : Assert.Single(run.GeneratorDiagnostics);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("FOAM206", diagnostic.Id);
         Assert.Equal(
-            grouped ? "Same" : call,
-            diagnostic
-                .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
-                .ToString(diagnostic.Location.SourceSpan));
-        if (grouped)
-        {
-            Assert.Contains($"'{call}'", diagnostic.GetMessage(), StringComparison.Ordinal);
-        }
+            call,
+            diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan));
+        Assert.Equal<Diagnostic>(run.GeneratorDiagnostics, await run.AnalyzeAsync());
+        Assert.Empty(
+            run.Output.GetDiagnostics(cancellationToken)
+                .Where(static issue => issue.Severity == DiagnosticSeverity.Error));
     }
 
     [Theory]

@@ -21,6 +21,20 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
     /// </summary>
     public bool NeedsDeclarations { get; private set; }
 
+    public HashSet<int>? RecoveredMethods { get; private set; }
+
+    public CSharpCompilation CompilationWithFactories
+        => _compilation ??= compilation.AddSyntaxTrees(declarations!.Tree);
+
+    public void MarkRecoveredCall(InvocationExpressionSyntax call)
+    {
+        if (call.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } method)
+        {
+            (RecoveredMethods ??= []).Add(method.SpanStart);
+            NeedsDeclarations |= declarations is null;
+        }
+    }
+
     /// <summary>
     /// Reads the factory that C# picks, or the tied ones. Both are empty when C# binds the call to something else.
     /// </summary>
@@ -76,6 +90,10 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
     public IMethodSymbol? BindInvocation(InvocationExpressionSyntax call, CancellationToken cancellationToken)
         => GetModel(call)?.GetSymbolInfo(call, cancellationToken).Symbol as IMethodSymbol;
 
+    public bool BindsFactory(ExpressionSyntax call, CancellationToken cancellationToken)
+        => GetModel(call)?.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol selected
+        && IsFactory(selected);
+
     /// <summary>
     /// Checks whether C# reports a type used as a value after adding the generated factory declarations.
     /// </summary>
@@ -127,10 +145,9 @@ internal sealed class OverloadBinder(CSharpCompilation compilation, FactoryDecla
             return null;
         }
 
-        _compilation ??= compilation.AddSyntaxTrees(declarations.Tree);
         if (_model?.SyntaxTree != expression.SyntaxTree)
         {
-            _model = _compilation.GetSemanticModel(expression.SyntaxTree);
+            _model = CompilationWithFactories.GetSemanticModel(expression.SyntaxTree);
         }
         return _model;
     }

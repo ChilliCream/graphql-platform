@@ -701,9 +701,13 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
             {
                 name += $"<{childType ?? PlanNodeCallTargetInfo.ResultType}>";
                 if (childType is null
-                    && FindTypeParameter(symbol!.TypeParameters[0].Name, ownerPosition) is null)
+                    && symbol?.TypeParameters[0] is { } parameter
+                    && !CanUseResultParameter(parameter, expression, ownerPosition))
                 {
-                    openResult = symbol.TypeParameters[0].Name;
+                    openResult =
+                        node is { ValueType: { } type, OpenValueType: { } value } && ContainsParameter(value, parameter)
+                            ? type
+                            : CSharpIdentifier.Escape(parameter.Name);
                     openExample = ShowExplicitTypeArguments(expression, symbol);
                 }
             }
@@ -718,7 +722,7 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
                     is { } arguments)
             {
                 name += $"<{string.Join(", ", arguments)}>";
-                if (HasOpenValue(node, symbol, arguments, ownerPosition))
+                if (HasOpenValue(node, symbol, arguments, expression, ownerPosition))
                 {
                     openResult = node.ValueType;
                     openExample = ShowExplicitTypeArguments(expression, symbol);
@@ -765,16 +769,50 @@ internal sealed class PlanNodeSemanticInspector(SemanticModel model, Cancellatio
 
     // Whether the plan has the value of the step with a type parameter of the step, although the call has another type
     // for it. The plan does not take a type that an argument converts to.
-    private bool HasOpenValue(PlanOperationInfo node, INamedTypeSymbol step, string?[] arguments, int position)
+    private bool HasOpenValue(
+        PlanOperationInfo node,
+        INamedTypeSymbol step,
+        string?[] arguments,
+        ExpressionSyntax expression,
+        int position)
         => node.OpenValueType is { } value
         && step.TypeParameters.Any(parameter =>
-            FlowTypeInspector.Read(Compilation, parameter) is { } open
-            && value.Contains(open)
-            && (arguments[parameter.Ordinal] is PlanNodeCallTargetInfo.ResultType
-                ? FindTypeParameter(parameter.Name, position) is null
-                : ComputedPlanTypes.WithoutNullability(arguments[parameter.Ordinal]!)
-                    != CSharpIdentifier.Escape(parameter.Name))
+            ContainsParameter(value, parameter)
+            && (
+                arguments[parameter.Ordinal] is PlanNodeCallTargetInfo.ResultType
+                    ? !CanUseResultParameter(parameter, expression, position)
+                    : ComputedPlanTypes.WithoutNullability(arguments[parameter.Ordinal]!)
+                        != CSharpIdentifier.Escape(parameter.Name))
         );
+
+    private bool ContainsParameter(FlowTypeInfo value, ITypeParameterSymbol parameter)
+        => FlowTypeInspector.Read(Compilation, parameter) is { } open && value.Contains(open);
+
+    private bool CanUseResultParameter(ITypeParameterSymbol parameter, ExpressionSyntax expression, int position)
+    {
+        if (CanNameHere(model, parameter, position))
+        {
+            return true;
+        }
+
+        // The placeholder can have the same spelling before and after inference. Only the call can show that it
+        // means the owner's type parameter rather than the callee's unresolved one.
+        if (FindTypeParameter(parameter.Name, position) is not { } ownerParameter
+            || expression is not InvocationExpressionSyntax call
+            || parameter.DeclaringType is not { } step
+            || FindStepConstructor(step) is not { } constructor)
+        {
+            return false;
+        }
+
+        var arguments = call.ArgumentList.Arguments;
+        var inputs = FindOpenInputs(_symbols, constructor, arguments, FindArgumentOffset(constructor, arguments));
+        var parameters = FindReadParameters(step, inputs);
+        var index = Array.IndexOf(parameters, parameter);
+        return index >= 0
+            && _computed!.InferTypeArguments(parameters, inputs) is { } inferred
+            && SymbolEqualityComparer.Default.Equals(inferred[index], ownerParameter);
+    }
 
     private bool HasPublicPlan(INamedTypeSymbol step)
         => step.GetMembers("Plan")
