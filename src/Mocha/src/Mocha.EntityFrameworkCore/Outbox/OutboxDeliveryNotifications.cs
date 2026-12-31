@@ -1,5 +1,6 @@
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
+using Mocha.EntityFrameworkCore.Properties;
 using Mocha.Middlewares;
 
 namespace Mocha.EntityFrameworkCore;
@@ -195,7 +196,8 @@ internal sealed class OutboxDeliveryNotifications
                     entry.CommitFailure
                         ?? failure
                         ?? new OperationCanceledException(
-                            "The database did not answer the cancelled save."));
+                            EntityFrameworkResources
+                                .OutboxDeliveryNotifications_SaveCancelled_NotAnswered));
             }
         }
 
@@ -516,7 +518,9 @@ internal sealed class OutboxDeliveryNotifications
                 TransactionStatus.Aborted => (MessageDeliveryKind.OutboxRolledBack, null),
                 _ => (
                     MessageDeliveryKind.OutboxOutcomeUnknown,
-                    new InvalidOperationException("The transaction ended in doubt."))
+                    new InvalidOperationException(
+                        EntityFrameworkResources
+                            .OutboxDeliveryNotifications_AfterSave_TransactionInDoubt))
             };
 
             entry.Report(kind, failure);
@@ -531,7 +535,8 @@ internal sealed class OutboxDeliveryNotifications
         if (kind == MessageDeliveryKind.OutboxOutcomeUnknown)
         {
             failure ??= new InvalidOperationException(
-                "The database reports the committed transaction as in progress.");
+                EntityFrameworkResources
+                    .OutboxDeliveryNotifications_AskAfterCommit_TransactionInProgress);
         }
 
         return (kind, failure);
@@ -541,7 +546,8 @@ internal sealed class OutboxDeliveryNotifications
         => entry.Inquiry?.Ask()
             ?? (
                 MessageDeliveryKind.OutboxOutcomeUnknown,
-                new InvalidOperationException("The id of the transaction was not read."));
+                new InvalidOperationException(
+                    EntityFrameworkResources.OutboxDeliveryNotifications_Ask_TransactionIdNotRead));
 
     private void FailSaving(Guid? transactionId, Exception? exception, bool rejected)
     {
@@ -709,7 +715,7 @@ internal sealed class OutboxDeliveryNotifications
     }
 
     private static InvalidOperationException SaveStopped()
-        => new("The save was stopped before it reported an outcome.");
+        => new(EntityFrameworkResources.OutboxDeliveryNotifications_SaveStopped);
 
     private sealed class Entry(
         MessageDeliveryObservers observers,

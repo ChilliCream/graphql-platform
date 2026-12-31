@@ -3,6 +3,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Mocha.EntityFrameworkCore;
+using Mocha.EntityFrameworkCore.Postgres.Properties;
 using Npgsql;
 
 namespace Mocha.Outbox;
@@ -336,7 +337,7 @@ internal sealed class OutboxCommitProbeInterceptor : DbTransactionInterceptor
             : (null, CannotReadRows());
 
     private static InvalidOperationException CannotReadRows()
-        => new("The outbox rows cannot be read under SERIALIZABLE isolation.");
+        => new(OutboxResources.OutboxCommitProbeInterceptor_CannotReadRows);
 
     private static DbCommand CreateCommand(
         TransactionEventData eventData,

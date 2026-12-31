@@ -58,10 +58,16 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="OutboxCommitProbeInterceptor_CannotReadRows" xml:space="preserve">
+    <value>The outbox rows cannot be read under SERIALIZABLE isolation.</value>
+  </data>
   <data name="PostgresOutboxProcessor_DestinationUnresolved" xml:space="preserve">
     <value>Could not resolve a dispatch endpoint for the destination {0} of message with ID {1}. The message will be retried.</value>
   </data>
   <data name="PostgresOutboxProcessor_EnvelopeUnreadable" xml:space="preserve">
     <value>Could not deserialize message body for message with ID {0}. The message will be retried.</value>
+  </data>
+  <data name="PostgresTransactionInquiry_Ask_OutcomeUnknown" xml:space="preserve">
+    <value>The database does not know the outcome of the transaction.</value>
   </data>
 </root>

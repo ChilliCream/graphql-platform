@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Mocha.Events;
+using Mocha.Properties;
 using Mocha.Sagas;
 using Mocha.Scheduling;
 
@@ -8,13 +9,13 @@ namespace Mocha;
 internal static class ThrowHelper
 {
     public static InvalidOperationException NullSagaFactoryResult()
-        => new("A saga factory returned null.");
+        => new(MochaResources.MessageBusBuilder_Build_SagaFactoryReturnedNull);
 
     public static InvalidOperationException DuplicateSagaFactory(Type type)
-        => new($"More than one registration produced the saga type '{type.FullName}'.");
+        => new(string.Format(MochaResources.MessageBusBuilder_Build_DuplicateSagaFactory, type.FullName));
 
     public static InvalidOperationException InvalidSagaSnapshot(Type type)
-        => new($"The configured saga serializer could not restore state '{type.FullName}'.");
+        => new(string.Format(MochaResources.Saga_CopyState_InvalidSnapshot, type.FullName));
 
     public static Exception HeaderDictionaryKeyMustBeString(string headerKey, object? dictionaryKey)
     {
@@ -50,9 +51,7 @@ internal static class ThrowHelper
 
     public static Exception NestedMessageTypesRequireReflection()
         => new InvalidOperationException(
-            "AddNestedMessageTypes() finds the nested types of an abstract message type by reflection, "
-            + "which is not available when IsAotCompatible is true. "
-            + "Remove AddNestedMessageTypes() and register each nested message type with AddMessage<T>().");
+            MochaResources.MessageBusBuilder_Build_NestedMessageTypesRequireReflection);
 
     public static Exception DuplicateMessageIdentity(string identity, Type messageType, Type existingMessageType)
         => new InvalidOperationException(
@@ -124,25 +123,34 @@ internal static class ThrowHelper
         => new InvalidOperationException("Transport is not started");
 
     public static Exception TransportCannotClearMessages(string transportName)
-        => new NotSupportedException($"The transport '{transportName}' cannot empty its queues.");
+        => new NotSupportedException(
+            string.Format(
+                MochaResources.MessagingTransport_ClearMessagesAsync_NotSupported,
+                transportName));
 
     public static Exception TransportCannotRedeliver(string transportName)
         => new NotSupportedException(
-            $"The transport '{transportName}' cannot deliver a message to one handler again.");
+            string.Format(MochaResources.ReceiveEndpoint_RedeliverAsync_NotSupported, transportName));
 
     public static Exception ReceiveEndpointNotStarted(string endpointName)
-        => new InvalidOperationException($"The receive endpoint '{endpointName}' is not started.");
+        => new InvalidOperationException(
+            string.Format(
+                MochaResources.ReceiveEndpoint_RedeliverAsync_EndpointNotStarted,
+                endpointName));
 
     public static Exception ConsumerNotRoutedToEndpoint(
         string consumerName,
         string endpointName,
         string paramName)
         => new ArgumentException(
-            $"The consumer '{consumerName}' has no route at the receive endpoint '{endpointName}'.",
+            string.Format(
+                MochaResources.ReceiveEndpoint_RedeliverAsync_ConsumerNotRouted,
+                consumerName,
+                endpointName),
             paramName);
 
     public static Exception RedeliveryDiscarded()
-        => new OperationCanceledException("ClearMessagesAsync discarded the redelivery.");
+        => new OperationCanceledException(MochaResources.ReceiveEndpoint_RedeliverAsync_Discarded);
 
     public static Exception RuntimeStopped()
         => new InvalidOperationException("Messaging runtime is stopped and cannot be started again");

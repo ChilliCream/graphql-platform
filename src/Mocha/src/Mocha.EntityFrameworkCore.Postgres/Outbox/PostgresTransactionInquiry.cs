@@ -1,6 +1,7 @@
 using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Mocha.EntityFrameworkCore;
+using Mocha.EntityFrameworkCore.Postgres.Properties;
 using Npgsql;
 
 namespace Mocha.Outbox;
@@ -119,7 +120,7 @@ internal static class PostgresTransactionInquiry
                     _ => (
                         MessageDeliveryKind.OutboxOutcomeUnknown,
                         new InvalidOperationException(
-                            "The database does not know the outcome of the transaction."))
+                            OutboxResources.PostgresTransactionInquiry_Ask_OutcomeUnknown))
                 };
             }
             finally
