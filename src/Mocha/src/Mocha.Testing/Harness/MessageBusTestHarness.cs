@@ -17,6 +17,7 @@ public sealed class MessageBusTestHarness
 {
     private readonly IServiceProvider _services;
     private readonly HarnessRecorder _recorder;
+    private readonly PlayedConsumers _played = new();
     private volatile bool _isUnusable;
 
     // The runtime is built on first use, so it is not resolved here.
@@ -47,6 +48,23 @@ public sealed class MessageBusTestHarness
         // Resolved after the workers, so the container disposes it first and it can stop them.
         var lifetime = _services.GetRequiredService<HarnessBusLifetime>();
         await lifetime.StartAsync(workers, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Names a message type that the harness handles for the rest of the test, in place of the
+    /// other service. The method of <see cref="OnExtensions"/> that follows says what the harness
+    /// does with a message.
+    /// </summary>
+    /// <remarks>
+    /// The harness handles a request type or a sent message type alone, and is one more subscriber
+    /// of a published one. What it handles is in no list of attempts or dead letters.
+    /// </remarks>
+    /// <typeparam name="TMessage">The message type that the harness handles.</typeparam>
+    public On<TMessage> On<TMessage>()
+    {
+        ThrowIfUnusable($"harness.On<{MessageTypeName.Format(typeof(TMessage))}>()");
+
+        return new On<TMessage>(this);
     }
 
     /// <summary>
@@ -422,6 +440,21 @@ public sealed class MessageBusTestHarness
     /// </exception>
     public IReadOnlyList<DeadLettered<object>> DeadLettered()
         => ReadDeadLettered<object>("harness.DeadLettered", static _ => true);
+
+    /// <summary>
+    /// Handles the message type with the answer, from the messages that arrive after this call.
+    /// The first call for a type blocks until the harness receives its messages.
+    /// </summary>
+    internal void Play(Type messageType, Func<IConsumeContext, ValueTask> answer)
+    {
+        ThrowIfUnusable($"harness.On<{MessageTypeName.Format(messageType)}>()");
+
+        var runtime = _services.GetRequiredService<IMessagingRuntime>();
+
+        // On a thread of the pool, so that nothing returns to the context of the caller, which
+        // is blocked here.
+        Task.Run(() => _played.PlayAsync(runtime, messageType, answer)).GetAwaiter().GetResult();
+    }
 
     /// <summary>
     /// Refuses a call after a reset that left the host unclean.

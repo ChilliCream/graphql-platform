@@ -28,6 +28,12 @@ internal sealed class AttemptLog
 
     public void Observe(HarnessEvent item)
     {
+        // What the harness plays is the other service, whose attempts and losses do not count.
+        if (item.Endpoint?.Features.Get<PlayedEndpointFeature>() is not null)
+        {
+            return;
+        }
+
         switch (item.Delivery)
         {
             case MessageDeliveryKind.HandlerSucceeded or MessageDeliveryKind.HandlerFailed
