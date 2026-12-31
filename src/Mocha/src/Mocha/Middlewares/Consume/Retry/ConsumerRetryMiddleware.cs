@@ -35,14 +35,20 @@ internal sealed class ConsumerRetryMiddleware(
         await RetryExecutor
             .ExecuteAsync(
                 exceptionPolicyRules,
-                (next, context, retryState, consumer, executionStrategy, logger),
+                (next, context, retryState, consumer, executionStrategy, timeProvider, logger),
                 static (s) => s.executionStrategy.ExecuteAsync(
                     s.context,
                     ct => ExecuteAttemptAsync(s.next, s.context, s.retryState, s.consumer, ct)),
                 onRetry: static (s, exception, attempt, delay) =>
                 {
                     s.logger.RetryingMessage(exception, s.context.MessageId, s.consumer.Name, attempt, delay);
-                    s.context.ReportDelivery(MessageDeliveryKind.Retrying, exception, delay: delay);
+                    var isParked = delay > TimeSpan.Zero;
+                    s.context.ReportDelivery(
+                        MessageDeliveryKind.Retrying,
+                        exception,
+                        delay: delay,
+                        parked: isParked ? ParkedDeliveryKind.Retry : null,
+                        dueTime: isParked ? s.timeProvider.GetUtcNow() + delay : null);
                 },
                 onDiscard: static (s, exception) =>
                 {

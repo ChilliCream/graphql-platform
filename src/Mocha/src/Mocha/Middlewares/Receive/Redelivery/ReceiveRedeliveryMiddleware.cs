@@ -66,7 +66,9 @@ internal sealed class ReceiveRedeliveryMiddleware(
                     context.ReportDelivery(
                         MessageDeliveryKind.Redelivered,
                         ex,
-                        delay: isScheduled ? decision.Delay : TimeSpan.Zero);
+                        delay: isScheduled ? decision.Delay : TimeSpan.Zero,
+                        parked: isScheduled ? ParkedDeliveryKind.Redelivery : null,
+                        dueTime: isScheduled ? scheduledTime : null);
                     logger.MessageRedelivered(
                         context.MessageId,
                         delayedRetryCount + 1,

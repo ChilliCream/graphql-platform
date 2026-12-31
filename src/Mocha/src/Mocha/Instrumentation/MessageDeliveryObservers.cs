@@ -12,15 +12,19 @@ internal sealed partial class MessageDeliveryObservers(
     public void Report(in MessageDeliveryEvent delivery)
     {
         var features = delivery.Context?.Features;
-        var consumers = features?.Get<ReceiveConsumerFeature>();
         var attempt = features?.Get<RetryFeature>()?.CurrentAttempt;
+        var isStored =
+            delivery.Kind is MessageDeliveryKind.Scheduled or MessageDeliveryKind.Enqueued
+            && !string.IsNullOrEmpty(delivery.Token);
         var reported = delivery with
         {
             Host = delivery.Host ?? host,
-            Consumer = delivery.Consumer
-                ?? consumers?.CurrentConsumer
-                ?? consumers?.FailedConsumer,
-            Attempt = delivery.Attempt ?? (attempt == 0 ? null : attempt)
+            Consumer = delivery.Consumer ?? GetConsumer(features),
+            Attempt = delivery.Attempt ?? (attempt == 0 ? null : attempt),
+            DeliveryId = delivery.DeliveryId ?? features?.Get<ReceiveDeliveryFeature>()?.DeliveryId,
+            Sender = delivery.Sender ?? GetSender(delivery.Context),
+            Parked = delivery.Parked ?? (isStored ? GetStoredKind(delivery.Envelope) : null),
+            DueTime = delivery.DueTime ?? (isStored ? delivery.Envelope?.ScheduledTime : null)
         };
 
         foreach (var observer in observers)
@@ -51,6 +55,40 @@ internal sealed partial class MessageDeliveryObservers(
 
         Report(new(MessageDeliveryKind.HandlerSucceeded, context, context.Envelope));
     }
+
+    private static Consumer? GetConsumer(IFeatureCollection? features)
+    {
+        var consumers = features?.Get<ReceiveConsumerFeature>();
+        return consumers?.CurrentConsumer ?? consumers?.FailedConsumer;
+    }
+
+    private static Consumer? GetSender(IExecutionContext? context)
+    {
+        // Only a bus call sets the message. A forward or a relay has only the envelope.
+        if (context is not IDispatchContext { Message: not null })
+        {
+            return null;
+        }
+
+        try
+        {
+            var accessor = context.Services.GetService<ConsumeContextAccessor>();
+            return GetConsumer(accessor?.Context?.Features);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The caller disposed its scope while the send ran. Observing must not fail the send.
+            return null;
+        }
+    }
+
+    private static ParkedDeliveryKind GetStoredKind(MessageEnvelope? envelope)
+        // Only the redelivery writes this header.
+        => envelope?.Headers is { } headers
+            && headers.TryGetValue(MessageHeaders.Retry.DelayedRetryCount.Key, out var count)
+            && RedeliveryExecutor.ParseDelayedRetryCount(count) > 0
+                ? ParkedDeliveryKind.Redelivery
+                : ParkedDeliveryKind.Scheduled;
 
     [LoggerMessage(LogLevel.Warning, "An observer failed while reporting {Kind}")]
     private static partial void LogObserverFailed(
@@ -84,7 +122,9 @@ public static class MessageDeliveryExtensions
         MessageDeliveryKind kind,
         Exception? error = null,
         string? token = null,
-        TimeSpan? delay = null)
+        TimeSpan? delay = null,
+        ParkedDeliveryKind? parked = null,
+        DateTimeOffset? dueTime = null)
     {
         context.Runtime.GetDeliveryObservers()?.Report(
             new MessageDeliveryEvent(
@@ -93,6 +133,10 @@ public static class MessageDeliveryExtensions
                 context is IDispatchContext dispatch ? dispatch.Envelope : (context as IMessageContext)?.Envelope,
                 error,
                 token,
-                Delay: delay));
+                Delay: delay)
+            {
+                Parked = parked,
+                DueTime = dueTime
+            });
     }
 }

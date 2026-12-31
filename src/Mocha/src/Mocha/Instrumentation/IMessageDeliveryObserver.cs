@@ -42,6 +42,50 @@ public readonly record struct MessageDeliveryEvent(
     /// <c>null</c> when no attempt has run in the context of the event.
     /// </summary>
     public int? Attempt { get; init; }
+
+    /// <summary>
+    /// The id of one copy of a message in one queue, the same from its enqueue to its settlement,
+    /// or <c>null</c> when the event is not about one copy or the copy has no id.
+    /// </summary>
+    public string? DeliveryId { get; init; }
+
+    /// <summary>
+    /// The broker that holds the queue at <see cref="Address"/>, where two hosts that report the
+    /// same broker and address mean the same queue, or <c>null</c> when none is reported.
+    /// </summary>
+    public string? Broker { get; init; }
+
+    /// <summary>
+    /// The consumer in whose context the application called the bus, or <c>null</c> when the call
+    /// was made outside a handler or the event does not come from a bus call.
+    /// </summary>
+    public Consumer? Sender { get; init; }
+
+    /// <summary>
+    /// Why the message waits, or <c>null</c> when the event does not report a waiting message.
+    /// </summary>
+    public ParkedDeliveryKind? Parked { get; init; }
+
+    /// <summary>
+    /// When the waiting message is due, by the <see cref="TimeProvider"/> of the host, or
+    /// <c>null</c> when the event does not report a waiting message.
+    /// </summary>
+    public DateTimeOffset? DueTime { get; init; }
+}
+
+/// <summary>
+/// The reason why a message waits.
+/// </summary>
+public enum ParkedDeliveryKind
+{
+    /// <summary>A consumer waits to retry the message within the same delivery.</summary>
+    Retry,
+
+    /// <summary>The message is stored until it is delivered again.</summary>
+    Redelivery,
+
+    /// <summary>The message is stored until the time it was scheduled for.</summary>
+    Scheduled
 }
 
 /// <summary>

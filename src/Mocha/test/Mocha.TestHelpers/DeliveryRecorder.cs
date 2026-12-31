@@ -10,7 +10,11 @@ public sealed record DeliveryFact(
     Exception? Exception,
     string? Token,
     DateTimeOffset? ScheduledTime,
-    bool HasContext)
+    bool HasContext,
+    string? DeliveryId,
+    string? Broker,
+    ParkedDeliveryKind? Parked,
+    DateTimeOffset? DueTime)
 {
     public string? Queue => Address?.AbsolutePath;
 
@@ -51,7 +55,11 @@ public sealed class DeliveryRecorder : MessagingDiagnosticEventListener, IMessag
                     delivery.Exception,
                     delivery.Token,
                     delivery.Envelope?.ScheduledTime,
-                    delivery.Context is not null));
+                    delivery.Context is not null,
+                    delivery.DeliveryId,
+                    delivery.Broker,
+                    delivery.Parked,
+                    delivery.DueTime));
 
             for (var i = _waiters.Count - 1; i >= 0; i--)
             {
