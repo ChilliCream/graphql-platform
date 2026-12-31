@@ -377,7 +377,7 @@ public abstract partial class HarnessContractTests
     public async Task Reply_Should_LeaveTheHarnessUsable_When_AFirstCallFails()
     {
         // arrange
-        var convention = new FailingPlayedEndpoint();
+        var convention = new ChargeEndpointConvention();
         var host = await StartHostAsync(
                 ContractTopology.Conventions,
                 builder => builder.AddConvention(convention))
@@ -401,7 +401,7 @@ public abstract partial class HarnessContractTests
     public async Task Reply_Should_NotReturnToTheContextOfTheCaller_When_ItAddsTheEndpoint()
     {
         // arrange
-        var convention = new FailingPlayedEndpoint();
+        var convention = new ChargeEndpointConvention();
         var host = await StartHostAsync(
                 ContractTopology.Conventions,
                 builder => builder.AddConvention(convention))
@@ -520,8 +520,8 @@ public abstract partial class HarnessContractTests
         return response!;
     }
 
-    // Sees the receive endpoints that are added after it was armed, as the played ones are.
-    private sealed class FailingPlayedEndpoint : IReceiveEndpointConvention
+    // Sees the receive endpoint that is added to play the charge card request, and can fail it.
+    private sealed class ChargeEndpointConvention : IReceiveEndpointConvention
     {
         public Exception? Failure { get; set; }
 
