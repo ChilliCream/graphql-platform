@@ -213,8 +213,9 @@ public enum MessageDeliveryKind
     /// store, or had expired.
     /// </summary>
     /// <remarks>
-    /// The relay reports this before it deletes the row and commits, so a row whose deletion fails
-    /// is sent again. The event can arrive before <see cref="OutboxCommitted"/>.
+    /// The relay reports this before it deletes the row and commits, so a row whose commit fails is
+    /// sent again and reports <see cref="TransportSending"/> again. The event can arrive before
+    /// <see cref="OutboxCommitted"/>.
     /// </remarks>
     OutboxRelayed,
 
