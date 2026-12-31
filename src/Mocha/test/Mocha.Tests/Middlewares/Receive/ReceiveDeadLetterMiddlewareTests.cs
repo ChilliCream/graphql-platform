@@ -785,7 +785,7 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
         public IFeatureCollection Features => null!;
         public MessageBusDescription Description => null!;
 
-        public IChangeToken GetChangeToken() => NullChangeToken.Singleton;
+        public IChangeToken GetChangeToken() => new CancellationChangeToken(CancellationToken.None);
 
         public DispatchEndpoint GetSendEndpoint(MessageType messageType) => null!;
 
