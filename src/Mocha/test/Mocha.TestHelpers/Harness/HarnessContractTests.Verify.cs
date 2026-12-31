@@ -13,6 +13,10 @@ public abstract partial class HarnessContractTests
         "A handler failed and the test never read harness.Failed<T>() or "
         + "harness.DeadLettered<T>().\n\n";
 
+    private const string LostWithoutFailure =
+        "A message was moved to an error queue or dropped, although no failed handler attempt "
+        + "was recorded.\n\n";
+
     private const string FailedPlacedOrder =
         FailuresNotRead
         + "  HarnessContractTests.OrderPlaced  published outside a handler\n"
@@ -219,7 +223,42 @@ public abstract partial class HarnessContractTests
 
         // assert
         Assert.Equal(
-            FailuresNotRead
+            LostWithoutFailure
+            + "  OrderCreated  published outside a handler\n"
+            + "     System.InvalidOperationException: broken",
+            WithoutStackTraces(error.Message));
+    }
+
+    [Fact]
+    public async Task Verify_Should_PrintTheDroppedMessage_When_TheQueueHasNoErrorQueue()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var host = await StartHostAsync(
+                ContractTopology.NoErrorQueue,
+                builder =>
+                {
+                    builder.AddDiagnosticEventListener(recorder);
+                    builder.AddEventHandler<TransportContractTests.FailingOrderHandler>();
+                    UseFailingReceive(builder);
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await PublishCreatedOrderAsync(host, "o1").ConfigureAwait(false);
+        await recorder
+            .WaitAsync(MessageDeliveryKind.Discarded, 1, TestToken)
+            .ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+        // Neither list holds a dropped message, so reading them does not cover it.
+        Assert.Empty(host.Harness.Failed());
+        Assert.Empty(host.Harness.DeadLettered());
+
+        // act
+        var error = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+
+        // assert
+        Assert.Equal(
+            LostWithoutFailure
             + "  OrderCreated  published outside a handler\n"
             + "     System.InvalidOperationException: broken",
             WithoutStackTraces(error.Message));
@@ -263,7 +302,7 @@ public abstract partial class HarnessContractTests
 
         // assert
         Assert.Equal(
-            FailuresNotRead
+            LostWithoutFailure
             + "  OrderCreated  published outside a handler\n"
             + "     System.InvalidOperationException: broken",
             WithoutStackTraces(unread.Message));

@@ -66,19 +66,22 @@ public sealed class MessageBusTestHarness
     }
 
     /// <summary>
-    /// The check at the end of a test: throws while the host still has messaging work, or when a
-    /// handler failed and the test did not read it. It does not wait and changes nothing.
+    /// The check at the end of a test: throws while the host still has messaging work, when a
+    /// handler failed and the test did not read it, or when a message was lost without a failed
+    /// handler. It does not wait and changes nothing.
     /// </summary>
     /// <remarks>
     /// A failed attempt is read once <see cref="Failed{T}"/> or <see cref="DeadLettered{T}"/> was
     /// called after it, for every message type or for one that its message is assignable to.
-    /// A <see cref="DeadLettered{T}"/> entry of a delivery without a failed attempt throws too,
-    /// until it is read by the same rule.
+    /// A message is lost without a failed handler when it was moved to an error queue, or dropped
+    /// with an exception, and the last attempt of no handler for that delivery failed.
+    /// Its <see cref="DeadLettered{T}"/> entry is read by the same rule. A lost message without
+    /// such an entry cannot be read.
     /// <see cref="MessageBusTestHarnessOptions.AllowUnreadFailures"/> turns off these checks only.
     /// </remarks>
     /// <exception cref="MessageBusTestHarnessException">
-    /// The host is busy, a failure was not read, a message went to an error queue without a
-    /// handler that caused it, or a transport does not report its queue deliveries.
+    /// The host is busy, a failure was not read, a message was lost without a failed handler, or a
+    /// transport does not report its queue deliveries.
     /// </exception>
     public void Verify()
     {

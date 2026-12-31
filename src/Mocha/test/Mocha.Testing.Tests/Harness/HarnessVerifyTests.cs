@@ -7,9 +7,9 @@ namespace Mocha.Testing.Tests.Harness;
 
 public sealed partial class HarnessVerifyTests
 {
-    private const string FailuresNotRead =
-        "A handler failed and the test never read harness.Failed<T>() or "
-        + "harness.DeadLettered<T>().\n\n";
+    private const string LostWithoutFailure =
+        "A message was moved to an error queue or dropped, although no failed handler attempt "
+        + "was recorded.\n\n";
 
     private static CancellationToken CT => TestContext.Current.CancellationToken;
 
@@ -58,7 +58,7 @@ public sealed partial class HarnessVerifyTests
 
         // assert
         Assert.Equal(
-            FailuresNotRead
+            LostWithoutFailure
             + "  OrderPlaced  published outside a handler\n"
             + "     System.InvalidOperationException: broken",
             StackTraceLine().Replace(error.Message, ""));
@@ -85,7 +85,7 @@ public sealed partial class HarnessVerifyTests
             () => recorder.Verify(unreadFailuresAllowed: false));
 
         // assert
-        Assert.Equal(FailuresNotRead + "  order-placed  sent outside a handler", error.Message);
+        Assert.Equal(LostWithoutFailure + "  order-placed  sent outside a handler", error.Message);
     }
 
     [GeneratedRegex(@"\n[ │]*(at |--- )[^\n]*")]

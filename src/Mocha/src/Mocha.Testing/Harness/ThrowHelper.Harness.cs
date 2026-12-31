@@ -37,6 +37,11 @@ internal static partial class ThrowHelper
             "A handler failed and the test never read harness.Failed<T>() or "
             + $"harness.DeadLettered<T>().\n\n{failures}");
 
+    public static MessageBusTestHarnessException LostWithoutFailure(string messages)
+        => new(
+            "A message was moved to an error queue or dropped, although no failed handler "
+            + $"attempt was recorded.\n\n{messages}");
+
     public static OperationCanceledException WaitCancelled(
         string busy,
         CancellationToken cancellationToken)

@@ -139,7 +139,10 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
 
             if (!unreadFailuresAllowed && _attempts.Unread() is { Length: > 0 } unread)
             {
-                throw ThrowHelper.FailuresNotRead(_tree.Render(unread));
+                var failures = _tree.Render(unread);
+                throw Array.Exists(unread, e => e.Kind == AttemptKind.Failed)
+                    ? ThrowHelper.FailuresNotRead(failures)
+                    : ThrowHelper.LostWithoutFailure(failures);
             }
         }
     }

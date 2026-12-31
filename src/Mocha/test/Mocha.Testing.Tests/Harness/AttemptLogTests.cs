@@ -148,6 +148,130 @@ public sealed class AttemptLogTests
         Assert.Single(recorder.Attempts(AttemptKind.Consumed, "harness.Consumed"));
     }
 
+    [Fact]
+    public void Unread_Should_HoldTheDeadLetter_When_TheHandlerSucceededAfterTheReadFailure()
+    {
+        // arrange
+        var log = new AttemptLog();
+        var consumer = new OrderConsumer();
+        ObserveAttempt(log, consumer, failure: new InvalidOperationException("declined"));
+        log.MarkRead(static _ => true);
+        ObserveAttempt(log, consumer, failure: null);
+
+        // act
+        log.Observe(Lost(MessageDeliveryKind.DeadLettered, new InvalidOperationException()));
+
+        // assert
+        Assert.Equal([AttemptKind.DeadLettered], log.Unread().Select(e => e.Kind));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Unread_Should_HoldTheFailureOnly_When_AnotherHandlerSucceededAfterIt(
+        bool reportedBySweep)
+    {
+        // arrange
+        var log = new AttemptLog();
+        ObserveAttempt(log, new OrderConsumer(), new InvalidOperationException("declined"));
+        ObserveAttempt(log, new ShippingConsumer(), failure: null);
+        var report = Lost(MessageDeliveryKind.DeadLettered, new InvalidOperationException());
+        // The sweep of an error queue has no context and no exception.
+        var sweep = Moved(new MessageEnvelope(), exception: null);
+
+        // act
+        log.Observe(reportedBySweep ? sweep : report);
+
+        // assert
+        Assert.Equal([AttemptKind.Failed], log.Unread().Select(e => e.Kind));
+    }
+
+    [Theory]
+    [InlineData(DeliveryId)]
+    [InlineData(null)]
+    public void Unread_Should_HoldTheDroppedMessage_When_ItIsDroppedWithAnException(string? id)
+    {
+        // arrange
+        var log = new AttemptLog();
+        ObserveAttempt(log, new OrderConsumer(), failure: null);
+
+        // act
+        log.Observe(
+            Lost(MessageDeliveryKind.Discarded, new InvalidOperationException()) with
+            {
+                DeliveryId = id
+            });
+
+        // assert
+        Assert.Equal([AttemptKind.Dropped], log.Unread().Select(e => e.Kind));
+    }
+
+    [Fact]
+    public void Unread_Should_BeEmpty_When_AMessageIsDroppedWithoutAnException()
+    {
+        // arrange
+        var log = new AttemptLog();
+
+        // act
+        log.Observe(Lost(MessageDeliveryKind.Discarded, exception: null));
+
+        // assert
+        Assert.Empty(log.Unread());
+    }
+
+    [Fact]
+    public void Unread_Should_HoldTheFailureOnly_When_TheMessageIsDroppedAfterIt()
+    {
+        // arrange
+        var log = new AttemptLog();
+        var failure = new InvalidOperationException("declined");
+        ObserveAttempt(log, new OrderConsumer(), failure);
+
+        // act
+        log.Observe(Lost(MessageDeliveryKind.Discarded, failure));
+
+        // assert
+        Assert.Equal([AttemptKind.Failed], log.Unread().Select(e => e.Kind));
+    }
+
+    /// <summary>
+    /// The events of one attempt on the queue, which fails when it has a failure.
+    /// </summary>
+    private static void ObserveAttempt(AttemptLog log, Consumer consumer, Exception? failure)
+    {
+        var context = new object();
+
+        foreach (var kind in failure is null
+            ? (MessageDeliveryKind[])
+                [MessageDeliveryKind.HandlerSucceeded, MessageDeliveryKind.AttemptSucceeded]
+            : [MessageDeliveryKind.HandlerFailed, MessageDeliveryKind.AttemptFailed])
+        {
+            log.Observe(
+                Attempt(kind, context) with
+                {
+                    Source = Queue,
+                    DeliveryId = DeliveryId,
+                    Consumer = consumer,
+                    Exception = failure
+                });
+        }
+    }
+
+    /// <summary>
+    /// The report of the receive pipeline that moved or dropped the message of the queue.
+    /// </summary>
+    private static HarnessEvent Lost(MessageDeliveryKind kind, Exception? exception)
+        => new()
+        {
+            Stage = HarnessStage.Delivery,
+            Delivery = kind,
+            HasContext = true,
+            Source = Queue,
+            DeliveryId = DeliveryId,
+            Envelope = new MessageEnvelope(),
+            Exception = exception
+        };
+
     private static void RecordFailedAttempt(
         HarnessRecorder recorder,
         MessageEnvelope envelope,
@@ -214,6 +338,11 @@ public sealed class AttemptLogTests
         };
 
     private sealed class OrderConsumer : Consumer
+    {
+        protected override ValueTask ConsumeAsync(IConsumeContext context) => default;
+    }
+
+    private sealed class ShippingConsumer : Consumer
     {
         protected override ValueTask ConsumeAsync(IConsumeContext context) => default;
     }
