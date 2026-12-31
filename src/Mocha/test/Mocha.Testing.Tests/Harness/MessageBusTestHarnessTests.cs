@@ -9,7 +9,7 @@ public sealed class MessageBusTestHarnessTests
 {
     private const string AlreadyRunning =
         "The message bus of this host is already running. Call harness.StartAsync once, and only "
-        + "for a bare\nservice container. A real host starts the bus itself.";
+        + "for a bare service container. A real host starts the bus itself.";
 
     private static CancellationToken CT => TestContext.Current.CancellationToken;
 
