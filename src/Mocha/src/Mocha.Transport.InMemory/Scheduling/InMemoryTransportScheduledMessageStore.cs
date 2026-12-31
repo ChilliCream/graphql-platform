@@ -40,7 +40,11 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
                 "The dispatch context does not carry a scheduled time.");
         }
 
-        var token = Add(envelope, scheduledTime);
+        // A reply endpoint takes its target from the destination address of the envelope.
+        var endpointAddress = context.Endpoint.Kind == DispatchEndpointKind.Reply
+            ? null
+            : context.Endpoint.Address;
+        var token = Add(envelope, scheduledTime, endpointAddress);
 
         return new ValueTask<string>(token);
     }
@@ -48,12 +52,13 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
     /// <summary>
     /// Deep-copies the envelope and stores it under a new token. The stored copy is independent of
     /// the caller's envelope, so mutating the original body or headers afterward does not affect it.
+    /// A <c>null</c> endpoint address releases the message as a reply.
     /// </summary>
-    public string Add(MessageEnvelope envelope, DateTimeOffset scheduledTime)
+    public string Add(MessageEnvelope envelope, DateTimeOffset scheduledTime, Uri? endpointAddress)
     {
         var id = Guid.NewGuid();
         var copy = MessageEnvelope.CopyWithOwnedBody(envelope);
-        var entry = new ScheduledEntry(id, copy, scheduledTime);
+        var entry = new ScheduledEntry(id, copy, scheduledTime, endpointAddress);
 
         lock (_lock)
         {
@@ -135,13 +140,22 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
 /// <summary>
 /// A scheduled envelope held by the in-memory store.
 /// </summary>
-internal sealed class ScheduledEntry(Guid id, MessageEnvelope envelope, DateTimeOffset scheduledTime)
+internal sealed class ScheduledEntry(
+    Guid id,
+    MessageEnvelope envelope,
+    DateTimeOffset scheduledTime,
+    Uri? endpointAddress)
 {
     public Guid Id { get; } = id;
 
     public MessageEnvelope Envelope { get; } = envelope;
 
     public DateTimeOffset ScheduledTime { get; } = scheduledTime;
+
+    /// <summary>
+    /// Gets the address of the dispatch endpoint that sends the message, or <c>null</c> for a reply.
+    /// </summary>
+    public Uri? EndpointAddress { get; } = endpointAddress;
 }
 
 /// <summary>

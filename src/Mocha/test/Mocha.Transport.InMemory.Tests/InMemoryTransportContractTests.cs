@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Mocha.Middlewares;
 using static Mocha.MessageDeliveryKind;
 
@@ -20,6 +21,8 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
         var bus = new ContractBus(builder.Services.BuildServiceProvider(), static () => default);
         return Task.FromResult(bus);
     }
+
+    protected override FakeTimeProvider? CreateClock() => new();
 
     [Fact]
     public async Task Receive_Should_ReportMoveThenAcknowledgeSource_When_PipelineThrowsAndErrorQueueIsConsumed()

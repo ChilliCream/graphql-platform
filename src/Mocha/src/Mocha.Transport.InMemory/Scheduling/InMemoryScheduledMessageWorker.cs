@@ -99,10 +99,9 @@ internal sealed class InMemoryScheduledMessageWorker(
 
         try
         {
-            var isReplyOrFault = envelope.Headers?.IsReplyOrFault() ?? false;
-            var endpoint = isReplyOrFault
-                ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
-                : GetDispatchEndpoint(envelope.DestinationAddress);
+            var endpoint = entry.EndpointAddress is { } endpointAddress
+                ? runtime.GetDispatchEndpoint(endpointAddress)
+                : GetReplyDispatchEndpoint(envelope.DestinationAddress);
 
             if (endpoint is null)
             {
@@ -199,23 +198,6 @@ internal sealed class InMemoryScheduledMessageWorker(
             }
 
             return runtime.GetTransport(uri)?.ReplyDispatchEndpoint;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private DispatchEndpoint? GetDispatchEndpoint(string? destinationAddress)
-    {
-        try
-        {
-            if (destinationAddress is null || !Uri.TryCreate(destinationAddress, UriKind.Absolute, out var uri))
-            {
-                return null;
-            }
-
-            return runtime.GetDispatchEndpoint(uri);
         }
         catch
         {

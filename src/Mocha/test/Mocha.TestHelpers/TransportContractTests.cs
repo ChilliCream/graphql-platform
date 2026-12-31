@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 using static Mocha.MessageDeliveryKind;
 
@@ -57,6 +58,11 @@ public abstract class TransportContractTests
     protected abstract Task<ContractBus> CreateBusAsync(
         ContractTopology topology,
         Action<IMessageBusHostBuilder> configure);
+
+    /// <summary>
+    /// Creates the clock that the transport follows, or <c>null</c> when the time comes from the broker.
+    /// </summary>
+    protected virtual FakeTimeProvider? CreateClock() => null;
 
     protected async Task<ContractBus> StartBusAsync(
         DeliveryRecorder recorder,
@@ -414,6 +420,56 @@ public abstract class TransportContractTests
             QueueFacts(recorder, messageId));
         Assert.Single(recorder.Of(Redelivered));
         Assert.Equal(2, recorder.Of(HandlerStarted).Count);
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_RedeliverToTheFailedQueueOnly_When_RedeliveryIsDelayed()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var clock = CreateClock();
+        var delay = TimeSpan.FromSeconds(1);
+        var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b =>
+            {
+                if (clock is not null)
+                {
+                    b.Services.AddSingleton<TimeProvider>(clock);
+                }
+
+                b.Services.AddSingleton(new FailureBudget(1));
+                b.AddResilience(p => p.On<InvalidOperationException>().Redeliver([delay]))
+                    .AddEventHandler<FlakyOrderHandler>()
+                    .AddEventHandler<FirstOrderHandler>();
+            }).ConfigureAwait(false);
+        await using var busDisposal = bus.ConfigureAwait(false);
+
+        // act
+        await PublishAsync(bus, "redelivered").ConfigureAwait(false);
+        await recorder.WaitAsync(Redelivered, 1, TestToken).ConfigureAwait(false);
+        var redelivered = recorder.Of(Redelivered).Single();
+        clock?.Advance(redelivered.DueTime!.Value - clock.GetUtcNow());
+        // A send that the scheduler released has reported every copy once it is sent.
+        await recorder
+            .WaitAsync(
+                facts => facts.Count(f => f.Kind == Acknowledged) >= 3
+                    && facts.Count(f => f.Kind == TransportSent)
+                    > facts.Count(f => f.Kind == ScheduleReleased),
+                TestToken)
+            .ConfigureAwait(false);
+
+        // assert
+        var enqueued = recorder.Of(Enqueued);
+        var failedQueue = enqueued.Single(f => f.DeliveryId == redelivered.DeliveryId).Address!;
+        var subscribed = bus.ConsumedQueues.Where(q => q != bus.ReplyQueue);
+        Assert.Equal(
+            subscribed.Append(failedQueue).Order(ContractBus.AddressOrder),
+            enqueued.Select(f => f.Address!).Order(ContractBus.AddressOrder));
+        Assert.Equal(
+            enqueued.Select(f => f.DeliveryId).Order(),
+            recorder.Of(HandlerStarted).Select(f => f.DeliveryId).Order());
     }
 
     [Fact]
