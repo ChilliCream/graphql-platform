@@ -10,7 +10,8 @@ internal sealed class AttemptLog
 {
     private readonly List<AttemptEntry> _entries = [];
 
-    // The failed attempts that no read of the test has covered yet.
+    // The failed attempts, and the dead letters of deliveries without one, that no read of the
+    // test has covered yet.
     private readonly List<AttemptEntry> _unread = [];
 
     // The last handler event of each running attempt, by the context of the attempt. A context
@@ -44,12 +45,13 @@ internal sealed class AttemptLog
     public AttemptEntry[] Of(AttemptKind kind) => [.. _entries.Where(e => e.Kind == kind)];
 
     /// <summary>
-    /// Reads the failed attempts recorded so far whose message the read covers.
+    /// Reads the failures recorded so far whose message the read covers.
     /// </summary>
     public void MarkRead(Predicate<object?> covers) => _unread.RemoveAll(e => covers(e.Message));
 
     /// <summary>
-    /// The failed attempts that no read covered, and the dead letters that no list holds.
+    /// The failed attempts and the dead letters of deliveries without one that no read covered,
+    /// and the dead letters that no list holds.
     /// </summary>
     public AttemptEntry[] Unread() => [.. _unread, .. Of(AttemptKind.UnhandledDeadLetter)];
 
@@ -111,15 +113,23 @@ internal sealed class AttemptLog
             ? AttemptKind.UnhandledDeadLetter
             : AttemptKind.DeadLettered;
 
-        _entries.Add(
-            new AttemptEntry(
-                kind,
-                item,
-                item.Message ?? last?.Message,
-                envelope,
-                handler,
-                Attempt: null,
-                exception));
+        var entry = new AttemptEntry(
+            kind,
+            item,
+            item.Message ?? last?.Message,
+            envelope,
+            handler,
+            Attempt: null,
+            exception);
+        _entries.Add(entry);
+
+        // A handler can succeed, or not run at all, and its message still go to the error queue.
+        if (kind == AttemptKind.DeadLettered
+            && !_entries.Exists(
+                e => e.Kind == AttemptKind.Failed && e.Event.DeliveryId == item.DeliveryId))
+        {
+            _unread.Add(entry);
+        }
     }
 
     // Mocha's own consumer of replies is not a handler of the application.

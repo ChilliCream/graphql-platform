@@ -226,6 +226,52 @@ public abstract partial class HarnessContractTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Verify_Should_PrintTheDeadLetter_When_NoAttemptOfItsDeliveryFailed(
+        bool afterTheHandler)
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var host = await StartHostAsync(
+                ContractTopology.ReturningHandlerErrorQueue,
+                builder =>
+                {
+                    builder.AddDiagnosticEventListener(recorder);
+                    builder.AddEventHandler<TransportContractTests.ReturningOrderHandler>();
+                    if (afterTheHandler)
+                    {
+                        UseFailingReceiveAfterTheHandler(builder);
+                    }
+                    else
+                    {
+                        UseFailingConsumeBeforeTheAttempt(builder);
+                    }
+                })
+            .ConfigureAwait(false);
+        await using var hostDisposal = host.ConfigureAwait(false);
+        await PublishCreatedOrderAsync(host, "o1").ConfigureAwait(false);
+        await recorder
+            .WaitAsync(MessageDeliveryKind.DeadLettered, 1, TestToken)
+            .ConfigureAwait(false);
+        await host.Harness.WaitUntilIdleAsync(TestToken).ConfigureAwait(false);
+
+        // act
+        var unread = Assert.Throws<MessageBusTestHarnessException>(host.Harness.Verify);
+        Assert.Single(host.Harness.DeadLettered<OrderCreated>());
+        var read = Record.Exception(host.Harness.Verify);
+
+        // assert
+        Assert.Equal(
+            FailuresNotRead
+            + "  OrderCreated  published outside a handler\n"
+            + "     System.InvalidOperationException: broken",
+            WithoutStackTraces(unread.Message));
+        Assert.Null(read);
+        Assert.Equal(afterTheHandler ? 1 : 0, host.Harness.Consumed().Count);
+    }
+
+    [Theory]
     [InlineData("Failed", true)]
     [InlineData("DeadLettered", true)]
     [InlineData("Failed<OrderCreated>", false)]
@@ -492,6 +538,23 @@ public abstract partial class HarnessContractTests
             new ReceiveMiddlewareConfiguration(
                 static (_, _) => static _ => throw new InvalidOperationException("broken"),
                 "Broken"));
+
+    private static void UseFailingReceiveAfterTheHandler(IMessageBusHostBuilder builder)
+        => builder.UseReceive(
+            new ReceiveMiddlewareConfiguration(
+                static (_, next) => async context =>
+                {
+                    await next(context).ConfigureAwait(false);
+                    throw new InvalidOperationException("broken");
+                },
+                "Broken"));
+
+    private static void UseFailingConsumeBeforeTheAttempt(IMessageBusHostBuilder builder)
+        => builder.UseConsume(
+            new ConsumerMiddlewareConfiguration(
+                static (_, _) => static _ => throw new InvalidOperationException("broken"),
+                "Broken"),
+            before: "Retry");
 
     public sealed class FailingCancelledOrderHandler : IEventHandler<OrderCancelled>
     {

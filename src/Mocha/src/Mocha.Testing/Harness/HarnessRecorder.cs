@@ -109,8 +109,8 @@ internal sealed class HarnessRecorder(TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// The entries of a list of failures or dead letters. The call reads the failed attempts
-    /// recorded so far whose message it covers. A call that fails reads nothing.
+    /// The entries of a list of failures or dead letters. The call reads the failures recorded so
+    /// far whose message it covers. A call that fails reads nothing.
     /// </summary>
     public AttemptEntry[] ReadFailures(AttemptKind kind, string call, Predicate<object?> covers)
     {

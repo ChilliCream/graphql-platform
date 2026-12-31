@@ -884,6 +884,10 @@ public sealed class PostgresTransportContractTests(PostgresFixture fixture) : Tr
                 transport.Endpoint(OrdersQueue).Handler<FailingOrderHandler>();
                 break;
 
+            case ContractTopology.ReturningHandlerErrorQueue:
+                transport.Endpoint(OrdersQueue).Handler<ReturningOrderHandler>();
+                break;
+
             case ContractTopology.ConsumedErrorQueue:
                 transport.Endpoint(OrdersQueue).Handler<FailingOrderHandler>();
                 transport

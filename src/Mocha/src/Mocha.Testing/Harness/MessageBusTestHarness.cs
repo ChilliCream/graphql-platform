@@ -72,7 +72,9 @@ public sealed class MessageBusTestHarness
     /// <remarks>
     /// A failed attempt is read once <see cref="Failed{T}"/> or <see cref="DeadLettered{T}"/> was
     /// called after it, for every message type or for one that its message is assignable to.
-    /// <see cref="MessageBusTestHarnessOptions.AllowUnreadFailures"/> turns off this check only.
+    /// A <see cref="DeadLettered{T}"/> entry of a delivery without a failed attempt throws too,
+    /// until it is read by the same rule.
+    /// <see cref="MessageBusTestHarnessOptions.AllowUnreadFailures"/> turns off these checks only.
     /// </remarks>
     /// <exception cref="MessageBusTestHarnessException">
     /// The host is busy, a failure was not read, a message went to an error queue without a

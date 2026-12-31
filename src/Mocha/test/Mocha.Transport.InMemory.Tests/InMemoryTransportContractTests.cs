@@ -380,6 +380,13 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
                     .FaultEndpoint(new Uri($"memory:///q/{OrdersErrorQueue}"));
                 break;
 
+            case ContractTopology.ReturningHandlerErrorQueue:
+                transport
+                    .Queue(OrdersQueue)
+                    .Handler<ReturningOrderHandler>()
+                    .FaultEndpoint(new Uri($"memory:///q/{OrdersErrorQueue}"));
+                break;
+
             case ContractTopology.ConsumedErrorQueue:
                 transport
                     .Queue(OrdersQueue)

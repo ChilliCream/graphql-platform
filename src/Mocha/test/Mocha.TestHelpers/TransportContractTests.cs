@@ -11,7 +11,8 @@ public enum ContractTopology
     UnhandledMessage,
     NoErrorQueue,
     UnconsumedErrorQueue,
-    ConsumedErrorQueue
+    ConsumedErrorQueue,
+    ReturningHandlerErrorQueue
 }
 
 public sealed class ContractBus(ServiceProvider provider, Func<ValueTask> cleanup) : IAsyncDisposable
@@ -542,6 +543,12 @@ public abstract class TransportContractTests
     {
         public ValueTask HandleAsync(OrderCreated message, CancellationToken cancellationToken)
             => throw new InvalidOperationException("The contract handler failed.");
+    }
+
+    public sealed class ReturningOrderHandler : IEventHandler<OrderCreated>
+    {
+        public ValueTask HandleAsync(OrderCreated message, CancellationToken cancellationToken)
+            => default;
     }
 
     public sealed class FailureBudget(int failures)

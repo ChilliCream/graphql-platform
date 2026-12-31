@@ -95,7 +95,7 @@ internal sealed class HarnessTree
     }
 
     /// <summary>
-    /// Renders failed attempts and dead letters that no handler caused, with their exceptions.
+    /// Renders failed attempts and dead letters without one, with their exceptions.
     /// </summary>
     public string Render(IReadOnlyList<AttemptEntry> failures)
     {
@@ -109,8 +109,8 @@ internal sealed class HarnessTree
         {
             AppendMessage(text, failed.First().Event);
 
-            // No handler caused such a dead letter, so it has no line of its own.
-            foreach (var dead in failed.Where(f => f.Kind == AttemptKind.UnhandledDeadLetter))
+            // No attempt of a handler failed for a dead letter, so it has no line of its own.
+            foreach (var dead in failed.Where(f => f.Kind != AttemptKind.Failed))
             {
                 AppendException(text, "     ", dead.Exception);
             }
