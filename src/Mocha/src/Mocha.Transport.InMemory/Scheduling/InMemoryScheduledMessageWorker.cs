@@ -185,6 +185,7 @@ internal sealed class InMemoryScheduledMessageWorker(
             }
 
             activity?.Dispose();
+            entry.Taken?.Release();
         }
     }
 

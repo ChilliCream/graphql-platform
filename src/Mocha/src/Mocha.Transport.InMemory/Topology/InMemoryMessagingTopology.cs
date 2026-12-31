@@ -33,7 +33,13 @@ public sealed class InMemoryMessagingTopology(InMemoryMessagingTransport transpo
 
     internal InMemoryMessagingTransport MessagingTransport => Transport;
 
-    internal void DropQueuedItems(MessageDeliveryObservers? observers)
+    /// <summary>
+    /// Removes the queued items of every queue.
+    /// </summary>
+    /// <returns>
+    /// A task that completes when the items that a consumer had already taken are disposed.
+    /// </returns>
+    internal Task DropQueuedItems(MessageDeliveryObservers? observers)
     {
         InMemoryQueue[] queues;
 
@@ -42,10 +48,7 @@ public sealed class InMemoryMessagingTopology(InMemoryMessagingTransport transpo
             queues = [.. _queues];
         }
 
-        foreach (var queue in queues)
-        {
-            queue.DropQueuedItems(observers);
-        }
+        return Task.WhenAll(Array.ConvertAll(queues, queue => queue.DropQueuedItems(observers)));
     }
 
     public InMemoryTopic GetOrAddTopic(

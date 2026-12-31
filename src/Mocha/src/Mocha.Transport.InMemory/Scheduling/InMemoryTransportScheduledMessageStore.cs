@@ -19,6 +19,7 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
     private readonly Lock _lock = new();
     private readonly SortedSet<ScheduledEntry> _ordered = [with(ScheduledEntryComparer.Instance)];
     private readonly Dictionary<Guid, ScheduledEntry> _byId = [];
+    private readonly InFlightMessages _taken = new();
     private readonly MessageBusSchedulerSignal _signal = new(timeProvider);
 
     /// <summary>
@@ -94,7 +95,8 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
 
     /// <summary>
     /// Atomically removes and returns the earliest entry whose scheduled time is at or before
-    /// <paramref name="now"/>, if any.
+    /// <paramref name="now"/>, if any. The caller releases <see cref="ScheduledEntry.Taken"/> once
+    /// it has sent or given up the entry.
     /// </summary>
     public bool TryTakeDue(DateTimeOffset now, [NotNullWhen(true)] out ScheduledEntry? entry)
     {
@@ -108,6 +110,7 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
                 {
                     _ordered.Remove(min);
                     _byId.Remove(min.Id);
+                    min.Taken = _taken.Add();
                     entry = min;
 
                     return true;
@@ -118,6 +121,23 @@ internal sealed class InMemoryTransportScheduledMessageStore(TimeProvider timePr
         entry = null;
 
         return false;
+    }
+
+    /// <summary>
+    /// Removes every entry.
+    /// </summary>
+    /// <returns>
+    /// A task that completes when the entries that were already taken are released.
+    /// </returns>
+    public Task ClearAsync()
+    {
+        lock (_lock)
+        {
+            _ordered.Clear();
+            _byId.Clear();
+
+            return _taken.WaitForCurrentAsync();
+        }
     }
 
     /// <summary>
@@ -156,6 +176,12 @@ internal sealed class ScheduledEntry(
     /// Gets the address of the dispatch endpoint that sends the message, or <c>null</c> for a reply.
     /// </summary>
     public Uri? EndpointAddress { get; } = endpointAddress;
+
+    /// <summary>
+    /// Gets or sets the count that holds the entry while it is taken from the store and not yet
+    /// sent.
+    /// </summary>
+    public InFlightMessages.Generation? Taken { get; set; }
 }
 
 /// <summary>

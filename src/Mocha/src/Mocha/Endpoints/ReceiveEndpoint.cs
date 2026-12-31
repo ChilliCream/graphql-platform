@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mocha.Features;
@@ -24,6 +25,13 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     private ReceiveDelegate _pipeline = null!;
 
     private RuntimeState? _runtimeState;
+
+    private readonly Lock _deliveryLock = new();
+    private CancellationTokenSource _discard = new();
+    private DeliveryToken? _deliveryToken;
+    private TaskCompletionSource? _deliveriesEnded;
+    private int _runningDeliveries;
+    private bool _isDiscarding;
 
     /// <summary>
     /// Gets the endpoint configuration that was applied during initialization.
@@ -90,7 +98,9 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     /// Allocates a scoped <see cref="IServiceProvider"/>, retrieves a pooled
     /// <see cref="ReceiveContext"/>, configures it via <paramref name="configure"/>, and
     /// executes the compiled middleware pipeline. Exceptions that escape the pipeline are
-    /// logged at the Critical level unless message processing was cancelled.
+    /// logged at the Critical level unless message processing was cancelled. While the running host
+    /// discards its messages, the pipeline does not run and a delivery that the discard cancels
+    /// returns normally, so that the transport settles it.
     /// </remarks>
     /// <typeparam name="TState">The type of caller-provided state passed to the configure action.</typeparam>
     /// <param name="configure">
@@ -106,49 +116,186 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var logger = _runtimeState!.Logger;
-        var services = _runtimeState!.ServiceProvider;
-        var pools = _runtimeState.Pools;
-        var lazyRuntime = _runtimeState.LazyRuntime;
-
-        var scope = services.CreateAsyncScope();
+        if (!TryBeginDelivery(cancellationToken, out var delivery))
+        {
+            return;
+        }
 
         try
         {
-            var context = pools.ReceiveContext.Get();
+            var logger = _runtimeState!.Logger;
+            var services = _runtimeState!.ServiceProvider;
+            var pools = _runtimeState.Pools;
+            var lazyRuntime = _runtimeState.LazyRuntime;
+
+            var scope = services.CreateAsyncScope();
+
             try
             {
-                context.Initialize(
-                    scope.ServiceProvider,
-                    this,
-                    lazyRuntime.Runtime,
-                    cancellationToken);
+                var context = pools.ReceiveContext.Get();
+                try
+                {
+                    context.Initialize(
+                        scope.ServiceProvider,
+                        this,
+                        lazyRuntime.Runtime,
+                        delivery.Token);
 
-                configure(context, state);
+                    configure(context, state);
 
-                var accessor = scope.ServiceProvider.GetRequiredService<ConsumeContextAccessor>();
-                accessor.Context = context;
+                    var accessor = scope.ServiceProvider
+                        .GetRequiredService<ConsumeContextAccessor>();
+                    accessor.Context = context;
 
-                await _pipeline(context).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-            {
-                // exceptions should technically never bubble up here.
-                using var _ = logger.BeginMessageScope(LogLevel.Critical, context);
-                logger.LogCritical(ex, "Error processing message");
-                throw;
+                    await _pipeline(context).ConfigureAwait(false);
+                }
+                catch (Exception) when (delivery.IsDiscarded
+                    && !cancellationToken.IsCancellationRequested)
+                {
+                    // The discard cancelled the delivery, so the transport settles it like a
+                    // handled one.
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // exceptions should technically never bubble up here.
+                    using var _ = logger.BeginMessageScope(LogLevel.Critical, context);
+                    logger.LogCritical(ex, "Error processing message");
+                    throw;
+                }
+                finally
+                {
+                    var accessor = scope.ServiceProvider
+                        .GetRequiredService<ConsumeContextAccessor>();
+                    accessor.Context = null;
+                    pools.ReceiveContext.Return(context);
+                }
             }
             finally
             {
-                var accessor = scope.ServiceProvider.GetRequiredService<ConsumeContextAccessor>();
-                accessor.Context = null;
-                pools.ReceiveContext.Return(context);
+                await scope.DisposeAsync().ConfigureAwait(false);
             }
         }
         finally
         {
-            await scope.DisposeAsync().ConfigureAwait(false);
+            EndDelivery(delivery);
         }
+    }
+
+    /// <summary>
+    /// Cancels the running deliveries and runs no new one until <see cref="EndDiscard"/> is called.
+    /// </summary>
+    /// <returns>A task that completes when the cancellation callbacks have run.</returns>
+    internal Task BeginDiscardAsync()
+    {
+        lock (_deliveryLock)
+        {
+            _isDiscarding = true;
+
+            // CancelAsync runs the callbacks of the handlers on the thread pool, outside the lock.
+            return _discard.CancelAsync();
+        }
+    }
+
+    /// <summary>
+    /// Returns a task that completes when no delivery runs.
+    /// </summary>
+    internal Task WaitForDeliveriesAsync(CancellationToken cancellationToken)
+    {
+        lock (_deliveryLock)
+        {
+            if (_runningDeliveries == 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            _deliveriesEnded ??= new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+            return _deliveriesEnded.Task.WaitAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Runs new deliveries again. A delivery that still runs stays cancelled.
+    /// </summary>
+    internal void EndDiscard()
+    {
+        DeliveryToken? unused;
+
+        lock (_deliveryLock)
+        {
+            _discard = new CancellationTokenSource();
+            unused = RetireDeliveryTokenUnsafe();
+            _isDiscarding = false;
+        }
+
+        unused?.Dispose();
+    }
+
+    private bool TryBeginDelivery(
+        CancellationToken transportToken,
+        [NotNullWhen(true)] out DeliveryToken? delivery)
+    {
+        DeliveryToken? unused = null;
+
+        lock (_deliveryLock)
+        {
+            if (_isDiscarding)
+            {
+                delivery = null;
+                return false;
+            }
+
+            if (_deliveryToken is null || _deliveryToken.TransportToken != transportToken)
+            {
+                unused = RetireDeliveryTokenUnsafe();
+                _deliveryToken = new DeliveryToken(transportToken, _discard.Token);
+            }
+
+            delivery = _deliveryToken;
+            delivery.RunningDeliveries++;
+            _runningDeliveries++;
+        }
+
+        unused?.Dispose();
+        return true;
+    }
+
+    private void EndDelivery(DeliveryToken delivery)
+    {
+        bool isUnused;
+        TaskCompletionSource? ended = null;
+
+        lock (_deliveryLock)
+        {
+            isUnused = --delivery.RunningDeliveries == 0 && delivery != _deliveryToken;
+
+            if (--_runningDeliveries == 0)
+            {
+                ended = _deliveriesEnded;
+                _deliveriesEnded = null;
+            }
+        }
+
+        // Disposing waits for a running cancellation callback, which can need the lock.
+        if (isUnused)
+        {
+            delivery.Dispose();
+        }
+
+        ended?.TrySetResult();
+    }
+
+    /// <summary>
+    /// Stops handing out the current delivery token. Returns it when the caller has to dispose it,
+    /// because no delivery holds it.
+    /// </summary>
+    private DeliveryToken? RetireDeliveryTokenUnsafe()
+    {
+        var retired = _deliveryToken;
+        _deliveryToken = null;
+
+        return retired is { RunningDeliveries: 0 } ? retired : null;
     }
 
     /// <summary>
@@ -404,6 +551,35 @@ public abstract class ReceiveEndpoint(MessagingTransport transport) : IReceiveEn
         public required IMessagingPools Pools { get; init; }
         public required IServiceProvider ServiceProvider { get; init; }
         public required ILazyMessagingRuntime LazyRuntime { get; init; }
+    }
+
+    /// <summary>
+    /// The token of the deliveries that a transport runs with the same token. It is cancelled by
+    /// that token or by a discard.
+    /// </summary>
+    // The deliveries share one linked source, so that a delivery does not allocate its own.
+    private sealed class DeliveryToken : IDisposable
+    {
+        private readonly CancellationTokenSource _source;
+        private readonly CancellationToken _discardToken;
+
+        public DeliveryToken(CancellationToken transportToken, CancellationToken discardToken)
+        {
+            TransportToken = transportToken;
+            _discardToken = discardToken;
+            _source = CancellationTokenSource.CreateLinkedTokenSource(transportToken, discardToken);
+            Token = _source.Token;
+        }
+
+        public CancellationToken TransportToken { get; }
+
+        public CancellationToken Token { get; }
+
+        public bool IsDiscarded => _discardToken.IsCancellationRequested;
+
+        public int RunningDeliveries { get; set; }
+
+        public void Dispose() => _source.Dispose();
     }
 }
 

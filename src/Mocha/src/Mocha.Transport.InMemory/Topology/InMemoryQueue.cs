@@ -11,6 +11,8 @@ namespace Mocha.Transport.InMemory;
 public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>, IInMemoryResource
 {
     private readonly Channel<InMemoryQueueItem> _channel = Channel.CreateUnbounded<InMemoryQueueItem>();
+    private readonly InFlightMessages _undisposed = new();
+    private readonly Lock _lock = new();
 
     private ImmutableArray<InMemoryBinding> _bindings = [];
     private InMemoryMessagingTransport? _transport;
@@ -70,7 +72,13 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
                 });
         }
 
-        return _channel.Writer.WriteAsync(item, CancellationToken.None);
+        // Counted and written as one step, so that a drop finds in the channel every item it waits
+        // for.
+        lock (_lock)
+        {
+            item.Undisposed = _undisposed.Add();
+            return _channel.Writer.WriteAsync(item, CancellationToken.None);
+        }
     }
 
     internal bool HasReceiver => Volatile.Read(ref _receivers) > 0;
@@ -79,8 +87,21 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
 
     internal void RemoveReceiver() => Interlocked.Decrement(ref _receivers);
 
-    internal void DropQueuedItems(MessageDeliveryObservers? observers)
+    /// <summary>
+    /// Removes the queued items.
+    /// </summary>
+    /// <returns>
+    /// A task that completes when the items that a consumer had already taken are disposed.
+    /// </returns>
+    internal Task DropQueuedItems(MessageDeliveryObservers? observers)
     {
+        Task disposed;
+
+        lock (_lock)
+        {
+            disposed = _undisposed.WaitForCurrentAsync();
+        }
+
         while (_channel.Reader.TryRead(out var item))
         {
             using (item)
@@ -99,6 +120,8 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
                 }
             }
         }
+
+        return disposed;
     }
 
     /// <summary>
@@ -144,12 +167,16 @@ public class InMemoryQueueItem : IDisposable
 
     internal string DeliveryId { get; } = Guid.NewGuid().ToString("D");
 
+    internal InFlightMessages.Generation? Undisposed { get; set; }
+
     /// <summary>
     /// Returns the rented buffer to the shared array pool.
     /// </summary>
     public void Dispose()
     {
         ArrayPool<byte>.Shared.Return(_buffer);
+        Undisposed?.Release();
+        Undisposed = null;
     }
 
     /// <summary>

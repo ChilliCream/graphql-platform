@@ -798,6 +798,9 @@ public sealed class ReceiveDeadLetterMiddlewareTests : ReceiveMiddlewareTestBase
         public MessageType? GetMessageType(string? identity) => null;
 
         public MessagingTransport? GetTransport(Uri address) => null;
+
+        public ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 
     private sealed class StubTransport : MessagingTransport

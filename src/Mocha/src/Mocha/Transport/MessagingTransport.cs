@@ -97,6 +97,11 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
     public virtual bool ReportsQueueDeliveries => false;
 
     /// <summary>
+    /// Whether <see cref="ClearMessagesAsync"/> of this transport empties its queues.
+    /// </summary>
+    internal virtual bool CanClearMessages => false;
+
+    /// <summary>
     /// The convention registry scoped to this transport, applied during routing and endpoint configuration.
     /// </summary>
     public IConventionRegistry Conventions { get; protected set; } = null!;
@@ -335,6 +340,18 @@ public abstract partial class MessagingTransport : IAsyncDisposable, IFeaturePro
             }
         }
     }
+
+    /// <summary>
+    /// Removes every message from every queue of the topology of this transport, including the
+    /// queues that it only sends to. On a broker that hosts share, this also removes what the host
+    /// sent to a queue of another host.
+    /// </summary>
+    /// <param name="cancellationToken">
+    /// A token to stop waiting. What was not yet removed stays.
+    /// </param>
+    /// <exception cref="NotSupportedException">The transport cannot empty its queues.</exception>
+    public virtual ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
+        => ValueTask.FromException(ThrowHelper.TransportCannotClearMessages(Name));
 
     /// <summary>
     /// Called before receive endpoints are started, allowing derived transports to perform

@@ -39,6 +39,7 @@ public sealed class MessagingRuntime(
     IEndpointRouter endpointRouter,
     IFeatureCollection features) : IMessagingRuntime, IAsyncDisposable
 {
+    private readonly SemaphoreSlim _clearLock = new(1, 1);
     private bool _stopped;
     private bool _disposed;
 
@@ -119,6 +120,85 @@ public sealed class MessagingRuntime(
     public MessagingTransport? GetTransport(Uri address)
     {
         return transports.FirstOrDefault(t => t.Schema == address.Scheme);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
+    {
+        await _clearLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            foreach (var transport in transports)
+            {
+                if (transport is { IsStarted: true, CanClearMessages: false })
+                {
+                    // The transport throws here, before a handler is cancelled.
+                    await transport.ClearMessagesAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            var endpoints = transports.SelectMany(static t => t.ReceiveEndpoints).ToArray();
+            var cancellations = Array.ConvertAll(endpoints, static e => e.BeginDiscardAsync());
+
+            try
+            {
+                await Task
+                    .WhenAll(cancellations)
+                    .WaitAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                await WaitForDeliveriesAsync(endpoints, cancellationToken).ConfigureAwait(false);
+
+                // Each step only feeds the ones after it, so one pass removes everything.
+                foreach (var store in GetPendingMessageStores())
+                {
+                    await store.ClearAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                foreach (var transport in transports)
+                {
+                    if (transport.IsStarted)
+                    {
+                        await transport.ClearMessagesAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                await WaitForDeliveriesAsync(endpoints, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                foreach (var endpoint in endpoints)
+                {
+                    endpoint.EndDiscard();
+                }
+            }
+        }
+        finally
+        {
+            _clearLock.Release();
+        }
+    }
+
+    private static async ValueTask WaitForDeliveriesAsync(
+        ReceiveEndpoint[] endpoints,
+        CancellationToken cancellationToken)
+    {
+        foreach (var endpoint in endpoints)
+        {
+            await endpoint.WaitForDeliveriesAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private IEnumerable<IPendingMessageStore> GetPendingMessageStores()
+    {
+        var applicationServices = services
+            .GetRequiredService<IRootServiceProviderAccessor>()
+            .ServiceProvider;
+
+        return services
+            .GetServices<IPendingMessageStore>()
+            .Concat(applicationServices.GetServices<IPendingMessageStore>())
+            .OrderBy(static store => store.Order);
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Mocha.Features;
 using Mocha.Middlewares;
+using Mocha.Transport.InMemory.Scheduling;
 
 namespace Mocha.Transport.InMemory;
 
@@ -31,11 +32,14 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
 
     private InMemoryMessagingTopology _topology = null!;
     private FaultTargets? _faultTargets;
+    private InMemoryTransportScheduledMessageStore? _scheduledMessages;
 
     /// <inheritdoc />
     public override MessagingTopology Topology => _topology;
 
     public override bool ReportsQueueDeliveries => true;
+
+    internal override bool CanClearMessages => true;
 
     internal MessageDeliveryObservers? Observers { get; private set; }
 
@@ -63,6 +67,10 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
         };
         _topology = new InMemoryMessagingTopology(this, builder.Uri);
         Observers = context.Services.GetService<MessageDeliveryObservers>();
+        _scheduledMessages = context.Services
+            .GetRequiredService<IRootServiceProviderAccessor>()
+            .ServiceProvider
+            .GetService<InMemoryTransportScheduledMessageStore>();
 
         var config = (InMemoryTransportConfiguration)Configuration;
 
@@ -273,9 +281,39 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
         return new InMemoryDispatchEndpoint(this);
     }
 
+    /// <summary>
+    /// Removes the scheduled messages and every message from every queue of the topology of this
+    /// transport, including the queues that it only sends to. The call also waits for the messages
+    /// that were already taken from a queue or from the scheduled messages.
+    /// </summary>
+    /// <inheritdoc />
+    public override async ValueTask ClearMessagesAsync(CancellationToken cancellationToken)
+    {
+        // The scheduled messages go first, because they are sent into the queues.
+        if (_scheduledMessages is not null)
+        {
+            await _scheduledMessages
+                .ClearAsync()
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        await _topology
+            .DropQueuedItems(Observers)
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // A message that was already taken can be copied to an error queue until it is disposed.
+        await _topology
+            .DropQueuedItems(Observers)
+            .WaitAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public override ValueTask DisposeAsync()
     {
-        _topology?.DropQueuedItems(Observers);
+        // Disposal does not wait for the items that a consumer still holds.
+        _ = _topology?.DropQueuedItems(Observers);
         return ValueTask.CompletedTask;
     }
 

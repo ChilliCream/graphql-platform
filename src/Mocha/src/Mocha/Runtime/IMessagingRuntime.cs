@@ -63,4 +63,18 @@ public interface IMessagingRuntime : IMessagingRuntimeContext
     /// <param name="address">The address URI whose scheme identifies the transport.</param>
     /// <returns>The messaging transport, or <c>null</c> if no matching transport is found.</returns>
     MessagingTransport? GetTransport(Uri address);
+
+    /// <summary>
+    /// Cancels the running handlers, waits until they have ended, and removes the messages of every
+    /// <see cref="IPendingMessageStore"/> and of the started transports, while the bus keeps
+    /// running. The messages are lost, also those in queues that this host only sends to.
+    /// </summary>
+    /// <param name="cancellationToken">
+    /// A token to stop waiting, for example for a handler that ignores its token. What was not yet
+    /// removed stays.
+    /// </param>
+    /// <exception cref="NotSupportedException">
+    /// A started transport cannot empty its queues.
+    /// </exception>
+    ValueTask ClearMessagesAsync(CancellationToken cancellationToken);
 }
