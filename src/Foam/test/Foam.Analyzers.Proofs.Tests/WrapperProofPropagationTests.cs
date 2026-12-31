@@ -33,9 +33,9 @@ public sealed class WrapperProofPropagationTests
         {
             // act
             var (run, library) = Run(
-                "from p in GetItem(Id) where CanWrite(p) from y in Outer(p, GetItem(Id)) from w in Write(p) select w.Id",
+                "from p in GetItem(Id) where CanWrite(p) from y in App.S.Outer(p, GetItem(Id)) from w in Write(p) select w.Id",
                 setup,
-                "[Step] public partial record " + outer);
+                "public static partial class S { [Step] public partial record " + outer + " }");
 
             // assert
             Assert.Empty(await run.AnalyzeAsync());
@@ -52,9 +52,9 @@ public sealed class WrapperProofPropagationTests
         {
             // act
             var (run, _) = Run(
-                "from p in GetItem(Id) where CanWrite(p) from y in Outer(p, GetItem(Id)) select y.Id",
+                "from p in GetItem(Id) where CanWrite(p) from y in App.S.Outer(p, GetItem(Id)) select y.Id",
                 setup,
-                "[Step] public partial record Outer<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Guarded(Value, Next); }");
+                "public static partial class S { [Step] public partial record Outer<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Guarded(Value, Next); } }");
 
             // assert
             var issue = Assert.Single(await run.AnalyzeAsync());

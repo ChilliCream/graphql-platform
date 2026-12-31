@@ -24,7 +24,7 @@ public sealed class ReferencedWrapperTests
     private const string Wrappers =
         Header
         + """
-            using static Lib.Steps;
+            using static Lib.SExtensions;
             namespace Lib;
             public static class Log
             {
@@ -32,39 +32,48 @@ public sealed class ReferencedWrapperTests
                 public static void Add(string entry) { lock (s_entries) { s_entries.Add(entry); } }
                 public static string Take() { lock (s_entries) { var text = string.Join(", ", s_entries); s_entries.Clear(); return text; } }
             }
-            [Step] public readonly partial record struct Note(string Text) { private void Execute() => Log.Add(Text); }
-            [Step] public readonly partial record struct Far(int Id)
+            public static partial class S
             {
-                private int Execute() { Log.Add($"far {Id}"); return Id * 10 + 1; }
+                [Step] public readonly partial record struct Note(string Text) { private void Execute() => Log.Add(Text); }
+                [Step] public readonly partial record struct Far(int Id)
+                {
+                    private int Execute() { Log.Add($"far {Id}"); return Id * 10 + 1; }
+                }
+                [Step] public readonly partial record struct Hold<T>(T Value) { private T Execute() => Value; }
             }
-            [Step] public readonly partial record struct Hold<T>(T Value) { private T Execute() => Value; }
             public sealed record Rejected(int Id);
-            [Step] public readonly partial record struct Reject(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Id < 1 ? Error(new Rejected(Id)) : Ok(Id);
-            }
-            [Step] public sealed partial record Transaction<T>(IStep<T> Next)
-            {
-                private IStep<T> Execute() => Note("begin").Then(Next).Do(Note("commit"));
-            }
-            [Step] public sealed partial record UnitOfWork<T>(IStep<T> Next)
-            {
-                private IStep<T> Execute() => Note("open").Then(Next).Do(Note("save"));
-            }
-            [Step] public sealed partial record Tagged<T>(IStep<T> Next, string Tag)
-            {
-                private IStep<T> Execute() => Note(Tag).Then(Next);
-            }
-            [Step] public sealed partial record Labeled<T>(object? Label, IStep<T> Next, int Number)
-            {
-                private IStep<T> Execute() => Note($"{Number} {Label}").Then(Next);
-            }
-            [Step] public sealed partial record Between<T, TNote>(IStep<T> Next, TNote First, TNote Last)
-            {
-                private IStep<T> Execute()
-                    => Note($"{typeof(TNote)} {First}").Then(Next).Do(Note($"{typeof(TNote)} {Last}"));
+                [Step] public readonly partial record struct Reject(int Id)
+                {
+                    private Result<int> Execute() => Id < 1 ? Error(new Rejected(Id)) : Ok(Id);
+                }
+                [Step] public sealed partial record Transaction<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Note("begin").Then(Next).Do(Note("commit"));
+                }
+                [Step] public sealed partial record UnitOfWork<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Note("open").Then(Next).Do(Note("save"));
+                }
+                [Step] public sealed partial record Tagged<T>(IStep<T> Next, string Tag)
+                {
+                    private IStep<T> Execute() => Note(Tag).Then(Next);
+                }
+                [Step] public sealed partial record Labeled<T>(object? Label, IStep<T> Next, int Number)
+                {
+                    private IStep<T> Execute() => Note($"{Number} {Label}").Then(Next);
+                }
             }
             """;
+
+    private const string BetweenStep = """
+        [Step] public sealed partial record Between<T, TNote>(IStep<T> Next, TNote First, TNote Last)
+        {
+            private IStep<T> Execute()
+                => Note($"{typeof(TNote)} {First}").Then(Next).Do(Note($"{typeof(TNote)} {Last}"));
+        }
+        """;
 
     // An int constant fits this wrapper, and an int variable does not.
     private const string NarrowWrappers =
@@ -98,16 +107,8 @@ public sealed class ReferencedWrapperTests
             $"async Task<Result<int>> Execute() {{ await Task.Yield(); Lib.Log.Add($\"load {{Id}}\"); return {Fails}; }}")
     ];
 
-    private static readonly Lazy<byte[]> s_library = new(static () =>
-    {
-        var test = new CompilationTest(Wrappers, "Library");
-        test.Add(NarrowWrappers, "NarrowWrappers.cs");
-        var run = test.Run();
-        run.AssertValid();
-        using var image = new MemoryStream();
-        Assert.True(run.Output.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);
-        return image.ToArray();
-    });
+    private static readonly Lazy<byte[]> s_library = new(static () => BuildLibrary(legacyBetween: false));
+    private static readonly Lazy<byte[]> s_legacyBetweenLibrary = new(static () => BuildLibrary(legacyBetween: true));
 
     [Theory]
     [InlineData("Transaction(Load(Id))")]
@@ -196,10 +197,10 @@ public sealed class ReferencedWrapperTests
         => AssertSameResultAsync(body);
 
     [Theory]
-    [InlineData("Transaction(new Load(Id).Then(a => Load(a)))")]
-    [InlineData("Transaction(Load(Id).Then(a => new Load(a)))")]
-    [InlineData("Transaction(Id > 1 ? new Load(Id) : new Load(2))")]
-    [InlineData("Transaction(new Keep<int>(Id).Finally(Save()))")]
+    [InlineData("Transaction(new S.Load(Id).Then(a => Load(a)))")]
+    [InlineData("Transaction(Load(Id).Then(a => new S.Load(a)))")]
+    [InlineData("Transaction(Id > 1 ? new S.Load(Id) : new S.Load(2))")]
+    [InlineData("Transaction(new App.S.Keep<int>(Id).Finally(Save()))")]
     public Task Generate_Should_GiveTheResultOfOneProject_When_AReferencedWrapperTakesAConstructedStep(string body)
         => AssertSameResultAsync(body);
 
@@ -497,7 +498,7 @@ public sealed class ReferencedWrapperTests
     [InlineData("Labeled(FindText(Id), Load(Id), 4)")]
     [InlineData("Labeled(next: Load(Id), label: FindText(Id), number: 4)")]
     [InlineData("Labeled(number: 4, label: FindText(Id), next: Load(Id))")]
-    [InlineData("Between<int, FindName>(first: FindName(Id), next: Load(Id), last: FindName(Id))")]
+    [InlineData("Lib.S.Between<int, App.S.FindName>(first: FindName(Id), next: Load(Id), last: FindName(Id))")]
     public Task Generate_Should_PreserveValueInputs_When_AWrapperTakesAStepAsAValue(string body)
         => AssertSameResultAsync(body, leaves: s_leaves[..1]);
 
@@ -519,7 +520,7 @@ public sealed class ReferencedWrapperTests
 
         // assert
         Assert.Equal(
-            [$"Argument {position}: cannot convert from 'App.FindName' to 'int'"],
+            [$"Argument {position}: cannot convert from 'App.S.FindName' to 'int'"],
             run.Output.GetDiagnostics(TestContext.Current.CancellationToken)
                 .Where(static diagnostic =>
                     diagnostic.Id == "CS1503" && diagnostic.Location.SourceTree?.FilePath == "Steps.cs"
@@ -539,8 +540,8 @@ public sealed class ReferencedWrapperTests
         var referenced = Create(body, leaves, isReferenced: true, result);
 
         // act
-        var expected = await RunAsync(local, isReferenced: false, compareNotes);
-        var actual = await RunAsync(referenced, isReferenced: true, compareNotes);
+        var expected = await RunAsync(local, libraryImage: null, compareNotes);
+        var actual = await RunAsync(referenced, ReadLibrary(body), compareNotes);
 
         // assert
         Assert.Equal(5 * leaves.Length, expected.Compiled.Length);
@@ -551,7 +552,7 @@ public sealed class ReferencedWrapperTests
 
     private static async Task<(string[] Compiled, string[] Walked)> RunAsync(
         CompilationTest test,
-        bool isReferenced,
+        byte[]? libraryImage,
         bool withNotes)
     {
         var run = test.Run();
@@ -560,9 +561,9 @@ public sealed class ReferencedWrapperTests
         var context = new AssemblyLoadContext(nameof(ReferencedWrapperTests), isCollectible: true);
         try
         {
-            if (isReferenced)
+            if (libraryImage is not null)
             {
-                using var library = new MemoryStream(s_library.Value);
+                using var library = new MemoryStream(libraryImage);
                 context.LoadFromStream(library);
             }
             using var image = new MemoryStream();
@@ -599,9 +600,12 @@ public sealed class ReferencedWrapperTests
             $$"""
             namespace App.{{leaf.Name}}
             {
-                using static App.{{leaf.Name}}.Steps;
-                [Step] public readonly partial record struct Load(int Id) { private {{leaf.Execute}} }
-                [Step] public sealed partial record Work(int Id) { private IStep<int> Execute() => Load(Id).Do(_ => Save()); }
+                using static App.{{leaf.Name}}.SExtensions;
+                public static partial class S
+                {
+                    [Step] public readonly partial record struct Load(int Id) { private {{leaf.Execute}} }
+                    [Step] public sealed partial record Work(int Id) { private IStep<int> Execute() => new Load(Id).Do(_ => Save()); }
+                }
                 [Step] public sealed partial record Run(int Id)
                 {
                     private IStep<{{result}}> Execute() => {{body}};
@@ -613,14 +617,16 @@ public sealed class ReferencedWrapperTests
         var runs = leaves.Select(leaf =>
             $"await AddAsync({leaf.Name}.Run.Plan, static id => new {leaf.Name}.Run(id));\n"
         );
+        var legacyBetween = UsesLegacyBetween(body);
+        var betweenImports = legacyBetween ? "using static Lib.Steps; using static Narrow.Steps;" : "";
         var test = new CompilationTest(
             Header
                 + $$"""
                 using Lib;
                 using App;
-                using static Lib.Steps;
-                using static Narrow.Steps;
-                using static App.Steps;
+                using static Lib.SExtensions;
+                using static App.SExtensions;
+                {{betweenImports}}
                 using static App.Helpers;
 
                 namespace App
@@ -644,40 +650,43 @@ public sealed class ReferencedWrapperTests
                         public static int Describe(this int value) => value;
                         public static string? FindText(int id) => id > 1 ? "t" : null;
                     }
-                    [Step] public readonly partial record struct GetAnimal { private Animal Execute() => new(); }
-                    [Step] public readonly partial record struct GetDog { private Dog Execute() => new(); }
-                    [Step] public readonly partial record struct Save { private void Execute() => Lib.Log.Add("saved"); }
-                    [Step] public readonly partial record struct Check { private Result<Unit> Execute() => Ok(); }
-                    [Step] public readonly partial record struct Wait(int Id) { private async Task Execute() => await Task.Yield(); }
-                    [Step] public readonly partial record struct GetName(int Id) { private string Execute() => "n" + Id; }
-                    [Step] public readonly partial record struct FindName(int Id)
+                    public static partial class S
                     {
-                        private string? Execute() => Id > 1 ? "n" + Id : null;
+                        [Step] public readonly partial record struct GetAnimal { private Animal Execute() => new(); }
+                        [Step] public readonly partial record struct GetDog { private Dog Execute() => new(); }
+                        [Step] public readonly partial record struct Save { private void Execute() => Lib.Log.Add("saved"); }
+                        [Step] public readonly partial record struct Check { private Result<Unit> Execute() => Ok(); }
+                        [Step] public readonly partial record struct Wait(int Id) { private async Task Execute() => await Task.Yield(); }
+                        [Step] public readonly partial record struct GetName(int Id) { private string Execute() => "n" + Id; }
+                        [Step] public readonly partial record struct FindName(int Id)
+                        {
+                            private string? Execute() => Id > 1 ? "n" + Id : null;
+                        }
+                        [Step] public readonly partial record struct FindNumber(int Id)
+                        {
+                            private int? Execute() => Id > 1 ? Id : null;
+                        }
+                        [Step] public readonly partial record struct GetPair(int Id)
+                        {
+                            private async Task<(int Left, int Right)> Execute() { await Task.Yield(); return (Id, 2); }
+                        }
+                        [Step] public readonly partial record struct GetBox(int Id) { private Box Execute() => new(Id); }
+                        [Step] public readonly partial record struct Keep<T>(T Value) { private T Execute() => Value; }
+                        [Step] public readonly partial record struct Widen(int Id) { private long Execute() => Id; }
+                        [Step] public sealed partial record Numbered<T>(IStep<T> Next, int Number)
+                        {
+                            private IStep<T> Execute() => Note($"number {Number}").Then(Next);
+                        }
+                        [Step] public sealed partial record Paired<T>(IStep<T> Next, T Other)
+                        {
+                            private IStep<T> Execute() => Note($"other {Other}").Then(Next);
+                        }
+                        [Step] public readonly partial record struct Deny(int Id)
+                        {
+                            private Result<int> Execute() => Id < 0 ? Error(new Missing(Id)) : Ok(Id);
+                        }
+                        [Step] public readonly partial record struct GetErrors { private List<Deny.Error> Execute() => []; }
                     }
-                    [Step] public readonly partial record struct FindNumber(int Id)
-                    {
-                        private int? Execute() => Id > 1 ? Id : null;
-                    }
-                    [Step] public readonly partial record struct GetPair(int Id)
-                    {
-                        private async Task<(int Left, int Right)> Execute() { await Task.Yield(); return (Id, 2); }
-                    }
-                    [Step] public readonly partial record struct GetBox(int Id) { private Box Execute() => new(Id); }
-                    [Step] public readonly partial record struct Keep<T>(T Value) { private T Execute() => Value; }
-                    [Step] public readonly partial record struct Widen(int Id) { private long Execute() => Id; }
-                    [Step] public sealed partial record Numbered<T>(IStep<T> Next, int Number)
-                    {
-                        private IStep<T> Execute() => Note($"number {Number}").Then(Next);
-                    }
-                    [Step] public sealed partial record Paired<T>(IStep<T> Next, T Other)
-                    {
-                        private IStep<T> Execute() => Note($"other {Other}").Then(Next);
-                    }
-                    [Step] public readonly partial record struct Deny(int Id)
-                    {
-                        private Result<int> Execute() => Id < 0 ? Error(new Missing(Id)) : Ok(Id);
-                    }
-                    [Step] public readonly partial record struct GetErrors { private List<Deny.Error> Execute() => []; }
 
                     public static class Host
                     {
@@ -713,12 +722,37 @@ public sealed class ReferencedWrapperTests
 
                 """
                 + string.Concat(compositions),
-            reference: isReferenced ? MetadataReference.CreateFromImage(s_library.Value) : null);
+            reference: isReferenced ? MetadataReference.CreateFromImage(ReadLibrary(body)) : null);
         if (!isReferenced)
         {
-            test.Add(Wrappers, "Wrappers.cs");
-            test.Add(NarrowWrappers, "NarrowWrappers.cs");
+            AddWrappers(test, legacyBetween);
         }
         return test;
+    }
+
+    private static bool UsesLegacyBetween(string body) => body.Contains("=> Between(", StringComparison.Ordinal);
+
+    private static byte[] ReadLibrary(string body)
+        => (UsesLegacyBetween(body) ? s_legacyBetweenLibrary : s_library).Value;
+
+    private static byte[] BuildLibrary(bool legacyBetween)
+    {
+        var test = new CompilationTest("", "Library");
+        AddWrappers(test, legacyBetween);
+        var run = test.Run();
+        run.AssertValid();
+        using var image = new MemoryStream();
+        Assert.True(run.Output.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);
+        return image.ToArray();
+    }
+
+    private static void AddWrappers(CompilationTest test, bool legacyBetween)
+    {
+        var between = legacyBetween ? BetweenStep : "public static partial class S\n{\n" + BetweenStep + "\n}";
+        test.Add(Wrappers + "\n" + between, "Wrappers.cs");
+        if (legacyBetween)
+        {
+            test.Add(NarrowWrappers, "NarrowWrappers.cs");
+        }
     }
 }

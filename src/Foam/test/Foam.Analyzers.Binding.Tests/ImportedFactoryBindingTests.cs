@@ -7,30 +7,33 @@ public sealed class ImportedFactoryBindingTests
         namespace Library;
         public sealed record Denied;
 
-        [Step] public sealed partial record Fetch(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Flow.Error(new Denied());
-        }
+            [Step] public sealed partial record Fetch(int Id)
+            {
+                private Result<int> Execute() => Flow.Error(new Denied());
+            }
 
-        [Step] public sealed partial record Carry<TValue>(IStep<TValue> Next, string Tag)
-        {
-            private IStep<TValue> Execute() => Steps.Fetch(0).Then(Next);
+            [Step] public sealed partial record Carry<TValue>(IStep<TValue> Next, string Tag)
+            {
+                private IStep<TValue> Execute() => new Fetch(0).Then(Next);
+            }
         }
         """;
 
     [Theory]
-    [InlineData("Library.Steps.Fetch(1)")]
+    [InlineData("Library.S.Fetch(1)")]
     [InlineData("Fetch(1)")]
     [InlineData("Flow.Ok(1).Then(Fetch)")]
-    [InlineData("Flow.Ok(1).Then(Library.Steps.Fetch)")]
-    [InlineData("Library.Steps.Carry(Flow.Ok(1), \"stable\")")]
+    [InlineData("Flow.Ok(1).Then(id => Library.S.Fetch(id))")]
+    [InlineData("Library.S.Carry(Flow.Ok(1), \"stable\")")]
     [InlineData("Flow.Ok(1).Carry(\"stable\")")]
     public async Task Link_Should_UseTheDeclaredContract_When_OneReferencedStepMatches(string expression)
     {
         // arrange
         var reference = new CompilationTest(Library, "FactoryLibrary").Run().EmitReference(metadataOnly: true);
         var test = new CompilationTest($$"""
-            global using static Library.Steps;
+            global using static Library.SExtensions;
             using Foam;
             using Library;
             namespace App;
@@ -56,6 +59,48 @@ public sealed class ImportedFactoryBindingTests
                 && parameters[0].Type.ToDisplayString() == "Library.Denied");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Report_Should_RecommendTheGroup_When_AMethodGroupNamesTheGeneratedHolder(bool referenced)
+    {
+        // arrange
+        const string source = """
+            using Foam;
+            using Library;
+            namespace App;
+
+            [Step] public sealed partial record Run
+            {
+                private IStep<int> Execute() => Flow.Ok(1).Then(SExtensions.Fetch);
+            }
+            """;
+        var reference = referenced
+            ? new CompilationTest(Library, "FactoryLibrary").Run().EmitReference(metadataOnly: true)
+            : null;
+        var test = new CompilationTest(source, reference: reference);
+        if (!referenced)
+        {
+            test.Add(Library, "Library.cs");
+        }
+
+        // act
+        var run = test.Run(allowAuthoredErrors: true);
+        var diagnostics = await run.AnalyzeAsync();
+
+        // assert
+        var issue = Assert.Single(diagnostics);
+        Assert.Equal("FOAM210", issue.Id);
+        Assert.Equal(
+            "'SExtensions.Fetch' in 'App.Run' does not name a known step. "
+                + "No visible Foam factory matches 'SExtensions.Fetch'. "
+                + "Call the intended '[Step]' record as '<Group>.<Step>(...)' or create it with 'new'. "
+                + "Do not substitute an arbitrary helper that returns 'IStep<T>'. "
+                + "See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.",
+            issue.GetMessage());
+        Assert.Equal("", issue.Properties["foam.fix"]);
+    }
+
     [Fact]
     public async Task Analyze_Should_RefreshTheFinalCheck_When_ASeparateStepIsEditedAndRepaired()
     {
@@ -63,22 +108,29 @@ public sealed class ImportedFactoryBindingTests
         var reference = new CompilationTest("""
             using Foam;
             namespace Library;
-            [Step] public sealed partial record Fetch(object Value)
+            public static partial class S
             {
-                private Result<int> Execute() => Flow.Ok(1);
+                [Step] public sealed partial record Fetch(object Value)
+                {
+                    private Result<int> Execute() => Flow.Ok(1);
+                }
             }
 
-            public static partial class Steps
+            public static partial class SExtensions
             {
-                public static Fetch Fetch(IStep<int> value) => new(42);
+                extension(S)
+                {
+                    public static S.Fetch Fetch(IStep<int> value) => new(42);
+                }
             }
             """, "FactoryLibrary").Run().EmitReference(metadataOnly: true);
         var test = new CompilationTest("""
             using Foam;
+            using Library;
             namespace App;
             [Step] public sealed partial record Run
             {
-                private IStep<int> Execute() => Library.Steps.Fetch(new Token());
+                private IStep<int> Execute() => S.Fetch(new Token());
             }
             """, reference: reference);
         const string token = """

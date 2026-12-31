@@ -12,11 +12,11 @@ public record E2;
 [Step] public partial record FailTwo { private Result<int> Execute() => Error(new E2()); }
 [Step] public partial record A(int Depth)
 {
-    private IStep<int> Execute() => Depth == 0 ? Steps.FailOne() : Steps.B(Depth - 1);
+    private IStep<int> Execute() => Depth == 0 ? new FailOne() : new B(Depth - 1);
 }
 [Step] public partial record B(int Depth)
 {
-    private IStep<int> Execute() => Depth == 0 ? Steps.FailTwo() : Steps.A(Depth - 1);
+    private IStep<int> Execute() => Depth == 0 ? new FailTwo() : new A(Depth - 1);
 }
 ```
 
@@ -820,7 +820,7 @@ partial record A
         {
             context.CancellationToken.ThrowIfCancellationRequested();
         #line 10 "Steps.cs"
-            context.Runtime.EnsureRecursionStack(typeof(global::Recursion.B), new global::Foam.SourceLocation("Steps.cs", 10, 68));
+            context.Runtime.EnsureRecursionStack(typeof(global::Recursion.B), new global::Foam.SourceLocation("Steps.cs", 10, 66));
         #line 10 "Steps.cs"
             var bResult = await context.CallAsync<global::System.Int32, global::Recursion.B>(Execute_Call_B(), typeof(A), 1).ConfigureAwait(false);
         #line hidden
@@ -845,7 +845,7 @@ partial record A
     {
         var node0 = global::Foam.PlanNode.Ok<A, bool>([global::System.Diagnostics.StackTraceHidden] static (ref A self, global::Foam.Scope scope) => self.Execute_Condition_Int32(), new global::Foam.SourceLocation("Steps.cs", 10, 37));
         var node1 = global::Foam.PlanNode.CallAsync<A, global::Recursion.FailOne, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref A self, global::Foam.Scope scope) => self.Execute_Call_FailOne(), parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::Recursion.E1)], location: new global::Foam.SourceLocation("Steps.cs", 10, 50), call: 1, isSynchronous: true);
-        var node2 = global::Foam.PlanNode.CallRecursive<A, global::Recursion.B, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref A self, global::Foam.Scope scope) => self.Execute_Call_B(), static () => global::Recursion.B.__FoamSharedPlan, parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::Recursion.E1), typeof(global::Recursion.E2)], location: new global::Foam.SourceLocation("Steps.cs", 10, 68), call: 1);
+        var node2 = global::Foam.PlanNode.CallRecursive<A, global::Recursion.B, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref A self, global::Foam.Scope scope) => self.Execute_Call_B(), static () => global::Recursion.B.__FoamSharedPlan, parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::Recursion.E1), typeof(global::Recursion.E2)], location: new global::Foam.SourceLocation("Steps.cs", 10, 66), call: 1);
         var node3 = global::Foam.PlanNode.Conditional(node0, node1, node2, new global::Foam.SourceLocation("Steps.cs", 10, 37));
         return node3.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref A self, global::Foam.StepContext context) => self.RunAsync(context));
     }
@@ -863,8 +863,8 @@ return Depth == 0;
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (10,50)-(10,64) 7 "Steps.cs"
-return Steps.FailOne();
+#line (10,50)-(10,62) 7 "Steps.cs"
+return new FailOne();
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
@@ -878,8 +878,8 @@ __FoamAssume(!(Depth == 0));
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (10,68)-(10,85) 7 "Steps.cs"
-return Steps.B(Depth - 1);
+#line (10,66)-(10,81) 7 "Steps.cs"
+return new B(Depth - 1);
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
@@ -931,7 +931,7 @@ partial record B
         {
             context.CancellationToken.ThrowIfCancellationRequested();
         #line 14 "Steps.cs"
-            context.Runtime.EnsureRecursionStack(typeof(global::Recursion.A), new global::Foam.SourceLocation("Steps.cs", 14, 68));
+            context.Runtime.EnsureRecursionStack(typeof(global::Recursion.A), new global::Foam.SourceLocation("Steps.cs", 14, 66));
         #line 14 "Steps.cs"
             var aResult = await context.CallAsync<global::System.Int32, global::Recursion.A>(Execute_Call_A(), typeof(B), 1).ConfigureAwait(false);
         #line hidden
@@ -956,7 +956,7 @@ partial record B
     {
         var node0 = global::Foam.PlanNode.Ok<B, bool>([global::System.Diagnostics.StackTraceHidden] static (ref B self, global::Foam.Scope scope) => self.Execute_Condition_Int32(), new global::Foam.SourceLocation("Steps.cs", 14, 37));
         var node1 = global::Foam.PlanNode.CallAsync<B, global::Recursion.FailTwo, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref B self, global::Foam.Scope scope) => self.Execute_Call_FailTwo(), parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::Recursion.E2)], location: new global::Foam.SourceLocation("Steps.cs", 14, 50), call: 1, isSynchronous: true);
-        var node2 = global::Foam.PlanNode.CallRecursive<B, global::Recursion.A, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref B self, global::Foam.Scope scope) => self.Execute_Call_A(), static () => global::Recursion.A.__FoamSharedPlan, parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::Recursion.E1), typeof(global::Recursion.E2)], location: new global::Foam.SourceLocation("Steps.cs", 14, 68), call: 1);
+        var node2 = global::Foam.PlanNode.CallRecursive<B, global::Recursion.A, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref B self, global::Foam.Scope scope) => self.Execute_Call_A(), static () => global::Recursion.A.__FoamSharedPlan, parametersRead: [], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::Recursion.E1), typeof(global::Recursion.E2)], location: new global::Foam.SourceLocation("Steps.cs", 14, 66), call: 1);
         var node3 = global::Foam.PlanNode.Conditional(node0, node1, node2, new global::Foam.SourceLocation("Steps.cs", 14, 37));
         return node3.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref B self, global::Foam.StepContext context) => self.RunAsync(context));
     }
@@ -974,8 +974,8 @@ return Depth == 0;
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (14,50)-(14,64) 7 "Steps.cs"
-return Steps.FailTwo();
+#line (14,50)-(14,62) 7 "Steps.cs"
+return new FailTwo();
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
@@ -989,8 +989,8 @@ __FoamAssume(!(Depth == 0));
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (14,68)-(14,85) 7 "Steps.cs"
-return Steps.A(Depth - 1);
+#line (14,66)-(14,81) 7 "Steps.cs"
+return new A(Depth - 1);
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618

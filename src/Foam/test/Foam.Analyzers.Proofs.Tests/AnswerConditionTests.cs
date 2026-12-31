@@ -25,22 +25,25 @@ public sealed class AnswerConditionTests
             public static bool IsOwnedBy([Proves<Readable>] this Item item, int user) => item.Id == user;
         }
 
-        [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
-        [Step] public readonly partial record struct IsOk([Proves<Readable>(When = true)] Item Item)
+        public static partial class S
         {
-            private bool Execute() => Item.Id == 1;
-        }
-        [Step] public readonly partial record struct IsHidden([Proves<Readable>(When = false)] Item Item)
-        {
-            private bool Execute() => Item.Id != 1;
-        }
-        [Step] public readonly partial record struct Refuse(int Id)
-        {
-            private Result<string> Execute() => Error(new NotFound(Id));
-        }
-        [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
-        {
-            private string Execute() => $"read {Item.Id}";
+            [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
+            [Step] public readonly partial record struct IsOk([Proves<Readable>(When = true)] Item Item)
+            {
+                private bool Execute() => Item.Id == 1;
+            }
+            [Step] public readonly partial record struct IsHidden([Proves<Readable>(When = false)] Item Item)
+            {
+                private bool Execute() => Item.Id != 1;
+            }
+            [Step] public readonly partial record struct Refuse(int Id)
+            {
+                private Result<string> Execute() => Error(new NotFound(Id));
+            }
+            [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
+            {
+                private string Execute() => $"read {Item.Id}";
+            }
         }
         """;
 
@@ -315,7 +318,7 @@ public sealed class AnswerConditionTests
             using Foam;
             using Checks;
             using static Foam.Flow;
-            using static Checks.Steps;
+            using static Checks.SExtensions;
 
             namespace App;
 

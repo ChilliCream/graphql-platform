@@ -37,32 +37,35 @@ internal static class WrapperProofFixture
         using System.Collections.Generic;
         using Foam;
         using static Foam.Flow;
-        using static Lib.Steps;
+        using static Lib.SExtensions;
         namespace Lib;
-        [Step] public sealed partial record CanWrite([Ensures<Writable>] Item Item) { private static bool IsWritable([Proves<Writable>] Item item) => Ran.Check(item, item.Id); private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id)); }
-        [Step] public sealed partial record CanWriteAny([Ensures<Writable>] object Value)
+        public static partial class S
         {
-            private static bool IsWritable([Proves<Writable>] object value) => Ran.Check(value, value is Item i ? i.Id : 1);
-            private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error(new Denied(0));
+            [Step] public sealed partial record CanWrite([Ensures<Writable>] Item Item) { private static bool IsWritable([Proves<Writable>] Item item) => Ran.Check(item, item.Id); private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id)); }
+            [Step] public sealed partial record CanWriteAny([Ensures<Writable>] object Value)
+            {
+                private static bool IsWritable([Proves<Writable>] object value) => Ran.Check(value, value is Item i ? i.Id : 1);
+                private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error(new Denied(0));
+            }
+            [Step] public sealed partial record CanWriteAll([Ensures<Writable>] List<Item> Items) { private static bool IsWritable([Proves<Writable>] List<Item> items) => Ran.Check(items, items[0].Id); private IStep<Unit> Execute() => IsWritable(Items) ? Ok() : Error(new Denied(0)); }
+            [Step] public partial record IsWritable([Proves<Writable>(When = true)] Item Item) { private bool Execute() => Ran.Check(Item, Item.Id); }
+            [Step] public partial record Write([Requires<Writable>] Item Item) { private Item Execute() => Ran.Use(Item); }
+            [Step] public partial record WriteAny<T>([Requires<Writable>] T Value) { private void Execute() => Ran.Use(Value); }
+            [Step] public partial record WriteKnown<T>([Requires(nameof(T))] T Value) { private void Execute() { } }
+            [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
+            [Step] public partial record Guarded<T>([Requires<Writable>] T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
+            [Step] public partial record GuardedLast<T>(IStep<T> Next, [Requires<Writable>] T Value) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
+            [Step] public partial record GuardedMany<T>([Requires<Writable>] List<T> Values, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Values)[0]); }
+            [Step] public partial record GuardedNext<T>(T Value, [Requires<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(n)); }
+            [Step] public partial record GuardedBoth<T>([Requires<Writable>] T Value, [Requires<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
+            [Step] public partial record Unguarded<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Value); }
+            [Step] public partial record Known<T>([Requires(nameof(T))] T Value, IStep<T> Next) { private IStep<T> Execute() => Next; }
+            [Step] public partial record KnownOther<T, U>(IStep<T> Next, U Other, [Requires(nameof(T)), Requires(nameof(U))] object Value) { private IStep<T> Execute() => Next; }
+            [Step] public partial record GuardedTag<T, U>(IStep<T> Next, [Requires<Writable>] U Tag) { private IStep<T> Execute() => Next.Map(n => (n, Ran.Use(Tag)).Item1); }
+            [Step] public partial record KnownTag<T, U>(IStep<T> Next, [Requires(nameof(U))] U Tag) { private IStep<T> Execute() => Next; }
+            [Step] public partial record Relay<T>([Requires<Writable>] T Value, IStep<T> Next) { [return: Ensures<Writable>] private IStep<T> Execute() => Next.Then(n => Ok(Value)); }
+            [Step] public partial record CheckFirst<T>([Ensures<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => CanWriteAny(Value).Then(_ => Next); }
         }
-        [Step] public sealed partial record CanWriteAll([Ensures<Writable>] List<Item> Items) { private static bool IsWritable([Proves<Writable>] List<Item> items) => Ran.Check(items, items[0].Id); private IStep<Unit> Execute() => IsWritable(Items) ? Ok() : Error(new Denied(0)); }
-        [Step] public partial record IsWritable([Proves<Writable>(When = true)] Item Item) { private bool Execute() => Ran.Check(Item, Item.Id); }
-        [Step] public partial record Write([Requires<Writable>] Item Item) { private Item Execute() => Ran.Use(Item); }
-        [Step] public partial record WriteAny<T>([Requires<Writable>] T Value) { private void Execute() => Ran.Use(Value); }
-        [Step] public partial record WriteKnown<T>([Requires(nameof(T))] T Value) { private void Execute() { } }
-        [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
-        [Step] public partial record Guarded<T>([Requires<Writable>] T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
-        [Step] public partial record GuardedLast<T>(IStep<T> Next, [Requires<Writable>] T Value) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
-        [Step] public partial record GuardedMany<T>([Requires<Writable>] List<T> Values, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Values)[0]); }
-        [Step] public partial record GuardedNext<T>(T Value, [Requires<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(n)); }
-        [Step] public partial record GuardedBoth<T>([Requires<Writable>] T Value, [Requires<Writable>] IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Ran.Use(Value)); }
-        [Step] public partial record Unguarded<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Value); }
-        [Step] public partial record Known<T>([Requires(nameof(T))] T Value, IStep<T> Next) { private IStep<T> Execute() => Next; }
-        [Step] public partial record KnownOther<T, U>(IStep<T> Next, U Other, [Requires(nameof(T)), Requires(nameof(U))] object Value) { private IStep<T> Execute() => Next; }
-        [Step] public partial record GuardedTag<T, U>(IStep<T> Next, [Requires<Writable>] U Tag) { private IStep<T> Execute() => Next.Map(n => (n, Ran.Use(Tag)).Item1); }
-        [Step] public partial record KnownTag<T, U>(IStep<T> Next, [Requires(nameof(U))] U Tag) { private IStep<T> Execute() => Next; }
-        [Step] public partial record Relay<T>([Requires<Writable>] T Value, IStep<T> Next) { [return: Ensures<Writable>] private IStep<T> Execute() => Next.Then(n => Ok(Value)); }
-        [Step] public partial record CheckFirst<T>([Ensures<Writable>] T Value, IStep<T> Next) where T : class { private IStep<T> Execute() => CanWriteAny(Value).Then(_ => Next); }
         """;
 
     private const string Leaves = """
@@ -74,7 +77,7 @@ internal static class WrapperProofFixture
         // C# chooses the second overload once the step has its interface.
         public static class Shared
         {
-            public static LocalBox Loader = new(1);
+            public static S.LocalBox Loader = new(1);
             public static Item Take(object value) => new(9);
             public static Copy Take(IStep<Box> step) => new(9);
             public static Item TakeAll(object value) => new(9);
@@ -82,29 +85,32 @@ internal static class WrapperProofFixture
             public static Item Same(object value) => new(9);
             public static Copy Same(IStep<int> step) => new(9);
         }
-        [Step] public partial record LocalBox(int Id) { private Box Execute() => new(new(Id)); }
-        [Step] public partial record GetItem(int Id) { private Item Execute() => new Item(Id); }
-        [Step] public partial record GetProject(int Id) { private Project Execute() => new Project(Id); }
-        [Step] public partial record GetFace(int Id) { private IItem Execute() => new Item(Id); }
-        [Step] public partial record GetCopy(int Id) { private Copy Execute() => new Copy(Id); }
-        [Step] public partial record GetBox(int Id) { private Box Execute() => new Box(new Item(Id)); }
-        [Step] public partial record GetItems(int Id) { private List<Item> Execute() => new() { new Item(Id) }; }
-        [Step] public partial record GetNumber(int Id) { private int Execute() => Id; }
-        [Step] public sealed partial record IsItem([Ensures<Item>] Item Item)
+        public static partial class S
         {
-            private static bool HasItemType([Proves<Item>] Item item) => true;
+            [Step] public partial record LocalBox(int Id) { private Box Execute() => new(new(Id)); }
+            [Step] public partial record GetItem(int Id) { private Item Execute() => new Item(Id); }
+            [Step] public partial record GetProject(int Id) { private Project Execute() => new Project(Id); }
+            [Step] public partial record GetFace(int Id) { private IItem Execute() => new Item(Id); }
+            [Step] public partial record GetCopy(int Id) { private Copy Execute() => new Copy(Id); }
+            [Step] public partial record GetBox(int Id) { private Box Execute() => new Box(new Item(Id)); }
+            [Step] public partial record GetItems(int Id) { private List<Item> Execute() => new() { new Item(Id) }; }
+            [Step] public partial record GetNumber(int Id) { private int Execute() => Id; }
+            [Step] public sealed partial record IsItem([Ensures<Item>] Item Item)
+            {
+                private static bool HasItemType([Proves<Item>] Item item) => true;
 
-            private IStep<Unit> Execute() => HasItemType(Item) ? Flow.Ok() : Flow.Error("unchecked");
-        }
-        [Step] public sealed partial record IsNumber([Ensures<int>] int Value)
-        {
-            private static bool HasInt32Type([Proves<int>] int value) => true;
+                private IStep<Unit> Execute() => HasItemType(Item) ? Flow.Ok() : Flow.Error("unchecked");
+            }
+            [Step] public sealed partial record IsNumber([Ensures<int>] int Value)
+            {
+                private static bool HasInt32Type([Proves<int>] int value) => true;
 
-            private IStep<Unit> Execute() => HasInt32Type(Value) ? Flow.Ok() : Flow.Error("unchecked");
+                private IStep<Unit> Execute() => HasInt32Type(Value) ? Flow.Ok() : Flow.Error("unchecked");
+            }
+            [Step] public partial record Rename(Item Item) { private Item Execute() => new Item(Item.Id); }
+            [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record LoadChecked(int Id) { [return: Proves<Writable>] private Result<Item> Execute() { var item = new Item(Id); return Ran.Check(item, Id) ? Ok(item) : Error(new Denied(Id)); } }
         }
-        [Step] public partial record Rename(Item Item) { private Item Execute() => new Item(Item.Id); }
-        [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record LoadChecked(int Id) { [return: Proves<Writable>] private Result<Item> Execute() { var item = new Item(Id); return Ran.Check(item, Id) ? Ok(item) : Error(new Denied(Id)); } }
         """;
 
     internal const string HiddenItem = "partial record Caller { private sealed record Hidden(int Id) : Item(Id); }";
@@ -170,9 +176,8 @@ internal static class WrapperProofFixture
             using Lib;
             using Leaves;
             using static Foam.Flow;
-            using static Lib.Steps;
-            using static Leaves.Steps;
-            using static App.Steps;
+            using static Lib.SExtensions;
+            using static Leaves.SExtensions;
             namespace App;
             [Step] public partial record Caller(int Id) { private IStep<int> Execute() => {{body}}; }
             {{steps}}

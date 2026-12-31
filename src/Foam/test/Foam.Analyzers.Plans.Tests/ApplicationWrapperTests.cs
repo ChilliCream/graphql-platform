@@ -17,7 +17,7 @@ public class ApplicationWrapperTests
         [Step]
         public sealed partial record ReadReport(List<string> Calls, bool IsUnavailable, bool IsMissing)
         {
-            private IStep<int> Execute() => Steps.ReadLease(IsMissing).WithLease(Calls, IsUnavailable);
+            private IStep<int> Execute() => S.ReadLease(IsMissing).WithLease(Calls, IsUnavailable);
         }
         """;
 
@@ -33,7 +33,7 @@ public class ApplicationWrapperTests
         {
             private IStep<int> Execute()
                 => ReadingLibrary.Steps.TryAgain<int, ReadBusy>(
-                    Steps.PrepareRead(Calls).Then(Steps.ReadValue(Calls, Ready, BusyReads, IsMissing)));
+                    S.PrepareRead(Calls).Then(S.ReadValue(Calls, Ready, BusyReads, IsMissing)));
         }
         """;
 
@@ -96,7 +96,7 @@ public class ApplicationWrapperTests
             [Step]
             public sealed partial record ReadReport : IQuery<ReadReport.Result>
             {
-                private IStep<int> Execute() => Steps.ReadLease(false);
+                private IStep<int> Execute() => S.ReadLease(false);
             }
             """, reference: producer.EmitReference(metadataOnly: true), withMocha: true);
         test.AddScopedRead();
@@ -107,7 +107,7 @@ public class ApplicationWrapperTests
 
         // assert
         AssertDiagnostics(diagnostics,
-            ("FOAM502", DiagnosticMessages.MissingLease("Steps.ReadLease(false)", "ReadReport", "LeaseLibrary")));
+            ("FOAM502", DiagnosticMessages.MissingLease("S.ReadLease(false)", "ReadReport", "LeaseLibrary")));
         await run.GetSnapshot(reference: producer, diagnostics: diagnostics)
             .MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }

@@ -94,12 +94,12 @@ public class TupleElementPatternTests
         run.AssertValid();
     }
 
-    private static string[] Sources(string type) => [$"Ok(new {type}())", $"Steps.Echo(new {type}())"];
+    private static string[] Sources(string type) => [$"Ok(new {type}())", $"S.Echo(new {type}())"];
 
     // The step after the condition needs the check of the value that the condition changes.
     private static string ComposeAroundCheck(string source, string condition)
-        => $"{source}.Then(own => Steps.Vet(own).Then(_ => "
-        + $"(own is var D && ({condition}) ? Ok(1) : Ok(0)).Then(x => Steps.Release(D))))";
+        => $"{source}.Then(own => S.Vet(own).Then(_ => "
+        + $"(own is var D && ({condition}) ? Ok(1) : Ok(0)).Then(x => S.Release(D))))";
 
     private static CompilationTest Compose(string body, string type)
         => new(
@@ -128,9 +128,12 @@ public class TupleElementPatternTests
                     public string Label => "" + ++mark.Id;
                 }
             }
-            [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
-            [Step] public sealed partial record Vet([Ensures<Writable>] {{type}} Value) { private static bool IsWritable([Proves<Writable>] {{type}} value) => true; private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error("unchecked"); }
-            [Step] public partial record Release([Requires<Writable>] {{type}} Value) { private int Execute() => 1; }
+            public static partial class S
+            {
+                [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
+                [Step] public sealed partial record Vet([Ensures<Writable>] {{type}} Value) { private static bool IsWritable([Proves<Writable>] {{type}} value) => true; private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error("unchecked"); }
+                [Step] public partial record Release([Requires<Writable>] {{type}} Value) { private int Execute() => 1; }
+            }
             [Step] public partial record Report { private IStep<int> Execute() => {{body}}; }
             """);
 }

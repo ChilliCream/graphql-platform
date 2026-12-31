@@ -14,17 +14,20 @@ public sealed class ForEachItemArgumentTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Probe.Steps;
+        using static Probe.SExtensions;
 
         namespace Probe;
 
-        [Step] public partial record Same<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Pick<T>(T A, T B) { private T Execute() => A; }
-        [Step] public partial record Later<T>(T Value)
+        public static partial class S
         {
-            private async ValueTask<T> Execute() { await Task.Yield(); return Value; }
+            [Step] public partial record Same<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Pick<T>(T A, T B) { private T Execute() => A; }
+            [Step] public partial record Later<T>(T Value)
+            {
+                private async ValueTask<T> Execute() { await Task.Yield(); return Value; }
+            }
+            [Step] public partial record Show(object? Value) { private string Execute() => Value + ":" + Value?.GetType().Name; }
         }
-        [Step] public partial record Show(object? Value) { private string Execute() => Value + ":" + Value?.GetType().Name; }
         [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {BODY}.Then(x => Show(x[0])); }
         """;
 
@@ -61,10 +64,13 @@ public sealed class ForEachItemArgumentTests
     {
         const string owner = """
 
-            [Step] public partial record Owner<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute()
-                    => Child.Then(v => Later(new[] { 1 }).Then(a => ForEach(a, n => Later(n))).Map(x => v));
+                [Step] public partial record Owner<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute()
+                        => Child.Then(v => Later(new[] { 1 }).Then(a => ForEach(a, n => Later(n))).Map(x => v));
+                }
             }
             """;
         return AuthoredResult.AssertSameAsync<string>(

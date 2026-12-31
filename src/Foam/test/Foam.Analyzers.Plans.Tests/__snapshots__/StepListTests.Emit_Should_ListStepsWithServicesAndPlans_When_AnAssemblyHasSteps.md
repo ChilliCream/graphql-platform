@@ -19,8 +19,8 @@ namespace Foam.Generated
     {
         public static void AddTo(global::Foam.ServiceCheck check)
         {
-            check.Add(typeof(global::Shop.Domain.GetProduct), global::Shop.Domain.GetProduct.__FoamServiceContract.Types, new("Steps.cs", 10, 17));
-            check.Add(typeof(global::Shop.Domain.ReadClock), global::Shop.Domain.ReadClock.__FoamServiceContract.Types, new("Steps.cs", 13, 63));
+            check.Add(typeof(global::Shop.Domain.GetProduct), global::Shop.Domain.GetProduct.__FoamServiceContract.Types, new("Steps.cs", 11, 17));
+            check.Add(typeof(global::Shop.Domain.ReadClock), global::Shop.Domain.ReadClock.__FoamServiceContract.Types, new("Steps.cs", 17, 63));
             check.Add(global::Shop.Domain.CountCatalog.Plan.Root);
             check.Add(global::Shop.Domain.ImportFeed.Plan.Root);
         }

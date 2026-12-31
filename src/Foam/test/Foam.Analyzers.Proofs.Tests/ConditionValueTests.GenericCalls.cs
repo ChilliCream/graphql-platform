@@ -13,32 +13,35 @@ public partial class ConditionValueTests
         // arrange
         var declarations = Prices + """
 
-            [Step] public sealed partial record CheckThrough<T, TState>(
-                IStep<T> Next, [Requires<Positive>, Ensures<Positive>] TState Amount)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
-            }
+                [Step] public sealed partial record CheckThrough<T, TState>(
+                    IStep<T> Next, [Requires<Positive>, Ensures<Positive>] TState Amount)
+                {
+                    private IStep<T> Execute() => Next;
+                }
 
-            [Step] public sealed partial record ReadThrough<T, TState>(
-                IStep<T> Next, [Requires<Positive>] TState Amount)
-            {
-                private IStep<T> Execute() => Next;
-            }
+                [Step] public sealed partial record ReadThrough<T, TState>(
+                    IStep<T> Next, [Requires<Positive>] TState Amount)
+                {
+                    private IStep<T> Execute() => Next;
+                }
 
-            [Step] public sealed partial record ReadPair<T, TState>(
-                IStep<T> Next, [Requires<Positive>] TState Amount, TState Extra)
-            {
-                private IStep<T> Execute() => Next;
-            }
+                [Step] public sealed partial record ReadPair<T, TState>(
+                    IStep<T> Next, [Requires<Positive>] TState Amount, TState Extra)
+                {
+                    private IStep<T> Execute() => Next;
+                }
 
-            [Step] public sealed partial record ReadShared<TState>(IStep<TState> Next, [Requires<Positive>] TState Amount)
-            {
-                private IStep<TState> Execute() => Next.Then(_ => Ok(Amount));
-            }
+                [Step] public sealed partial record ReadShared<TState>(IStep<TState> Next, [Requires<Positive>] TState Amount)
+                {
+                    private IStep<TState> Execute() => Next.Then(_ => Ok(Amount));
+                }
 
-            [Step] public sealed partial record GetWhole(Dollars Amount)
-            {
-                private Result<Dollars> Execute() => Ok(Amount);
+                [Step] public sealed partial record GetWhole(Dollars Amount)
+                {
+                    private Result<Dollars> Execute() => Ok(Amount);
+                }
             }
             """;
         var source = Imports + """
@@ -57,9 +60,9 @@ public partial class ConditionValueTests
 
             [Step] public sealed partial record Constructed(Cents Amount)
             {
-                private IStep<int> Execute() => new Check(Amount)
-                    .Then(_ => new CheckThrough<Unit, Cents>(Ok(), Amount))
-                    .Then(_ => new ReadThrough<int, Cents>(Ok(50), Amount));
+                private IStep<int> Execute() => new S.Check(Amount)
+                    .Then(_ => new S.CheckThrough<Unit, Cents>(Ok(), Amount))
+                    .Then(_ => new S.ReadThrough<int, Cents>(Ok(50), Amount));
             }
 
             [Step] public sealed partial record SameTypePair(Cents Amount, Cents Other)
@@ -111,7 +114,7 @@ public partial class ConditionValueTests
 
             [Step] public sealed partial record ConstructedConversion(Cents Amount)
             {
-                private IStep<int> Execute() => Check(Amount).Then(_ => new ReadThrough<int, Dollars>(Ok(50), Amount));
+                private IStep<int> Execute() => Check(Amount).Then(_ => new S.ReadThrough<int, Dollars>(Ok(50), Amount));
             }
 
             [Step] public sealed partial record DifferentTypes(Cents Amount)
@@ -142,7 +145,7 @@ public partial class ConditionValueTests
                 ("ConvertedWithGeneratedChild", "FOAM401", DiagnosticMessages.MissingCondition("ReadPair(Read(Amount), Amount, new Dollars(17))", "Positive", useMetadata ? "amount" : "Amount", "Amount")),
                 ("Unchecked", "FOAM401", DiagnosticMessages.MissingCondition("ReadThrough(Ok(50), Amount)", "Positive", useMetadata ? "amount" : "Amount", "Amount")),
                 ("Converted", "FOAM401", DiagnosticMessages.MissingCondition("ReadThrough<int, Dollars>(Ok(50), Amount)", "Positive", useMetadata ? "amount" : "Amount", "Amount")),
-                ("ConstructedConversion", "FOAM401", DiagnosticMessages.MissingCondition("new ReadThrough<int, Dollars>(Ok(50), Amount)", "Positive", useMetadata ? "amount" : "Amount", "Amount")),
+                ("ConstructedConversion", "FOAM401", DiagnosticMessages.MissingCondition("new S.ReadThrough<int, Dollars>(Ok(50), Amount)", "Positive", useMetadata ? "amount" : "Amount", "Amount")),
                 ("DifferentTypes", "FOAM401", DiagnosticMessages.MissingCondition("ReadPair(Ok(50), Amount, new Dollars(17))", "Positive", useMetadata ? "amount" : "Amount", "Amount")),
                 ("ChildAsData", "FOAM401", DiagnosticMessages.MissingCondition("ReadThrough<int, IStep<Unit>>(Ok(50), _data)", "Positive", useMetadata ? "amount" : "Amount", "_data"))
             ],

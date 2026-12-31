@@ -98,7 +98,8 @@ public sealed class WrapperRequirementTests
     [Theory]
     [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Guarded(h, Ok(h)) select y.Id")]
     [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Guarded<Hidden>(h, Ok(h)) select y.Id")]
-    [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in new Guarded<Hidden>(h, Ok(h)) select y.Id")]
+    [InlineData(
+        "from h in Ok(new Hidden(Id)) where CanWrite(h) from y in new Lib.S.Guarded<Hidden>(h, Ok(h)) select y.Id")]
     [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Ok(h).GuardedLast(h) select y.Id")]
     [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Guarded(h, Give(h)) select y.Id")]
     [InlineData("from h in Ok(new Hidden(Id)) where CanWrite(h) from y in Guarded(h, Within(Ok(h))) select y.Id")]
@@ -161,9 +162,9 @@ public sealed class WrapperRequirementTests
     public async Task Generate_Should_LeaveTheConditionOpen_When_AListAlsoGivesTheTypeParameter()
     {
         const string body =
-            "from p in GetItem(Id) where IsItem(p) from y in KnownAmong(p, new System.Collections.Generic.List<IItem> { p }) select p.Id";
+            "from p in GetItem(Id) where IsItem(p) from y in App.S.KnownAmong(p, new System.Collections.Generic.List<IItem> { p }) select p.Id";
         const string step =
-            "[Step] public partial record KnownAmong<T>([Requires(nameof(T))] T Value, System.Collections.Generic.List<T> Others) { private void Execute() { } }";
+            "public static partial class S { [Step] public partial record KnownAmong<T>([Requires(nameof(T))] T Value, System.Collections.Generic.List<T> Others) { private void Execute() { } } }";
         foreach (var setup in Enum.GetValues<Setup>())
         {
             // act

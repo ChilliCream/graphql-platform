@@ -11,30 +11,33 @@ namespace Contracts;
 public record Writable;
 public record Denied;
 
-[Step]
-public sealed partial record Check([Ensures<Writable>] int Item)
+public static partial class S
 {
-    private static bool IsWritable([Proves<Writable>] int item) => item > 0;
+    [Step]
+    public sealed partial record Check([Ensures<Writable>] int Item)
+    {
+        private static bool IsWritable([Proves<Writable>] int item) => item > 0;
 
-    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
-}
+        private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
+    }
 
-[Step]
-public partial record Save([Requires<Writable>] int Item)
-{
-    private Result<Unit> Execute() => Ok();
-}
+    [Step]
+    public partial record Save([Requires<Writable>] int Item)
+    {
+        private Result<Unit> Execute() => Ok();
+    }
 
-[Step]
-public partial record Verify<T>(IStep<T> Next, int Item)
-{
-    private IStep<T> Execute() => Steps.Check(Item).Then(_ => Next);
-}
+    [Step]
+    public partial record Verify<T>(IStep<T> Next, int Item)
+    {
+        private IStep<T> Execute() => S.Check(Item).Then(_ => Next);
+    }
 
-[Step]
-public partial record Wrapped<T, TData>(IStep<T> Next, TData Data)
-{
-    private IStep<T> Execute() => Next;
+    [Step]
+    public partial record Wrapped<T, TData>(IStep<T> Next, TData Data)
+    {
+        private IStep<T> Execute() => Next;
+    }
 }
 ```
 
@@ -43,7 +46,7 @@ public partial record Wrapped<T, TData>(IStep<T> Next, TData Data)
 ```csharp
 using Contracts;
 using Foam;
-using static Contracts.Steps;
+using static Contracts.SExtensions;
 using static Foam.Flow;
 
 namespace Application;
@@ -58,8 +61,8 @@ public partial record Run(int Item)
 {
     private IStep<Unit> Execute() =>
         from seed in Ok()
-        where Wrapped<Unit, IStep<Unit>>(Ok(), new Verify<Unit>(Steps.Leaf(), Item))
-        from result in new Wrapped<Unit, IStep<Unit>>(Ok(), new Verify<Unit>(Steps.Leaf(), Item))
+        where Wrapped<Unit, IStep<Unit>>(Ok(), new S.Verify<Unit>(new Leaf(), Item))
+        from result in new S.Wrapped<Unit, IStep<Unit>>(Ok(), new S.Verify<Unit>(new Leaf(), Item))
         select result;
 }
 ```
@@ -178,7 +181,7 @@ namespace Application
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 using Contracts;
 using Foam;
-using static Contracts.Steps;
+using static Contracts.SExtensions;
 using static Foam.Flow;
 namespace Application
 {
@@ -197,7 +200,7 @@ partial record Run
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 18 "Steps.cs"
-        var wrappedResult = await context.CallAsync<Unit, global::Contracts.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>>(value, typeof(Run), 1).ConfigureAwait(false);
+        var wrappedResult = await context.CallAsync<Unit, global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>>(value, typeof(Run), 1).ConfigureAwait(false);
         #line hidden
         if (!wrappedResult.IsOk)
         {
@@ -212,7 +215,7 @@ partial record Run
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 19 "Steps.cs"
-        var resultResult = await context.CallAsync<Unit, global::Contracts.Wrapped<Unit, IStep<Unit>>>(value2, typeof(Run), 2).ConfigureAwait(false);
+        var resultResult = await context.CallAsync<Unit, global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>>(value2, typeof(Run), 2).ConfigureAwait(false);
         #line hidden
         if (!resultResult.IsOk)
         {
@@ -267,9 +270,9 @@ partial record Run
     {
         internal static readonly global::Foam.ParameterNode<global::Foam.Unit> Variable_seed = global::Foam.PlanNode.Parameter<global::Foam.Unit>("seed", new global::Foam.SourceLocation("Steps.cs", 17, 9));
         internal static readonly global::Foam.ParameterNode<global::Foam.IStep<global::Foam.Unit>> Variable___child = global::Foam.PlanNode.Parameter<global::Foam.IStep<global::Foam.Unit>>("__child", new global::Foam.SourceLocation("Steps.cs", 18, 42));
-        internal static readonly global::Foam.ParameterNode<global::Contracts.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>> Variable___prepared = global::Foam.PlanNode.Parameter<global::Contracts.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>>("__prepared", new global::Foam.SourceLocation("Steps.cs", 18, 15));
-        internal static readonly global::Foam.ParameterNode<global::Foam.IStep<global::Foam.Unit>> Variable___child2 = global::Foam.PlanNode.Parameter<global::Foam.IStep<global::Foam.Unit>>("__child2", new global::Foam.SourceLocation("Steps.cs", 19, 55));
-        internal static readonly global::Foam.ParameterNode<global::Contracts.Wrapped<Unit, IStep<Unit>>> Variable___prepared2 = global::Foam.PlanNode.Parameter<global::Contracts.Wrapped<Unit, IStep<Unit>>>("__prepared2", new global::Foam.SourceLocation("Steps.cs", 19, 24));
+        internal static readonly global::Foam.ParameterNode<global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>> Variable___prepared = global::Foam.PlanNode.Parameter<global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>>("__prepared", new global::Foam.SourceLocation("Steps.cs", 18, 15));
+        internal static readonly global::Foam.ParameterNode<global::Foam.IStep<global::Foam.Unit>> Variable___child2 = global::Foam.PlanNode.Parameter<global::Foam.IStep<global::Foam.Unit>>("__child2", new global::Foam.SourceLocation("Steps.cs", 19, 57));
+        internal static readonly global::Foam.ParameterNode<global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>> Variable___prepared2 = global::Foam.PlanNode.Parameter<global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>>("__prepared2", new global::Foam.SourceLocation("Steps.cs", 19, 24));
         internal static readonly global::Foam.ParameterNode<global::Foam.Unit> Variable_result = global::Foam.PlanNode.Parameter<global::Foam.Unit>("result", new global::Foam.SourceLocation("Steps.cs", 19, 9));
         internal static readonly global::Foam.Plan<Run, global::Foam.Unit> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
@@ -280,16 +283,16 @@ partial record Run
         var node0 = global::Foam.PlanNode.Ok<Run, global::Foam.Unit>(default(global::Foam.Unit), new global::Foam.SourceLocation("Steps.cs", 17, 22));
         var node1 = global::Foam.PlanNode.Ok<Run, global::Foam.Unit>(default(global::Foam.Unit), new global::Foam.SourceLocation("Steps.cs", 18, 42));
         var node2 = global::Foam.PlanNode.Invoke(node1, new global::Foam.SourceLocation("Steps.cs", 18, 42));
-        var node3 = global::Foam.PlanNode.Ok<Run, global::Contracts.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Wrapped(scope.Get(__FoamPlanHolder.Variable___child)!), new global::Foam.SourceLocation("Steps.cs", 18, 15), parametersRead: [__FoamPlanHolder.Variable___child]);
-        var node4 = global::Foam.PlanNode.CallWithChildArgument<Run, global::Contracts.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>, Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Contracts.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>.__FoamSharedPlan, 0, __FoamPlanHolder.Variable___child, node3, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 18, 15), call: 1);
+        var node3 = global::Foam.PlanNode.Ok<Run, global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Wrapped(scope.Get(__FoamPlanHolder.Variable___child)!), new global::Foam.SourceLocation("Steps.cs", 18, 15), parametersRead: [__FoamPlanHolder.Variable___child]);
+        var node4 = global::Foam.PlanNode.CallWithChildArgument<Run, global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>, Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>.__FoamSharedPlan, 0, __FoamPlanHolder.Variable___child, node3, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 18, 15), call: 1);
         var node5 = (global::Foam.PlanNode<Run, global::Foam.Unit>)node4!;
         var node6 = global::Foam.PlanNode.Then(node3, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node5, new global::Foam.SourceLocation("Steps.cs", 18, 15)), new global::Foam.SourceLocation("Steps.cs", 18, 15));
         var node7 = global::Foam.PlanNode.Then(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___child, node6, new global::Foam.SourceLocation("Steps.cs", 18, 15)), new global::Foam.SourceLocation("Steps.cs", 18, 15));
         var node8 = global::Foam.PlanNode.Do(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_seed, node7, new global::Foam.SourceLocation("Steps.cs", 18, 9)), new global::Foam.SourceLocation("Steps.cs", 18, 9));
-        var node9 = global::Foam.PlanNode.Ok<Run, global::Foam.Unit>(default(global::Foam.Unit), new global::Foam.SourceLocation("Steps.cs", 19, 55));
-        var node10 = global::Foam.PlanNode.Invoke(node9, new global::Foam.SourceLocation("Steps.cs", 19, 55));
-        var node11 = global::Foam.PlanNode.Ok<Run, global::Contracts.Wrapped<Unit, IStep<Unit>>>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Wrapped2(scope.Get(__FoamPlanHolder.Variable___child2)!), new global::Foam.SourceLocation("Steps.cs", 19, 24), parametersRead: [__FoamPlanHolder.Variable___child2]);
-        var node12 = global::Foam.PlanNode.CallWithChildArgument<Run, global::Contracts.Wrapped<Unit, IStep<Unit>>, Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), static () => global::Contracts.Wrapped<Unit, IStep<Unit>>.__FoamSharedPlan, 0, __FoamPlanHolder.Variable___child2, node11, parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 19, 24), call: 2);
+        var node9 = global::Foam.PlanNode.Ok<Run, global::Foam.Unit>(default(global::Foam.Unit), new global::Foam.SourceLocation("Steps.cs", 19, 57));
+        var node10 = global::Foam.PlanNode.Invoke(node9, new global::Foam.SourceLocation("Steps.cs", 19, 57));
+        var node11 = global::Foam.PlanNode.Ok<Run, global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Wrapped2(scope.Get(__FoamPlanHolder.Variable___child2)!), new global::Foam.SourceLocation("Steps.cs", 19, 24), parametersRead: [__FoamPlanHolder.Variable___child2]);
+        var node12 = global::Foam.PlanNode.CallWithChildArgument<Run, global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>, Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), static () => global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>>.__FoamSharedPlan, 0, __FoamPlanHolder.Variable___child2, node11, parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: global::Foam.CallContract.Empty, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 19, 24), call: 2);
         var node13 = (global::Foam.PlanNode<Run, global::Foam.Unit>)node12!;
         var node14 = global::Foam.PlanNode.Then(node11, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared2, node13, new global::Foam.SourceLocation("Steps.cs", 19, 24)), new global::Foam.SourceLocation("Steps.cs", 19, 24));
         var node15 = global::Foam.PlanNode.Then(node10, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___child2, node14, new global::Foam.SourceLocation("Steps.cs", 19, 24)), new global::Foam.SourceLocation("Steps.cs", 19, 24));
@@ -298,7 +301,7 @@ partial record Run
         var node18 = global::Foam.PlanNode.Then(node8, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_seed, node17, new global::Foam.SourceLocation("Steps.cs", 19, 9)), new global::Foam.SourceLocation("Steps.cs", 19, 9));
         return node18.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private global::Contracts.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>> Execute_Call_Wrapped(global::Foam.IStep<Unit> __child)
+    private global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>> Execute_Call_Wrapped(global::Foam.IStep<Unit> __child)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -309,23 +312,23 @@ Wrapped <Unit, IStep<Unit>>(
 #line (18,42)-(18,45) 8 "Steps.cs"
 __child
 #line (18,46)-(18,85) "Steps.cs"
-, new Verify<Unit>(Steps.Leaf(), Item));
+, new S.Verify<Unit>(new Leaf(), Item));
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Contracts.Wrapped<Unit, IStep<Unit>> Execute_Call_Wrapped2(global::Foam.IStep<Unit> __child2)
+    private global::Contracts.S.Wrapped<global::Foam.Unit, global::Foam.IStep<global::Foam.Unit>> Execute_Call_Wrapped2(global::Foam.IStep<Unit> __child2)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (19,24)-(19,97) 7 "Steps.cs"
+#line (19,24)-(19,99) 7 "Steps.cs"
 return
-#line (19,24)-(19,97) 1 "Steps.cs"
-new  Wrapped<Unit, IStep<Unit>>(
-#line (19,55)-(19,58) 9 "Steps.cs"
+#line (19,24)-(19,99) 1 "Steps.cs"
+new  S.Wrapped<Unit, IStep<Unit>>(
+#line (19,57)-(19,60) 9 "Steps.cs"
 __child2
-#line (19,59)-(19,98) "Steps.cs"
-, new Verify<Unit>(Steps.Leaf(), Item));
+#line (19,61)-(19,100) "Steps.cs"
+, new S.Verify<Unit>(new Leaf(), Item));
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618

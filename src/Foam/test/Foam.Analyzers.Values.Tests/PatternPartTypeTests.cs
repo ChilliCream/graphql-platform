@@ -14,7 +14,7 @@ public sealed class PatternPartTypeTests
         using System.Collections.Generic;
         using Foam;
         using static Foam.Flow;
-        using static Probe.Steps;
+        using static Probe.SExtensions;
 
         namespace Probe;
 
@@ -34,15 +34,18 @@ public sealed class PatternPartTypeTests
             public static object Hidden() => Two();
         }
         public sealed record Pair(Late A, int B);
-        [Step] public partial record Take(object? Input)
+        public static partial class S
         {
-            private string Execute() => Input + ":" + Input?.GetType().Name;
+            [Step] public partial record Take(object? Input)
+            {
+                private string Execute() => Input + ":" + Input?.GetType().Name;
+            }
+            [Step] public partial record TakeLate(Late Input) { private string Execute() => "late" + Input; }
+            [Step] public partial record Fail(int Id) { private Result<string> Execute() => Error(Get.Two()); }
+            [Step] public partial record Hide(int Id) { private object Execute() => Get.Hidden(); }
+            [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Name<T>(T Value) { private string Execute() => typeof(T).Name + Value; }
         }
-        [Step] public partial record TakeLate(Late Input) { private string Execute() => "late" + Input; }
-        [Step] public partial record Fail(int Id) { private Result<string> Execute() => Error(Get.Two()); }
-        [Step] public partial record Hide(int Id) { private object Execute() => Get.Hidden(); }
-        [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Name<T>(T Value) { private string Execute() => typeof(T).Name + Value; }
         [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {BODY}; }
         """;
 

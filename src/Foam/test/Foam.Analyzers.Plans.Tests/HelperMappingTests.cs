@@ -6,33 +6,40 @@ namespace Foam.Analyzers.Tests;
 public sealed class HelperMappingTests
 {
     [Theory]
-    [InlineData("Steps.Wrap(Steps.Val<string>(\"v\" + x), MaybeNull(x))")]
-    [InlineData("Steps.Wrap(MaybeNull(x).Length, Steps.Val<string>(\"v\" + x), MaybeNull(x), MaybeNull(x).Length)")]
-    [InlineData("Steps.Wrap(0, Steps.Val<string>(\"v\" + x), MaybeNull(x), MaybeNull(x).Length)")]
+    [InlineData("S.Wrap(S.Val<string>(\"v\" + x), MaybeNull(x))")]
+    [InlineData("S.Wrap(MaybeNull(x).Length, S.Val<string>(\"v\" + x), MaybeNull(x), MaybeNull(x).Length)")]
+    [InlineData("S.Wrap(0, S.Val<string>(\"v\" + x), MaybeNull(x), MaybeNull(x).Length)")]
     public void Generate_Should_MapTheWholeCallAndCopiedArguments_When_ACallHelperReplacesArguments(string call)
     {
         // arrange
         var test = new CompilationTest($$"""
             using Foam;
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Wrap<T>(IStep<T> Child, T Extra) { private IStep<T> Execute() => Child; }
-            [Step] public partial record WithPrefix<T>(int First, IStep<T> Child, T Extra, int Last)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child;
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+                [Step] public partial record Wrap<T>(IStep<T> Child, T Extra) { private IStep<T> Execute() => Child; }
+                [Step] public partial record WithPrefix<T>(int First, IStep<T> Child, T Extra, int Last)
+                {
+                    private IStep<T> Execute() => Child;
+                }
             }
             [Step] public partial record Report
             {
                 private static string? MaybeNull(int n) => n > 0 ? null : "ok";
-                private IStep<int> Execute() => Steps.Val(3)
-                    .Then(x => {{(call.Contains(", MaybeNull(x).Length)", StringComparison.Ordinal) ? call.Replace("Steps.Wrap(", "Steps.WithPrefix(") : call)}})
+                private IStep<int> Execute() => S.Val(3)
+                    .Then(x => {{(
+                call.Contains(", MaybeNull(x).Length)", StringComparison.Ordinal)
+                    ? call.Replace("S.Wrap(", "S.WithPrefix(")
+                    : call)}})
                     .Map(s => s?.Length ?? 0);
             }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
         var cancellationToken = TestContext.Current.CancellationToken;
         var root = test.Compilation.SyntaxTrees.Single().GetRoot(cancellationToken);
-        var original = root.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(static invocation =>
-            invocation.Expression.ToString() is "Steps.Wrap" or "Steps.WithPrefix");
+        var original = root.DescendantNodes()
+            .OfType<InvocationExpressionSyntax>()
+            .Single(static invocation => invocation.Expression.ToString() is "S.Wrap" or "S.WithPrefix");
 
         // act
         var run = test.Run();

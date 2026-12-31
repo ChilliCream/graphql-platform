@@ -4,13 +4,16 @@ namespace Foam.Analyzers.Tests;
 
 public sealed class GuardedValueTests
 {
-    private const string Library = """
+    private const string ProjectModel = """
         using Foam;
         namespace Projects;
         public sealed record Project(int Id);
         public sealed class Writable;
         public sealed class Audit;
         public sealed record Missing;
+        """;
+
+    private const string Records = """
         [Step] public sealed partial record Load(Project Value) { private Project Execute() => Value; }
         [Step] public sealed partial record Touch([Requires<Writable>] Project Project)
         {
@@ -66,8 +69,17 @@ public sealed class GuardedValueTests
         }
         """;
 
+    private const string Library = ProjectModel + "\npublic static partial class S {\n" + Records + "\n}";
+
+    // Qualified method groups select the nested type on the grouped facade.
+    private const string LegacyLibrary = ProjectModel + "\n" + Records;
+
     private static readonly Lazy<MetadataReference> s_reference = new(() =>
         new CompilationTest(Library, "Projects").Run().EmitReference()
+    );
+
+    private static readonly Lazy<MetadataReference> s_legacyReference = new(() =>
+        new CompilationTest(LegacyLibrary, "Projects").Run().EmitReference()
     );
 
     private static readonly (string Value, string Creation)[] s_containers =
@@ -97,7 +109,7 @@ public sealed class GuardedValueTests
                 "P.Id switch { 1 when Use(VALUE) => Load(P), _ => Input }",
                 "Accept(VALUE, P)",
                 "AcceptGeneric(VALUE, P)",
-                "new Accept(VALUE, P)",
+                "new Projects.S.Accept(VALUE, P)",
                 "Table[VALUE]"
             ],
             [false, true]);
@@ -106,10 +118,10 @@ public sealed class GuardedValueTests
     {
         (string Body, string Creation)[] rows =
         [
-            ("Ok(new IStep<Project>[] { new Touch(P) }).Map(_ => P)", "new Touch(P)"),
-            ("Ok(new Touch[] { new(P) }).Map(_ => P)", "new(P)"),
-            ("Ok(new Touch?[] { default(Touch) }).Map(_ => P)", "default(Touch)"),
-            ("Ok(new Touch?[] { default }).Map(_ => P)", "default"),
+            ("Ok(new IStep<Project>[] { new Projects.S.Touch(P) }).Map(_ => P)", "new Projects.S.Touch(P)"),
+            ("Ok(new Projects.S.Touch[] { new(P) }).Map(_ => P)", "new(P)"),
+            ("Ok(new Projects.S.Touch?[] { default(Projects.S.Touch) }).Map(_ => P)", "default(Projects.S.Touch)"),
+            ("Ok(new Projects.S.Touch?[] { default }).Map(_ => P)", "default"),
             ("Ok(new[] { Template with { Project = P } }).Map(_ => P)", "Template with { Project = P }"),
             ("Accept((object)Touch(P), P)", "Touch(P)"),
             ("AcceptGeneric(Touch(P), P)", "Touch(P)"),
@@ -151,7 +163,7 @@ public sealed class GuardedValueTests
                 "from p in Load(P) where Check(p) from r in Touch(p) select r",
                 "Load(P).Do(Check).Then(Touch)",
                 "Check(P).Then(_ => Pass(Touch(P)))",
-                "Check(P).Then(_ => new Pass<Project>(Touch(P)))",
+                "Check(P).Then(_ => new Projects.S.Pass<Project>(Touch(P)))",
                 "Check(P).Then(_ => P.Id > 0 ? Touch(P) : Input)",
                 "Check(P).Then(_ => P.Id switch { 1 => Touch(P), _ => Input })",
                 "Check(P).Then(_ => WhenAll(Touch(P), Load(P)).Map((p, _) => p))",
@@ -171,7 +183,7 @@ public sealed class GuardedValueTests
                 "Check(P).Then(_ => Touch(P)).Then(p => Ok<Project?>(p).IfNull(() => Error(new Missing())))",
                 "Check(P).Then(_ => Find(P).IfNull(() => Error(new Missing())))",
                 "Ok<Project?>(P).IfNull(() => Error(new Missing())).Do(Check).Then(Touch)",
-                "Accept(nameof(Projects.Steps.Touch), P)",
+                "Accept(nameof(Projects.S.Touch), P)",
                 "Input",
                 "Stored.Field",
                 "Stored.Items[0]",
@@ -222,7 +234,7 @@ public sealed class GuardedValueTests
         bool referenced)
     {
         // arrange
-        var run = Compile([body], referenced);
+        var run = Compile([body], referenced, legacyFactories: creation == "Projects.Steps.Touch");
 
         // act
         var issues = await run.AnalyzeAsync();
@@ -299,7 +311,7 @@ public sealed class GuardedValueTests
             "SOURCE.Map(p => new[] { CREATE }).Then(a => a[0])"
         ];
         string[] creations = ["Touch(p)", "((IStep<Project>)Touch(p))"];
-        var source = mixed ? "App.Steps.OwnLoad(P)" : "Load(P)";
+        var source = mixed ? "App.S.OwnLoad(P)" : "Load(P)";
         var bodies =
             from shape in shapes
             from creation in creations
@@ -331,7 +343,7 @@ public sealed class GuardedValueTests
         (string Body, string Creation) row,
         bool referenced)
     {
-        var run = Compile([row.Body], referenced);
+        var run = Compile([row.Body], referenced, legacyFactories: row.Creation == "Projects.Steps.Touch");
 
         AssertNoCompilerErrors(run);
         Assert.Equal([row.Creation], GuardedSites(await run.AnalyzeAsync()));
@@ -426,7 +438,7 @@ public sealed class GuardedValueTests
         bool referenced,
         bool mixed)
     {
-        var start = mixed ? "App.Steps.OwnLoad(P)" : "Load(P)";
+        var start = mixed ? "App.S.OwnLoad(P)" : "Load(P)";
         var rows =
             from helper in new[] { "Make", "Helpers.Make" }
             from row in new (string Body, string Id)[]
@@ -461,7 +473,7 @@ public sealed class GuardedValueTests
     [InlineData("Accept(MakeObject(P), P)")]
     [InlineData("Accept(Helpers.MakeStep, P)")]
     [InlineData("Accept(Helpers.MakeStep(P), P)", "FOAM206")]
-    [InlineData("Accept(((Func<Project, Touch>)Make)(P), P)", "FOAM206")]
+    [InlineData("Accept(((Func<Project, Projects.S.Touch>)Make)(P), P)", "FOAM206")]
     public async Task Analyze_Should_KeepExistingBehavior_When_AHelperOrValueIsNotAGuardedCreation(
         string body,
         string? existingError = null)
@@ -511,8 +523,9 @@ public sealed class GuardedValueTests
             .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
             .ToString(issue.Location.SourceSpan);
 
-    private static RunResult Compile(IEnumerable<string> bodies, bool referenced)
+    private static RunResult Compile(IEnumerable<string> bodies, bool referenced, bool legacyFactories = false)
     {
+        var touchType = legacyFactories ? "Touch" : "Projects.S.Touch";
         var callers = string.Join(
             "\n",
             bodies.Select(
@@ -520,14 +533,14 @@ public sealed class GuardedValueTests
                     $$"""
                     [Step] public sealed partial record Compose{{i}}(Project P, IStepExecutor Executor{{(
                         body == "Input" ? ", IStep<Project> Input" : "")}}{{(
-                        body.Contains("GuardedInput", StringComparison.Ordinal) ? ", Touch GuardedInput" : "")}})
+                        body.Contains("GuardedInput", StringComparison.Ordinal) ? $", {touchType} GuardedInput" : "")}})
                     {
-                        private static readonly Touch Template = new(new Project(0));
+                        private static readonly {{touchType}} Template = new(new Project(0));
                         private static readonly StepTable Table = new();
                         {{(body == "Input" ? "" : "private IStep<Project> Input => Stored.Field;")}}
                         private IStep<Project> Execute() {{(body.StartsWith('{') ? body : $"=> {body};")}}
-                        private static Touch Make(Project project) => new(project);
-                        private static object MakeObject(Project project) => new Touch(project);
+                        private static {{touchType}} Make(Project project) => new(project);
+                        private static object MakeObject(Project project) => new {{touchType}}(project);
                         private static IStep<Project> OpenFor(Project project)
                             => Ok<Project?>(project).IfNull(() => Error(new Missing()));
                         private static bool Use<T>(T value) => true;
@@ -543,9 +556,12 @@ public sealed class GuardedValueTests
             using Foam.Testing;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.{{(legacyFactories ? "Steps" : "SExtensions")}};
             namespace App;
-            [Step] public sealed partial record OwnLoad(Project Value) { private Project Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public sealed partial record OwnLoad(Project Value) { private Project Execute() => Value; }
+            }
             public sealed record Box(IStep<Project> Child);
             public sealed record Forwarded(IStep<Project> Next) : IStep<Project>
             {
@@ -558,8 +574,8 @@ public sealed class GuardedValueTests
             }
             public static class Helpers
             {
-                public static Touch Make(Project project) => new(project);
-                public static IStep<Project> MakeStep(Project project) => (IStep<Project>)(object)new Touch(project);
+                public static {{touchType}} Make(Project project) => new(project);
+                public static IStep<Project> MakeStep(Project project) => (IStep<Project>)(object)new {{touchType}}(project);
             }
             public static class Stored
             {
@@ -571,12 +587,12 @@ public sealed class GuardedValueTests
             {{callers}}
             """,
             "Consumer",
-            reference: referenced ? s_reference.Value : null,
+            reference: referenced ? (legacyFactories ? s_legacyReference : s_reference).Value : null,
             withTesting: true,
             withResilience: true);
         if (!referenced)
         {
-            test.Add(Library, "Projects.cs");
+            test.Add(legacyFactories ? LegacyLibrary : Library, "Projects.cs");
         }
 
         return test.Run(allowAuthoredErrors: true);

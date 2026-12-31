@@ -12,21 +12,24 @@ public sealed class AnonymousPlanValueTests
         public sealed record Project(string Name);
         public sealed record Missing;
 
-        [Step] public sealed partial record Find(int Id)
+        public static partial class S
         {
-            private Result<Project> Execute() => Id == 0 ? Error(new Missing()) : Ok(new Project("A"));
-        }
-        [Step] public sealed partial record FindMaybe(int Id)
-        {
-            private Project? Execute() => Id == 0 ? null : new("A");
-        }
-        [Step] public sealed partial record Keep<T>(IStep<T> Body)
-        {
-            private IStep<T> Execute() => Body;
-        }
-        [Step] public sealed partial record Mark
-        {
-            private void Execute() { }
+            [Step] public sealed partial record Find(int Id)
+            {
+                private Result<Project> Execute() => Id == 0 ? Error(new Missing()) : Ok(new Project("A"));
+            }
+            [Step] public sealed partial record FindMaybe(int Id)
+            {
+                private Project? Execute() => Id == 0 ? null : new("A");
+            }
+            [Step] public sealed partial record Keep<T>(IStep<T> Body)
+            {
+                private IStep<T> Execute() => Body;
+            }
+            [Step] public sealed partial record Mark
+            {
+                private void Execute() { }
+            }
         }
         """;
 
@@ -335,7 +338,7 @@ public sealed class AnonymousPlanValueTests
             using Foam;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             namespace Application;
 
             public sealed record Named(string Text);

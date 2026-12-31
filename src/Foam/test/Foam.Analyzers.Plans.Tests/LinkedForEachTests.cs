@@ -9,21 +9,24 @@ public sealed class LinkedForEachTests
         using System.Collections.Immutable;
         using Foam;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
         namespace Stock;
 
         public sealed record Amount(int Value);
         public sealed record Rejected;
         public sealed class Positive;
 
-        [Step] public readonly partial record struct LoadOrder
+        public static partial class S
         {
-            private Order Execute() => new();
-        }
-        [Step] public readonly partial record struct Read
-        {
-            private Result<int> Execute([Scoped] Amount item) =>
-                item.Value > 0 ? Ok(item.Value) : Error(new Rejected());
+            [Step] public readonly partial record struct LoadOrder
+            {
+                private Order Execute() => new();
+            }
+            [Step] public readonly partial record struct Read
+            {
+                private Result<int> Execute([Scoped] Amount item) =>
+                    item.Value > 0 ? Ok(item.Value) : Error(new Rejected());
+            }
         }
         [Step] public readonly partial record struct Collect
         {
@@ -31,11 +34,11 @@ public sealed class LinkedForEachTests
         }
         [Step] public readonly partial record struct Caller
         {
-            private IStep<ImmutableArray<int>> Execute() => Collect().Then(items => Ok(items));
+            private IStep<ImmutableArray<int>> Execute() => new Collect().Then(items => Ok(items));
         }
         [Step] public readonly partial record struct Caller2
         {
-            private IStep<ImmutableArray<int>> Execute() => Caller().Then(items => Ok(items));
+            private IStep<ImmutableArray<int>> Execute() => new Caller().Then(items => Ok(items));
         }
         """;
 
@@ -53,23 +56,26 @@ public sealed class LinkedForEachTests
         using System.Collections.Immutable;
         using Foam;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
         namespace Stock;
         public sealed record Amount(int Value);
         public sealed record Group(List<Amount> Amounts);
         public sealed record Order(List<Amount> Amounts, List<Group> Groups);
         public sealed class Positive;
-        [Step] public readonly partial record struct LoadOrder
+        public static partial class S
         {
-            private Order Execute() => new([new(3)], [new([new(4)])]);
-        }
-        [Step] public readonly partial record struct Check<T>([Proves<Positive>] T Amount)
-        {
-            private Unit Execute() => default;
-        }
-        [Step] public readonly partial record struct Read<T>([Requires<Positive>] T Amount)
-        {
-            private int Execute() => 1;
+            [Step] public readonly partial record struct LoadOrder
+            {
+                private Order Execute() => new([new(3)], [new([new(4)])]);
+            }
+            [Step] public readonly partial record struct Check<T>([Proves<Positive>] T Amount)
+            {
+                private Unit Execute() => default;
+            }
+            [Step] public readonly partial record struct Read<T>([Requires<Positive>] T Amount)
+            {
+                private int Execute() => 1;
+            }
         }
         [Step] public readonly partial record struct Collect(Amount Other)
         {
@@ -195,7 +201,7 @@ public sealed class LinkedForEachTests
                 """
                 Other.Value <= 0 ? Ok(ImmutableArray<int>.Empty) : LoadOrder().Then(order =>
                     ForEach(order.Amounts, item => Check<Amount>(item).Then(_ => Read<Amount>(item))
-                        .Then(value => Collect(new Amount(0)).Map(_ => value))))
+                        .Then(value => new Collect(new Amount(0)).Map(_ => value))))
                 """)
             .Run();
 
@@ -210,21 +216,24 @@ public sealed class LinkedForEachTests
             using System.Collections.Immutable;
             using Foam;
             using static Foam.Flow;
-            using static Stock.Steps;
+            using static Stock.SExtensions;
             namespace Stock;
             public sealed class Checked;
             public sealed record Order<T>(List<T> Items);
-            [Step] public sealed partial record Load<T>(IStep<T> Next)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
-            }
-            [Step] public readonly partial record struct Check<T>([Proves<Checked>] T Item)
-            {
-                private Unit Execute() => default;
-            }
-            [Step] public readonly partial record struct Read<T>([Requires<Checked>] T Item)
-            {
-                private Unit Execute() => default;
+                [Step] public sealed partial record Load<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Next;
+                }
+                [Step] public readonly partial record struct Check<T>([Proves<Checked>] T Item)
+                {
+                    private Unit Execute() => default;
+                }
+                [Step] public readonly partial record struct Read<T>([Requires<Checked>] T Item)
+                {
+                    private Unit Execute() => default;
+                }
             }
             [Step] public sealed partial record Collect<TResult, T>(IStep<TResult> Next, Order<T> Order)
             {

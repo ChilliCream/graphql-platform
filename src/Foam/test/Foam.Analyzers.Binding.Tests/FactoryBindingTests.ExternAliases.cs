@@ -115,17 +115,20 @@ public partial class FactoryBindingTests
     public async Task Link_Should_UseTheImportedError_When_FactoryCallsUseAnExternAlias()
     {
         // arrange
-        var producer = new CompilationTest(Alpha, "Producer").Run();
-        var test = new CompilationTest(Alpha.Replace("Missing", "Deleted") + "\npublic record Missing;",
+        var producer = new CompilationTest(
+            Alpha + "\n" + GroupStepDeclarations(Alpha[Alpha.IndexOf("[Step]", StringComparison.Ordinal)..]),
+            "Producer").Run();
+        var test = new CompilationTest(
+            Alpha.Replace("Missing", "Deleted") + "\npublic record Missing;",
             reference: WithRemoteAlias(producer.EmitReference(metadataOnly: true), global: false));
         (string Name, string Imports, string Call)[] readers =
         [
-            ("Direct", "", "Remote::Alpha.Steps.Load(Id)"),
+            ("Direct", "using Remote::Alpha;", "Remote::Alpha.S.Load(Id)"),
             ("FactoryAlias", "using Factory = Remote::Alpha.Steps;", "Factory.Load(Id)"),
-            ("NamespaceAlias", "using Library = Remote::Alpha;", "Library.Steps.Load(Id)"),
-            ("Static", "using static Remote::Alpha.Steps;", "Load(Id)"),
+            ("NamespaceAlias", "using Remote::Alpha; using Library = Remote::Alpha;", "Library.S.Load(Id)"),
+            ("Static", "using static Remote::Alpha.SExtensions;", "Load(Id)"),
             ("Chained", "global using RemoteFactory = Remote::Alpha.Steps;", "Load(Id)"),
-            ("MethodGroup", "", "Flow.Ok(Id).Then(Remote::Alpha.Steps.Load)")
+            ("MethodGroup", "using Remote::Alpha;", "Flow.Ok(Id).Then(id => Remote::Alpha.S.Load(id))")
         ];
         foreach (var (name, imports, call) in readers)
         {
@@ -194,14 +197,17 @@ public partial class FactoryBindingTests
     public async Task Link_Should_ChangeTheExtensionContract_When_ItsGenericErrorBecomesGloballyVisible()
     {
         // arrange
-        var producer = new CompilationTest(Alpha.Replace("new Missing()",
-            "new System.Collections.Generic.List<Missing>()") + """
+        var producer = new CompilationTest(
+            GroupSteps(
+                Alpha.Replace("new Missing()", "new System.Collections.Generic.List<Missing>()")
+                    + """
 
-            [Step] public partial record Wrap(IStep<int> Child)
-            {
-                private IStep<int> Execute() => Child.Then(Steps.Load);
-            }
-            """, "Producer").Run();
+                    [Step] public partial record Wrap(IStep<int> Child)
+                    {
+                        private IStep<int> Execute() => Child.Then(id => S.Load(id));
+                    }
+                    """),
+            "Producer").Run();
         var reference = producer.EmitReference(metadataOnly: true);
         var remoteOnly = WithRemoteAlias(reference, global: false);
         var test = new CompilationTest("""
@@ -235,10 +241,10 @@ public partial class FactoryBindingTests
     public async Task Link_Should_ReportAnOpaqueCall_When_AGlobalNameSelectsADifferentErrorType()
     {
         // arrange
-        var producer = new CompilationTest(Alpha, "Producer").Run();
+        var producer = new CompilationTest(GroupSteps(Alpha), "Producer").Run();
         var test = new CompilationTest("namespace Alpha; public record Missing;",
             reference: WithRemoteAlias(producer.EmitReference(metadataOnly: true), global: true));
-        test.Add(CreateExternAliasReader("Read", "", "Remote::Alpha.Steps.Load(Id)"), "Read.cs");
+        test.Add(CreateExternAliasReader("Read", "using Remote::Alpha;", "Remote::Alpha.S.Load(Id)"), "Read.cs");
 
         // act
         var run = test.Run();
@@ -269,9 +275,8 @@ public partial class FactoryBindingTests
         try
         {
             LoadAssembly(producer.Output);
-            var factories = LoadAssembly(consumer.Output).GetType("App.Steps", throwOnError: true)!;
-            var factory = factories.GetMethod("Read")!;
-            var step = (IStep<int>)factory.Invoke(null, [42])!;
+            var type = LoadAssembly(consumer.Output).GetType("App.Read", throwOnError: true)!;
+            var step = (IStep<int>)Activator.CreateInstance(type, 42)!;
             return await TestExecutor.ExecuteAsync(step);
         }
         finally

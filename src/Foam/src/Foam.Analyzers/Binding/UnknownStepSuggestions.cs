@@ -313,11 +313,12 @@ internal sealed class UnknownStepSuggestions
     /// <summary>
     /// Explains a call that C# rejects although one step of the same name in another namespace accepts it.
     /// </summary>
-    public Diagnostic? FindImport(
+    public FoamDiagnosticBuilder? FindImport(
         SemanticModel model,
         InvocationExpressionSyntax call,
         INamedTypeSymbol owner,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool onlyHidden = false)
     {
         if (call.Expression is not SimpleNameSyntax name
             || FindAcceptingStep(model, call, name, cancellationToken) is not { } match)
@@ -336,7 +337,7 @@ internal sealed class UnknownStepSuggestions
         if (visible.IsEmpty
             || visible.Any(method =>
                 !imports.Contains(method.ContainingType)
-                || SymbolEqualityComparer.Default.Equals(method.ContainingType, match.Factory)
+                || SymbolEqualityComparer.Default.Equals(method.OriginalDefinition, match.Factory)
             ))
         {
             return null;
@@ -346,6 +347,14 @@ internal sealed class UnknownStepSuggestions
             .Create(Errors.UnknownStep, name.Identifier.GetLocation())
             .Step(owner.GetStepIdentity().DisplayName)
             .Input(name.Identifier.ValueText);
+        if (imports.Contains(match.Factory.ContainingType))
+        {
+            return WithHiddenImport(builder, match.Step, name);
+        }
+        if (onlyHidden)
+        {
+            return null;
+        }
         if (match.Step is { Group: not null, IsWrapper: false } step)
         {
             return builder
@@ -353,22 +362,18 @@ internal sealed class UnknownStepSuggestions
                 .FixWithMessage(
                     step.QualifiedName,
                     string.Format(UnknownStepSuggestions_Build_FixGroup, step.QualifiedName))
-                .CandidatesWithoutMessage([step.QualifiedSignature()])
-                .BuildDiagnostic();
+                .CandidatesWithoutMessage([step.QualifiedSignature()]);
         }
-        return (
-            imports.Contains(match.Factory)
-                ? WithHiddenImport(builder, match.Step, name.Identifier.ValueText)
-                : WithMissingImport(builder, match.Step, name.Identifier.ValueText)).BuildDiagnostic();
+        return WithMissingImport(builder, match.Step, name.Identifier.ValueText);
     }
 
-    private (Candidate Step, INamedTypeSymbol Factory)? FindAcceptingStep(
+    private (Candidate Step, IMethodSymbol Factory)? FindAcceptingStep(
         SemanticModel model,
         InvocationExpressionSyntax call,
         SimpleNameSyntax name,
         CancellationToken cancellationToken)
     {
-        (Candidate, INamedTypeSymbol)? match = null;
+        (Candidate, IMethodSymbol)? match = null;
         foreach (var candidate in _candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -387,7 +392,9 @@ internal sealed class UnknownStepSuggestions
                 qualified,
                 SpeculativeBindingOption.BindAsExpression);
             if (info.Symbol is not IMethodSymbol method
-                || !SymbolEqualityComparer.Default.Equals(method.ReturnType.OriginalDefinition, candidate.Record))
+                || !SymbolEqualityComparer.Default.Equals(
+                    method.ReturnType.OriginalDefinition,
+                    candidate.Record.OriginalDefinition))
             {
                 continue;
             }
@@ -396,7 +403,9 @@ internal sealed class UnknownStepSuggestions
                 return null;
             }
 
-            match = (candidate, method.ContainingType);
+            // Bare static imports see the implementation method, not the member of the extension block.
+            var definition = method.OriginalDefinition;
+            match = (candidate, definition.AssociatedExtensionImplementation?.OriginalDefinition ?? definition);
         }
         return match;
     }
@@ -412,13 +421,23 @@ internal sealed class UnknownStepSuggestions
             .CandidatesWithoutMessage([step.QualifiedSignature()]);
     }
 
-    private static FoamDiagnosticBuilder WithHiddenImport(FoamDiagnosticBuilder builder, Candidate step, string name)
-        => builder
-            .What(string.Format(UnknownStepSuggestions_WithHiddenImport_What, name, step.NamespaceText))
-            .FixWithMessage(
-                step.QualifiedName,
-                string.Format(UnknownStepSuggestions_WithHiddenImport_Fix, step.QualifiedName))
+    private static FoamDiagnosticBuilder WithHiddenImport(
+        FoamDiagnosticBuilder builder,
+        Candidate step,
+        SimpleNameSyntax name)
+    {
+        var qualified = name is GenericNameSyntax generic
+            ? step.QualifiedName + generic.TypeArgumentList
+            : step.QualifiedName;
+        return builder
+            .What(
+                string.Format(
+                    UnknownStepSuggestions_WithHiddenImport_What,
+                    name.Identifier.ValueText,
+                    step.NamespaceText))
+            .FixWithMessage(qualified, string.Format(UnknownStepSuggestions_WithHiddenImport_Fix, qualified))
             .CandidatesWithoutMessage([step.QualifiedSignature()]);
+    }
 
     private static IEnumerable<INamespaceSymbol> Namespaces(INamespaceSymbol root, CancellationToken cancellationToken)
     {

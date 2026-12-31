@@ -21,13 +21,16 @@ public sealed class UnreachedBranchTests
             public static bool Keep<T>(T value, out T kept) { kept = value; return true; }
         }
 
-        [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
-        [Step] public partial record Text(string Value) { private string Execute() => Value + Value.Length; }
-        [Step] public partial record Label(string Name, object? Value) { private string Execute() => Name + Value; }
-        [Step] public partial record Wrap(string Before, IStep<string> Child, string After)
+        public static partial class S
         {
-            private IStep<string> Execute() => Child.Map(value => Before + value + After);
+            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
+            [Step] public partial record Text(string Value) { private string Execute() => Value + Value.Length; }
+            [Step] public partial record Label(string Name, object? Value) { private string Execute() => Name + Value; }
+            [Step] public partial record Wrap(string Before, IStep<string> Child, string After)
+            {
+                private IStep<string> Execute() => Child.Map(value => Before + value + After);
+            }
         }
         """;
 
@@ -37,7 +40,7 @@ public sealed class UnreachedBranchTests
         using Foam;
         using Stock;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
 
         namespace App;
 

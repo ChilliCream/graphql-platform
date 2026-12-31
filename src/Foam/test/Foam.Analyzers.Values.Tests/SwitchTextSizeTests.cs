@@ -61,15 +61,18 @@ public sealed class SwitchTextSizeTests
         var run = new CompilationTest(
             $$"""
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             using static Foam.Flow;
             namespace App;
             public sealed record Late(string? Note, int Code);
-            [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
-            [Step] public partial record Show(string Text) { private string Execute() => Text; }
-            [Step] public partial record Fail(int Id)
+            public static partial class S
             {
-                private Result<string> Execute() => Id == 0 ? Ok("x") : Error(new Late("late", Id));
+                [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
+                [Step] public partial record Show(string Text) { private string Execute() => Text; }
+                [Step] public partial record Fail(int Id)
+                {
+                    private Result<string> Execute() => Id == 0 ? Ok("x") : Error(new Late("late", Id));
+                }
             }
             [Step] public partial record Caller(int Id)
             {

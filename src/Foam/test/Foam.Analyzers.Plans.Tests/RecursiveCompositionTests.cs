@@ -27,11 +27,11 @@ public sealed class RecursiveCompositionTests
                 [Step] public partial record FailTwo { private Result<int> Execute() => Error(new E2()); }
                 [Step] public partial record A(int Depth)
                 {
-                    private IStep<int> Execute() => Depth == 0 ? Steps.FailOne() : Steps.B(Depth - 1);
+                    private IStep<int> Execute() => Depth == 0 ? new FailOne() : new B(Depth - 1);
                 }
                 [Step] public partial record B(int Depth)
                 {
-                    private IStep<int> Execute() => Depth == 0 ? Steps.FailTwo() : Steps.A(Depth - 1);
+                    private IStep<int> Execute() => Depth == 0 ? new FailTwo() : new A(Depth - 1);
                 }
                 """);
 
@@ -75,7 +75,7 @@ public sealed class RecursiveCompositionTests
                 }
                 [Step] public partial record {{Name(i)}}(int N)
                 {
-                    private IStep<int> Execute() => N <= 0 ? Steps.F{{i}}(N) : Steps.{{next}}(N - 1).Map(n => n + 1);
+                    private IStep<int> Execute() => N <= 0 ? new F{{i}}(N) : new {{next}}(N - 1).Map(n => n + 1);
                 }
                 """;
             });
@@ -117,8 +117,8 @@ public sealed class RecursiveCompositionTests
         var test = new CompilationTest(
             Header
                 + """
-                [Step] public partial record Endless { private IStep<int> Execute() => Steps.Endless(); }
-                [Step] public partial record Caller { private IStep<int> Execute() => Steps.Endless(); }
+                [Step] public partial record Endless { private IStep<int> Execute() => new Endless(); }
+                [Step] public partial record Caller { private IStep<int> Execute() => new Endless(); }
                 """);
 
         // act
@@ -142,13 +142,13 @@ public sealed class RecursiveCompositionTests
     }
 
     [Theory]
-    [InlineData("Endless", "[Step] public partial record Endless { private IStep<int> Execute() => Steps.Endless(); }")]
+    [InlineData("Endless", "[Step] public partial record Endless { private IStep<int> Execute() => new Endless(); }")]
     [InlineData(
         "Wrap",
         """
             [Step] public partial record Wrap(IStep<int> Child)
             {
-                private IStep<int> Execute() => Steps.Wrap(Child);
+                private IStep<int> Execute() => new Wrap(Child);
             }
             """)]
     public void Link_Should_MarkTheContract_When_TheDeclarationIsRejectedWithFOAM203(string name, string declaration)
@@ -178,11 +178,11 @@ public sealed class RecursiveCompositionTests
                 [Step] public partial record Reject { private Result<int> Execute() => Error(new Missing()); }
                 [Step] public partial record A(int Depth)
                 {
-                    private IStep<int> Execute() => Steps.B(Depth).OrElse(error => error switch { Missing => Ok(42), _ => error });
+                    private IStep<int> Execute() => new B(Depth).OrElse(error => error switch { Missing => Ok(42), _ => error });
                 }
                 [Step] public partial record B(int Depth)
                 {
-                    private IStep<int> Execute() => Depth == 0 ? Steps.Reject() : Steps.A(Depth - 1);
+                    private IStep<int> Execute() => Depth == 0 ? new Reject() : new A(Depth - 1);
                 }
                 """);
 
@@ -202,9 +202,9 @@ public sealed class RecursiveCompositionTests
     public void Link_Should_RefreshBothMembers_When_AnEditBreaksTheCycle()
     {
         // arrange
-        const string first = "[Step] public partial record A(int N) { private IStep<int> Execute() => Steps.B(N); }";
+        const string first = "[Step] public partial record A(int N) { private IStep<int> Execute() => new B(N); }";
         const string second =
-            "[Step] public partial record B(int N) { private IStep<int> Execute() => N == 0 ? Ok(N) : Steps.A(N - 1); }";
+            "[Step] public partial record B(int N) { private IStep<int> Execute() => N == 0 ? Ok(N) : new A(N - 1); }";
         var test = new CompilationTest(Header + first);
         test.Add(Header + second, "B.cs");
         var recursive = test.Run();
@@ -212,7 +212,7 @@ public sealed class RecursiveCompositionTests
         // act
         test.Replace(
             "B.cs",
-            Header + second.Replace("N == 0 ? Ok(N) : Steps.A(N - 1)", "Ok(N)", StringComparison.Ordinal));
+            Header + second.Replace("N == 0 ? Ok(N) : new A(N - 1)", "Ok(N)", StringComparison.Ordinal));
         var acyclic = test.Run();
 
         // assert
@@ -240,12 +240,12 @@ public sealed class RecursiveCompositionTests
                 [Step] public partial record Read([Requires<Proof>] int Value) { private int Execute() => Value; }
                 [Step] public partial record A(int Depth, int Value)
                 {
-                    private IStep<int> Execute() => Steps.B(Depth, Value).Then(_ => Steps.Read(Value));
+                    private IStep<int> Execute() => new B(Depth, Value).Then(_ => new Read(Value));
                 }
                 [Step] public partial record B(int Depth, {{guarantee}} int Value)
                 {
-                    private IStep<int> Execute() => Depth == 0 ? Steps.Check(Value)
-                        : Steps.A(Depth - 1, Value).Then(_ => Steps.Check(Value));
+                    private IStep<int> Execute() => Depth == 0 ? new Check(Value)
+                        : new A(Depth - 1, Value).Then(_ => new Check(Value));
                 }
                 """);
 
@@ -289,12 +289,12 @@ public sealed class RecursiveCompositionTests
         var members = new Dictionary<char, string>
         {
             ['A'] = withService
-                ? "[Step] internal partial record A(bool Stop) : Scope { private IStep<int> Execute() => Stop ? Steps.ServiceLeaf() : Steps.C(true); }"
-                : "[Step] internal partial record A(bool Stop) : Scope { private IStep<int> Execute() => Stop ? Steps.FailureLeaf() : Steps.D(); }",
-            ['B'] = "[Step] internal partial record B : Scope { private IStep<int> Execute() => Steps.D(); }",
+                ? "[Step] internal partial record A(bool Stop) : Scope { private IStep<int> Execute() => Stop ? new ServiceLeaf() : new C(true); }"
+                : "[Step] internal partial record A(bool Stop) : Scope { private IStep<int> Execute() => Stop ? new FailureLeaf() : new D(); }",
+            ['B'] = "[Step] internal partial record B : Scope { private IStep<int> Execute() => new D(); }",
             ['C'] =
-                "[Step] internal partial record C(bool Stop) : Scope { private IStep<int> Execute() => Stop ? Steps.FailureLeaf() : Steps.B(); }",
-            ['D'] = "[Step] public partial record D { private IStep<int> Execute() => Steps.A(false); }"
+                "[Step] internal partial record C(bool Stop) : Scope { private IStep<int> Execute() => Stop ? new FailureLeaf() : new B(); }",
+            ['D'] = "[Step] public partial record D { private IStep<int> Execute() => new A(false); }"
         };
         var test = new CompilationTest(
             Header + leaves + "\n" + (split ? "" : string.Join("\n", order.Select(name => members[name]))));
@@ -314,7 +314,7 @@ public sealed class RecursiveCompositionTests
         Assert.Equal("FOAM222", issue.Id);
         Assert.Equal("Recursion.D", issue.Properties["foam.step"]);
         Assert.Equal(
-            "Steps.A(false)",
+            "new A(false)",
             Assert
                 .Single(run.Input.SyntaxTrees, tree => tree.FilePath == issue.Location.GetLineSpan().Path)
                 .GetText(TestContext.Current.CancellationToken)
@@ -346,15 +346,15 @@ public sealed class RecursiveCompositionTests
                 }
                 [Step] public partial record RetrySpin(int Depth)
                 {
-                    private IStep<int> Execute() => Steps.RetrySpin(Depth + 1).Retry(Schedule.On<Rejected>(Schedule.Recurs(1)));
+                    private IStep<int> Execute() => new RetrySpin(Depth + 1).Retry(Schedule.On<Rejected>(Schedule.Recurs(1)));
                 }
                 [Step] public partial record LocalSpin(int Depth)
                 {
-                    private IStep<int> Execute() => Steps.Local(Steps.LocalSpin(Depth + 1));
+                    private IStep<int> Execute() => new Local(new LocalSpin(Depth + 1));
                 }
                 [Step] public partial record Caller(int Depth)
                 {
-                    private IStep<int> Execute() => Steps.RetrySpin(Depth).Then(_ => Steps.LocalSpin(Depth));
+                    private IStep<int> Execute() => new RetrySpin(Depth).Then(_ => new LocalSpin(Depth));
                 }
                 """,
             withResilience: true);
@@ -385,7 +385,7 @@ public sealed class RecursiveCompositionTests
         var declarations = Enumerable
             .Range(0, 7)
             .Select(i =>
-                $"[Step] public partial record R{i} {{ private IStep<int> Execute() => Steps.R{(i + 1) % 7}(); }}"
+                $"[Step] public partial record R{i} {{ private IStep<int> Execute() => new R{(i + 1) % 7}(); }}"
             );
         var test = new CompilationTest(Header + string.Join("\n", declarations));
 
@@ -411,7 +411,7 @@ public sealed class RecursiveCompositionTests
                 + """
                 [Step] public partial record W(IStep<int> Child, bool Stop)
                 {
-                    private IStep<int> Execute() => Stop ? Child : Steps.W(Child, true);
+                    private IStep<int> Execute() => Stop ? Child : new W(Child, true);
                 }
                 """);
 

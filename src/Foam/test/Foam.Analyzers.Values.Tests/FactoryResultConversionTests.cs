@@ -17,34 +17,43 @@ public sealed class FactoryResultConversionTests
 
             namespace ObjectInputs
             {
-                [Step] public sealed partial record Measure(object Input)
+                public static partial class S
                 {
-                    private int Execute() => 1;
+                    [Step] public sealed partial record Measure(object Input)
+                    {
+                        private int Execute() => 1;
+                    }
                 }
             }
 
             namespace ResultInputs
             {
-                [Step] public sealed partial record Measure(Result<int> Input)
+                public static partial class S
                 {
-                    private int Execute() => 2;
+                    [Step] public sealed partial record Measure(Result<int> Input)
+                    {
+                        private int Execute() => 2;
+                    }
                 }
             }
 
             namespace Reads
             {
-                [Step] public sealed partial record Load(int Id)
+                public static partial class S
                 {
-                    private int Execute() => Id;
-                    CONVERSION
+                    [Step] public sealed partial record Load(int Id)
+                    {
+                        private int Execute() => Id;
+                        CONVERSION
+                    }
                 }
             }
             """;
         const string source = """
             using Foam;
-            using static ObjectInputs.Steps;
-            using static Reads.Steps;
-            using static ResultInputs.Steps;
+            using static ObjectInputs.SExtensions;
+            using static Reads.SExtensions;
+            using static ResultInputs.SExtensions;
 
             namespace App;
 

@@ -6,16 +6,20 @@
 using Foam;
 namespace Alpha;
 public record Missing;
-[Step] public partial record Ok(int Id)
+public static partial class S
 {
-    private Result<int> Execute() => Flow.Error(new Missing());
+    [Step] public partial record Ok(int Id)
+    {
+        private Result<int> Execute() => Flow.Error(new Missing());
+    }
 }
+
 ```
 
 ## Input · Imports.cs
 
 ```csharp
-global using static Alpha.Steps;
+global using static Alpha.SExtensions;
 ```
 
 ## Input · Read.cs
@@ -54,7 +58,7 @@ partial record Read
         #line hidden
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 5 "Read.cs"
-        var okResult = await context.CallAsync<global::System.Int32, global::Alpha.Ok>(Execute_Call_Ok(), typeof(Read), 1).ConfigureAwait(false);
+        var okResult = await context.CallAsync<global::System.Int32, global::Alpha.S.Ok>(Execute_Call_Ok(), typeof(Read), 1).ConfigureAwait(false);
         #line hidden
         if (!okResult.IsOk)
         {
@@ -73,10 +77,10 @@ partial record Read
     public static global::Foam.PlanNode<Read, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Read, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<Read, global::Alpha.Ok, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Ok(), parametersRead: [], contract: new() { LeafPlan = static () => global::Alpha.Ok.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(global::Alpha.Missing)], location: new global::Foam.SourceLocation("Read.cs", 5, 37), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<Read, global::Alpha.S.Ok, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Ok(), parametersRead: [], contract: new() { LeafPlan = static () => global::Alpha.S.Ok.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(global::Alpha.Missing)], location: new global::Foam.SourceLocation("Read.cs", 5, 37), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private global::Alpha.Ok Execute_Call_Ok()
+    private global::Alpha.S.Ok Execute_Call_Ok()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings

@@ -9,9 +9,16 @@ public sealed partial class OverloadTests
             using Foam;
             using static Foam.Flow;
             public sealed record ProjectDenied(int Id);
-            [Step] public readonly partial record struct GetProjectById(int Id)
+            public static partial class S
             {
-                private Result<Project> Execute() => Ok(new Project(Id, "ann"));
+                [Step] public readonly partial record struct GetProjectById(int Id)
+                {
+                    private Result<Project> Execute() => Ok(new Project(Id, "ann"));
+                }
+                [Step] public readonly partial record struct RenameProject([Requires<Writable>] Project Project)
+                {
+                    private Result<int> Execute() => Ok(Project.Id);
+                }
             }
             [Step] public sealed partial record CanWrite(Session Session, [Ensures<Writable>] Project Project)
             {
@@ -21,10 +28,6 @@ public sealed partial class OverloadTests
                     => IsWritable(Project)
                         ? Ok()
                         : Error(new ProjectDenied(Project.Id));
-            }
-            [Step] public readonly partial record struct RenameProject([Requires<Writable>] Project Project)
-            {
-                private Result<int> Execute() => Ok(Project.Id);
             }
             [Step] public readonly partial record struct Audit(Session Session)
             {
@@ -40,9 +43,12 @@ public sealed partial class OverloadTests
             using Foam;
             using static Foam.Flow;
             public sealed record InitiativeDenied(int Id);
-            [Step] public readonly partial record struct GetInitiativeById(int Id)
+            public static partial class S
             {
-                private Result<Initiative> Execute() => Ok(new Initiative(Id, "ann"));
+                [Step] public readonly partial record struct GetInitiativeById(int Id)
+                {
+                    private Result<Initiative> Execute() => Ok(new Initiative(Id, "ann"));
+                }
             }
             [Step]
             public sealed partial record CanWrite(Session Session, [Ensures<Writable>] Initiative Initiative)
@@ -78,17 +84,17 @@ public sealed partial class OverloadTests
     private const string GlobalImports = "global using static Projects.Steps;\nglobal using static Initiatives.Steps;";
 
     private const string Rename = """
-        from p in GetProjectById(1)
-        from i in GetInitiativeById(2)
+        from p in Projects.S.GetProjectById(1)
+        from i in Initiatives.S.GetInitiativeById(2)
         where CanWrite(Session, p)
         where CanWrite(Session, i)
-        from r in RenameProject(p)
+        from r in Projects.S.RenameProject(p)
         select r
         """;
 
     private const string ProjectThenInitiative =
-        "Projects.GetProjectById, Initiatives.GetInitiativeById, Projects.CanWrite, Initiatives.CanWrite, "
-        + "Projects.RenameProject";
+        "Projects.S.GetProjectById, Initiatives.S.GetInitiativeById, Projects.CanWrite, Initiatives.CanWrite, "
+        + "Projects.S.RenameProject";
 
     private const string Ann = "new App.Case(new Model.Session(\"ann\"))";
     private const string BothChecks = "Projects.CanWrite, Initiatives.CanWrite";
@@ -124,7 +130,7 @@ public sealed partial class OverloadTests
     {
         // arrange
         var test = CreateWrite(
-            $"from p in GetProjectById(1) from i in GetInitiativeById(2) where CanWrite(Session, {value}) select 1");
+            $"from p in Projects.S.GetProjectById(1) from i in Initiatives.S.GetInitiativeById(2) where CanWrite(Session, {value}) select 1");
 
         // act
         var observation = await OverloadObservation.ReadAsync(
@@ -185,15 +191,17 @@ public sealed partial class OverloadTests
     }
 
     [Theory]
-    [InlineData("from p in GetProjectById(1) from i in GetInitiativeById(2) select CanWrite(Session, p)", "Projects")]
     [InlineData(
-        "from p in GetProjectById(1) from i in GetInitiativeById(2) select CanWrite(Session, i)",
-        "Initiatives")]
-    [InlineData(
-        "from p in GetProjectById(1) from i in GetInitiativeById(2) select Ok(CanWrite(Session, p))",
+        "from p in Projects.S.GetProjectById(1) from i in Initiatives.S.GetInitiativeById(2) select CanWrite(Session, p)",
         "Projects")]
     [InlineData(
-        "from p in GetProjectById(1) from i in GetInitiativeById(2) select Ok(CanWrite(Session, i))",
+        "from p in Projects.S.GetProjectById(1) from i in Initiatives.S.GetInitiativeById(2) select CanWrite(Session, i)",
+        "Initiatives")]
+    [InlineData(
+        "from p in Projects.S.GetProjectById(1) from i in Initiatives.S.GetInitiativeById(2) select Ok(CanWrite(Session, p))",
+        "Projects")]
+    [InlineData(
+        "from p in Projects.S.GetProjectById(1) from i in Initiatives.S.GetInitiativeById(2) select Ok(CanWrite(Session, i))",
         "Initiatives")]
     public async Task Link_Should_AgreeWithCSharp_When_TheSelectClauseCallsAStep(string body, string chosen)
     {
@@ -205,7 +213,7 @@ public sealed partial class OverloadTests
 
         // assert
         var check = chosen + ".CanWrite";
-        AssertChosen("Projects.GetProjectById, Initiatives.GetInitiativeById, " + check, check, observation);
+        AssertChosen("Projects.S.GetProjectById, Initiatives.S.GetInitiativeById, " + check, check, observation);
     }
 
     [Theory]
@@ -321,14 +329,17 @@ public sealed partial class OverloadTests
                 namespace Shared
                 {
                     using Foam;
-                    [Step] public sealed partial record Transaction<T>(IStep<T> Next)
+                    public static partial class S
                     {
-                        private IStep<T> Execute() => Next;
+                        [Step] public sealed partial record Transaction<T>(IStep<T> Next)
+                        {
+                            private IStep<T> Execute() => Next;
+                        }
                     }
                 }
                 """);
         var test = new CompilationTest(
-            DeclareCase(before + Rename + after, "using Shared;\nusing static Shared.Steps;"),
+            DeclareCase(before + Rename + after, "using Shared;\nusing static Shared.SExtensions;"),
             reference: library.EmitReference());
         test.Add(InitiativeSteps, "Initiatives.cs");
         test.Add(GlobalImports, "Imports.cs");
@@ -337,7 +348,7 @@ public sealed partial class OverloadTests
         var observation = await OverloadObservation.ReadAsync(test, "App.Case", Ann, library);
 
         // assert
-        AssertChosen("Shared.Transaction`1, " + ProjectThenInitiative, BothChecks, observation);
+        AssertChosen("Shared.S.Transaction`1, " + ProjectThenInitiative, BothChecks, observation);
     }
 
     [Fact]
@@ -401,6 +412,8 @@ public sealed partial class OverloadTests
             using Foam;
             using Model;
             using static Foam.Flow;
+            using Projects;
+            {{(body.Contains("Initiatives.S.", StringComparison.Ordinal) ? "using Initiatives;" : "")}}
             {{fileImports}}
             namespace App;
             {{namespaceImports}}

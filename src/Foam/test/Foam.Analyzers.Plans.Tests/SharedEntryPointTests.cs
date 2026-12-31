@@ -3,9 +3,9 @@ namespace Foam.Analyzers.Tests;
 public class SharedEntryPointTests
 {
     [Theory]
-    [InlineData("Steps.Load().RunAsync(default).IsCompleted", "Steps.Load().RunAsync", "RunAsync")]
+    [InlineData("new Load().RunAsync(default).IsCompleted", "new Load().RunAsync", "RunAsync")]
     [InlineData(
-        "StepRuntime.Default.RunAsync(Load.Plan, Steps.Load(), default).IsCompleted",
+        "StepRuntime.Default.RunAsync(Load.Plan, new Load(), default).IsCompleted",
         "StepRuntime.Default.RunAsync",
         "RunAsync")]
     public async Task Analyze_Should_RejectDirectExecution_When_ACompositionCallsTheSharedEntryPoint(
@@ -75,42 +75,42 @@ public class SharedEntryPointTests
         => new()
         {
             {
-                "Executor.ExecuteAsync((IStep<int>)Steps.Load(1)).IsCompleted",
+                "Executor.ExecuteAsync((IStep<int>)new Load(1)).IsCompleted",
                 "Executor.ExecuteAsync",
                 "IStepExecutor.ExecuteAsync<int>("
             },
             {
-                "Executor.ExecuteAsync(Steps.Load(1)).IsCompleted",
+                "Executor.ExecuteAsync(new Load(1)).IsCompleted",
                 "Executor.ExecuteAsync",
                 "IStepExecutor.ExecuteAsync<int, Load.Result>("
             },
             {
-                "Concrete.ExecuteAsync((IStep<int>)Steps.Load(1)).IsCompleted",
+                "Concrete.ExecuteAsync((IStep<int>)new Load(1)).IsCompleted",
                 "Concrete.ExecuteAsync",
                 "StepExecutor.ExecuteAsync<int>("
             },
             {
-                "Concrete.ExecuteAsync(Steps.Load(1)).IsCompleted",
+                "Concrete.ExecuteAsync(new Load(1)).IsCompleted",
                 "Concrete.ExecuteAsync",
                 "StepExecutor.ExecuteAsync<int, Load.Result>("
             },
             {
-                "Optional?.ExecuteAsync(Steps.Load(1)).IsCompleted ?? false",
+                "Optional?.ExecuteAsync(new Load(1)).IsCompleted ?? false",
                 ".ExecuteAsync",
                 "StepExecutor.ExecuteAsync<int, Load.Result>("
             },
             {
-                "Custom.ExecuteAsync(Steps.Load(1)).IsCompleted",
+                "Custom.ExecuteAsync(new Load(1)).IsCompleted",
                 "Custom.ExecuteAsync",
                 "Decorator.ExecuteAsync<int, Load.Result>("
             },
             {
-                "Runtime.ExecuteAsync(Steps.Load(1), default).IsCompleted",
+                "Runtime.ExecuteAsync(new Load(1), default).IsCompleted",
                 "Runtime.ExecuteAsync",
                 "StepRuntime.ExecuteAsync<int>("
             },
             {
-                "Runtime.ExecuteAsync(Load.Plan, Steps.Load(1), default).IsCompleted",
+                "Runtime.ExecuteAsync(Load.Plan, new Load(1), default).IsCompleted",
                 "Runtime.ExecuteAsync",
                 "StepRuntime.ExecuteAsync<Load, int>("
             }
@@ -149,7 +149,7 @@ public class SharedEntryPointTests
                 Decorator Custom,
                 StepRuntime Runtime)
             {
-                private IStep<bool> Execute() => Steps.Load(2).Map(value => {{call}});
+                private IStep<bool> Execute() => new Load(2).Map(value => {{call}});
             }
             """,
             "Compositions.cs");

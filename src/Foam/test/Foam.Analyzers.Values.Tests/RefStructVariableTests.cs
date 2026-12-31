@@ -16,16 +16,22 @@ public sealed class RefStructVariableTests
         using static Foam.Flow;
         namespace Lib;
         public sealed record Busy(string Text);
-        [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
-        [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
-        [Step] public partial record Count(int Id) { private int Execute() => Id; }
-        [Step] public partial record Show(string Text) { private string Execute() => Text; }
-        [Step] public partial record Fail(int Id) { private Result<string> Execute() => Id > 0 ? Ok("f") : Error(new Busy("busy")); }
+        public static partial class S
+        {
+            [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
+            [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
+            [Step] public partial record Count(int Id) { private int Execute() => Id; }
+            [Step] public partial record Show(string Text) { private string Execute() => Text; }
+            [Step] public partial record Fail(int Id) { private Result<string> Execute() => Id > 0 ? Ok("f") : Error(new Busy("busy")); }
+        }
         public static class Data
         {
             public static bool Cut(string value, out ReadOnlySpan<char> part) { part = value.AsSpan(1); return part.Length > 1; }
         }
-        [Step] public partial record GetBox(int Id) { private Box Execute() => new(Id); }
+        public static partial class S
+        {
+            [Step] public partial record GetBox(int Id) { private Box Execute() => new(Id); }
+        }
         public sealed record Box(int Size)
         {
             public ReadOnlySpan<char> Raw() => ("raw" + Size).AsSpan();
@@ -162,7 +168,7 @@ public sealed class RefStructVariableTests
             using Foam;
             using Lib;
             using static Foam.Flow;
-            using static Lib.Steps;
+            using static Lib.SExtensions;
             namespace App;
             [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {{body}}; }
             """,

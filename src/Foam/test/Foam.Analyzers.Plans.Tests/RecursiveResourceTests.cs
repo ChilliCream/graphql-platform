@@ -8,8 +8,11 @@ public sealed class RecursiveResourceTests
         namespace Recursion;
 
         public record E1;
-        [Step] public partial record End(int V) { private Result<int> Execute() => Ok(V); }
-        [Step] public partial record Clean(int V) { private Unit Execute() => default; }
+        public static partial class S
+        {
+            [Step] public partial record End(int V) { private Result<int> Execute() => Ok(V); }
+            [Step] public partial record Clean(int V) { private Unit Execute() => default; }
+        }
 
         """;
 
@@ -22,12 +25,12 @@ public sealed class RecursiveResourceTests
                 + """
                 [Step] public partial record LWU(IStep<int> Child)
                 {
-                    private IStep<int> Execute() => Using(Child, v => v >= 0 ? Ok(v) : Error(new E1()), v => Steps.Clean(v));
+                    private IStep<int> Execute() => Using(Child, v => v >= 0 ? Ok(v) : Error(new E1()), v => S.Clean(v));
                 }
-                [Step] public partial record SpinU(int D) { private IStep<int> Execute() => Steps.LWU(Steps.SpinU(D + 1)); }
+                [Step] public partial record SpinU(int D) { private IStep<int> Execute() => new LWU(new SpinU(D + 1)); }
                 [Step] public partial record TU(int N)
                 {
-                    private IStep<int> Execute() => N == 0 ? Steps.End(-1) : Steps.LWU(Steps.TU(N - 1));
+                    private IStep<int> Execute() => N == 0 ? S.End(-1) : new LWU(new TU(N - 1));
                 }
                 """);
 
@@ -53,15 +56,15 @@ public sealed class RecursiveResourceTests
                 + """
                 [Step] public partial record SpinA(int D)
                 {
-                    private IStep<int> Execute() => Using(Steps.SpinA(D + 1), v => Ok(v), v => Steps.Clean(v));
+                    private IStep<int> Execute() => Using(new SpinA(D + 1), v => Ok(v), v => S.Clean(v));
                 }
                 [Step] public partial record SpinB(int D)
                 {
-                    private IStep<int> Execute() => Using(Steps.SpinB(D + 1), v => v >= 0 ? Ok(v) : Error(new E1()), v => Steps.Clean(v));
+                    private IStep<int> Execute() => Using(new SpinB(D + 1), v => v >= 0 ? Ok(v) : Error(new E1()), v => S.Clean(v));
                 }
                 [Step] public partial record TA(int N)
                 {
-                    private IStep<int> Execute() => N == 0 ? Steps.End(3) : Using(Steps.TA(N - 1), v => Ok(v), v => Steps.Clean(v));
+                    private IStep<int> Execute() => N == 0 ? S.End(3) : Using(new TA(N - 1), v => Ok(v), v => S.Clean(v));
                 }
                 """);
 
@@ -83,9 +86,12 @@ public sealed class RecursiveResourceTests
         var test = new CompilationTest(
             ResourceSteps
                 + """
-                [Step] public partial record Spin(int D)
+                public static partial class S
                 {
-                    private IStep<Unit> Execute() => Using(Steps.End(D), v => Ok(), v => Steps.Spin(v + 1));
+                    [Step] public partial record Spin(int D)
+                    {
+                        private IStep<Unit> Execute() => Using(S.End(D), v => Ok(), v => S.Spin(v + 1));
+                    }
                 }
                 """);
 
@@ -94,13 +100,12 @@ public sealed class RecursiveResourceTests
 
         // assert
         var issue = Assert.Single(run.GeneratorDiagnostics);
-        Assert.Equal("FOAM203", issue.Id);
-        Assert.Equal("Recursion.Spin", issue.Properties["foam.step"]);
+        Assert.Equal(("FOAM203", "Recursion.S.Spin"), (issue.Id, issue.Properties["foam.step"]));
     }
 
     [Theory]
-    [InlineData("Steps.Work(D).Finally(Steps.Peer(D + 1))")]
-    [InlineData("Using(Steps.End(D), v => Steps.Work(v), v => Steps.Peer(v + 1))")]
+    [InlineData("new Work(D).Finally(new Peer(D + 1))")]
+    [InlineData("Using(S.End(D), v => new Work(v), v => new Peer(v + 1))")]
     public void Link_Should_NotExposeAProtectedFailure_When_TheFinalizerNeverReturns(string expression)
     {
         // arrange: Z02 / Z04. The recovery cannot let the finalizer return: it depends on the finalizer returning first.
@@ -117,7 +122,7 @@ public sealed class RecursiveResourceTests
                 }
                 [Step] public partial record Peer(int D)
                 {
-                    private IStep<Unit> Execute() => Steps.Spin(D).OrElse(error => error switch { E1 => Ok(), _ => error });
+                    private IStep<Unit> Execute() => new Spin(D).OrElse(error => error switch { E1 => Ok(), _ => error });
                 }
                 """);
 
@@ -145,12 +150,12 @@ public sealed class RecursiveResourceTests
                 }
                 [Step] public partial record Spin(int D)
                 {
-                    private IStep<Unit> Execute() => Using(Steps.Acquire(D), v => Ok(), v => Steps.Peer(v + 1));
+                    private IStep<Unit> Execute() => Using(new Acquire(D), v => Ok(), v => new Peer(v + 1));
                 }
                 [Step] public partial record Peer(int D)
                 {
-                    private IStep<Unit> Execute() => Steps.Spin(D).Then(_ => Steps.Peer(D + 1))
-                        .OrElse(error => Steps.Peer(D + 1));
+                    private IStep<Unit> Execute() => new Spin(D).Then(_ => new Peer(D + 1))
+                        .OrElse(error => new Peer(D + 1));
                 }
                 """);
 
@@ -181,7 +186,7 @@ public sealed class RecursiveResourceTests
                 }
                 [Step] public partial record Spin(int V)
                 {
-                    private IStep<Unit> Execute() => Steps.Work(V).Finally(Steps.Spin(V + 1));
+                    private IStep<Unit> Execute() => new Work(V).Finally(new Spin(V + 1));
                 }
                 """);
 
@@ -202,7 +207,7 @@ public sealed class RecursiveResourceTests
                 + """
                 [Step] public partial record Spin(int D)
                 {
-                    private IStep<Unit> Execute() => D <= 0 ? Error(new E1()) : Ok().Finally(Steps.Spin(D - 1));
+                    private IStep<Unit> Execute() => D <= 0 ? Error(new E1()) : Ok().Finally(new Spin(D - 1));
                 }
                 """);
 
@@ -221,7 +226,7 @@ public sealed class RecursiveResourceTests
         var test = new CompilationTest(
             ResourceSteps
                 + """
-                [Step] public partial record Spin { private IStep<Unit> Execute() => Ok().Finally(Steps.Spin()); }
+                [Step] public partial record Spin { private IStep<Unit> Execute() => Ok().Finally(new Spin()); }
                 """);
 
         // act

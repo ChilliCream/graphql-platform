@@ -12,22 +12,25 @@ public sealed class PartlyBoundArgumentTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Steps;
-        [Step] public partial record Later(int Value)
+        using static SExtensions;
+        public static partial class S
         {
-            private async Task<int> Execute()
+            [Step] public partial record Later(int Value)
             {
-                await Task.Yield();
-                return Value;
+                private async Task<int> Execute()
+                {
+                    await Task.Yield();
+                    return Value;
+                }
             }
-        }
-        [Step] public partial record Two<U>(U A, U B)
-        {
-            private string Execute() => A + "" + B;
-        }
-        [Step] public partial record Data<T>(object Other, IStep<T> Child)
-        {
-            private IStep<T> Execute() => Child.Map(v => Other.Equals((3, 1)) ? v : default!);
+            [Step] public partial record Two<U>(U A, U B)
+            {
+                private string Execute() => A + "" + B;
+            }
+            [Step] public partial record Data<T>(object Other, IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child.Map(v => Other.Equals((3, 1)) ? v : default!);
+            }
         }
 
         """;
@@ -80,7 +83,7 @@ public sealed class PartlyBoundArgumentTests
     [Theory]
     [InlineData("Data<int>((a, 1), Later(1))")]
     [InlineData("Data((a, 1), Later(1))")]
-    [InlineData("new Data<int>((a, 1), Later(1))")]
+    [InlineData("new S.Data<int>((a, 1), Later(1))")]
     [InlineData("Data<int>((a, 1), Later(1).Map(v => v))")]
     public async Task Generate_Should_PassTheArgument_When_ItStandsBeforeAChildStep(string call)
     {
@@ -105,14 +108,17 @@ public sealed class PartlyBoundArgumentTests
             """
             using Foam;
             namespace Shared;
-            [Step] public partial record Imported<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Map(v => v);
+                [Step] public partial record Imported<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(v => v);
+                }
             }
             """,
             "Shared").Run();
         Assert.True(library.Output.Emit(image, cancellationToken: token).Success);
-        var call = "Shared.Steps.Imported(Ok((a, 1)))";
+        var call = "Shared.S.Imported(Ok((a, 1)))";
         var test = Read(
             $"Data<int>({call}, Later(1)).Map(v => \"\" + v)",
             reference: MetadataReference.CreateFromImage(image.ToArray()));
@@ -128,7 +134,8 @@ public sealed class PartlyBoundArgumentTests
 
     private static CompilationTest Read(string body, string result = "string", MetadataReference? reference = null)
         => new(
-            Steps
+            (reference is null ? "" : "using Shared;\n")
+                + Steps
                 + $$"""
                 [Step] public partial record Read
                 {

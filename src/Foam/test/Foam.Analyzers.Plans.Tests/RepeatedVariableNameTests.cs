@@ -19,7 +19,7 @@ public sealed class RepeatedVariableNameTests
             [Step] public partial record Read { private int Execute() => 1; }
             [Step] public partial record Composition
             {
-                private IStep<int> Execute() => from q in Steps.Read() let let = {{value}} select let;
+                private IStep<int> Execute() => from q in new Read() let let = {{value}} select let;
             }
             """;
 

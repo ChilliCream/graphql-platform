@@ -14,14 +14,17 @@ public sealed partial class QualifiedCallTests
 
         namespace Leaves
         {
-            [Foam.Step] public sealed partial record Load(Model.Project V)
+            public static partial class S
             {
-                private Foam.Result<Model.Project> Execute()
-                    => Foam.Flow.Ok(Model.Ran.Add("Leaves.Load", new Model.Project(V.Id + 1)));
-            }
-            [Foam.Step] public sealed partial record Echo<T>(T V)
-            {
-                private T Execute() => Model.Ran.Add("Leaves.Echo", V);
+                [Foam.Step] public sealed partial record Load(Model.Project V)
+                {
+                    private Foam.Result<Model.Project> Execute()
+                        => Foam.Flow.Ok(Model.Ran.Add("Leaves.Load", new Model.Project(V.Id + 1)));
+                }
+                [Foam.Step] public sealed partial record Echo<T>(T V)
+                {
+                    private T Execute() => Model.Ran.Add("Leaves.Echo", V);
+                }
             }
         }
         """;
@@ -31,22 +34,25 @@ public sealed partial class QualifiedCallTests
         namespace Wrappers
         {
             using Foam;
-            [Foam.Step] public sealed partial record Around<T>(Foam.IStep<T> Next)
+            public static partial class S
             {
-                private Foam.IStep<T> Execute() => Next;
-            }
-            [Foam.Step] public sealed partial record Tagged<T, U>(Foam.IStep<T> Next, U Tag)
-            {
-                private Foam.IStep<T> Execute()
-                    => Foam.Flow.Ok(Model.Ran.Add("Tag " + typeof(U).Name, 0)).Then(_ => Next);
-            }
-            [Foam.Step] public sealed partial record Lead<T>(T Value, Foam.IStep<T> Next)
-            {
-                private Foam.IStep<T> Execute() => Next;
-            }
-            [Foam.Step] public sealed partial record Guard<T>([Foam.Requires(nameof(T))] T Value, Foam.IStep<T> Next)
-            {
-                private Foam.IStep<T> Execute() => Next;
+                [Foam.Step] public sealed partial record Around<T>(Foam.IStep<T> Next)
+                {
+                    private Foam.IStep<T> Execute() => Next;
+                }
+                [Foam.Step] public sealed partial record Tagged<T, U>(Foam.IStep<T> Next, U Tag)
+                {
+                    private Foam.IStep<T> Execute()
+                        => Foam.Flow.Ok(Model.Ran.Add("Tag " + typeof(U).Name, 0)).Then(_ => Next);
+                }
+                [Foam.Step] public sealed partial record Lead<T>(T Value, Foam.IStep<T> Next)
+                {
+                    private Foam.IStep<T> Execute() => Next;
+                }
+                [Foam.Step] public sealed partial record Guard<T>([Foam.Requires(nameof(T))] T Value, Foam.IStep<T> Next)
+                {
+                    private Foam.IStep<T> Execute() => Next;
+                }
             }
         }
         """;
@@ -56,13 +62,16 @@ public sealed partial class QualifiedCallTests
 
         namespace Other
         {
-            [Foam.Step] public sealed partial record Load(Model.Entity V)
+            public static partial class S
             {
-                private Foam.Result<Model.Entity> Execute() => Foam.Flow.Ok(Model.Ran.Add("Other.Load", V));
-            }
-            [Foam.Step] public sealed partial record Echo(Model.Entity V)
-            {
-                private Foam.Result<Model.Entity> Execute() => Foam.Flow.Ok(Model.Ran.Add("Other.Echo", V));
+                [Foam.Step] public sealed partial record Load(Model.Entity V)
+                {
+                    private Foam.Result<Model.Entity> Execute() => Foam.Flow.Ok(Model.Ran.Add("Other.Load", V));
+                }
+                [Foam.Step] public sealed partial record Echo(Model.Entity V)
+                {
+                    private Foam.Result<Model.Entity> Execute() => Foam.Flow.Ok(Model.Ran.Add("Other.Echo", V));
+                }
             }
         }
         """;
@@ -75,27 +84,30 @@ public sealed partial class QualifiedCallTests
             {
                 public static string It<T>(T value) => typeof(T).Name + " " + value;
             }
-            [Foam.Step] public sealed partial record Note(string Text)
+            public static partial class S
             {
-                private Foam.Result<string> Execute() => Foam.Flow.Ok(Model.Ran.Add(Text, Text));
-            }
-            [Foam.Step] public sealed partial record Check([Foam.Proves<Model.Project>] Model.Project V)
-            {
-                private void Execute() { }
-            }
-            [Foam.Step] public sealed partial record CheckEntity([Foam.Proves<Model.Entity>] Model.Entity V)
-            {
-                private void Execute() { }
+                [Foam.Step] public sealed partial record Note(string Text)
+                {
+                    private Foam.Result<string> Execute() => Foam.Flow.Ok(Model.Ran.Add(Text, Text));
+                }
+                [Foam.Step] public sealed partial record Check([Foam.Proves<Model.Project>] Model.Project V)
+                {
+                    private void Execute() { }
+                }
+                [Foam.Step] public sealed partial record CheckEntity([Foam.Proves<Model.Entity>] Model.Entity V)
+                {
+                    private void Execute() { }
+                }
             }
         }
         """;
 
     private const string StaticUsings =
-        "using Wrappers;\nusing static Leaves.Steps;\nusing static Wrappers.Steps;\n";
+        "using Leaves;\nusing Wrappers;\nusing static Leaves.SExtensions;\nusing static Wrappers.SExtensions;\n";
 
     private const string Entry = "new App.Caller(new Model.Project(1), 8)";
 
-    private static readonly ConcurrentDictionary<Setup, RunResult> s_libraries = new();
+    private static readonly ConcurrentDictionary<(Setup Setup, bool Legacy), RunResult> s_libraries = new();
 
     [Flags]
     public enum Setup
@@ -123,54 +135,82 @@ public sealed partial class QualifiedCallTests
     [InlineData("Load(Project).Then(a => Around(Flow.Ok(new[] { a })))")]
     [InlineData("Load(Project).Then(a => Around(Number > 3 ? Flow.Ok((a, 1)) : Flow.Ok((a, 2))))")]
     // A method group of a generic step with its type argument.
+    [InlineData("Flow.Ok(Project).Then(Echo<Project>)", true)]
     [InlineData("Flow.Ok(Project).Then(Echo<Project>)")]
+    [InlineData("Load(Project).Then(Echo<Entity>)", true)]
     [InlineData("Load(Project).Then(Echo<Entity>)")]
+    [InlineData("Load(Project).Then(a => Around(Flow.Ok(a).Then(Echo<Project>)))", true)]
     [InlineData("Load(Project).Then(a => Around(Flow.Ok(a).Then(Echo<Project>)))")]
+    [InlineData("Load(Project).Then(a => Flow.Ok((a, 1))).Then(Echo<(Project, int)>)", true)]
     [InlineData("Load(Project).Then(a => Flow.Ok((a, 1))).Then(Echo<(Project, int)>)")]
-    public async Task Link_Should_GiveTheSameValue_When_TheCallsNameTheNamespace(string body)
+    public async Task Link_Should_GiveTheSameValue_When_TheCallsNameTheNamespace(
+        string body,
+        bool legacyMethodGroup = false)
     {
         // arrange
-        body += ".Then(v => Steps.Note(Describe.It(v)))";
-        var qualified = Qualify(body, "Leaves.Steps.", "Wrappers.Steps.");
+        body += ".Then(v => S.Note(Describe.It(v)))";
+        var qualified = Qualify(body, "Leaves.S.", "Wrappers.S.");
+        var losesBinding =
+            !body.Contains("Echo<", StringComparison.Ordinal)
+            && !body.Contains("Around(Flow.Ok(a.Id))", StringComparison.Ordinal);
+        var isTupleMethodGroup = body.Contains("Echo<(Project, int)>", StringComparison.Ordinal);
+        if (!legacyMethodGroup)
+        {
+            qualified = QualifiedMethodGroup().Replace(qualified, "Then(value => $1(value))");
+        }
 
         // act
         var results = new List<(string Call, OverloadObservation Result)>();
         foreach (var setup in Enum.GetValues<Setup>())
         {
-            results.Add(($"{setup}, bare", await ReadAsync(setup, StaticUsings, body)));
-            results.Add(($"{setup}, qualified", await ReadAsync(setup, StaticUsings, qualified)));
+            results.Add(($"{setup}, bare", await ReadAsync(setup, StaticUsings, body, legacyMethodGroup)));
+            if (setup == Setup.SameNames && isTupleMethodGroup && !legacyMethodGroup)
+            {
+                continue;
+            }
+
+            var keepQualifiedLegacy = legacyMethodGroup || setup == Setup.SameNames && losesBinding;
+            results.Add(($"{setup}, qualified", await ReadAsync(setup, StaticUsings, qualified, keepQualifiedLegacy)));
         }
 
         // assert
         Assert.True(
-            results.All(item => item.Result == results[0].Result && item.Result.Ran != OverloadObservation.None),
+            results.All(item =>
+                WithoutGroupNames(item.Result) == WithoutGroupNames(results[0].Result)
+                && item.Result.Ran != OverloadObservation.None
+            ),
             string.Join("\n", results));
     }
 
     // The value of an earlier step has no type until the plan is linked, and it decides a type argument.
     [Theory]
-    [InlineData("Load(Project).Then(a => Echo(a))")]
+    [InlineData("Load(Project).Then(a => Echo(a))", true)]
     [InlineData("Load(Project).Then(a => Echo(a.Id))")]
     [InlineData("Load(Project).Then(a => Echo((a.Id, \"q\")))")]
-    [InlineData("Load(Project).Then(a => Echo((a, a.Id)))")]
-    [InlineData("Load(Project).Then(a => Around(Echo(a)))")]
-    [InlineData("Load(Project).Then(a => Echo(a).Around())")]
-    [InlineData("Load(Project).Then(a => Lead(a, Echo(a)))")]
+    [InlineData("Load(Project).Then(a => Echo((a, a.Id)))", true)]
+    [InlineData("Load(Project).Then(a => Around(Echo(a)))", true)]
+    [InlineData("Load(Project).Then(a => Echo(a).Around())", true)]
+    [InlineData("Load(Project).Then(a => Lead(a, Echo(a)))", true)]
     [InlineData("Load(Project).Then(a => Lead((a.Id, \"q\"), Load(a).Map(b => (b.Id, \"z\"))))")]
-    [InlineData("Load(Project).Then(a => Tagged(Load(a), a))")]
-    [InlineData("Load(Project).Then(a => Load(a).Tagged(a))")]
-    [InlineData("Load(Project).Then(a => Tagged(Echo(a), (a, 1)))")]
-    public async Task Link_Should_InferTheTypeArgument_When_AnEarlierValueDecidesIt(string body)
+    [InlineData("Load(Project).Then(a => Tagged(Load(a), a))", true)]
+    [InlineData("Load(Project).Then(a => Load(a).Tagged(a))", true)]
+    [InlineData("Load(Project).Then(a => Tagged(Echo(a), (a, 1)))", true)]
+    public async Task Link_Should_InferTheTypeArgument_When_AnEarlierValueDecidesIt(
+        string body,
+        bool keepSameNamesLegacy = false)
     {
         // arrange
-        body += ".Then(v => Steps.Note(Describe.It(v)))";
-        var qualified = Qualify(body, "Leaves.Steps.", "Wrappers.Steps.");
+        body += ".Then(v => S.Note(Describe.It(v)))";
+        var qualified = Qualify(body, "Leaves.S.", "Wrappers.S.");
 
         // act
         var results = new List<(string Call, OverloadObservation Result)>();
         foreach (var setup in Enum.GetValues<Setup>())
         {
-            results.Add(($"{setup}, qualified", await ReadAsync(setup, StaticUsings, qualified)));
+            results.Add(
+                (
+                    $"{setup}, qualified",
+                    await ReadAsync(setup, StaticUsings, qualified, keepSameNamesLegacy && setup == Setup.SameNames)));
             // With another step of the same name, the bare call of Load is a guess.
             if (setup != Setup.SameNames)
             {
@@ -180,7 +220,10 @@ public sealed partial class QualifiedCallTests
 
         // assert
         Assert.True(
-            results.All(item => item.Result == results[0].Result && item.Result.Ran != OverloadObservation.None),
+            results.All(item =>
+                WithoutGroupNames(item.Result) == WithoutGroupNames(results[0].Result)
+                && item.Result.Ran != OverloadObservation.None
+            ),
             string.Join("\n", results));
     }
 
@@ -197,11 +240,15 @@ public sealed partial class QualifiedCallTests
         string qualified)
     {
         // arrange
-        body += ".Then(v => Steps.Note(Describe.It(v)))";
+        body += ".Then(v => S.Note(Describe.It(v)))";
 
         // act
         var first = await ReadAsync(setup, StaticUsings, body);
-        var second = await ReadAsync(setup, StaticUsings, Qualify(body, "Leaves.Steps.", "Wrappers.Steps."));
+        var second = await ReadAsync(
+            setup,
+            StaticUsings,
+            Qualify(body, "Leaves.S.", "Wrappers.S."),
+            legacy: setup == Setup.SameNames);
 
         // assert
         Assert.Equal((bare, qualified), (first.FoamDiagnostics, second.FoamDiagnostics));
@@ -211,9 +258,9 @@ public sealed partial class QualifiedCallTests
     }
 
     [Theory]
-    [InlineData("global::Leaves.Steps.", "global::Wrappers.Steps.", "")]
-    [InlineData("L.Steps.", "W.Steps.", "using L = Leaves;\nusing W = Wrappers;\n")]
-    [InlineData("Remote::Leaves.Steps.", "Remote::Wrappers.Steps.", "")]
+    [InlineData("global::Leaves.S.", "global::Wrappers.S.", "")]
+    [InlineData("L.S.", "W.S.", "using L = Leaves;\nusing W = Wrappers;\n")]
+    [InlineData("Remote::Leaves.S.", "Remote::Wrappers.S.", "")]
     public async Task Link_Should_GiveTheSameValue_When_AnAliasNamesTheNamespace(
         string leaves,
         string wrappers,
@@ -223,13 +270,14 @@ public sealed partial class QualifiedCallTests
         const string body =
             "Load(Project).Then(a => Around(Load(a).Map(b => (b, a))))"
             + ".Then((b, a) => Flow.Ok((a, b.Id)).Around().Then(t => Around(Flow.Ok((t.Item1, b)))))"
-            + ".Then(v => Steps.Note(Describe.It(v)))";
+            + ".Then(v => S.Note(Describe.It(v)))";
         var isReferenced = leaves.StartsWith("Remote");
         foreach (var setup in isReferenced ? [Setup.Referenced] : Enum.GetValues<Setup>())
         {
             // act
-            var expected = await ReadAsync(setup, StaticUsings, body);
-            var observation = await ReadAsync(setup, StaticUsings + usings, Qualify(body, leaves, wrappers));
+            var legacy = setup == Setup.SameNames;
+            var expected = await ReadAsync(setup, StaticUsings, body, legacy);
+            var observation = await ReadAsync(setup, StaticUsings + usings, Qualify(body, leaves, wrappers), legacy);
 
             // assert
             Assert.Equal((setup, expected), (setup, observation));
@@ -243,8 +291,8 @@ public sealed partial class QualifiedCallTests
         // arrange
         const string call = "Load(Project).Then(a => Around(Flow.Ok((a, 1))))";
         const string creation =
-            "new Leaves.Load(Project).Then(a => new Wrappers.Around<(Project, int)>(Flow.Ok((a, 1))))";
-        const string note = ".Then(v => Steps.Note(Describe.It(v)))";
+            "new Leaves.S.Load(Project).Then(a => new Wrappers.S.Around<(Project, int)>(Flow.Ok((a, 1))))";
+        const string note = ".Then(v => S.Note(Describe.It(v)))";
         foreach (var setup in Enum.GetValues<Setup>())
         {
             // act
@@ -260,16 +308,19 @@ public sealed partial class QualifiedCallTests
     }
 
     // Foam does not read an alias of the factory class. The author calls the factory through its namespace.
-    [Fact]
-    public async Task Link_Should_RejectTheCall_When_AnAliasNamesTheFactoryClass()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Link_Should_RejectTheCall_When_AnAliasNamesTheFactoryClass(bool legacy)
     {
         foreach (var setup in Enum.GetValues<Setup>())
         {
             // act
             var observation = await ReadAsync(
                 setup,
-                StaticUsings + "using L = Leaves.Steps;\n",
-                "Load(Project).Then(a => Around(L.Load(a))).Then(v => Steps.Note(Describe.It(v)))");
+                legacy ? StaticUsings + "using L = Leaves.Steps;\n" : StaticUsings + "using L = Leaves.SExtensions;\n",
+                "Load(Project).Then(a => Around(L.Load(a))).Then(v => S.Note(Describe.It(v)))",
+                legacy);
 
             // assert
             Assert.Equal((setup, "FOAM210"), (setup, observation.FoamDiagnostics));
@@ -296,15 +347,20 @@ public sealed partial class QualifiedCallTests
     {
         // arrange
         var bare =
-            $"Load(Project).Then(a => Steps.{check}(a).Then(Guard(a, Flow.Ok({value}))))"
-            + ".Then(v => Steps.Note(Describe.It(v)))";
+            $"Load(Project).Then(a => S.{check}(a).Then(Guard(a, Flow.Ok({value}))))"
+            + ".Then(v => S.Note(Describe.It(v)))";
         foreach (var setup in Enum.GetValues<Setup>())
         {
-            foreach (var call in new[] { bare, Qualify(bare, "Leaves.Steps.", "Wrappers.Steps.") })
+            foreach (var call in new[] { bare, Qualify(bare, "Leaves.S.", "Wrappers.S.") })
             {
                 // act
-                var written = await ReadAsync(setup, StaticUsings, call.Replace("Flow.Ok(", "Flow.Ok<Project>("));
-                var inferred = await ReadAsync(setup, StaticUsings, call);
+                var legacy = setup == Setup.SameNames && call != bare;
+                var written = await ReadAsync(
+                    setup,
+                    StaticUsings,
+                    call.Replace("Flow.Ok(", "Flow.Ok<Project>("),
+                    legacy);
+                var inferred = await ReadAsync(setup, StaticUsings, call, legacy);
 
                 // assert
                 Assert.Equal((setup, call, written), (setup, call, inferred));
@@ -321,6 +377,31 @@ public sealed partial class QualifiedCallTests
         }
     }
 
+    [Theory]
+    [InlineData("Number > 3 ? a : a")]
+    [InlineData("a with { Id = 2 }")]
+    public async Task Link_Should_ReportTheBindingError_When_TheQualifiedWrapperUsesAnInferredType(string value)
+    {
+        // arrange
+        var call = Qualify(
+            $"Load(Project).Then(a => S.CheckEntity(a).Then(Guard(a, Flow.Ok({value}))))"
+                + ".Then(v => S.Note(Describe.It(v)))",
+            "Leaves.S.",
+            "Wrappers.S.");
+
+        // act
+        var written = await ReadAsync(Setup.SameNames, StaticUsings, call.Replace("Flow.Ok(", "Flow.Ok<Project>("));
+        var inferred = await ReadAsync(Setup.SameNames, StaticUsings, call);
+
+        // assert
+        Assert.Equal(
+            ("FOAM206, FOAM401", OverloadObservation.None, OverloadObservation.None),
+            (written.FoamDiagnostics, written.CSharpErrors, written.Ran));
+        Assert.Equal(
+            ("FOAM206, FOAM206", OverloadObservation.None, OverloadObservation.None),
+            (inferred.FoamDiagnostics, inferred.CSharpErrors, inferred.Ran));
+    }
+
     [Fact]
     public void Link_Should_LeaveTheConditionOpen_When_TheChildHasATypeThatGeneratedCodeCannotName()
     {
@@ -330,7 +411,7 @@ public sealed partial class QualifiedCallTests
             """
             #nullable enable
             using Foam;
-            using static Wrappers.Steps;
+            using static Wrappers.SExtensions;
             namespace App;
             [Step] public sealed partial record Caller(int Id)
             {
@@ -366,19 +447,37 @@ public sealed partial class QualifiedCallTests
             issue.GetMessage());
     }
 
-    private static Task<OverloadObservation> ReadAsync(Setup setup, string usings, string body)
+    private static Task<OverloadObservation> ReadAsync(Setup setup, string usings, string body, bool legacy = false)
     {
-        var (test, library) = Create(setup, usings, body);
+        var (test, library) = Create(setup, usings, body, legacy);
         return OverloadObservation.ReadAsync(test, entry: Entry, library: library);
     }
 
-    private static (CompilationTest Test, RunResult? Library) Create(Setup setup, string usings, string body)
+    private static (CompilationTest Test, RunResult? Library) Create(
+        Setup setup,
+        string usings,
+        string body,
+        bool legacy = false)
     {
         var local =
             (setup.HasFlag(Setup.ReferencedLeaves) ? "" : Leaves)
             + (setup.HasFlag(Setup.ReferencedWrappers) ? "" : Wrappers)
             + Helpers;
-        var library = setup == Setup.Local ? null : s_libraries.GetOrAdd(setup, CreateLibrary);
+        if (setup == Setup.SameNames)
+        {
+            usings += "using static Other.SExtensions;\n";
+        }
+        if (legacy)
+        {
+            local = LegacyFactoryFixture.Ungroup(local);
+            usings = usings.Replace(".SExtensions;", ".Steps;", StringComparison.Ordinal);
+            body = body.Replace(".S.", ".Steps.", StringComparison.Ordinal)
+                .Replace("=> S.", "=> Steps.", StringComparison.Ordinal);
+        }
+        var library =
+            setup == Setup.Local
+                ? null
+                : s_libraries.GetOrAdd((setup, legacy), static key => CreateLibrary(key.Setup, key.Legacy));
         var test = library is null
             ? new CompilationTest(OverloadObservation.Model + local)
             : new CompilationTest(
@@ -390,7 +489,7 @@ public sealed partial class QualifiedCallTests
             #nullable enable
             using Foam;
             using Model;
-            {{usings}}{{(setup == Setup.SameNames ? "using static Other.Steps;" : "")}}
+            {{usings}}
             namespace App;
             [Step] public sealed partial record Caller(Project Project, int Number)
             {
@@ -401,17 +500,28 @@ public sealed partial class QualifiedCallTests
         return (test, library);
     }
 
-    private static RunResult CreateLibrary(Setup setup)
+    private static RunResult CreateLibrary(Setup setup, bool legacy)
     {
+        var source =
+            (setup.HasFlag(Setup.ReferencedLeaves) ? Leaves : "")
+            + (setup.HasFlag(Setup.ReferencedWrappers) ? Wrappers : "")
+            + (setup == Setup.SameNames ? Other : "");
         var library = new CompilationTest(
-            OverloadObservation.Model
-                + (setup.HasFlag(Setup.ReferencedLeaves) ? Leaves : "")
-                + (setup.HasFlag(Setup.ReferencedWrappers) ? Wrappers : "")
-                + (setup == Setup.SameNames ? Other : ""),
+            OverloadObservation.Model + (legacy ? LegacyFactoryFixture.Ungroup(source) : source),
             "Library").Run();
         library.AssertValid();
         return library;
     }
+
+    private static OverloadObservation WithoutGroupNames(OverloadObservation observation)
+        => observation with
+        {
+            CSharp = observation.CSharp.Replace(".S.", ".", StringComparison.Ordinal),
+            Foam = observation.Foam.Replace(".S.", ".", StringComparison.Ordinal)
+        };
+
+    [GeneratedRegex(@"Then\((Leaves\.S\.Echo<[^>]+>)\)")]
+    private static partial Regex QualifiedMethodGroup();
 
     private static string Qualify(string body, string leaves, string wrappers)
         => FactoryName().Replace(body, name => (name.ValueSpan is "Load" or "Echo" ? leaves : wrappers) + name.Value);

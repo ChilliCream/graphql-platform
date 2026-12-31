@@ -16,14 +16,13 @@ public sealed class GuardedStepUseTests
         using Projects;
         using static Foam.Flow;
         using static Foam.Resilience.Schedule;
-        using static Projects.Steps;
+        using static Projects.SExtensions;
         """;
 
-    private const string Steps = """
+    private const string ProjectModel = """
         using System.Runtime.CompilerServices;
         using Foam;
         using static Foam.Flow;
-        using static Projects.Steps;
 
         [assembly: InternalsVisibleTo("Consumer")]
         namespace Projects;
@@ -34,6 +33,9 @@ public sealed class GuardedStepUseTests
         public sealed record Project(int Id, string Name);
         public sealed record NameTaken(string Name);
 
+        """;
+
+    private const string Records = """
         [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
         {
             private static bool IsWritable([Proves<Writable>] Project project) => true;
@@ -94,6 +96,15 @@ public sealed class GuardedStepUseTests
         }
         """;
 
+    // Qualified method groups select the nested type on the grouped facade.
+    private const string LegacySteps = "using static Projects.Steps;\n" + ProjectModel + "\n" + Records;
+
+    private static readonly string s_groupedSteps =
+        ProjectModel
+        + "\npublic static partial class S {\n"
+        + Records.Replace("Rename(Project,", "S.Rename(Project,", StringComparison.Ordinal)
+        + "\n}";
+
     [Fact]
     public async Task Analyze_Should_ReportGuardedUse_When_ARouteHandlerReturnsTheStep()
     {
@@ -121,7 +132,7 @@ public sealed class GuardedStepUseTests
     public async Task Analyze_Should_ReportGuardedUse_When_ARouteHandlerIsTheGuardedFactory()
     {
         // arrange
-        var run = CompileRoute("Projects.Steps.Rename");
+        var run = CompileRoute("Projects.Steps.Rename", legacyFactories: true);
 
         // act
         var issues = await run.AnalyzeAsync();
@@ -138,15 +149,18 @@ public sealed class GuardedStepUseTests
     {
         // arrange
         var run = CompileRoute(
-            "(Project project) => RenameChecked(project)",
+            "(Project project) => new RenameChecked(project)",
             """
             public sealed record Denied;
 
-            [Step] public sealed partial record CheckWrite([Ensures<Writable>] Project Project)
+            public static partial class S
             {
-                private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new Denied());
+                [Step] public sealed partial record CheckWrite([Ensures<Writable>] Project Project)
+                {
+                    private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new Denied());
 
-                private static bool IsWritable([Proves<Writable>] Project project) => project.Id > 0;
+                    private static bool IsWritable([Proves<Writable>] Project project) => project.Id > 0;
+                }
             }
 
             [Step] public sealed partial record RenameChecked(Project Project)
@@ -179,7 +193,7 @@ public sealed class GuardedStepUseTests
         return method.ContainingType.Name;
     }
 
-    private static RunResult CompileRoute(string handler, string extra = "")
+    private static RunResult CompileRoute(string handler, string extra = "", bool legacyFactories = false)
     {
         var test = new CompilationTest(
             $$"""
@@ -187,7 +201,7 @@ public sealed class GuardedStepUseTests
             using Microsoft.AspNetCore.Routing;
             using Foam;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.{{(legacyFactories ? "Steps" : "SExtensions")}};
             namespace Projects;
             public static class Routes
             {
@@ -197,17 +211,17 @@ public sealed class GuardedStepUseTests
             {{extra}}
             """,
             withAspNetCore: true);
-        test.Add(Steps, "Projects.cs");
+        test.Add(legacyFactories ? LegacySteps : s_groupedSteps, "Projects.cs");
         return test.Run();
     }
 
     [Theory]
     [InlineData("await e.ExecuteAsync(Rename(p, \"x\"));", "Rename(p, \"x\")")]
-    [InlineData("await e.ExecuteAsync(new Rename(p, \"x\"));", "new Rename(p, \"x\")")]
+    [InlineData("await e.ExecuteAsync(new Projects.S.Rename(p, \"x\"));", "new Projects.S.Rename(p, \"x\")")]
     [InlineData("var step = Rename(p, \"x\"); await e.ExecuteAsync(step);", "step")]
     [InlineData("IStep<Project> step = Rename(p, \"x\"); await e.ExecuteAsync(step);", "Rename(p, \"x\")")]
-    [InlineData("IStep<Project, Rename.Error> step = Rename(p, \"x\"); _ = step;", "Rename(p, \"x\")")]
-    [InlineData("ITypedStep<Project, Rename.Result> step = Rename(p, \"x\"); _ = step;", "Rename(p, \"x\")")]
+    [InlineData("IStep<Project, Projects.S.Rename.Error> step = Rename(p, \"x\"); _ = step;", "Rename(p, \"x\")")]
+    [InlineData("ITypedStep<Project, Projects.S.Rename.Result> step = Rename(p, \"x\"); _ = step;", "Rename(p, \"x\")")]
     [InlineData("IStep<Project> Work() => Rename(p, \"x\"); await e.ExecuteAsync(Work());", "Rename(p, \"x\")")]
     [InlineData("await RunAny(e, Rename(p, \"x\"));", "Rename(p, \"x\")")]
     [InlineData("await e.ExecuteAsync(RenameTwice(p));", "RenameTwice(p)")]
@@ -219,7 +233,7 @@ public sealed class GuardedStepUseTests
     [InlineData("await ((IStep<Project>)Rename(p, \"x\")).RunAsync(c);", "Rename(p, \"x\")")]
     [InlineData("await c.Runtime.ExecuteAsync(Rename(p, \"x\"), c);", "Rename(p, \"x\")")]
     [InlineData("await e.ExecuteAsync(Resolve(p));", "Resolve(p)")]
-    [InlineData("Rename? optional = parameter; _ = optional?.RunAsync(c);", "optional")]
+    [InlineData("Projects.S.Rename? optional = parameter; _ = optional?.RunAsync(c);", "optional")]
     [InlineData(
         "var step = Rename(p, \"x\").Assume<Writable>(); Change(ref step); await e.ExecuteAsync(step);",
         "step")]
@@ -227,13 +241,15 @@ public sealed class GuardedStepUseTests
         "var step = Rename(p, \"x\").Assume<Writable>(); void ChangeLater() { step = parameter; } "
             + "ChangeLater(); await e.ExecuteAsync(step);",
         "step")]
-    [InlineData("Rename Work() => parameter.Assume<Writable>(); await e.ExecuteAsync(Work());", "Work()")]
-    [InlineData("await c.Runtime.ExecuteAsync(context: c, root: parameter, plan: Projects.Rename.Plan);", "parameter")]
+    [InlineData("Projects.S.Rename Work() => parameter.Assume<Writable>(); await e.ExecuteAsync(Work());", "Work()")]
+    [InlineData(
+        "await c.Runtime.ExecuteAsync(context: c, root: parameter, plan: Projects.S.Rename.Plan);",
+        "parameter")]
     [InlineData("await e.ExecuteAsync(parameter);", "parameter")]
     [InlineData("Func<Project, string, Rename> make = Projects.Steps.Rename; _ = make;", "Projects.Steps.Rename")]
     [InlineData("await Rename(p, \"x\").RunAsync(c);", "Rename(p, \"x\")")]
-    [InlineData("await c.Runtime.ExecuteAsync(Projects.Rename.Plan, Rename(p, \"x\"), c);", "Rename(p, \"x\")")]
-    [InlineData("await c.Runtime.RunAsync(Projects.Rename.Plan, Rename(p, \"x\"), c);", "Rename(p, \"x\")")]
+    [InlineData("await c.Runtime.ExecuteAsync(Projects.S.Rename.Plan, Rename(p, \"x\"), c);", "Rename(p, \"x\")")]
+    [InlineData("await c.Runtime.RunAsync(Projects.S.Rename.Plan, Rename(p, \"x\"), c);", "Rename(p, \"x\")")]
     [InlineData("await e.ExecuteAsync(Guard(Rename(p, \"x\"), p).Assume<Writable>());", "Rename(p, \"x\")")]
     [InlineData(
         "var step = Rename(p, \"x\").Assume<Writable>(); step = parameter; await e.ExecuteAsync(step);",
@@ -248,7 +264,7 @@ public sealed class GuardedStepUseTests
     public async Task Analyze_Should_ReportGuardedUse_When_TheStepBecomesRunnable(string body, string span)
     {
         // arrange
-        var run = CreateCaller(body, reference: true).Run();
+        var run = CreateCaller(body, reference: true, legacyFactories: span == "Projects.Steps.Rename").Run();
 
         // act
         var issues = await run.AnalyzeAsync();
@@ -269,7 +285,7 @@ public sealed class GuardedStepUseTests
 
     [Theory]
     [InlineData("await e.ExecuteAsync(ReadAudited(\"x\"));", "ReadAudited(\"x\")")]
-    [InlineData("await e.ExecuteAsync(default(ReadAudited));", "default(ReadAudited)")]
+    [InlineData("await e.ExecuteAsync(default(Projects.S.ReadAudited));", "default(Projects.S.ReadAudited)")]
     public async Task Analyze_Should_NameTheScope_When_TheStepRequiresAScope(string body, string span)
     {
         // arrange
@@ -327,7 +343,7 @@ public sealed class GuardedStepUseTests
                 + $"If this test runs '{name}' on its own, add '.Assume<{shortName}>()'."
                 + DiagnosticMessages.Docs("FOAM410"),
             issue.GetMessage());
-        var identity = name == "Checked" ? "Projects.Checked<int, Projects.Active>" : "Projects." + name;
+        var identity = name == "Checked" ? "Projects.S.Checked<int, Projects.Active>" : "Projects.S." + name;
         Assert.Equal(
             (identity, input, condition, ""),
             (
@@ -338,16 +354,16 @@ public sealed class GuardedStepUseTests
     }
 
     [Theory]
-    [InlineData("await e.ExecuteAsync(new LocalLeaf(1));", "new LocalLeaf(1)")]
+    [InlineData("await e.ExecuteAsync(new S.LocalLeaf(1));", "new S.LocalLeaf(1)")]
     [InlineData(
-        "_ = Projects.Rename.Replace(async (step, context) => Projects.Rename.Result.From(await (step with { Name = \"y\" }).RunAsync(context)));",
+        "_ = Projects.S.Rename.Replace(async (step, context) => Projects.S.Rename.Result.From(await (step with { Name = \"y\" }).RunAsync(context)));",
         "step with { Name = \"y\" }")]
     [InlineData(
-        "_ = Projects.Rename.Replace(async (step, context) => Projects.Rename.Result.From(await context.InvokeAsync(step with { Name = \"y\" })));",
+        "_ = Projects.S.Rename.Replace(async (step, context) => Projects.S.Rename.Result.From(await context.InvokeAsync(step with { Name = \"y\" })));",
         "step with { Name = \"y\" }")]
     [InlineData("Helpers.Replace((step, context) => context.InvokeAsync(step));", "step")]
     [InlineData(
-        "_ = Projects.Rename.Replace(async (step, context) => { step = parameter; return Projects.Rename.Result.From(await context.InvokeAsync(step)); });",
+        "_ = Projects.S.Rename.Replace(async (step, context) => { step = parameter; return Projects.S.Rename.Result.From(await context.InvokeAsync(step)); });",
         "step")]
     public async Task Analyze_Should_ReportGuardedUse_When_NoVerifiedReplacementReceivesTheStep(
         string body,
@@ -386,7 +402,7 @@ public sealed class GuardedStepUseTests
                 + DiagnosticMessages.Docs("FOAM410"),
             issue.GetMessage());
         Assert.Equal(
-            ("Projects.AuditedWrite", "", "", ""),
+            ("Projects.S.AuditedWrite", "", "", ""),
             (
                 issue.Properties["foam.step"],
                 issue.Properties["foam.input"],
@@ -497,21 +513,21 @@ public sealed class GuardedStepUseTests
     [InlineData(
         "await e.ExecuteAsync(Guard(Rename(p, \"x\").Assume<Writable>().Assume<Active>(), p).Assume<Writable>());")]
     [InlineData("await e.ExecuteAsync(Rename(p, \"x\").Assume<Writable>().Assume<Active>().Map(q => q.Name));")]
-    [InlineData("await e.ExecuteAsync(new Rename(p, \"x\").Assume<Writable>().Assume<Active>());")]
+    [InlineData("await e.ExecuteAsync(new Projects.S.Rename(p, \"x\").Assume<Writable>().Assume<Active>());")]
     [InlineData(
         "await Task.WhenAll(new[] { \"x\" }.Select(async n => await e.ExecuteAsync(Rename(p, n).Assume<Writable>().Assume<Active>())));")]
     [InlineData("await e.ExecuteAsync(Echo<string?>(null).Assume<Writable>());")]
     [InlineData(
-        "_ = Projects.Rename.Replace(async (step, context) => Projects.Rename.Result.From(await step.RunAsync(context)));")]
+        "_ = Projects.S.Rename.Replace(async (step, context) => Projects.S.Rename.Result.From(await step.RunAsync(context)));")]
     [InlineData(
-        "_ = Projects.Rename.Replace(async (step, context) => Projects.Rename.Result.From(await context.InvokeAsync(step)));")]
+        "_ = Projects.S.Rename.Replace(async (step, context) => Projects.S.Rename.Result.From(await context.InvokeAsync(step)));")]
     [InlineData("var r = await e.ExecuteAsync(Echo((a: 1, b: 2)).Assume<Writable>()); _ = r.Value.b;")]
     [InlineData("ImmutableArray<IStep> expected = [CanWrite(p), Rename(p, \"x\")]; _ = expected;")]
     [InlineData("object notRunnable = Rename(p, \"x\"); _ = notRunnable;")]
     [InlineData("await e.ExecuteAsync(ReadScope());")]
     [InlineData("await Rename(p, \"x\").Assume<Writable>().Assume<Active>().RunAsync(c);")]
     [InlineData(
-        "await c.Runtime.ExecuteAsync(Projects.Rename.Plan, Rename(p, \"x\").Assume<Writable>().Assume<Active>(), c);")]
+        "await c.Runtime.ExecuteAsync(Projects.S.Rename.Plan, Rename(p, \"x\").Assume<Writable>().Assume<Active>(), c);")]
     public async Task Analyze_Should_AcceptTheUse_When_TheStepIsNotRunnableOrNamesAllRequirements(string body)
     {
         // arrange
@@ -527,12 +543,13 @@ public sealed class GuardedStepUseTests
 
     [Theory]
     [InlineData(
-        "_ = Projects.Rename.Replace(async (step, context) => Projects.Rename.Result.From(await step.RunAsync(context)));")]
+        "_ = Projects.S.Rename.Replace(async (step, context) => Projects.S.Rename.Result.From(await step.RunAsync(context)));")]
     [InlineData(
-        "_ = Projects.Rename.Replace(async (step, context) => Projects.Rename.Result.From(await context.InvokeAsync(step)));")]
-    [InlineData("await e.ExecuteAsync(new LocalLeaf(1).Assume<Writable>());")]
-    [InlineData("await e.ExecuteAsync(new LocalEcho<string>(\"x\").Assume<Writable>());")]
-    [InlineData("await e.ExecuteAsync(new LocalWrap<int>(new LocalLeaf(1).Assume<Writable>(), 2).Assume<Writable>());")]
+        "_ = Projects.S.Rename.Replace(async (step, context) => Projects.S.Rename.Result.From(await context.InvokeAsync(step)));")]
+    [InlineData("await e.ExecuteAsync(new S.LocalLeaf(1).Assume<Writable>());")]
+    [InlineData("await e.ExecuteAsync(new S.LocalEcho<string>(\"x\").Assume<Writable>());")]
+    [InlineData(
+        "await e.ExecuteAsync(new S.LocalWrap<int>(new S.LocalLeaf(1).Assume<Writable>(), 2).Assume<Writable>());")]
     public async Task Analyze_Should_AcceptTheUse_When_TheStepIsReplacedOrAssumedLocally(string body)
     {
         // arrange
@@ -548,7 +565,7 @@ public sealed class GuardedStepUseTests
 
     [Theory]
     [InlineData("Provide(ReadAudited(\"x\"), new AuditScope())", "string")]
-    [InlineData("global::Steps.InAuditScope(ReadAudited(\"x\"))", "string")]
+    [InlineData("global::S.InAuditScope(ReadAudited(\"x\"))", "string")]
     [InlineData("CanWrite(P).Then(_ => Pass(Rename(P, \"x\")))", "Project")]
     [InlineData("ForEach(new[] { P }, q => CanWrite(q).Then(_ => Rename(q, \"x\")))", "ImmutableArray<Project>")]
     [InlineData(
@@ -571,9 +588,12 @@ public sealed class GuardedStepUseTests
         // arrange
         var run = Create(
                 $$"""
-                [Step] public sealed partial record InAuditScope<T>(IStep<T> Next)
+                public static partial class S
                 {
-                    private IStep<T> Execute() => Provide(Next, new AuditScope());
+                    [Step] public sealed partial record InAuditScope<T>(IStep<T> Next)
+                    {
+                        private IStep<T> Execute() => Provide(Next, new AuditScope());
+                    }
                 }
                 [Step] public sealed partial record Compose(Project P)
                 {
@@ -621,9 +641,9 @@ public sealed class GuardedStepUseTests
     public static TheoryData<string, string, bool> DirectForms
         => new()
         {
-            { "var n = (Rename?){step}; IStep<Project>? bound = n; _ = bound;", "n", false },
-            { "var n = (Rename?){step}; _ = (IStep<Project>)n!;", "n", false },
-            { "var n = (Rename?){step}; _ = c.InvokeAsync<Project>(n!);", "n", false },
+            { "var n = (Projects.S.Rename?){step}; IStep<Project>? bound = n; _ = bound;", "n", false },
+            { "var n = (Projects.S.Rename?){step}; _ = (IStep<Project>)n!;", "n", false },
+            { "var n = (Projects.S.Rename?){step}; _ = c.InvokeAsync<Project>(n!);", "n", false },
             { "var run = {step}.RunAsync; _ = run;", "{step}", false },
             { "Func<StepContext, ValueTask<Result<Project>>> run = {step}.RunAsync; _ = run;", "{step}", false },
             { "IStep<Project>[] bound = [.. new[] { {step} }]; _ = bound;", "{step}", false },
@@ -646,8 +666,12 @@ public sealed class GuardedStepUseTests
             { "if ({step} is IStep<Project> bound and not null) { _ = bound; }", "{step}", false },
             { "switch ({step}) { case IStep<Project> bound: _ = bound; break; }", "{step}", false },
             { "_ = {step} switch { IStep<Project> bound => bound };", "{step}", false },
-            { "_ = c.CallAsync<Project, Rename>(call: 1, step: {step}, caller: typeof(Rename));", "{step}", false },
-            { "var n = (Rename?){step}; IStep<Project>? bound = n; _ = bound;", "n", true },
+            {
+                "_ = c.CallAsync<Project, Projects.S.Rename>(call: 1, step: {step}, caller: typeof(Projects.S.Rename));",
+                "{step}",
+                false
+            },
+            { "var n = (Projects.S.Rename?){step}; IStep<Project>? bound = n; _ = bound;", "n", true },
             { "var run = {step}.RunAsync; _ = run;", "{step}", true },
             { "IStep<Project>[] bound = [.. new[] { {step} }]; _ = bound;", "{step}", true },
             { "foreach (IStep<Project> bound in new[] { {step} }) { _ = bound; }", "{step}", true },
@@ -656,7 +680,7 @@ public sealed class GuardedStepUseTests
             { "if ({step} is IStep<Project> bound) { _ = bound; }", "{step}", true },
             { "switch ({step}) { case IStep<Project> bound: _ = bound; break; }", "{step}", true },
             { "_ = {step} switch { IStep<Project> bound => bound };", "{step}", true },
-            { "_ = c.CallAsync<Project, Rename>({step}, typeof(Rename), 1);", "{step}", true }
+            { "_ = c.CallAsync<Project, Projects.S.Rename>({step}, typeof(Projects.S.Rename), 1);", "{step}", true }
         };
 
     [Theory]
@@ -687,9 +711,9 @@ public sealed class GuardedStepUseTests
         // arrange
         var run = CreateCaller(
                 """
-                Rename? optional = parameter;
+                Projects.S.Rename? optional = parameter;
                 IStep<Project>? optionalBound = optional?.Assume<Writable>().Assume<Active>();
-                RenameTwice? maybe = RenameTwice(p);
+                Projects.S.RenameTwice? maybe = RenameTwice(p);
                 optionalBound = maybe?.Assume<Writable>().Assume<Active>();
                 var named = (parameter.Assume<Writable>().Assume<Active>())!;
                 var run = named.RunAsync;
@@ -701,7 +725,7 @@ public sealed class GuardedStepUseTests
                 if (named is IStep<Project> matched) { _ = matched; }
                 switch (named) { case IStep<Project> matchedAgain: _ = matchedAgain; break; }
                 _ = named switch { IStep<Project> matchedLast => matchedLast };
-                _ = c.CallAsync<Project, Rename>(named, typeof(Rename), 1);
+                _ = c.CallAsync<Project, Projects.S.Rename>(named, typeof(Projects.S.Rename), 1);
                 _ = (optionalBound, run, spread, tuple, bound, n);
                 """,
                 reference,
@@ -724,9 +748,9 @@ public sealed class GuardedStepUseTests
         // arrange
         var run = CreateCaller(
                 """
-                Rename? optional = parameter;
+                Projects.S.Rename? optional = parameter;
                 IStep<Project>? first = optional?.Assume<Writable>();
-                RenameTwice? maybe = RenameTwice(p);
+                Projects.S.RenameTwice? maybe = RenameTwice(p);
                 IStep<Project> second = maybe?.Assume<Writable>()!;
                 _ = (first, second);
                 """,
@@ -749,7 +773,7 @@ public sealed class GuardedStepUseTests
         // arrange
         var run = CreateCaller(
                 """
-                Rename? optional = parameter;
+                Projects.S.Rename? optional = parameter;
                 IStep<Project>? bound = optional?.Assume<Writable>();
                 _ = bound;
                 """,
@@ -776,7 +800,7 @@ public sealed class GuardedStepUseTests
                 "_ = step?.ASSUME?.Assume<Writable>()?.RunAsync(c);",
                 "_ = (step?.ASSUME)?.RunAsync(c);",
                 "await e.ExecuteAsync((step?.ASSUME)!);",
-                "RenameTwice?[]? items = [step]; _ = items?[0]?.ASSUME?.RunAsync(c);"
+                "Projects.S.RenameTwice?[]? items = [step]; _ = items?[0]?.ASSUME?.RunAsync(c);"
             ],
             [false, true]);
 
@@ -788,7 +812,7 @@ public sealed class GuardedStepUseTests
     {
         // arrange
         var run = CreateCaller(
-                "RenameTwice? step = RenameTwice(p); _ = step!.Assume<Writable>(); "
+                "Projects.S.RenameTwice? step = RenameTwice(p); _ = step!.Assume<Writable>(); "
                     + form.Replace("ASSUME", "Assume<Writable>()", StringComparison.Ordinal),
                 reference,
                 secondCondition: true)
@@ -815,7 +839,7 @@ public sealed class GuardedStepUseTests
     {
         // arrange
         var run = CreateCaller(
-                "RenameTwice? step = RenameTwice(p); _ = step!.Assume<Writable>(); "
+                "Projects.S.RenameTwice? step = RenameTwice(p); _ = step!.Assume<Writable>(); "
                     + form.Replace("ASSUME", "Assume<Writable>().Assume<Active>()", StringComparison.Ordinal),
                 reference,
                 secondCondition: true)
@@ -834,8 +858,8 @@ public sealed class GuardedStepUseTests
     public static MatrixTheoryData<string, bool> UnwrappedAssumeForms
         => new(
             [
-                "Rename? named = parameter.Assume<Writable>().ASSUME; await e.ExecuteAsync(named.Value);",
-                "RenameTwice? step = RenameTwice(p); _ = step!.Assume<Writable>(); "
+                "Projects.S.Rename? named = parameter.Assume<Writable>().ASSUME; await e.ExecuteAsync(named.Value);",
+                "Projects.S.RenameTwice? step = RenameTwice(p); _ = step!.Assume<Writable>(); "
                     + "await e.ExecuteAsync(step?.Assume<Writable>().ASSUME ?? throw new Exception());",
                 "var tuple = (parameter.Assume<Writable>().ASSUME, 1); "
                     + "(IStep<Project>, int)? bound = tuple; _ = bound;"
@@ -902,7 +926,7 @@ public sealed class GuardedStepUseTests
             using Projects;
             public static class Mutations
             {
-                public static void Change(this ref Rename step) => step = default;
+                public static void Change(this ref Projects.S.Rename step) => step = default;
             }
             """,
             "Mutations.cs");
@@ -925,15 +949,17 @@ public sealed class GuardedStepUseTests
         bool directCall)
     {
         // arrange
-        var call = directCall ? "_ = default(StepContext).CallAsync<Project, Rename>(step, typeof(Compose), 1);" : "";
+        var call = directCall
+            ? "_ = default(StepContext).CallAsync<Project, Projects.S.Rename>(step, typeof(Compose), 1);"
+            : "";
         var run = Create(
                 $$"""
-                [Step] public sealed partial record Compose(Project P, Rename Input)
+                [Step] public sealed partial record Compose(Project P, Projects.S.Rename Input)
                 {
                     private IStep<Project> Execute() => CanWrite(P).Then(_ => Ok(P)).Map(project =>
                     {
                         var step = Input;
-                        Rename? maybe = step;
+                        Projects.S.Rename? maybe = step;
                         IStep<Project>? optional = maybe;
                         var execute = step.RunAsync;
                         IStep<Project>[] spread = [.. new[] { step }];
@@ -974,7 +1000,7 @@ public sealed class GuardedStepUseTests
         var run = CreateCaller(
                 """
                 var step = CanWrite(p);
-                CanWrite? maybe = step;
+                Projects.S.CanWrite? maybe = step;
                 IStep<Unit>? optional = maybe;
                 var execute = step.RunAsync;
                 IStep<Unit>[] spread = [.. new[] { step }];
@@ -985,7 +1011,7 @@ public sealed class GuardedStepUseTests
                 if (step is IStep<Unit> test) { _ = test; }
                 switch (step) { case IStep<Unit> label: _ = label; break; }
                 _ = step switch { IStep<Unit> arm => arm };
-                _ = c.CallAsync<Unit, CanWrite>(step, typeof(Calls), 1);
+                _ = c.CallAsync<Unit, Projects.S.CanWrite>(step, typeof(Calls), 1);
                 _ = (optional, execute, spread, tuple, bound, count);
                 """,
                 reference: true)
@@ -1007,9 +1033,9 @@ public sealed class GuardedStepUseTests
         // arrange
         var run = CreateCaller(
                 """
-                _ = Projects.Rename.Replace(async (step, context) =>
+                _ = Projects.S.Rename.Replace(async (step, context) =>
                 {
-                    Rename? maybe = step;
+                    Projects.S.Rename? maybe = step;
                     IStep<Project>? optional = maybe;
                     var execute = step.RunAsync;
                     IStep<Project>[] spread = [.. new[] { step }];
@@ -1020,9 +1046,9 @@ public sealed class GuardedStepUseTests
                     if (step is IStep<Project> test) { _ = test; }
                     switch (step) { case IStep<Project> label: _ = label; break; }
                     _ = step switch { IStep<Project> arm => arm };
-                    _ = context.CallAsync<Project, Rename>(step, typeof(Calls), 1);
+                    _ = context.CallAsync<Project, Projects.S.Rename>(step, typeof(Calls), 1);
                     _ = (optional, execute, spread, tuple, bound, count);
-                    return Projects.Rename.Result.From(await step.RunAsync(context));
+                    return Projects.S.Rename.Result.From(await step.RunAsync(context));
                 });
                 """,
                 reference)
@@ -1047,7 +1073,7 @@ public sealed class GuardedStepUseTests
                 switch (parameter) { case IStep<Project>: break; }
                 _ = parameter switch { IStep<Project> => 1 };
                 System.Collections.Generic.IEnumerable<IStep<Project>> steps = new[] { RenameTwice(p) };
-                Func<RenameTwice> factory = () => RenameTwice(p);
+                Func<Projects.S.RenameTwice> factory = () => RenameTwice(p);
                 Func<IStep<Project>> build = factory;
                 _ = (steps, build);
                 """,
@@ -1066,32 +1092,39 @@ public sealed class GuardedStepUseTests
             .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
             .ToString(issue.Location.SourceSpan);
 
-    private static CompilationTest CreateCaller(string body, bool reference = false, bool secondCondition = false)
+    private static CompilationTest CreateCaller(
+        string body,
+        bool reference = false,
+        bool secondCondition = false,
+        bool legacyFactories = false)
         => Create(
             $$"""
-            [Step] public readonly partial record struct LocalLeaf([Requires<Writable>] int Value)
+            public static partial class S
             {
-                private int Execute() => Value;
-            }
-            [Step] public readonly partial record struct LocalEcho<T>([Requires<Writable>] T Value)
-            {
-                private T Execute() => Value;
-            }
-            [Step] public sealed partial record LocalWrap<T>(IStep<T> Next, [Requires<Writable>] int Id)
-            {
-                private IStep<T> Execute() => Next;
+                [Step] public readonly partial record struct LocalLeaf([Requires<Writable>] int Value)
+                {
+                    private int Execute() => Value;
+                }
+                [Step] public readonly partial record struct LocalEcho<T>([Requires<Writable>] T Value)
+                {
+                    private T Execute() => Value;
+                }
+                [Step] public sealed partial record LocalWrap<T>(IStep<T> Next, [Requires<Writable>] int Id)
+                {
+                    private IStep<T> Execute() => Next;
+                }
             }
             public static class Helpers
             {
-                public static Rename Assume<TCondition>(Rename step) => step;
-                public static void Replace(Func<Rename, StepContext, ValueTask<Result<Project>>> replacement) { }
+                public static Projects.S.Rename Assume<TCondition>(Projects.S.Rename step) => step;
+                public static void Replace(Func<Projects.S.Rename, StepContext, ValueTask<Result<Project>>> replacement) { }
             }
             public static class Calls
             {
-                private static Rename Resolve(Project p) => Rename(p, "x");
-                private static void Change(ref Rename step) => step = default;
+                private static Projects.S.Rename Resolve(Project p) => Rename(p, "x");
+                private static void Change(ref Projects.S.Rename step) => step = default;
                 private static Task RunAny<T>(IStepExecutor e, IStep<T> step) => e.ExecuteAsync(step).AsTask();
-                public static async Task Run(IStepExecutor e, Project p, StepContext c, Rename parameter)
+                public static async Task Run(IStepExecutor e, Project p, StepContext c, Projects.S.Rename parameter)
                 {
                     await Task.CompletedTask;
                     {{body}}
@@ -1099,12 +1132,26 @@ public sealed class GuardedStepUseTests
             }
             """,
             reference,
-            secondCondition);
+            secondCondition,
+            legacyFactories);
 
-    private static CompilationTest Create(string source, bool reference = false, bool secondCondition = false)
+    private static CompilationTest Create(
+        string source,
+        bool reference = false,
+        bool secondCondition = false,
+        bool legacyFactories = false)
     {
+        var imports = legacyFactories
+            ? Imports.Replace("Projects.SExtensions", "Projects.Steps", StringComparison.Ordinal)
+            : Imports;
+        if (legacyFactories)
+        {
+            source = source.Replace("Projects.S.Rename", "Rename", StringComparison.Ordinal);
+        }
+
+        var declarations = legacyFactories ? LegacySteps : s_groupedSteps;
         var steps = secondCondition
-            ? Steps
+            ? declarations
                 .Replace(
                     "Rename([Requires<Writable>]",
                     "Rename([Requires<Writable>, Requires<Active>]",
@@ -1117,19 +1164,19 @@ public sealed class GuardedStepUseTests
                     "AuditedWrite([Requires<Writable>]",
                     "AuditedWrite([Requires<Writable>, Requires<Active>]",
                     StringComparison.Ordinal)
-            : Steps;
+            : declarations;
         if (reference)
         {
             var library = new CompilationTest(steps, "Library").Run().EmitReference();
             return new CompilationTest(
-                Imports + "\n" + source,
+                imports + "\n" + source,
                 "Consumer",
                 library,
                 withTesting: true,
                 withResilience: true);
         }
 
-        var test = new CompilationTest(Imports + "\n" + source, withTesting: true, withResilience: true);
+        var test = new CompilationTest(imports + "\n" + source, withTesting: true, withResilience: true);
         test.Add(steps, "Projects.cs");
         return test;
     }

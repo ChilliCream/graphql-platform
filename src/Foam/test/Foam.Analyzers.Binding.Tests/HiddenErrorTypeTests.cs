@@ -41,7 +41,7 @@ public sealed class HiddenErrorTypeTests
     [InlineData(
         Record,
         "ReadError<T>(IStep<T> Next, int Id)",
-        "private IStep<T> Execute() => Check(Id).Then(Next); private static {0} Read() => new {0}(\"a\");",
+        "private IStep<T> Execute() => new Check(Id).Then(Next); private static {0} Read() => new {0}(\"a\");",
         "CS1729")]
     [InlineData(
         "public sealed class Error : System.Attribute;",
@@ -295,7 +295,6 @@ public sealed class HiddenErrorTypeTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
             {{import}}
 
             namespace Shop;

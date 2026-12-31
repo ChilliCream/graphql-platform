@@ -27,24 +27,27 @@ public sealed class GuessedValueTypeTests
 
         public abstract record Query;
 
-        [Step] public partial record Load(int Id) { private int Execute() => Id; }
-        [Step] public partial record Count(int Id) : Query { private int Execute() => Id; }
-        [Step] public partial record Deny(int Id)
+        public static partial class S
         {
-            private Result<string> Execute() => Id < 0 ? Error(new Denied(Id)) : Ok("d" + Id);
+            [Step] public partial record Load(int Id) { private int Execute() => Id; }
+            [Step] public partial record Count(int Id) : Query { private int Execute() => Id; }
+            [Step] public partial record Deny(int Id)
+            {
+                private Result<string> Execute() => Id < 0 ? Error(new Denied(Id)) : Ok("d" + Id);
+            }
+            [Step] public partial record GetErrors { private List<S.Deny.Error> Execute() => [new Denied(1)]; }
+            [Step] public partial record Read<T>([Requires(nameof(T))] T Value)
+            {
+                private string Execute() => typeof(T).Name;
+            }
+            [Step] public partial record Rename([Requires<Item>] Item Item) { private string Execute() => "r" + Item.Id; }
         }
-        [Step] public partial record GetErrors { private List<Deny.Error> Execute() => [new Denied(1)]; }
-        [Step] public partial record Read<T>([Requires(nameof(T))] T Value)
-        {
-            private string Execute() => typeof(T).Name;
-        }
-        [Step] public partial record Rename([Requires<Item>] Item Item) { private string Execute() => "r" + Item.Id; }
 
         // C# selects the last overload of each name once the generated code exists.
         public static class Late
         {
-            public static Load Step = new(1);
-            public static Count Counter = new(1);
+            public static S.Load Step = new(1);
+            public static S.Count Counter = new(1);
             public static Item FromStep(object value) => new(8);
             public static Copy FromStep(IStep<int>[] value) => new(9);
             public static Item FromTuple(object value) => new(8);
@@ -61,13 +64,13 @@ public sealed class GuessedValueTypeTests
             public static Item FromBase(Query value, string other) => new(7);
             public static Copy FromBase(IStep<int> value, int other) => new(9);
             public static Item FromError(object value) => new(8);
-            public static Copy FromError(Deny.Error value) => new(9);
+            public static Copy FromError(S.Deny.Error value) => new(9);
             public static int Size(object value) => 1;
-            public static long Size(Deny.Error value) => 2;
+            public static long Size(S.Deny.Error value) => 2;
             public static string Text(object value) => "ab";
-            public static ReadOnlySpan<char> Text(Deny.Error value) => "abc";
+            public static ReadOnlySpan<char> Text(S.Deny.Error value) => "abc";
             public static bool Flag(object value) => false;
-            public static Flag Flag(Deny.Error value) => new(true);
+            public static Flag Flag(S.Deny.Error value) => new(true);
             public static string Kind<T>(T value) => typeof(T).Name + value;
             public static string Name(Item item) => "item" + item.Id;
             public static string Name(Copy copy) => "copy" + copy.Id;
@@ -353,7 +356,7 @@ public sealed class GuessedValueTypeTests
             using Foam;
             using Shop;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
 
             namespace App;
 

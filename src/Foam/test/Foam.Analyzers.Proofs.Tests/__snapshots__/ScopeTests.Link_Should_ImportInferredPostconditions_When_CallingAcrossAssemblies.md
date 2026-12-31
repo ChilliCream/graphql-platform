@@ -5,7 +5,7 @@
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Sales.Steps;
+using static Sales.SExtensions;
 namespace Sales;
 
 public record Item(int Id);
@@ -14,41 +14,47 @@ public record Locked;
 public record Writable;
 public record Connection;
 
-[Step] public partial record Load
+public static partial class S
 {
-    private Result<Item> Execute() => Ok(new Item(1));
-}
+    [Step] public partial record Load
+    {
+        private Result<Item> Execute() => Ok(new Item(1));
+    }
 
-[Step] public sealed partial record Check([Ensures<Writable>] Item Item)
-{
-    private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 0;
+    [Step] public sealed partial record Check([Ensures<Writable>] Item Item)
+    {
+        private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 0;
 
-    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Locked());
-}
+        private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Locked());
+    }
 
-[Step] public partial record Save([Requires<Writable>] Item Item)
-{
-    private Result<Unit> Execute() => Ok();
-}
+    [Step] public partial record Save([Requires<Writable>] Item Item)
+    {
+        private Result<Unit> Execute() => Ok();
+    }
 
-[Step] public partial record Read
-{
-    private Result<int> Execute([Scoped] Connection connection) => Ok(1);
-}
+    [Step] public partial record Read
+    {
+        private Result<int> Execute([Scoped] Connection connection) => Ok(1);
+    }
 
-[Step, Requires<Transaction>] public partial record Inside
-{
-    private Result<int> Execute() => Ok(2);
-}
+    [Step, Requires<Transaction>] public partial record Inside
+    {
+        private Result<int> Execute() => Ok(2);
+    }
 
-[Step]
-public partial record Transaction(IStep<int> Next)
-{
-    private IStep<int> Execute() => Provide(Next, new Connection());
+    [Step]
+    public partial record Transaction(IStep<int> Next)
+    {
+        private IStep<int> Execute() => Provide(Next, new Connection());
+    }
 }
-[Step] public partial record CheckForWrite(Item Item)
+public static partial class S
 {
-    private IStep<Unit> Execute() => Check(Item);
+    [Step] public partial record CheckForWrite(Item Item)
+    {
+        private IStep<Unit> Execute() => Check(Item);
+    }
 }
 ```
 
@@ -57,7 +63,7 @@ public partial record Transaction(IStep<int> Next)
 ```csharp
 using Foam;
 using Sales;
-using static Sales.Steps;
+using static Sales.SExtensions;
 namespace App;
 [Step] public sealed partial record Edit(Item Item)
 {
@@ -74,7 +80,7 @@ namespace App;
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 using Foam;
 using Sales;
-using static Sales.Steps;
+using static Sales.SExtensions;
 namespace App
 {
 partial record Edit
@@ -89,7 +95,7 @@ partial record Edit
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 7 "Steps.cs"
-        var checkForWriteResult = await context.CallAsync<global::Foam.Unit, global::Sales.CheckForWrite>(value, typeof(Edit), 1).ConfigureAwait(false);
+        var checkForWriteResult = await context.CallAsync<global::Foam.Unit, global::Sales.S.CheckForWrite>(value, typeof(Edit), 1).ConfigureAwait(false);
         #line hidden
         if (!checkForWriteResult.IsOk)
         {
@@ -98,7 +104,7 @@ partial record Edit
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 7 "Steps.cs"
-        var saveResult = await context.CallAsync<global::Foam.Unit, global::Sales.Save>(Execute_Call_Save(), typeof(Edit), 1).ConfigureAwait(false);
+        var saveResult = await context.CallAsync<global::Foam.Unit, global::Sales.S.Save>(Execute_Call_Save(), typeof(Edit), 1).ConfigureAwait(false);
         #line hidden
         if (!saveResult.IsOk)
         {
@@ -111,7 +117,7 @@ partial record Edit
     }
     private static class __FoamPlanHolder
     {
-        internal static readonly global::Foam.ParameterNode<global::Sales.CheckForWrite> Variable___prepared = global::Foam.PlanNode.Parameter<global::Sales.CheckForWrite>("__prepared", new global::Foam.SourceLocation("Steps.cs", 7, 38));
+        internal static readonly global::Foam.ParameterNode<global::Sales.S.CheckForWrite> Variable___prepared = global::Foam.PlanNode.Parameter<global::Sales.S.CheckForWrite>("__prepared", new global::Foam.SourceLocation("Steps.cs", 7, 38));
         internal static readonly global::Foam.ParameterNode<global::Foam.Unit> Variable__ = global::Foam.PlanNode.Parameter<global::Foam.Unit>("_", new global::Foam.SourceLocation("Steps.cs", 7, 38));
         internal static readonly global::Foam.Plan<Edit, global::Foam.Unit> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
@@ -119,14 +125,14 @@ partial record Edit
     public static global::Foam.PlanNode<Edit, global::Foam.Unit> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Edit, global::Foam.Unit> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.Ok<Edit, global::Sales.CheckForWrite>([global::System.Diagnostics.StackTraceHidden] static (ref Edit self, global::Foam.Scope scope) => self.Execute_Call_CheckForWrite(), new global::Foam.SourceLocation("Steps.cs", 7, 38));
-        var node1 = global::Foam.PlanNode.Call<Edit, global::Sales.CheckForWrite, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Edit self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Sales.CheckForWrite.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { InputConditions = [new("item", [], ["global::Sales.Writable"])] }, declaredErrors: [typeof(global::Sales.Locked)], location: new global::Foam.SourceLocation("Steps.cs", 7, 38), call: 1);
-        var node2 = global::Foam.PlanNode.CallAsync<Edit, global::Sales.Save, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Edit self, global::Foam.Scope scope) => self.Execute_Call_Save(), parametersRead: [], contract: new() { LeafPlan = static () => global::Sales.Save.Plan.Root, HasCompleteServices = false, InputConditions = [new("item", ["global::Sales.Writable"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 7, 68), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.Ok<Edit, global::Sales.S.CheckForWrite>([global::System.Diagnostics.StackTraceHidden] static (ref Edit self, global::Foam.Scope scope) => self.Execute_Call_CheckForWrite(), new global::Foam.SourceLocation("Steps.cs", 7, 38));
+        var node1 = global::Foam.PlanNode.Call<Edit, global::Sales.S.CheckForWrite, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Edit self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Sales.S.CheckForWrite.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { InputConditions = [new("item", [], ["global::Sales.Writable"])] }, declaredErrors: [typeof(global::Sales.Locked)], location: new global::Foam.SourceLocation("Steps.cs", 7, 38), call: 1);
+        var node2 = global::Foam.PlanNode.CallAsync<Edit, global::Sales.S.Save, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Edit self, global::Foam.Scope scope) => self.Execute_Call_Save(), parametersRead: [], contract: new() { LeafPlan = static () => global::Sales.S.Save.Plan.Root, HasCompleteServices = false, InputConditions = [new("item", ["global::Sales.Writable"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 7, 68), call: 1, isSynchronous: true);
         var node3 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable__, node2, new global::Foam.SourceLocation("Steps.cs", 7, 68)), new global::Foam.SourceLocation("Steps.cs", 7, 38));
         var node4 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node3, new global::Foam.SourceLocation("Steps.cs", 7, 38)), new global::Foam.SourceLocation("Steps.cs", 7, 38));
         return node4.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Edit self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private global::Sales.CheckForWrite Execute_Call_CheckForWrite()
+    private global::Sales.S.CheckForWrite Execute_Call_CheckForWrite()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -136,7 +142,7 @@ return CheckForWrite(Item);
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Sales.Save Execute_Call_Save()
+    private global::Sales.S.Save Execute_Call_Save()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings

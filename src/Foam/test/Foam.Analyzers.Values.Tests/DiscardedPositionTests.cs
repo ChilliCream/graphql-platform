@@ -64,7 +64,7 @@ public sealed class DiscardedPositionTests
     {
         AssertPlainWrites(use, type, writes: false);
         await AssertSameAsync($"Ok(new {type}())", use, type);
-        await AssertSameAsync($"Steps.Echo(new {type}())", use, type);
+        await AssertSameAsync($"S.Echo(new {type}())", use, type);
     }
 
     [Theory]
@@ -78,7 +78,7 @@ public sealed class DiscardedPositionTests
         await AssertSameAsync($"Ok(new {type}())", use, type);
 
         // The type of the part is not known before the factories exist.
-        AssertRejected($"Steps.Echo(new {type}())", use, type);
+        AssertRejected($"S.Echo(new {type}())", use, type);
     }
 
     [Theory]
@@ -108,7 +108,7 @@ public sealed class DiscardedPositionTests
     {
         AssertPlainWrites(use, type, writes: true);
         AssertRejected($"Ok(new {type}())", use, type);
-        AssertRejected($"Steps.Echo(new {type}())", use, type);
+        AssertRejected($"S.Echo(new {type}())", use, type);
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public sealed class DiscardedPositionTests
     {
         AssertPlainWrites(use, "Spot", writes: false);
         AssertRejected("Ok(new Spot())", use, "Spot");
-        AssertRejected("Steps.Echo(new Spot())", use, "Spot");
+        AssertRejected("S.Echo(new Spot())", use, "Spot");
     }
 
     private static async Task AssertSameAsync(string source, string use, string type)
@@ -191,7 +191,10 @@ public sealed class DiscardedPositionTests
         => new(
             $$"""
             {{Types}}
-            [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
+            }
             [Step] public partial record Report
             {
                 private IStep<int> Execute()

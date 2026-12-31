@@ -32,57 +32,60 @@ public sealed partial class BranchTests
             public static bool IsWritable([Proves<Writable>] this Project project) => project.Id == 1;
         }
 
-        [Step] public readonly partial record struct Load(int Id)
+        public static partial class S
         {
-            private Result<Project> Execute() => Id == 3 ? Error(new Missing(Id)) : Ok(new Project(Id, "Draft"));
-        }
-
-        [Step] public readonly partial record struct Find(int Id)
-        {
-            private Project? Execute() => Id == 3 ? null : new Project(Id, "Draft");
-        }
-
-        [Step] public readonly partial record struct Reject(int Id)
-        {
-            private Result<Project> Execute() => Error(new Rejected(Id));
-        }
-
-        [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
-        {
-            private static bool CheckWritable([Proves<Writable>] Project project)
+            [Step] public readonly partial record struct Load(int Id)
             {
-                if (!project.IsWritable())
-                {
-                    return false;
-                }
-
-                project.Checked = true;
-                return true;
+                private Result<Project> Execute() => Id == 3 ? Error(new Missing(Id)) : Ok(new Project(Id, "Draft"));
             }
 
-            private IStep<Unit> Execute() => CheckWritable(Project) ? Ok() : Error(new Denied(Project.Id));
-        }
+            [Step] public readonly partial record struct Find(int Id)
+            {
+                private Project? Execute() => Id == 3 ? null : new Project(Id, "Draft");
+            }
 
-        [Step] public readonly partial record struct Ask([Proves<Writable>(When = true)] Project Project)
-        {
-            private bool Execute() => Project.IsWritable();
-        }
+            [Step] public readonly partial record struct Reject(int Id)
+            {
+                private Result<Project> Execute() => Error(new Rejected(Id));
+            }
 
-        [Step] public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
-        {
-            private Result<Project> Execute()
-                => !Project.IsWritable() ? throw new System.InvalidOperationException()
-                    : Name == "Taken" ? Error(new NameTaken(Name)) : Ok(Project with { Name = Name });
-        }
+            [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+            {
+                private static bool CheckWritable([Proves<Writable>] Project project)
+                {
+                    if (!project.IsWritable())
+                    {
+                        return false;
+                    }
 
-        [Step] public readonly partial record struct Open
-        {
-            private System.IO.MemoryStream Execute() => new(1);
-        }
+                    project.Checked = true;
+                    return true;
+                }
 
-        [Step] public sealed partial record Keep<T>(IStep<T> Next)
-        {
-            private IStep<T> Execute() => Next;
+                private IStep<Unit> Execute() => CheckWritable(Project) ? Ok() : Error(new Denied(Project.Id));
+            }
+
+            [Step] public readonly partial record struct Ask([Proves<Writable>(When = true)] Project Project)
+            {
+                private bool Execute() => Project.IsWritable();
+            }
+
+            [Step] public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+            {
+                private Result<Project> Execute()
+                    => !Project.IsWritable() ? throw new System.InvalidOperationException()
+                        : Name == "Taken" ? Error(new NameTaken(Name)) : Ok(Project with { Name = Name });
+            }
+
+            [Step] public readonly partial record struct Open
+            {
+                private System.IO.MemoryStream Execute() => new(1);
+            }
+
+            [Step] public sealed partial record Keep<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next;
+            }
         }
 
         """;
@@ -161,11 +164,14 @@ public sealed partial class BranchTests
             { "Using body", "Using(Open(), stream => " + InferredPair + ")", "", "Draft" },
             {
                 "wrapper body",
-                "Pick<Project>(Load(Id), Flag)",
+                "App.S.Pick<Project>(Load(Id), Flag)",
                 """
-                    [Step] public sealed partial record Pick<T>(IStep<T> Next, bool Flag)
+                    public static partial class S
                     {
-                        private IStep<T> Execute() => BRANCH<T>(Flag ? Next : Next);
+                        [Step] public sealed partial record Pick<T>(IStep<T> Next, bool Flag)
+                        {
+                            private IStep<T> Execute() => BRANCH<T>(Flag ? Next : Next);
+                        }
                     }
                     """,
                 "Draft"
@@ -226,9 +232,9 @@ public sealed partial class BranchTests
                             var value = result.IsOk ? (object)result.Value : result.Error.Value;
                             var calls = System.Linq.Enumerable.Select(log.Calls, call => call switch
                             {
-                                Load load => $"Load({load.Id})",
-                                Reject reject => $"Reject({reject.Id})",
-                                Keep<Project> => "Keep<Project>",
+                                Projects.S.Load load => $"Load({load.Id})",
+                                Projects.S.Reject reject => $"Reject({reject.Id})",
+                                Projects.S.Keep<Project> => "Keep<Project>",
                                 _ => call.GetType().Name
                             });
                             results.Add((plan.Root.HasCompiledMethod, value.ToString()!, [.. calls]));
@@ -515,7 +521,7 @@ public sealed partial class BranchTests
             expected.AdditionalLocations.Select(LocationDetails),
             actual.AdditionalLocations.Select(LocationDetails));
         Assert.Equal(FoamProperties(expected), FoamProperties(actual));
-        Assert.Contains("global::Projects.Steps.CanWrite(", actual.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("global::Projects.S.CanWrite(", actual.GetMessage(), StringComparison.Ordinal);
     }
 
     private static (
@@ -644,8 +650,7 @@ public sealed partial class BranchTests
             using Foam;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
-            using static App.Steps;
+            using static Projects.SExtensions;
 
             namespace App;
 

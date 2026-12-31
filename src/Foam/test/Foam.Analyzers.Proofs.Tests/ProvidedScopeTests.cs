@@ -17,7 +17,7 @@ public class ProvidedScopeTests
     private const string Library =
         Header
         + """
-            using static Sales.Steps;
+            using static Sales.SExtensions;
             namespace Sales;
 
             public sealed class TransactionScope
@@ -34,57 +34,60 @@ public class ProvidedScopeTests
 
             public sealed record Missing;
 
-            [Step] public sealed partial record Transaction<T>(IStep<T> Next)
+            public static partial class S
             {
-                private IStep<T> Execute() => Provide(Next, TransactionScope.Instance);
+                [Step] public sealed partial record Transaction<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Provide(Next, TransactionScope.Instance);
+                }
+
+                [Step, Requires<TransactionScope>] public sealed partial record UnitOfWork<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Provide(Next.Do(_ => SaveChanges()), UnitOfWorkScope.Instance);
+                }
+
+                [Step, Requires<UnitOfWorkScope>] public readonly partial record struct SaveChanges { private void Execute() { } }
+
+                [Step] public sealed partial record Write<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Transaction(UnitOfWork(Next));
+                }
+
+                [Step] public sealed partial record Sometimes<T>(IStep<T> Next, bool Open)
+                {
+                    private IStep<T> Execute() => Open ? Provide(Next, TransactionScope.Instance) : Next;
+                }
+
+                [Step] public sealed partial record Either<T>(IStep<T> Next, bool Open)
+                {
+                    private IStep<T> Execute() => Open
+                        ? Provide(Next, TransactionScope.Instance)
+                        : Provide(Provide(Next, UnitOfWorkScope.Instance), TransactionScope.Instance);
+                }
+
+                [Step] public sealed partial record Audit(IStep<int> Next) { private IStep<int> Execute() => Next; }
+
+                [Step, Requires<Audit>] public readonly partial record struct InAudit { private Result<int> Execute() => Ok(1); }
+
+                [Step, Requires<TransactionScope>] public readonly partial record struct Insert(int Id)
+                {
+                    private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new Missing());
+                }
+
+                [Step, Requires<TransactionScope>] public sealed partial record InsertTwice(int Id)
+                {
+                    private IStep<int> Execute() => Insert(Id).Then(id => Insert(id));
+                }
+
+                [Step, Requires<UnitOfWorkScope>] public readonly partial record struct Change(int Id)
+                {
+                    private Result<int> Execute() => Ok(Id);
+                }
+
+                [Step] public readonly partial record struct Load(int Id) { private Result<int> Execute() => Ok(Id); }
+
+                [Step] public readonly partial record struct Begin { private UnitOfWorkScope Execute() => UnitOfWorkScope.Instance; }
             }
-
-            [Step, Requires<TransactionScope>] public sealed partial record UnitOfWork<T>(IStep<T> Next)
-            {
-                private IStep<T> Execute() => Provide(Next.Do(_ => SaveChanges()), UnitOfWorkScope.Instance);
-            }
-
-            [Step, Requires<UnitOfWorkScope>] public readonly partial record struct SaveChanges { private void Execute() { } }
-
-            [Step] public sealed partial record Write<T>(IStep<T> Next)
-            {
-                private IStep<T> Execute() => Transaction(UnitOfWork(Next));
-            }
-
-            [Step] public sealed partial record Sometimes<T>(IStep<T> Next, bool Open)
-            {
-                private IStep<T> Execute() => Open ? Provide(Next, TransactionScope.Instance) : Next;
-            }
-
-            [Step] public sealed partial record Either<T>(IStep<T> Next, bool Open)
-            {
-                private IStep<T> Execute() => Open
-                    ? Provide(Next, TransactionScope.Instance)
-                    : Provide(Provide(Next, UnitOfWorkScope.Instance), TransactionScope.Instance);
-            }
-
-            [Step] public sealed partial record Audit(IStep<int> Next) { private IStep<int> Execute() => Next; }
-
-            [Step, Requires<Audit>] public readonly partial record struct InAudit { private Result<int> Execute() => Ok(1); }
-
-            [Step, Requires<TransactionScope>] public readonly partial record struct Insert(int Id)
-            {
-                private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new Missing());
-            }
-
-            [Step, Requires<TransactionScope>] public sealed partial record InsertTwice(int Id)
-            {
-                private IStep<int> Execute() => Insert(Id).Then(id => Insert(id));
-            }
-
-            [Step, Requires<UnitOfWorkScope>] public readonly partial record struct Change(int Id)
-            {
-                private Result<int> Execute() => Ok(Id);
-            }
-
-            [Step] public readonly partial record struct Load(int Id) { private Result<int> Execute() => Ok(Id); }
-
-            [Step] public readonly partial record struct Begin { private UnitOfWorkScope Execute() => UnitOfWorkScope.Instance; }
 
             """;
 
@@ -94,18 +97,21 @@ public class ProvidedScopeTests
             using Sales;
             using Foam.Resilience;
             using static Foam.Resilience.Schedule;
-            using static Sales.Steps;
-            using static App.Steps;
+            using static Sales.SExtensions;
+            using static App.SExtensions;
             namespace App;
-            [Step, Requires<TransactionScope>] public readonly partial record struct Wait(int Id)
+            public static partial class S
             {
-                private async System.Threading.Tasks.ValueTask<int> Execute() { await System.Threading.Tasks.Task.Yield(); return Id; }
+                [Step, Requires<TransactionScope>] public readonly partial record struct Wait(int Id)
+                {
+                    private async System.Threading.Tasks.ValueTask<int> Execute() { await System.Threading.Tasks.Task.Yield(); return Id; }
+                }
+                [Step] public sealed partial record Local<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Provide(Next, TransactionScope.Instance);
+                }
+                [Step] public sealed partial record Middle(int Id) { private IStep<int> Execute() => Load(Id); }
             }
-            [Step] public sealed partial record Local<T>(IStep<T> Next)
-            {
-                private IStep<T> Execute() => Provide(Next, TransactionScope.Instance);
-            }
-            [Step] public sealed partial record Middle(int Id) { private IStep<int> Execute() => Load(Id); }
 
             """;
 
@@ -247,7 +253,7 @@ public class ProvidedScopeTests
             "using Renamed = App.Box<int>;\n"
                 + Header
                 + $$"""
-                using static App.Steps;
+                using static App.SExtensions;
                 namespace App;
                 public interface IShared;
                 public class SharedBase : IShared;
@@ -262,13 +268,16 @@ public class ProvidedScopeTests
                     public static Shared Create() => new();
                     public sealed class Nested;
                 }
-                [Step] public sealed partial record Open<T>(IStep<T> Next)
+                public static partial class S
                 {
-                    private IStep<T> Execute() => Provide(Next, {{value}});
-                }
-                [Step, Requires<{{type}}>] public readonly partial record struct Read
-                {
-                    private Result<int> Execute([Scoped] {{type}} scope) => Ok(scope.Equals(null) ? 0 : 1);
+                    [Step] public sealed partial record Open<T>(IStep<T> Next)
+                    {
+                        private IStep<T> Execute() => Provide(Next, {{value}});
+                    }
+                    [Step, Requires<{{type}}>] public readonly partial record struct Read
+                    {
+                        private Result<int> Execute([Scoped] {{type}} scope) => Ok(scope.Equals(null) ? 0 : 1);
+                    }
                 }
                 [Step] public sealed partial record Good { private IStep<int> Execute() => Open(Read()); }
                 [Step] public sealed partial record Direct { private IStep<int> Execute() => Provide(Read(), {{value}}); }
@@ -316,7 +325,10 @@ public class ProvidedScopeTests
                 + $$"""
                 namespace Lib;
                 public sealed class Box<T>;
-                [Step, Requires<Box<{{argument}}>>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
+                public static partial class S
+                {
+                    [Step, Requires<Box<{{argument}}>>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
+                }
                 """,
             "Library").Run();
         library.AssertValid();
@@ -325,7 +337,7 @@ public class ProvidedScopeTests
                 + $$"""
                 using Lib;
                 namespace App;
-                [Step] public sealed partial record Run { private IStep<int> Execute() => Provide(Lib.Steps.Read(), {{value}}); }
+                [Step] public sealed partial record Run { private IStep<int> Execute() => Provide(Lib.S.Read(), {{value}}); }
                 """,
             reference: library.EmitReference(metadataOnly: true));
 
@@ -348,13 +360,16 @@ public class ProvidedScopeTests
         var test = new CompilationTest(
             Header
                 + $$"""
-                using static App.Steps;
+                using static App.SExtensions;
                 namespace App;
                 public sealed class Unit { public static Unit Instance { get; } = new(); }
-                [Step, Requires<Unit>] public readonly partial record struct Commit { private void Execute() { } }
-                [Step] public sealed partial record Work<T>(IStep<T> Next) { private IStep<T> Execute() => {{body}}; }
-                [Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Work(Next); }
-                [Step] public readonly partial record struct Load { private Result<int> Execute() => Ok(1); }
+                public static partial class S
+                {
+                    [Step, Requires<Unit>] public readonly partial record struct Commit { private void Execute() { } }
+                    [Step] public sealed partial record Work<T>(IStep<T> Next) { private IStep<T> Execute() => {{body}}; }
+                    [Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Work(Next); }
+                    [Step] public readonly partial record struct Load { private Result<int> Execute() => Ok(1); }
+                }
                 [Step] public sealed partial record Run { private IStep<int> Execute() => Other(Load()); }
                 """);
 
@@ -369,25 +384,25 @@ public class ProvidedScopeTests
     // The wrapper calls the caller, directly, through another step, or without being called itself.
     [InlineData(
         "Work",
-        "[Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Work(Next); }")]
+        "public static partial class S { [Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Work(Next); } }")]
     [InlineData(
         "Work",
-        "[Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Work(Next); }"
+        "public static partial class S { [Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Work(Next); } }"
             + "[Step] public sealed partial record Run { private IStep<int> Execute() => Other(Load()); }")]
     [InlineData(
         "Prepare",
-        "[Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Prepare().Then(_ => Provide(Next, Scope.Instance)); }")]
+        "public static partial class S { [Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Prepare().Then(_ => Provide(Next, Scope.Instance)); } }")]
     [InlineData(
         "Prepare",
-        "[Step] public sealed partial record Between { private IStep<int> Execute() => Prepare(); }"
-            + "[Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Between().Then(_ => Provide(Next, Scope.Instance)); }")]
+        "public static partial class S { [Step] public sealed partial record Between { private IStep<int> Execute() => Prepare(); } }"
+            + "public static partial class S { [Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Between().Then(_ => Provide(Next, Scope.Instance)); } }")]
     // Another wrapper is still suggested, also when a step calls the caller inside it.
     [InlineData(
         "Prepare",
-        "[Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Prepare().Then(_ => Provide(Next, Scope.Instance)); }"
-            + "[Step] public sealed partial record Open<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, Scope.Instance); }"
+        "public static partial class S { [Step] public sealed partial record Other<T>(IStep<T> Next) { private IStep<T> Execute() => Prepare().Then(_ => Provide(Next, Scope.Instance)); } }"
+            + "public static partial class S { [Step] public sealed partial record Open<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, Scope.Instance); } }"
             + "[Step] public sealed partial record Run { private IStep<int> Execute() => Open(Prepare()); }",
-        "global::App.Steps.Open(Commit())")]
+        "global::App.S.Open(Commit())")]
     public void Report_Should_NotSuggestAWrapper_When_ItCallsTheReportedStep(
         string caller,
         string others,
@@ -397,17 +412,20 @@ public class ProvidedScopeTests
         var source =
             Header
             + """
-                using static App.Steps;
+                using static App.SExtensions;
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Requires<Scope>] public readonly partial record struct Commit { private void Execute() { } }
-                [Step] public readonly partial record struct Load { private Result<int> Execute() => Ok(1); }
+                public static partial class S
+                {
+                    [Step, Requires<Scope>] public readonly partial record struct Commit { private void Execute() { } }
+                    [Step] public readonly partial record struct Load { private Result<int> Execute() => Ok(1); }
+                }
 
                 """
             + (
                 caller == "Work"
-                    ? "[Step] public sealed partial record Work<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, Scope.Instance).Do(_ => Commit()); }\n"
-                    : "[Step] public sealed partial record Prepare { private IStep<int> Execute() => Load().Do(_ => Commit()); }\n")
+                    ? "public static partial class S { [Step] public sealed partial record Work<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, Scope.Instance).Do(_ => Commit()); } }\n"
+                    : "public static partial class S { [Step] public sealed partial record Prepare { private IStep<int> Execute() => Load().Do(_ => Commit()); } }\n")
             + others;
 
         // act
@@ -433,11 +451,14 @@ public class ProvidedScopeTests
         var test = new CompilationTest(
             Header
                 + """
-                using static App.Steps;
+                using static App.SExtensions;
                 namespace App;
-                [Step] public sealed partial record Audit(IStep<int> Next) { private IStep<int> Execute() => Prepare().Then(_ => Next); }
-                [Step, Requires<Audit>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
-                [Step] public sealed partial record Prepare { private IStep<int> Execute() => Read(); }
+                public static partial class S
+                {
+                    [Step] public sealed partial record Audit(IStep<int> Next) { private IStep<int> Execute() => Prepare().Then(_ => Next); }
+                    [Step, Requires<Audit>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
+                    [Step] public sealed partial record Prepare { private IStep<int> Execute() => Read(); }
+                }
                 """);
 
         // act
@@ -456,16 +477,19 @@ public class ProvidedScopeTests
     public void Report_Should_UpdateTheSuggestion_When_AnotherFileMakesTheWrapperCallTheStep()
     {
         // arrange
-        const string file = Header + "using static App.Steps;\nnamespace App;\n";
+        const string file = Header + "using static App.SExtensions;\nnamespace App;\n";
         const string wrapper =
             file
-            + "[Step] public sealed partial record Open<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, Scope.Instance); }";
+            + "public static partial class S { [Step] public sealed partial record Open<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, Scope.Instance); } }";
         var test = new CompilationTest(
             file
                 + """
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Requires<Scope>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
-                [Step] public sealed partial record Prepare { private IStep<int> Execute() => Read(); }
+                public static partial class S
+                {
+                    [Step, Requires<Scope>] public readonly partial record struct Read { private Result<int> Execute() => Ok(1); }
+                    [Step] public sealed partial record Prepare { private IStep<int> Execute() => Read(); }
+                }
                 """);
         test.Add(wrapper, "Open.cs");
         var fixes = new List<string?> { ReadFix() };
@@ -481,7 +505,7 @@ public class ProvidedScopeTests
         fixes.Add(ReadFix());
 
         // assert
-        Assert.Equal(["global::App.Steps.Open(Read())", "", "global::App.Steps.Open(Read())"], fixes);
+        Assert.Equal(["global::App.S.Open(Read())", "", "global::App.S.Open(Read())"], fixes);
 
         string? ReadFix() => Assert.Single(test.Run().GeneratorDiagnostics).Properties["foam.fix"];
     }
@@ -529,16 +553,19 @@ public class ProvidedScopeTests
         var test = new CompilationTest(
             Header
                 + $$"""
-                using static App.Steps;
+                using static App.SExtensions;
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Requires<Scope>] public readonly partial record struct Read(int Id)
+                public static partial class S
                 {
-                    private async System.Threading.Tasks.ValueTask<int> Execute() { await System.Threading.Tasks.Task.Yield(); return Id; }
-                }
-                [Step, Requires<Scope>] public readonly partial record struct Use(int Id)
-                {
-                    private async System.Threading.Tasks.ValueTask<int> Execute([Scoped] Scope scope) { await System.Threading.Tasks.Task.Yield(); return Id; }
+                    [Step, Requires<Scope>] public readonly partial record struct Read(int Id)
+                    {
+                        private async System.Threading.Tasks.ValueTask<int> Execute() { await System.Threading.Tasks.Task.Yield(); return Id; }
+                    }
+                    [Step, Requires<Scope>] public readonly partial record struct Use(int Id)
+                    {
+                        private async System.Threading.Tasks.ValueTask<int> Execute([Scoped] Scope scope) { await System.Threading.Tasks.Task.Yield(); return Id; }
+                    }
                 }
                 [Step] public sealed partial record Run
                 {
@@ -566,10 +593,13 @@ public class ProvidedScopeTests
             Header
             + $$"""
                 using Sales;
-                using static Sales.Steps;
-                using static App.Steps;
+                using static Sales.SExtensions;
+                using static App.SExtensions;
                 namespace App;
-                [Step, Requires<TransactionScope>] public sealed partial record Outer(int Id) { private IStep<int> Execute() => Insert(Id); }
+                public static partial class S
+                {
+                    [Step, Requires<TransactionScope>] public sealed partial record Outer(int Id) { private IStep<int> Execute() => Insert(Id); }
+                }
                 [Step{{attribute}}] public sealed partial record Rename(int Id) : Mocha.Mediator.ICommand<Rename.Result>
                 {
                     private IStep<int> Execute() => {{body}};
@@ -603,17 +633,24 @@ public class ProvidedScopeTests
                 + $$"""
                 namespace Lib;
                 {{access}} sealed class Hidden { public static Hidden Instance { get; } = new(); }
-                [Step] public sealed partial record {{signature}} { private {{result}} Execute() => Provide(Next, Hidden.Instance); }
+                public static partial class S
+                {
+                    [Step] public sealed partial record {{signature}} { private {{result}} Execute() => Provide(Next, Hidden.Instance); }
+                }
                 """,
             "Library").Run();
         library.AssertValid();
         var test = new CompilationTest(
             Header
                 + """
-                using static App.Steps;
+                using Lib;
+                using static App.SExtensions;
                 namespace App;
-                [Step] public readonly partial record struct Load(int Id) { private Result<int> Execute() => Ok(Id); }
-                [Step] public sealed partial record Run { private IStep<int> Execute() => Lib.Steps.Open(Load(1)); }
+                public static partial class S
+                {
+                    [Step] public readonly partial record struct Load(int Id) { private Result<int> Execute() => Ok(Id); }
+                }
+                [Step] public sealed partial record Run { private IStep<int> Execute() => Lib.S.Open(Load(1)); }
                 """,
             reference: library.EmitReference(metadataOnly: true));
 
@@ -626,11 +663,11 @@ public class ProvidedScopeTests
 
     [Theory]
     [InlineData("Transaction(Insert())")]
-    [InlineData("Insert()", "global::Lib.Steps.Transaction(Insert())")]
+    [InlineData("Insert()", "global::Lib.S.Transaction(Insert())")]
     [InlineData(
-        "Insert().Do(_ => Lib.Steps.Save())",
-        "global::Lib.Steps.Transaction(Insert())",
-        "global::Lib.Steps.Transaction(Lib.Steps.Save())")]
+        "Insert().Do(_ => Lib.S.Save())",
+        "global::Lib.S.Transaction(Insert())",
+        "global::Lib.S.Transaction(Lib.S.Save())")]
     public void Link_Should_RequireTheReferencedWrapper_When_TheInstanceOfAPublicScopeTypeIsInternal(
         string body,
         params string[] fixes)
@@ -645,21 +682,27 @@ public class ProvidedScopeTests
                     private TransactionScope() { }
                     internal static TransactionScope Instance { get; } = new();
                 }
-                [Step] public sealed partial record Transaction<T>(IStep<T> Next)
+                public static partial class S
                 {
-                    private IStep<T> Execute() => Provide(Next, TransactionScope.Instance);
+                    [Step] public sealed partial record Transaction<T>(IStep<T> Next)
+                    {
+                        private IStep<T> Execute() => Provide(Next, TransactionScope.Instance);
+                    }
+                    [Step, Requires<TransactionScope>] public readonly partial record struct Save { private void Execute() { } }
                 }
-                [Step, Requires<TransactionScope>] public readonly partial record struct Save { private void Execute() { } }
                 """,
             "Library").Run();
         library.AssertValid();
         var test = new CompilationTest(
             Header
                 + $$"""
-                using static App.Steps;
-                using static Lib.Steps;
+                using static App.SExtensions;
+                using static Lib.SExtensions;
                 namespace App;
-                [Step, Requires<Lib.TransactionScope>] public readonly partial record struct Insert { private Result<int> Execute() => Ok(1); }
+                public static partial class S
+                {
+                    [Step, Requires<Lib.TransactionScope>] public readonly partial record struct Insert { private Result<int> Execute() => Ok(1); }
+                }
                 [Step] public sealed partial record Run { private IStep<int> Execute() => {{body}}; }
                 """,
             reference: library.EmitReference(metadataOnly: true));
@@ -685,18 +728,21 @@ public class ProvidedScopeTests
             extern alias lib;
             using Foam;
             using static Foam.Flow;
-            using static lib::Sales.Steps;
+            using static lib::Sales.SExtensions;
             namespace Sales
             {
                 public sealed class TransactionScope { public static TransactionScope Instance { get; } = new(); }
             }
             namespace App
             {
-                [Step, Requires<lib::Sales.TransactionScope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
-                [Step] public sealed partial record Wrapped { private IStep<int> Execute() => Transaction(Steps.Inside()); }
+                public static partial class S
+                {
+                    [Step, Requires<lib::Sales.TransactionScope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
+                }
+                [Step] public sealed partial record Wrapped { private IStep<int> Execute() => Transaction(S.Inside()); }
                 [Step] public sealed partial record Imported { private IStep<int> Execute() => Transaction(Insert(1)); }
-                [Step] public sealed partial record Direct { private IStep<int> Execute() => Provide(Steps.Inside(), lib::Sales.TransactionScope.Instance); }
-                [Step] public sealed partial record Other { private IStep<int> Execute() => Provide(Steps.Inside(), Sales.TransactionScope.Instance); }
+                [Step] public sealed partial record Direct { private IStep<int> Execute() => Provide(S.Inside(), lib::Sales.TransactionScope.Instance); }
+                [Step] public sealed partial record Other { private IStep<int> Execute() => Provide(S.Inside(), Sales.TransactionScope.Instance); }
             }
             """,
             reference: reference);
@@ -717,7 +763,7 @@ public class ProvidedScopeTests
     [Theory]
     [InlineData("")]
     [InlineData(
-        "[Step] public sealed partial record Broken<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, Scope.Instance).Do(_ => Steps.Inside()); }")]
+        "[Step] public sealed partial record Broken<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, Scope.Instance).Do(_ => S.Inside()); }")]
     public void Report_Should_SuggestProvide_When_NoWrapperOpensTheScope(string other)
     {
         // arrange
@@ -726,19 +772,29 @@ public class ProvidedScopeTests
                 + """
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, Requires<Scope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
-                [Step] public sealed partial record Run { private IStep<int> Execute() => Steps.Inside(); }
+                public static partial class S
+                {
+                    [Step, Requires<Scope>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
+                }
+                [Step] public sealed partial record Run { private IStep<int> Execute() => S.Inside(); }
 
                 """
                 + other);
 
         // act
-        var issue = test.Run().GeneratorDiagnostics.Single(d => d.Location.GetLineSpan().StartLinePosition.Line == 5);
+        var issue = Assert.Single(
+            test.Run().GeneratorDiagnostics,
+            issue =>
+                test.Compilation.SyntaxTrees[0]
+                    .GetText(TestContext.Current.CancellationToken)
+                    .Lines[issue.Location.GetLineSpan().StartLinePosition.Line]
+                    .ToString()
+                    .Contains("record Run", StringComparison.Ordinal));
 
         // assert
         Assert.Equal(
-            "'Steps.Inside()' requires enclosing scope 'Scope'. The path 'around Steps.Inside()' does not enter that scope. "
-                + "Place 'Steps.Inside()' inside the required 'Scope' scope. "
+            "'S.Inside()' requires enclosing scope 'Scope'. The path 'around S.Inside()' does not enter that scope. "
+                + "Place 'S.Inside()' inside the required 'Scope' scope. "
                 + "Unless 'Scope' is a wrapper, 'Flow.Provide' opens the scope with a value of that type."
                 + DiagnosticMessages.Docs("FOAM501"),
             issue.GetMessage());
@@ -753,13 +809,16 @@ public class ProvidedScopeTests
         var test = new CompilationTest(
             Header
                 + $$"""
-                using static App.Steps;
+                using static App.SExtensions;
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step, {{attribute}}] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
-                [Step] public sealed partial record Open(IStep<int> Next)
+                public static partial class S
                 {
-                    private IStep<int> Execute() => Provide(Next.Do(_ => (IStep<int>)null!), Scope.Instance);
+                    [Step, {{attribute}}] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }
+                    [Step] public sealed partial record Open(IStep<int> Next)
+                    {
+                        private IStep<int> Execute() => Provide(Next.Do(_ => (IStep<int>)null!), Scope.Instance);
+                    }
                 }
                 [Step] public sealed partial record Run { private IStep<int> Execute() => Open(Inside()); }
                 """);
@@ -794,13 +853,13 @@ public class ProvidedScopeTests
     public void Generate_Should_UpdateCallers_When_TheProvidedTypeChangesInAnotherFile()
     {
         // arrange
-        const string file = Header + "using static App.Steps;\nnamespace App;\n";
+        const string file = Header + "using static App.SExtensions;\nnamespace App;\n";
         const string wrapper =
             file
-            + "[Step] public sealed partial record Open<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, A.Instance); }";
+            + "public static partial class S { [Step] public sealed partial record Open<T>(IStep<T> Next) { private IStep<T> Execute() => Provide(Next, A.Instance); } }";
         const string inside =
             file
-            + "[Step, Requires<A>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); }";
+            + "public static partial class S { [Step, Requires<A>] public readonly partial record struct Inside { private Result<int> Execute() => Ok(1); } }";
         var test = new CompilationTest(
             file
                 + """
@@ -903,33 +962,36 @@ public class ProvidedScopeTests
             Header
                 + """
                 using System.Threading.Tasks;
-                using static App.Steps;
+                using static App.SExtensions;
                 namespace App;
                 public sealed class Scope { public static Scope Instance { get; } = new(); }
-                [Step] public sealed partial record Open<T>(IStep<T> Next)
+                public static partial class S
                 {
-                    private IStep<T> Execute() => Provide(Next, Scope.Instance);
-                }
-                [Step, Requires<Scope>] public readonly partial record struct Inside(int Id) { private int Execute() => Id; }
-                [Step, Requires<Scope>] public readonly partial record struct Read
-                {
-                    private int Execute([Scoped] Scope scope) => ReferenceEquals(scope, Scope.Instance) ? 1 : 0;
+                    [Step] public sealed partial record Open<T>(IStep<T> Next)
+                    {
+                        private IStep<T> Execute() => Provide(Next, Scope.Instance);
+                    }
+                    [Step, Requires<Scope>] public readonly partial record struct Inside(int Id) { private int Execute() => Id; }
+                    [Step, Requires<Scope>] public readonly partial record struct Read
+                    {
+                        private int Execute([Scoped] Scope scope) => ReferenceEquals(scope, Scope.Instance) ? 1 : 0;
+                    }
                 }
                 [Step] public sealed partial record CallInside { private IStep<int> Execute() => Open(Inside(1)); }
                 [Step] public sealed partial record CallRead { private IStep<int> Execute() => Open(Read()); }
 
                 public static class Runs
                 {
-                    private static readonly StepReplacement s_inside = App.Inside.Replace((step, context) => new(step.Id + 10));
+                    private static readonly StepReplacement s_inside = App.S.Inside.Replace((step, context) => new(step.Id + 10));
                     // Runs the child without the scope.
                     private static readonly StepReplacement s_open =
-                        App.Open<int>.Replace((step, context) => context.InvokeAsync(step.Next));
+                        App.S.Open<int>.Replace((step, context) => context.InvokeAsync(step.Next));
 
-                    public static Task<int> Original() => Run(CallInside());
-                    public static Task<int> Replaced() => Run(CallInside(), s_inside);
-                    public static Task<int> WithoutScope() => Run(CallInside(), s_open);
-                    public static Task<int> Scoped() => Run(CallRead());
-                    public static Task<int> ScopedWithoutScope() => Run(CallRead(), s_open);
+                    public static Task<int> Original() => Run(new CallInside());
+                    public static Task<int> Replaced() => Run(new CallInside(), s_inside);
+                    public static Task<int> WithoutScope() => Run(new CallInside(), s_open);
+                    public static Task<int> Scoped() => Run(new CallRead());
+                    public static Task<int> ScopedWithoutScope() => Run(new CallRead(), s_open);
 
                     private static async Task<int> Run(IStep<int> step, params StepReplacement[] replacements)
                         => (await new StepExecutor(new StepRuntime([], replacements)).ExecuteAsync(step)).Value;

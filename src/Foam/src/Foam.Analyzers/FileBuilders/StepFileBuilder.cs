@@ -60,7 +60,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
             cancellationToken.ThrowIfCancellationRequested();
             if (!step.OmitFactory)
             {
-                WriteFactory(step, step.FactoryParameters);
+                WriteFactory(step, step.FactoryParameters, isStaticExtension: extension is not null);
             }
         }
         if (extension is not null)
@@ -77,7 +77,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         BeginType(group.ChainDeclaration);
         foreach (var step in group.Extensions)
         {
-            WriteFactory(step, step.ExtensionParameters);
+            WriteFactory(step, step.ExtensionParameters, isStaticExtension: false);
         }
         EndType();
         Writer.Line();
@@ -142,7 +142,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
         EndContainingTypes(model.Group);
     }
 
-    private void WriteFactory(StepFileInfo model, IEnumerable<string> parameters)
+    private void WriteFactory(StepFileInfo model, IEnumerable<string> parameters, bool isStaticExtension)
     {
         Writer.Line("[global::Foam.StepFactoryAttribute]");
         if (model.HasChild)
@@ -150,7 +150,7 @@ internal sealed class StepFileBuilder(SourceFileInfo file) : FileBuilderBase
             Writer.Line(
                 $"[global::{WellKnownTypes.GeneratedCode}(\"{WellKnownTypes.FactoryGenerator}\", \"{WellKnownTypes.FactoryGeneratorVersion}\")]");
         }
-        Writer.Line(model.FactorySignature(parameters));
+        Writer.Line(model.FactorySignature(parameters, isStaticExtension));
         Writer.IncreaseIndent();
         Writer.StartLine();
         Writer.Write($"=> new {model.FactoryType}(");

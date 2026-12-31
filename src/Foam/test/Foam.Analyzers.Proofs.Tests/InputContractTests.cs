@@ -12,18 +12,21 @@ public sealed class InputContractTests
         public record Writable;
         public record Denied;
 
-        [Step]
-        public sealed partial record Check([Ensures<Writable>] int Item)
+        public static partial class S
         {
-            private static bool IsWritable([Proves<Writable>] int item) => item > 0;
+            [Step]
+            public sealed partial record Check([Ensures<Writable>] int Item)
+            {
+                private static bool IsWritable([Proves<Writable>] int item) => item > 0;
 
-            private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
-        }
+                private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
+            }
 
-        [Step]
-        public partial record Save([Requires<Writable>] int Item)
-        {
-            private Result<Unit> Execute() => Ok();
+            [Step]
+            public partial record Save([Requires<Writable>] int Item)
+            {
+                private Result<Unit> Execute() => Ok();
+            }
         }
 
         """;
@@ -32,7 +35,7 @@ public sealed class InputContractTests
         using Foam;
         using Verify = Contracts.Verify;
         using static Foam.Flow;
-        using static Contracts.Steps;
+        using static Contracts.SExtensions;
         namespace Application;
 
         [Step]
@@ -202,22 +205,25 @@ public sealed class InputContractTests
             public record Writable;
             public record Base;
 
-            [Step]
-            public sealed partial record Check([Proves<Writable>] int Item) : Base
+            public static partial class S
             {
-                private Result<Unit> Execute() => Ok();
-            }
+                [Step]
+                public sealed partial record Check([Proves<Writable>] int Item) : Base
+                {
+                    private Result<Unit> Execute() => Ok();
+                }
 
-            [Step]
-            public sealed partial record Save([Requires<Writable>] int Item)
-            {
-                private Result<Unit> Execute() => Ok();
-            }
+                [Step]
+                public sealed partial record Save([Requires<Writable>] int Item)
+                {
+                    private Result<Unit> Execute() => Ok();
+                }
 
-            [Step]
-            public sealed partial record Verify<TValue>(IStep<TValue> Next, int Item, int Limit = 1)
-            {
-                private IStep<TValue> Execute() => Steps.Check(Item).Then(_ => Next);
+                [Step]
+                public sealed partial record Verify<TValue>(IStep<TValue> Next, int Item, int Limit = 1)
+                {
+                    private IStep<TValue> Execute() => S.Check(Item).Then(_ => Next);
+                }
             }
             """;
         const string consumer = """
@@ -229,8 +235,8 @@ public sealed class InputContractTests
             [Step]
             public sealed partial record Run(int Item)
             {
-                private IStep<Unit> Execute() => new Verify<Unit>(Ok(), Item: Item)
-                    .Then(_ => Contracts.Steps.Save(Item));
+                private IStep<Unit> Execute() => new S.Verify<Unit>(Ok(), Item: Item)
+                    .Then(_ => Contracts.S.Save(Item));
             }
             """;
         var local = new CompilationTest(consumer);
@@ -254,14 +260,19 @@ public sealed class InputContractTests
     {
         // arrange
         var declarations = Library + """
-            [Step]
-            public readonly partial record struct Verify(int Item = 1)
+            public static partial class S
             {
-                private IStep<Unit> Execute() => Steps.Check(Item);
+                [Step]
+                public readonly partial record struct Verify(int Item = 1)
+                {
+                    private IStep<Unit> Execute() => S.Check(Item);
+                }
             }
             """;
         var producer = new CompilationTest(declarations, "ContractLibrary").Run();
-        var consumer = Consumer.Replace("CALL", "new Verify()", StringComparison.Ordinal);
+        var consumer = Consumer
+            .Replace("Contracts.Verify", "Contracts.S.Verify", StringComparison.Ordinal)
+            .Replace("CALL", "new Verify()", StringComparison.Ordinal);
         var local = new CompilationTest(consumer);
         local.Add(declarations, "Contracts.cs");
         var imported = new CompilationTest(consumer, reference: producer.EmitReference(metadataOnly: true));
@@ -348,7 +359,7 @@ public sealed class InputContractTests
             [Step]
             public sealed partial record Run
             {
-                private IStep<int> Execute() => Steps.Render(default(Read));
+                private IStep<int> Execute() => new Render(default(Read));
             }
             """);
 

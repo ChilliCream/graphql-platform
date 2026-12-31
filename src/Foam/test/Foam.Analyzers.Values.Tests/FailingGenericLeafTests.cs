@@ -35,31 +35,34 @@ public sealed class FailingGenericLeafTests
         public sealed record UnauthorizedOperation;
         public sealed record DeniedFor<T>(T Value);
 
-        [Step] public readonly partial record struct Load(int Id) { private Entry Execute() => new(Id); }
-        [Step] public readonly partial record struct Read([Requires<Readable>] Entry Entry)
+        public static partial class S
         {
-            private string Execute() => $"read {Entry.Id}";
-        }
-        [Step] public readonly partial record struct Write([Requires<Writable>] Entry Entry)
-        {
-            private string Execute() => $"wrote {Entry.Id}";
-        }
-        [Step]
-        public readonly partial record struct RequirePermission<TProof>(
-            ISession Session,
-            [Proves(nameof(TProof))] object Resource)
-            where TProof : IPermissionProof
-        {
-            private async Task<Result<Unit>> Execute(
-                IAuthorizationService authorization,
-                CancellationToken cancellationToken)
+            [Step] public readonly partial record struct Load(int Id) { private Entry Execute() => new(Id); }
+            [Step] public readonly partial record struct Read([Requires<Readable>] Entry Entry)
             {
-                if (!await authorization.HasPermissionAsync(Session, Resource, TProof.Permission, cancellationToken))
+                private string Execute() => $"read {Entry.Id}";
+            }
+            [Step] public readonly partial record struct Write([Requires<Writable>] Entry Entry)
+            {
+                private string Execute() => $"wrote {Entry.Id}";
+            }
+            [Step]
+            public readonly partial record struct RequirePermission<TProof>(
+                ISession Session,
+                [Proves(nameof(TProof))] object Resource)
+                where TProof : IPermissionProof
+            {
+                private async Task<Result<Unit>> Execute(
+                    IAuthorizationService authorization,
+                    CancellationToken cancellationToken)
                 {
-                    return Error(new UnauthorizedOperation());
-                }
+                    if (!await authorization.HasPermissionAsync(Session, Resource, TProof.Permission, cancellationToken))
+                    {
+                        return Error(new UnauthorizedOperation());
+                    }
 
-                return Ok();
+                    return Ok();
+                }
             }
         }
 
@@ -84,7 +87,7 @@ public sealed class FailingGenericLeafTests
 
     [Theory]
     [InlineData("from e in Load(Id) where RequirePermission<Readable>(Session, e) from t in Read(e) select t")]
-    [InlineData("from e in Load(Id) where new RequirePermission<Readable>(Session, e) from t in Read(e) select t")]
+    [InlineData("from e in Load(Id) where new S.RequirePermission<Readable>(Session, e) from t in Read(e) select t")]
     [InlineData("Load(Id).Do(e => RequirePermission<Readable>(Session, e)).Then(e => Read(e))")]
     [InlineData(
         "Load(Id).Do(e => RequirePermission<Readable>(Session, e).MapError(_ => new Hidden())).Then(e => Read(e))")]
@@ -106,7 +109,7 @@ public sealed class FailingGenericLeafTests
     [Theory]
     // The check proves another condition.
     [InlineData("from e in Load(Id) where RequirePermission<Writable>(Session, e) from t in Read(e) select t")]
-    [InlineData("from e in Load(Id) where new RequirePermission<Writable>(Session, e) from t in Read(e) select t")]
+    [InlineData("from e in Load(Id) where new S.RequirePermission<Writable>(Session, e) from t in Read(e) select t")]
     [InlineData("Load(Id).Do(e => RequirePermission<Writable>(Session, e)).Then(e => Read(e))")]
     [InlineData("from e in Load(Id) where RequirePermission<Readable>(Session, e) from t in Write(e) select t")]
     [InlineData(
@@ -148,7 +151,7 @@ public sealed class FailingGenericLeafTests
                 private IStep<string> Execute()
                     => from entry in Load(Id)
                        where RequirePermission<Readable>(Session, entry)
-                       from text in Checks.Steps.Read(entry)
+                       from text in Checks.S.Read(entry)
                        select text;
             }
             [Step] public sealed partial record ReadHidden(ISession Session, int Id)
@@ -156,7 +159,7 @@ public sealed class FailingGenericLeafTests
                 private IStep<string> Execute()
                     => from entry in Load(Id)
                        where RequirePermission<Readable>(Session, entry).MapError(_ => new Hidden())
-                       from text in Checks.Steps.Read(entry)
+                       from text in Checks.S.Read(entry)
                        select text;
             }
             public static class Probe
@@ -165,17 +168,17 @@ public sealed class FailingGenericLeafTests
                 {
                     var executor = new StepExecutor(new Services());
                     var session = new Session(user);
-                    var plain = await executor.ExecuteAsync(App.Steps.ReadEntry(session, 1)) switch
+                    var plain = await executor.ExecuteAsync(new App.ReadEntry(session, 1)) switch
                     {
                         string text => text,
                         UnauthorizedOperation => "unauthorized"
                     };
-                    var mapped = await executor.ExecuteAsync(App.Steps.ReadHidden(session, 1)) switch
+                    var mapped = await executor.ExecuteAsync(new App.ReadHidden(session, 1)) switch
                     {
                         string text => text,
                         Hidden => "hidden"
                     };
-                    RequirePermission<Readable>.Result result =
+                    S.RequirePermission<Readable>.Result result =
                         await executor.ExecuteAsync(RequirePermission<Readable>(session, new Entry(1)));
                     var direct = result switch
                     {
@@ -238,7 +241,7 @@ public sealed class FailingGenericLeafTests
             {
                 public static async Task<string> Run(string user)
                 {
-                    IStep<int> step = App.Steps.Compute();
+                    IStep<int> step = new App.Compute();
                     var result = await new StepExecutor().ExecuteAsync<int>(step);
                     return result.IsOk ? result.Value.ToString() : result.Error.Value.ToString()!;
                 }
@@ -247,7 +250,9 @@ public sealed class FailingGenericLeafTests
 
         await AssertOutputAsync(
             source,
-            "public sealed record Missing;\n[Step] public sealed partial record " + leaf,
+            "public sealed record Missing;\npublic static partial class S { [Step] public sealed partial record "
+                + leaf
+                + " }",
             user: "",
             expected);
     }
@@ -430,7 +435,7 @@ public sealed class FailingGenericLeafTests
             Usings
                 + """
                 using Checks;
-                using static Checks.Steps;
+                using static Checks.SExtensions;
 
                 namespace App;
 

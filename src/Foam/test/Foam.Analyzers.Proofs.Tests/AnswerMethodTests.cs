@@ -14,7 +14,7 @@ public sealed class AnswerMethodTests
         using System;
         using Foam;
         using static Foam.Flow;
-        using static Checks.Steps;
+        using static Checks.SExtensions;
 
         namespace Checks;
 
@@ -102,46 +102,49 @@ public sealed class AnswerMethodTests
             }
         }
 
-        [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
-        [Step] public readonly partial record struct LoadBox(int Id) { private Box Execute() => new(new(Id)); }
-        [Step] public readonly partial record struct LoadSpecial(int Id) { private Special Execute() => new(Id); }
-        [Step] public readonly partial record struct LoadKey(int Id) { private Key Execute() => new(Id); }
-        [Step] public readonly partial record struct LoadWrapped(int Id)
+        public static partial class S
         {
-            private Wrapped Execute() => new(new Item(Id));
-        }
-        [Step] public readonly partial record struct Clash(Item Item, int User) { private bool Execute() => false; }
-        [Step] public readonly partial record struct Refuse(int Id)
-        {
-            private Result<string> Execute() => Error(new NotFound(Id));
-        }
-        [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
-        {
-            private string Execute() => $"read {Item.Id}";
-        }
-        [Step] public readonly partial record struct ReadAbout([Requires<About<string>>] Item Item)
-        {
-            private string Execute() => $"read {Item.Id}";
-        }
-        [Step] public readonly partial record struct ReadAll([Requires<Readable>] Item[] Items)
-        {
-            private string Execute() => $"read {Items[0].Id}";
-        }
-        [Step] public readonly partial record struct ReadKey([Requires<Readable>] Key Key)
-        {
-            private string Execute() => $"read {Key.Id}";
-        }
-        [Step] public readonly partial record struct ReadSession([Requires<Readable>] Session Session)
-        {
-            private string Execute() => $"read {Session.User}";
-        }
-        [Step] public readonly partial record struct Write([Requires<Writable>] Item Item)
-        {
-            private string Execute() => $"wrote {Item.Id}";
-        }
-        [Step] public sealed partial record CanReadFromLibrary([Ensures<Readable>] Item Item, int User)
-        {
-            private IStep<Unit> Execute() => Item.IsOwnedBy(User) ? Ok() : Error(new NotFound(Item.Id));
+            [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
+            [Step] public readonly partial record struct LoadBox(int Id) { private Box Execute() => new(new(Id)); }
+            [Step] public readonly partial record struct LoadSpecial(int Id) { private Special Execute() => new(Id); }
+            [Step] public readonly partial record struct LoadKey(int Id) { private Key Execute() => new(Id); }
+            [Step] public readonly partial record struct LoadWrapped(int Id)
+            {
+                private Wrapped Execute() => new(new Item(Id));
+            }
+            [Step] public readonly partial record struct Clash(Item Item, int User) { private bool Execute() => false; }
+            [Step] public readonly partial record struct Refuse(int Id)
+            {
+                private Result<string> Execute() => Error(new NotFound(Id));
+            }
+            [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
+            {
+                private string Execute() => $"read {Item.Id}";
+            }
+            [Step] public readonly partial record struct ReadAbout([Requires<About<string>>] Item Item)
+            {
+                private string Execute() => $"read {Item.Id}";
+            }
+            [Step] public readonly partial record struct ReadAll([Requires<Readable>] Item[] Items)
+            {
+                private string Execute() => $"read {Items[0].Id}";
+            }
+            [Step] public readonly partial record struct ReadKey([Requires<Readable>] Key Key)
+            {
+                private string Execute() => $"read {Key.Id}";
+            }
+            [Step] public readonly partial record struct ReadSession([Requires<Readable>] Session Session)
+            {
+                private string Execute() => $"read {Session.User}";
+            }
+            [Step] public readonly partial record struct Write([Requires<Writable>] Item Item)
+            {
+                private string Execute() => $"wrote {Item.Id}";
+            }
+            [Step] public sealed partial record CanReadFromLibrary([Ensures<Readable>] Item Item, int User)
+            {
+                private IStep<Unit> Execute() => Item.IsOwnedBy(User) ? Ok() : Error(new NotFound(Item.Id));
+            }
         }
         """;
 
@@ -176,7 +179,7 @@ public sealed class AnswerMethodTests
     // The false branch of '||' runs when every operand is false.
     [InlineData("!i.IsOwnedBy(1) || Strict ? " + RefuseElseRead)]
     [InlineData("Strict ? (IStep<string>)Refuse(1) : i.IsOwnedBy(1) ? " + ReadElseRefuse)]
-    [InlineData("i.IsOwnedBy(1) ? (Strict ? (IStep<string>)App.Steps.Run(1, false, Other, Session, Rule) : Read(i)) "
+    [InlineData("i.IsOwnedBy(1) ? (Strict ? (IStep<string>)new App.Run(1, false, Other, Session, Rule) : Read(i)) "
         + ": Refuse(1)")]
     public Task Run_Should_FollowTheAnswer_When_AConditionalTestsTheCall(string result)
         => AssertFollowsAnswer(Query(result));
@@ -258,8 +261,8 @@ public sealed class AnswerMethodTests
         + ".Then(all => Ok(all[0]))")]
     // A composition tests the answer for its caller.
     [InlineData("from i in Load(Id) where CanReadFromLibrary(i, 1) from r in Read(i) select r")]
-    [InlineData("from i in Load(Id) where App.Steps.CanRead(i, 1) from r in Read(i) select r")]
-    [InlineData("from i in Load(Id) where App.Steps.CanReadAfterLoad(i, 1) from r in Read(i) select r")]
+    [InlineData("from i in Load(Id) where App.S.CanRead(i, 1) from r in Read(i) select r")]
+    [InlineData("from i in Load(Id) where App.S.CanReadAfterLoad(i, 1) from r in Read(i) select r")]
     public Task Run_Should_FollowTheAnswer_When_TheTestCoversTheRead(string plan) => AssertFollowsAnswer(plan);
 
     [Theory]
@@ -517,7 +520,7 @@ public sealed class AnswerMethodTests
             [Step] public sealed partial record Run(int Id)
             {
                 private const string __FoamCountedAnswers = "x";
-                private static Load Load(int id) => new(id + 1);
+                private static Checks.S.Load Load(int id) => new(id + 1);
                 private IStep<string> Execute() => {{plan}};
             }
             """,
@@ -547,7 +550,7 @@ public sealed class AnswerMethodTests
                 {
                     private IStep<string> Execute()
                         => from i in Load(Id)
-                           from r in i.IsOwnedBy(1) ? (IStep<string>)Read(i) : App.Steps.Again(1)
+                           from r in i.IsOwnedBy(1) ? (IStep<string>)Read(i) : new App.Again(1)
                            select r;
                 }
                 """,
@@ -816,9 +819,12 @@ public sealed class AnswerMethodTests
             {
                 private bool Execute() => Item.Id == 1;
             }
-            [Step] public readonly partial record struct Load(int Id)
+            public static partial class S
             {
-                [return: Proves<Readable>] private Item Execute() => new(Id);
+                [Step] public readonly partial record struct Load(int Id)
+                {
+                    [return: Proves<Readable>] private Item Execute() => new(Id);
+                }
             }
             public class Host { {{member}} }
             """).Run();
@@ -876,17 +882,20 @@ public sealed class AnswerMethodTests
 
             private static bool IsFirstItem([Proves<Readable>] Item item) => item.Id == 1;
         }
-        [Step] public sealed partial record CanRead([Ensures<Readable>] Item Item, int User)
+        public static partial class S
         {
-            private IStep<Unit> Execute() => Item.IsOwnedBy(User) ? Ok() : Error(new NotFound(Item.Id));
-        }
-        [Step] public sealed partial record CanReadAfterLoad([Ensures<Readable>] Item Item, int User)
-        {
-            private IStep<Unit> Execute()
-                => from other in Load(User)
-                   let ok = Item.IsOwnedBy(User)
-                   where ok && other.Id == 1 ? Ok() : Error(new NotFound(Item.Id))
-                   select default(Unit);
+            [Step] public sealed partial record CanRead([Ensures<Readable>] Item Item, int User)
+            {
+                private IStep<Unit> Execute() => Item.IsOwnedBy(User) ? Ok() : Error(new NotFound(Item.Id));
+            }
+            [Step] public sealed partial record CanReadAfterLoad([Ensures<Readable>] Item Item, int User)
+            {
+                private IStep<Unit> Execute()
+                    => from other in Load(User)
+                       let ok = Item.IsOwnedBy(User)
+                       where ok && other.Id == 1 ? Ok() : Error(new NotFound(Item.Id))
+                       select default(Unit);
+            }
         }
         """;
 
@@ -941,7 +950,7 @@ public sealed class AnswerMethodTests
             using static Foam.Flow;
             using static Checks.Misplaced;
             using static Checks.Rules;
-            using static Checks.Steps;
+            using static Checks.SExtensions;
 
             namespace App;
 

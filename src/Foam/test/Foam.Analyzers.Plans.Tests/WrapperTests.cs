@@ -14,17 +14,20 @@ public class WrapperTests
         public record Missing;
         public record Options<TCategory>;
 
-        [Step]
-        public readonly partial record struct WithOptions<T, TCategory>(
-            IStep<T> Work, Options<TCategory> Settings)
+        public static partial class S
         {
-            private IStep<T> Execute() => Work;
-        }
+            [Step]
+            public readonly partial record struct WithOptions<T, TCategory>(
+                IStep<T> Work, Options<TCategory> Settings)
+            {
+                private IStep<T> Execute() => Work;
+            }
 
-        [Step]
-        public sealed partial record Observe<T>(IStep<T> Inner)
-        {
-            private IStep<T> Execute() => Inner;
+            [Step]
+            public sealed partial record Observe<T>(IStep<T> Inner)
+            {
+                private IStep<T> Execute() => Inner;
+            }
         }
         """;
 
@@ -32,12 +35,15 @@ public class WrapperTests
         using Foam;
         using Extensions;
         using static Foam.Flow;
-        using static Extensions.Steps;
-        using static App.Steps;
+        using static Extensions.SExtensions;
+        using static App.SExtensions;
         namespace App;
 
-        [Step] public partial record Find { private Result<int> Execute() => Error(new Missing()); }
-        [Step] public partial record Store { private Result<int> Execute() => Error(new Missing()); }
+        public static partial class S
+        {
+            [Step] public partial record Find { private Result<int> Execute() => Error(new Missing()); }
+            [Step] public partial record Store { private Result<int> Execute() => Error(new Missing()); }
+        }
 
         """;
 
@@ -100,8 +106,8 @@ public class WrapperTests
         test.Add("""
             using Foam;
             using Extensions;
-            using static Extensions.Steps;
-            using static App.Steps;
+            using static Extensions.SExtensions;
+            using static App.SExtensions;
             [Step] public partial record Read
             {
                 private IStep<int> Execute() => Observe(WithOptions(Find(), new Options<Missing>()));
@@ -191,14 +197,17 @@ public class WrapperTests
         var test = new CompilationTest("""
             using Foam;
 
-            [Step] public partial record Read { private Result<int> Execute() => Flow.Ok(0); }
-            [Step] public partial record Timeout<T>(IStep<T> Next, int Count)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
+                [Step] public partial record Read { private Result<int> Execute() => Flow.Ok(0); }
+                [Step] public partial record Timeout<T>(IStep<T> Next, int Count)
+                {
+                    private IStep<T> Execute() => Next;
+                }
             }
             [Step] public partial record Run
             {
-                private IStep<int> Execute() => Steps.Read().Timeout(10);
+                private IStep<int> Execute() => S.Read().Timeout(10);
             }
             """);
 
@@ -217,14 +226,17 @@ public class WrapperTests
         // arrange
         var test = new CompilationTest("""
             using Foam;
-            [Step] public partial record Read { private Result<int> Execute() => Flow.Ok(0); }
-            [Step] public partial record IfNull<T>(IStep<T> Next, int Count)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
+                [Step] public partial record Read { private Result<int> Execute() => Flow.Ok(0); }
+                [Step] public partial record IfNull<T>(IStep<T> Next, int Count)
+                {
+                    private IStep<T> Execute() => Next;
+                }
             }
             [Step] public partial record Run
             {
-                private IStep<int> Execute() => Steps.Read().IfNull(10);
+                private IStep<int> Execute() => S.Read().IfNull(10);
             }
             """);
 
@@ -237,7 +249,7 @@ public class WrapperTests
         var issues = await result.AnalyzeAsync();
         var rejected = Assert.Single(result.GeneratorDiagnostics, issue => issue.Id == "FOAM201");
         Assert.Equal("Run", rejected.Properties["foam.step"]);
-        Assert.StartsWith("'Run' cannot compose 'Steps.Read().IfNull(10)'.", rejected.GetMessage());
+        Assert.StartsWith("'Run' cannot compose 'S.Read().IfNull(10)'.", rejected.GetMessage());
         Assert.Equal("FOAM206", Assert.Single(issues, issue => issue != rejected).Id);
         await result.GetSnapshot(diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }

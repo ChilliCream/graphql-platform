@@ -291,7 +291,7 @@ public sealed class StepGroupBindingTests
                 namespace App;
                 [Step] public sealed partial record Outer
                 {
-                    private IStep<int> Execute() => Steps.Change();
+                    private IStep<int> Execute() => new Change();
                 }
                 """,
                 "Outer.cs");

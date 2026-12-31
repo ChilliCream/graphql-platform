@@ -17,17 +17,17 @@ public sealed partial class OverloadTests
 
     private const string InitiativeThenProject = """
         from i in Ok(new Initiative(2, "ann"))
-        from p in GetProjectById(1)
+        from p in Projects.S.GetProjectById(1)
         where CanWrite(Session, i)
         where CanWrite(Session, p)
-        from r in RenameProject(p)
+        from r in Projects.S.RenameProject(p)
         select r
         """;
 
     [Theory]
     [InlineData(InitiativeThenProject)]
     [InlineData(
-        "Ok(new Initiative(2, \"ann\")).Then(i => CanWrite(Session, i)).Then(_ => GetProjectById(1)).Map(p => p.Id)")]
+        "Ok(new Initiative(2, \"ann\")).Then(i => CanWrite(Session, i)).Then(_ => Projects.S.GetProjectById(1)).Map(p => p.Id)")]
     public async Task Analyze_Should_NameTheMissingImport_When_OnlyAStepOfAnotherNamespaceFits(string body)
     {
         // arrange
@@ -60,7 +60,7 @@ public sealed partial class OverloadTests
 
         // assert
         AssertChosen(
-            "Projects.GetProjectById, Initiatives.CanWrite, Projects.CanWrite, Projects.RenameProject",
+            "Projects.S.GetProjectById, Initiatives.CanWrite, Projects.CanWrite, Projects.S.RenameProject",
             "Initiatives.CanWrite, Projects.CanWrite",
             observation);
     }
@@ -138,10 +138,10 @@ public sealed partial class OverloadTests
 
     [Theory]
     // No step takes the argument.
-    [InlineData("using static N0.Steps;", "", "Load(42)", "- / CS1503", "Project V")]
+    [InlineData("using static N0.SExtensions;", "", "Load(42)", "- / CS1503", "Project V")]
     [InlineData("using static N0.Steps;", "", "Load(42)", "- / CS1503", "Project V", "Initiative V")]
     // The type of the argument is unknown.
-    [InlineData("using static N0.Steps;", "", "Load(Unknown)", "- / CS0103", "Project V")]
+    [InlineData("using static N0.SExtensions;", "", "Load(Unknown)", "- / CS0103", "Project V")]
     [InlineData("using static N0.Steps;", "", "Load(Unknown)", "- / CS0103", "Project V", "Initiative V")]
     // Several other steps take the argument.
     [InlineData("using static N0.Steps;", "", "Load(Project)", "- / CS1503", "Initiative V", "Project V", "Entity V")]
@@ -170,10 +170,10 @@ public sealed partial class OverloadTests
         "Project V",
         "Initiative V")]
     // A namespace in the call says which step is meant.
-    [InlineData("", "", "N0.Steps.Load(Initiative)", "- / CS1503", "Project V", "Initiative V")]
+    [InlineData("using N0;", "", "N0.S.Load(Initiative)", "- / CS1503", "Project V", "Initiative V")]
     // C# saw the step, but another method fits as well.
     [InlineData(
-        "using static N0.Steps;\nusing static App.Members;",
+        "using static N0.SExtensions;\nusing static App.Members;",
         "",
         "Load(Text)",
         "- / CS0121",
@@ -197,8 +197,14 @@ public sealed partial class OverloadTests
                 }
             }
             """;
-        var test = new CompilationTest(
-            OverloadObservation.Model + Declare(overloads, Layout.Classes, static _ => true) + members);
+        var grouped =
+            outer.Contains("N0.SExtensions", StringComparison.Ordinal)
+            || body.StartsWith("N0.S.", StringComparison.Ordinal);
+        var declarations = grouped
+            ? DeclareGroupedOverload(0, overloads[0], Layout.Classes)
+                + Declare(overloads, Layout.Classes, static i => i != 0)
+            : Declare(overloads, Layout.Classes, static _ => true);
+        var test = new CompilationTest(OverloadObservation.Model + declarations + members);
         test.Add(DeclareCaller(body, "string", outer, inner), "Caller.cs");
 
         // act
@@ -215,14 +221,16 @@ public sealed partial class OverloadTests
     {
         // arrange
         const string body = "Ok(new Initiative(2, \"ann\")).Then(i => CanWrite(Session, i)).Map(_ => 1)";
-        var test = CreateWrite(body, OnlyProjects);
-        test.Replace(
-            "Case.cs",
-            DeclareCase(body)
+        var test = new CompilationTest(WriteModel);
+        test.Add(WithGroup(ProjectSteps), "Projects.cs");
+        test.Add(WithGroup(InitiativeSteps), "Initiatives.cs");
+        test.Add(
+            DeclareCase(body, "using Initiatives; using static Projects.SExtensions;")
                 .Replace(
                     "private IStep",
-                    "private static Projects.CanWrite CanWrite(Session session, Project project) => default; private IStep",
-                    StringComparison.Ordinal));
+                    "private static Projects.S.CanWrite CanWrite(Session session, Project project) => default; private IStep",
+                    StringComparison.Ordinal),
+            "Case.cs");
 
         // act
         var run = test.Run(allowAuthoredErrors: true);
@@ -242,14 +250,17 @@ public sealed partial class OverloadTests
             {
                 public static class Helper
                 {
-                    public static N0.Load Load(Model.SubProject value) => new(value);
+                    public static N0.S.Load Load(Model.SubProject value) => new(value);
                 }
             }
             """;
         var test = new CompilationTest(
-            OverloadObservation.Model + Declare(["Project V"], Layout.Classes, static _ => true) + helper);
+            OverloadObservation.Model + DeclareGroupedOverload(0, "Project V", Layout.Classes) + helper);
         test.Add(
-            DeclareCaller("Load(42).Then(_ => Load(Sub))", "string", Import(1) + "using static App.Helper;\n"),
+            DeclareCaller(
+                "Load(42).Then(_ => Load(Sub))",
+                "string",
+                "using static N0.SExtensions; using static App.Helper;"),
             "Caller.cs");
 
         // act
@@ -259,7 +270,7 @@ public sealed partial class OverloadTests
         Assert.Equal("FOAM206", issue.Id);
         Assert.Contains(
             "'Load(Sub)' in 'global::App.Caller' binds to the wrong operation. "
-                + "C# selects 'App.Helper.Load(Model.SubProject)', not 'N0.Load'. Qualify the intended target.",
+                + "C# selects 'App.Helper.Load(Model.SubProject)', not 'N0.S.Load'. Qualify the intended target.",
             issue.GetMessage(),
             StringComparison.Ordinal);
     }

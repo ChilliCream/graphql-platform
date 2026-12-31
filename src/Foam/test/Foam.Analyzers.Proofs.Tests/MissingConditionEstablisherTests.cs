@@ -4,22 +4,28 @@ namespace Foam.Analyzers.Tests;
 
 public sealed class MissingConditionEstablisherTests
 {
-    private const string Steps = """
+    private const string SaveStep = """
         using Foam;
         namespace App;
         public sealed record Item;
         public sealed class Writable;
-        [Step] public partial record Save([Requires<Writable>] Item Item)
+        public static partial class S
         {
-            private Result<Item> Execute() => Flow.Ok(Item);
+            [Step] public partial record Save([Requires<Writable>] Item Item)
+            {
+                private Result<Item> Execute() => Flow.Ok(Item);
+            }
         }
+        """;
+
+    private const string Steps = SaveStep + "\n" + """
         [Step] public partial record SaveFromPlan(Item Item)
         {
-            private IStep<Item> Execute() => Steps.Save(Item);
+            private IStep<Item> Execute() => S.Save(Item);
         }
         [Step] public partial record Run(Item Item)
         {
-            private IStep<Item> Execute() => Steps.SaveFromPlan(Item).Then(_ => Steps.Save(Item));
+            private IStep<Item> Execute() => new SaveFromPlan(Item).Then(_ => S.Save(Item));
         }
         """;
 
@@ -37,15 +43,17 @@ public sealed class MissingConditionEstablisherTests
         Assert.Equal("Condition without an establishing step", issue.Descriptor.Title.ToString());
         Assert.Equal(DiagnosticSeverity.Error, issue.Severity);
         Assert.Equal("Requires<Writable>", Steps.Substring(issue.Location.SourceSpan.Start, issue.Location.SourceSpan.Length));
-        Assert.Equal("'Steps.Save(Item)' requires 'Writable' on input 'Item' with value 'Item'. "
+        Assert.Equal("'S.Save(Item)' requires 'Writable' on input 'Item' with value 'Item'. "
             + "No visible step establishes it on 'Item'. Add a leaf check with '[Proves<Writable>] Item Item' that fails when the check fails. "
-            + "Start with '[Step] partial record CheckWritable([Proves<Writable>] Item Item)'. Compose it before 'Steps.Save(Item)'. "
+            + "Start with '[Step] partial record CheckWritable([Proves<Writable>] Item Item)'. Compose it before 'S.Save(Item)'. "
             + "Do not declare Proves without implementing the check. See https://chillicream.com/docs/foam/diagnostics/foam403 or docs/diagnostics/foam403.md in the Foam package.", issue.GetMessage());
         Assert.Equal("", issue.Properties["foam.fix"]);
         var caller = Assert.Single(issue.AdditionalLocations);
-        Assert.Equal(Steps.IndexOf("Steps.Save(Item)", StringComparison.Ordinal) + "Steps.Save(".Length, caller.SourceSpan.Start);
+        Assert.Equal(
+            Steps.IndexOf("S.Save(Item)", StringComparison.Ordinal) + "S.Save(".Length,
+            caller.SourceSpan.Start);
         Assert.Equal("Item", Steps.Substring(caller.SourceSpan.Start, caller.SourceSpan.Length));
-        Assert.Equal("App.Save", issue.Properties["foam.step"]);
+        Assert.Equal("App.S.Save", issue.Properties["foam.step"]);
         Assert.Equal("Item", issue.Properties["foam.input"]);
         Assert.Equal("", issue.Properties["foam.candidates"]);
     }
@@ -108,14 +116,14 @@ public sealed class MissingConditionEstablisherTests
     public void Report_Should_PointToEachMissingArgument_When_ThePreconditionIsInMetadata()
     {
         // arrange
-        var declaration = Steps[..Steps.IndexOf("[Step] public partial record SaveFromPlan", StringComparison.Ordinal)];
-        var reference = new CompilationTest(declaration, "Library").Run().EmitReference(metadataOnly: true);
+        var reference = new CompilationTest(SaveStep, "Library").Run().EmitReference(metadataOnly: true);
         const string callers = """
             using Foam;
+            using App;
             namespace Consumer;
             [Step] public partial record Run(App.Item Item)
             {
-                private IStep<App.Item> Execute() => App.Steps.Save(Item).Then(_ => App.Steps.Save(Item));
+                private IStep<App.Item> Execute() => App.S.Save(Item).Then(_ => App.S.Save(Item));
             }
             """;
         var test = new CompilationTest(callers, reference: reference);

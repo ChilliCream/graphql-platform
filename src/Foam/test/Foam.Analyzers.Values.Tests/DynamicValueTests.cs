@@ -9,232 +9,232 @@ public sealed class DynamicValueTests
 {
     [Theory]
     // A pattern variable, also one that names a part of the value.
-    [InlineData("Read(4) is var t ? Steps.Take((int)t) : Steps.Take(1)", "Read(4) is var t ? (int)t : 1")]
-    [InlineData("Read(4) is { } t ? Steps.Take((int)t + 1) : Steps.Take(1)", "Read(4) is { } t ? (int)t + 1 : 1")]
+    [InlineData("Read(4) is var t ? S.Take((int)t) : S.Take(1)", "Read(4) is var t ? (int)t : 1")]
+    [InlineData("Read(4) is { } t ? S.Take((int)t + 1) : S.Take(1)", "Read(4) is { } t ? (int)t + 1 : 1")]
     [InlineData(
-        "Read(4) is var t && t is var u ? Steps.Take((int)u) : Steps.Take(1)",
+        "Read(4) is var t && t is var u ? S.Take((int)u) : S.Take(1)",
         "Read(4) is var t && t is var u ? (int)u : 1")]
-    [InlineData("Pair is (var a, var b) ? Steps.Take((int)a + b) : Steps.Take(1)", "(int)Pair.A + Pair.B")]
-    [InlineData("Pair is { A: var a } ? Steps.Take((int)a) : Steps.Take(1)", "(int)Pair.A")]
-    [InlineData("Items is [var first, ..] ? Steps.Take((int)first) : Steps.Take(1)", "(int)Items[0]")]
+    [InlineData("Pair is (var a, var b) ? S.Take((int)a + b) : S.Take(1)", "(int)Pair.A + Pair.B")]
+    [InlineData("Pair is { A: var a } ? S.Take((int)a) : S.Take(1)", "(int)Pair.A")]
+    [InlineData("Items is [var first, ..] ? S.Take((int)first) : S.Take(1)", "(int)Items[0]")]
     [InlineData(
-        "Pair switch { (var a, var b) when a > 9 => Steps.Take(b), (var a, _) => Steps.Take((int)a) }",
+        "Pair switch { (var a, var b) when a > 9 => S.Take(b), (var a, _) => S.Take((int)a) }",
         "Pair switch { (var a, var b) when a > 9 => b, (var a, _) => (int)a }")]
     // A condition, also one that reads a value from a generated factory.
-    [InlineData("Read(4) > 3 ? Steps.Take(2) : Steps.Take(1)", "Read(4) > 3 ? 2 : 1")]
-    [InlineData("!(Value > 3) ? Steps.Take(2) : Steps.Take((int)Value)", "!(Value > 3) ? 2 : (int)Value")]
+    [InlineData("Read(4) > 3 ? S.Take(2) : S.Take(1)", "Read(4) > 3 ? 2 : 1")]
+    [InlineData("!(Value > 3) ? S.Take(2) : S.Take((int)Value)", "!(Value > 3) ? 2 : (int)Value")]
     [InlineData(
-        "Text != null && Value > 3 ? Steps.Take(Text!.Length) : Steps.Take(1)",
+        "Text != null && Value > 3 ? S.Take(Text!.Length) : S.Take(1)",
         "Text != null && Value > 3 ? Text!.Length : 1")]
     [InlineData(
-        "from r in Steps.ReadRow(4) from x in (r.Any > 3 ? Steps.Take((int)r.Any) : Steps.Take(9)) select x",
+        "from r in S.ReadRow(4) from x in (r.Any > 3 ? S.Take((int)r.Any) : S.Take(9)) select x",
         "Value > 3 ? (int)Value : 9")]
     [InlineData(
-        "Steps.Fail().OrElse(e => Value > 3 ? Steps.Take((int)Value) : Steps.Take(1))",
+        "S.Fail().OrElse(e => Value > 3 ? S.Take((int)Value) : S.Take(1))",
         "Value > 3 ? (int)Value : 1")]
     // The result of a generic step.
-    [InlineData("Steps.Give<dynamic>(4).Then(x => Steps.Take((int)(x + 1)))", "(int)(Value + 1)")]
-    [InlineData("Steps.Give<dynamic>(4).Then(x => x > 3 ? Steps.Take((int)x) : Steps.Take(1))", "(int)Value")]
+    [InlineData("S.Give<dynamic>(4).Then(x => S.Take((int)(x + 1)))", "(int)(Value + 1)")]
+    [InlineData("S.Give<dynamic>(4).Then(x => x > 3 ? S.Take((int)x) : S.Take(1))", "(int)Value")]
     [InlineData(
-        "from x in Steps.Give<dynamic>(4) from y in Steps.Take((int)x) select y + (int)x",
+        "from x in S.Give<dynamic>(4) from y in S.Take((int)x) select y + (int)x",
         "(int)(Value + Value)")]
     [InlineData(
-        "Flow.ForEach(Numbers, i => Steps.Give<dynamic>(i).Then(x => Steps.Take((int)(x + 1)))).Map(all => all.Length)",
+        "Flow.ForEach(Numbers, i => S.Give<dynamic>(i).Then(x => S.Take((int)(x + 1)))).Map(all => all.Length)",
         "Numbers.Length")]
     // A lambda parameter.
-    [InlineData("Steps.Box(4).Then<object, int>((dynamic x) => Steps.Take((int)(x + 1)))", "(int)(Value + 1)")]
+    [InlineData("S.Box(4).Then<object, int>((dynamic x) => S.Take((int)(x + 1)))", "(int)(Value + 1)")]
     [InlineData(
-        "Steps.Box(4).Then<object, int>((dynamic x) => x > 3 ? Steps.Take((int)x) : Steps.Take(1))",
+        "S.Box(4).Then<object, int>((dynamic x) => x > 3 ? S.Take((int)x) : S.Take(1))",
         "(int)Value")]
     [InlineData(
-        "Steps.Box(4).Then<object, int>((dynamic x) => x is var t ? Steps.Take((int)(t + 1)) : Steps.Take(1))",
+        "S.Box(4).Then<object, int>((dynamic x) => x is var t ? S.Take((int)(t + 1)) : S.Take(1))",
         "(int)(Value + 1)")]
     [InlineData(
-        "Steps.Box(4).Then<object, int>((dynamic x) => Text != null && x > 3 ? Steps.Take(Text!.Length) : Steps.Take(1))",
+        "S.Box(4).Then<object, int>((dynamic x) => Text != null && x > 3 ? S.Take(Text!.Length) : S.Take(1))",
         "Text!.Length")]
-    [InlineData("Steps.Box(4).Map<object, int>((dynamic x) => x)", "(int)Value")]
+    [InlineData("S.Box(4).Map<object, int>((dynamic x) => x)", "(int)Value")]
     // A variable that C# declares as an object, though the value is dynamic. The two select another overload.
     [InlineData(
-        "Read(4) is object x ? Steps.Take((int)Kind(x)) : Steps.Take(1)",
+        "Read(4) is object x ? S.Take((int)Kind(x)) : S.Take(1)",
         "Read(4) is object x ? (int)Kind(x) : 1")]
     [InlineData(
-        "Read(4) is not object x ? Steps.Take(1) : Steps.Take((int)Kind(x))",
+        "Read(4) is not object x ? S.Take(1) : S.Take((int)Kind(x))",
         "Read(4) is not object x ? 1 : (int)Kind(x)")]
     [InlineData(
-        "Read(4) switch { null => Steps.Take(1), object x => Steps.Take((int)Kind(x)) }",
+        "Read(4) switch { null => S.Take(1), object x => S.Take((int)Kind(x)) }",
         "Read(4) switch { null => 1, object x => (int)Kind(x) }")]
     [InlineData(
-        "(Read(4), 1) is (object x, _) ? Steps.Take((int)Kind(x)) : Steps.Take(1)",
+        "(Read(4), 1) is (object x, _) ? S.Take((int)Kind(x)) : S.Take(1)",
         "(Read(4), 1) is (object x, _) ? (int)Kind(x) : 1")]
     [InlineData(
-        "Pair is { A: object x } ? Steps.Take((int)Kind(x)) : Steps.Take(1)",
+        "Pair is { A: object x } ? S.Take((int)Kind(x)) : S.Take(1)",
         "Pair is { A: object x } ? (int)Kind(x) : 1")]
     [InlineData(
-        "Items is [object x, ..] ? Steps.Take((int)Kind(x)) : Steps.Take(1)",
+        "Items is [object x, ..] ? S.Take((int)Kind(x)) : S.Take(1)",
         "Items is [object x, ..] ? (int)Kind(x) : 1")]
     [InlineData(
-        "Read(4) is object and var x ? Steps.Take((int)Kind(x)) : Steps.Take(1)",
+        "Read(4) is object and var x ? S.Take((int)Kind(x)) : S.Take(1)",
         "Read(4) is object and var x ? (int)Kind(x) : 1")]
     [InlineData(
-        "(Read(4), 1) is var (x, _) ? Steps.Take((int)Kind(x)) : Steps.Take(1)",
+        "(Read(4), 1) is var (x, _) ? S.Take((int)Kind(x)) : S.Take(1)",
         "(Read(4), 1) is var (x, _) ? (int)Kind(x) : 1")]
     [InlineData(
-        "((object)Read(4), 1) is var (x, _) ? Steps.Take((int)Kind(x)) : Steps.Take(1)",
+        "((object)Read(4), 1) is var (x, _) ? S.Take((int)Kind(x)) : S.Take(1)",
         "((object)Read(4), 1) is var (x, _) ? (int)Kind(x) : 1")]
     [InlineData(
-        "((object?)Read(4), 1) is var (x, _) ? Steps.Take((int)Kind(x)) : Steps.Take(1)",
+        "((object?)Read(4), 1) is var (x, _) ? S.Take((int)Kind(x)) : S.Take(1)",
         "Kind((object)Value)")]
     [InlineData(
-        "Read(4) is object x ? (x, 1) is var (y, _) ? Steps.Take((int)Kind(y)) : Steps.Take(1) : Steps.Take(2)",
+        "Read(4) is object x ? (x, 1) is var (y, _) ? S.Take((int)Kind(y)) : S.Take(1) : S.Take(2)",
         "Kind((object)Value)")]
     [InlineData(
-        "Items is List<object> l ? Steps.Take((int)Kind(l[0])) : Steps.Take(1)",
+        "Items is List<object> l ? S.Take((int)Kind(l[0])) : S.Take(1)",
         "Items is List<object> l ? (int)Kind(l[0]) : 1")]
     [InlineData(
-        "Read(4) is object x ? Flow.Ok(x).Then(y => Steps.Take(Kind(y))) : Steps.Take(1)",
+        "Read(4) is object x ? Flow.Ok(x).Then(y => S.Take(Kind(y))) : S.Take(1)",
         "Kind((object)Value)")]
     // The same for a parameter of a lambda, and for a value that comes from it.
     [InlineData(
-        "Steps.Give<dynamic>(4).Then<object, int>((object x) => Steps.Take((int)Kind(x)))",
+        "S.Give<dynamic>(4).Then<object, int>((object x) => S.Take((int)Kind(x)))",
         "Kind((object)Value)")]
-    [InlineData("Steps.Give<dynamic>(4).Then<object, int>(x => Steps.Take((int)Kind(x)))", "Kind((object)Value)")]
+    [InlineData("S.Give<dynamic>(4).Then<object, int>(x => S.Take((int)Kind(x)))", "Kind((object)Value)")]
     [InlineData(
-        "Steps.Give<dynamic>(4).Then<object, int>((object x) => Flow.Ok(x).Then(y => Steps.Take((int)Kind(y))))",
-        "Kind((object)Value)")]
-    [InlineData(
-        "Steps.Give<dynamic>(4).Then<object, int>((object x) => from y in Flow.Ok(x) from z in Steps.Take((int)Kind(y)) select z)",
+        "S.Give<dynamic>(4).Then<object, int>((object x) => Flow.Ok(x).Then(y => S.Take((int)Kind(y))))",
         "Kind((object)Value)")]
     [InlineData(
-        "Steps.Give<dynamic>(4).Then<object, int>(x => Steps.Take(1).Map(_ => x).Map(y => y).Then(z => Steps.Take((int)Kind(z))))",
+        "S.Give<dynamic>(4).Then<object, int>((object x) => from y in Flow.Ok(x) from z in S.Take((int)Kind(y)) select z)",
         "Kind((object)Value)")]
     [InlineData(
-        "Steps.Give<dynamic>(4).Then<object, object>(x => from q in Steps.Take(1) select x).Then(y => Steps.Take((int)Kind(y)))",
+        "S.Give<dynamic>(4).Then<object, int>(x => S.Take(1).Map(_ => x).Map(y => y).Then(z => S.Take((int)Kind(z))))",
         "Kind((object)Value)")]
     [InlineData(
-        "Steps.Give<dynamic>(4).Then<object, object>(x => Number > 3 ? Flow.Ok(x) : Flow.Ok(x)).Then(y => Steps.Take((int)Kind(y)))",
+        "S.Give<dynamic>(4).Then<object, object>(x => from q in S.Take(1) select x).Then(y => S.Take((int)Kind(y)))",
         "Kind((object)Value)")]
     [InlineData(
-        "Flow.WhenAll(Steps.Give(4), Steps.Give(5)).Then<int, int, int>((a, b) => Read(a) is object x ? Steps.Take(Kind(x)) : Steps.Take(b))",
+        "S.Give<dynamic>(4).Then<object, object>(x => Number > 3 ? Flow.Ok(x) : Flow.Ok(x)).Then(y => S.Take((int)Kind(y)))",
+        "Kind((object)Value)")]
+    [InlineData(
+        "Flow.WhenAll(S.Give(4), S.Give(5)).Then<int, int, int>((a, b) => Read(a) is object x ? S.Take(Kind(x)) : S.Take(b))",
         "Kind((object)Value)")]
     // A parameter that is dynamic by its inferred or its constructed type.
-    [InlineData("Steps.Box(4).Then<dynamic, int>(x => Steps.Take((int)Kind(x)))", "(int)Kind(Value)")]
-    [InlineData("Steps.Box(4).Map<dynamic, int>(x => (int)Kind(x))", "(int)Kind(Value)")]
-    [InlineData("Flow.Using<dynamic, int>(Steps.Box(4), x => Steps.Take((int)Kind(x)))", "(int)Kind(Value)")]
+    [InlineData("S.Box(4).Then<dynamic, int>(x => S.Take((int)Kind(x)))", "(int)Kind(Value)")]
+    [InlineData("S.Box(4).Map<dynamic, int>(x => (int)Kind(x))", "(int)Kind(Value)")]
+    [InlineData("Flow.Using<dynamic, int>(S.Box(4), x => S.Take((int)Kind(x)))", "(int)Kind(Value)")]
     [InlineData(
-        "Flow.Using<dynamic, int>(Steps.Box(4), x => Steps.Take(1).Map(_ => x).Map(y => y).Then(z => Steps.Take((int)Kind(z))))",
+        "Flow.Using<dynamic, int>(S.Box(4), x => S.Take(1).Map(_ => x).Map(y => y).Then(z => S.Take((int)Kind(z))))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Give(new List<object> { Value }).Then<List<object>, int>((List<dynamic> l) => Steps.Take((int)Kind(l[0])))",
+        "S.Give(new List<object> { Value }).Then<List<object>, int>((List<dynamic> l) => S.Take((int)Kind(l[0])))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Box(4).Then<dynamic, int>(x => Steps.Take(1).Map(_ => x).Then(y => Steps.Take((int)Kind(y))))",
+        "S.Box(4).Then<dynamic, int>(x => S.Take(1).Map(_ => x).Then(y => S.Take((int)Kind(y))))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Box(4).Then<dynamic, int>(x => from q in Steps.Take(1) let y = x from z in Steps.Take((int)Kind(y)) select z)",
+        "S.Box(4).Then<dynamic, int>(x => from q in S.Take(1) let y = x from z in S.Take((int)Kind(y)) select z)",
         "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Box(4).Then<dynamic, dynamic>(x => from q in Steps.Take(1) select x).Then(y => Steps.Take((int)Kind(y)))",
+        "S.Box(4).Then<dynamic, dynamic>(x => from q in S.Take(1) select x).Then(y => S.Take((int)Kind(y)))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Box(4).Then<dynamic, dynamic>(x => from q in Steps.Take(1) let y = x select y).Then(y => Steps.Take((int)Kind(y)))",
+        "S.Box(4).Then<dynamic, dynamic>(x => from q in S.Take(1) let y = x select y).Then(y => S.Take((int)Kind(y)))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Box(4).Then<dynamic, int>(x => Steps.Take(1).Map(_ => x).Then<object, int>(y => Flow.Ok(y).Then(z => Steps.Take((int)Kind(z)))))",
+        "S.Box(4).Then<dynamic, int>(x => S.Take(1).Map(_ => x).Then<object, int>(y => Flow.Ok(y).Then(z => S.Take((int)Kind(z)))))",
         "Kind((object)Value)")]
     [InlineData(
-        "Steps.Give<(dynamic, int)>((Read(4), 1)).Then<object, int, int>((a, b) => Steps.Take(1).Map(_ => a).Then(c => Steps.Take((int)Kind(c) + b)))",
+        "S.Give<(dynamic, int)>((Read(4), 1)).Then<object, int, int>((a, b) => S.Take(1).Map(_ => a).Then(c => S.Take((int)Kind(c) + b)))",
         "Kind((object)Value) + 1")]
     [InlineData(
-        "Steps.Give(new List<dynamic> { Value }).Then<List<object>, int>(l => Steps.Take(1).Map(_ => l).Then(k => Steps.Take((int)Kind(k[0]))))",
+        "S.Give(new List<dynamic> { Value }).Then<List<object>, int>(l => S.Take(1).Map(_ => l).Then(k => S.Take((int)Kind(k[0]))))",
         "Kind((object)Value)")]
     // A type that the code writes needs no inference.
-    [InlineData("Steps.Box(4).Map<dynamic, object>(x => x).Then(y => Steps.Take((int)Kind(y)))", "Kind((object)Value)")]
+    [InlineData("S.Box(4).Map<dynamic, object>(x => x).Then(y => S.Take((int)Kind(y)))", "Kind((object)Value)")]
     [InlineData(
-        "Read(4) is object x ? Steps.Give(new List<object> { x }).Then(l => Steps.Take((int)Kind(l[0]))) : Steps.Take(1)",
+        "Read(4) is object x ? S.Give(new List<object> { x }).Then(l => S.Take((int)Kind(l[0]))) : S.Take(1)",
         "Kind((object)Value)")]
     [InlineData(
-        "Read(4) is object x ? Steps.Give(new List<dynamic> { x }).Then(l => Steps.Take((int)Kind(l[0]))) : Steps.Take(1)",
+        "Read(4) is object x ? S.Give(new List<dynamic> { x }).Then(l => S.Take((int)Kind(l[0]))) : S.Take(1)",
         "(int)Kind(Value)")]
     [InlineData(
-        "Read(4) is object x ? Steps.Give(new[] { (int)Kind(x) }).Then(l => Steps.Take(l[0])) : Steps.Take(1)",
+        "Read(4) is object x ? S.Give(new[] { (int)Kind(x) }).Then(l => S.Take(l[0])) : S.Take(1)",
         "Kind((object)Value)")]
     [InlineData(
-        "Read(4) is int x ? Steps.Give(new[] { Value, x }).Then(l => Steps.Take((int)Kind(l[1]))) : Steps.Take(1)",
+        "Read(4) is int x ? S.Give(new[] { Value, x }).Then(l => S.Take((int)Kind(l[1]))) : S.Take(1)",
         "(int)Kind(Value)")]
     [InlineData(
-        "Read(4) is var x ? Steps.Give(new[] { x }).Then(l => Steps.Take((int)Kind(l[0]))) : Steps.Take(1)",
+        "Read(4) is var x ? S.Give(new[] { x }).Then(l => S.Take((int)Kind(l[0]))) : S.Take(1)",
         "(int)Kind(Value)")]
     // The copies of a condition, an argument and a choice that read the value.
-    [InlineData("Steps.Give(new Indexed()).Then(r => r[0] != null ? Steps.Take(r.Name!.Length) : Steps.Take(1))", "4")]
-    [InlineData("Steps.ReadRow(4).Then(r => r.Self.Any != null ? Steps.Take(r.Name!.Length) : Steps.Take(1))", "4")]
+    [InlineData("S.Give(new Indexed()).Then(r => r[0] != null ? S.Take(r.Name!.Length) : S.Take(1))", "4")]
+    [InlineData("S.ReadRow(4).Then(r => r.Self.Any != null ? S.Take(r.Name!.Length) : S.Take(1))", "4")]
     [InlineData(
-        "Steps.Take(4).Then(i => Text != null && i.Peek() != null ? Steps.Take(Text!.Length) : Steps.Take(1))",
+        "S.Take(4).Then(i => Text != null && i.Peek() != null ? S.Take(Text!.Length) : S.Take(1))",
         "4")]
     [InlineData(
-        "Steps.Take(4).Then(i => Text != null && Open(i) != null ? Steps.Take(Text!.Length) : Steps.Take(1))",
+        "S.Take(4).Then(i => Text != null && Open(i) != null ? S.Take(Text!.Length) : S.Take(1))",
         "4")]
     [InlineData(
-        "Steps.Give(new Summed()).Then(r => (r + 1) != null ? Steps.Take(r.Name!.Length) : Steps.Take(1))",
+        "S.Give(new Summed()).Then(r => (r + 1) != null ? S.Take(r.Name!.Length) : S.Take(1))",
         "4")]
     [InlineData(
-        "from x in Steps.Give<dynamic?>(4) from z in (x is var w ? w is var v ? Steps.Take((int)Kind(v)) : Steps.Take(1) : Steps.Take(2)) select z",
+        "from x in S.Give<dynamic?>(4) from z in (x is var w ? w is var v ? S.Take((int)Kind(v)) : S.Take(1) : S.Take(2)) select z",
         "(int)Kind(Value)")]
-    [InlineData("Flow.Using(Steps.ReadRow(4), r => r.Any != null ? Steps.Take(r.Name!.Length) : Steps.Take(1))", "4")]
+    [InlineData("Flow.Using(S.ReadRow(4), r => r.Any != null ? S.Take(r.Name!.Length) : S.Take(1))", "4")]
     [InlineData(
-        "Steps.ReadRow(4).Then(r => Text != null && r.Any > 3 ? Steps.Take((int)Kind(r.Any)) : Steps.Take(r.Name!.Length))",
-        "(int)Kind(Value)")]
-    [InlineData(
-        "Steps.ReadRow(4).Then(r => r.Any is int i && r.Any >= i ? Steps.Take((int)Kind(r.Any)) : Steps.Take(r.Name!.Length))",
+        "S.ReadRow(4).Then(r => Text != null && r.Any > 3 ? S.Take((int)Kind(r.Any)) : S.Take(r.Name!.Length))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Box(4).Then<object, int>((dynamic x) => Steps.Tag(Steps.Take(1), new string('a', (int)Kind(x) - 2000)))",
+        "S.ReadRow(4).Then(r => r.Any is int i && r.Any >= i ? S.Take((int)Kind(r.Any)) : S.Take(r.Name!.Length))",
+        "(int)Kind(Value)")]
+    [InlineData(
+        "S.Box(4).Then<object, int>((dynamic x) => S.Tag(S.Take(1), new string('a', (int)Kind(x) - 2000)))",
         "1")]
     [InlineData(
-        "Steps.Box(4).Then<object, int>((dynamic x) => (int)Kind(x) is var k ? Steps.Take(k) : Steps.Take(1))",
+        "S.Box(4).Then<object, int>((dynamic x) => (int)Kind(x) is var k ? S.Take(k) : S.Take(1))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Read(4) is var x ? Steps.Fail().OrElse(e => e switch { Fail.Denied when Value > 9 => Steps.Take(1), _ => Steps.Take((int)Kind(x)) }) : Steps.Take(1)",
+        "Read(4) is var x ? S.Fail().OrElse(e => e switch { S.Fail.Denied when Value > 9 => S.Take(1), _ => S.Take((int)Kind(x)) }) : S.Take(1)",
         "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Give(new Indexed[] { new() }).Then(l => l[0][0] != null ? Steps.Take(l[0].Name!.Length) : Steps.Take(1))",
+        "S.Give(new Indexed[] { new() }).Then(l => l[0][0] != null ? S.Take(l[0].Name!.Length) : S.Take(1))",
         "4")]
     [InlineData(
-        "Steps.ReadRow(4).Then(r => Steps.Give(new List<Row> { r })).Then(l => l.Select(r => r).First().Any != null ? Steps.Take(l[0].Name!.Length) : Steps.Take(1))",
+        "S.ReadRow(4).Then(r => S.Give(new List<Row> { r })).Then(l => l.Select(r => r).First().Any != null ? S.Take(l[0].Name!.Length) : S.Take(1))",
         "4")]
     [InlineData(
-        "Steps.Give(new Opener(() => 4)).Then(f => Text != null && f() != null ? Steps.Take(Text!.Length) : Steps.Take(1))",
+        "S.Give(new Opener(() => 4)).Then(f => Text != null && f() != null ? S.Take(Text!.Length) : S.Take(1))",
         "Text!.Length")]
     [InlineData(
-        "Steps.ReadRow(4).Then(r => Text != null && r.TryOpen(out var a) && a != null ? Steps.Take(Text!.Length) : Steps.Take(1))",
+        "S.ReadRow(4).Then(r => Text != null && r.TryOpen(out var a) && a != null ? S.Take(Text!.Length) : S.Take(1))",
         "Text!.Length")]
     [InlineData(
-        "Steps.ReadRow(4).Then(r => Text != null && r is (var a, _) && a != null ? Steps.Take(Text!.Length) : Steps.Take(1))",
+        "S.ReadRow(4).Then(r => Text != null && r is (var a, _) && a != null ? S.Take(Text!.Length) : S.Take(1))",
         "Text!.Length")]
     [InlineData(
-        "Steps.Give(new KeyValuePair<int, object>(1, new Indexed())).Then(p => Text != null && ((Indexed)p.Value)[0] != null ? Steps.Take(Text!.Length) : Steps.Take(1))",
+        "S.Give(new KeyValuePair<int, object>(1, new Indexed())).Then(p => Text != null && ((Indexed)p.Value)[0] != null ? S.Take(Text!.Length) : S.Take(1))",
         "Text!.Length")]
     [InlineData(
-        "new Indexed() is var q ? Steps.Take(0).Then(i => Text != null && q[i] != null ? Steps.Take(Text!.Length) : Steps.Take(1)) : Steps.Take(2)",
+        "new Indexed() is var q ? S.Take(0).Then(i => Text != null && q[i] != null ? S.Take(Text!.Length) : S.Take(1)) : S.Take(2)",
         "Text!.Length")]
     [InlineData(
-        "Steps.Give(new Indexed()).Then((Indexed q) => Steps.Take(0).Then(i => Text != null && q[i] != null ? Steps.Take(Text!.Length) : Steps.Take(1)))",
+        "S.Give(new Indexed()).Then((Indexed q) => S.Take(0).Then(i => Text != null && q[i] != null ? S.Take(Text!.Length) : S.Take(1)))",
         "Text!.Length")]
     [InlineData(
-        "Steps.Give((A: new List<int> { 1 }, B: new List<Row> { new(4) })).Then(p => Text != null && p.A[0] > 0 && p.B[0].Any != null ? Steps.Take(Text!.Length) : Steps.Take(1))",
+        "S.Give((A: new List<int> { 1 }, B: new List<Row> { new(4) })).Then(p => Text != null && p.A[0] > 0 && p.B[0].Any != null ? S.Take(Text!.Length) : S.Take(1))",
         "Text!.Length")]
     // Members that nest the type of their receiver, without a dynamic value and before one.
     [InlineData(
-        "Steps.Give(Numbers).Then(n => n.Chunk(1).Index().Select(c => c).Count() > 1 ? Steps.Take(2) : Steps.Take(1))",
+        "S.Give(Numbers).Then(n => n.Chunk(1).Index().Select(c => c).Count() > 1 ? S.Take(2) : S.Take(1))",
         "2")]
     [InlineData(
-        "Steps.Give(new List<int> { 1 }).Then(l => l.ConvertAll(c => c).Count > 0 ? Steps.Take(2) : Steps.Take(1))",
+        "S.Give(new List<int> { 1 }).Then(l => l.ConvertAll(c => c).Count > 0 ? S.Take(2) : S.Take(1))",
         "2")]
     [InlineData(
-        "Steps.Give(Items).Then(l => l.Chunk(1).Select(c => c).First()[0] > 1 ? Steps.Take(2) : Steps.Take(1))",
+        "S.Give(Items).Then(l => l.Chunk(1).Select(c => c).First()[0] > 1 ? S.Take(2) : S.Take(1))",
         "2")]
     // A loop over dynamic values with typed items.
     [InlineData(
-        "Read(4) switch { null => Steps.Take(0), var t => Flow.ForEach(Numbers, i => Steps.Take(i + (int)t)).Map(all => all[0]) }",
+        "Read(4) switch { null => S.Take(0), var t => Flow.ForEach(Numbers, i => S.Take(i + (int)t)).Map(all => all[0]) }",
         "Numbers[0] + (int)Value")]
     public async Task Generate_Should_RunLikePlainCSharp_When_AValueIsDynamic(string body, string plain)
     {
@@ -253,69 +253,69 @@ public sealed class DynamicValueTests
     [Theory]
     // The resource, the body and the release of Using.
     [InlineData(
-        "Flow.Using(Steps.GiveLater<dynamic>(4), x => Steps.Take((int)Kind(x)), x => Steps.Close((int)x))",
+        "Flow.Using(S.GiveLater<dynamic>(4), x => S.Take((int)Kind(x)), x => S.Close((int)x))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Flow.Using<dynamic, dynamic>(Steps.Give<dynamic>(4), x => Steps.GiveLater<dynamic>((object)(x + 1)), x => Steps.CloseLater((int)x)).Then(y => Steps.Take((int)Kind(y)))",
+        "Flow.Using<dynamic, dynamic>(S.Give<dynamic>(4), x => S.GiveLater<dynamic>((object)(x + 1)), x => S.CloseLater((int)x)).Then(y => S.Take((int)Kind(y)))",
         "(int)Kind(Value + 1)")]
     [InlineData(
-        "Flow.Using(Steps.GiveLater(Items), x => Steps.GiveLater<dynamic>((object)x[0]), x => Steps.CloseLater((int)x[0])).Map(y => (int)Kind(y))",
+        "Flow.Using(S.GiveLater(Items), x => S.GiveLater<dynamic>((object)x[0]), x => S.CloseLater((int)x[0])).Map(y => (int)Kind(y))",
         "(int)Kind(Items[0])")]
     [InlineData(
-        "Flow.Using<dynamic, int>(Steps.Give<object>(4), x => Steps.GiveLater<int>((int)Kind(x)), x => Steps.CloseLater((int)x))",
+        "Flow.Using<dynamic, int>(S.Give<object>(4), x => S.GiveLater<int>((int)Kind(x)), x => S.CloseLater((int)x))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Flow.Using<object, int>(Steps.Give<dynamic>(4), x => Steps.GiveLater<int>(Kind(x)), x => Steps.CloseLater((int)x))",
+        "Flow.Using<object, int>(S.Give<dynamic>(4), x => S.GiveLater<int>(Kind(x)), x => S.CloseLater((int)x))",
         "Kind((object)Value)")]
     [InlineData(
-        "Flow.Using<dynamic?, int>(Steps.Give<dynamic?>(null), x => Steps.GiveLater<int>(x == null ? 1 : 2), x => Steps.CloseLater(3))",
+        "Flow.Using<dynamic?, int>(S.Give<dynamic?>(null), x => S.GiveLater<int>(x == null ? 1 : 2), x => S.CloseLater(3))",
         "1")]
     [InlineData(
-        "Flow.Ok(new System.IO.MemoryStream()).Then(m => Flow.Using(Steps.GiveLater<dynamic>(m), x => Steps.Take(1)).Map(x => m.CanRead ? x : 2))",
+        "Flow.Ok(new System.IO.MemoryStream()).Then(m => Flow.Using(S.GiveLater<dynamic>(m), x => S.Take(1)).Map(x => m.CanRead ? x : 2))",
         "2")]
     [InlineData(
-        "Flow.Using(Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Take(5)), x => Steps.GiveLater<int>(x.Item2), x => Steps.Close((int)x.Item1)).Map(y => y + 1)",
+        "Flow.Using(Flow.WhenAll(S.Give<dynamic>(4), S.Take(5)), x => S.GiveLater<int>(x.Item2), x => S.Close((int)x.Item1)).Map(y => y + 1)",
         "6")]
     // The branches of WhenAll.
     [InlineData(
-        "Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Take(5)).Then((a, b) => Steps.Take((int)Kind(a) + b))",
+        "Flow.WhenAll(S.Give<dynamic>(4), S.Take(5)).Then((a, b) => S.Take((int)Kind(a) + b))",
         "(int)Kind(Value) + 5")]
     [InlineData(
-        "Flow.WhenAll(Steps.Take(5), Steps.GiveLater<dynamic>(4)).Map((a, b) => (int)Kind(b) + a)",
+        "Flow.WhenAll(S.Take(5), S.GiveLater<dynamic>(4)).Map((a, b) => (int)Kind(b) + a)",
         "(int)Kind(Value) + 5")]
     [InlineData(
-        "Flow.WhenAll(Steps.Give<dynamic>(4), Steps.GiveLater(Items), Steps.Give(Pair)).Then((a, b, c) => Steps.Take((int)Kind(a) + (int)Kind(b[0]) + (int)Kind(c.A) + c.B))",
+        "Flow.WhenAll(S.Give<dynamic>(4), S.GiveLater(Items), S.Give(Pair)).Then((a, b, c) => S.Take((int)Kind(a) + (int)Kind(b[0]) + (int)Kind(c.A) + c.B))",
         "(int)Kind(Value) + (int)Kind(Items[0]) + (int)Kind(Pair.A) + Pair.B")]
     [InlineData(
-        "from p in Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Give<dynamic?>(5)) from y in Steps.Take((int)Kind(p.Item1) + (int)Kind(p.Item2)) select y",
+        "from p in Flow.WhenAll(S.Give<dynamic>(4), S.Give<dynamic?>(5)) from y in S.Take((int)Kind(p.Item1) + (int)Kind(p.Item2)) select y",
         "(int)Kind(Value) + (int)Kind(Value + 1)")]
     [InlineData(
-        "Flow.WhenAll(Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Take(5)), Steps.Take(6)).Map((a, b) => (int)Kind(a.Item1) + b)",
+        "Flow.WhenAll(Flow.WhenAll(S.Give<dynamic>(4), S.Take(5)), S.Take(6)).Map((a, b) => (int)Kind(a.Item1) + b)",
         "(int)Kind(Value) + 6")]
     [InlineData(
-        "Flow.WhenAll(Steps.Give(new Dictionary<string, dynamic[]> { [\"a\"] = [4] }), Steps.Take(5)).Map((a, b) => (int)Kind(a[\"a\"][0]) + b)",
+        "Flow.WhenAll(S.Give(new Dictionary<string, dynamic[]> { [\"a\"] = [4] }), S.Take(5)).Map((a, b) => (int)Kind(a[\"a\"][0]) + b)",
         "(int)Kind(Value) + 5")]
     [InlineData(
-        "Steps.Give<dynamic>(4).Then(x => Flow.WhenAll(Steps.Take((int)Kind(x)), Steps.GiveLater<dynamic>((object)x))).Map((a, b) => a + (int)b)",
+        "S.Give<dynamic>(4).Then(x => Flow.WhenAll(S.Take((int)Kind(x)), S.GiveLater<dynamic>((object)x))).Map((a, b) => a + (int)b)",
         "(int)Kind(Value) + 4")]
     // The child of a wrapper.
     [InlineData(
-        "Steps.Same(Flow.Ok(new List<dynamic> { Value })).Then(x => Steps.Take((int)Kind(x[0])))",
+        "S.Same(Flow.Ok(new List<dynamic> { Value })).Then(x => S.Take((int)Kind(x[0])))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Same(Steps.GiveLater<dynamic>(4).Then(x => Steps.Give<dynamic>((object)(x + 1)))).Then(x => Steps.Take((int)Kind(x)))",
+        "S.Same(S.GiveLater<dynamic>(4).Then(x => S.Give<dynamic>((object)(x + 1)))).Then(x => S.Take((int)Kind(x)))",
         "(int)Kind(Value + 1)")]
-    [InlineData("Steps.Same(Flow.Ok(Pair)).Then(x => Steps.Take((int)Kind(x.A) + x.B))", "(int)Kind(Pair.A) + Pair.B")]
+    [InlineData("S.Same(Flow.Ok(Pair)).Then(x => S.Take((int)Kind(x.A) + x.B))", "(int)Kind(Pair.A) + Pair.B")]
     [InlineData(
-        "Steps.Same(Steps.Same(Steps.Give<dynamic>(4).Do(Steps.Close(1)))).Then(x => Steps.Take((int)Kind(x)))",
+        "S.Same(S.Same(S.Give<dynamic>(4).Do(S.Close(1)))).Then(x => S.Take((int)Kind(x)))",
         "(int)Kind(Value)")]
-    [InlineData("Steps.Open(Steps.Give<dynamic>(4).Do(Steps.Close(1)))", "(int)Kind(Value)")]
+    [InlineData("S.Open(S.Give<dynamic>(4).Do(S.Close(1)))", "(int)Kind(Value)")]
     [InlineData(
-        "Steps.Same(Flow.WhenAll(Steps.Give<dynamic>(4), Steps.Take(5))).Then(x => Steps.Take((int)Kind(x.Item1)))",
+        "S.Same(Flow.WhenAll(S.Give<dynamic>(4), S.Take(5))).Then(x => S.Take((int)Kind(x.Item1)))",
         "(int)Kind(Value)")]
     // The results of a concurrent loop.
     [InlineData(
-        "Flow.ParallelForEach(Numbers, i => Steps.GiveLater<dynamic>(i)).Map(all => (int)Kind(all[1]))",
+        "Flow.ParallelForEach(Numbers, i => S.GiveLater<dynamic>(i)).Map(all => (int)Kind(all[1]))",
         "(int)Kind(Value - 2)")]
     public async Task Generate_Should_RunLikePlainCSharp_When_AGeneratedTypeNamesADynamicValue(
         string body,
@@ -334,20 +334,20 @@ public sealed class DynamicValueTests
 
     [Theory]
     [InlineData(
-        "Library.Steps.Same<dynamic>(Library.Steps.GiveLater<dynamic>(4).Do(Steps.Close(1))).Then(x => Steps.Take((int)Kind(x)))",
+        "Library.S.Same<dynamic>(Library.S.GiveLater<dynamic>(4).Do(S.Close(1))).Then(x => S.Take((int)Kind(x)))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Library.Steps.Same(Flow.Ok(new List<dynamic> { Value })).Then(x => Steps.Take((int)Kind(x[0])))",
+        "Library.S.Same(Flow.Ok(new List<dynamic> { Value })).Then(x => S.Take((int)Kind(x[0])))",
         "(int)Kind(Value)")]
     [InlineData(
-        "Library.Steps.Same(Steps.GiveLater<dynamic>(4)).Then(x => Steps.Take((int)Kind(x)))",
+        "Library.S.Same(S.GiveLater<dynamic>(4)).Then(x => S.Take((int)Kind(x)))",
         "(int)Kind(Value)")]
-    [InlineData("Library.Steps.Open(Steps.Give<dynamic>(4).Do(Steps.Close(1)))", "(int)Value + 1")]
+    [InlineData("Library.S.Open(S.Give<dynamic>(4).Do(S.Close(1)))", "(int)Value + 1")]
     [InlineData(
-        "Flow.WhenAll(Library.Steps.GiveLater<dynamic>(4), Steps.Take(5)).Map((a, b) => (int)Kind(a) + b)",
+        "Flow.WhenAll(Library.S.GiveLater<dynamic>(4), S.Take(5)).Map((a, b) => (int)Kind(a) + b)",
         "(int)Kind(Value) + 5")]
     [InlineData(
-        "Flow.Using(Library.Steps.GiveLater<dynamic>(4), x => Steps.Take((int)Kind(x)), x => Steps.Close((int)x))",
+        "Flow.Using(Library.S.GiveLater<dynamic>(4), x => S.Take((int)Kind(x)), x => S.Close((int)x))",
         "(int)Kind(Value)")]
     public async Task Generate_Should_RunLikePlainCSharp_When_AReferencedStepGivesADynamicValue(
         string body,
@@ -355,7 +355,7 @@ public sealed class DynamicValueTests
     {
         // arrange
         var library = CreateLibrary().Run();
-        var test = CreateTest(body, plain);
+        var test = CreateTest(body, plain, imports: "using Library;");
         test.AddReference(library.EmitReference());
 
         // act
@@ -371,7 +371,7 @@ public sealed class DynamicValueTests
     {
         // arrange
         var test = CreateTest(
-            "Flow.ParallelForEach(new List<dynamic> { 4 }, (dynamic i) => Steps.GiveLater<int>((int)i)).Map(all => all[0])",
+            "Flow.ParallelForEach(new List<dynamic> { 4 }, (dynamic i) => S.GiveLater<int>((int)i)).Map(all => all[0])",
             "0");
 
         // act
@@ -385,12 +385,12 @@ public sealed class DynamicValueTests
     }
 
     [Theory]
-    [InlineData("Flow.ForEach(Items, i => Steps.Take((int)i)).Map(all => all.Length)", "FOAM201")]
-    [InlineData("from x in Steps.Take(4) let d = (dynamic)x from y in Steps.Take((int)d) select y", "FOAM222")]
-    [InlineData("Steps.Take(4).Map(x => (dynamic)x).Then(d => Steps.Take((int)d))", "FOAM222")]
+    [InlineData("Flow.ForEach(Items, i => S.Take((int)i)).Map(all => all.Length)", "FOAM201")]
+    [InlineData("from x in S.Take(4) let d = (dynamic)x from y in S.Take((int)d) select y", "FOAM222")]
+    [InlineData("S.Take(4).Map(x => (dynamic)x).Then(d => S.Take((int)d))", "FOAM222")]
     // Roslyn infers an array of dynamic for the step, where C# infers an array of object.
     [InlineData(
-        "Read(4) is object x ? Steps.Give(new[] { x }).Then(y => Steps.Take((int)Kind(y[0]))) : Steps.Take(1)",
+        "Read(4) is object x ? S.Give(new[] { x }).Then(y => S.Take((int)Kind(y[0]))) : S.Take(1)",
         "FOAM222")]
     public void Generate_Should_RejectTheComposition_When_AnInferredValueIsDynamic(string body, string id)
     {
@@ -412,12 +412,16 @@ public sealed class DynamicValueTests
             """
             using Foam;
             namespace Library;
-            [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+            }
             """,
             "Library");
         var test = CreateTest(
-            "Read(4) is object x ? Library.Steps.Give(new[] { x }).Then(y => Steps.Take((int)Kind(y[0]))) : Steps.Take(1)",
-            "0");
+            "Read(4) is object x ? Library.S.Give(new[] { x }).Then(y => S.Take((int)Kind(y[0]))) : S.Take(1)",
+            "0",
+            imports: "using Library;");
         test.AddReference(library.Run().EmitReference());
 
         // act
@@ -428,18 +432,18 @@ public sealed class DynamicValueTests
     }
 
     [Theory]
-    [InlineData("Steps.Check((object)d).Then(_ => Steps.Use((object)d))", false)]
+    [InlineData("S.Check((object)d).Then(_ => S.Use((object)d))", false)]
     [InlineData(
-        "Steps.Check((object)d).Then(_ => d > 3 ? Steps.Use((object)d).Map(r => r) : Steps.Take(1).Map(r => r))",
+        "S.Check((object)d).Then(_ => d > 3 ? S.Use((object)d).Map(r => r) : S.Take(1).Map(r => r))",
         false)]
-    [InlineData("Steps.Use((object)d)", true)]
-    [InlineData("Steps.Check((object)Value).Then(_ => Steps.Use((object)d))", true)]
+    [InlineData("S.Use((object)d)", true)]
+    [InlineData("S.Check((object)Value).Then(_ => S.Use((object)d))", true)]
     // This cast can run a conversion that the type of the value declares.
-    [InlineData("Steps.Check((object)d).Then(_ => Steps.Use((string)d))", true)]
+    [InlineData("S.Check((object)d).Then(_ => S.Use((string)d))", true)]
     public void Generate_Should_CheckTheCondition_When_AStepResultIsDynamic(string body, bool isMissing)
     {
         // arrange
-        var test = CreateTest($"Steps.Give<dynamic>(4).Then(d => {body})", "0");
+        var test = CreateTest($"S.Give<dynamic>(4).Then(d => {body})", "0");
 
         // act
         var run = test.Run();
@@ -456,15 +460,15 @@ public sealed class DynamicValueTests
     }
 
     [Theory]
-    [InlineData("Read(4) switch { var x => Steps.Take((object?)x == null ? 1 : 2) }")]
+    [InlineData("Read(4) switch { var x => S.Take((object?)x == null ? 1 : 2) }")]
     [InlineData(
-        "Pair switch { (var x, 3) when Number > 3 => Steps.Take((object?)x == null ? 1 : 2), _ => Steps.Take(1) }")]
+        "Pair switch { (var x, 3) when Number > 3 => S.Take((object?)x == null ? 1 : 2), _ => S.Take(1) }")]
     [InlineData(
-        "Number switch { 7 when Try(out var x) => Steps.Take((object?)x == null ? 1 : 2), _ => Steps.Take(1) }")]
+        "Number switch { 7 when Try(out var x) => S.Take((object?)x == null ? 1 : 2), _ => S.Take(1) }")]
     [InlineData(
-        "Items switch { List<object?> and [var x, ..] when Number > 3 => Steps.Take(x == null ? 1 : 2), _ => Steps.Take(1) }")]
-    [InlineData("Read(4) switch { object and var x when Number > 3 => Steps.Hold(Same(x)), _ => Steps.Take(1) }")]
-    [InlineData("from x in Steps.Give<dynamic?>(4) from y in Steps.Take((int)x.Length) select y")]
+        "Items switch { List<object?> and [var x, ..] when Number > 3 => S.Take(x == null ? 1 : 2), _ => S.Take(1) }")]
+    [InlineData("Read(4) switch { object and var x when Number > 3 => S.Hold(Same(x)), _ => S.Take(1) }")]
+    [InlineData("from x in S.Give<dynamic?>(4) from y in S.Take((int)x.Length) select y")]
     public void Generate_Should_NotWarn_When_ASwitchArmReadsADynamicValueThatMayBeNull(string body)
     {
         // arrange
@@ -484,13 +488,16 @@ public sealed class DynamicValueTests
         var test = new CompilationTest(
             """
             using Foam;
-            [Step] public partial record Take(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Take(int Value) { private int Execute() => Value; }
+            }
             [Step] public partial record Composition
             {
                 private IStep<int> Execute()
                 {
-                    return Flow.Validate(Steps.Take(1), Steps.Take(2)).Then((
-            /* open a, b) => Steps.Take(a));
+                    return Flow.Validate(S.Take(1), S.Take(2)).Then((
+            /* open a, b) => S.Take(a));
                 }
             }
             """);
@@ -512,10 +519,13 @@ public sealed class DynamicValueTests
             $$"""
             using Foam;
             {{declaration}}
-            [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+            }
             [Step] public partial record {{record}}(IStep<@dynamic> Child)
             {
-                private IStep<@dynamic> Execute() => Child.Then(x => Steps.Give(x));
+                private IStep<@dynamic> Execute() => Child.Then(x => S.Give(x));
             }
             """);
 
@@ -536,13 +546,16 @@ public sealed class DynamicValueTests
             $$"""
             using Foam;
             {{(record == "Report" ? "public sealed class @dynamic;" : "")}}
-            [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Same<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            public static partial class S
+            {
+                [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+                [Step] public partial record Same<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            }
             [Step] public partial record {{record}}(IStep<@dynamic> Child)
             {
                 private IStep<@dynamic> Execute()
-                    => Steps.Same(Child.Then(x => Steps.Give(x)))
-                        .Then(x => Flow.WhenAll(Steps.Give<@dynamic>(x), Steps.Give(1)).Map((a, b) => a));
+                    => S.Same(Child.Then(x => S.Give(x)))
+                        .Then(x => Flow.WhenAll(S.Give<@dynamic>(x), S.Give(1)).Map((a, b) => a));
             }
             """);
 
@@ -558,12 +571,12 @@ public sealed class DynamicValueTests
 
     [Theory]
     [InlineData(
-        "Flow.Using<dynamic, int>(Steps.Give<dynamic>(4), y => Steps.GiveLater<int>((int)y), y => Steps.CloseLater((int)y))")]
-    [InlineData("Flow.WhenAll(Steps.Take((int)x), Steps.Give<dynamic>((object)x)).Map((a, b) => a)")]
+        "Flow.Using<dynamic, int>(S.Give<dynamic>(4), y => S.GiveLater<int>((int)y), y => S.CloseLater((int)y))")]
+    [InlineData("Flow.WhenAll(S.Take((int)x), S.Give<dynamic>((object)x)).Map((a, b) => a)")]
     public void Generate_Should_NotBindAGeneratedMethodAtRunTime_When_ItTakesADynamicValue(string body)
     {
         // arrange
-        var test = CreateTest($"Steps.Give<dynamic>(4).Then(x => {body})", "0");
+        var test = CreateTest($"S.Give<dynamic>(4).Then(x => {body})", "0");
 
         // act
         var run = test.Run();
@@ -594,14 +607,27 @@ public sealed class DynamicValueTests
     }
 
     [Theory]
-    [InlineData("Steps.Label(Read(4), Steps.Take(1))")]
-    [InlineData("Steps.Tag<int>(Flow.Ok<int>(1), new string('a', (int)Kind(x) - 2000))")]
+    [InlineData("Steps.Label(Read(4), Steps.Take(1))", true)]
+    [InlineData("S.Label((int)Read(4), S.Take(1))", false)]
+    [InlineData("S.Tag<int>(Flow.Ok<int>(1), new string('a', (int)Kind(x) - 2000))", false)]
     [InlineData(
-        "Steps.Fail().OrElse(e => e switch { Fail.Denied when (int)Kind(x) > 9 => Steps.Take(1), _ => Steps.Take(2) })")]
-    public void Generate_Should_NotBindAHelperAtRunTime_When_ItTakesADynamicValue(string body)
+        "S.Fail().OrElse(e => e switch { S.Fail.Denied when (int)Kind(x) > 9 => S.Take(1), _ => S.Take(2) })",
+        false)]
+    public void Generate_Should_NotBindAHelperAtRunTime_When_ItTakesADynamicValue(string body, bool legacy)
     {
         // arrange
-        var test = CreateTest($"Read(4) is var x ? {body} : Steps.Take(1)", "0");
+        var fallback = legacy ? "Steps.Take(1)" : "S.Take(1)";
+        var test = CreateTest($"Read(4) is var x ? {body} : {fallback}", "0");
+        if (legacy)
+        {
+            test.Add(
+                """
+                using Foam;
+                [Step] public partial record Take(int Value) { private int Execute() => Value; }
+                [Step] public partial record Label<T>(object Text, IStep<T> Child) { private IStep<T> Execute() => Child; }
+                """,
+                "LegacySteps.cs");
+        }
 
         // act
         var run = test.Run();
@@ -624,7 +650,46 @@ public sealed class DynamicValueTests
         Assert.DoesNotContain(OperationKind.DynamicInvocation, calls);
     }
 
-    private static CompilationTest CreateTest(string body, string plain, string readType = "dynamic")
+    [Fact]
+    public void Compile_Should_RejectDynamicDispatch_When_AGroupedFactoryTakesADynamicValue()
+    {
+        // arrange
+        const string call = "S.Label(Read(4), S.Take(1))";
+        var test = CreateTest($"Read(4) is var x ? {call} : S.Take(1)", "0");
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // act
+        var run = test.Run();
+        var diagnostics = run.Output.GetDiagnostics(cancellationToken);
+
+        // assert
+        Assert.Empty(run.GeneratorDiagnostics);
+        var issue = Assert.Single(diagnostics, issue =>
+            issue.Severity == DiagnosticSeverity.Error && run.Input.ContainsSyntaxTree(issue.Location.SourceTree));
+        Assert.Equal("CS1973", issue.Id);
+        Assert.Equal(call, issue.Location.SourceTree!.GetText(cancellationToken).ToString(issue.Location.SourceSpan));
+    }
+
+    [Fact]
+    public async Task Analyze_Should_RejectDynamicDispatch_When_AnImportedGroupedFactoryIsCalledBare()
+    {
+        // arrange
+        const string call = "Label(Read(4), S.Take(1))";
+        var test = CreateTest($"Read(4) is var x ? {call} : S.Take(1)", "0", imports: "using static SExtensions;");
+
+        // act
+        var run = test.Run();
+        var diagnostics = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        var issue = Assert.Single(diagnostics);
+        Assert.Equal("FOAM206", issue.Id);
+        Assert.Equal("Label", issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+            .ToString(issue.Location.SourceSpan));
+    }
+
+    private static CompilationTest CreateTest(string body, string plain, string readType = "dynamic", string imports = "")
     {
         var test = new CompilationTest(
             $$"""
@@ -632,27 +697,34 @@ public sealed class DynamicValueTests
             using System.Linq;
             using System.Threading.Tasks;
             using Foam;
-            [Step] public partial record Take(int Value) { private int Execute() => Value; }
-            [Step] public partial record Box(object Value) { private object Execute() => Value; }
-            [Step] public partial record Hold(object Value) { private int Execute() => 1; }
-            [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record GiveLater<T>(T Value)
+            {{imports}}
+            public static partial class S
             {
-                private async ValueTask<T> Execute() { await Task.Yield(); return Value; }
-            }
-            [Step] public partial record Close(int Value) { private void Execute() { } }
-            [Step] public partial record CloseLater(int Value)
-            {
-                private async ValueTask Execute() => await Task.Yield();
-            }
-            [Step] public partial record Same<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record Open(IStep<dynamic> Child)
-            {
-                private IStep<int> Execute() => Child.Then(x => Steps.Take(2000 + (int)x));
+                [Step] public partial record Take(int Value) { private int Execute() => Value; }
+                [Step] public partial record Box(object Value) { private object Execute() => Value; }
+                [Step] public partial record Hold(object Value) { private int Execute() => 1; }
+                [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+                [Step] public partial record GiveLater<T>(T Value)
+                {
+                    private async ValueTask<T> Execute() { await Task.Yield(); return Value; }
+                }
+                [Step] public partial record Close(int Value) { private void Execute() { } }
+                [Step] public partial record CloseLater(int Value)
+                {
+                    private async ValueTask Execute() => await Task.Yield();
+                }
+                [Step] public partial record Same<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record Open(IStep<dynamic> Child)
+                {
+                    private IStep<int> Execute() => Child.Then(x => S.Take(2000 + (int)x));
+                }
             }
             public sealed record Checked;
-            [Step] public sealed partial record Check([Ensures<Checked>] object Item) { private static bool IsChecked([Proves<Checked>] object item) => true; private IStep<Unit> Execute() => IsChecked(Item) ? Flow.Ok() : Flow.Error("unchecked"); }
-            [Step] public partial record Use([Requires<Checked>] object Item) { private int Execute() => 1; }
+            public static partial class S
+            {
+                [Step] public sealed partial record Check([Ensures<Checked>] object Item) { private static bool IsChecked([Proves<Checked>] object item) => true; private IStep<Unit> Execute() => IsChecked(Item) ? Flow.Ok() : Flow.Error("unchecked"); }
+                [Step] public partial record Use([Requires<Checked>] object Item) { private int Execute() => 1; }
+            }
             public delegate dynamic Opener();
             public abstract record IndexedBase { public dynamic this[int index] => 4; }
             public sealed record Indexed(string? Name = "name") : IndexedBase;
@@ -663,13 +735,16 @@ public sealed class DynamicValueTests
                 public bool TryOpen(out dynamic value) => (value = Any) != null;
             }
             public static class NumberExtensions { public static dynamic Peek(this int value) => value; }
-            [Step] public partial record Label<T>(object Text, IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record Tag<T>(IStep<T> Child, string Text) { private IStep<T> Execute() => Child; }
-            [Step] public partial record ReadRow(int Value) { private Row Execute() => new(Value); }
-            [Step] public partial record Fail
+            public static partial class S
             {
-                public sealed record Denied;
-                private Result<int> Execute() => Flow.Error(new Denied());
+                [Step] public partial record Label<T>(object Text, IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record Tag<T>(IStep<T> Child, string Text) { private IStep<T> Execute() => Child; }
+                [Step] public partial record ReadRow(int Value) { private Row Execute() => new(Value); }
+                [Step] public partial record Fail
+                {
+                    public sealed record Denied;
+                    private Result<int> Execute() => Flow.Error(new Denied());
+                }
             }
             [Step] public partial record Composition(dynamic Value, string? Text)
             {
@@ -698,15 +773,18 @@ public sealed class DynamicValueTests
             using System.Threading.Tasks;
             using Foam;
             namespace Library;
-            [Step] public partial record Take(int Value) { private int Execute() => Value; }
-            [Step] public partial record GiveLater<T>(T Value)
+            public static partial class S
             {
-                private async ValueTask<T> Execute() { await Task.Yield(); return Value; }
-            }
-            [Step] public partial record Same<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record Open(IStep<dynamic> Child)
-            {
-                private IStep<int> Execute() => Child.Then(x => Steps.Take((int)(x + 1)));
+                [Step] public partial record Take(int Value) { private int Execute() => Value; }
+                [Step] public partial record GiveLater<T>(T Value)
+                {
+                    private async ValueTask<T> Execute() { await Task.Yield(); return Value; }
+                }
+                [Step] public partial record Same<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record Open(IStep<dynamic> Child)
+                {
+                    private IStep<int> Execute() => Child.Then(x => S.Take((int)(x + 1)));
+                }
             }
             """,
             "Library");

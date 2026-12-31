@@ -9,9 +9,12 @@ public sealed class WrapperChildNullabilityTests
 
         namespace Wrappers;
 
-        [Step] public sealed partial record Pass<T>(IStep<T> Next)
+        public static partial class S
         {
-            private IStep<T> Execute() => Next;
+            [Step] public sealed partial record Pass<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next;
+            }
         }
         """;
 
@@ -106,22 +109,26 @@ public sealed class WrapperChildNullabilityTests
                 $$"""
                 using System.Collections.Generic;
                 using Foam;
-                using static App.Steps;
+                using static App.SExtensions;
                 using static Foam.Flow;
-                using static Wrappers.Steps;
+                using static Wrappers.SExtensions;
+                {{(imported ? "using static Wrappers.Steps;" : "")}}
 
                 namespace App;
 
                 public sealed record Project(int Id);
 
-                [Step] public readonly partial record struct Find(int Id)
+                public static partial class S
                 {
-                    private Project? Execute() => Id > 0 ? new(Id) : null;
-                }
+                    [Step] public readonly partial record struct Find(int Id)
+                    {
+                        private Project? Execute() => Id > 0 ? new(Id) : null;
+                    }
 
-                [Step] public sealed partial record Open(int Id)
-                {
-                    private Project Execute() => new(Id);
+                    [Step] public sealed partial record Open(int Id)
+                    {
+                        private Project Execute() => new(Id);
+                    }
                 }
 
                 {{marker}} public sealed partial record Run(int Id)

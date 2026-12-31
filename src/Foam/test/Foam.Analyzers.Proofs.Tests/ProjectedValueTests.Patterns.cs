@@ -102,7 +102,7 @@ public sealed partial class ProjectedValueTests
         "i")]
     [InlineData("from b in LoadBox(Id) let n = b.First.Id from r in b.First.Scale(n) is { } i" + CheckAndRead, "i")]
     [InlineData(Load + "b.First.Take(b.Loader) is { } i" + CheckAndRead, "i")]
-    [InlineData(Load + "b.First.Load<LoadBox>(1) is { } i" + CheckAndRead, "i")]
+    [InlineData(Load + "b.First.Load<Boxes.S.LoadBox>(1) is { } i" + CheckAndRead, "i")]
     // C# selects another extension member once the step has its interface.
     [InlineData("Shared.Loader is (var i, _) ? CanRead(i).Then(_ => Read(i)) : Refuse(2)", "i")]
     [InlineData("Shared.Loader is var (i, _) ? CanRead(i).Then(_ => Read(i)) : Refuse(2)", "i")]
@@ -117,9 +117,9 @@ public sealed partial class ProjectedValueTests
     [InlineData(Load + "b.Loader[^1] is { } i" + CheckAndRead, "i")]
     [InlineData(Load + "b.Loader is var s && s[0] is { } i" + CheckAndRead, "i")]
     [InlineData("from b in LoadBox(Id) let i = b.Loader[0] " + CheckThenRead, "i")]
-    [InlineData(Load + "Boxes.LoadBox.Fetch(b.First) is { } i" + CheckAndRead, "i")]
+    [InlineData(Load + "Boxes.S.LoadBox.Fetch(b.First) is { } i" + CheckAndRead, "i")]
     [InlineData(
-        Load + "b.Any is (Boxes.LoadBoxClass or IStep<Box>) and var s && Other.Take(s) is { } i" + CheckAndRead,
+        Load + "b.Any is (Boxes.S.LoadBoxClass or IStep<Box>) and var s && Other.Take(s) is { } i" + CheckAndRead,
         "i")]
     public void Link_Should_RequireTheCheck_When_APatternNamesAnotherValue(string plan, string argument)
         => AssertError(Caller(plan), "FOAM401", argument);

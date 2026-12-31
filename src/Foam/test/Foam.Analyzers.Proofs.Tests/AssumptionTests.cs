@@ -11,33 +11,36 @@ public sealed class AssumptionTests
     private const string Library = """
         using Foam;
         using static Foam.Flow;
-        using static Projects.Steps;
+        using static Projects.SExtensions;
         namespace Projects;
         public sealed class Writable;
         public sealed class Active;
         public sealed record Project(int Id, string Name);
         public sealed record NameTaken(string Name);
-        [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+        public static partial class S
         {
-            private static bool IsWritable([Proves<Writable>] Project project) => true;
+            [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+            {
+                private static bool IsWritable([Proves<Writable>] Project project) => true;
 
-            private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error("unchecked");
-        }
-        [Step] public readonly partial record struct Rename(
-            [Requires<Writable>, Requires<Active>] Project Project,
-            string Name)
-        {
-            private Result<Project> Execute()
-                => Name == "taken" ? Error(new NameTaken(Name)) : Ok(Project with { Name = Name });
-        }
-        [Step] public readonly partial record struct Echo<T>([Requires<Writable>] T Value)
-        {
-            private T Execute() => Value;
-        }
-        [Step] public sealed partial record Pass<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
-        [Step] public sealed partial record Guard<T>(IStep<T> Next, [Requires<Writable>] Project Project)
-        {
-            private IStep<T> Execute() => Next;
+                private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error("unchecked");
+            }
+            [Step] public readonly partial record struct Rename(
+                [Requires<Writable>, Requires<Active>] Project Project,
+                string Name)
+            {
+                private Result<Project> Execute()
+                    => Name == "taken" ? Error(new NameTaken(Name)) : Ok(Project with { Name = Name });
+            }
+            [Step] public readonly partial record struct Echo<T>([Requires<Writable>] T Value)
+            {
+                private T Execute() => Value;
+            }
+            [Step] public sealed partial record Pass<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
+            [Step] public sealed partial record Guard<T>(IStep<T> Next, [Requires<Writable>] Project Project)
+            {
+                private IStep<T> Execute() => Next;
+            }
         }
         """;
 
@@ -59,7 +62,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             """
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             namespace Tests;
             [Step] public sealed partial record CountLetters([Requires<Writable>] string Text)
             {
@@ -68,10 +71,10 @@ public sealed class AssumptionTests
             [Step] public sealed partial record Trim(string Text) { private string Execute() => Text.Trim(); }
             public static class Test
             {
-                public static Rename.Result Run(Project project)
+                public static Projects.S.Rename.Result Run(Project project)
                     => Runner.Run(Rename(project, "Launch").Assume<Writable>().Assume<Active>());
-                public static Rename.Result RunAgain(Project project)
-                    => Runner.Run(new Rename(project, "Launch").Assume<Active>().Assume<Writable>());
+                public static Projects.S.Rename.Result RunAgain(Project project)
+                    => Runner.Run(new Projects.S.Rename(project, "Launch").Assume<Active>().Assume<Writable>());
             }
             """);
 
@@ -106,7 +109,7 @@ public sealed class AssumptionTests
                 internal static class __FoamAssumptions
                 {
                     [global::System.CodeDom.Compiler.GeneratedCode("Foam", "1")]
-                    public static global::Projects.Rename Assume<TCondition>(this global::Projects.Rename step) => step;
+                    public static global::Projects.S.Rename Assume<TCondition>(this global::Projects.S.Rename step) => step;
                 }
             }
 
@@ -148,7 +151,7 @@ public sealed class AssumptionTests
             """
             using Foam;
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             namespace Tests;
             [Step] public sealed partial record CountLetters([Requires<Writable>] string Text)
             {
@@ -180,7 +183,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             $$"""
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             namespace Tests;
             [Step] public sealed partial record Trim(string Text) { private string Execute() => Text.Trim(); }
             public static class Test { public static object Run(Project project) => {{expression}}; }
@@ -231,7 +234,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             $$"""
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             {{step}}
             public static class Test
             {
@@ -313,7 +316,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             $$"""
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             public static class Test
             {
                 public static object? First() => Runner.Run({{first}}.Assume<Writable>()).Value;
@@ -330,7 +333,7 @@ public sealed class AssumptionTests
         // assert
         run.AssertValid();
         Assert.Contains(
-            $"public static global::Projects.Echo<{argument}> Assume<TCondition>(",
+            $"public static global::Projects.S.Echo<{argument}> Assume<TCondition>(",
             run.GetSource(FileName),
             StringComparison.Ordinal);
         Assert.Equal(2, run.GetSource(FileName).Split("Assume<TCondition>").Length);
@@ -341,7 +344,7 @@ public sealed class AssumptionTests
     [InlineData("Pass(Rename(project, \"x\").Assume<Writable>().Assume<Active>())")]
     [InlineData("new[] { \"x\" }.Select(name => Rename(project, name).Assume<Writable>())")]
     [InlineData("Echo(Echo(1).Assume<Writable>().Value).Assume<Writable>()")]
-    [InlineData("global::Projects.Steps.Rename(project, \"x\").Assume<global::Projects.Writable>()")]
+    [InlineData("global::Projects.S.Rename(project, \"x\").Assume<global::Projects.Writable>()")]
     public void Generate_Should_FindTheStep_When_TheReceiverIsNotAPlainCall(string expression)
     {
         // arrange
@@ -349,7 +352,7 @@ public sealed class AssumptionTests
             $$"""
             using System.Linq;
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             public static class Test { public static object Run(Project project) => {{expression}}; }
             """);
 
@@ -367,28 +370,31 @@ public sealed class AssumptionTests
         var library = CreateLibrary();
         const string helper = """
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Consumer")]
             namespace Helpers;
-            [Step] public sealed partial record CountLetters([Requires<Writable>] string Text)
+            public static partial class S
             {
-                private int Execute() => Text.Length;
+                [Step] public sealed partial record CountLetters([Requires<Writable>] string Text)
+                {
+                    private int Execute() => Text.Length;
+                }
             }
             public static class Prepared
             {
-                public static Rename Create(Project project) => Rename(project, "x").Assume<Writable>().Assume<Active>();
+                public static Projects.S.Rename Create(Project project) => Rename(project, "x").Assume<Writable>().Assume<Active>();
             }
             """;
         var helpers = CreateTest(helper, "Helpers", library).Run().EmitReference();
         var test = CreateTest(
             """
             using Projects;
-            using static Helpers.Steps;
-            using static Projects.Steps;
+            using static Helpers.SExtensions;
+            using static Projects.SExtensions;
             public static class Test
             {
-                public static Rename Create(Project project) => Rename(project, "x").Assume<Writable>();
-                public static Helpers.CountLetters Count() => CountLetters("x").Assume<Writable>();
+                public static Projects.S.Rename Create(Project project) => Rename(project, "x").Assume<Writable>();
+                public static Helpers.S.CountLetters Count() => CountLetters("x").Assume<Writable>();
             }
             """,
             reference: library);
@@ -409,7 +415,7 @@ public sealed class AssumptionTests
             """
             extern alias projects;
             using projects::Projects;
-            using static projects::Projects.Steps;
+            using static projects::Projects.SExtensions;
             public static class Test
             {
                 public static object Run(Project project) => Rename(project, "x").Assume<Writable>();
@@ -431,7 +437,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             """
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             namespace Microsoft.CodeAnalysis { internal sealed class EmbeddedAttribute : System.Attribute; }
             public static class Test
             {
@@ -551,7 +557,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             $$"""
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             {{declaration}}
             public static class Test
             {
@@ -579,7 +585,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             $$"""
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             public static class Test { {{member}} }
             """);
 
@@ -593,26 +599,26 @@ public sealed class AssumptionTests
 
     // Another step has a method, so C# compares the receiver with it.
     [Theory]
-    [InlineData("public static object Run<T>(T value) => Echo(value).Assume<Writable>();", "Echo<T>")]
+    [InlineData("public static object Run<T>(T value) => Echo(value).Assume<Writable>();", "S.Echo<T>")]
     [InlineData(
         "private sealed record Hidden; public static object Run() => Echo(new Hidden()).Assume<Writable>();",
-        "Echo<Test.Hidden>")]
-    [InlineData("public static object Run(Project p) => Guard(new Local(1), p).Assume<Writable>();", "Guard<int>")]
+        "S.Echo<Test.Hidden>")]
+    [InlineData("public static object Run(Project p) => Guard(new Local(1), p).Assume<Writable>();", "S.Guard<int>")]
     [InlineData(
         "public static object Run(Project p) { var child = Echo(1L).Assume<Writable>(); return Guard(child, p).Assume<Writable>(); }",
-        "Guard<long>",
-        "Echo<long>")]
+        "S.Guard<long>",
+        "S.Echo<long>")]
     [InlineData("public static object Run() => new Named<int>(1).Assume<Writable>();", "Named<int>")]
     public void Generate_Should_FailAtTheCall_When_TheStepHasNoMethod(
         string member,
         string receiver,
-        string other = "Rename")
+        string other = "S.Rename")
     {
         // arrange
         var test = CreateTest(
             $$"""
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             [Step] public sealed partial record Local(int Id) { private int Execute() => Id; }
             [Step] public sealed partial record Named<T>([Requires<Writable>] T Id)
             {
@@ -621,7 +627,7 @@ public sealed class AssumptionTests
             }
             public static class Test
             {
-                public static object Rename(Project p) => new Rename(p, "x").Assume<Writable>();
+                public static object Rename(Project p) => new Projects.S.Rename(p, "x").Assume<Writable>();
                 {{member}}
             }
             """);
@@ -649,7 +655,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             $$"""
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             [Step] public sealed partial record Local(int Id) { private int Execute() => Id; }
             public static class Test
             {
@@ -670,7 +676,7 @@ public sealed class AssumptionTests
 
     [Theory]
     [InlineData("Rename(P, \"x\").Assume<Writable>().Assume<Active>()")]
-    [InlineData("new Rename(P, \"x\").Assume<Writable>().Assume<Active>()")]
+    [InlineData("new Projects.S.Rename(P, \"x\").Assume<Writable>().Assume<Active>()")]
     [InlineData("Ok(1).Then(_ => Rename(P, \"x\").Assume<Writable>().Assume<Active>())")]
     [InlineData("from a in Rename(P, \"x\").Assume<Writable>().Assume<Active>() select a")]
     [InlineData("from a in Ok(1) from b in Rename(P, \"x\").Assume<Writable>().Assume<Active>() select b")]
@@ -678,7 +684,7 @@ public sealed class AssumptionTests
     [InlineData("Rename(P, \"x\").Assume<Writable>().Assume<Active>().Map(a => a)")]
     [InlineData("P.Id > 1 ? Rename(P, \"x\").Assume<Writable>().Assume<Active>() : Ok(P)")]
     [InlineData("Local(P).Assume<Writable>()")]
-    [InlineData("new Local(P).Assume<Writable>()")]
+    [InlineData("new Tests.S.Local(P).Assume<Writable>()")]
     [InlineData("Ok(1).Then(_ => Local(P).Assume<Writable>())")]
     [InlineData("from a in Local(P).Assume<Writable>() select a")]
     [InlineData("Pass(Local(P).Assume<Writable>())")]
@@ -730,12 +736,15 @@ public sealed class AssumptionTests
         var test = CreateTest(
             """
             using Projects;
-            using static Tests.Steps;
+            using static Tests.SExtensions;
             namespace Tests;
-            [Step] public sealed partial record Local([Requires<Writable>] Project P)
+            public static partial class S
             {
-                public Local Assume<T>() => this;
-                private Project Execute() => P;
+                [Step] public sealed partial record Local([Requires<Writable>] Project P)
+                {
+                    public Local Assume<T>() => this;
+                    private Project Execute() => P;
+                }
             }
             [Step] public sealed partial record Compose(Project P)
             {
@@ -756,15 +765,21 @@ public sealed class AssumptionTests
             $$"""
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
-            using static Tests.Steps;
+            using static Projects.SExtensions;
+            using static Tests.SExtensions;
             namespace Tests;
-            [Step] public sealed partial record Local([Requires<Writable>] Project P) { private Project Execute() => P; }
-            // Its method is an extension, because the name is taken.
-            [Step] public sealed partial record Named([Requires<Writable>] Project P)
+            public static partial class S
             {
-                public int Assume => 1;
-                private Project Execute() => P;
+                [Step] public sealed partial record Local([Requires<Writable>] Project P) { private Project Execute() => P; }
+            }
+            // Its method is an extension, because the name is taken.
+            public static partial class S
+            {
+                [Step] public sealed partial record Named([Requires<Writable>] Project P)
+                {
+                    public int Assume => 1;
+                    private Project Execute() => P;
+                }
             }
             [Step] public sealed partial record Compose(Project P) { private IStep<Project> Execute() => {{body}}; }
             """);
@@ -777,7 +792,7 @@ public sealed class AssumptionTests
             """
             using System.Threading.Tasks;
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             [Step] public sealed partial record RunRename(Project P)
             {
                 private async Task<string> Execute(StepContext context)
@@ -803,7 +818,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             """
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             [Step] public sealed partial record Read([Requires<Writable>] int Id) { private int Execute() => Id; }
             public static class Test
             {
@@ -818,9 +833,9 @@ public sealed class AssumptionTests
         var unrelated = test.Run();
         test.Replace(
             "Other.cs",
-            "class Helper { object Get(Projects.Project p) => Projects.Steps.Rename(p, \"y\").Assume<int>(); }");
+            "using Projects; class Helper { object Get(Project p) => S.Rename(p, \"y\").Assume<int>(); }");
         var sameStep = test.Run();
-        test.Replace("Other.cs", "class Helper { object Get() => Projects.Steps.Echo(1).Assume<int>(); }");
+        test.Replace("Other.cs", "using Projects; class Helper { object Get() => S.Echo(1).Assume<int>(); }");
         var otherStep = test.Run();
 
         // assert
@@ -845,7 +860,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             """
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             [Step] public sealed partial record Read([Requires<Writable>] int Id) { private int Execute() => Id; }
             """,
             languageVersion: LanguageVersion.CSharp13);
@@ -854,7 +869,7 @@ public sealed class AssumptionTests
             public static class Test
             {
                 public static object Run(Projects.Project project)
-                    => Projects.Steps.Rename(project, "x").Assume<Projects.Writable>();
+                    => Projects.S.Rename(project, "x").Assume<Projects.Writable>();
             }
             """,
             "Test.cs");
@@ -874,7 +889,7 @@ public sealed class AssumptionTests
         var test = CreateTest(
             """
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             public static class Test
             {
                 public static object Run(Project project) => Rename(project, "x").Assume<Writable>();

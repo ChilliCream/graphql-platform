@@ -29,9 +29,12 @@ public sealed partial class OverloadTests
 
         namespace Library
         {
-            [Foam.Step] public sealed partial record Around<T>(Foam.IStep<T> Next)
+            public static partial class S
             {
-                private Foam.IStep<T> Execute() => Next;
+                [Foam.Step] public sealed partial record Around<T>(Foam.IStep<T> Next)
+                {
+                    private Foam.IStep<T> Execute() => Next;
+                }
             }
         }
         """;
@@ -39,28 +42,24 @@ public sealed partial class OverloadTests
     [Theory]
     // The helper is less specific than the step, in every form that takes over the type of the value.
     [InlineData(HelperInQuery, ProjectStep, EntityHelper, "N0.Load, project")]
+    [InlineData(HelperInWhenAll + ".Then(a => S.Note(a))", ProjectStep, EntityHelper, "N0.Load, N0.Load, project11")]
     [InlineData(
-        HelperInWhenAll + ".Then(a => Steps.Note(a))",
-        ProjectStep,
-        EntityHelper,
-        "N0.Load, N0.Load, project11")]
-    [InlineData(
-        "Flow.Ok(Project).Then(Load).Map(a => a).Then(a => Steps.Note(Describe.It(a)))",
+        "Flow.Ok(Project).Then(Load).Map(a => a).Then(a => S.Note(Describe.It(a)))",
         ProjectStep,
         EntityHelper,
         "N0.Load, project")]
     [InlineData(
-        "Load(Project).Then(a => a is { } b ? Steps.Note(Describe.It(b)) : Steps.Note(\"none\"))",
+        "Load(Project).Then(a => a is { } b ? S.Note(Describe.It(b)) : S.Note(\"none\"))",
         ProjectStep,
         EntityHelper,
         "N0.Load, project")]
     [InlineData(
-        "Library.Steps.Around(Load(Project)).Map(a => a).Then(a => Steps.Note(Describe.It(a)))",
+        "Library.S.Around(Load(Project)).Map(a => a).Then(a => S.Note(Describe.It(a)))",
         ProjectStep,
         EntityHelper,
         "N0.Load, project")]
     [InlineData(
-        "Load(Project).Around().Map(a => a).Then(a => Steps.Note(Describe.It(a)))",
+        "Load(Project).Around().Map(a => a).Then(a => S.Note(Describe.It(a)))",
         ProjectStep,
         EntityHelper,
         "N0.Load, project")]
@@ -168,7 +167,7 @@ public sealed partial class OverloadTests
     {
         const string ImportHelper = "using static App.Helper;\n";
         var declaration = $"static {helper} => default!;";
-        var steps = Declare([step], layout, static _ => true);
+        var steps = DeclareGroupedOverload(0, step, layout);
         var library = new CompilationTest(
             OverloadObservation.Model + ReferencedWrapper + (layout == Layout.Referenced ? steps : ""),
             "Library").Run();
@@ -185,7 +184,7 @@ public sealed partial class OverloadTests
         var caller = DeclareCaller(
             body,
             "string",
-            "using Library;\nusing static N0.Steps;\n" + (place == HelperPlace.Import ? ImportHelper : ""),
+            "using Library;\nusing static N0.SExtensions;\n" + (place == HelperPlace.Import ? ImportHelper : ""),
             place == HelperPlace.NearerImport ? ImportHelper : "");
         if (place == HelperPlace.Member)
         {

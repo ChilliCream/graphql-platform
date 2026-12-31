@@ -12,18 +12,21 @@ public class FixedExecutionTests
         var test = new CompilationTest("""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
 
-            [Step]
-            internal readonly partial record struct Plus(int Value)
+            public static partial class S
             {
-                private Result<int> Execute() => Ok(Value + 1);
-            }
+                [Step]
+                internal readonly partial record struct Plus(int Value)
+                {
+                    private Result<int> Execute() => Ok(Value + 1);
+                }
 
-            [Step]
-            internal readonly partial record struct LengthOf(string Text)
-            {
-                private Result<int> Execute() => Ok(Text.Length);
+                [Step]
+                internal readonly partial record struct LengthOf(string Text)
+                {
+                    private Result<int> Execute() => Ok(Text.Length);
+                }
             }
 
             [Step]
@@ -50,24 +53,27 @@ public class FixedExecutionTests
         var test = new CompilationTest("""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
 
-            [Step]
-            internal readonly partial record struct Plus(int Value)
+            public static partial class S
             {
-                private Result<int> Execute() => Ok(Value + 1);
-            }
+                [Step]
+                internal readonly partial record struct Plus(int Value)
+                {
+                    private Result<int> Execute() => Ok(Value + 1);
+                }
 
-            [Step]
-            internal readonly partial record struct Maybe(string? Value)
-            {
-                private Result<string?> Execute() => Ok(Value);
-            }
+                [Step]
+                internal readonly partial record struct Maybe(string? Value)
+                {
+                    private Result<string?> Execute() => Ok(Value);
+                }
 
-            [Step]
-            internal readonly partial record struct Text(string Value)
-            {
-                private Result<int> Execute() => Ok(Value.Length);
+                [Step]
+                internal readonly partial record struct Text(string Value)
+                {
+                    private Result<int> Execute() => Ok(Value.Length);
+                }
             }
 
             [Step]

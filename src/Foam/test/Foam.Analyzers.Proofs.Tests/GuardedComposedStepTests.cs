@@ -14,46 +14,49 @@ public sealed class GuardedComposedStepTests
         internal sealed class Hidden;
         public sealed record Missing;
 
-        [Step] public sealed partial record Check([Ensures<Ready>] int Value)
+        public static partial class S
         {
-            private static bool IsReady([Proves<Ready>] int value) => true;
+            [Step] public sealed partial record Check([Ensures<Ready>] int Value)
+            {
+                private static bool IsReady([Proves<Ready>] int value) => true;
 
-            private IStep<Unit> Execute() => IsReady(Value) ? Ok() : Error("unchecked");
-        }
+                private IStep<Unit> Execute() => IsReady(Value) ? Ok() : Error("unchecked");
+            }
 
-        [Step] public sealed partial record Work([Requires<Ready>] int Value)
-        {
-            private void Execute() { }
-        }
+            [Step] public sealed partial record Work([Requires<Ready>] int Value)
+            {
+                private void Execute() { }
+            }
 
-        [Step] public sealed partial record HiddenWork([Requires<Hidden>] int Value)
-        {
-            private void Execute() { }
-        }
+            [Step] public sealed partial record HiddenWork([Requires<Hidden>] int Value)
+            {
+                private void Execute() { }
+            }
 
-        [Step, Requires<Ready>] public sealed partial record ScopedWork
-        {
-            private void Execute() { }
-        }
+            [Step, Requires<Ready>] public sealed partial record ScopedWork
+            {
+                private void Execute() { }
+            }
 
-        [Step] public sealed partial record Unguarded
-        {
-            private void Execute() { }
-        }
+            [Step] public sealed partial record Unguarded
+            {
+                private void Execute() { }
+            }
 
-        [Step] public sealed partial record WorkWith<T>([Requires(nameof(T))] int Value)
-        {
-            private void Execute() { }
-        }
+            [Step] public sealed partial record WorkWith<T>([Requires(nameof(T))] int Value)
+            {
+                private void Execute() { }
+            }
 
-        [Step] public sealed partial record Refuse
-        {
-            private Result<Unit> Execute() => Error(new Missing());
-        }
+            [Step] public sealed partial record Refuse
+            {
+                private Result<Unit> Execute() => Error(new Missing());
+            }
 
-        [Step] public sealed partial record Forward(IStep<Unit> Child)
-        {
-            private IStep<Unit> Execute() => Child;
+            [Step] public sealed partial record Forward(IStep<Unit> Child)
+            {
+                private IStep<Unit> Execute() => Child;
+            }
         }
         """;
 
@@ -203,26 +206,29 @@ public sealed class GuardedComposedStepTests
             using Foam;
             using Library;
             using static Foam.Flow;
-            using static Library.Steps;
-            using static App.Steps;
+            using static Library.SExtensions;
+            using static App.SExtensions;
 
             namespace App;
 
-            [Step] public sealed partial record LocalRead
+            public static partial class S
             {
-                private void Execute() { }
+                [Step] public sealed partial record LocalRead
+                {
+                    private void Execute() { }
+                }
             }
 
-            [Step] public sealed partial record Job(int Id, Work Input, Unguarded Plain)
+            [Step] public sealed partial record Job(int Id, Library.S.Work Input, Library.S.Unguarded Plain)
             {
                 private static readonly IStep<Unit> WithoutConditions = Ok();
-                private static readonly Work Stored = new(1);
-                private static readonly Work[] Items = [Stored];
-                private static readonly WorkWith<Ready> Closed = new(1);
-                private static readonly ScopedWork Scoped = new();
-                private static readonly HiddenWork HiddenStep = new(1);
-                private readonly Work _instance = new(1);
-                private Work Property => Stored;
+                private static readonly Library.S.Work Stored = new(1);
+                private static readonly Library.S.Work[] Items = [Stored];
+                private static readonly Library.S.WorkWith<Ready> Closed = new(1);
+                private static readonly Library.S.ScopedWork Scoped = new();
+                private static readonly Library.S.HiddenWork HiddenStep = new(1);
+                private readonly Library.S.Work _instance = new(1);
+                private Library.S.Work Property => Stored;
 
                 private IStep<Unit> Execute() => {{body}};
             }

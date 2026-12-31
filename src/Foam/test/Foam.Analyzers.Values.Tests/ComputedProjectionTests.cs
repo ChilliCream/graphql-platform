@@ -5,6 +5,7 @@ using System.Text;
 using Foam.Analyzers.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Emit;
 
 namespace Foam.Analyzers.Tests;
@@ -13,25 +14,44 @@ public class ComputedProjectionTests
 {
     private const string Leaves = """
         using Foam;
+        public static partial class S
+        {
+            [Step] public partial record Number(int Value) { private int Execute() => Value; }
+            [Step] public partial record Length(string Text) { private int Execute() => Text.Length; }
+        }
+        """;
+
+    private const string LegacyLeaves = """
+        using Foam;
         [Step] public partial record Number(int Value) { private int Execute() => Value; }
         [Step] public partial record Length(string Text) { private int Execute() => Text.Length; }
         """;
 
     private const string NotNullStep = """
-        [Step] public partial record ValNN<T>(T Value) where T : notnull { private T Execute() => Value; }
+        public static partial class S
+        {
+            [Step] public partial record ValNN<T>(T Value) where T : notnull { private T Execute() => Value; }
+        }
+        """;
+
+    private const string EchoStep = """
+        public static partial class S
+        {
+            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+        }
         """;
 
     [Theory]
-    [InlineData("from x in Steps.Number(3) let s = MaybeNull(x) from z in Steps.Length(s ?? \"none\") select z")]
+    [InlineData("from x in S.Number(3) let s = MaybeNull(x) from z in S.Length(s ?? \"none\") select z")]
     [InlineData(
-        "from x in Steps.Number(3) let s = x > 5 ? \"large\" : null from z in Steps.Length(s ?? \"none\") select z")]
-    [InlineData("Steps.Number(3).Map(x => MaybeNull(x)).Then(s => Steps.Length(s ?? \"none\"))")]
-    [InlineData("Steps.Number(3).Map<int, string?>(x => MaybeNull(x)).Then(s => Steps.Length(s ?? \"none\"))")]
-    [InlineData("Steps.Number(3).Map(x => (N: x, Text: MaybeNull(x))).Then(t => Steps.Length(t.Text ?? \"none\"))")]
-    [InlineData("Steps.Number(3).Map(x => new[] { MaybeNull(x) }).Then(a => Steps.Length(a[0] ?? \"none\"))")]
+        "from x in S.Number(3) let s = x > 5 ? \"large\" : null from z in S.Length(s ?? \"none\") select z")]
+    [InlineData("S.Number(3).Map(x => MaybeNull(x)).Then(s => S.Length(s ?? \"none\"))")]
+    [InlineData("S.Number(3).Map<int, string?>(x => MaybeNull(x)).Then(s => S.Length(s ?? \"none\"))")]
+    [InlineData("S.Number(3).Map(x => (N: x, Text: MaybeNull(x))).Then(t => S.Length(t.Text ?? \"none\"))")]
+    [InlineData("S.Number(3).Map(x => new[] { MaybeNull(x) }).Then(a => S.Length(a[0] ?? \"none\"))")]
     [InlineData(
-        "Steps.Number(3).Map(x => new Box<string?[]>([MaybeNull(x)])).Then(b => Steps.Length(b.Value[0] ?? \"none\"))")]
-    [InlineData("(from x in Steps.Number(3) select MaybeNull(x)).Then(s => Steps.Length(s ?? \"none\"))")]
+        "S.Number(3).Map(x => new Box<string?[]>([MaybeNull(x)])).Then(b => S.Length(b.Value[0] ?? \"none\"))")]
+    [InlineData("(from x in S.Number(3) select MaybeNull(x)).Then(s => S.Length(s ?? \"none\"))")]
     public async Task Generate_Should_KeepNullability_When_AValueIsComputed(string body)
     {
         // arrange
@@ -46,8 +66,8 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Map(x => MaybeNull(x))")]
-    [InlineData("from x in Steps.Number(3) select MaybeNull(x)")]
+    [InlineData("S.Number(3).Map(x => MaybeNull(x))")]
+    [InlineData("from x in S.Number(3) select MaybeNull(x)")]
     public void Generate_Should_UseTheDeclaredResultType_When_TheProjectionIsTerminal(string body)
     {
         // arrange
@@ -62,25 +82,25 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("from x in Steps.Number(9) let t = (N: x, S: MaybeNull(x)) from z in Steps.Length(t.S ?? \"\") select z", "int")]
-    [InlineData("(from x in Steps.Number(9) select (N: x, S: MaybeNull(x))).Then(t => Steps.Length(t.S ?? \"\"))", "int")]
-    [InlineData("from x in Steps.Number(9) let s = Identity(MaybeNull(x)) from n in Steps.Length(s) select n", "int")]
-    [InlineData("(from x in Steps.Number(9) select x switch { 1 => null, _ => \"large\" }).Then(s => Steps.Length(s))", "int")]
-    [InlineData("from x in Steps.Number(9) let s = (string?)MaybeNull(x) from n in Steps.Length(s) select n", "int")]
-    [InlineData("(from x in Steps.Number(9) select Wrap(MaybeNull(x)).Value).Then(s => Steps.Length(s))", "int")]
-    [InlineData("from x in Steps.Number(9) let s = ReadBox(x).Value from n in Steps.Length(s) select n", "int")]
-    [InlineData("(from x in Steps.Number(9) select ReadList(x)[0]).Then(s => Steps.Length(s))", "int")]
-    [InlineData("(from x in Steps.Number(9) select MaybeNull(x)).Then(s => Steps.Length(s))", "int")]
-    [InlineData("from x in Steps.Number(9) let s = MaybeNull(x) from n in Steps.Length(s) select n", "int")]
-    [InlineData("(from x in Steps.Number(9) select MaybeNull(x)).Map(s => s.Length)", "int")]
-    [InlineData("Steps.Echo(from x in Steps.Number(9) select MaybeNull(x))", "string")]
-    [InlineData("(from x in Steps.Number(9) let s = MaybeNull(x) select s).Map(s => s.Length)", "int")]
-    [InlineData("(from x in Steps.Number(9) select MaybeNull(x)).Do(s => Steps.Length(s)).Map(s => 1)", "int")]
-    [InlineData("from x in Steps.Number(3) let s = MaybeNull(x) select s?.Trim()", "string")]
+    [InlineData("from x in S.Number(9) let t = (N: x, S: MaybeNull(x)) from z in S.Length(t.S ?? \"\") select z", "int")]
+    [InlineData("(from x in S.Number(9) select (N: x, S: MaybeNull(x))).Then(t => S.Length(t.S ?? \"\"))", "int")]
+    [InlineData("from x in S.Number(9) let s = Identity(MaybeNull(x)) from n in S.Length(s) select n", "int")]
+    [InlineData("(from x in S.Number(9) select x switch { 1 => null, _ => \"large\" }).Then(s => S.Length(s))", "int")]
+    [InlineData("from x in S.Number(9) let s = (string?)MaybeNull(x) from n in S.Length(s) select n", "int")]
+    [InlineData("(from x in S.Number(9) select Wrap(MaybeNull(x)).Value).Then(s => S.Length(s))", "int")]
+    [InlineData("from x in S.Number(9) let s = ReadBox(x).Value from n in S.Length(s) select n", "int")]
+    [InlineData("(from x in S.Number(9) select ReadList(x)[0]).Then(s => S.Length(s))", "int")]
+    [InlineData("(from x in S.Number(9) select MaybeNull(x)).Then(s => S.Length(s))", "int")]
+    [InlineData("from x in S.Number(9) let s = MaybeNull(x) from n in S.Length(s) select n", "int")]
+    [InlineData("(from x in S.Number(9) select MaybeNull(x)).Map(s => s.Length)", "int")]
+    [InlineData("S.Echo(from x in S.Number(9) select MaybeNull(x))", "string")]
+    [InlineData("(from x in S.Number(9) let s = MaybeNull(x) select s).Map(s => s.Length)", "int")]
+    [InlineData("(from x in S.Number(9) select MaybeNull(x)).Do(s => S.Length(s)).Map(s => 1)", "int")]
+    [InlineData("from x in S.Number(3) let s = MaybeNull(x) select s?.Trim()", "string")]
     public void Generate_Should_NotIntroduceNullableWarnings_When_AQueryProjectsANullableValue(string body, string resultType)
     {
         // arrange
-        var test = CreateTest(body, "[Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }",
+        var test = CreateTest(body, EchoStep,
             resultType: resultType);
 
         // act
@@ -92,14 +112,14 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Map(x => MaybeNull(x))")]
-    [InlineData("Steps.Number(3).Map(x => MaybeNull(x)).Then(s => Flow.Ok(s))")]
-    [InlineData("Steps.Number(3).Map(x => MaybeNull(x)).Then(s => Flow.Ok(s?.Trim()))")]
-    [InlineData("Steps.Number(3).Map(x => MaybeNull(x)).Then(s => Flow.Ok(s ?? MaybeNull(1)))")]
-    [InlineData("Steps.Number(3).Map(x => MaybeNull(x)).Then(s => Flow.Ok(Identity(s)))")]
-    [InlineData("Steps.Number(3).Map(x => { return MaybeNull(x); }).Then(s => Flow.Ok(s))")]
-    [InlineData("Steps.Number(3).Map(x => { return MaybeNull(x); })")]
-    [InlineData("Steps.Number(3).Map(x => { return x > 100 ? \"a\" : null; })")]
+    [InlineData("S.Number(3).Map(x => MaybeNull(x))")]
+    [InlineData("S.Number(3).Map(x => MaybeNull(x)).Then(s => Flow.Ok(s))")]
+    [InlineData("S.Number(3).Map(x => MaybeNull(x)).Then(s => Flow.Ok(s?.Trim()))")]
+    [InlineData("S.Number(3).Map(x => MaybeNull(x)).Then(s => Flow.Ok(s ?? MaybeNull(1)))")]
+    [InlineData("S.Number(3).Map(x => MaybeNull(x)).Then(s => Flow.Ok(Identity(s)))")]
+    [InlineData("S.Number(3).Map(x => { return MaybeNull(x); }).Then(s => Flow.Ok(s))")]
+    [InlineData("S.Number(3).Map(x => { return MaybeNull(x); })")]
+    [InlineData("S.Number(3).Map(x => { return x > 100 ? \"a\" : null; })")]
     public void Generate_Should_KeepOnlyTheAuthoredWarning_When_ExecuteNarrowsAMapResult(string body)
     {
         // arrange
@@ -155,7 +175,7 @@ public class ComputedProjectionTests
     public void Generate_Should_NotThrow_When_AMapSlotTypeTextDoesNotParse()
     {
         // arrange
-        var test = CreateTest("(from x in Steps.Number(3) let t = (x, x + 1) select t).Map(t => t.Item1 + t.Item2)");
+        var test = CreateTest("(from x in S.Number(3) let t = (x, x + 1) select t).Map(t => t.Item1 + t.Item2)");
 
         // act
         var run = test.Run(allowAuthoredErrors: true);
@@ -170,13 +190,16 @@ public class ComputedProjectionTests
     public void Generate_Should_KeepTheNeighbourPlan_When_AMapSlotTypeTextDoesNotParse()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Map(x => x + 1).Then(y => Steps.Number(y))");
+        var test = CreateTest("S.Number(3).Map(x => x + 1).Then(y => S.Number(y))");
         test.Add("""
             using Foam;
-            [Step] public partial record Broken(int Value)
+            public static partial class S
             {
-                private IStep<int> Execute() =>
-                    (from x in Steps.Number(Value) let t = (x, x + 1) select t).Map(t => t.Item1 + t.Item2);
+                [Step] public partial record Broken(int Value)
+                {
+                    private IStep<int> Execute() =>
+                        (from x in S.Number(Value) let t = (x, x + 1) select t).Map(t => t.Item1 + t.Item2);
+                }
             }
             """, "Broken.cs");
 
@@ -207,7 +230,7 @@ public class ComputedProjectionTests
         NullableContextOptions nullable, string projection, string slot, string argument, string slotType)
     {
         // arrange
-        var test = CreateTest($"Steps.Number(3).Map(x => {projection}).Then({slot} => Steps.Length({argument}))",
+        var test = CreateTest($"S.Number(3).Map(x => {projection}).Then({slot} => S.Length({argument}))",
             nullable: nullable);
         test.Add("""
             #nullable enable annotations
@@ -234,14 +257,17 @@ public class ComputedProjectionTests
     public async Task Generate_Should_NotAddNullableWarnings_When_AGenericWrapperComposesAMappedChild()
     {
         // arrange
-        var test = CreateTest("Steps.G(Steps.Number(3))", """
-            [Step] public partial record Echo<T>(IStep<T> Child)
+        var test = CreateTest("S.G(S.Number(3))", """
+            public static partial class S
             {
-                private IStep<T> Execute() => Child;
-            }
-            [Step] public partial record G<T>(IStep<T> Child)
-            {
-                private IStep<T> Execute() => Child.Map(x => H.Id(x)).Then(y => Steps.Echo(Flow.Ok(y)));
+                [Step] public partial record Echo<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child;
+                }
+                [Step] public partial record G<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(x => H.Id(x)).Then(y => S.Echo(Flow.Ok(y)));
+                }
             }
             public static class H
             {
@@ -255,14 +281,14 @@ public class ComputedProjectionTests
         var diagnostics = run.Output.GetDiagnostics(TestContext.Current.CancellationToken);
         var value = await RunAsync(run, static assembly =>
         {
-            var number = Activator.CreateInstance(assembly.GetType("Number", throwOnError: true)!, 3)!;
-            var wrapper = assembly.GetType("G`1", throwOnError: true)!.MakeGenericType(typeof(int));
+            var number = Activator.CreateInstance(assembly.GetType("S+Number", throwOnError: true)!, 3)!;
+            var wrapper = assembly.GetType("S+G`1", throwOnError: true)!.MakeGenericType(typeof(int));
             return (IStep<int>)Activator.CreateInstance(wrapper, number)!;
         });
 
         // assert
         Assert.Empty(diagnostics.Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning));
-        Assert.Contains("global::Echo<T>", run.GetSource("Foam.PlanNodes.G.1"));
+        Assert.Contains("global::S.Echo<T>", run.GetSource("Foam.PlanNodes.S.G.1"));
         Assert.Equal(3, value);
     }
 
@@ -273,10 +299,13 @@ public class ComputedProjectionTests
     {
         // arrange
         var parameter = acceptsNull ? "string?" : "string";
-        var test = CreateTest("Steps.Number(3).Then(x => Steps.Echo(Flow.Ok<string?>(\"v\" + x))).Then(s => Steps.Size(s))",
+        var test = CreateTest("S.Number(3).Then(x => S.Echo(Flow.Ok<string?>(\"v\" + x))).Then(s => S.Size(s))",
             $$"""
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record Size({{parameter}} Value) { private int Execute() => Value?.Length ?? -1; }
+            public static partial class S
+            {
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record Size({{parameter}} Value) { private int Execute() => Value?.Length ?? -1; }
+            }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
 
@@ -307,17 +336,20 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Echo<string>", "string")]
-    [InlineData("new Echo<string>", "string")]
-    [InlineData("Steps.Echo<string?>", "string?")]
+    [InlineData("S.Echo<string>", "string")]
+    [InlineData("new S.Echo<string>", "string")]
+    [InlineData("S.Echo<string?>", "string?")]
     public async Task Generate_Should_KeepTheWrapperType_When_TheWrapperHasAnExplicitTypeArgument(
         string wrapper, string parameter)
     {
         // arrange
-        var test = CreateTest($"Steps.Number(3).Then(x => {wrapper}(Flow.Ok<string?>(\"v\" + x))).Then(s => Steps.Size(s))",
+        var test = CreateTest($"S.Number(3).Then(x => {wrapper}(Flow.Ok<string?>(\"v\" + x))).Then(s => S.Size(s))",
             $$"""
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record Size({{parameter}} Value) { private int Execute() => Value?.Length ?? -1; }
+            public static partial class S
+            {
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record Size({{parameter}} Value) { private int Execute() => Value?.Length ?? -1; }
+            }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
 
@@ -333,10 +365,13 @@ public class ComputedProjectionTests
     public async Task Generate_Should_KeepTheNullableValueType_When_AWrapperForwardsAnExplicitOk()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Then(x => Steps.Echo(Flow.Ok<int?>(x))).Then(x => Steps.Size(x))",
+        var test = CreateTest("S.Number(3).Then(x => S.Echo(Flow.Ok<int?>(x))).Then(x => S.Size(x))",
             """
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record Size(int? Value) { private int Execute() => Value ?? -1; }
+            public static partial class S
+            {
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record Size(int? Value) { private int Execute() => Value ?? -1; }
+            }
             """);
 
         // act
@@ -347,14 +382,17 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Echo(Steps.Number(3).Map(x => MaybeNull(x)))")]
-    [InlineData("Steps.Number(3).Then(x => Steps.Val<string?>(MaybeNull(x)))")]
+    [InlineData("S.Echo(S.Number(3).Map(x => MaybeNull(x)))")]
+    [InlineData("S.Number(3).Then(x => S.Val<string?>(MaybeNull(x)))")]
     public void Generate_Should_KeepOnlyTheAuthoredWarning_When_ANullableCallEndsANonNullPlan(string body)
     {
         // arrange
         var test = CreateTest(body, """
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            }
             """, resultType: "string");
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
 
@@ -369,10 +407,10 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Map(x => Values.Who(x)!.Value)", "string")]
-    [InlineData("Steps.Number(3).Map(x => ReadList(x)[0])", "string")]
-    [InlineData("Steps.Number(3).Map(x => (N: x, S: MaybeNull(x)).S)", "string")]
-    [InlineData("Steps.Number(3).Map(x => (N: x, S: MaybeNull(x)))", "(int N, string S)")]
+    [InlineData("S.Number(3).Map(x => Values.Who(x)!.Value)", "string")]
+    [InlineData("S.Number(3).Map(x => ReadList(x)[0])", "string")]
+    [InlineData("S.Number(3).Map(x => (N: x, S: MaybeNull(x)).S)", "string")]
+    [InlineData("S.Number(3).Map(x => (N: x, S: MaybeNull(x)))", "(int N, string S)")]
     public void Generate_Should_KeepOnlyTheAuthoredWarning_When_ATerminalMapReturnsANullableValue(
         string body, string resultType)
     {
@@ -395,7 +433,7 @@ public class ComputedProjectionTests
     public async Task Generate_Should_AllowAMemberRead_When_AReferenceSlotIsCopied()
     {
         // arrange
-        var test = CreateTest("Steps.Number(9).Map(x => MaybeNull(x)!).Then(s => Steps.Number(s.Length + s.Length))");
+        var test = CreateTest("S.Number(9).Map(x => MaybeNull(x)!).Then(s => S.Number(s.Length + s.Length))");
 
         // act
         var result = await RunAsync(test.Run());
@@ -408,7 +446,7 @@ public class ComputedProjectionTests
     public void Generate_Should_MapTheAuthoredColumn_When_AResultHelperHasABoundary()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Then(x => Flow.Ok(MaybeNull(x).Trim()))", resultType: "string");
+        var test = CreateTest("S.Number(3).Then(x => Flow.Ok(MaybeNull(x).Trim()))", resultType: "string");
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
 
         // act
@@ -426,25 +464,28 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Then(x => Steps.Length(MaybeNull(x).Trim()))")]
-    [InlineData("Steps.Number(3).Map(x => {\n        return MaybeNull(x).Length;\n    })")]
-    [InlineData("from x in Steps.Number(3) let n = MaybeNull(x).Length select n + 1")]
-    [InlineData("from x in Steps.Number(3) select MaybeNull(x).Length")]
-    [InlineData("Steps.Number(3).Then(x => MaybeNull(x).Length != 0 ? Flow.Ok(1) : Flow.Ok(0))")]
-    [InlineData("Steps.Fallible().OrElse(_ => Flow.Ok(MaybeNull(3).Length))")]
-    [InlineData("Steps.Number(3).Then(x => Steps.Mark(MaybeNull(x).Length, Flow.Ok(x), 0))")]
-    [InlineData("Steps.Number(3).Then(x => Steps.Mark(0, Flow.Ok(x), MaybeNull(x).Length))")]
-    [InlineData("Steps.Number(3).Then(x => x switch { 0 => Flow.Ok(x), _ when MaybeNull(x).Length > 0 => Flow.Ok(1), _ => Flow.Ok(0) })")]
-    [InlineData("Steps.Fallible().MapError(f => f switch { Missing => new Missing(), _ when MaybeNull(3).Length > 0 => new Missing(), _ => f })")]
+    [InlineData("S.Number(3).Then(x => S.Length(MaybeNull(x).Trim()))")]
+    [InlineData("S.Number(3).Map(x => {\n        return MaybeNull(x).Length;\n    })")]
+    [InlineData("from x in S.Number(3) let n = MaybeNull(x).Length select n + 1")]
+    [InlineData("from x in S.Number(3) select MaybeNull(x).Length")]
+    [InlineData("S.Number(3).Then(x => MaybeNull(x).Length != 0 ? Flow.Ok(1) : Flow.Ok(0))")]
+    [InlineData("S.Fallible().OrElse(_ => Flow.Ok(MaybeNull(3).Length))")]
+    [InlineData("S.Number(3).Then(x => S.Mark(MaybeNull(x).Length, Flow.Ok(x), 0))")]
+    [InlineData("S.Number(3).Then(x => S.Mark(0, Flow.Ok(x), MaybeNull(x).Length))")]
+    [InlineData("S.Number(3).Then(x => x switch { 0 => Flow.Ok(x), _ when MaybeNull(x).Length > 0 => Flow.Ok(1), _ => Flow.Ok(0) })")]
+    [InlineData("S.Fallible().MapError(f => f switch { Missing => new Missing(), _ when MaybeNull(3).Length > 0 => new Missing(), _ => f })")]
     public void Generate_Should_MapTheAuthoredSpan_When_AHelperCopiesANullableDereference(string body)
     {
         // arrange
         var test = CreateTest(body, """
             public record Missing;
-            [Step] public partial record Fallible { private Result<int> Execute() => Flow.Error(new Missing()); }
-            [Step] public partial record Mark(int First, IStep<int> Child, int Last)
+            public static partial class S
             {
-                private IStep<int> Execute() => Child;
+                [Step] public partial record Fallible { private Result<int> Execute() => Flow.Error(new Missing()); }
+                [Step] public partial record Mark(int First, IStep<int> Child, int Last)
+                {
+                    private IStep<int> Execute() => Child;
+                }
             }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
@@ -501,7 +542,7 @@ public class ComputedProjectionTests
     public void Generate_Should_KeepTheMappedConstraintWarning_When_AFactoryTypeViolatesNotNull()
     {
         // arrange
-        var test = CreateTest("Steps.ValNN<string?>(MaybeNull(3))", NotNullStep, resultType: "string?");
+        var test = CreateTest("S.ValNN<string?>(MaybeNull(3))", NotNullStep, resultType: "string?");
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
 
         // act
@@ -515,7 +556,7 @@ public class ComputedProjectionTests
     public void Generate_Should_KeepLaterHelperDeclarationsQuiet_When_TheFirstCopyEnablesWarnings()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Then(x => Steps.ValNN<string?>(MaybeNull(x)))",
+        var test = CreateTest("S.Number(3).Then(x => S.ValNN<string?>(MaybeNull(x)))",
             NotNullStep, resultType: "string?");
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
 
@@ -530,13 +571,16 @@ public class ComputedProjectionTests
     public async Task Generate_Should_CloseTheContinuationSlot_When_AWrapperTakesAnExplicitFactory()
     {
         // arrange
-        var test = CreateTest("Steps.G8(Steps.Val<string>(\"four\")).Then(s => Steps.Length(s))", """
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record G8<T>(IStep<T> Child)
+        var test = CreateTest("S.G8(S.Val<string>(\"four\")).Then(s => S.Length(s))", """
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Map(x => Identity(x)).Then(y => Steps.Echo(Flow.Ok(y)));
-                private static T Identity(T value) => value;
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record G8<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(x => Identity(x)).Then(y => S.Echo(Flow.Ok(y)));
+                    private static T Identity(T value) => value;
+                }
             }
             """);
 
@@ -551,7 +595,7 @@ public class ComputedProjectionTests
     public void Generate_Should_KeepAnExplicitOkSlotOblivious_When_AnnotationsAreDisabled()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Then(x => Flow.Ok<string?>(\"s\" + x)).Then(s => Steps.Length(s))",
+        var test = CreateTest("S.Number(3).Then(x => Flow.Ok<string?>(\"s\" + x)).Then(s => S.Length(s))",
             nullable: NullableContextOptions.Disable);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
 
@@ -569,14 +613,17 @@ public class ComputedProjectionTests
     public async Task Generate_Should_KeepTheNullableChildType_When_AFactoryConstructsAGenericStep()
     {
         // arrange
-        var test = CreateTest("Steps.G8(Steps.Val<string?>(MaybeNull(1)))",
+        var test = CreateTest("S.G8(S.Val<string?>(MaybeNull(1)))",
             """
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record G8<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Map(x => Id(x)).Then(y => Steps.Echo(Flow.Ok(y)));
-                private static T Id(T value) => value;
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record G8<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(x => Id(x)).Then(y => S.Echo(Flow.Ok(y)));
+                    private static T Id(T value) => value;
+                }
             }
             """, resultType: "string?");
 
@@ -592,7 +639,7 @@ public class ComputedProjectionTests
     public void Generate_Should_KeepTheAuthoredReturnWarning_When_AMapBlockHasAnExplicitResultType()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Map<int, string>(x => { return MaybeNull(x); })", resultType: "string");
+        var test = CreateTest("S.Number(3).Map<int, string>(x => { return MaybeNull(x); })", resultType: "string");
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
 
         // act
@@ -610,7 +657,7 @@ public class ComputedProjectionTests
     {
         // arrange
         var test = CreateTest(
-            "from x in Steps.Number(3) let t = TupleReader.Read(x) select t?.N ?? 17",
+            "from x in S.Number(3) let t = TupleReader.Read(x) select t?.N ?? 17",
             "public static class TupleReader { public static (int N, string S)? Read(int x) => x > 5 ? (x, \"ok\") : null; }");
 
         // act
@@ -625,7 +672,7 @@ public class ComputedProjectionTests
     {
         // arrange
         var test = CreateTest(
-            "Source.Read() is var value ? Steps.Number((int)value) : Steps.Number(1)",
+            "Source.Read() is var value ? S.Number((int)value) : S.Number(1)",
             "public static class Source { public static dynamic Read() => 7; }");
         test.AddReference(
             MetadataReference.CreateFromFile(
@@ -666,7 +713,7 @@ public class ComputedProjectionTests
     {
         // arrange
         var test = CreateTest(
-            "Steps.Number(3).Map(x => x > 5 ? \"large\" : null).Then(s => Steps.Length(s ?? \"none\"))",
+            "S.Number(3).Map(x => x > 5 ? \"large\" : null).Then(s => S.Length(s ?? \"none\"))",
             nullable: NullableContextOptions.Disable);
 
         // act
@@ -681,16 +728,19 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Then(x => Steps.Echo<string?>(Flow.Ok<string?>(\"v\" + x))).Then(s => Steps.Length(s))", 2)]
-    [InlineData("Steps.Number(1).Then(x => Steps.Val<string?>(MaybeNull(x + 5))).Then(s => Steps.Length(s))", 5)]
+    [InlineData("S.Number(3).Then(x => S.Echo<string?>(Flow.Ok<string?>(\"v\" + x))).Then(s => S.Length(s))", 2)]
+    [InlineData("S.Number(1).Then(x => S.Val<string?>(MaybeNull(x + 5))).Then(s => S.Length(s))", 5)]
     public async Task Generate_Should_KeepTheSlotOblivious_When_AnExplicitTypeArgumentHasAnnotationsDisabled(
         string body, int expected)
     {
         // arrange
         var test = CreateTest(body,
             """
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            }
             """, nullable: NullableContextOptions.Disable);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
 
@@ -708,14 +758,17 @@ public class ComputedProjectionTests
     public async Task Generate_Should_KeepTheChildOblivious_When_AConstructedFactoryHasAnnotationsDisabled()
     {
         // arrange
-        var test = CreateTest("Steps.G8(Steps.Val<string?>(\"a\"))",
+        var test = CreateTest("S.G8(S.Val<string?>(\"a\"))",
             """
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record G8<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Map(x => Id(x)).Then(y => Steps.Echo(Flow.Ok(y)));
-                private static T Id(T value) => value;
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record G8<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(x => Id(x)).Then(y => S.Echo(Flow.Ok(y)));
+                    private static T Id(T value) => value;
+                }
             }
             """, nullable: NullableContextOptions.Disable, resultType: "string");
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Default));
@@ -733,10 +786,10 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("(from x in Steps.Number(3) select x + 4).Then(y => Steps.Number(y * 2))", 14)]
-    [InlineData("(from x in Steps.Number(3) let y = x + 4 select y).Then(z => Steps.Number(z * 2))", 14)]
+    [InlineData("(from x in S.Number(3) select x + 4).Then(y => S.Number(y * 2))", 14)]
+    [InlineData("(from x in S.Number(3) let y = x + 4 select y).Then(z => S.Number(z * 2))", 14)]
     [InlineData(
-        "(from x in Steps.Number(3) from y in Steps.Number(x + 1) let z = y * 2 select x + y + z).Then(n => Steps.Number(n))",
+        "(from x in S.Number(3) from y in S.Number(x + 1) let z = y * 2 select x + y + z).Then(n => S.Number(n))",
         15)]
     public async Task Generate_Should_PassTheProjection_When_ThenFollowsAQuery(string body, int expected)
     {
@@ -755,7 +808,7 @@ public class ComputedProjectionTests
     {
         // arrange
         var test = CreateTest(
-            "Steps.Number(3).Then(x => Steps.Number(x + 4).Map(@x => x * 2).Then(y => Steps.Number(x + y)))");
+            "S.Number(3).Then(x => S.Number(x + 4).Map(@x => x * 2).Then(y => S.Number(x + y)))");
 
         // act
         var run = test.Run();
@@ -770,14 +823,14 @@ public class ComputedProjectionTests
 
     [Theory]
     [InlineData(
-        "Steps.Number(3).Map(x => { var value = x + Offset; return value * 2; }).Then(y => Steps.Number(y))",
+        "S.Number(3).Map(x => { var value = x + Offset; return value * 2; }).Then(y => S.Number(y))",
         14)]
     [InlineData(
-        "Steps.Number(3).Then(x => Steps.Number(x + 4).Map(x => { var value = x * 2; return value; }).Then(y => Steps.Number(x + y)))",
+        "S.Number(3).Then(x => S.Number(x + 4).Map(x => { var value = x * 2; return value; }).Then(y => S.Number(x + y)))",
         17)]
-    [InlineData("Steps.Number(3).Map<int, long>(x => { return x + Offset; }).Then(y => Steps.Number((int)y))", 7)]
+    [InlineData("S.Number(3).Map<int, long>(x => { return x + Offset; }).Then(y => S.Number((int)y))", 7)]
     [InlineData(
-        "Steps.Number(3).Map(x => { if (x > 0) { return MaybeNull(x); } return \"!\"; }).Then(s => Steps.Length(s ?? \"none\"))",
+        "S.Number(3).Map(x => { if (x > 0) { return MaybeNull(x); } return \"!\"; }).Then(s => S.Length(s ?? \"none\"))",
         4)]
     public async Task Generate_Should_ComputeTheValue_When_AMapLambdaHasABlock(string body, int expected)
     {
@@ -794,7 +847,7 @@ public class ComputedProjectionTests
     [Theory]
     [InlineData("x + 2", "", 5)]
     [InlineData("Identity(x)", "", 3)]
-    [InlineData("x + 2", ".Then(z => Steps.Number(z * 2))", 10)]
+    [InlineData("x + 2", ".Then(z => S.Number(z * 2))", 10)]
     public async Task Generate_Should_InferTheClosedWrapper_When_AComputedValueIsPassedToAGenericStep(
         string projection,
         string continuation,
@@ -802,8 +855,8 @@ public class ComputedProjectionTests
     {
         // arrange
         var test = CreateTest(
-            $"Steps.Number(3).Map(x => {projection}).Then(y => Steps.Echo(Flow.Ok(y))){continuation}",
-            "[Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }");
+            $"S.Number(3).Map(x => {projection}).Then(y => S.Echo(Flow.Ok(y))){continuation}",
+            EchoStep);
 
         // act
         var run = test.Run();
@@ -811,7 +864,7 @@ public class ComputedProjectionTests
         // assert
         run.AssertValid();
         Assert.Empty(await run.AnalyzeAsync());
-        Assert.Contains("global::Echo<global::System.Int32>", run.GetSource("Foam.PlanNodes.Composition.0"));
+        Assert.Contains("global::S.Echo<global::System.Int32>", run.GetSource("Foam.PlanNodes.Composition.0"));
         Assert.Equal(expected, await RunAsync(run));
     }
 
@@ -820,14 +873,17 @@ public class ComputedProjectionTests
     {
         // arrange
         var test = CreateTest(
-            "Steps.G(Flow.Ok(3))",
+            "S.G(Flow.Ok(3))",
             """
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record G<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Then(v => Steps.Number(3).Map(x => (Id(x), v)))
-                    .Then(p => Steps.Echo(Flow.Ok(p.Item2)));
-                private static TItem Id<TItem>(TItem value) => value;
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record G<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Then(v => S.Number(3).Map(x => (Id(x), v)))
+                        .Then(p => S.Echo(Flow.Ok(p.Item2)));
+                    private static TItem Id<TItem>(TItem value) => value;
+                }
             }
             """);
 
@@ -846,8 +902,8 @@ public class ComputedProjectionTests
     {
         // arrange
         var typeArgument = explicitType ? "<int>" : "";
-        var test = CreateTest($"Steps.Number(3).Map(x => x + 2).Then(y => Steps.Echo(Flow.Ok{typeArgument}(y + 1)))",
-            "[Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }");
+        var test = CreateTest($"S.Number(3).Map(x => x + 2).Then(y => S.Echo(Flow.Ok{typeArgument}(y + 1)))",
+            EchoStep);
 
         // act
         var run = test.Run();
@@ -858,13 +914,13 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Map(x => (Value: x, Other: 0)).Then(t => Steps.Echo(Flow.Ok(t.Value)))")]
-    [InlineData("from x in Steps.Number(3) let t = (Value: x, Other: 0) from n in Steps.Echo(Flow.Ok(t.Value)) select n")]
+    [InlineData("S.Number(3).Map(x => (Value: x, Other: 0)).Then(t => S.Echo(Flow.Ok(t.Value)))")]
+    [InlineData("from x in S.Number(3) let t = (Value: x, Other: 0) from n in S.Echo(Flow.Ok(t.Value)) select n")]
     public async Task Generate_Should_RunTheProjection_When_AWrapperInputIsATupleItem(string body)
     {
         // arrange
         var test = CreateTest(body,
-            "[Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }");
+            EchoStep);
 
         // act
         var run = test.Run();
@@ -879,8 +935,8 @@ public class ComputedProjectionTests
     {
         // arrange
         var test = CreateTest(
-            "Steps.Echo(from x in Steps.Number(3) select x + Offset)",
-            "[Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }");
+            "S.Echo(from x in S.Number(3) select x + Offset)",
+            EchoStep);
 
         // act
         var value = await RunAsync(test.Run());
@@ -896,7 +952,7 @@ public class ComputedProjectionTests
         const string throwStatement = "throw new System.InvalidOperationException(\"from the block\");";
         var test = CreateTest(
             $$"""
-            Steps.Number(3).Map(x =>
+            S.Number(3).Map(x =>
             {
                 var value = x + Offset;
                 if (value == 7)
@@ -904,7 +960,7 @@ public class ComputedProjectionTests
                     {{throwStatement}}
                 }
                 return value;
-            }).Then(y => Steps.Number(y))
+            }).Then(y => S.Number(y))
             """);
         var run = test.Run();
         var source = Assert.Single(run.Input.SyntaxTrees).GetText(TestContext.Current.CancellationToken);
@@ -925,8 +981,8 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Map(x => { _ = Steps.Number(x); return x; })")]
-    [InlineData("Steps.Number(3).Map(x => { return Steps.Number(x); }).Then(step => step)")]
+    [InlineData("S.Number(3).Map(x => { _ = S.Number(x); return x; })")]
+    [InlineData("S.Number(3).Map(x => { return S.Number(x); }).Then(step => step)")]
     public async Task Analyze_Should_ReportStepAsData_When_AMapBlockUsesAStep(string body)
     {
         // arrange
@@ -939,22 +995,22 @@ public class ComputedProjectionTests
         var diagnostic = Assert.Single(diagnostics, d => d.Id == "FOAM205");
         Assert.All(diagnostics, d => Assert.Contains(d.Id, new[] { "FOAM205", "FOAM214" }));
         Assert.Equal(
-            "Steps.Number(x)",
+            "S.Number(x)",
             diagnostic
                 .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
                 .ToString(diagnostic.Location.SourceSpan));
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { var o = x * 2; return o; }).Then(y => Steps.Number(y)))", 20)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { var t = 0; foreach (var o in new[] { x, 1 }) t += o; return t; }))", 11)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { int.TryParse(\"5\", out var o); return x + o; }))", 15)]
-    [InlineData("from o in Steps.Number(3) from z in Steps.Number(10).Map(x => { var o = x + 1; return o; }) select z", 11)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => x is var o ? o : 0).Then(y => Steps.Number(y)))", 10)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { int F(int o) => o * 2; return F(x) + o; }))", 23)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { System.Func<int, int> f = o => o + 1; return f(x) + o; }))", 14)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { var o = x; o++; return o; }))", 11)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { var sum = x + o; return sum; }).Then(y => Steps.Number(y * 10 + o)))", 133)]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { var o = x * 2; return o; }).Then(y => S.Number(y)))", 20)]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { var t = 0; foreach (var o in new[] { x, 1 }) t += o; return t; }))", 11)]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { int.TryParse(\"5\", out var o); return x + o; }))", 15)]
+    [InlineData("from o in S.Number(3) from z in S.Number(10).Map(x => { var o = x + 1; return o; }) select z", 11)]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => x is var o ? o : 0).Then(y => S.Number(y)))", 10)]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { int F(int o) => o * 2; return F(x) + o; }))", 23)]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { System.Func<int, int> f = o => o + 1; return f(x) + o; }))", 14)]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { var o = x; o++; return o; }))", 11)]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { var sum = x + o; return sum; }).Then(y => S.Number(y * 10 + o)))", 133)]
     public async Task Generate_Should_KeepSlotsSeparate_When_AProjectionDeclaresLocals(string body, int expected)
     {
         // arrange
@@ -968,13 +1024,13 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { o = o + 100; return x + o; }).Then(y => Steps.Number(y * 1000 + o)))", "o = o + 100")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => (o += 100) + x).Then(y => Steps.Number(y * 1000 + o)))", "o += 100")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { o++; return x; }).Then(y => Steps.Number(y * 1000 + o)))", "o++")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { int.TryParse(\"77\", out o); return x; }).Then(y => Steps.Number(y * 1000 + o)))", "out o")]
-    [InlineData("Steps.Number(3).Then(o => from x in Steps.Number(10) let y = ++o + x select y)", "++o")]
-    [InlineData("Steps.Number(3).Then(o => from x in Steps.Number(10) select o++ + x)", "o++")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => { (o, _) = (x, x); return x; }))", "(o, _) = (x, x)")]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { o = o + 100; return x + o; }).Then(y => S.Number(y * 1000 + o)))", "o = o + 100")]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => (o += 100) + x).Then(y => S.Number(y * 1000 + o)))", "o += 100")]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { o++; return x; }).Then(y => S.Number(y * 1000 + o)))", "o++")]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { int.TryParse(\"77\", out o); return x; }).Then(y => S.Number(y * 1000 + o)))", "out o")]
+    [InlineData("S.Number(3).Then(o => from x in S.Number(10) let y = ++o + x select y)", "++o")]
+    [InlineData("S.Number(3).Then(o => from x in S.Number(10) select o++ + x)", "o++")]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => { (o, _) = (x, x); return x; }))", "(o, _) = (x, x)")]
     public void Generate_Should_ReportTheAuthoredWrite_When_AProjectionWritesAnOuterSlot(string body, string write)
     {
         // arrange
@@ -1000,7 +1056,7 @@ public class ComputedProjectionTests
     public void Generate_Should_RejectWrites_When_AnOuterSlotIsACopiedValue(string value, string body, string write)
     {
         // arrange
-        var test = CreateTest($"Steps.Number(3).Map(x => {value}).Then(t => Steps.Number(10).Map(x => {body}))",
+        var test = CreateTest($"S.Number(3).Map(x => {value}).Then(t => S.Number(10).Map(x => {body}))",
             "public struct Counter { public int Count; public void Bump() => Count++; }");
 
         // act
@@ -1020,8 +1076,8 @@ public class ComputedProjectionTests
     public async Task Generate_Should_AllowMemberWrites_When_TheReceiverIsAReference(string outer, string receiver)
     {
         // arrange
-        var test = CreateTest($"Steps.Number(3).Map(x => {outer}).Then(t => "
-            + $"Steps.Number(10).Map(x => {{ {receiver}.Count++; return x; }}).Then(x => Steps.Number({receiver}.Count)))",
+        var test = CreateTest($"S.Number(3).Map(x => {outer}).Then(t => "
+            + $"S.Number(10).Map(x => {{ {receiver}.Count++; return x; }}).Then(x => S.Number({receiver}.Count)))",
             "public sealed class Counter { public int Count; }");
 
         // act
@@ -1035,7 +1091,7 @@ public class ComputedProjectionTests
     public async Task Generate_Should_AllowMemberWrites_When_TheReceiverIsTheMapInput()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Map(x => (Value: x, Other: 0)).Map(t => { t.Value++; return t.Value; })");
+        var test = CreateTest("S.Number(3).Map(x => (Value: x, Other: 0)).Map(t => { t.Value++; return t.Value; })");
 
         // act
         var value = await RunAsync(test.Run());
@@ -1050,8 +1106,8 @@ public class ComputedProjectionTests
     public void Generate_Should_AskForARename_When_AProjectionBothReadsAndHidesASlot(string parameter)
     {
         // arrange
-        var test = CreateTest($"Steps.Number(3).Then(o => Steps.Number(10).Map({parameter} => "
-            + "{ var n = o; { var o = x; n += o; } return n + x; }).Then(y => Steps.Number(y)))");
+        var test = CreateTest($"S.Number(3).Then(o => S.Number(10).Map({parameter} => "
+            + "{ var n = o; { var o = x; n += o; } return n + x; }).Then(y => S.Number(y)))");
 
         // act
         var run = test.Run();
@@ -1064,11 +1120,11 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Map(x => { yield return x; }).Then(y => Steps.Number(1))", "CS1621")]
-    [InlineData("Steps.Number(3).Map<int, int>(x => { return Missing(x); })", "CS0103")]
-    [InlineData("Steps.Number(3).Map(x => { if (x > 0) return 1; }).Then(y => Steps.Number(y))", "CS1643")]
-    [InlineData("Steps.Number(3).Map(x => { goto nowhere; }).Then(y => Steps.Number(1))", "CS0159")]
-    [InlineData("Steps.Number(3).Map(x => { return; }).Then(y => Steps.Number(1))", "CS0411")]
+    [InlineData("S.Number(3).Map(x => { yield return x; }).Then(y => S.Number(1))", "CS1621")]
+    [InlineData("S.Number(3).Map<int, int>(x => { return Missing(x); })", "CS0103")]
+    [InlineData("S.Number(3).Map(x => { if (x > 0) return 1; }).Then(y => S.Number(y))", "CS1643")]
+    [InlineData("S.Number(3).Map(x => { goto nowhere; }).Then(y => S.Number(1))", "CS0159")]
+    [InlineData("S.Number(3).Map(x => { return; }).Then(y => S.Number(1))", "CS0411")]
     public void Generate_Should_NotCopyABlock_When_ItsErrorsWouldEscapeTheAuthoredLines(string body, string id)
     {
         // arrange
@@ -1098,7 +1154,7 @@ public class ComputedProjectionTests
     public void Generate_Should_MapADuplicateError_When_AMapBlockHasAnInvalidConversion()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Map(x => { string s = x; return s.Length; }).Then(y => Steps.Number(y))");
+        var test = CreateTest("S.Number(3).Map(x => { string s = x; return s.Length; }).Then(y => S.Number(y))");
 
         // act
         var run = test.Run(allowAuthoredErrors: true);
@@ -1126,7 +1182,7 @@ public class ComputedProjectionTests
     public async Task Generate_Should_KeepAllExecutionPathsEqual_When_AMapBlockReturnsOnEveryPath(string block, int expected)
     {
         // arrange
-        var test = CreateTest($"Steps.Number(3).Map(x => {block}).Then(y => Steps.Number(y))");
+        var test = CreateTest($"S.Number(3).Map(x => {block}).Then(y => S.Number(y))");
 
         // act
         var value = await RunAsync(test.Run());
@@ -1139,7 +1195,7 @@ public class ComputedProjectionTests
     public void Generate_Should_LowerAThrowOnlyMap_When_TheResultTypeIsExplicit()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Map<int, int>(x => { throw new System.InvalidOperationException(); })");
+        var test = CreateTest("S.Number(3).Map<int, int>(x => { throw new System.InvalidOperationException(); })");
 
         // act
         var run = test.Run();
@@ -1153,7 +1209,43 @@ public class ComputedProjectionTests
     public void Generate_Should_ReportARejection_When_ABindingErrorMightDisappearAfterGeneration()
     {
         // arrange
-        var test = CreateTest("Flow.Ok(3).Map(x => { _ = global::Steps.Number(x); return x; })");
+        var test = CreateTest("Flow.Ok(3).Map(x => { _ = global::Steps.Number(x); return x; })", leaves: LegacyLeaves);
+
+        // act
+        var run = test.Run();
+
+        // assert
+        Assert.Equal("FOAM201", Assert.Single(run.GeneratorDiagnostics).Id);
+        AssertNoProjectionPlan(run);
+    }
+
+    [Theory]
+    [InlineData("global::S.Number(x)", false)]
+    [InlineData("S.Number(x)", false)]
+    [InlineData("Steps.Number(x)", true)]
+    public async Task Analyze_Should_RejectAnUnexecutedStep_When_AMapBlockDiscardsAFactoryCall(string call, bool legacy)
+    {
+        // arrange
+        var test = CreateTest($"Flow.Ok(3).Map(x => {{ _ = {call}; return x; }})",
+            leaves: legacy ? LegacyLeaves : Leaves);
+
+        // act
+        var run = test.Run();
+        var issues = await run.AnalyzeAsync();
+
+        // assert
+        run.AssertValid();
+        var issue = Assert.Single(issues);
+        Assert.Equal("FOAM205", issue.Id);
+        Assert.Equal(call, issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+            .ToString(issue.Location.SourceSpan));
+    }
+
+    [Fact]
+    public void Generate_Should_RejectAMissingFactory_When_AMapBlockCallsAGroup()
+    {
+        // arrange
+        var test = CreateTest("Flow.Ok(3).Map(x => { _ = global::S.Missing(x); return x; })");
 
         // act
         var run = test.Run();
@@ -1164,10 +1256,30 @@ public class ComputedProjectionTests
     }
 
     [Fact]
+    public async Task Compile_Should_RejectAnInvalidArgument_When_AMapBlockCallsAGroupedFactory()
+    {
+        // arrange
+        var test = CreateTest("Flow.Ok(3).Map(x => { _ = S.Number(\"text\"); return x; })");
+
+        // act
+        var run = test.Run();
+        var issues = await run.Output.WithAnalyzers(FoamAnalyzerSet.All)
+            .GetAllDiagnosticsAsync(TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Empty(run.GeneratorDiagnostics);
+        var errors = issues.Where(static issue => issue.Severity == DiagnosticSeverity.Error && !issue.IsSuppressed);
+        Assert.Collection(
+            errors.Select(static issue => issue.Id),
+            id => Assert.Equal("CS1503", id),
+            id => Assert.Equal("CS1503", id));
+    }
+
+    [Fact]
     public void Analyze_Should_ReportTheWrite_When_AnArgumentChangesAPlanValue()
     {
         // arrange
-        var test = CreateTest("Steps.Number(3).Then(o => Steps.Number(o++).Then(y => Steps.Number(y * 1000 + o)))");
+        var test = CreateTest("S.Number(3).Then(o => S.Number(o++).Then(y => S.Number(y * 1000 + o)))");
 
         // act
         var run = test.Run();
@@ -1183,30 +1295,30 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o = 4))", "o = 4", "o")]
-    [InlineData("Steps.Number(3).Then(o => new Number(o -= 2))", "o -= 2", "o")]
-    [InlineData("Steps.Number(3).Then(o => Flow.Ok(--o))", "--o", "o")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(Bump(ref o)))", "ref o", "o")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(int.TryParse(\"4\", out o) ? o : 0))", "out o", "o")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(Apply(() => o++)))", "o++", "o")]
-    [InlineData("Steps.Number(3).Map(x => new Counter { Value = x }).Then(c => Steps.Number(c.Value++))", "c.Value++", "c")]
-    [InlineData("Steps.Number(3).Map(x => new Counter { Value = x }).Then(c => Steps.Number(c.Bump()))", "c.Bump()", "c")]
-    [InlineData("from c in Steps.CounterLeaf(3) from y in Steps.Number(c.Bump()) select y", "c.Bump()", "c")]
-    [InlineData("Steps.Number(3).Then(o => o++ > 0 ? Steps.Number(1) : Steps.Number(2))", "o++", "o")]
-    [InlineData("Steps.Number(3).Then(o => o++ switch { 3 => Steps.Number(1), _ => Steps.Number(2) })", "o++", "o")]
-    [InlineData("Steps.Number(3).Then(o => o switch { 3 when o++ > 0 => Steps.Number(1), _ => Steps.Number(2) })", "o++", "o")]
-    [InlineData("Steps.Number(3).Then(o => from x in Steps.Number(10) where Steps.Clean(o++) select x)", "o++", "o")]
-    [InlineData("Steps.Number(3).Then(o => Steps.FailNumber().OrElse(_ => Steps.Number(o++)))", "o++", "o")]
-    [InlineData("Steps.Number(3).Then(o => Steps.FailNumber().MapError(_ => new Denied(o++)))", "o++", "o")]
-    [InlineData("Flow.Using(Steps.CounterLeaf(3), c => Steps.Number(c.Bump()), c => Flow.Ok().Do(_ => Flow.Ok()))", "c.Bump()", "c")]
-    [InlineData("Flow.Using(Steps.CounterLeaf(3), c => Steps.Number(c.Value), c => Steps.Clean(c.Bump()))", "c.Bump()", "c")]
-    [InlineData("Steps.Number(3).Then(o => Flow.Provide<int, int>(Steps.Number(o), o++))", "o++", "o")]
-    [InlineData("Steps.Number(3).Then(o => Flow.When(o++ > 0, Steps.Clean(0)).Then(_ => Steps.Number(o)))", "o++", "o")]
+    [InlineData("S.Number(3).Then(o => S.Number(o = 4))", "o = 4", "o")]
+    [InlineData("S.Number(3).Then(o => new S.Number(o -= 2))", "o -= 2", "o")]
+    [InlineData("S.Number(3).Then(o => Flow.Ok(--o))", "--o", "o")]
+    [InlineData("S.Number(3).Then(o => S.Number(Bump(ref o)))", "ref o", "o")]
+    [InlineData("S.Number(3).Then(o => S.Number(int.TryParse(\"4\", out o) ? o : 0))", "out o", "o")]
+    [InlineData("S.Number(3).Then(o => S.Number(Apply(() => o++)))", "o++", "o")]
+    [InlineData("S.Number(3).Map(x => new Counter { Value = x }).Then(c => S.Number(c.Value++))", "c.Value++", "c")]
+    [InlineData("S.Number(3).Map(x => new Counter { Value = x }).Then(c => S.Number(c.Bump()))", "c.Bump()", "c")]
+    [InlineData("from c in S.CounterLeaf(3) from y in S.Number(c.Bump()) select y", "c.Bump()", "c")]
+    [InlineData("S.Number(3).Then(o => o++ > 0 ? S.Number(1) : S.Number(2))", "o++", "o")]
+    [InlineData("S.Number(3).Then(o => o++ switch { 3 => S.Number(1), _ => S.Number(2) })", "o++", "o")]
+    [InlineData("S.Number(3).Then(o => o switch { 3 when o++ > 0 => S.Number(1), _ => S.Number(2) })", "o++", "o")]
+    [InlineData("S.Number(3).Then(o => from x in S.Number(10) where S.Clean(o++) select x)", "o++", "o")]
+    [InlineData("S.Number(3).Then(o => S.FailNumber().OrElse(_ => S.Number(o++)))", "o++", "o")]
+    [InlineData("S.Number(3).Then(o => S.FailNumber().MapError(_ => new Denied(o++)))", "o++", "o")]
+    [InlineData("Flow.Using(S.CounterLeaf(3), c => S.Number(c.Bump()), c => Flow.Ok().Do(_ => Flow.Ok()))", "c.Bump()", "c")]
+    [InlineData("Flow.Using(S.CounterLeaf(3), c => S.Number(c.Value), c => S.Clean(c.Bump()))", "c.Bump()", "c")]
+    [InlineData("S.Number(3).Then(o => Flow.Provide<int, int>(S.Number(o), o++))", "o++", "o")]
+    [InlineData("S.Number(3).Then(o => Flow.When(o++ > 0, S.Clean(0)).Then(_ => S.Number(o)))", "o++", "o")]
     [InlineData(
-        "Steps.Number(3).Then(o => Flow.When(action: Steps.Clean(0), condition: o++ > 0).Then(_ => Steps.Number(o)))",
+        "S.Number(3).Then(o => Flow.When(action: S.Clean(0), condition: o++ > 0).Then(_ => S.Number(o)))",
         "o++",
         "o")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o).Finally(Steps.Clean(o++)))", "o++", "o")]
+    [InlineData("S.Number(3).Then(o => S.Number(o).Finally(S.Clean(o++)))", "o++", "o")]
     public void Analyze_Should_ReportTheAuthoredWrite_When_ACopiedExpressionChangesAPlanValue(
         string body, string write, string slot)
     {
@@ -1214,9 +1326,12 @@ public class ComputedProjectionTests
         var test = CreateTest(body, """
             public struct Counter { public int Value; public int Bump() => Value++; }
             public record Denied(int Value);
-            [Step] public partial record CounterLeaf(int Value) { private Counter Execute() => new() { Value = Value }; }
-            [Step] public partial record Clean(int Value) { private Unit Execute() => default; }
-            [Step] public partial record FailNumber { private Result<int> Execute() => Flow.Error(new Denied(0)); }
+            public static partial class S
+            {
+                [Step] public partial record CounterLeaf(int Value) { private Counter Execute() => new() { Value = Value }; }
+                [Step] public partial record Clean(int Value) { private Unit Execute() => default; }
+                [Step] public partial record FailNumber { private Result<int> Execute() => Flow.Error(new Denied(0)); }
+            }
             """);
         test.Add("public partial record Composition { private static int Bump(ref int x) => x++; "
             + "private static int Apply(System.Func<int> f) => f(); }", "Helpers.cs");
@@ -1234,15 +1349,15 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(((System.Func<int, int>)(o => ++o))(o)))", 4)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(int.TryParse(\"4\", out var z) ? o + z : 0))", 7)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o.ToString().Length))", 1)]
-    [InlineData("Steps.Number(3).Map(x => (x, x)).Then(t => Steps.Number(t.ToString().Length))", 6)]
-    [InlineData("Steps.Number(3).Map(x => new Counter { Value = x }).Then(c => Steps.Number(c.ToString().Length))", 1)]
-    [InlineData("Steps.Number(3).Map(x => new Counter { Value = x }).Then(c => Steps.Number(c.Read()))", 3)]
-    [InlineData("Steps.Number(3).Map(x => new Box<int[]>(new[] { x })).Then(b => Steps.Number(b.Value[0] = 4))", 4)]
-    [InlineData("Steps.Number(3).Map(x => (Values: new[] { x }, x)).Then(t => Steps.Number(t.Values[0] = 4))", 4)]
-    [InlineData("Steps.Number(3).Then(Value => Steps.Number(new Counter { Value = 7 }.Read() + Value))", 10)]
+    [InlineData("S.Number(3).Then(o => S.Number(((System.Func<int, int>)(o => ++o))(o)))", 4)]
+    [InlineData("S.Number(3).Then(o => S.Number(int.TryParse(\"4\", out var z) ? o + z : 0))", 7)]
+    [InlineData("S.Number(3).Then(o => S.Number(o.ToString().Length))", 1)]
+    [InlineData("S.Number(3).Map(x => (x, x)).Then(t => S.Number(t.ToString().Length))", 6)]
+    [InlineData("S.Number(3).Map(x => new Counter { Value = x }).Then(c => S.Number(c.ToString().Length))", 1)]
+    [InlineData("S.Number(3).Map(x => new Counter { Value = x }).Then(c => S.Number(c.Read()))", 3)]
+    [InlineData("S.Number(3).Map(x => new Box<int[]>(new[] { x })).Then(b => S.Number(b.Value[0] = 4))", 4)]
+    [InlineData("S.Number(3).Map(x => (Values: new[] { x }, x)).Then(t => S.Number(t.Values[0] = 4))", 4)]
+    [InlineData("S.Number(3).Then(Value => S.Number(new Counter { Value = 7 }.Read() + Value))", 10)]
     public async Task Generate_Should_KeepAllExecutionPathsEqual_When_AnArgumentDoesNotWriteAPlanValue(
         string body, int expected)
     {
@@ -1264,15 +1379,15 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => x + o.BumpRef()).Then(y => Steps.Number(y * 1000 + o)))", "o.BumpRef()", true)]
-    [InlineData("Steps.Number(3).Map(x => new ReadonlyCounter(x)).Then(r => Steps.Number(10).Map(x => x + r.BumpRo()).Then(y => Steps.Number(y * 1000 + r.Value)))", "r.BumpRo()", true)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o.BumpRef()).Then(y => Steps.Number(y * 1000 + o)))", "o.BumpRef()")]
-    [InlineData("Steps.Number(3).Then(o => (o.BumpRef() > 3 ? Steps.Number(1) : Steps.Number(2)).Then(y => Steps.Number(y * 1000 + o)))", "o.BumpRef()")]
-    [InlineData("Steps.Number(3).Map(x => new ReadonlyCounter(x)).Then(r => Steps.Number(r.BumpRo()).Then(y => Steps.Number(y * 1000 + r.Value)))", "r.BumpRo()")]
-    [InlineData("Steps.Number(3).Map(x => new System.DateTime(2000, 1, x)).Then(d => Steps.Number(d.BumpDate()).Then(y => Steps.Number(y * 1000 + d.Day)))", "d.BumpDate()")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o.BumpBlock()))", "o.BumpBlock()")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => x + o.BumpBlock()))", "o.BumpBlock()", true)]
-    [InlineData("Steps.Number(3).Map(x => new ReadonlyCounter(x)).Then(r => Steps.Number(r.ReadOrBump(1)))", "r.ReadOrBump(1)")]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => x + o.BumpRef()).Then(y => S.Number(y * 1000 + o)))", "o.BumpRef()", true)]
+    [InlineData("S.Number(3).Map(x => new ReadonlyCounter(x)).Then(r => S.Number(10).Map(x => x + r.BumpRo()).Then(y => S.Number(y * 1000 + r.Value)))", "r.BumpRo()", true)]
+    [InlineData("S.Number(3).Then(o => S.Number(o.BumpRef()).Then(y => S.Number(y * 1000 + o)))", "o.BumpRef()")]
+    [InlineData("S.Number(3).Then(o => (o.BumpRef() > 3 ? S.Number(1) : S.Number(2)).Then(y => S.Number(y * 1000 + o)))", "o.BumpRef()")]
+    [InlineData("S.Number(3).Map(x => new ReadonlyCounter(x)).Then(r => S.Number(r.BumpRo()).Then(y => S.Number(y * 1000 + r.Value)))", "r.BumpRo()")]
+    [InlineData("S.Number(3).Map(x => new System.DateTime(2000, 1, x)).Then(d => S.Number(d.BumpDate()).Then(y => S.Number(y * 1000 + d.Day)))", "d.BumpDate()")]
+    [InlineData("S.Number(3).Then(o => S.Number(o.BumpBlock()))", "o.BumpBlock()")]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => x + o.BumpBlock()))", "o.BumpBlock()", true)]
+    [InlineData("S.Number(3).Map(x => new ReadonlyCounter(x)).Then(r => S.Number(r.ReadOrBump(1)))", "r.ReadOrBump(1)")]
     public void Analyze_Should_ReportTheCall_When_ARefExtensionWritesTheReceiver(
         string body, string write, bool projection = false)
     {
@@ -1310,10 +1425,10 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o.Bumped).Then(y => Steps.Number(y * 1000 + o)))", "o.Bumped")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => x + o.Bumped).Then(y => Steps.Number(y * 1000 + o)))", "o.Bumped", true)]
-    [InlineData("Steps.Number(3).Map(x => new Wrapper { F = x }).Then(w => Steps.Number(w.F.Bumped).Then(y => Steps.Number(y * 1000 + w.F)))", "w.F.Bumped")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o.Bumped.ToString().Length))", "o.Bumped")]
+    [InlineData("S.Number(3).Then(o => S.Number(o.Bumped).Then(y => S.Number(y * 1000 + o)))", "o.Bumped")]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => x + o.Bumped).Then(y => S.Number(y * 1000 + o)))", "o.Bumped", true)]
+    [InlineData("S.Number(3).Map(x => new Wrapper { F = x }).Then(w => S.Number(w.F.Bumped).Then(y => S.Number(y * 1000 + w.F)))", "w.F.Bumped")]
+    [InlineData("S.Number(3).Then(o => S.Number(o.Bumped.ToString().Length))", "o.Bumped")]
     public void Analyze_Should_ReportTheAccess_When_ARefExtensionPropertyWritesTheReceiver(
         string body, string access, bool projection = false)
     {
@@ -1342,10 +1457,10 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o[2]).Then(y => Steps.Number(y * 1000 + o)))", "o[2]")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(10).Map(x => x + o[2]).Then(y => Steps.Number(y * 1000 + o)))", "o[2]", true)]
-    [InlineData("Steps.Number(3).Map(x => new Wrapper { F = x }).Then(w => Steps.Number(w.F[2]).Then(y => Steps.Number(y * 1000 + w.F)))", "w.F[2]")]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o[2].ToString().Length))", "o[2]")]
+    [InlineData("S.Number(3).Then(o => S.Number(o[2]).Then(y => S.Number(y * 1000 + o)))", "o[2]")]
+    [InlineData("S.Number(3).Then(o => S.Number(10).Map(x => x + o[2]).Then(y => S.Number(y * 1000 + o)))", "o[2]", true)]
+    [InlineData("S.Number(3).Map(x => new Wrapper { F = x }).Then(w => S.Number(w.F[2]).Then(y => S.Number(y * 1000 + w.F)))", "w.F[2]")]
+    [InlineData("S.Number(3).Then(o => S.Number(o[2].ToString().Length))", "o[2]")]
     public void Analyze_Should_ReportTheAccess_When_ARefExtensionIndexerWritesTheReceiver(
         string body, string access, bool projection = false)
     {
@@ -1374,9 +1489,9 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Map(x => new Ordinary { Value = x }).Then(o => Steps.Number(o[2]))", 5)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o[2]).Then(y => Steps.Number(y * 1000 + o)))", 5003)]
-    [InlineData("Steps.Number(3).Map(x => new WithExtension { Value = x }).Then(o => Steps.Number(o[2]).Then(y => Steps.Number(y * 1000 + o.Value)))", 5003)]
+    [InlineData("S.Number(3).Map(x => new Ordinary { Value = x }).Then(o => S.Number(o[2]))", 5)]
+    [InlineData("S.Number(3).Then(o => S.Number(o[2]).Then(y => S.Number(y * 1000 + o)))", 5003)]
+    [InlineData("S.Number(3).Map(x => new WithExtension { Value = x }).Then(o => S.Number(o[2]).Then(y => S.Number(y * 1000 + o.Value)))", 5003)]
     public async Task Generate_Should_KeepAllExecutionPathsEqual_When_AnIndexerDoesNotWrite(string body, int expected)
     {
         // arrange
@@ -1412,12 +1527,12 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Map(x => new System.Collections.Generic.List<int> { x }.GetEnumerator()).Then(e => Steps.Number(e.MoveNext() ? 1 : 0))", "e.MoveNext()")]
-    [InlineData("Steps.Number(3).Map(x => new System.Collections.Generic.List<int> { x }.GetEnumerator()).Then(e => Steps.Number(10).Map(x => e.MoveNext() ? x : 0))", "e.MoveNext()")]
-    [InlineData("Steps.Number(3).Map(x => new System.ArraySegment<int>(new[] { x }).GetEnumerator()).Then(e => Steps.Number(e.MoveNext() ? 1 : 0))", "e.MoveNext()")]
-    [InlineData("Steps.Number(3).Map(x => new System.ArraySegment<int>(new[] { x }).GetEnumerator()).Then(e => Steps.Number(10).Map(x => e.MoveNext() ? x : 0))", "e.MoveNext()")]
-    [InlineData("Steps.Number(3).Map(x => new System.HashCode()).Then(h => Steps.Number(ReceiverProbe.Apply(() => h.Add(3))))", "h.Add(3)")]
-    [InlineData("Steps.Number(3).Map(x => new System.HashCode()).Then(h => Steps.Number(10).Map(x => { h.Add(x); return x; }))", "h.Add(x)")]
+    [InlineData("S.Number(3).Map(x => new System.Collections.Generic.List<int> { x }.GetEnumerator()).Then(e => S.Number(e.MoveNext() ? 1 : 0))", "e.MoveNext()")]
+    [InlineData("S.Number(3).Map(x => new System.Collections.Generic.List<int> { x }.GetEnumerator()).Then(e => S.Number(10).Map(x => e.MoveNext() ? x : 0))", "e.MoveNext()")]
+    [InlineData("S.Number(3).Map(x => new System.ArraySegment<int>(new[] { x }).GetEnumerator()).Then(e => S.Number(e.MoveNext() ? 1 : 0))", "e.MoveNext()")]
+    [InlineData("S.Number(3).Map(x => new System.ArraySegment<int>(new[] { x }).GetEnumerator()).Then(e => S.Number(10).Map(x => e.MoveNext() ? x : 0))", "e.MoveNext()")]
+    [InlineData("S.Number(3).Map(x => new System.HashCode()).Then(h => S.Number(ReceiverProbe.Apply(() => h.Add(3))))", "h.Add(3)")]
+    [InlineData("S.Number(3).Map(x => new System.HashCode()).Then(h => S.Number(10).Map(x => { h.Add(x); return x; }))", "h.Add(x)")]
     public void Analyze_Should_ReportTheCall_When_AFrameworkStructMethodCanWrite(string body, string call)
     {
         // arrange
@@ -1440,20 +1555,20 @@ public class ComputedProjectionTests
     }
 
     [Theory]
-    [InlineData("Steps.Number(3).Map(x => new System.DateTime(2000, 1, x)).Then(d => Steps.Number(2).Then(days => Steps.Number(d.AddDays(days).Day)))", 5)]
-    [InlineData("Steps.Number(3).Then(o => Steps.Number(o.NextValue).Then(y => Steps.Number(y * 1000 + o)))", 4003)]
-    [InlineData("Steps.Number(3).Map(x => new Counter { Value = x }).Then(c => Steps.Number(c.Read))", 3)]
-    [InlineData("Steps.Number(3).Map(x => (System.DayOfWeek)x).Then(e => Steps.Number(e.HasFlag(System.DayOfWeek.Monday) ? 1 : 0))", 1)]
-    [InlineData("Steps.Number(3).Map(x => (System.DayOfWeek)x).Then(e => Steps.Number(e.ToString(\"D\").Length))", 1)]
-    [InlineData("Steps.Number(3).Map(x => (System.DayOfWeek)x).Then(e => Steps.Number(e.CompareTo(System.DayOfWeek.Monday)))", 1)]
-    [InlineData("Steps.Number(3).Map(x => (System.DayOfWeek)x).Then(e => Steps.Number((int)e.GetTypeCode()))", (int)TypeCode.Int32)]
-    [InlineData("Steps.Number(3).Map(x => (Flags)x).Then(e => Steps.Number(10).Map(x => e.HasFlag(Flags.First) ? x : 0))", 10)]
-    [InlineData("Steps.Number(3).Map(x => (x, 1)).Then(t => Steps.Number(t.Equals((3, 1)) ? 1 : 0))", 1)]
-    [InlineData("Steps.Number(3).Map(x => (x, 1)).Then(t => Steps.Number(10).Map(x => t.Equals((3, 1)) ? x : 0))", 10)]
-    [InlineData("Steps.Number(3).Map(x => (x, 1)).Then(t => Steps.Number(t.CompareTo((3, 1))))", 0)]
-    [InlineData("Steps.Number(3).Map(x => (x, 1)).Then(t => Steps.Number(10).Map(x => t.CompareTo((3, 1)) + x))", 10)]
-    [InlineData("Steps.Number(3).Map(x => new Counter { Value = x }).Then(c => Steps.Number(c.Read + c[1]))", 7)]
-    [InlineData("Steps.Number(3).Map(x => new Counter { Value = x }).Then(c => Steps.Number(c.Overload()))", 3)]
+    [InlineData("S.Number(3).Map(x => new System.DateTime(2000, 1, x)).Then(d => S.Number(2).Then(days => S.Number(d.AddDays(days).Day)))", 5)]
+    [InlineData("S.Number(3).Then(o => S.Number(o.NextValue).Then(y => S.Number(y * 1000 + o)))", 4003)]
+    [InlineData("S.Number(3).Map(x => new Counter { Value = x }).Then(c => S.Number(c.Read))", 3)]
+    [InlineData("S.Number(3).Map(x => (System.DayOfWeek)x).Then(e => S.Number(e.HasFlag(System.DayOfWeek.Monday) ? 1 : 0))", 1)]
+    [InlineData("S.Number(3).Map(x => (System.DayOfWeek)x).Then(e => S.Number(e.ToString(\"D\").Length))", 1)]
+    [InlineData("S.Number(3).Map(x => (System.DayOfWeek)x).Then(e => S.Number(e.CompareTo(System.DayOfWeek.Monday)))", 1)]
+    [InlineData("S.Number(3).Map(x => (System.DayOfWeek)x).Then(e => S.Number((int)e.GetTypeCode()))", (int)TypeCode.Int32)]
+    [InlineData("S.Number(3).Map(x => (Flags)x).Then(e => S.Number(10).Map(x => e.HasFlag(Flags.First) ? x : 0))", 10)]
+    [InlineData("S.Number(3).Map(x => (x, 1)).Then(t => S.Number(t.Equals((3, 1)) ? 1 : 0))", 1)]
+    [InlineData("S.Number(3).Map(x => (x, 1)).Then(t => S.Number(10).Map(x => t.Equals((3, 1)) ? x : 0))", 10)]
+    [InlineData("S.Number(3).Map(x => (x, 1)).Then(t => S.Number(t.CompareTo((3, 1))))", 0)]
+    [InlineData("S.Number(3).Map(x => (x, 1)).Then(t => S.Number(10).Map(x => t.CompareTo((3, 1)) + x))", 10)]
+    [InlineData("S.Number(3).Map(x => new Counter { Value = x }).Then(c => S.Number(c.Read + c[1]))", 7)]
+    [InlineData("S.Number(3).Map(x => new Counter { Value = x }).Then(c => S.Number(c.Overload()))", 3)]
     public async Task Generate_Should_KeepAllExecutionPathsEqual_When_TheReceiverCallIsAllowed(string body, int expected)
     {
         // arrange
@@ -1592,12 +1707,13 @@ public class ComputedProjectionTests
         string body,
         string declarations = "",
         NullableContextOptions nullable = NullableContextOptions.Enable,
-        string resultType = "int")
+        string resultType = "int",
+        string leaves = Leaves)
     {
         var annotation = nullable == NullableContextOptions.Enable ? "?" : "";
         var test = new CompilationTest(
             $$"""
-            {{Leaves}}
+            {{leaves}}
             public record Box<T>(T Value);
             {{declarations}}
             [Step] public partial record Composition(int Offset)

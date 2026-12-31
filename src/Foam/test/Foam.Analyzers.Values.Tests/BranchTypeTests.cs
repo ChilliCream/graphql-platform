@@ -17,20 +17,23 @@ public sealed class BranchTypeTests
         public sealed record Project(int Id);
         public sealed record Taken;
 
-        [Step] public sealed partial record Load(int Id) { private Project Execute() => new(Id); }
-        [Step] public sealed partial record Create(int Id) { private Project Execute() => new(Id + 10); }
-        [Step] public sealed partial record Find(int Id) { private Project? Execute() => Id == 0 ? null : new(Id); }
-        [Step] public sealed partial record Touch(int Id) { private int Execute() => Id; }
-        [Step] public sealed partial record Forward(IStep<Project> Child) { private IStep<Project> Execute() => Child; }
-        [Step] public sealed partial record Authored(int Id)
+        public static partial class S
         {
-            private Project Execute() => new(Id + 20);
-            public static implicit operator Result<Project>(Authored step) => Ok(new Project(step.Id + 100));
-        }
-        [Step] public sealed partial record OtherAuthored(int Id)
-        {
-            private Project Execute() => new(Id + 30);
-            public static implicit operator Result<Project>(OtherAuthored step) => Ok(new Project(step.Id + 200));
+            [Step] public sealed partial record Load(int Id) { private Project Execute() => new(Id); }
+            [Step] public sealed partial record Create(int Id) { private Project Execute() => new(Id + 10); }
+            [Step] public sealed partial record Find(int Id) { private Project? Execute() => Id == 0 ? null : new(Id); }
+            [Step] public sealed partial record Touch(int Id) { private int Execute() => Id; }
+            [Step] public sealed partial record Forward(IStep<Project> Child) { private IStep<Project> Execute() => Child; }
+            [Step] public sealed partial record Authored(int Id)
+            {
+                private Project Execute() => new(Id + 20);
+                public static implicit operator Result<Project>(Authored step) => Ok(new Project(step.Id + 100));
+            }
+            [Step] public sealed partial record OtherAuthored(int Id)
+            {
+                private Project Execute() => new(Id + 30);
+                public static implicit operator Result<Project>(OtherAuthored step) => Ok(new Project(step.Id + 200));
+            }
         }
         """;
 
@@ -39,7 +42,10 @@ public sealed class BranchTypeTests
         using Projects;
         namespace Shadow;
 
-        [Step] public sealed partial record Ok(Load Source) { private Project Execute() => new(Source.Id + 100); }
+        public static partial class S
+        {
+            [Step] public sealed partial record Ok(Projects.S.Load Source) { private Project Execute() => new(Source.Id + 100); }
+        }
         """;
 
     private static readonly Lazy<RunResult> s_library = new(() =>
@@ -429,7 +435,7 @@ public sealed class BranchTypeTests
     public async Task Analyze_Should_RejectData_When_TheConversionHasALocalCompilerGeneratedAttribute(bool referenced)
     {
         // arrange
-        var source = MakeSource("Load(Use(new Load(1)))", shadow: false, nullable: false);
+        var source = MakeSource("Load(Use(new Projects.S.Load(1)))", shadow: false, nullable: false);
         var run = Compile(source, referenced, shadow: false, compilerMarker: true);
 
         // act
@@ -440,7 +446,7 @@ public sealed class BranchTypeTests
         var issue = Assert.Single(issues);
         Assert.Equal("FOAM205", issue.Id);
         Assert.Equal(
-            "new Load(1)",
+            "new Projects.S.Load(1)",
             issue
                 .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
                 .ToString(issue.Location.SourceSpan));
@@ -458,8 +464,8 @@ public sealed class BranchTypeTests
             using Foam.Testing;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
-            {{(shadow ? "using static Shadow.Steps;" : "")}}
+            using static Projects.SExtensions;
+            {{(shadow ? "using static Shadow.SExtensions;" : "")}}
             namespace App;
 
             [Step] public sealed partial record Case(int Id)

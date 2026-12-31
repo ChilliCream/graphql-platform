@@ -14,7 +14,7 @@ public sealed class GuessedDynamicTypeTests
         using Foam;
         using static Foam.Flow;
         using static Probe.Get;
-        using static Probe.Steps;
+        using static Probe.SExtensions;
 
         namespace Probe;
 
@@ -40,8 +40,11 @@ public sealed class GuessedDynamicTypeTests
             public static string Kind(int value) => "n" + value;
             public static string Kind(string value) => "s" + value;
         }
-        [Step] public partial record GetBox(int Id) { private Box Execute() => new(Id); }
-        [Step] public partial record Show(object? Value) { private string Execute() => Value + ":" + Value?.GetType().Name; }
+        public static partial class S
+        {
+            [Step] public partial record GetBox(int Id) { private Box Execute() => new(Id); }
+            [Step] public partial record Show(object? Value) { private string Execute() => Value + ":" + Value?.GetType().Name; }
+        }
         [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {BODY}; }
         """;
 
@@ -113,7 +116,7 @@ public sealed class GuessedDynamicTypeTests
     [InlineData("GetBox(Id).Map<Box, object>(b => b.Word()).Then(t => Show(Kind(t)))")]
     // The value is an argument.
     [InlineData("GetBox(Id).Then(b => Show((object)b.Word()))")]
-    [InlineData("GetBox(Id).Then(b => new Show(b.Word()))")]
+    [InlineData("GetBox(Id).Then(b => new S.Show(b.Word()))")]
     [InlineData("GetBox(Id).Then(b => Show((string)Kind(b.Word())))")]
     public async Task Generate_Should_RunLikePlainCSharp_When_AnExtensionMethodHidesADynamicMember(string body)
     {
@@ -130,9 +133,9 @@ public sealed class GuessedDynamicTypeTests
     }
 
     [Theory]
-    [InlineData("Library.Steps.GetBox(Id).Then(b => b.Tight() is var t ? Show((string)Kind(t)) : Show(0))")]
-    [InlineData("Library.Steps.GetBox(Id).Then(b => b.Word() is { } x ? Show((string)Kind(x)) : Show(0))")]
-    [InlineData("Library.Steps.GetBox(Id).Then(b => b.Item is var t ? Show((string)Kind(t)) : Show(0))")]
+    [InlineData("Library.S.GetBox(Id).Then(b => b.Tight() is var t ? Show((string)Kind(t)) : Show(0))")]
+    [InlineData("Library.S.GetBox(Id).Then(b => b.Word() is { } x ? Show((string)Kind(x)) : Show(0))")]
+    [InlineData("Library.S.GetBox(Id).Then(b => b.Item is var t ? Show((string)Kind(t)) : Show(0))")]
     public void Generate_Should_Compile_When_AReferencedStepGivesTheDynamicMember(string body)
     {
         // arrange
@@ -140,12 +143,15 @@ public sealed class GuessedDynamicTypeTests
             """
             using Foam;
             namespace Library;
-            [Step] public partial record GetBox(int Id) { private Probe.Box Execute() => new(Id); }
+            public static partial class S
+            {
+                [Step] public partial record GetBox(int Id) { private Probe.Box Execute() => new(Id); }
+            }
             """,
             "Library");
         AddDynamicReferences(library);
         library.Add(Box, "Box.cs");
-        var test = CreateTest(body);
+        var test = CreateTest(body, "using Library;\n");
         test.AddReference(library.Run().EmitReference());
 
         // act
@@ -175,9 +181,9 @@ public sealed class GuessedDynamicTypeTests
         Assert.Equal("FOAM222", Assert.Single(run.GeneratorDiagnostics).Id);
     }
 
-    private static CompilationTest CreateTest(string body)
+    private static CompilationTest CreateTest(string body, string imports = "")
     {
-        var test = new CompilationTest(Source.Replace("{BODY}", body));
+        var test = new CompilationTest(imports + Source.Replace("{BODY}", body));
         AddDynamicReferences(test);
         return test;
     }

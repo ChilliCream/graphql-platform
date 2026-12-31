@@ -1723,13 +1723,31 @@ internal sealed partial class PlanInspector(
         }
 
         var info = Model.GetSymbolInfo(call, CancellationToken);
+        // An unresolved imported factory rejects the plan before the binding analyzer can explain a hidden import.
+        if (imported is { Identity.IsGrouped: true, HasUnresolvedFactoryType: true }
+            && invocation is not null
+            && info is { Symbol: null, CandidateReason: CandidateReason.OverloadResolutionFailure }
+            && UnknownStepSuggestions
+                .For(Model.Compilation, Symbols, CancellationToken)
+                .FindImport(Model, invocation, Owner, CancellationToken, onlyHidden: true)
+                is { } hiddenImport)
+        {
+            return hiddenImport
+                .PlanRejection(ConditionAnalysis.HiddenStepRejection, Owner.GetStepIdentity().DisplayName)
+                .Build();
+        }
+
         // A delegate from a step whose factory is not generated yet has no type, so C# knows only its variable.
         var candidates = (info.Symbol ?? Model.GetSymbolInfo(name, CancellationToken).Symbol) is { } bound
             ? [bound]
             : info.CandidateSymbols;
-        if (candidates.All(symbol => symbol is INamedTypeSymbol || symbol.HasAttribute(Symbols.StepFactoryAttribute))
-            || (imported?.Identity ?? FindSourceSteps(name, factory: null).FirstOrDefault()?.GetStepIdentity())
-                is not { } step
+        if (candidates.All(symbol => symbol is INamedTypeSymbol || symbol.HasAttribute(Symbols.StepFactoryAttribute)))
+        {
+            return null;
+        }
+
+        var source = imported is null ? FindSourceSteps(name, factory: null).FirstOrDefault() : null;
+        if ((imported?.Identity ?? source?.GetStepIdentity()) is not { } step
             || overloads.BindOther(call, CancellationToken) is not { } other)
         {
             return null;
@@ -1747,7 +1765,11 @@ internal sealed partial class PlanInspector(
         }
 
         var owner = Owner.GetStepIdentity().DisplayName;
-        var factory = DiagnosticChoices.Factory(step) + (invocation is null ? "" : "(...)");
+        var factory = DiagnosticChoices.Factory(step);
+        var guide =
+            invocation is not null ? string.Format(PlanInspector_ReadOtherTarget_Guide, factory + "(...)")
+            : !step.IsGrouped ? string.Format(PlanInspector_ReadOtherTarget_Guide, factory)
+            : GuideGroupedMethodGroup(name, factory, source, imported);
         return FoamDiagnosticBuilder
             .Create(Errors.UnrecognizedPlanConstruct, call.GetLocation())
             .Step(owner)
@@ -1757,9 +1779,44 @@ internal sealed partial class PlanInspector(
                     PlanInspector_ReadOtherTarget_Found,
                     other.ToDisplayString(),
                     DiagnosticChoices.Identity(step)))
-            .Guide(string.Format(PlanInspector_ReadOtherTarget_Guide, factory))
+            .Guide(guide)
             .PlanRejection(ConditionAnalysis.HiddenStepRejection, owner)
             .Build();
+    }
+
+    private string GuideGroupedMethodGroup(
+        SimpleNameSyntax name,
+        string factory,
+        INamedTypeSymbol? source,
+        StepContract? imported)
+    {
+        var input =
+            imported is { Inputs.Count: 1 } ? imported.Inputs[0].Name
+            : source is not null
+            && StepConstructorInspector.FindSourceConstructor(source, CancellationToken)
+                is { Parameters.Length: 1 } constructor
+                ? constructor.Parameters[0].Name : null;
+        if (input is null)
+        {
+            return PlanInspector_ReadOtherTarget_GuideRename;
+        }
+
+        var parameter = CSharpIdentifier.GetParameterName(input);
+        var unescaped = parameter.TrimStart('@');
+        for (
+            var suffix = 1;
+            Model
+                .LookupSymbols(name.SpanStart, name: parameter.TrimStart('@'))
+                .Any(static symbol => symbol is ILocalSymbol or IParameterSymbol or IRangeVariableSymbol);
+            suffix++)
+        {
+            parameter = unescaped + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var typeArguments = name is GenericNameSyntax generic ? generic.TypeArgumentList.ToString() : "";
+        return string.Format(
+            PlanInspector_ReadOtherTarget_Guide,
+            $"{parameter} => {factory}{typeArguments}({parameter})");
     }
 
     // Without the generated factories C# can bind the call to a referenced step or to a helper method. The types of the

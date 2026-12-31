@@ -33,13 +33,16 @@ internal static class ApplicationWrapperFixtures
 
             namespace LeaseLibrary;
 
-            [Step]
-            public sealed partial record OpenLease(List<string> Calls, bool IsUnavailable)
+            public static partial class S
             {
-                private Result<Lease> Execute()
+                [Step]
+                public sealed partial record OpenLease(List<string> Calls, bool IsUnavailable)
                 {
-                    Calls.Add("open");
-                    return IsUnavailable ? Error(new LeaseUnavailable()) : Ok(new Lease(Calls));
+                    private Result<Lease> Execute()
+                    {
+                        Calls.Add("open");
+                        return IsUnavailable ? Error(new LeaseUnavailable()) : Ok(new Lease(Calls));
+                    }
                 }
             }
             """, "OpenLease.cs");
@@ -50,11 +53,14 @@ internal static class ApplicationWrapperFixtures
 
             namespace LeaseLibrary;
 
-            [Step]
-            public sealed partial record WithLease<T>(IStep<T> Work, List<string> Calls, bool IsUnavailable)
+            public static partial class S
             {
-                private IStep<T> Execute()
-                    => Using(Steps.OpenLease(Calls, IsUnavailable), lease => Provide(Work, lease));
+                [Step]
+                public sealed partial record WithLease<T>(IStep<T> Work, List<string> Calls, bool IsUnavailable)
+                {
+                    private IStep<T> Execute()
+                        => Using(S.OpenLease(Calls, IsUnavailable), lease => Provide(Work, lease));
+                }
             }
             """, "WithLease.cs");
     }
@@ -73,13 +79,16 @@ internal static class ApplicationWrapperFixtures
 
             namespace Application;
 
-            [Step]
-            public sealed partial record ReadLease(bool IsMissing)
+            public static partial class S
             {
-                private Result<int> Execute([Scoped] Lease lease)
+                [Step]
+                public sealed partial record ReadLease(bool IsMissing)
                 {
-                    var value = lease.Read();
-                    return IsMissing ? Error(new ReadingMissing()) : Ok(value);
+                    private Result<int> Execute([Scoped] Lease lease)
+                    {
+                        var value = lease.Read();
+                        return IsMissing ? Error(new ReadingMissing()) : Ok(value);
+                    }
                 }
             }
             """, "ReadLease.cs");
@@ -149,13 +158,16 @@ internal static class ApplicationWrapperFixtures
 
             namespace Application;
 
-            [Step]
-            public sealed partial record PrepareRead(List<string> Calls)
+            public static partial class S
             {
-                private Result<Unit> Execute()
+                [Step]
+                public sealed partial record PrepareRead(List<string> Calls)
                 {
-                    Calls.Add("prepare");
-                    return Flow.Ok();
+                    private Result<Unit> Execute()
+                    {
+                        Calls.Add("prepare");
+                        return Flow.Ok();
+                    }
                 }
             }
             """, "PrepareRead.cs");
@@ -167,26 +179,29 @@ internal static class ApplicationWrapperFixtures
 
             namespace Application;
 
-            [Step]
-            public sealed partial record ReadValue(List<string> Calls, Task Ready, int BusyReads, bool IsMissing)
+            public static partial class S
             {
-                private int _visits;
-
-                private async ValueTask<Result<int>> Execute()
+                [Step]
+                public sealed partial record ReadValue(List<string> Calls, Task Ready, int BusyReads, bool IsMissing)
                 {
-                    var visit = ++_visits;
-                    Calls.Add("read " + visit);
-                    if (visit == 2)
-                    {
-                        await Ready;
-                    }
+                    private int _visits;
 
-                    if (visit <= BusyReads)
+                    private async ValueTask<Result<int>> Execute()
                     {
-                        return Error(new ReadBusy());
-                    }
+                        var visit = ++_visits;
+                        Calls.Add("read " + visit);
+                        if (visit == 2)
+                        {
+                            await Ready;
+                        }
 
-                    return IsMissing ? Error(new ReadingMissing()) : Ok(42);
+                        if (visit <= BusyReads)
+                        {
+                            return Error(new ReadBusy());
+                        }
+
+                        return IsMissing ? Error(new ReadingMissing()) : Ok(42);
+                    }
                 }
             }
             """, "ReadValue.cs");

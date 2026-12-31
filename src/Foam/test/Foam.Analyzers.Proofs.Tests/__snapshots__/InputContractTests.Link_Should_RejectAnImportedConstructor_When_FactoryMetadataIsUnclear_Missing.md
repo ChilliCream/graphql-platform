@@ -10,18 +10,21 @@ namespace Contracts;
 public record Writable;
 public record Denied;
 
-[Step]
-public sealed partial record Check([Ensures<Writable>] int Item)
+public static partial class S
 {
-    private static bool IsWritable([Proves<Writable>] int item) => item > 0;
+    [Step]
+    public sealed partial record Check([Ensures<Writable>] int Item)
+    {
+        private static bool IsWritable([Proves<Writable>] int item) => item > 0;
 
-    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
-}
+        private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
+    }
 
-[Step]
-public partial record Save([Requires<Writable>] int Item)
-{
-    private Result<Unit> Execute() => Ok();
+    [Step]
+    public partial record Save([Requires<Writable>] int Item)
+    {
+        private Result<Unit> Execute() => Ok();
+    }
 }
 [Step, StepContract]
 public sealed record Verify(int Item) : IStep<Unit>
@@ -45,7 +48,7 @@ public sealed record Verify(int Item) : IStep<Unit>
 using Foam;
 using Verify = Contracts.Verify;
 using static Foam.Flow;
-using static Contracts.Steps;
+using static Contracts.SExtensions;
 namespace Application;
 
 [Step]
@@ -89,7 +92,7 @@ public partial record Run(int Item)
     "WarningLevel": 0,
     "Location": "Steps.cs: (9,91)-(9,95)",
     "MessageFormat": "{0}",
-    "Message": "'Save(item)' requires 'Writable' on input 'item' with value 'item'. Check the same value before the call using 'Check': 'global::Foam.Flow.Ok(item).Do(checkedValue => global::Contracts.Steps.Check(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
+    "Message": "'Save(item)' requires 'Writable' on input 'item' with value 'item'. Check the same value before the call using 'Contracts.S.Check': 'global::Foam.Flow.Ok(item).Do(checkedValue => global::Contracts.S.Check(checkedValue)).Then(checkedValue => Save(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -97,12 +100,12 @@ public partial record Run(int Item)
     ],
     "AdditionalLocations": [],
     "Properties": {
-      "foam.candidates": "Contracts.Check",
+      "foam.candidates": "Contracts.S.Check",
       "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Contracts.Writable",
       "foam.fix": "",
       "foam.input": "item",
-      "foam.step": "Contracts.Save"
+      "foam.step": "Contracts.S.Save"
     }
   }
 ]

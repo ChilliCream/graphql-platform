@@ -27,14 +27,14 @@ public partial class FactoryBindingTests
         """;
 
     [Theory]
-    [InlineData("Static", "global using static {0}.Steps;", "Load(Id)")]
+    [InlineData("Static", "global using static {0}.SExtensions;", "Load(Id)")]
     public async Task Link_Should_ChangeTheBoundError_When_AGlobalImportChanges(
         string name,
         string directive,
         string call)
     {
         // arrange
-        var test = Create(call);
+        var test = Create(call, "", grouped: true);
         test.Add(string.Format(directive, "Alpha"), "Imports.cs");
         var original = test.Run();
         var unchanged = test.Fork();
@@ -55,26 +55,29 @@ public partial class FactoryBindingTests
     }
 
     [Theory]
-    [InlineData("Relative", "", "Area.Beta.Steps.Load(Id)")]
+    [InlineData("Relative", "using global::App.Area.Beta;", "Area.Beta.S.Load(Id)")]
     public async Task Link_Should_ReportAnOpaqueCall_When_AQualifiedFactoryIsDeleted(
         string name,
         string directive,
         string call)
     {
         // arrange
-        var test = Create(call, directive);
-        test.Replace("Beta.cs", Beta.Replace("namespace Beta;", "namespace App.Area.Beta;"));
+        var test = Create(call, directive, grouped: true);
+        test.Replace("Beta.cs", GroupSteps(Beta.Replace("namespace Beta;", "namespace App.Area.Beta;")));
         var original = test.Run();
 
         // act
-        test.Replace("Beta.cs", """
-            using Foam;
-            namespace App.Area.Beta;
-            [Step] public partial record Keep
-            {
-                private Result<int> Execute() => Flow.Ok(0);
-            }
-            """);
+        test.Replace(
+            "Beta.cs",
+            GroupSteps(
+                """
+                using Foam;
+                namespace App.Area.Beta;
+                [Step] public partial record Keep
+                {
+                    private Result<int> Execute() => Flow.Ok(0);
+                }
+                """));
         var edited = test.Run();
 
         // assert
@@ -89,7 +92,7 @@ public partial class FactoryBindingTests
     public async Task Link_Should_ReportAmbiguity_When_AGloballyImportedCandidateAppears()
     {
         // arrange
-        var test = Create("Load(Id)");
+        var test = Create("Load(Id)", "", grouped: false);
         test.Add("global using static Alpha.Steps; global using static Beta.Steps;", "Imports.cs");
         test.Replace("Beta.cs", Beta.Replace("record Load(int Id)", "record Keep(int Id)"));
         var original = test.Run();
@@ -121,7 +124,7 @@ public partial class FactoryBindingTests
     public async Task Link_Should_UseTheNearerImport_When_AGlobalStaticImportHasTheSameName()
     {
         // arrange
-        var test = Create("Load(Id)", "using static Beta.Steps;");
+        var test = Create("Load(Id)", "using static Beta.Steps;", grouped: false);
         test.Add("global using static Alpha.Steps;", "Imports.cs");
 
         // act
@@ -136,8 +139,8 @@ public partial class FactoryBindingTests
     public async Task Link_Should_RespectTheReceiver_When_AValueShadowsAFactoryAlias()
     {
         // arrange
-        var test = new CompilationTest(Alpha);
-        test.Add("global using Pick = Alpha.Steps;", "Imports.cs");
+        var test = new CompilationTest(GroupSteps(Alpha));
+        test.Add("global using Pick = Alpha.S;", "Imports.cs");
         test.Add("""
             using Foam;
             namespace App;
@@ -170,8 +173,8 @@ public partial class FactoryBindingTests
     public async Task Link_Should_ReportFactoryMismatch_When_AnAuthoredMethodShadowsAGlobalImport()
     {
         // arrange
-        var test = new CompilationTest(Alpha);
-        test.Add("global using static Alpha.Steps;", "Imports.cs");
+        var test = new CompilationTest(GroupSteps(Alpha));
+        test.Add("global using static Alpha.SExtensions;", "Imports.cs");
         test.Add("""
             using Foam;
             namespace App;
@@ -192,8 +195,8 @@ public partial class FactoryBindingTests
     }
 
     [Theory]
-    [InlineData("Generated", "record Ok(int Id)", "Alpha.Steps", new[] { "Alpha.Missing" })]
-    [InlineData("Imported", "record Ok(int Id)", "Alpha.Steps", new[] { "Alpha.Missing" })]
+    [InlineData("Generated", "record Ok(int Id)", "Alpha.SExtensions", new[] { "Alpha.Missing" })]
+    [InlineData("Imported", "record Ok(int Id)", "Alpha.SExtensions", new[] { "Alpha.Missing" })]
     [InlineData("BuiltIn", "record Load(int Id)", "Foam.Flow", new string[0])]
     public async Task Link_Should_UseTheBoundMethodContract_When_OkIsStaticallyImported(
         string name,
@@ -202,7 +205,7 @@ public partial class FactoryBindingTests
         string[] expectedErrors)
     {
         // arrange
-        var source = Alpha.Replace("record Load(int Id)", declaration);
+        var source = GroupSteps(Alpha.Replace("record Load(int Id)", declaration));
         var producer = name == "Imported" ? new CompilationTest(source, "Producer").Run() : null;
         var test = new CompilationTest(producer is null ? source : "", reference: producer?.EmitReference(true));
         test.Add($"global using static {containingType};", "Imports.cs");
@@ -227,15 +230,16 @@ public partial class FactoryBindingTests
     }
 
     [Theory]
-    [InlineData("Invocation", "Root.Steps.@Load(Id)")]
-    [InlineData("Escaped", "Flow.Ok(Id).Then(Root.Steps.@Load)")]
-    [InlineData("Trivia", "Flow.Ok(Id).Then(Root.Steps. /* operation */ Load)")]
+    [InlineData("Invocation", "Root.S.@Load(Id)")]
+    [InlineData("Escaped", "Flow.Ok(Id).Then(id => Root.S.@Load(id))")]
+    [InlineData("Trivia", "Flow.Ok(Id).Then(id => Root.S. /* operation */ Load(id))")]
     public async Task Link_Should_UseIdentifierValue_When_AFactoryNameHasEscapingOrTrivia(string name, string call)
     {
         // arrange
-        var test = new CompilationTest(Alpha.Replace("namespace Alpha;", "namespace Root;"));
+        var test = new CompilationTest(GroupSteps(Alpha.Replace("namespace Alpha;", "namespace Root;")));
         test.Add($$"""
             using Foam;
+            using Root;
             namespace App;
             [Step] public partial record Read(int Id)
             {
@@ -247,7 +251,7 @@ public partial class FactoryBindingTests
         var run = test.Run();
 
         // assert
-        Assert.Equal("Root.Steps", GetBoundMethod(run, "Load").ContainingType.ToDisplayString());
+        Assert.Equal("Root.SExtensions", GetFactoryOwner(GetBoundMethod(run, "Load")));
         await AssertErrorsAsync(run, "App.Read", ["Root.Missing"]);
         await AssertMatchesFreshAsync(test, run);
         await run.GetSnapshot(name).MatchMarkdownAsync(TestContext.Current.CancellationToken);
@@ -257,7 +261,7 @@ public partial class FactoryBindingTests
     public async Task Link_Should_UseTheLocalReceiver_When_ItShadowsAGlobalAlias()
     {
         // arrange
-        var test = Create("Steps.Load(Id)");
+        var test = Create("Steps.Load(Id)", "", grouped: false);
         test.Add("global using Steps = Alpha.Steps;", "Imports.cs");
         test.Add(Beta.Replace("namespace Beta;", "namespace App;"), "Local.cs");
         var original = test.Run();
@@ -326,9 +330,9 @@ public partial class FactoryBindingTests
     }
 
     [Theory]
-    [InlineData("Alias", "Pick", "", "Pick::Steps.Load(Id)")]
-    [InlineData("StaticImport", "Pick", "using static Pick::Steps;", "Load(Id)")]
-    [InlineData("GlobalKeyword", "@global", "", "global::Steps.Load(Id)")]
+    [InlineData("Alias", "Pick", "using Alpha;", "Pick::S.Load(Id)")]
+    [InlineData("StaticImport", "Pick", "using static Pick::SExtensions;", "Load(Id)")]
+    [InlineData("GlobalKeyword", "@global", "", "global::S.Load(Id)")]
     public async Task Link_Should_ResolveTheNamespace_When_ANamespaceAliasQualifiesSteps(
         string name,
         string alias,
@@ -336,15 +340,15 @@ public partial class FactoryBindingTests
         string call)
     {
         // arrange
-        var test = Create(call, directive);
+        var test = Create(call, directive, grouped: true);
         test.Add($"global using {alias} = Alpha;", "Imports.cs");
-        test.Add(Beta.Replace("namespace Beta;", ""), "Root.cs");
+        test.Add(GroupSteps(Beta.Replace("namespace Beta;", "")), "Root.cs");
 
         // act
         var run = test.Run();
 
         // assert
-        var expected = name == "GlobalKeyword" ? ("Steps", "Deleted") : ("Alpha.Steps", "Alpha.Missing");
+        var expected = name == "GlobalKeyword" ? ("SExtensions", "Deleted") : ("Alpha.SExtensions", "Alpha.Missing");
         Assert.Equal(expected, GetBinding(run, "Load", "App.Read"));
         Assert.Empty(await run.AnalyzeAsync());
         await AssertMatchesFreshAsync(test, run);
@@ -352,9 +356,19 @@ public partial class FactoryBindingTests
     }
 
     [Theory]
-    [InlineData("NearestFactory", "global using static Helpers;", "using static Alpha.Steps;", "int", null)]
-    [InlineData("NearestOrdinary", "global using static Alpha.Steps;", "using static Helpers;", "string", "CS1503")]
-    [InlineData("SameScope", "global using static Helpers; global using static Alpha.Steps;", "", "int", "CS0121")]
+    [InlineData("NearestFactory", "global using static Helpers;", "using static Alpha.SExtensions;", "int", null)]
+    [InlineData(
+        "NearestOrdinary",
+        "global using static Alpha.SExtensions;",
+        "using static Helpers;",
+        "string",
+        "CS1503")]
+    [InlineData(
+        "SameScope",
+        "global using static Helpers; global using static Alpha.SExtensions;",
+        "",
+        "int",
+        "CS0121")]
     public async Task Link_Should_UseTheFirstScopeWithTheName_When_StaticImportsOverlap(
         string name,
         string globalImports,
@@ -363,8 +377,9 @@ public partial class FactoryBindingTests
         string? expectedError)
     {
         // arrange
-        var test = Create("Load(Id)", localImports);
-        test.Add(globalImports, "Imports.cs");
+        var test = Create("Load(Id)", localImports, grouped: true);
+        // Keep Beta available for qualified calls without importing its factory as a bare overload.
+        test.Add("global using Beta;\n" + globalImports, "Imports.cs");
         test.Add($$"""
             using Foam;
             public static class Helpers
@@ -394,8 +409,8 @@ public partial class FactoryBindingTests
     public async Task Link_Should_ReportFactoryMismatch_When_AnAuthoredMethodGroupShadowsAGlobalImport()
     {
         // arrange
-        var test = new CompilationTest(Alpha);
-        test.Add("global using static Alpha.Steps;", "Imports.cs");
+        var test = new CompilationTest(GroupSteps(Alpha));
+        test.Add("global using static Alpha.SExtensions;", "Imports.cs");
         test.Add("""
             using Foam;
             namespace App;
@@ -406,7 +421,7 @@ public partial class FactoryBindingTests
             [Step] public partial record Read(int Id)
             {
                 private static IStep<int> Load(int id) => Flow.Ok(id);
-                private IStep<int> Execute() => Steps.Start(Id).Then(Load);
+                private IStep<int> Execute() => new Start(Id).Then(Load);
             }
             """, "Read.cs");
 
@@ -424,13 +439,13 @@ public partial class FactoryBindingTests
     public async Task Link_Should_RetainTheInferredContract_When_FinalBindingSelectsAFactoryNamedOk()
     {
         // arrange
-        var test = new CompilationTest(Alpha.Replace("record Load(int Id)", "record Ok(int Id)"));
+        var test = new CompilationTest(GroupSteps(Alpha.Replace("record Load(int Id)", "record Ok(int Id)")));
         test.Add("global using static Foam.Flow;", "Imports.cs");
         test.Add("""
             using Foam;
             namespace App
             {
-                using static Alpha.Steps;
+                using static Alpha.SExtensions;
                 [Step] public partial record Read(int Id)
                 {
                     private IStep<int> Execute() => Ok(Id);
@@ -443,15 +458,21 @@ public partial class FactoryBindingTests
         var diagnostics = await run.AnalyzeAsync();
 
         // assert
-        Assert.Equal(("Alpha.Steps", "Alpha.Missing"), GetBinding(run, "Ok", "App.Read"));
+        Assert.Equal(("Alpha.SExtensions", "Alpha.Missing"), GetBinding(run, "Ok", "App.Read"));
         Assert.Empty(diagnostics);
         await AssertMatchesFreshAsync(test, run);
         await run.GetSnapshot(diagnostics: diagnostics).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
     [Theory]
-    [InlineData("Invocation", "private", "Load(Id)", "Alpha.Steps", "Alpha.Missing", new string[0])]
-    [InlineData("MethodGroup", "private", "Flow.Ok(Id).Then(Load)", "Alpha.Steps", "Alpha.Missing", new string[0])]
+    [InlineData("Invocation", "private", "Load(Id)", "Alpha.SExtensions", "Alpha.Missing", new string[0])]
+    [InlineData(
+        "MethodGroup",
+        "private",
+        "Flow.Ok(Id).Then(Load)",
+        "Alpha.SExtensions",
+        "Alpha.Missing",
+        new string[0])]
     [InlineData("ProtectedInvocation", "protected", "Load(Id)", "App.Base", null, new[] { "FOAM201" })]
     [InlineData("ProtectedMethodGroup", "protected", "Flow.Ok(Id).Then(Load)", "App.Base", null, new[] { "FOAM201" })]
     public async Task Link_Should_RespectAccessibility_When_ABaseMemberSharesAnImportedName(
@@ -463,8 +484,8 @@ public partial class FactoryBindingTests
         string[] generatorDiagnostics)
     {
         // arrange
-        var test = new CompilationTest(Alpha);
-        test.Add("global using static Alpha.Steps;", "Imports.cs");
+        var test = new CompilationTest(GroupSteps(Alpha));
+        test.Add("global using static Alpha.SExtensions;", "Imports.cs");
         test.Add($$"""
             using Foam;
             namespace App;
@@ -503,7 +524,7 @@ public partial class FactoryBindingTests
 
     private static (string Receiver, string? Errors) GetBinding(RunResult run, string method, string owner)
     {
-        var receiver = GetBoundMethod(run, method).ContainingType.ToDisplayString();
+        var receiver = GetFactoryOwner(GetBoundMethod(run, method));
         var error = run.Output.GetTypeByMetadataName(owner + "+Error");
         return (
             receiver,
@@ -516,6 +537,9 @@ public partial class FactoryBindingTests
                         .SelectMany(static c => c.Parameters)
                         .Select(static p => p.Type.ToDisplayString())));
     }
+
+    private static string GetFactoryOwner(IMethodSymbol method)
+        => (method.AssociatedExtensionImplementation ?? method).ContainingType.ToDisplayString();
 
     private static IMethodSymbol GetBoundMethod(RunResult run, string name, string file = "Read.cs")
     {
@@ -533,10 +557,10 @@ public partial class FactoryBindingTests
         Assert.Null(run.Output.GetTypeByMetadataName(owner + "+Error"));
     }
 
-    private static CompilationTest Create(string call, string directive = "")
+    private static CompilationTest Create(string call, string directive, bool grouped)
     {
-        var test = new CompilationTest(Alpha);
-        test.Add(Beta, "Beta.cs");
+        var test = new CompilationTest(grouped ? GroupSteps(Alpha) : Alpha);
+        test.Add(grouped ? GroupSteps(Beta) : Beta, "Beta.cs");
         var imports = directive.Length == 0 ? "" : "    " + directive;
         test.Add($$"""
             using Foam;
@@ -551,6 +575,19 @@ public partial class FactoryBindingTests
             """, "Read.cs");
         return test;
     }
+
+    private static string GroupSteps(string source)
+    {
+        var first = source.IndexOf("[Step]", StringComparison.Ordinal);
+        return source[..first] + GroupStepDeclarations(source[first..]);
+    }
+
+    private static string GroupStepDeclarations(string declarations)
+        => "public static partial class S\n{\n"
+        + string.Join(
+            '\n',
+            declarations.TrimEnd().Split('\n').Select(static line => line.Length == 0 ? line : "    " + line))
+        + "\n}\n";
 
     private static Task AssertErrorAsync(RunResult run, string expected)
         => AssertErrorsAsync(run, "App.Read", [expected]);

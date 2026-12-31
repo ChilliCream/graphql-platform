@@ -17,10 +17,13 @@ public sealed class ResultBranchBindingTests
             public sealed record Owner(int Id);
             public sealed record Stopped;
 
-            [Step]
-            public sealed partial record OwnStep(Owner Owner)
+            public static partial class S
             {
-                private bool Execute() => Model.Ran.Add("Own", Owner.Id > 0);
+                [Step]
+                public sealed partial record OwnStep(Owner Owner)
+                {
+                    private bool Execute() => Model.Ran.Add("Own", Owner.Id > 0);
+                }
             }
         }
 
@@ -69,15 +72,15 @@ public sealed class ResultBranchBindingTests
         var library = referenced ? new CompilationTest(Steps, "StepLibrary", withImplementationOutput: true) : null;
         library?.Add(OverloadObservation.Model, "Model.cs");
         var reference = library?.Run();
+        var legacyImports = position == "Factory" ? "using static Branches.Steps; using static Values.Steps;" : "";
         var test = new CompilationTest(
             $$"""
             using Foam;
             using Foam.Testing;
             using Reads;
-            using static Branches.Steps;
             using static Foam.Flow;
-            using static Reads.Steps;
-            using static Values.Steps;
+            using static Reads.SExtensions;
+            {{legacyImports}}
 
             namespace App;
 
@@ -97,7 +100,7 @@ public sealed class ResultBranchBindingTests
             test.Add(OverloadObservation.Model, "Model.cs");
         }
 
-        var calls = position == "Factory" ? "Branches.Measure`1, Reads.OwnStep" : "Reads.OwnStep";
+        var calls = position == "Factory" ? "Branches.Measure`1, Reads.S.OwnStep" : "Reads.S.OwnStep";
         string[] inputs = useSwitch
             ? ["null", "new Reads.Owner(1)", "new Reads.Owner(-1)"]
             : ["null", "new Reads.Owner(1)"];

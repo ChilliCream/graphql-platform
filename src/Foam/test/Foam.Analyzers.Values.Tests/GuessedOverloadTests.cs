@@ -21,7 +21,7 @@ public sealed class GuessedOverloadTests
         public sealed class Writable;
         public static class Get
         {
-            public static readonly Load Loader = new(1);
+            public static readonly S.Load Loader = new(1);
             public static string Kind<T>(T value) => typeof(T) + "=" + value;
             public static int Wide(object value) => 1;
             public static long Wide(IStep<int> step) => 2;
@@ -30,7 +30,7 @@ public sealed class GuessedOverloadTests
             public static int Mix(object value, int other) => 1;
             public static long Mix(IStep<int> step, int other) => 2;
             public static int Pick(object value, int other) => 1;
-            public static long Pick(Load step, int other) => 2;
+            public static long Pick(S.Load step, int other) => 2;
             public static int Scale(this object value, int other) => 1;
             public static long Scale(this IStep<int> step, int other) => 2;
             public static T Own<T>(T value, int other) => value;
@@ -39,7 +39,7 @@ public sealed class GuessedOverloadTests
             public static int Text(object value) => 1;
             public static long Text(string value) => 2;
             public static int Exact(object value) => 1;
-            public static long Exact(Load step) => 2;
+            public static long Exact(S.Load step) => 2;
             public static int Open<T>(T value) => 1;
             public static long Open(IStep<int> step) => 2;
             public static int Other(object value) => 1;
@@ -48,7 +48,7 @@ public sealed class GuessedOverloadTests
             public static long Weigh(this IStep<int> step) => 2;
             public static Animal Take(object value) => new(9);
             public static Copy Take(IStep<int> step) => new(9);
-            public static readonly Count Counter = new(1);
+            public static readonly S.Count Counter = new(1);
             public static long Base(object value) => 1;
             public static int Base(Query step) => 2;
             public static long Role(object value) => 1;
@@ -81,24 +81,27 @@ public sealed class GuessedOverloadTests
         }
         public abstract record Query;
         public interface IQuery;
-        [Step] public partial record Count(int Id) : Query, IQuery
+        public static partial class S
         {
-            private int Execute() => Id;
-            public static implicit operator Copy(Count step) => new(step.Id);
+            [Step] public partial record Count(int Id) : Query, IQuery
+            {
+                private int Execute() => Id;
+                public static implicit operator Copy(Count step) => new(step.Id);
+            }
+            [Step] public partial record Load(int Id) { private int Execute() => Id; }
+            [Step] public partial record GetDog(int Id) { private Dog Execute() => new(Id); }
+            [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Second<T>(T First, T Other) { private T Execute() => Other; }
+            [Step] public partial record Both<T>(T First, T Other) { private T[] Execute() => [First, Other]; }
+            [Step] public partial record Later<T>(T First, T Other)
+            {
+                private async Task<T> Execute() { await Task.Yield(); return Other; }
+            }
+            [Step] public partial record Tag<T, U>(IStep<T> Next, U Data) { private IStep<T> Execute() => Next; }
+            [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(_ => Value); }
+            [Step] public sealed partial record Allow([Ensures<Writable>] object Value) { private static bool IsWritable([Proves<Writable>] object value) => true; private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error("unchecked"); }
+            [Step] public partial record Write<T>([Requires<Writable>] T Value) { private T Execute() => Value; }
         }
-        [Step] public partial record Load(int Id) { private int Execute() => Id; }
-        [Step] public partial record GetDog(int Id) { private Dog Execute() => new(Id); }
-        [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Second<T>(T First, T Other) { private T Execute() => Other; }
-        [Step] public partial record Both<T>(T First, T Other) { private T[] Execute() => [First, Other]; }
-        [Step] public partial record Later<T>(T First, T Other)
-        {
-            private async Task<T> Execute() { await Task.Yield(); return Other; }
-        }
-        [Step] public partial record Tag<T, U>(IStep<T> Next, U Data) { private IStep<T> Execute() => Next; }
-        [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(_ => Value); }
-        [Step] public sealed partial record Allow([Ensures<Writable>] object Value) { private static bool IsWritable([Proves<Writable>] object value) => true; private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error("unchecked"); }
-        [Step] public partial record Write<T>([Requires<Writable>] T Value) { private T Execute() => Value; }
         """;
 
     private const string Wrappers = """
@@ -106,15 +109,18 @@ public sealed class GuessedOverloadTests
 
         namespace Far;
 
-        [Step] public partial record Pass<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
-        [Step] public partial record Tagged<T, U>(IStep<T> Next, U Tag) { private IStep<T> Execute() => Next; }
+        public static partial class S
+        {
+            [Step] public partial record Pass<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
+            [Step] public partial record Tagged<T, U>(IStep<T> Next, U Tag) { private IStep<T> Execute() => Next; }
+        }
         """;
 
     [Theory]
     [InlineData("Ok(Get.Wide(Get.Loader)).Map(y => Get.Kind(y))")]
     [InlineData("Ok(Get.Narrow(Get.Loader)).Map(y => Get.Kind(y))")]
     [InlineData("Load(Id).Map(n => Get.Wide(Get.Loader)).Map(y => Get.Kind(y))")]
-    [InlineData("Load(Id).Map(n => Get.Narrow(new Load(n))).Map(y => Get.Kind(y))")]
+    [InlineData("Load(Id).Map(n => Get.Narrow(new S.Load(n))).Map(y => Get.Kind(y))")]
     [InlineData("Load(Id).Map(n => n + Get.Narrow(Get.Loader)).Map(y => Get.Kind(y))")]
     [InlineData("Load(Id).Map(n => (n, Get.Narrow(Get.Loader))).Map(y => Get.Kind(y))")]
     [InlineData("Load(Id).Map(n => Id > 0 ? Get.Narrow(Get.Loader) : 7).Map(y => Get.Kind(y))")]
@@ -199,9 +205,9 @@ public sealed class GuessedOverloadTests
 
     // C# binds the factory of a referenced wrapper to the type that it guesses for the child.
     [Theory]
-    [InlineData("Far.Steps.Pass(Steps.Load(Id).Map(n => Get.Narrow(Get.Loader)))")]
-    [InlineData("Far.Steps.Pass(Steps.Load(Id).Map(n => Get.Take(Get.Loader)))")]
-    [InlineData("Far.Steps.Tagged(Steps.Load(Id).Map(n => Get.Narrow(Get.Loader)), \"t\")")]
+    [InlineData("Far.S.Pass(S.Load(Id).Map(n => Get.Narrow(Get.Loader)))")]
+    [InlineData("Far.S.Pass(S.Load(Id).Map(n => Get.Take(Get.Loader)))")]
+    [InlineData("Far.S.Tagged(S.Load(Id).Map(n => Get.Narrow(Get.Loader)), \"t\")")]
     public async Task Generate_Should_AskForTheTypeArguments_When_AReferencedWrapperTakesAnotherType(string call)
     {
         // act
@@ -216,11 +222,11 @@ public sealed class GuessedOverloadTests
     }
 
     [Theory]
-    [InlineData("Far.Steps.Pass<int>(Steps.Load(Id).Map(n => Get.Narrow(Get.Loader)))")]
-    [InlineData("Far.Steps.Pass<Copy>(Steps.Load(Id).Map(n => Get.Take(Get.Loader)))")]
-    [InlineData("Far.Steps.Tagged<int, string>(Steps.Load(Id).Map(n => Get.Narrow(Get.Loader)), \"t\")")]
-    [InlineData("Far.Steps.Pass(Steps.Load(Id).Map(n => Get.Same(Get.Loader)))")]
-    [InlineData("Far.Steps.Pass(Steps.Load(Id).Map(n => (A: n, B: Get.Same(Get.Loader))))")]
+    [InlineData("Far.S.Pass<int>(S.Load(Id).Map(n => Get.Narrow(Get.Loader)))")]
+    [InlineData("Far.S.Pass<Copy>(S.Load(Id).Map(n => Get.Take(Get.Loader)))")]
+    [InlineData("Far.S.Tagged<int, string>(S.Load(Id).Map(n => Get.Narrow(Get.Loader)), \"t\")")]
+    [InlineData("Far.S.Pass(S.Load(Id).Map(n => Get.Same(Get.Loader)))")]
+    [InlineData("Far.S.Pass(S.Load(Id).Map(n => (A: n, B: Get.Same(Get.Loader))))")]
     public Task Generate_Should_RunTheReferencedWrapper_When_TheTypeOfTheChildIsClear(string call)
         => StepPlacement.AssertSameAsync<string>(
             Wrappers, ComposeWithSteps(call), isReferenced: true, "Lib.Caller", 5, -5);
@@ -247,7 +253,7 @@ public sealed class GuessedOverloadTests
     [InlineData("May.LoseRole(d, Get.Counter)")]
     [InlineData("May.LoseConverted(d, Get.Counter)")]
     [InlineData("May.LoseStep(d, Get.Counter)")]
-    [InlineData("May.LoseStep(d, new Count(d.Id))")]
+    [InlineData("May.LoseStep(d, new S.Count(d.Id))")]
     [InlineData("May.WinBase(d, (object)Get.Counter)")]
     [InlineData("May.WinStep(d, (object)Get.Counter)")]
     public Task Generate_Should_RejectTheWrite_When_TheStepSelectsAnOverloadWithoutTheCheck(string check)
@@ -314,6 +320,7 @@ public sealed class GuessedOverloadTests
 
     private static string ComposeWithSteps(string call)
         => $$"""
+            using Far;
             {{Steps}}
             [Step] public partial record Caller(int Id)
             {
@@ -326,7 +333,7 @@ public sealed class GuessedOverloadTests
             using Foam;
             using Lib;
             using static Foam.Flow;
-            using static Lib.Steps;
+            using static Lib.SExtensions;
 
             namespace App;
 

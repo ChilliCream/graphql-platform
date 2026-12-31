@@ -226,14 +226,17 @@ public sealed class GeneratedLetTypeTests
         var test = new CompilationTest(
             $$"""
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             using static Foam.Flow;
 
             namespace App;
 
             public sealed record Gone(int Id);
-            [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
-            [Step] public partial record Load(int Id) { private int Execute() => Id; }
+            public static partial class S
+            {
+                [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
+                [Step] public partial record Load(int Id) { private int Execute() => Id; }
+            }
             public static partial class Late
             {
                 public static bool Known(this int id, object value) => id > 0;
@@ -246,7 +249,10 @@ public sealed class GeneratedLetTypeTests
                 public static string At(object value) => "object";
                 public static string At(string value) => "string";
             }
-            [Step] public partial record Text(string Value) { private string Execute() => "t" + Value; }
+            public static partial class S
+            {
+                [Step] public partial record Text(string Value) { private string Execute() => "t" + Value; }
+            }
             [Step] public sealed partial record Run(int Id)
             {
                 private IStep<string> Execute() => {{plan}};

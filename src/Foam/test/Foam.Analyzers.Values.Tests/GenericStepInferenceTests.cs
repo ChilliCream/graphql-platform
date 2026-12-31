@@ -21,51 +21,54 @@ public sealed class GenericStepInferenceTests
         public class Dog : Animal;
 
         public sealed record NotADog;
-        [Step] public sealed partial record CheckDog([Ensures<Dog>] Dog Dog)
+        public static partial class S
         {
-            private static bool IsDog([Proves<Dog>] Dog dog) => true;
-            private IStep<Unit> Execute() => IsDog(Dog) ? Ok() : Error(new NotADog());
+            [Step] public sealed partial record CheckDog([Ensures<Dog>] Dog Dog)
+            {
+                private static bool IsDog([Proves<Dog>] Dog dog) => true;
+                private IStep<Unit> Execute() => IsDog(Dog) ? Ok() : Error(new NotADog());
+            }
+            [Step] public readonly partial record struct NeedDog([Requires<Dog>] Dog Dog) { private string Execute() => ""; }
+            [Step] public readonly partial record struct NeedAnimal([Requires<Animal>] Animal Animal)
+            {
+                private string Execute() => "";
+            }
+            [Step] public readonly partial record struct NeedInt([Requires<int>] int Value) { private string Execute() => ""; }
+            [Step] public readonly partial record struct NeedLong([Requires<long>] long Value) { private string Execute() => ""; }
+            [Step] public readonly partial record struct Known<T>([Proves(nameof(T))] T Value) { private void Execute() { } }
+            [Step] public readonly partial record struct Pair<T>([Proves(nameof(T))] T A, T B) { private void Execute() { } }
+            [Step] public readonly partial record struct PairNeed<T>([Requires(nameof(T))] T A, T B)
+            {
+                private string Execute() => "";
+            }
+            [Step] public readonly partial record struct PlainPair<T>(T A, T B) { private void Execute() { } }
+            [Step] public readonly partial record struct PairAnswer<T>([Proves(nameof(T), When = true)] T A, T B)
+            {
+                private bool Execute() => true;
+            }
+            [Step] public readonly partial record struct MakePair<T>(T A, T B)
+            {
+                [return: Proves(nameof(T))] private T Execute() => A;
+            }
+            [Step] public readonly partial record struct Two<TA, TB>([Proves(nameof(TA))] TA A, TB B, TA C)
+            {
+                private void Execute() { }
+            }
+            [Step] public readonly partial record struct Many<T>([Proves(nameof(T))] T A, List<T> B)
+            {
+                private void Execute() { }
+            }
+            [Step] public sealed partial record GuardPair<T, P>(IStep<T> Next, [Requires(nameof(P))] P A, P B)
+            {
+                private IStep<T> Execute() => Next;
+            }
+            [Step] public sealed partial record PlainGuard<T, P>(IStep<T> Next, P A, P B)
+            {
+                private IStep<T> Execute() => Next;
+            }
+            [Step] public sealed partial record Choose<T>(IStep<T> Next, T A, T B) { private IStep<T> Execute() => Next; }
+            [Step] public sealed partial record Keep<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
         }
-        [Step] public readonly partial record struct NeedDog([Requires<Dog>] Dog Dog) { private string Execute() => ""; }
-        [Step] public readonly partial record struct NeedAnimal([Requires<Animal>] Animal Animal)
-        {
-            private string Execute() => "";
-        }
-        [Step] public readonly partial record struct NeedInt([Requires<int>] int Value) { private string Execute() => ""; }
-        [Step] public readonly partial record struct NeedLong([Requires<long>] long Value) { private string Execute() => ""; }
-        [Step] public readonly partial record struct Known<T>([Proves(nameof(T))] T Value) { private void Execute() { } }
-        [Step] public readonly partial record struct Pair<T>([Proves(nameof(T))] T A, T B) { private void Execute() { } }
-        [Step] public readonly partial record struct PairNeed<T>([Requires(nameof(T))] T A, T B)
-        {
-            private string Execute() => "";
-        }
-        [Step] public readonly partial record struct PlainPair<T>(T A, T B) { private void Execute() { } }
-        [Step] public readonly partial record struct PairAnswer<T>([Proves(nameof(T), When = true)] T A, T B)
-        {
-            private bool Execute() => true;
-        }
-        [Step] public readonly partial record struct MakePair<T>(T A, T B)
-        {
-            [return: Proves(nameof(T))] private T Execute() => A;
-        }
-        [Step] public readonly partial record struct Two<TA, TB>([Proves(nameof(TA))] TA A, TB B, TA C)
-        {
-            private void Execute() { }
-        }
-        [Step] public readonly partial record struct Many<T>([Proves(nameof(T))] T A, List<T> B)
-        {
-            private void Execute() { }
-        }
-        [Step] public sealed partial record GuardPair<T, P>(IStep<T> Next, [Requires(nameof(P))] P A, P B)
-        {
-            private IStep<T> Execute() => Next;
-        }
-        [Step] public sealed partial record PlainGuard<T, P>(IStep<T> Next, P A, P B)
-        {
-            private IStep<T> Execute() => Next;
-        }
-        [Step] public sealed partial record Choose<T>(IStep<T> Next, T A, T B) { private IStep<T> Execute() => Next; }
-        [Step] public sealed partial record Keep<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
         """;
 
     private const string Caller = """
@@ -74,26 +77,29 @@ public sealed class GenericStepInferenceTests
         using Foam;
         using Checks;
         using static Foam.Flow;
-        using static Checks.Steps;
-        using static App.Steps;
+        using static Checks.SExtensions;
+        using static App.SExtensions;
         using static App.Helpers;
 
         namespace App;
 
         public static class Helpers { public static T First<T>(T first, T second) => first; }
-        [Step] public readonly partial record struct GetAnimal(int Id) { private Animal Execute() => new Dog(); }
-        [Step] public readonly partial record struct GetDog(int Id) { private Dog Execute() => new Dog(); }
-        [Step] public readonly partial record struct GetFace(int Id) { private IAnimal Execute() => new Dog(); }
-        [Step] public readonly partial record struct GetLong(int Id) { private long Execute() => Id; }
-        [Step] public readonly partial record struct GetInt(int Id) { private int Execute() => Id; }
-        [Step] public readonly partial record struct FindInt(int Id) { private int? Execute() => Id; }
-        [Step] public readonly partial record struct FindDog(int Id) { private Dog? Execute() => null; }
-        [Step] public readonly partial record struct GetTuple(int Id)
+        public static partial class S
         {
-            private (Dog, int) Execute() => (new Dog(), Id);
+            [Step] public readonly partial record struct GetAnimal(int Id) { private Animal Execute() => new Dog(); }
+            [Step] public readonly partial record struct GetDog(int Id) { private Dog Execute() => new Dog(); }
+            [Step] public readonly partial record struct GetFace(int Id) { private IAnimal Execute() => new Dog(); }
+            [Step] public readonly partial record struct GetLong(int Id) { private long Execute() => Id; }
+            [Step] public readonly partial record struct GetInt(int Id) { private int Execute() => Id; }
+            [Step] public readonly partial record struct FindInt(int Id) { private int? Execute() => Id; }
+            [Step] public readonly partial record struct FindDog(int Id) { private Dog? Execute() => null; }
+            [Step] public readonly partial record struct GetTuple(int Id)
+            {
+                private (Dog, int) Execute() => (new Dog(), Id);
+            }
+            [Step] public readonly partial record struct GetDogs(int Id) { private List<Dog> Execute() => []; }
+            [Step] public readonly partial record struct GetAnimals(int Id) { private List<Animal> Execute() => []; }
         }
-        [Step] public readonly partial record struct GetDogs(int Id) { private List<Dog> Execute() => []; }
-        [Step] public readonly partial record struct GetAnimals(int Id) { private List<Animal> Execute() => []; }
 
         """;
 
@@ -135,7 +141,7 @@ public sealed class GenericStepInferenceTests
         "NeedDog(d).GuardPair(d, x)",
         "from x in GetAnimal(1) let d = new Dog() where CheckDog(d) from r in NeedDog(d).GuardPair(d, x) select r",
         "FOAM206, FOAM407",
-        "FOAM206, FOAM407")]
+        "FOAM407")]
     [InlineData(
         "PairNeed(d, x)",
         "GetAnimal(1).Then(x => Ok(new Dog()).Do(d => CheckDog(d)).Then(d => Keep(PairNeed(d, x))))",
@@ -168,12 +174,23 @@ public sealed class GenericStepInferenceTests
             var result = Run(plan, isReferenced);
 
             // assert
-            Assert.Equal(isReferenced ? referenced : local, Ids(result));
+            var expected = isReferenced ? referenced : local;
+            Assert.Equal(expected, Ids(result));
             Assert.Empty(GeneratedErrors(result));
-            var issue = Assert.Single(result.GeneratorDiagnostics, static issue => issue.Id == "FOAM206");
-            Assert.StartsWith($"Foam cannot infer the type arguments for '{call}' in 'App.Run'.", issue.GetMessage());
-            // Nothing can switch off the error that keeps the condition of the guess out of a build.
-            Assert.Contains(WellKnownDiagnosticTags.NotConfigurable, issue.Descriptor.CustomTags);
+            if (expected == "FOAM407")
+            {
+                var issue = Assert.Single(result.GeneratorDiagnostics);
+                Assert.StartsWith($"'{call}' leaves the condition 'P' of 'GuardPair' open.", issue.GetMessage());
+            }
+            else
+            {
+                var issue = Assert.Single(result.GeneratorDiagnostics, static issue => issue.Id == "FOAM206");
+                Assert.StartsWith(
+                    $"Foam cannot infer the type arguments for '{call}' in 'App.Run'.",
+                    issue.GetMessage());
+                // Nothing can switch off the error that keeps the condition of the guess out of a build.
+                Assert.Contains(WellKnownDiagnosticTags.NotConfigurable, issue.Descriptor.CustomTags);
+            }
         }
     }
 
@@ -277,15 +294,18 @@ public sealed class GenericStepInferenceTests
             test.Add(
                 """
                 using Foam;
-                using static Checks.Steps;
-                using static App.Steps;
+                using static Checks.SExtensions;
+                using static App.SExtensions;
 
                 namespace App;
 
-                [Step] public readonly partial record struct Give<TItem>(TItem Item) { private TItem Execute() => Item; }
-                [Step] public sealed partial record Box<TItem>(IStep<TItem> Next, TItem Item)
+                public static partial class S
                 {
-                    private IStep<TItem> Execute() => Give(Item).Then(x => PlainPair(Item, x)).Then(_ => Next);
+                    [Step] public readonly partial record struct Give<TItem>(TItem Item) { private TItem Execute() => Item; }
+                    [Step] public sealed partial record Box<TItem>(IStep<TItem> Next, TItem Item)
+                    {
+                        private IStep<TItem> Execute() => Give(Item).Then(x => PlainPair(Item, x)).Then(_ => Next);
+                    }
                 }
                 """,
                 "Box.cs");
@@ -328,7 +348,13 @@ public sealed class GenericStepInferenceTests
     {
         // arrange
         const string leaf =
-            "namespace App; [Foam.Step] public readonly partial record struct Find { private Checks.Dog Execute() => new(); }";
+            """
+            namespace App;
+            public static partial class S
+            {
+                [Foam.Step] public readonly partial record struct Find { private Checks.Dog Execute() => new(); }
+            }
+            """;
         var test = CreateTest("Find().Then(x => Pair(Pet, x).Then(NeedDog(Pet)))", isReferenced: true);
         test.Add(leaf, "Find.cs");
         test.Run().AssertValid();
@@ -346,7 +372,7 @@ public sealed class GenericStepInferenceTests
     }
 
     private static string Qualify(string step)
-        => "global::Checks."
+        => "global::Checks.S."
         + step.Replace("Dog", "global::Checks.Dog")
             .Replace("Animal", "global::Checks.Animal")
             .Replace("string", "global::System.String")

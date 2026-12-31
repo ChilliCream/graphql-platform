@@ -11,24 +11,27 @@ public sealed class GuardedReadTests
 
         public sealed class Ready;
         public sealed class Audit;
-        public sealed record Box(Work Work);
-        [Step] public sealed partial record Work([Requires<Ready>] int Value) { private int Execute() => Value; }
-        [Step, Requires<Audit>] public sealed partial record Scoped { private int Execute() => 1; }
-        [Step] public sealed partial record OpenWork<T>([Requires(nameof(T))] int Value)
+        public sealed record Box(S.Work Work);
+        public static partial class S
         {
-            private int Execute() => Value;
+            [Step] public sealed partial record Work([Requires<Ready>] int Value) { private int Execute() => Value; }
+            [Step, Requires<Audit>] public sealed partial record Scoped { private int Execute() => 1; }
+            [Step] public sealed partial record OpenWork<T>([Requires(nameof(T))] int Value)
+            {
+                private int Execute() => Value;
+            }
+            [Step] public readonly partial record struct Quick([Requires<Ready>] int Value)
+            {
+                private int Execute() => Value;
+            }
+            [Step] public sealed partial record Seed(int Value) { private int Execute() => Value; }
+            [Step] public sealed partial record Accept(object? Value) { private int Execute() => 1; }
+            [Step] public sealed partial record AcceptWork(Work Value) { private int Execute() => 1; }
+            [Step] public sealed partial record Hold<T>(T Value) { private T Execute() => Value; }
+            [Step] public sealed partial record Pass(IStep<int> Child) { private IStep<int> Execute() => Child; }
+            [Step] public sealed partial record AcceptFunc(Func<Work> Make) { private int Execute() => 1; }
+            [Step] public sealed partial record AcceptDelegate(Delegate Make, int Value) { private int Execute() => 1; }
         }
-        [Step] public readonly partial record struct Quick([Requires<Ready>] int Value)
-        {
-            private int Execute() => Value;
-        }
-        [Step] public sealed partial record Seed(int Value) { private int Execute() => Value; }
-        [Step] public sealed partial record Accept(object? Value) { private int Execute() => 1; }
-        [Step] public sealed partial record AcceptWork(Work Value) { private int Execute() => 1; }
-        [Step] public sealed partial record Hold<T>(T Value) { private T Execute() => Value; }
-        [Step] public sealed partial record Pass(IStep<int> Child) { private IStep<int> Execute() => Child; }
-        [Step] public sealed partial record AcceptFunc(Func<Work> Make) { private int Execute() => 1; }
-        [Step] public sealed partial record AcceptDelegate(Delegate Make, int Value) { private int Execute() => 1; }
         """;
 
     private static readonly Lazy<MetadataReference> s_reference = new(() =>
@@ -98,7 +101,7 @@ public sealed class GuardedReadTests
                 "Seed(Box?.Work.Value ?? 1)",
                 "Seed(nameof(Stored).Length + nameof(MakeMaybe).Length)",
                 "Seed(Stored is { Value: 7 } ? 1 : 0)",
-                "Seed(Box?.Work is Work ? 1 : 0)",
+                "Seed(Box?.Work is Library.S.Work ? 1 : 0)",
                 "Seed(Stored == Input || Test(Stored) ? 1 : 0)",
                 "Seed($\"{Stored}\".Length)",
                 "Accept(Items)",
@@ -166,7 +169,7 @@ public sealed class GuardedReadTests
 
     [Theory]
     [InlineData("Hold(HandStored).Then(s => s)", true)]
-    [InlineData("RunObject(HandStored)", false)]
+    [InlineData("new RunObject(HandStored)", false)]
     public async Task Analyze_Should_ReportARead_When_AReferencedStepHasAHandwrittenContract(string body, bool composed)
     {
         // arrange
@@ -222,7 +225,7 @@ public sealed class GuardedReadTests
             [],
             "referenced",
             declarations: """
-            public sealed record Holder(Work Step, Holder? Next);
+            public sealed record Holder(Library.S.Work Step, Holder? Next);
 
             [Step]
             public sealed partial record Start(int Value)
@@ -233,7 +236,7 @@ public sealed class GuardedReadTests
             [Step]
             public sealed partial record Job(Holder Holder)
             {
-                private IStep<int> Execute() => Start(Holder is { Next.Step: not null } ? 1 : 2);
+                private IStep<int> Execute() => new Start(Holder is { Next.Step: not null } ? 1 : 2);
             }
             """);
 
@@ -308,20 +311,20 @@ public sealed class GuardedReadTests
             bodies.Select(
                 (body, index) =>
                     $$"""
-                    [Step] public sealed partial record Job{{index}}(int Id, Work Input, Box? Box, Quick? QuickInput)
+                    [Step] public sealed partial record Job{{index}}(int Id, Library.S.Work Input, Box? Box, Library.S.Quick? QuickInput)
                     {
-                        private static readonly Work Stored = new(7);
-                        private readonly Work _instance = new(7);
-                        private static readonly Work[] Items = [Stored];
-                        private static (Work Step, int Count) Pair => (Stored, 1);
-                        private static readonly Func<Work> Maker = () => Stored;
-                        private static readonly Scoped ScopedStep = new();
-                        private static readonly OpenWork<Secret> Constructed = new(7);
+                        private static readonly Library.S.Work Stored = new(7);
+                        private readonly Library.S.Work _instance = new(7);
+                        private static readonly Library.S.Work[] Items = [Stored];
+                        private static (Library.S.Work Step, int Count) Pair => (Stored, 1);
+                        private static readonly Func<Library.S.Work> Maker = () => Stored;
+                        private static readonly Library.S.Scoped ScopedStep = new();
+                        private static readonly Library.S.OpenWork<Secret> Constructed = new(7);
                         private sealed class Secret;
-                        private Work Property => Stored;
-                        private static Work Make(int value) => new(value);
-                        private static Quick? MakeMaybe(int value) => new(value);
-                        private static object MakeObject(int value) => new Work(value);
+                        private Library.S.Work Property => Stored;
+                        private static Library.S.Work Make(int value) => new(value);
+                        private static Library.S.Quick? MakeMaybe(int value) => new(value);
+                        private static object MakeObject(int value) => new Library.S.Work(value);
                         private static T Identity<T>(T value) => value;
                         private static bool Test(object value) => true;
                         private IStep<int> Execute() => {{body}};
@@ -333,10 +336,13 @@ public sealed class GuardedReadTests
             using Foam;
             using Library;
             using static Foam.Flow;
-            using static Library.Steps;
-            using static App.Steps;
+            using static Library.SExtensions;
+            using static App.SExtensions;
             namespace App;
-            [Step] public sealed partial record LocalSeed(int Value) { private int Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public sealed partial record LocalSeed(int Value) { private int Execute() => Value; }
+            }
             {{declarations}}
             {{jobs}}
             """,

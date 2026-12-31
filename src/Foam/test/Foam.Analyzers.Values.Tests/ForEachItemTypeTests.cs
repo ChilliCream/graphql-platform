@@ -14,19 +14,22 @@ public sealed class ForEachItemTypeTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Steps;
+        using static SExtensions;
         public static class Values
         {
             public static T[] Twice<T>(T value) => [value, value];
             public static (T, U)[] Pair<T, U>(T first, U second) => [(first, second)];
         }
         file sealed record Local(int Value);
-        [Step] public partial record Later(int Value)
+        public static partial class S
         {
-            private async Task<int> Execute()
+            [Step] public partial record Later(int Value)
             {
-                await Task.Yield();
-                return Value;
+                private async Task<int> Execute()
+                {
+                    await Task.Yield();
+                    return Value;
+                }
             }
         }
 

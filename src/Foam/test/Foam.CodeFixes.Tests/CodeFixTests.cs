@@ -595,6 +595,39 @@ public sealed class CodeFixTests
     }
 
     [Theory]
+    [InlineData("Load")]
+    [InlineData("OperatorsExtensions.Load")]
+    public async Task RegisterCodeFixes_Should_OfferNothing_When_AGroupedMethodGroupIsNotVisible(string method)
+    {
+        // arrange
+        var source = $$"""
+            using Foam;
+            namespace App;
+
+            public static partial class Operators
+            {
+                [Step] public sealed partial record Load(int Id)
+                {
+                    private int Execute() => Id;
+                }
+            }
+
+            [Step] public sealed partial record Read
+            {
+                private IStep<int> Execute() => Flow.Ok(1).Then({{method}});
+            }
+            """;
+        using var workspace = new AdhocWorkspace();
+        var document = AddDocument(workspace, source);
+
+        // act
+        var actions = await GetFixesAsync(document, Assert.Single(await GetDiagnosticsAsync(document, "FOAM210")));
+
+        // assert
+        Assert.Empty(actions);
+    }
+
+    [Theory]
     [InlineData("Loadd()")]
     [InlineData("Unknown()")]
     public async Task RegisterCodeFixes_Should_OfferNothing_When_ThereIsNoStaticImportEdit(string call)

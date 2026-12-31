@@ -21,30 +21,36 @@ public sealed class NarrowedValueTests
         public sealed record Busy;
         public sealed record Late(string? Note, int Code);
         public sealed record Missing(string Name);
-        [Step] public partial record Delay(int Id) { private Result<int> Execute() => Id > 7 ? Error(new Busy()) : Error(new Late(Id > 0 ? "late" : null, Id)); }
+        public static partial class S
+        {
+            [Step] public partial record Delay(int Id) { private Result<int> Execute() => Id > 7 ? Error(new Busy()) : Error(new Late(Id > 0 ? "late" : null, Id)); }
+        }
         public readonly record struct Tag(int Id, string? Note);
-        [Step] public partial record FindTag(int Id) { private Tag? Execute() => Id > 0 ? new Tag(Id, "tag") : null; }
-        [Step] public partial record GetTag(int Id) { private Tag Execute() => new(Id, Id > 0 ? "tag" : null); }
-        [Step] public partial record FindPair(int Id) { private (string? A, int? B)? Execute() => Id > 0 ? ("a", Id) : null; }
-        [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
-        [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
-        [Step] public partial record FindNumber(int Id) { private int? Execute() => Id > 0 ? Id : null; }
-        [Step] public partial record FindEntry(int Id) { private Entry? Execute() => Id > 0 ? new(Id, "e" + Id, "note", Id) : null; }
-        [Step] public partial record GetEntry(int Id) { private Entry Execute() => new(Id, "e" + Id, null, Id > 0 ? Id : null); }
-        [Step] public partial record FindPoint(int Id) { private Point? Execute() => Id > 0 ? new Point(Id) : null; }
-        [Step] public partial record FindArea(int Id) { private Area? Execute() => Id > 0 ? new Area(Id, 2) : null; }
-        [Step] public partial record FindColor(int Id) { private Color? Execute() => Id > 0 ? Color.Blue : null; }
-        [Step] public partial record FindBlock(int Id) { private ImmutableArray<int>? Execute() => Id > 0 ? [Id, 2] : null; }
-        [Step] public partial record FindSame<T>(T Value, int Id) where T : class { private T? Execute() => Id > 0 ? Value : null; }
-        [Step] public partial record Fail(int Id) { private Result<int> Execute() => Id == 0 ? Ok(1) : Error(new Busy()); }
-        [Step] public partial record Count(int Id) { private int Execute() => Id; }
-        [Step] public partial record Show(string Text) { private string Execute() => Text; }
-        [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
-        [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null ? Value : n); }
-        [Step] public partial record Trail<T>(IStep<T> Next, T Value) { private IStep<T> Execute() => Next.Map(n => n is null ? Value : n); }
-        [Step] public partial record Titled(string Title, IStep<int> Next) { private IStep<int> Execute() => Next.Map(n => n + Title.Length); }
-        [Step] public partial record Named<T>(string Title, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n); }
-        [Step] public partial record Sized(int Size, IStep<int> Next) { private IStep<int> Execute() => Next.Map(n => n + Size); }
+        public static partial class S
+        {
+            [Step] public partial record FindTag(int Id) { private Tag? Execute() => Id > 0 ? new Tag(Id, "tag") : null; }
+            [Step] public partial record GetTag(int Id) { private Tag Execute() => new(Id, Id > 0 ? "tag" : null); }
+            [Step] public partial record FindPair(int Id) { private (string? A, int? B)? Execute() => Id > 0 ? ("a", Id) : null; }
+            [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
+            [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
+            [Step] public partial record FindNumber(int Id) { private int? Execute() => Id > 0 ? Id : null; }
+            [Step] public partial record FindEntry(int Id) { private Entry? Execute() => Id > 0 ? new(Id, "e" + Id, "note", Id) : null; }
+            [Step] public partial record GetEntry(int Id) { private Entry Execute() => new(Id, "e" + Id, null, Id > 0 ? Id : null); }
+            [Step] public partial record FindPoint(int Id) { private Point? Execute() => Id > 0 ? new Point(Id) : null; }
+            [Step] public partial record FindArea(int Id) { private Area? Execute() => Id > 0 ? new Area(Id, 2) : null; }
+            [Step] public partial record FindColor(int Id) { private Color? Execute() => Id > 0 ? Color.Blue : null; }
+            [Step] public partial record FindBlock(int Id) { private ImmutableArray<int>? Execute() => Id > 0 ? [Id, 2] : null; }
+            [Step] public partial record FindSame<T>(T Value, int Id) where T : class { private T? Execute() => Id > 0 ? Value : null; }
+            [Step] public partial record Fail(int Id) { private Result<int> Execute() => Id == 0 ? Ok(1) : Error(new Busy()); }
+            [Step] public partial record Count(int Id) { private int Execute() => Id; }
+            [Step] public partial record Show(string Text) { private string Execute() => Text; }
+            [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
+            [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null ? Value : n); }
+            [Step] public partial record Trail<T>(IStep<T> Next, T Value) { private IStep<T> Execute() => Next.Map(n => n is null ? Value : n); }
+            [Step] public partial record Titled(string Title, IStep<int> Next) { private IStep<int> Execute() => Next.Map(n => n + Title.Length); }
+            [Step] public partial record Named<T>(string Title, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n); }
+            [Step] public partial record Sized(int Size, IStep<int> Next) { private IStep<int> Execute() => Next.Map(n => n + Size); }
+        }
         public static class Data
         {
             // The overload shows the static type. A reference that may be null gives a warning.
@@ -499,12 +505,15 @@ public sealed class NarrowedValueTests
             using System.Collections.Immutable;
             using Foam;
             using Lib;
-            using static App.Steps;
+            using static App.SExtensions;
             using static Foam.Flow;
-            using static Lib.Steps;
+            using static Lib.SExtensions;
             namespace App;
             [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {{body}}; }
-            [Step] public partial record Same<T>(IStep<T> Child, int Id) where T : class { private IStep<T> Execute() => {{generic}}; }
+            public static partial class S
+            {
+                [Step] public partial record Same<T>(IStep<T> Child, int Id) where T : class { private IStep<T> Execute() => {{generic}}; }
+            }
             """,
             reference: isReferenced ? MetadataReference.CreateFromImage(s_library.Value) : null);
         if (!isReferenced)

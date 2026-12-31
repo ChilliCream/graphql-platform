@@ -253,7 +253,7 @@ namespace Planning
 ```
 
 ```text wrap
-No step named 'CanWrite'. Write 'global::Tracker.Projects.CanWrite(...)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
+'CanWrite' is also declared in 'Tracker', but a nearer 'using static' hides it. Put both imports in the same place or write 'global::Tracker.Projects.CanWrite(...)'. See https://chillicream.com/docs/foam/diagnostics/foam210 or docs/diagnostics/foam210.md in the Foam package.
 ```
 
 Import the groups and use `Projects.CanWrite` so the call names the right check.

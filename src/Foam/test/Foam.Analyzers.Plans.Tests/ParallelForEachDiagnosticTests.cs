@@ -12,7 +12,6 @@ public sealed class ParallelForEachDiagnosticTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Stock.Steps;
         namespace Stock;
 
         """;
@@ -20,92 +19,104 @@ public sealed class ParallelForEachDiagnosticTests
     private const string ScopedSteps = """
         public sealed class Transaction;
         public sealed class Lease;
-        [Step] public readonly partial record struct Reserve(int Line)
+        public static partial class S
         {
-            private async ValueTask<int> Execute([Scoped] Transaction transaction, [Scoped] Lease? lease)
+            [Step] public readonly partial record struct Reserve(int Line)
             {
-                await Task.Yield();
-                return Line;
+                private async ValueTask<int> Execute([Scoped] Transaction transaction, [Scoped] Lease? lease)
+                {
+                    await Task.Yield();
+                    return Line;
+                }
             }
-        }
-        [Step] public readonly partial record struct ReserveThrough(int Line)
-        {
-            private IStep<int> Execute() => Reserve(Line);
-        }
-        [Step] public readonly partial record struct ReadToken(int Line)
-        {
-            private async ValueTask<int> Execute([Scoped] CancellationToken token)
+            [Step] public readonly partial record struct ReserveThrough(int Line)
             {
-                await Task.Yield();
-                return token.IsCancellationRequested ? 0 : Line;
+                private IStep<int> Execute() => Reserve(Line);
             }
-        }
-        [Step] public readonly partial record struct ReadTransaction(int Line)
-        {
-            private async ValueTask<int> Execute([Scoped] Transaction transaction)
+            [Step] public readonly partial record struct ReadToken(int Line)
             {
-                await Task.Yield();
-                return Line;
+                private async ValueTask<int> Execute([Scoped] CancellationToken token)
+                {
+                    await Task.Yield();
+                    return token.IsCancellationRequested ? 0 : Line;
+                }
             }
-        }
-        [Step] public readonly partial record struct Begin
-        {
-            private async ValueTask<Transaction> Execute()
+            [Step] public readonly partial record struct ReadTransaction(int Line)
             {
-                await Task.Yield();
-                return new Transaction();
+                private async ValueTask<int> Execute([Scoped] Transaction transaction)
+                {
+                    await Task.Yield();
+                    return Line;
+                }
             }
-        }
-        [Step] public readonly partial record struct Release(Transaction Transaction)
-        {
-            private Unit Execute() => default;
-        }
-        [Step] public sealed partial record InTransaction<T>(IStep<T> Work)
-        {
-            private IStep<T> Execute()
-                => Using(Steps.Begin(), transaction => Provide(Work, transaction), transaction => Release(transaction));
+            [Step] public readonly partial record struct Begin
+            {
+                private async ValueTask<Transaction> Execute()
+                {
+                    await Task.Yield();
+                    return new Transaction();
+                }
+            }
+            [Step] public readonly partial record struct Release(Transaction Transaction)
+            {
+                private Unit Execute() => default;
+            }
+            [Step] public sealed partial record InTransaction<T>(IStep<T> Work)
+            {
+                private IStep<T> Execute()
+                    => Using(S.Begin(), transaction => Provide(Work, transaction), transaction => Release(transaction));
+            }
         }
         public sealed record Order(int[] Lines);
-        [Step] public readonly partial record struct LoadOrder
+        public static partial class S
         {
-            private Order Execute() => new([1]);
+            [Step] public readonly partial record struct LoadOrder
+            {
+                private Order Execute() => new([1]);
+            }
         }
         """;
 
     private const string PriceSteps = """
         public sealed class Transaction;
-        [Step] public readonly partial record struct GetPrice(int Line)
+        public static partial class S
         {
-            private int Execute() => Line * 10;
-        }
-        [Step] public readonly partial record struct GetPriceThrough(int Line)
-        {
-            private IStep<int> Execute() => GetPrice(Line).Then(price => GetPrice(price));
-        }
-        [Step] public readonly partial record struct ReadTransaction(int Line)
-        {
-            private int Execute([Scoped] Transaction transaction) => Line;
-        }
-        [Step] public readonly partial record struct FetchPrice(int Line)
-        {
-            private async ValueTask<int> Execute()
+            [Step] public readonly partial record struct GetPrice(int Line)
             {
-                await Task.Yield();
-                return Line;
+                private int Execute() => Line * 10;
+            }
+            [Step] public readonly partial record struct GetPriceThrough(int Line)
+            {
+                private IStep<int> Execute() => GetPrice(Line).Then(price => GetPrice(price));
+            }
+            [Step] public readonly partial record struct ReadTransaction(int Line)
+            {
+                private int Execute([Scoped] Transaction transaction) => Line;
+            }
+            [Step] public readonly partial record struct FetchPrice(int Line)
+            {
+                private async ValueTask<int> Execute()
+                {
+                    await Task.Yield();
+                    return Line;
+                }
+            }
+            [Step] public readonly partial record struct FetchPriceThrough(int Line)
+            {
+                private IStep<int> Execute() => GetPrice(Line).Then(price => FetchPrice(price));
+            }
+            [Step] public sealed partial record Countdown(int Depth)
+            {
+                private IStep<int> Execute() => Depth <= 0 ? Ok(0) : Countdown(Depth - 1);
             }
         }
-        [Step] public readonly partial record struct FetchPriceThrough(int Line)
-        {
-            private IStep<int> Execute() => GetPrice(Line).Then(price => FetchPrice(price));
-        }
-        [Step] public sealed partial record Countdown(int Depth)
-        {
-            private IStep<int> Execute() => Depth <= 0 ? Ok(0) : Countdown(Depth - 1);
-        }
         public sealed record Order(int[] Lines);
-        [Step] public readonly partial record struct LoadOrder
+        public static partial class S
         {
-            private Order Execute() => new([1]);
+            [Step] public readonly partial record struct LoadOrder
+            {
+                private Order Execute() => new([1]);
+            }
         }
         """;
 
@@ -328,11 +339,14 @@ public sealed class ParallelForEachDiagnosticTests
         var test = new CompilationTest(
             Source(
                 """
-                [Step] public sealed partial record Price(int Depth, int[] Children)
+                public static partial class S
                 {
-                    private IStep<int> Execute()
-                        => ParallelForEach(Children, child => Price(Depth - 1, Children))
-                            .Map(prices => prices.Sum());
+                    [Step] public sealed partial record Price(int Depth, int[] Children)
+                    {
+                        private IStep<int> Execute()
+                            => ParallelForEach(Children, child => Price(Depth - 1, Children))
+                                .Map(prices => prices.Sum());
+                    }
                 }
                 """,
                 "Price(2, Lines)",
@@ -353,15 +367,19 @@ public sealed class ParallelForEachDiagnosticTests
             """
             using Foam;
             namespace Remote;
-            [Step] public readonly partial record struct RemotePrice(int Line)
+            public static partial class S
             {
-                private int Execute() => Line;
+                [Step] public readonly partial record struct RemotePrice(int Line)
+                {
+                    private int Execute() => Line;
+                }
             }
             """,
             "Producer").Run();
         producer.AssertValid();
         var test = new CompilationTest(
-            Source("", "ParallelForEach(Lines, line => Remote.Steps.RemotePrice(line))", "ImmutableArray<int>"),
+            "using Remote;\n"
+                + Source("", "ParallelForEach(Lines, line => Remote.S.RemotePrice(line))", "ImmutableArray<int>"),
             reference: producer.EmitReference());
 
         // act
@@ -480,6 +498,7 @@ public sealed class ParallelForEachDiagnosticTests
     private static string Source(string declarations, string body, string type, string? runDirectives = null)
         => $$"""
             {{Imports}}
+            {{(declarations.Length == 0 ? "" : "using static Stock.SExtensions;")}}
             {{declarations}}
             {{(
                 runDirectives is null

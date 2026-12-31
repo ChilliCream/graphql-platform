@@ -9,7 +9,7 @@ namespace Foam.Analyzers.Tests;
 /// </summary>
 public sealed class ProvesTests
 {
-    private const string Checks = """
+    private const string CheckModel = """
         using System.Collections.Generic;
         using Foam;
         using static Foam.Flow;
@@ -22,6 +22,9 @@ public sealed class ProvesTests
         public sealed class Readable : IPermissionProof { public static string Permission => "read"; }
         public sealed class Writable : IPermissionProof { public static string Permission => "write"; }
 
+        """;
+
+    private const string CheckRecords = """
         [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
         [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
         {
@@ -68,17 +71,26 @@ public sealed class ProvesTests
         }
         """;
 
+    private const string Checks = CheckModel + "\npublic static partial class S {\n" + CheckRecords + "\n}";
+    private const string LegacyChecks = CheckModel + "\n" + CheckRecords;
+
     // The factories of these two steps lose the precondition.
     private const string MisspelledPrecondition = """
-        [Step] public readonly partial record struct Give<P>([Requires("TProf")] Item Item)
+        public static partial class S
         {
-            private string Execute() => "written";
+            [Step] public readonly partial record struct Give<P>([Requires("TProf")] Item Item)
+            {
+                private string Execute() => "written";
+            }
         }
         """;
     private const string OpenPrecondition = """
-        [Step] public sealed partial record Give<T, P>(IStep<T> Next, Item Item)
+        public static partial class S
         {
-            private IStep<T> Execute() => Guard<T, P>(Next, Item);
+            [Step] public sealed partial record Give<T, P>(IStep<T> Next, Item Item)
+            {
+                private IStep<T> Execute() => Guard<T, P>(Next, Item);
+            }
         }
         """;
 
@@ -88,9 +100,9 @@ public sealed class ProvesTests
     [InlineData("CreateReadable(Id).Then(i => Read(i))")]
     [InlineData("Create<Readable>(Id).Then(i => Read(i))")]
     [InlineData("Create<R>(Id).Then(i => Read(i))")]
-    [InlineData("new Create<Readable>(Id).Then(i => Read(i))")]
+    [InlineData("new S.Create<Readable>(Id).Then(i => Read(i))")]
     [InlineData("from i in Load(Id) where Mark<Readable>(i) from r in Read(i) select r")]
-    [InlineData("from i in Load(Id) where new Mark<Readable>(i) from r in Read(i) select r")]
+    [InlineData("from i in Load(Id) where new S.Mark<Readable>(i) from r in Read(i) select r")]
     [InlineData("Load(Id).Do(CanRead).Then(i => Read(i))")]
     [InlineData("Create<Writable>(Id).Then(i => Use<Writable>(i))")]
     [InlineData("from i in Load(Id) where CanRead(i) from r in Use<Readable>(i) select r")]
@@ -118,15 +130,15 @@ public sealed class ProvesTests
     [InlineData("Load(Id).Then(i => Use<Readable>(i))")]
     // The leaf proves another condition.
     [InlineData("Create<Writable>(Id).Then(i => Read(i))")]
-    [InlineData("new Create<Writable>(Id).Then(i => Read(i))")]
+    [InlineData("new S.Create<Writable>(Id).Then(i => Read(i))")]
     [InlineData("from i in Load(Id) where Mark<Writable>(i) from r in Read(i) select r")]
-    [InlineData("from i in Load(Id) where new Mark<Writable>(i) from r in Read(i) select r")]
+    [InlineData("from i in Load(Id) where new S.Mark<Writable>(i) from r in Read(i) select r")]
     [InlineData("Create<Readable[]>(Id).Then(i => Read(i))")]
     [InlineData("Create<List<Readable>>(Id).Then(i => Read(i))")]
     // The value is only readable.
     [InlineData("Create<Readable>(Id).Then(i => Use<Writable>(i))")]
     [InlineData("from i in Load(Id) where CanRead(i) from r in Use<Writable>(i) select r")]
-    [InlineData("Create<Readable>(Id).Then(i => new Use<Writable>(i))")]
+    [InlineData("Create<Readable>(Id).Then(i => new S.Use<Writable>(i))")]
     [InlineData("Create<Readable>(Id).Then(i => Guard<string, Writable>(Read(i), i))")]
     [InlineData("Create<Readable>(Id).Then(i => Read(i).Guard<string, Writable>(i))")]
     // The type argument names the condition, not the type of the value.
@@ -141,20 +153,27 @@ public sealed class ProvesTests
     [InlineData("Load(Id).Do(Checks.Steps.Mark<Readable>).Then(i => Read(i))", "")]
     [InlineData("Load(Id).Do(Checks.Steps.Mark<Writable>).Then(i => Read(i))", "FOAM401")]
     public void Link_Should_ReadTheTypeArgument_When_AMethodGroupNamesAGenericStep(string plan, string expected)
-        => AssertDiagnostics(Caller(plan), expected);
+        => AssertDiagnostics(Caller(plan), expected, legacyFactories: true);
 
     // Without a type argument, the method group needs the factory, which a step of the same project does not have yet.
     [Theory]
     [InlineData("Mark")]
     [InlineData("Use")]
-    public void Link_Should_ReportOnlyTheMethodGroup_When_ItNamesALocalStepWithoutItsTypeArgument(string step)
-        => Assert.Equal(
-            "FOAM206",
-            Ids(Run(Caller($"Load(Id).Do(Checks.Steps.{step}).Map(_ => \"\")"), fromReference: false)));
+    public async Task Link_Should_ReportOnlyTheMethodGroup_When_ItNamesALocalStepWithoutItsTypeArgument(string step)
+    {
+        // arrange
+        var result = Run(Caller($"Load(Id).Do(Checks.S.{step}).Map(_ => \"\")"), fromReference: false);
+
+        // act
+        var diagnostics = await result.AnalyzeAsync();
+
+        // assert
+        Assert.Equal(["FOAM206"], diagnostics.Select(static issue => issue.Id));
+    }
 
     [Theory]
     [InlineData("Mark<Missing>(i)", "CS0246")]
-    [InlineData("new Mark<Missing>(i)", "CS0246")]
+    [InlineData("new S.Mark<Missing>(i)", "CS0246")]
     [InlineData("Mark<List<Missing>>(i)", "CS0246")]
     [InlineData("Mark<List<>>(i)", "CS7003")]
     [InlineData("Create<Missing>(1)", "CS0246")]
@@ -209,9 +228,12 @@ public sealed class ProvesTests
 
                 namespace Shared
                 {
-                    [Foam.Step] public sealed partial record Check({{referencedCheck}} Model.Entity V)
+                    public static partial class S
                     {
-                        private void Execute() => Model.Ran.Add("Shared.Check", V);
+                        [Foam.Step] public sealed partial record Check({{referencedCheck}} Model.Entity V)
+                        {
+                            private void Execute() => Model.Ran.Add("Shared.Check", V);
+                        }
                     }
                 }
                 """,
@@ -221,17 +243,20 @@ public sealed class ProvesTests
             $$"""
             #nullable enable
             using Foam;
-            using static Local.Steps;
-            using static Shared.Steps;
+            using static Local.SExtensions;
+            using static Shared.SExtensions;
             namespace Local
             {
-                [Step] public sealed partial record Check({{localCheck}} Model.Project V)
+                public static partial class S
                 {
-                    private void Execute() => Model.Ran.Add("Local.Check", V);
-                }
-                [Step] public sealed partial record Rename([Requires<Model.Lease>] Model.Project V)
-                {
-                    private string Execute() => Model.Ran.Add("Local.Rename", "");
+                    [Step] public sealed partial record Check({{localCheck}} Model.Project V)
+                    {
+                        private void Execute() => Model.Ran.Add("Local.Check", V);
+                    }
+                    [Step] public sealed partial record Rename([Requires<Model.Lease>] Model.Project V)
+                    {
+                        private string Execute() => Model.Ran.Add("Local.Rename", "");
+                    }
                 }
             }
             namespace App
@@ -253,13 +278,13 @@ public sealed class ProvesTests
 
         // assert
         Assert.Equal(
-            (diagnostics, OverloadObservation.None, "Local.Check, Local.Rename", ran),
+            (diagnostics, OverloadObservation.None, "Local.S.Check, Local.S.Rename", ran),
             (observation.FoamDiagnostics, observation.CSharpErrors, observation.CSharp, observation.Ran));
     }
 
     [Theory]
     [InlineData("Mark<Readable>(Item)", "[], [\"global::Checks.Readable\"]")]
-    [InlineData("new Mark<Readable>(Item)", "[], [\"global::Checks.Readable\"]")]
+    [InlineData("new S.Mark<Readable>(Item)", "[], [\"global::Checks.Readable\"]")]
     [InlineData("Use<Readable>(Item).Map(_ => new Unit())", "[\"global::Checks.Readable\"], []")]
     public void Generate_Should_RecordTheTypeArgument_When_TheCallDecidesTheCondition(string call, string conditions)
     {
@@ -296,13 +321,13 @@ public sealed class ProvesTests
     {
         // The proof has no type yet, so the item is not readable either.
         AssertDiagnostics(
-            Wrapper(parameter, $"Mark<{argument}>(Item).Then(Checks.Steps.Read(Item)).Then(Next)"),
+            Wrapper(parameter, $"Mark<{argument}>(Item).Then(Checks.S.Read(Item)).Then(Next)"),
             "FOAM401, FOAM407");
         AssertDiagnostics(
-            Wrapper(parameter, $"new Mark<{argument}>(Item).Then(Checks.Steps.Read(Item)).Then(Next)"),
+            Wrapper(parameter, $"new S.Mark<{argument}>(Item).Then(Checks.S.Read(Item)).Then(Next)"),
             "FOAM401, FOAM407");
         AssertDiagnostics(
-            Wrapper(parameter, $"Create<{argument}>(1).Then(i => Checks.Steps.Read(i)).Then(Next)"),
+            Wrapper(parameter, $"Create<{argument}>(1).Then(i => Checks.S.Read(i)).Then(Next)"),
             "FOAM401, FOAM407");
         AssertDiagnostics(Wrapper(parameter, $"Guard<T, {argument}>(Next, Item)"), "FOAM407");
         AssertDiagnostics(Wrapper(parameter, $"Next.Guard<T, {argument}>(Item)"), "FOAM407");
@@ -317,7 +342,7 @@ public sealed class ProvesTests
             [Step] public sealed partial record Run<T, {{parameter}}>(
                 IStep<T> Next, [Requires(nameof({{parameter}}))] Item Item)
             {
-                private IStep<T> Execute() => Checks.Steps.Read(Item).Then(Next);
+                private IStep<T> Execute() => Checks.S.Read(Item).Then(Next);
             }
             """,
             "FOAM401");
@@ -400,7 +425,7 @@ public sealed class ProvesTests
 
         // assert
         result.AssertValid();
-        var factories = result.Output.GetTypeByMetadataName("Checks.Steps")!;
+        var factories = result.Output.GetTypeByMetadataName("Checks.SExtensions")!;
         Assert.Equal(["Foam.ProvesAttribute(\"TProof\")"], ParameterAttributes("Mark", 0));
         Assert.Equal(["Foam.RequiresAttribute(\"TProof\")"], ParameterAttributes("Use", 0));
         Assert.Equal(["Foam.EnsuresAttribute<Checks.Readable>"], ParameterAttributes("CanRead", 0));
@@ -414,7 +439,9 @@ public sealed class ProvesTests
                 .GetAttributes().Select(static attribute => attribute.ToString()!);
 
         string Contract(string step)
-            => result.Output.GetTypeByMetadataName("Checks." + step)!.GetAttributes()
+            => result
+                .Output.GetTypeByMetadataName("Checks.S+" + step)!
+                .GetAttributes()
                 .Single(static attribute => attribute.AttributeClass!.Name == nameof(StepContractAttribute))
                 .ToString()!;
     }
@@ -433,7 +460,7 @@ public sealed class ProvesTests
             """
             using Foam;
             using Checks;
-            using static Checks.Steps;
+            using static Checks.SExtensions;
             namespace App;
             [Step] public sealed partial record Run(int Id)
             {
@@ -628,8 +655,8 @@ public sealed class ProvesTests
     }
 
     [Theory]
-    [InlineData("FOAM406", MisspelledPrecondition, "App.Steps.Give<Readable>(i)")]
-    [InlineData("FOAM407", OpenPrecondition, "App.Steps.Give<string, Readable>(Ok(\"written\"), i)")]
+    [InlineData("FOAM406", MisspelledPrecondition, "App.S.Give<Readable>(i)")]
+    [InlineData("FOAM407", OpenPrecondition, "App.S.Give<string, Readable>(Ok(\"written\"), i)")]
     public void Link_Should_FailTheLibrary_When_ItHidesALostPreconditionFromItsCallers(
         string id,
         string step,
@@ -646,9 +673,10 @@ public sealed class ProvesTests
         var caller = new CompilationTest(
             $$"""
             using Foam;
+            using App;
             using Checks;
             using static Foam.Flow;
-            using static Checks.Steps;
+            using static Checks.SExtensions;
             namespace Other;
             [Step] public sealed partial record Run(int Id)
             {
@@ -668,19 +696,22 @@ public sealed class ProvesTests
     public void Link_Should_KeepTheProof_When_ALeafDeclaresEnsures()
         => AssertDiagnostics(
             """
-            [Step] public readonly partial record struct Check([Ensures<Readable>] Item Item)
+            public static partial class S
             {
-                private void Execute() { }
-            }
-            [Step] public readonly partial record struct Make(int Id)
-            {
-                [return: Ensures<Readable>] private Item Execute() => new(Id);
+                [Step] public readonly partial record struct Check([Ensures<Readable>] Item Item)
+                {
+                    private void Execute() { }
+                }
+                [Step] public readonly partial record struct Make(int Id)
+                {
+                    [return: Ensures<Readable>] private Item Execute() => new(Id);
+                }
             }
             [Step] public sealed partial record Run(int Id)
             {
                 private IStep<string> Execute()
-                    => from i in Load(Id) where App.Steps.Check(i) from r in Read(i)
-                       from j in App.Steps.Make(Id) from s in Read(j) select r + s;
+                    => from i in Load(Id) where App.S.Check(i) from r in Read(i)
+                       from j in App.S.Make(Id) from s in Read(j) select r + s;
             }
             """,
             "FOAM405, FOAM405");
@@ -704,7 +735,7 @@ public sealed class ProvesTests
             [Step] public sealed partial record Caller(int Id)
             {
                 private IStep<string> Execute()
-                    => from i in Load(Id) where App.Steps.Run(i) from r in Read(i) select r;
+                    => from i in Load(Id) where new App.Run(i) from r in Read(i) select r;
             }
             """,
             expected);
@@ -713,14 +744,17 @@ public sealed class ProvesTests
     public void Link_Should_NotTrustTheName_When_ACompositionDeclaresANamedProof()
         => AssertDiagnostics(
             """
-            [Step] public sealed partial record Pass<T, TProof>(IStep<T> Next, [Proves(nameof(TProof))] Item Item)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
+                [Step] public sealed partial record Pass<T, TProof>(IStep<T> Next, [Proves(nameof(TProof))] Item Item)
+                {
+                    private IStep<T> Execute() => Next;
+                }
             }
             [Step] public sealed partial record Run(int Id)
             {
                 private IStep<string> Execute()
-                    => from i in Load(Id) from n in App.Steps.Pass<int, Readable>(Ok(1), i) from r in Read(i) select r;
+                    => from i in Load(Id) from n in App.S.Pass<int, Readable>(Ok(1), i) from r in Read(i) select r;
             }
             """,
             "FOAM401, FOAM405");
@@ -739,13 +773,16 @@ public sealed class ProvesTests
         const string caller = """
             using Foam;
             namespace App;
-            [Step] public readonly partial record struct Publish([Requires<Marks.Signed>] Marks.Entry Entry)
+            public static partial class S
             {
-                private void Execute() { }
+                [Step] public readonly partial record struct Publish([Requires<Marks.Signed>] Marks.Entry Entry)
+                {
+                    private void Execute() { }
+                }
             }
             [Step] public sealed partial record Run(Marks.Entry Entry)
             {
-                private IStep<Unit> Execute() => App.Steps.Publish(Entry);
+                private IStep<Unit> Execute() => App.S.Publish(Entry);
             }
             """;
         (string Input, string Return, string Expected)[] cases =
@@ -863,16 +900,18 @@ public sealed class ProvesTests
             "Package",
             contracts).Run().EmitReference();
 
-    private static RunResult Run(string source, bool fromReference) => CreateTest(source, fromReference).Run();
+    private static RunResult Run(string source, bool fromReference, bool legacyFactories = false)
+        => CreateTest(source, fromReference, legacyFactories).Run();
 
-    private static CompilationTest CreateTest(string source, bool fromReference)
+    private static CompilationTest CreateTest(string source, bool fromReference, bool legacyFactories = false)
     {
-        source = """
+        var declarations = legacyFactories ? LegacyChecks : Checks;
+        source = $$"""
             using System.Collections.Generic;
             using Foam;
             using Checks;
             using static Foam.Flow;
-            using static Checks.Steps;
+            using static Checks.{{(legacyFactories ? "Steps" : "SExtensions")}};
             using R = Checks.Readable;
 
             namespace App;
@@ -884,21 +923,21 @@ public sealed class ProvesTests
                 typeof(System.Runtime.CompilerServices.DynamicAttribute).Assembly.Location));
         if (fromReference)
         {
-            test.AddReference(new CompilationTest(Checks, "Checks").Run().EmitReference());
+            test.AddReference(new CompilationTest(declarations, "Checks").Run().EmitReference());
         }
         else
         {
-            test.Add(Checks, "Checks.cs");
+            test.Add(declarations, "Checks.cs");
         }
         return test;
     }
 
-    private static void AssertDiagnostics(string source, string expected)
+    private static void AssertDiagnostics(string source, string expected, bool legacyFactories = false)
     {
         foreach (var fromReference in new[] { false, true })
         {
             // act
-            var result = Run(source, fromReference);
+            var result = Run(source, fromReference, legacyFactories);
 
             // assert
             Assert.Equal(expected, Ids(result));

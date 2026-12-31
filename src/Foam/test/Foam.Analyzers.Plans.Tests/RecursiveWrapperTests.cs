@@ -29,15 +29,18 @@ public sealed class RecursiveWrapperTests
             using System.Collections.Generic;
             using Foam;
             using static Foam.Flow;
-            using static Recursion.Steps;
+            using static Recursion.SExtensions;
             namespace Recursion;
             public record E1;
             public sealed record Amount(int Value);
             public sealed record Order(List<Amount> Amounts);
             public sealed class Positive;
-            [Step] public readonly partial record struct LoadOrder { private Order Execute() => new([new(3)]); }
-            [Step] public readonly partial record struct Check<T>([Proves<Positive>] T Amount) { private Unit Execute() => default; }
-            [Step] public readonly partial record struct Read<T>([Requires<Positive>] T Amount) { private int Execute() => 1; }
+            public static partial class S
+            {
+                [Step] public readonly partial record struct LoadOrder { private Order Execute() => new([new(3)]); }
+                [Step] public readonly partial record struct Check<T>([Proves<Positive>] T Amount) { private Unit Execute() => default; }
+                [Step] public readonly partial record struct Read<T>([Requires<Positive>] T Amount) { private int Execute() => 1; }
+            }
             [Step] public partial record LWF(IStep<int> Child)
             {
                 private IStep<int> Execute() => LoadOrder().Then(order =>
@@ -46,7 +49,7 @@ public sealed class RecursiveWrapperTests
             }
             [Step] public partial record Spin(int D)
             {
-                private IStep<int> Execute() => Steps.LWF(Steps.Spin(D + 1));
+                private IStep<int> Execute() => new LWF(new Spin(D + 1));
             }
             """);
 
@@ -69,11 +72,11 @@ public sealed class RecursiveWrapperTests
                 [Step] public partial record End(int V) { private Result<int> Execute() => Ok(V); }
                 [Step] public partial record Spin(int D)
                 {
-                    private IStep<int> Execute() => Steps.LWF(Steps.Spin(D + 1));
+                    private IStep<int> Execute() => new LWF(new Spin(D + 1));
                 }
                 [Step] public partial record T(int N, int V)
                 {
-                    private IStep<int> Execute() => N == 0 ? Steps.End(V) : Steps.LWF(Steps.T(N - 1, V));
+                    private IStep<int> Execute() => N == 0 ? new End(V) : new LWF(new T(N - 1, V));
                 }
                 """);
 
@@ -93,15 +96,15 @@ public sealed class RecursiveWrapperTests
     [Theory]
     [InlineData(
         """
-            [Step] public partial record Spin { private IStep<int> Execute() => Steps.LWF(Steps.Peer()); }
-            [Step] public partial record Peer { private IStep<int> Execute() => Steps.Spin(); }
+            [Step] public partial record Spin { private IStep<int> Execute() => new LWF(new Peer()); }
+            [Step] public partial record Peer { private IStep<int> Execute() => new Spin(); }
             """,
         "Recursion.Peer",
         "Recursion.Spin")]
     [InlineData(
         """
-            [Step] public partial record Outer(IStep<int> Child) { private IStep<int> Execute() => Steps.LWF(Child); }
-            [Step] public partial record Spin { private IStep<int> Execute() => Steps.Outer(Steps.Spin()); }
+            [Step] public partial record Outer(IStep<int> Child) { private IStep<int> Execute() => new LWF(Child); }
+            [Step] public partial record Spin { private IStep<int> Execute() => new Outer(new Spin()); }
             """,
         "Recursion.Spin")]
     public void Link_Should_ReportEndlessMembers_When_LocalWrappersAddOnlySuccessDependentErrors(
@@ -131,17 +134,17 @@ public sealed class RecursiveWrapperTests
 
             [Step] public partial record W(IStep<int> Child)
             {
-                private IStep<int> Execute() => Child.Then(_ => Steps.A());
+                private IStep<int> Execute() => Child.Then(_ => new A());
             }
 
             [Step] public partial record A
             {
-                private IStep<int> Execute() => Steps.W(Ok(1));
+                private IStep<int> Execute() => new W(Ok(1));
             }
 
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.A().OrElse(error => error switch { _ => Ok(2) });
+                private IStep<int> Execute() => new A().OrElse(error => error switch { _ => Ok(2) });
             }
             """);
 
@@ -155,8 +158,8 @@ public sealed class RecursiveWrapperTests
     }
 
     [Theory]
-    [InlineData("Steps.One()", 19L)]
-    [InlineData("Steps.One().Then(v => v >= 0 ? Ok(v) : Error(new E1()))", 23L)]
+    [InlineData("new One()", 19L)]
+    [InlineData("new One().Then(v => v >= 0 ? Ok(v) : Error(new E1()))", 23L)]
     public void Link_Should_UseTheComputedRoundLimit_When_AGroupExchangesErrors(string exit, long expected)
     {
         // arrange: two members, five base facts, and two facts per leaf error.
@@ -170,8 +173,8 @@ public sealed class RecursiveWrapperTests
             public record E2;
             [Step] public partial record One { private Result<int> Execute() => Error(new E1()); }
             [Step] public partial record Two { private Result<int> Execute() => Error(new E2()); }
-            [Step] public partial record B(int N) { private IStep<int> Execute() => N == 0 ? Steps.Two() : Steps.A(N - 1); }
-            [Step] public partial record A(int N) { private IStep<int> Execute() => N <= 0 ? {{exit}} : Steps.B(N - 1); }
+            [Step] public partial record B(int N) { private IStep<int> Execute() => N == 0 ? new Two() : new A(N - 1); }
+            [Step] public partial record A(int N) { private IStep<int> Execute() => N <= 0 ? {{exit}} : new B(N - 1); }
             """);
         var seen = new List<long>();
         var previous = StepDependencyGraph.RoundLimitHook.Value;
@@ -208,8 +211,8 @@ public sealed class RecursiveWrapperTests
             public record E2;
             [Step] public partial record One { private Result<int> Execute() => Error(new E1()); }
             [Step] public partial record Two { private Result<int> Execute() => Error(new E2()); }
-            [Step] public partial record B(int N) { private IStep<int> Execute() => N == 0 ? Steps.Two() : Steps.A(N - 1); }
-            [Step] public partial record A(int N) { private IStep<int> Execute() => N == 0 ? Steps.One() : Steps.B(N - 1); }
+            [Step] public partial record B(int N) { private IStep<int> Execute() => N == 0 ? new Two() : new A(N - 1); }
+            [Step] public partial record A(int N) { private IStep<int> Execute() => N == 0 ? new One() : new B(N - 1); }
             """);
         var driver = CSharpGeneratorDriver.Create(
             [new FoamGenerator().AsSourceGenerator()],

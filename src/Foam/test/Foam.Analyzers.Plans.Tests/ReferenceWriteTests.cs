@@ -21,7 +21,7 @@ public sealed partial class ReferenceWriteTests
         using System.Runtime.Intrinsics;
         using Foam;
         using static Foam.Flow;
-        using static Probe.Steps;
+        using static Probe.SExtensions;
 
         namespace Probe;
 
@@ -202,16 +202,22 @@ public sealed partial class ReferenceWriteTests
         }
 
         public sealed class Writable;
-        [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
-        [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Show(object? Value) { private string Execute() => "" + Value; }
-        public sealed record AccessDenied;
-        [Step] public sealed partial record Check([Ensures<Writable>] Cell Cell)
+        public static partial class S
         {
-            private static bool IsWritable([Proves<Writable>] Cell cell) => true;
-            private IStep<Unit> Execute() => IsWritable(Cell) ? Ok() : Error(new AccessDenied());
+            [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
+            [Step] public partial record Echo<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Show(object? Value) { private string Execute() => "" + Value; }
         }
-        [Step] public partial record Save([Requires<Writable>] Cell Cell) { private string Execute() => "" + Cell.X; }
+        public sealed record AccessDenied;
+        public static partial class S
+        {
+            [Step] public sealed partial record Check([Ensures<Writable>] Cell Cell)
+            {
+                private static bool IsWritable([Proves<Writable>] Cell cell) => true;
+                private IStep<Unit> Execute() => IsWritable(Cell) ? Ok() : Error(new AccessDenied());
+            }
+            [Step] public partial record Save([Requires<Writable>] Cell Cell) { private string Execute() => "" + Cell.X; }
+        }
         [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {BODY}; }
         """;
 
@@ -657,7 +663,7 @@ public sealed partial class ReferenceWriteTests
         string condition,
         string? expected)
     {
-        foreach (var source in new[] { "Ok(new Cell())", "Steps.Echo(new Cell())" })
+        foreach (var source in new[] { "Ok(new Cell())", "S.Echo(new Cell())" })
         {
             // arrange
             var test = CreateTest(CheckBefore(source, condition));
@@ -679,7 +685,7 @@ public sealed partial class ReferenceWriteTests
         string receiver,
         string? expected)
     {
-        foreach (var source in new[] { "Ok(new Cell())", "Steps.Echo(new Cell())" })
+        foreach (var source in new[] { "Ok(new Cell())", "S.Echo(new Cell())" })
         {
             // arrange
             var test = CreateTest($"{receiver}.Then(c => {CheckBefore(source, "(c.Find(t).A = 7) == 7")})");
@@ -735,8 +741,9 @@ public sealed partial class ReferenceWriteTests
     }
 
     private static IEnumerable<string> Compose(string source, string step, string read)
-        => new[] { $"Steps.Echo({source})", $"Ok({source})" }
-            .Select(value => $"GetCrate(Id).Then(c => {value}.Then(s => {step}.Map(q => $\"{{q}} {{{read}}}\")))");
+        => new[] { $"S.Echo({source})", $"Ok({source})" }.Select(value =>
+            $"GetCrate(Id).Then(c => {value}.Then(s => {step}.Map(q => $\"{{q}} {{{read}}}\")))"
+        );
 
     private static CompilationTest CreateTest(string body)
     {

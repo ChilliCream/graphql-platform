@@ -13,43 +13,49 @@ public sealed partial class RecoveringWrapperTests
         using Foam;
         using Foam.Resilience;
         using Shop;
-        using static App.Steps;
+        using static App.SExtensions;
         using static Foam.Flow;
-        using static Shop.Steps;
+        using static Shop.SExtensions;
         namespace App;
 
         public sealed record Page<T>(ImmutableArray<T> Items);
 
-        [Step] public readonly partial record struct GetPage(int Id)
+        public static partial class S
         {
-            private async Task<Result<Page<Entry>>> Execute()
+            [Step] public readonly partial record struct GetPage(int Id)
             {
-                await Task.Yield();
-                return Id == 1 ? Ok(new Page<Entry>([new(Id)])) : Error(new Broken(Id));
+                private async Task<Result<Page<Entry>>> Execute()
+                {
+                    await Task.Yield();
+                    return Id == 1 ? Ok(new Page<Entry>([new(Id)])) : Error(new Broken(Id));
+                }
             }
-        }
-        [Step] public readonly partial record struct Throw
-        {
-            private static readonly InvalidOperationException s_exception = new("broken");
+            [Step] public readonly partial record struct Throw
+            {
+                private static readonly InvalidOperationException s_exception = new("broken");
 
-            private Result<Entry> Execute() => throw s_exception;
+                private Result<Entry> Execute() => throw s_exception;
+            }
         }
 
         // The second entry never arrives.
-        [Step] public readonly partial record struct WaitForEntry(int Id)
+        public static partial class S
         {
-            private async Task<Result<Entry>> Execute(System.Threading.CancellationToken cancellationToken)
+            [Step] public readonly partial record struct WaitForEntry(int Id)
             {
-                if (Id == 2)
+                private async Task<Result<Entry>> Execute(System.Threading.CancellationToken cancellationToken)
                 {
-                    await Task.Delay(System.Threading.Timeout.Infinite, cancellationToken);
+                    if (Id == 2)
+                    {
+                        await Task.Delay(System.Threading.Timeout.Infinite, cancellationToken);
+                    }
+                    return Id < 9 ? Ok(new Entry(Id)) : Error(new NotFound(Id));
                 }
-                return Id < 9 ? Ok(new Entry(Id)) : Error(new NotFound(Id));
             }
-        }
-        [Step] public sealed partial record Limited<T>(IStep<T> Next)
-        {
-            private IStep<T> Execute() => Next.Timeout(TimeSpan.FromMilliseconds(500));
+            [Step] public sealed partial record Limited<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next.Timeout(TimeSpan.FromMilliseconds(500));
+            }
         }
 
         [Step] public sealed partial record ReadLimited(int Id)
@@ -101,7 +107,7 @@ public sealed partial class RecoveringWrapperTests
             }
 
             // The wrapper handles every error, so its result has no other case.
-            private static string Describe(OrGuest.Result result) => result switch { Entry entry => $"{entry.Id}" };
+            private static string Describe(Shop.S.OrGuest.Result result) => result switch { Entry entry => $"{entry.Id}" };
         }
         """;
 

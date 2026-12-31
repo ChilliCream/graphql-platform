@@ -24,24 +24,27 @@ public sealed class DynamicItemTests
             public dynamic[] Row => [.. Lines];
         }
 
-        [Step] public partial record GetOrder(int Id)
+        public static partial class S
         {
-            private Order Execute() => new([Id, 2], [(Id, 7)], new() { ["a"] = Id });
+            [Step] public partial record GetOrder(int Id)
+            {
+                private Order Execute() => new([Id, 2], [(Id, 7)], new() { ["a"] = Id });
+            }
+            [Step] public partial record Num(int Id) { private int Execute() => Id; }
+            [Step] public partial record Later(int Id)
+            {
+                private async ValueTask<int> Execute() { await Task.Yield(); return Id; }
+            }
+            [Step] public partial record Show(object Value)
+            {
+                private string Execute() => Value + ":" + Value.GetType().Name;
+            }
+            [Step] public partial record ShowLater(object Value)
+            {
+                private async ValueTask<string> Execute() { await Task.Yield(); return "l" + Value; }
+            }
+            [Step] public partial record Label(string Name, object Value) { private string Execute() => Name + Value; }
         }
-        [Step] public partial record Num(int Id) { private int Execute() => Id; }
-        [Step] public partial record Later(int Id)
-        {
-            private async ValueTask<int> Execute() { await Task.Yield(); return Id; }
-        }
-        [Step] public partial record Show(object Value)
-        {
-            private string Execute() => Value + ":" + Value.GetType().Name;
-        }
-        [Step] public partial record ShowLater(object Value)
-        {
-            private async ValueTask<string> Execute() { await Task.Yield(); return "l" + Value; }
-        }
-        [Step] public partial record Label(string Name, object Value) { private string Execute() => Name + Value; }
         """;
 
     private const string Composition = """
@@ -49,7 +52,7 @@ public sealed class DynamicItemTests
         using System.Linq;
         using Foam;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
 
         namespace App;
 
@@ -133,7 +136,7 @@ public sealed class DynamicItemTests
                 "GetOrder(Id).Then(order => ForEach(order.Lines, i => Num((int)Size(i))))",
                 // A step can take a dynamic value as an object, or through its constructor.
                 "GetOrder(Id).Then(order => ForEach(order.Lines, i => Show((object)i)))",
-                "GetOrder(Id).Then(order => ForEach(order.Lines, i => new Stock.Show(i)))",
+                "GetOrder(Id).Then(order => ForEach(order.Lines, i => new Stock.S.Show(i)))",
                 "GetOrder(Id).Then(order => ForEach(order.Pairs, i => Show((object)i.Value)))"
             ],
             [false, true]);

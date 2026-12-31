@@ -14,7 +14,7 @@ public sealed class ChildInputOrderTests
         using System.Collections.Generic;
         using Foam;
         using static Foam.Flow;
-        using static Lib.Steps;
+        using static Lib.SExtensions;
         namespace Lib;
         public static class Log
         {
@@ -23,34 +23,37 @@ public sealed class ChildInputOrderTests
             public static string Take() { var text = string.Join(", ", s_entries); s_entries.Clear(); return text; }
         }
         public sealed record Entry(int Id, string Name);
-        [Step] public readonly partial record struct Note(string Text) { private void Execute() => Log.Add(Text); }
-        [Step] public sealed partial record Along(Entry Entry, IStep<Unit> Next)
+        public static partial class S
         {
-            private IStep<Unit> Execute() => Note("along " + Entry.Name).Then(Next);
-        }
-        [Step] public sealed partial record Direct(Entry Entry, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Next;
-        }
-        [Step] public sealed partial record Tagged(Entry Entry, string Tag, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Note(Tag + " " + Entry.Name).Then(Next);
-        }
-        [Step] public sealed partial record Between(Entry Left, Entry Right, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Note(Left.Name + " " + Right.Name).Then(Next);
-        }
-        [Step] public sealed partial record Wide(long Value, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Note("wide " + Value).Then(Next);
-        }
-        [Step] public sealed partial record Labeled(string? Text, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Note("label " + Text).Then(Next);
-        }
-        [Step] public sealed partial record Around<T>(Entry Entry, IStep<T> Next)
-        {
-            private IStep<T> Execute() => Note("around " + Entry.Name).Then(Next);
+            [Step] public readonly partial record struct Note(string Text) { private void Execute() => Log.Add(Text); }
+            [Step] public sealed partial record Along(Entry Entry, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Note("along " + Entry.Name).Then(Next);
+            }
+            [Step] public sealed partial record Direct(Entry Entry, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Next;
+            }
+            [Step] public sealed partial record Tagged(Entry Entry, string Tag, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Note(Tag + " " + Entry.Name).Then(Next);
+            }
+            [Step] public sealed partial record Between(Entry Left, Entry Right, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Note(Left.Name + " " + Right.Name).Then(Next);
+            }
+            [Step] public sealed partial record Wide(long Value, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Note("wide " + Value).Then(Next);
+            }
+            [Step] public sealed partial record Labeled(string? Text, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Note("label " + Text).Then(Next);
+            }
+            [Step] public sealed partial record Around<T>(Entry Entry, IStep<T> Next)
+            {
+                private IStep<T> Execute() => Note("around " + Entry.Name).Then(Next);
+            }
         }
         """;
 
@@ -165,18 +168,21 @@ public sealed class ChildInputOrderTests
             }
             namespace App
             {
-                using static Foam.Flow; using static App.Steps; using static Lib.Steps;
-                [Step] public readonly partial record struct GetEntry(int Id)
+                using static Foam.Flow; using static App.SExtensions; using static Lib.SExtensions;
+                public static partial class S
                 {
-                    private async Task<Entry> Execute() { await Task.Yield(); Log.Add($"get {Id}"); return new(Id, "e" + Id); }
-                }
-                [Step] public readonly partial record struct GetNumber(int Id)
-                {
-                    private int Execute() { Log.Add($"number {Id}"); return Id * 10; }
-                }
-                [Step] public readonly partial record struct Check(int Id)
-                {
-                    private Result<Unit> Execute() { Log.Add($"check {Id}"); return Ok(); }
+                    [Step] public readonly partial record struct GetEntry(int Id)
+                    {
+                        private async Task<Entry> Execute() { await Task.Yield(); Log.Add($"get {Id}"); return new(Id, "e" + Id); }
+                    }
+                    [Step] public readonly partial record struct GetNumber(int Id)
+                    {
+                        private int Execute() { Log.Add($"number {Id}"); return Id * 10; }
+                    }
+                    [Step] public readonly partial record struct Check(int Id)
+                    {
+                        private Result<Unit> Execute() { Log.Add($"check {Id}"); return Ok(); }
+                    }
                 }
                 [Step] public sealed partial record Report(int Id)
                 {

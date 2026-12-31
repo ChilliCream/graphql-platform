@@ -6,24 +6,28 @@
 using Foam;
 namespace Alpha;
 public record Missing;
-[Step] public partial record Load(int Id)
+public static partial class S
 {
-    private Result<int> Execute() => Flow.Error(new Missing());
+    [Step] public partial record Load(int Id)
+    {
+        private Result<int> Execute() => Flow.Error(new Missing());
+    }
 }
+
 ```
 
 ## Input · Read.cs
 
 ```csharp
 extern alias Remote;
-
+using Remote::Alpha;
 using Foam;
 namespace App
 {
 
     [Step] public partial record Read(int Id)
     {
-        private IStep<int> Execute() => Remote::Alpha.Steps.Load(Id);
+        private IStep<int> Execute() => Remote::Alpha.S.Load(Id);
     }
 }
 ```
@@ -43,9 +47,9 @@ namespace Alpha; public record Missing;
     "Title": "Unrecognized plan construct",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Read.cs: (8,40)-(8,68)",
+    "Location": "Read.cs: (8,40)-(8,64)",
     "MessageFormat": "{0}",
-    "Message": "'App.Read' cannot compose 'Remote::Alpha.Steps.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
+    "Message": "'App.Read' cannot compose 'Remote::Alpha.S.Load(Id)'. 'InvocationExpression' has no plan node for this use. Move the work into a leaf returning a value or a 'Result<T>'. Compose that leaf at this site. Do not cast the expression to 'IStep<T>' to hide its shape. See https://chillicream.com/docs/foam/diagnostics/foam201 or docs/diagnostics/foam201.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",

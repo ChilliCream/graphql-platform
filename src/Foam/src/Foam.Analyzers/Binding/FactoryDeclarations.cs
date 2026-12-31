@@ -32,7 +32,7 @@ internal sealed class FactoryDeclarations(SyntaxTree tree)
             if (!step.OmitFactory)
             {
                 text.Append("[global::Foam.StepFactoryAttribute] ")
-                    .Append(step.FactorySignature(readParameters(step)))
+                    .Append(step.FactorySignature(readParameters(step), isStaticExtension: extension is not null))
                     .AppendLine(" => throw null!;");
             }
         }

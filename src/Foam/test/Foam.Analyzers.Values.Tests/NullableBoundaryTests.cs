@@ -6,27 +6,30 @@ namespace Foam.Analyzers.Tests;
 
 public sealed class NullableBoundaryTests
 {
-    private const string Steps = """
+    private const string Declarations = """
         using System.Collections.Generic;
         using Foam;
-        [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-        [Step] public partial record Two<T, TExtra>(IStep<T> Child, TExtra Extra) { private IStep<T> Execute() => Child; }
-        [Step] public partial record WithExtra<T>(IStep<T> Child, T Extra) { private IStep<T> Execute() => Child; }
-        [Step] public partial record Read(string Value) { private int Execute() => Value.Length; }
-        [Step] public partial record Count(int Value) { private int Execute() => Value; }
+        public static partial class S
+        {
+            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            [Step] public partial record Two<T, TExtra>(IStep<T> Child, TExtra Extra) { private IStep<T> Execute() => Child; }
+            [Step] public partial record WithExtra<T>(IStep<T> Child, T Extra) { private IStep<T> Execute() => Child; }
+            [Step] public partial record Read(string Value) { private int Execute() => Value.Length; }
+            [Step] public partial record Count(int Value) { private int Execute() => Value; }
+        }
         """;
 
     [Theory]
-    [InlineData("o09", "Steps.Echo<string>(Flow.Ok<string?>(\"v\" + x))", "Steps.Read(s)")]
-    [InlineData("o10", "new Echo<string>(Flow.Ok<string?>(\"v\" + x))", "Steps.Read(s)")]
-    [InlineData("j41", "new global::Echo<string>(Flow.Ok<string?>(\"v\" + x))", "Steps.Read(s)")]
-    [InlineData("a10", "Library.Steps.Echo<string>(Flow.Ok<string?>(\"v\" + x))", "Steps.Read(s)")]
-    [InlineData("m19", "Steps.Echo<string>(Flow.Ok<string?>(\"v\" + x))", "Steps.Read(s)")]
-    [InlineData("O33 p07", "Steps.Echo<List<string>?>(Flow.Ok<List<string?>?>(List(x)))", "Steps.Count(s?.Count ?? 0)")]
-    [InlineData("O34 p01", "Steps.Two<string, string?>(Flow.Ok<string?>(\"v\" + x), null)", "Steps.Read(s)")]
-    [InlineData("O34 p07", "Steps.Echo<List<string>?>(Flow.Ok<List<string?>?>(List(x)))", "Steps.Count(s?.Count ?? 0)")]
-    [InlineData("O34 p09", "Steps.Echo<T>(Flow.Ok<T?>(x))", "Steps.Val<T>(s)")]
+    [InlineData("o09", "S.Echo<string>(Flow.Ok<string?>(\"v\" + x))", "S.Read(s)")]
+    [InlineData("o10", "new S.Echo<string>(Flow.Ok<string?>(\"v\" + x))", "S.Read(s)")]
+    [InlineData("j41", "new global::S.Echo<string>(Flow.Ok<string?>(\"v\" + x))", "S.Read(s)")]
+    [InlineData("a10", "Library.S.Echo<string>(Flow.Ok<string?>(\"v\" + x))", "S.Read(s)")]
+    [InlineData("m19", "S.Echo<string>(Flow.Ok<string?>(\"v\" + x))", "S.Read(s)")]
+    [InlineData("O33 p07", "S.Echo<List<string>?>(Flow.Ok<List<string?>?>(List(x)))", "S.Count(s?.Count ?? 0)")]
+    [InlineData("O34 p01", "S.Two<string, string?>(Flow.Ok<string?>(\"v\" + x), null)", "S.Read(s)")]
+    [InlineData("O34 p07", "S.Echo<List<string>?>(Flow.Ok<List<string?>?>(List(x)))", "S.Count(s?.Count ?? 0)")]
+    [InlineData("O34 p09", "S.Echo<T>(Flow.Ok<T?>(x))", "S.Val<T>(s)")]
     public void Generate_Should_CompileWithoutWarnings_When_AChildDiffersOnlyInNullability(
         string row, string wrapper, string continuation)
     {
@@ -34,11 +37,15 @@ public sealed class NullableBoundaryTests
         var producer = row == "a10" ? new CompilationTest("""
             using Foam;
             namespace Library;
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            public static partial class S
+            {
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            }
             """, name: "Library").Run().EmitReference() : null;
-        var (shape, first, result) = row == "O34 p09" ? ("<T>(IStep<T> Child)", "Child", "T") : ("", "Steps.Val(3)", "int");
+        var (shape, first, result) = row == "O34 p09" ? ("<T>(IStep<T> Child)", "Child", "T") : ("", "S.Val(3)", "int");
         var test = new CompilationTest($$"""
-            {{Steps}}
+            {{(producer is null ? "" : "using Library;")}}
+            {{Declarations}}
             [Step] public partial record Report{{shape}}
             {
                 private static List<string?>? List(int n) => n == 0 ? null : ["value"];
@@ -55,15 +62,15 @@ public sealed class NullableBoundaryTests
     }
 
     [Theory]
-    [InlineData("int", "Steps.Val(3).Then(x => Flow.Ok(MaybeNull(x))).Then(s => Steps.Read(s))", "CS8604")]
-    [InlineData("(int N, string S)", "Steps.Val(3).Then(x => Flow.Ok((N: x, S: MaybeNull(x))))", "CS8619")]
-    [InlineData("int", "Steps.Val(3).Then(x => Steps.Echo(Flow.Ok<string>(MaybeNull(x)))).Then(s => Steps.Read(s))", "CS8604")]
+    [InlineData("int", "S.Val(3).Then(x => Flow.Ok(MaybeNull(x))).Then(s => S.Read(s))", "CS8604")]
+    [InlineData("(int N, string S)", "S.Val(3).Then(x => Flow.Ok((N: x, S: MaybeNull(x))))", "CS8619")]
+    [InlineData("int", "S.Val(3).Then(x => S.Echo(Flow.Ok<string>(MaybeNull(x)))).Then(s => S.Read(s))", "CS8604")]
     public void Generate_Should_KeepOnlyTheAuthoredWarning_When_TheOkHelperAddsAReturnConversion(
         string result, string expression, string expectedWarning)
     {
         // arrange
         var test = new CompilationTest($$"""
-            {{Steps}}
+            {{Declarations}}
             [Step] public partial record Report
             {
                 private static string? MaybeNull(int n) => n > 0 ? null : "ok";
@@ -98,12 +105,12 @@ public sealed class NullableBoundaryTests
         // arrange
         var test = new CompilationTest($$"""
             using System;
-            {{Steps}}
+            {{Declarations}}
             [Step] public partial record Report
             {
                 private static string? MaybeNull(int n) => n > 0 ? null : "ok";
-                private IStep<int> Execute() => Steps.Val(3)
-                    .Then(x => Flow.Ok<{{type}}>({{value}})).Then(f => Steps.Count({{result}}));
+                private IStep<int> Execute() => S.Val(3)
+                    .Then(x => Flow.Ok<{{type}}>({{value}})).Then(f => S.Count({{result}}));
             }
             """);
         var tree = test.Compilation.SyntaxTrees.Single();
@@ -127,17 +134,20 @@ public sealed class NullableBoundaryTests
 
     [Theory]
     [InlineData("Func<string?, int>", "Flow.Ok<Func<string?, int>>((string s) => s.Length)", "CS8622", "(string s) =>")]
-    [InlineData("Func<string?, int>", "Steps.A(3).Then(x => Flow.Ok<Func<string?, int>>((string s) => s.Length + x))", "CS8622", "(string s) =>")]
-    [InlineData("Func<string?, int>", "Steps.A(3).Then(x => Flow.Ok((string s) => s.Length + x))", "CS8619", null)]
-    [InlineData("Func<int, string>", "Steps.A(3).Then(x => Flow.Ok(H.MaybeNull))", "CS8619", null)]
+    [InlineData("Func<string?, int>", "S.A(3).Then(x => Flow.Ok<Func<string?, int>>((string s) => s.Length + x))", "CS8622", "(string s) =>")]
+    [InlineData("Func<string?, int>", "S.A(3).Then(x => Flow.Ok((string s) => s.Length + x))", "CS8619", null)]
+    [InlineData("Func<int, string>", "S.A(3).Then(x => Flow.Ok(H.MaybeNull))", "CS8619", null)]
     public void Generate_Should_KeepOnlyTheAuthoredWarning_When_ATerminalOkConvertsADelegate(
         string type, string body, string warning, string? warningText)
     {
         // arrange
         var test = new CompilationTest($$"""
             using System;
-            {{Steps}}
-            [Step] public partial record A(int X) { private int Execute() => X; }
+            {{Declarations}}
+            public static partial class S
+            {
+                [Step] public partial record A(int X) { private int Execute() => X; }
+            }
             public static class H
             {
                 public static string? MaybeNull(int v) => v > 100 ? null : "s" + v;
@@ -173,10 +183,10 @@ public sealed class NullableBoundaryTests
     {
         // arrange
         var test = new CompilationTest($$"""
-            {{Steps}}
+            {{Declarations}}
             [Step] public partial record Report
             {
-                private IStep<int> Execute() => Steps.Val(3).Then(x => Flow.Ok<string?>(default)).Map(s => s?.Length ?? 0);
+                private IStep<int> Execute() => S.Val(3).Then(x => Flow.Ok<string?>(default)).Map(s => s?.Length ?? 0);
             }
             """);
         test.SetOptions(test.Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Error));
@@ -196,11 +206,11 @@ public sealed class NullableBoundaryTests
         // arrange
         var text = new string('a', length);
         var test = new CompilationTest($$"""
-            {{Steps}}
+            {{Declarations}}
             [Step] public partial record Report
             {
-                private IStep<int> Execute() => Steps.Val(3)
-                    .Then(x => Steps.Echo<string>(Steps.Val<string?>("{{text}}" + x)))
+                private IStep<int> Execute() => S.Val(3)
+                    .Then(x => S.Echo<string>(S.Val<string?>("{{text}}" + x)))
                     .Map(s => s?.Length ?? 0);
             }
             """);
@@ -227,12 +237,12 @@ public sealed class NullableBoundaryTests
     {
         // arrange
         var test = new CompilationTest($$"""
-            {{Steps}}
+            {{Declarations}}
             [Step] public partial record Report
             {
                 private static string? MaybeNull(int n) => n > 0 ? null : "ok";
-                private IStep<int> Execute() => Steps.Val(3)
-                    .Then({{name}} => Steps.WithExtra(Steps.Val<string>("v"), MaybeNull({{name}})))
+                private IStep<int> Execute() => S.Val(3)
+                    .Then({{name}} => S.WithExtra(S.Val<string>("v"), MaybeNull({{name}})))
                     .Map(s => s?.Length ?? 0);
             }
             """);
@@ -259,19 +269,19 @@ public sealed class NullableBoundaryTests
     {
         // arrange
         var test = new CompilationTest($$"""
-            {{Steps}}
+            {{Declarations}}
             [Step] public partial record Report
             {
-                private IStep<int> Execute() => Steps.Val(3)
-                    .Then(x => Steps.Echo<string>(Steps.Val<string?>("v" + x)))
-                    .Then(s => Steps.Echo<string>(Steps.Val<string?>("w" + s)))
+                private IStep<int> Execute() => S.Val(3)
+                    .Then(x => S.Echo<string>(S.Val<string?>("v" + x)))
+                    .Then(s => S.Echo<string>(S.Val<string?>("w" + s)))
                     .Map(s => s.Length);
             }
             """);
         var tree = test.Compilation.SyntaxTrees.Single();
         var cancellationToken = TestContext.Current.CancellationToken;
         var operands = tree.GetRoot(cancellationToken).DescendantNodes().OfType<InvocationExpressionSyntax>()
-            .Where(static call => call.Expression.ToString() == "Steps.Echo<string>")
+            .Where(static call => call.Expression.ToString() == "S.Echo<string>")
             .Select(static call => call.ArgumentList.Arguments.Single().Expression).ToArray();
 
         // act
@@ -300,19 +310,19 @@ public sealed class NullableBoundaryTests
     {
         // arrange
         var test = new CompilationTest($$"""
-            {{Steps}}
+            {{Declarations}}
             [Step] public partial record Report
             {
                 private static string? MaybeNull(int n) => n > 0 ? null : "ok";
-                private IStep<int> Execute() => Steps.Val(3)
-                    .Then(x => Steps.WithExtra(Steps.Val<string>("v" + x), MaybeNull(x)))
+                private IStep<int> Execute() => S.Val(3)
+                    .Then(x => S.WithExtra(S.Val<string>("v" + x), MaybeNull(x)))
                     .Map(s => s?.Length ?? 0);
             }
             """);
         var cancellationToken = TestContext.Current.CancellationToken;
         var tree = test.Compilation.SyntaxTrees.Single();
         var call = tree.GetRoot(cancellationToken).DescendantNodes().OfType<InvocationExpressionSyntax>()
-            .Single(static invocation => invocation.Expression.ToString() == "Steps.WithExtra");
+            .Single(static invocation => invocation.Expression.ToString() == "S.WithExtra");
         var operand = call.ArgumentList.Arguments[0].Expression.GetLocation().GetLineSpan();
 
         // act
@@ -339,14 +349,20 @@ public sealed class NullableBoundaryTests
             public bool Find(out Node found) { found = this; return true; }
             public bool TryNext([NotNullWhen(true)] out Node? next) { next = Next; return next is not null; }
         }
-        [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Give(int Value) { private string? Execute() => Value > 0 ? "v" : null; }
-        [Step] public partial record Read(string Value) { private int Execute() => Value.Length; }
-        [Step] public partial record Visit(Node Value) { private int Execute() => Value.GetHashCode(); }
+        public static partial class S
+        {
+            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Give(int Value) { private string? Execute() => Value > 0 ? "v" : null; }
+            [Step] public partial record Read(string Value) { private int Execute() => Value.Length; }
+            [Step] public partial record Visit(Node Value) { private int Execute() => Value.GetHashCode(); }
+        }
         public sealed record Missing;
-        [Step] public partial record Find(string Value) { private Result<int> Execute() => Value.Length > 0 ? Flow.Ok(1) : Flow.Error(new Missing()); }
-        [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-        [Step] public partial record Call(System.Action Value) { private int Execute() => 1; }
+        public static partial class S
+        {
+            [Step] public partial record Find(string Value) { private Result<int> Execute() => Value.Length > 0 ? Flow.Ok(1) : Flow.Error(new Missing()); }
+            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            [Step] public partial record Call(System.Action Value) { private int Execute() => 1; }
+        }
         public class Shape { public string? Label; }
         public sealed class Circle : Shape { public string? Tag; public static int Zero => 0; }
         public static class Cache
@@ -357,147 +373,147 @@ public sealed class NullableBoundaryTests
         """;
 
     [Theory]
-    [InlineData("Text is null ? Flow.Ok(0) : Steps.Read(Text)")]
-    [InlineData("Text is not null ? Steps.Read(Text) : Flow.Ok(0)")]
-    [InlineData("Text == null ? Flow.Ok(0) : Steps.Read(Text)")]
-    [InlineData("Text != null ? Steps.Read(Text) : Flow.Ok(0)")]
-    [InlineData("Text is { } text ? Steps.Read(Text).Map(n => n + text.Length) : Flow.Ok(0)")]
-    [InlineData("Text is not { } text ? Flow.Ok(0) : Steps.Read(Text).Map(n => n + text.Length)")]
-    [InlineData("Text is { } text && text.Length > 0 ? Steps.Read(Text) : Flow.Ok(0)")]
-    [InlineData("string.IsNullOrEmpty(Text) ? Flow.Ok(0) : Steps.Read(Text)")]
-    [InlineData("Loaded ? Steps.Read(Name) : Flow.Ok(0)")]
-    [InlineData("this.Loaded ? Steps.Read(Name) : Flow.Ok(0)")]
-    [InlineData("Ensure() ? Steps.Read(Name) : Flow.Ok(0)")]
-    [InlineData("Cache.Ready ? Steps.Read(Cache.Url) : Flow.Ok(0)")]
-    [InlineData("Node.Next is null ? Flow.Ok(0) : Steps.Visit(Node.Next)")]
-    [InlineData("Node.Next is { Name: not null } ? Steps.Read(Node.Next.Name) : Flow.Ok(0)")]
-    [InlineData("Node.Next?.Name == null ? Flow.Ok(0) : Steps.Read(Node.Next.Name)")]
+    [InlineData("Text is null ? Flow.Ok(0) : S.Read(Text)")]
+    [InlineData("Text is not null ? S.Read(Text) : Flow.Ok(0)")]
+    [InlineData("Text == null ? Flow.Ok(0) : S.Read(Text)")]
+    [InlineData("Text != null ? S.Read(Text) : Flow.Ok(0)")]
+    [InlineData("Text is { } text ? S.Read(Text).Map(n => n + text.Length) : Flow.Ok(0)")]
+    [InlineData("Text is not { } text ? Flow.Ok(0) : S.Read(Text).Map(n => n + text.Length)")]
+    [InlineData("Text is { } text && text.Length > 0 ? S.Read(Text) : Flow.Ok(0)")]
+    [InlineData("string.IsNullOrEmpty(Text) ? Flow.Ok(0) : S.Read(Text)")]
+    [InlineData("Loaded ? S.Read(Name) : Flow.Ok(0)")]
+    [InlineData("this.Loaded ? S.Read(Name) : Flow.Ok(0)")]
+    [InlineData("Ensure() ? S.Read(Name) : Flow.Ok(0)")]
+    [InlineData("Cache.Ready ? S.Read(Cache.Url) : Flow.Ok(0)")]
+    [InlineData("Node.Next is null ? Flow.Ok(0) : S.Visit(Node.Next)")]
+    [InlineData("Node.Next is { Name: not null } ? S.Read(Node.Next.Name) : Flow.Ok(0)")]
+    [InlineData("Node.Next?.Name == null ? Flow.Ok(0) : S.Read(Node.Next.Name)")]
     [InlineData(
-        "Node.Next is null ? Flow.Ok(0) : Node.Next.Name is null ? Flow.Ok(1) : Steps.Visit(Node.Next).Map(n => n + Node.Next.Name.Length)")]
-    [InlineData("Node.Id is null ? Flow.Ok(0) : Steps.Val(Node.Id.Value)")]
-    [InlineData("Node.Id.HasValue ? Steps.Val(Node.Id.Value) : Flow.Ok(0)")]
+        "Node.Next is null ? Flow.Ok(0) : Node.Next.Name is null ? Flow.Ok(1) : S.Visit(Node.Next).Map(n => n + Node.Next.Name.Length)")]
+    [InlineData("Node.Id is null ? Flow.Ok(0) : S.Val(Node.Id.Value)")]
+    [InlineData("Node.Id.HasValue ? S.Val(Node.Id.Value) : Flow.Ok(0)")]
     [InlineData("Text is null ? Flow.Ok(0) : Flow.Ok(Text.Length)")]
-    [InlineData("Text is null ? Flow.Ok(0) : Steps.Echo(Steps.Read(Text))")]
-    [InlineData("Steps.Echo<int>(Text is null ? Flow.Ok(0) : Steps.Read(Text))")]
-    [InlineData("Text is null ? Flow.Ok(0) : Steps.Val(1).Then(n => Steps.Val<int>(n + Text.Length))")]
-    [InlineData("Text is null ? Flow.Ok(0) : Steps.Val(1).Map(n => { return n + Text.Length; })")]
-    [InlineData("Text is null ? Flow.Ok(0) : from n in Steps.Val(1) let extra = Text.Length select n + extra")]
-    [InlineData("Steps.Val(1).Then<int, int>(n => n > 0 && Text is not null ? Steps.Read(Text) : Flow.Ok(0))")]
-    [InlineData("Steps.Give(1).Then<string?, int>(s => s is null ? Flow.Ok(0) : Steps.Read(s))")]
+    [InlineData("Text is null ? Flow.Ok(0) : S.Echo(S.Read(Text))")]
+    [InlineData("S.Echo<int>(Text is null ? Flow.Ok(0) : S.Read(Text))")]
+    [InlineData("Text is null ? Flow.Ok(0) : S.Val(1).Then(n => S.Val<int>(n + Text.Length))")]
+    [InlineData("Text is null ? Flow.Ok(0) : S.Val(1).Map(n => { return n + Text.Length; })")]
+    [InlineData("Text is null ? Flow.Ok(0) : from n in S.Val(1) let extra = Text.Length select n + extra")]
+    [InlineData("S.Val(1).Then<int, int>(n => n > 0 && Text is not null ? S.Read(Text) : Flow.Ok(0))")]
+    [InlineData("S.Give(1).Then<string?, int>(s => s is null ? Flow.Ok(0) : S.Read(s))")]
     [InlineData(
-        "Steps.Give(1).Then<string?, int>(s => s is null ? Flow.Ok(0) : Steps.Read(s).Then(n => Steps.Val<int>(n).Then(s => Steps.Val<int>(s))))")]
+        "S.Give(1).Then<string?, int>(s => s is null ? Flow.Ok(0) : S.Read(s).Then(n => S.Val<int>(n).Then(s => S.Val<int>(s))))")]
     [InlineData(
-        "Steps.Give(1).Then<string?, int>(s => Steps.Give(2).Then<string?, int>(t => s is null || t != s ? Flow.Ok(0) : Steps.Read(t)))")]
+        "S.Give(1).Then<string?, int>(s => S.Give(2).Then<string?, int>(t => s is null || t != s ? Flow.Ok(0) : S.Read(t)))")]
     [InlineData(
-        "Text is null ? Steps.Val(0) : Steps.Read(Text).Then(n => Text is { Length: > 1 } text ? Steps.Read(text) : Steps.Read(Text))")]
+        "Text is null ? S.Val(0) : S.Read(Text).Then(n => Text is { Length: > 1 } text ? S.Read(text) : S.Read(Text))")]
     [InlineData(
-        "Steps.Val(Node).Then<Node, int>(Next => Node is { Next.Name: not null } ? Steps.Read(Node.Next.Name) : Flow.Ok(0))")]
+        "S.Val(Node).Then<Node, int>(Next => Node is { Next.Name: not null } ? S.Read(Node.Next.Name) : Flow.Ok(0))")]
     [InlineData(
-        "Steps.Val(1).Then<int, int>(Next => Text is null || new Node { Next = Node }.Next is null ? Flow.Ok(0) : Steps.Read(Text))")]
+        "S.Val(1).Then<int, int>(Next => Text is null || new Node { Next = Node }.Next is null ? Flow.Ok(0) : S.Read(Text))")]
     [InlineData(
-        "Text is { } t && new[] { Text }.Length > 0 && System.Array.Exists(new[] { 1 }, t => t > 0) ? Steps.Read(Text).Map(n => n + t.Length) : Flow.Ok(0)")]
+        "Text is { } t && new[] { Text }.Length > 0 && System.Array.Exists(new[] { 1 }, t => t > 0) ? S.Read(Text).Map(n => n + t.Length) : Flow.Ok(0)")]
     [InlineData(
-        "Text is { } t && System.Array.Exists(new[] { Text }, x => x is { } y && y == t) ? Steps.Read(Text) : Flow.Ok(0)")]
-    [InlineData("Text is null ? Flow.Ok(0) : Text.Length switch { 0 => Flow.Ok(1), _ => Steps.Read(Text) }")]
-    [InlineData("Text is null ? Flow.Ok(0) : Steps.Find(Text).OrElse(error => Steps.Val(Text.Length))")]
-    [InlineData("new { Text }.Text is null || Text is null ? Flow.Ok(0) : Steps.Read(Text)")]
-    [InlineData("Steps.Give(1).Then<string?, int>(s => new { s }.s is null ? Flow.Ok(0) : Steps.Val(1))")]
-    [InlineData("Steps.Val(1).Then<int, int>(n => (n, 1).n > 0 ? Flow.Ok(0) : Steps.Val(1))")]
+        "Text is { } t && System.Array.Exists(new[] { Text }, x => x is { } y && y == t) ? S.Read(Text) : Flow.Ok(0)")]
+    [InlineData("Text is null ? Flow.Ok(0) : Text.Length switch { 0 => Flow.Ok(1), _ => S.Read(Text) }")]
+    [InlineData("Text is null ? Flow.Ok(0) : S.Find(Text).OrElse(error => S.Val(Text.Length))")]
+    [InlineData("new { Text }.Text is null || Text is null ? Flow.Ok(0) : S.Read(Text)")]
+    [InlineData("S.Give(1).Then<string?, int>(s => new { s }.s is null ? Flow.Ok(0) : S.Val(1))")]
+    [InlineData("S.Val(1).Then<int, int>(n => (n, 1).n > 0 ? Flow.Ok(0) : S.Val(1))")]
     [InlineData(
-        "Steps.Val(1).Then<int, int>(n => n > 0 ? new { n }.n > 1 && (n, 1).n > 1 ? Steps.Val(1) : Flow.Ok(0) : Flow.Ok(1))")]
-    [InlineData("Node.Next is { } x && new { x }.x is not null && (x, 1).x is not null ? Steps.Visit(x) : Flow.Ok(0)")]
+        "S.Val(1).Then<int, int>(n => n > 0 ? new { n }.n > 1 && (n, 1).n > 1 ? S.Val(1) : Flow.Ok(0) : Flow.Ok(1))")]
+    [InlineData("Node.Next is { } x && new { x }.x is not null && (x, 1).x is not null ? S.Visit(x) : Flow.Ok(0)")]
     [InlineData(
-        "(from item in Items let hash = item.GetHashCode() select new { item, hash }).Any(p => p.hash > 0) ? Flow.Ok(0) : Steps.Val(Number)")]
+        "(from item in Items let hash = item.GetHashCode() select new { item, hash }).Any(p => p.hash > 0) ? Flow.Ok(0) : S.Val(Number)")]
     [InlineData(
-        "(from item in Items select (item, 1)).Any(p => p.item is null) ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(item => Steps.Val<int>(item))")]
+        "(from item in Items select (item, 1)).Any(p => p.item is null) ? Flow.Ok(0) : S.Val(1).Then<int, int>(item => S.Val<int>(item))")]
     [InlineData(
-        "(from item in Items select new { item }).Any(p => p.item is null) ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(item => Steps.Val<int>(item))")]
-    [InlineData("Shape is Circle Circle ? Steps.Val<int>(Circle.GetHashCode()) : Flow.Ok(0)")]
-    [InlineData("Shape is not Circle Circle ? Flow.Ok(0) : Steps.Val<int>(Circle.GetHashCode())")]
-    [InlineData("Shape is Circle Circle && Circle.Zero == 0 ? Steps.Val<int>(Circle.GetHashCode()) : Flow.Ok(0)")]
-    [InlineData("Round is { } Circle && Circle.Zero == 0 ? Steps.Val<int>(Circle.GetHashCode()) : Flow.Ok(0)")]
+        "(from item in Items select new { item }).Any(p => p.item is null) ? Flow.Ok(0) : S.Val(1).Then<int, int>(item => S.Val<int>(item))")]
+    [InlineData("Shape is Circle Circle ? S.Val<int>(Circle.GetHashCode()) : Flow.Ok(0)")]
+    [InlineData("Shape is not Circle Circle ? Flow.Ok(0) : S.Val<int>(Circle.GetHashCode())")]
+    [InlineData("Shape is Circle Circle && Circle.Zero == 0 ? S.Val<int>(Circle.GetHashCode()) : Flow.Ok(0)")]
+    [InlineData("Round is { } Circle && Circle.Zero == 0 ? S.Val<int>(Circle.GetHashCode()) : Flow.Ok(0)")]
     [InlineData(
-        "Steps.Val(1).Then<int, int>(Node => Node > 0 || new Node().Next is null || Text is null ? Flow.Ok(0) : Steps.Read(Text))")]
-    [InlineData("Steps.Val(1).Then<int, int>(Circle => Shape is Circle ? Steps.Val(1) : Flow.Ok(Number))")]
-    [InlineData("Node.Next is { } x && x.Name is not null ? Steps.Read(x.Name) : Flow.Ok(1)")]
-    [InlineData("Node.Next is { Name: not null } x ? Steps.Read(x.Name) : Flow.Ok(1)")]
+        "S.Val(1).Then<int, int>(Node => Node > 0 || new Node().Next is null || Text is null ? Flow.Ok(0) : S.Read(Text))")]
+    [InlineData("S.Val(1).Then<int, int>(Circle => Shape is Circle ? S.Val(1) : Flow.Ok(Number))")]
+    [InlineData("Node.Next is { } x && x.Name is not null ? S.Read(x.Name) : Flow.Ok(1)")]
+    [InlineData("Node.Next is { Name: not null } x ? S.Read(x.Name) : Flow.Ok(1)")]
     [InlineData("Node.Next is { Name: not null } x ? Flow.Ok(x.Name.Length) : Flow.Ok(1)")]
-    [InlineData("Shape is Circle { Tag: not null } c ? Steps.Read(c.Tag) : Flow.Ok(1)")]
-    [InlineData("Node.Next is not { Name: not null } x ? Flow.Ok(1) : Steps.Read(x.Name)")]
-    [InlineData("Text is { } t ? t.Length > 0 ? Steps.Read(Text).Map(n => n + t.Length) : Flow.Ok(0) : Flow.Ok(1)")]
+    [InlineData("Shape is Circle { Tag: not null } c ? S.Read(c.Tag) : Flow.Ok(1)")]
+    [InlineData("Node.Next is not { Name: not null } x ? Flow.Ok(1) : S.Read(x.Name)")]
+    [InlineData("Text is { } t ? t.Length > 0 ? S.Read(Text).Map(n => n + t.Length) : Flow.Ok(0) : Flow.Ok(1)")]
     [InlineData(
-        "Steps.Give(1).Then<string?, int>(s => s is null || Text is null ? Flow.Ok(0) : Steps.Read(Text).Then(s => Steps.Val<int>(s + Text.Length)))")]
+        "S.Give(1).Then<string?, int>(s => s is null || Text is null ? Flow.Ok(0) : S.Read(Text).Then(s => S.Val<int>(s + Text.Length)))")]
     [InlineData(
-        "Steps.Give(1).Then<string?, int>(s => s?.Length > 0 && s.Length > 1 && Text is not null ? Steps.Read(s).Then(s => Steps.Val<int>(s + Text.Length)) : Flow.Ok(0))")]
+        "S.Give(1).Then<string?, int>(s => s?.Length > 0 && s.Length > 1 && Text is not null ? S.Read(s).Then(s => S.Val<int>(s + Text.Length)) : Flow.Ok(0))")]
     [InlineData(
-        "Text is null || Name is null ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(Name => Steps.Val<int>(Name + Text.Length))")]
+        "Text is null || Name is null ? Flow.Ok(0) : S.Val(1).Then<int, int>(Name => S.Val<int>(Name + Text.Length))")]
     [InlineData(
-        "Text is null ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(Text => Steps.Val<int>(Text + this.Text.Length))")]
+        "Text is null ? Flow.Ok(0) : S.Val(1).Then<int, int>(Text => S.Val<int>(Text + this.Text.Length))")]
     [InlineData(
-        "Title is null || Text is null ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(Title => Steps.Val<int>(Title + Text.Length + Report.Title.Length))")]
+        "Title is null || Text is null ? Flow.Ok(0) : S.Val(1).Then<int, int>(Title => S.Val<int>(Title + Text.Length + Report.Title.Length))")]
     [InlineData(
-        "new { Name }.Name is null || (Name, 1).Name is null || Text is null ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(Name => Steps.Val<int>(Name + Text.Length))")]
+        "new { Name }.Name is null || (Name, 1).Name is null || Text is null ? Flow.Ok(0) : S.Val(1).Then<int, int>(Name => S.Val<int>(Name + Text.Length))")]
     [InlineData(
-        "$\"{Title}\" == nameof(Title) || Text is null ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(Title => Steps.Val<int>(Title + Text.Length))")]
+        "$\"{Title}\" == nameof(Title) || Text is null ? Flow.Ok(0) : S.Val(1).Then<int, int>(Title => S.Val<int>(Title + Text.Length))")]
     [InlineData(
-        "Text is null || !Has(Text) ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(Has => Steps.Val<int>(Has + Text.Length))")]
-    [InlineData("Node.Find(out var found) && found.Name is not null ? Steps.Read(found.Name) : Flow.Ok(0)")]
-    [InlineData("Node.Find(out Node? found) && found?.Name is not null ? Steps.Read(found.Name) : Flow.Ok(0)")]
+        "Text is null || !Has(Text) ? Flow.Ok(0) : S.Val(1).Then<int, int>(Has => S.Val<int>(Has + Text.Length))")]
+    [InlineData("Node.Find(out var found) && found.Name is not null ? S.Read(found.Name) : Flow.Ok(0)")]
+    [InlineData("Node.Find(out Node? found) && found?.Name is not null ? S.Read(found.Name) : Flow.Ok(0)")]
     [InlineData("Node.TryNext(out var next) && next.Name is not null ? Flow.Ok(next.Name.Length) : Flow.Ok(0)")]
     [InlineData(
-        "Node.TryNext(out var next) && next.Name is not null && next.TryNext(out var last) && last.Name != null ? Steps.Read(next.Name + last.Name.Trim()) : Flow.Ok(0)")]
+        "Node.TryNext(out var next) && next.Name is not null && next.TryNext(out var last) && last.Name != null ? S.Read(next.Name + last.Name.Trim()) : Flow.Ok(0)")]
     [InlineData(
-        "Node.Find(out var found) && Text is not null ? Steps.Val(1).Then<int, int>(found => Steps.Val<int>(found + Text.Length)) : Flow.Ok(0)")]
-    [InlineData("Text is null ? Flow.Ok(1) : Text == Name ? Steps.Read(Name) : Flow.Ok(0)")]
+        "Node.Find(out var found) && Text is not null ? S.Val(1).Then<int, int>(found => S.Val<int>(found + Text.Length)) : Flow.Ok(0)")]
+    [InlineData("Text is null ? Flow.Ok(1) : Text == Name ? S.Read(Name) : Flow.Ok(0)")]
     [InlineData("Text is null ? Flow.Ok(1) : Name != Text ? Flow.Ok(0) : Flow.Ok(Name.Length)")]
-    [InlineData("Text is null ? Flow.Ok(1) : Text is var n ? Steps.Read(n) : Flow.Ok(0)")]
-    [InlineData("Loaded ? Name == Text ? Steps.Read(Text) : Flow.Ok(0) : Flow.Ok(1)")]
-    [InlineData("Check<int>() ? Steps.Read(Name) : Flow.Ok(0)")]
-    [InlineData("Changed != null ? Steps.Call(Changed) : Flow.Ok(0)")]
-    [InlineData("Odd ? Steps.Val(1) : Flow.Ok(0)")]
-    [InlineData("Hollow ? Steps.Val(1) : Flow.Ok(0)")]
+    [InlineData("Text is null ? Flow.Ok(1) : Text is var n ? S.Read(n) : Flow.Ok(0)")]
+    [InlineData("Loaded ? Name == Text ? S.Read(Text) : Flow.Ok(0) : Flow.Ok(1)")]
+    [InlineData("Check<int>() ? S.Read(Name) : Flow.Ok(0)")]
+    [InlineData("Changed != null ? S.Call(Changed) : Flow.Ok(0)")]
+    [InlineData("Odd ? S.Val(1) : Flow.Ok(0)")]
+    [InlineData("Hollow ? S.Val(1) : Flow.Ok(0)")]
     [InlineData(
-        "Steps.Give(1).Then<string?, int>(s => s is null ? Flow.Ok(0) : s == Text ? Steps.Read(Text) : Flow.Ok(1))")]
-    [InlineData("Node.Next is { Name: not null } x ? x.Name == Text ? Steps.Read(Text) : Flow.Ok(1) : Flow.Ok(2)")]
-    [InlineData("Node.Next is not { Name: not null } x ? Flow.Ok(2) : x.Name == Text ? Steps.Read(Text) : Flow.Ok(1)")]
+        "S.Give(1).Then<string?, int>(s => s is null ? Flow.Ok(0) : s == Text ? S.Read(Text) : Flow.Ok(1))")]
+    [InlineData("Node.Next is { Name: not null } x ? x.Name == Text ? S.Read(Text) : Flow.Ok(1) : Flow.Ok(2)")]
+    [InlineData("Node.Next is not { Name: not null } x ? Flow.Ok(2) : x.Name == Text ? S.Read(Text) : Flow.Ok(1)")]
     [InlineData(
-        "Node.Next is { Name: not null } x ? x.Name != Text || Text is null ? Flow.Ok(1) : Steps.Read(Text) : Flow.Ok(2)")]
+        "Node.Next is { Name: not null } x ? x.Name != Text || Text is null ? Flow.Ok(1) : S.Read(Text) : Flow.Ok(2)")]
     [InlineData(
-        "Node.Next is { Name: not null } x ? x.Name == Text ? Steps.Read(Text).Then(n => Steps.Val(2).Then<int, int>(x => Steps.Val<int>(n + x + Text.Length))) : Flow.Ok(1) : Flow.Ok(2)")]
+        "Node.Next is { Name: not null } x ? x.Name == Text ? S.Read(Text).Then(n => S.Val(2).Then<int, int>(x => S.Val<int>(n + x + Text.Length))) : Flow.Ok(1) : Flow.Ok(2)")]
     [InlineData(
-        "Node.Find(out var found) && found.Name is not null ? found.Name == Text ? Steps.Read(Text) : Flow.Ok(1) : Flow.Ok(2)")]
+        "Node.Find(out var found) && found.Name is not null ? found.Name == Text ? S.Read(Text) : Flow.Ok(1) : Flow.Ok(2)")]
     [InlineData(
-        "Steps.Give(1).Then<string?, int>(s => s is { } v ? v == Text ? Steps.Read(Text).Map(n => n + v.Length) : Flow.Ok(1) : Flow.Ok(0))")]
+        "S.Give(1).Then<string?, int>(s => s is { } v ? v == Text ? S.Read(Text).Map(n => n + v.Length) : Flow.Ok(1) : Flow.Ok(0))")]
     [InlineData(
-        "Steps.Give(1).Then<string?, int>(s => s is null ? Flow.Ok(0) : s == Text ? Steps.Read(Text).Then(s => Steps.Val<int>(s + Text.Length)) : Flow.Ok(1))")]
+        "S.Give(1).Then<string?, int>(s => s is null ? Flow.Ok(0) : s == Text ? S.Read(Text).Then(s => S.Val<int>(s + Text.Length)) : Flow.Ok(1))")]
     [InlineData(
-        "Title is null || Text is null ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(Title => Title > 0 && Text.Length > 0 ? Steps.Read(Text) : Flow.Ok(1))")]
+        "Title is null || Text is null ? Flow.Ok(0) : S.Val(1).Then<int, int>(Title => Title > 0 && Text.Length > 0 ? S.Read(Text) : Flow.Ok(1))")]
     [InlineData(
-        "Text is null || !Has(Text) ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(Has => Has > 0 && Text.Length > 0 ? Steps.Read(Text) : Flow.Ok(1))")]
+        "Text is null || !Has(Text) ? Flow.Ok(0) : S.Val(1).Then<int, int>(Has => Has > 0 && Text.Length > 0 ? S.Read(Text) : Flow.Ok(1))")]
     [InlineData(
-        "Title is null || Text is null ? Flow.Ok(0) : Steps.Val(Node).Then<Node, int>(n => n.Name is { } Title && Title == Text ? Steps.Read(Text) : Flow.Ok(1))")]
+        "Title is null || Text is null ? Flow.Ok(0) : S.Val(Node).Then<Node, int>(n => n.Name is { } Title && Title == Text ? S.Read(Text) : Flow.Ok(1))")]
     [InlineData(
-        "Name is null || Text is null ? Flow.Ok(0) : Steps.Val(Node).Then<Node, int>(n => n.Name is { } Name ? Steps.Read(Name + Text) : Flow.Ok(1))")]
-    [InlineData("!Map.TryGetValue(1, out var v) ? Flow.Ok(0) : Steps.Read(v)")]
+        "Name is null || Text is null ? Flow.Ok(0) : S.Val(Node).Then<Node, int>(n => n.Name is { } Name ? S.Read(Name + Text) : Flow.Ok(1))")]
+    [InlineData("!Map.TryGetValue(1, out var v) ? Flow.Ok(0) : S.Read(v)")]
     [InlineData("Map.TryGetValue(1, out var v) ? Flow.Ok(0) : Flow.Ok(v is null ? 1 : 0)")]
-    [InlineData("!Map.TryGetValue(1, out var v) ? Flow.Ok(0) : v.Length > 0 ? Steps.Read(v) : Flow.Ok(1)")]
+    [InlineData("!Map.TryGetValue(1, out var v) ? Flow.Ok(0) : v.Length > 0 ? S.Read(v) : Flow.Ok(1)")]
     [InlineData(
-        "!Map.TryGetValue(1, out var v) ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(n => Steps.Val<int>(n + v.Length))")]
+        "!Map.TryGetValue(1, out var v) ? Flow.Ok(0) : S.Val(1).Then<int, int>(n => S.Val<int>(n + v.Length))")]
     [InlineData(
-        "(Number > 0 ? !Map.TryGetValue(1, out var v) : !Map.TryGetValue(2, out v)) ? Flow.Ok(0) : Steps.Read(v)")]
+        "(Number > 0 ? !Map.TryGetValue(1, out var v) : !Map.TryGetValue(2, out v)) ? Flow.Ok(0) : S.Read(v)")]
     [InlineData("int.TryParse(Text, out var number) ? Flow.Ok(number) : Flow.Ok(number)")]
     [InlineData("!Node.TryNext(out var next) ? Flow.Ok(0) : Flow.Ok(next.GetHashCode())")]
-    [InlineData("Text is { } value ? Steps.Read(value) : Steps.Val(value: 3)")]
-    [InlineData("Text is not { } value ? Steps.Val(value: 3) : Steps.Read(value)")]
+    [InlineData("Text is { } value ? S.Read(value) : S.Val(value: 3)")]
+    [InlineData("Text is not { } value ? S.Val(value: 3) : S.Read(value)")]
     [InlineData("Text is var n && n is not null ? Flow.Ok(0) : Flow.Ok(n is null ? 1 : n.Length)")]
     [InlineData("Node.Next is var x ? Flow.Ok(x is null ? 0 : 1) : Flow.Ok(2)")]
-    [InlineData("!(Node.Next is { Name: not null } x) || x.Name.Length == 0 ? Flow.Ok(1) : Steps.Read(x.Name)")]
+    [InlineData("!(Node.Next is { Name: not null } x) || x.Name.Length == 0 ? Flow.Ok(1) : S.Read(x.Name)")]
     [InlineData(
-        "Node.Next is not { } x || x.Name is null ? Flow.Ok(0) : x.Name == Text ? Steps.Read(Text) : Flow.Ok(1)")]
+        "Node.Next is not { } x || x.Name is null ? Flow.Ok(0) : x.Name == Text ? S.Read(Text) : Flow.Ok(1)")]
     [InlineData(
-        "Flow.WhenAll(Steps.Val(\"abcdef\"), Steps.Val(1)).Then<string, int, int>((v, w) => Steps.Val(1).Then<int, int>(n => (from a in new[] { true } join b in new[] { Text is not null } on a equals b select a).Any() ? (from a in Steps.Read(v) from b in Steps.Val<int>(v.Length) select a + b + (Text is null ? 0 : 1)) : Flow.Ok(0)))")]
+        "Flow.WhenAll(S.Val(\"abcdef\"), S.Val(1)).Then<string, int, int>((v, w) => S.Val(1).Then<int, int>(n => (from a in new[] { true } join b in new[] { Text is not null } on a equals b select a).Any() ? (from a in S.Read(v) from b in S.Val<int>(v.Length) select a + b + (Text is null ? 0 : 1)) : Flow.Ok(0)))")]
     [InlineData(
-        "!(from a in Items join b in Items on a equals b where b is not null select b).Any() ? Flow.Ok(0) : from a in Steps.Val(1) from b in Steps.Val(2) select a + b + Items.Count")]
+        "!(from a in Items join b in Items on a equals b where b is not null select b).Any() ? Flow.Ok(0) : from a in S.Val(1) from b in S.Val(2) select a + b + Items.Count")]
     public void Generate_Should_CompileWithoutNullableWarnings_When_AConditionChecksForNull(string body)
     {
         // arrange
@@ -545,9 +561,9 @@ public sealed class NullableBoundaryTests
 
     [Theory]
     [InlineData(
-        "Title is null || Text is null ? Flow.Ok(0) : Steps.Val(1).Then<int, int>(Report => Steps.Val(2).Then<int, int>(Title => Steps.Val<int>(Report + Title + Text.Length)))")]
+        "Title is null || Text is null ? Flow.Ok(0) : S.Val(1).Then<int, int>(Report => S.Val(2).Then<int, int>(Title => S.Val<int>(Report + Title + Text.Length)))")]
     [InlineData(
-        "Steps.Val(1).Then<int, int>(Report => Text is null || $\"{Title}\" == \"\" ? Flow.Ok(0) : Steps.Val(2).Then<int, int>(Title => Steps.Val<int>(Report + Title + Text.Length)))")]
+        "S.Val(1).Then<int, int>(Report => Text is null || $\"{Title}\" == \"\" ? Flow.Ok(0) : S.Val(2).Then<int, int>(Title => S.Val<int>(Report + Title + Text.Length)))")]
     public void Generate_Should_CompileWithoutErrors_When_AVariableCouldCaptureAMemberQualifier(string body)
     {
         // arrange
@@ -572,7 +588,7 @@ public sealed class NullableBoundaryTests
     }
 
     [Theory]
-    [InlineData("Later is null ? Flow.Ok(0) : Steps.Read(Later)")]
+    [InlineData("Later is null ? Flow.Ok(0) : S.Read(Later)")]
     [InlineData("Later is null ? Flow.Ok(0) : Flow.Ok(Later.Length)")]
     public void Generate_Should_StateTheNullFact_When_TheCheckedMemberIsAddedByAnotherGenerator(string body)
     {
@@ -604,11 +620,11 @@ public sealed class NullableBoundaryTests
     }
 
     [Theory]
-    [InlineData("Number == 0 ? Steps.Val(1) : Flow.Ok(2)")]
-    [InlineData("Text is null ? Flow.Ok(0) : Steps.Val(Number)")]
-    [InlineData("string.IsNullOrEmpty(Text) ? Steps.Val(Number) : Flow.Ok(0)")]
-    [InlineData("Text is { } t ? Steps.Val(1) : Flow.Ok(0)")]
-    [InlineData("Items.Any(x => x is null) ? Flow.Ok(0) : Steps.Val(1)")]
+    [InlineData("Number == 0 ? S.Val(1) : Flow.Ok(2)")]
+    [InlineData("Text is null ? Flow.Ok(0) : S.Val(Number)")]
+    [InlineData("string.IsNullOrEmpty(Text) ? S.Val(Number) : Flow.Ok(0)")]
+    [InlineData("Text is { } t ? S.Val(1) : Flow.Ok(0)")]
+    [InlineData("Items.Any(x => x is null) ? Flow.Ok(0) : S.Val(1)")]
     public void Generate_Should_StateNoNullFact_When_TheBranchSharesNoNameWithTheCondition(string body)
     {
         // arrange
@@ -632,13 +648,13 @@ public sealed class NullableBoundaryTests
     }
 
     [Theory]
-    [InlineData("Text is null ? Steps.Read(Text) : Flow.Ok(0)", "CS8604")]
-    [InlineData("Text is not null ? Flow.Ok(0) : Steps.Read(Text)", "CS8604")]
+    [InlineData("Text is null ? S.Read(Text) : Flow.Ok(0)", "CS8604")]
+    [InlineData("Text is not null ? Flow.Ok(0) : S.Read(Text)", "CS8604")]
     [InlineData("Text != null ? Flow.Ok(0) : Flow.Ok(Text.Length)", "CS8602")]
-    [InlineData("Node.Next is { } next ? Steps.Read(next.Name) : Flow.Ok(0)", "CS8604")]
-    [InlineData("Text is { } t ? Steps.Give(1).Then<string?, int>(t => Steps.Read(t)) : Flow.Ok(0)", "CS8604")]
-    [InlineData("Text is var n ? Steps.Read(n) : Flow.Ok(0)", "CS8604")]
-    [InlineData("Node.TryNext(out var next) ? Flow.Ok(0) : Steps.Visit(next)", "CS8604")]
+    [InlineData("Node.Next is { } next ? S.Read(next.Name) : Flow.Ok(0)", "CS8604")]
+    [InlineData("Text is { } t ? S.Give(1).Then<string?, int>(t => S.Read(t)) : Flow.Ok(0)", "CS8604")]
+    [InlineData("Text is var n ? S.Read(n) : Flow.Ok(0)", "CS8604")]
+    [InlineData("Node.TryNext(out var next) ? Flow.Ok(0) : S.Visit(next)", "CS8604")]
     public void Generate_Should_KeepTheMappedWarning_When_TheBranchReadsANullValue(string body, string warning)
     {
         // arrange
@@ -669,7 +685,7 @@ public sealed class NullableBoundaryTests
     }
 
     [Theory]
-    [InlineData("Text is { } value ? Flow.Ok(0) : Steps.Read(value)")]
+    [InlineData("Text is { } value ? Flow.Ok(0) : S.Read(value)")]
     [InlineData("Text is not string s ? Flow.Ok(s.Length) : Flow.Ok(0)")]
     [InlineData("Text is null || int.TryParse(Text, out var number) ? Flow.Ok(number) : Flow.Ok(0)")]
     [InlineData("Number > 0 && int.TryParse(Text, out var number) ? Flow.Ok(0) : Flow.Ok(number)")]
@@ -712,7 +728,7 @@ public sealed class NullableBoundaryTests
                 private IStep<int> Execute()
                     => !(from a in new[] { true } join b in new[] { Map.TryGetValue(1, out var v) } on a equals b select a).Any()
                         ? Flow.Ok(0)
-                        : from v in Steps.Val(3) from b in Steps.Val<int>(v) select v + b;
+                        : from v in S.Val(3) from b in S.Val<int>(v) select v + b;
             }
             """);
         var tree = test.Compilation.SyntaxTrees.Single();
@@ -733,25 +749,25 @@ public sealed class NullableBoundaryTests
     [Theory]
     [InlineData(
         "",
-        "Map.TryGetValue(1, out var v) ? Flow.Ok(0) : Map.TryGetValue(2, out v) ? Steps.Read(v) : Flow.Ok(1)")]
+        "Map.TryGetValue(1, out var v) ? Flow.Ok(0) : Map.TryGetValue(2, out v) ? S.Read(v) : Flow.Ok(1)")]
     [InlineData(
         "",
-        "Map.TryGetValue(1, out var v) ? Map.TryGetValue(2, out v) ? Steps.Read(v) : Flow.Ok(1) : Flow.Ok(0)")]
+        "Map.TryGetValue(1, out var v) ? Map.TryGetValue(2, out v) ? S.Read(v) : Flow.Ok(1) : Flow.Ok(0)")]
     [InlineData(
         "",
-        "Map.TryGetValue(1, out var v) ? Steps.Val(Map.TryGetValue(2, out v) ? 1 : 0).Then<int, int>(n => Steps.Read(v ?? \"\")) : Flow.Ok(0)")]
+        "Map.TryGetValue(1, out var v) ? S.Val(Map.TryGetValue(2, out v) ? 1 : 0).Then<int, int>(n => S.Read(v ?? \"\")) : Flow.Ok(0)")]
     [InlineData("", "int.TryParse(Text, out var n) ? Flow.Ok(0) : int.TryParse(Name, out n) ? Flow.Ok(n) : Flow.Ok(1)")]
     [InlineData(
         "",
-        "!Map.TryGetValue(1, out var v) ? Flow.Ok(0) : Steps.Val(Map.TryGetValue(2, out v) ? v.Length : 0)")]
-    [InlineData("", "Text is { } v ? Steps.Read(v) : Steps.Val((v = \"x\").Length)")]
-    [InlineData("", "Map.TryGetValue(1, out var v) || Number > 0 ? Steps.Val((v = \"x\").Length) : Flow.Ok(0)")]
+        "!Map.TryGetValue(1, out var v) ? Flow.Ok(0) : S.Val(Map.TryGetValue(2, out v) ? v.Length : 0)")]
+    [InlineData("", "Text is { } v ? S.Read(v) : S.Val((v = \"x\").Length)")]
+    [InlineData("", "Map.TryGetValue(1, out var v) || Number > 0 ? S.Val((v = \"x\").Length) : Flow.Ok(0)")]
     [InlineData(
         "#nullable disable",
-        "Map.TryGetValue(1, out var Field) ? Flow.Ok(0) : Map.TryGetValue(2, out Field) ? Steps.Read(Field) : Flow.Ok(1)")]
+        "Map.TryGetValue(1, out var Field) ? Flow.Ok(0) : Map.TryGetValue(2, out Field) ? S.Read(Field) : Flow.Ok(1)")]
     [InlineData(
         "#nullable disable",
-        "Map.TryGetValue(1, out var Field) ? Map.TryGetValue(2, out Field) ? Steps.Read(Field) : Flow.Ok(1) : Flow.Ok(0)")]
+        "Map.TryGetValue(1, out var Field) ? Map.TryGetValue(2, out Field) ? S.Read(Field) : Flow.Ok(1) : Flow.Ok(0)")]
     public void Generate_Should_RejectTheWrite_When_ABranchWritesAConditionVariable(string directive, string body)
     {
         // arrange
@@ -782,7 +798,7 @@ public sealed class NullableBoundaryTests
     }
 
     [Theory]
-    [InlineData("!Node.Find(out var found) ? Flow.Ok(0) : Steps.Visit(found)")]
+    [InlineData("!Node.Find(out var found) ? Flow.Ok(0) : S.Visit(found)")]
     [InlineData("int.TryParse(Text, out var number) ? Flow.Ok(number) : Flow.Ok(number)")]
     public void Generate_Should_CompileWithoutErrors_When_NullableIsDisabledAndABranchReadsAConditionVariable(
         string body)
@@ -819,7 +835,7 @@ public sealed class NullableBoundaryTests
             {{NullFactSteps}}
             [Step] public partial record Report(int Number)
             {
-                private IStep<int> Execute() => Number == null ? Flow.Ok(0) : Steps.Val(Number);
+                private IStep<int> Execute() => Number == null ? Flow.Ok(0) : S.Val(Number);
             }
             """);
         var tree = test.Compilation.SyntaxTrees.Single();

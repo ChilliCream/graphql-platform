@@ -41,55 +41,58 @@ public sealed class IfNullTests
             }
         }
 
-        [Step] public sealed partial record Find(int Id)
+        public static partial class S
         {
-            private Result<Project?> Execute()
+            [Step] public sealed partial record Find(int Id)
             {
-                Trace.Calls.Add($"find {Id}");
-                if (Id == 3)
+                private Result<Project?> Execute()
                 {
-                    return Error(new Unavailable(Id));
+                    Trace.Calls.Add($"find {Id}");
+                    if (Id == 3)
+                    {
+                        return Error(new Unavailable(Id));
+                    }
+                    if (Id == 4)
+                    {
+                        throw new InvalidOperationException("source");
+                    }
+                    return Ok<Project?>(Id == 2 ? null : new Project(Id, $"p{Id}"));
                 }
-                if (Id == 4)
-                {
-                    throw new InvalidOperationException("source");
-                }
-                return Ok<Project?>(Id == 2 ? null : new Project(Id, $"p{Id}"));
             }
-        }
-        [Step] public sealed partial record Number(int Id)
-        {
-            private int? Execute() => Id == 2 ? null : Id;
-        }
-        [Step] public sealed partial record Pair(int Id)
-        {
-            private (int, string)? Execute() => Id == 2 ? null : (Id, "p");
-        }
-        [Step] public sealed partial record Create(int Id)
-        {
-            private Project Execute() => new(Id, $"p{Id}");
-        }
-        [Step] public sealed partial record GuardedFind([Requires<Writable>] Project Project)
-        {
-            private Project? Execute() => Project;
-        }
-        [Step] public sealed partial record Check([Ensures<Writable>] Project? Project)
-        {
-            private static bool IsWritable([Proves<Writable>] Project? project) => true;
+            [Step] public sealed partial record Number(int Id)
+            {
+                private int? Execute() => Id == 2 ? null : Id;
+            }
+            [Step] public sealed partial record Pair(int Id)
+            {
+                private (int, string)? Execute() => Id == 2 ? null : (Id, "p");
+            }
+            [Step] public sealed partial record Create(int Id)
+            {
+                private Project Execute() => new(Id, $"p{Id}");
+            }
+            [Step] public sealed partial record GuardedFind([Requires<Writable>] Project Project)
+            {
+                private Project? Execute() => Project;
+            }
+            [Step] public sealed partial record Check([Ensures<Writable>] Project? Project)
+            {
+                private static bool IsWritable([Proves<Writable>] Project? project) => true;
 
-            private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied());
-        }
-        [Step] public sealed partial record Write([Requires<Writable>] Project Project)
-        {
-            private string Execute() => $"wrote {Project.Name}";
-        }
-        [Step] public sealed partial record Keep<T>(IStep<T> Next)
-        {
-            private IStep<T> Execute() => Next;
-        }
-        [Step] public sealed partial record Close
-        {
-            private void Execute() => Trace.Calls.Add("closed");
+                private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied());
+            }
+            [Step] public sealed partial record Write([Requires<Writable>] Project Project)
+            {
+                private string Execute() => $"wrote {Project.Name}";
+            }
+            [Step] public sealed partial record Keep<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next;
+            }
+            [Step] public sealed partial record Close
+            {
+                private void Execute() => Trace.Calls.Add("closed");
+            }
         }
         """;
 
@@ -499,7 +502,7 @@ public sealed class IfNullTests
             using Foam.Testing;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             namespace App;
 
@@ -515,7 +518,7 @@ public sealed class IfNullTests
                     var step = new Run(id);
                     var log = new CallLog();
                     var runtime = replace
-                        ? new StepRuntime([log], [Projects.Find.Replace(static (_, _) => new((Project?)null))])
+                        ? new StepRuntime([log], [Projects.S.Find.Replace(static (_, _) => new((Project?)null))])
                         : new StepRuntime(log);
                     var walked = Plan.RewriteWithoutCompiledMethods();
                     if (!Plan.Root.HasCompiledMethod || walked.Root.HasCompiledMethod)

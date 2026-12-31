@@ -14,28 +14,31 @@ public sealed class WrappedProjectionTests
         using Foam.Resilience;
         using static Foam.Flow;
         using static Foam.Resilience.Schedule;
-        using static Steps;
+        using static SExtensions;
         public sealed record Busy;
         public sealed record Resource;
-        [Step] public partial record Later(int Value)
+        public static partial class S
         {
-            private async Task<Result<int>> Execute()
+            [Step] public partial record Later(int Value)
             {
-                await Task.Yield();
-                return Value > 0 ? Ok(Value) : Error(new Busy());
+                private async Task<Result<int>> Execute()
+                {
+                    await Task.Yield();
+                    return Value > 0 ? Ok(Value) : Error(new Busy());
+                }
             }
-        }
-        [Step] public partial record Boxed<T>(IStep<T> Child)
-        {
-            private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
-        }
-        [Step] public partial record Pass<T>(IStep<T> Child)
-        {
-            private IStep<T> Execute() => Child;
-        }
-        [Step] public partial record Keep<T, U>(IStep<T> Child, U Other)
-        {
-            private IStep<T> Execute() => Child.Map(v => v);
+            [Step] public partial record Boxed<T>(IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
+            }
+            [Step] public partial record Pass<T>(IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child;
+            }
+            [Step] public partial record Keep<T, U>(IStep<T> Child, U Other)
+            {
+                private IStep<T> Execute() => Child.Map(v => v);
+            }
         }
 
         """;
@@ -165,7 +168,7 @@ public sealed class WrappedProjectionTests
     {
         // arrange
         var test = Read(
-            "WhenAll(Ok(5).Map(v => new System.Collections.Generic.List<Later.Error>()), Later(5)).Map((items, v) => v)");
+            "WhenAll(Ok(5).Map(v => new System.Collections.Generic.List<S.Later.Error>()), Later(5)).Map((items, v) => v)");
 
         // act
         var run = test.Run();
@@ -178,10 +181,10 @@ public sealed class WrappedProjectionTests
     [Theory]
     [InlineData(
         "Pass<string?>(Later(2).Map(v => v + \"\").Retry(On<Busy>(Recurs(1)))).Map(z => z is null ? 0 : 5)",
-        "CallAsync<global::System.String?, global::Pass<string?>>")]
+        "CallAsync<global::System.String?, global::S.Pass<string?>>")]
     [InlineData(
         "Pass<(int Left, int Right)>(Later(2).Map(v => (v, 3)).Retry(On<Busy>(Recurs(1)))).Map(p => p.Left + p.Right)",
-        "CallAsync<(global::System.Int32 Left, global::System.Int32 Right), global::Pass<(int Left, int Right)>>")]
+        "CallAsync<(global::System.Int32 Left, global::System.Int32 Right), global::S.Pass<(int Left, int Right)>>")]
     public void Generate_Should_UseTheWrittenTypeArgument_When_AWrapperReceivesAnUntypedProjection(
         string body,
         string invocation)
@@ -225,7 +228,7 @@ public sealed class WrappedProjectionTests
     public async Task Generate_Should_PassTheValueOn_When_ItsTypeContainsATypeThatFoamGenerates(string operation)
     {
         // arrange
-        var child = "Later(2).Map(v => (v, new System.Collections.Generic.List<Later.Error>()))";
+        var child = "Later(2).Map(v => (v, new System.Collections.Generic.List<S.Later.Error>()))";
         var test = Read(operation.Replace("{child}", child, StringComparison.Ordinal) + ".Map(z => 5)");
 
         // act

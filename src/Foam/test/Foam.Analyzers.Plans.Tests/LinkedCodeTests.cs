@@ -13,7 +13,7 @@ public sealed class LinkedCodeTests
         using System.Runtime.InteropServices;
         using Foam;
         using static Foam.Flow;
-        using static Probe.Steps;
+        using static Probe.SExtensions;
 
         namespace Probe;
 
@@ -36,9 +36,12 @@ public sealed class LinkedCodeTests
             public Lines Add(string line) { _count += line.Length; return this; }
             public override string ToString() => "" + _count;
         }
-        [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
-        [Step] public partial record GetCell(int Id) { private Cell Execute() => new() { X = Id }; }
-        [Step] public partial record Show(string Value) { private string Execute() => Value; }
+        public static partial class S
+        {
+            [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
+            [Step] public partial record GetCell(int Id) { private Cell Execute() => new() { X = Id }; }
+            [Step] public partial record Show(string Value) { private string Execute() => Value; }
+        }
         [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {BODY}; }
         """;
 

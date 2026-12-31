@@ -11,10 +11,13 @@ public sealed class ConstructorRebindingTests
 
         namespace Application;
 
-        [Step]
-        public partial record Leaf
+        public static partial class S
         {
-            private Result<int> Execute() => Ok(42);
+            [Step]
+            public partial record Leaf
+            {
+                private Result<int> Execute() => Ok(42);
+            }
         }
 
         [Step]
@@ -42,7 +45,7 @@ public sealed class ConstructorRebindingTests
                 private IStep<int> Execute() => Next;
             }
             """;
-        var source = Application.Replace("CONSTRUCTION", "new Wrappers.Wrap(Steps.Leaf())", StringComparison.Ordinal);
+        var source = Application.Replace("CONSTRUCTION", "new Wrappers.Wrap(S.Leaf())", StringComparison.Ordinal);
         var producer = new CompilationTest(declarations, "WrapperLibrary").Run();
         var test = new CompilationTest(source,
             reference: useReference ? producer.EmitReference(metadataOnly: true) : null);

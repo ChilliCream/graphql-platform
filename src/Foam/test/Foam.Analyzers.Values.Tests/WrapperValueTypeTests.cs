@@ -18,25 +18,28 @@ public sealed class WrapperValueTypeTests
         public record Animal(string Name) : INamed;
         public sealed record Dog(string Name) : Animal(Name);
         public readonly record struct Money(int Amount) { public static implicit operator Money(int value) => new(value); }
-        [Step] public partial record Count(int Id) { private int Execute() => Id; }
-        [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
-        [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
-        [Step] public partial record FindNumber(int Id) { private int? Execute() => Id > 0 ? Id : null; }
-        [Step] public partial record GetLong(int Id) { private long Execute() => Id; }
-        [Step] public partial record FindLong(int Id) { private long? Execute() => Id > 0 ? Id : null; }
-        [Step] public partial record GetMoney(int Id) { private Money Execute() => new(Id); }
-        [Step] public partial record GetDog(int Id) { private Dog Execute() => new Dog("d" + Id); }
-        [Step] public partial record GetAnimal(int Id) { private Animal Execute() => new Animal("a" + Id); }
-        [Step] public partial record GetNamed(int Id) { private INamed Execute() => new Animal("i" + Id); }
-        [Step] public partial record GetObject(int Id) { private object Execute() => "o" + Id; }
-        [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
-        [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? Value : n); }
-        [Step] public partial record Trail<T>(IStep<T> Next, T Value) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? Value : n); }
-        [Step] public partial record LeadTwo<T>(T First, T Second, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? First : Second); }
-        [Step] public partial record Many<T>(IReadOnlyList<T> Values, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? Values[0] : n); }
-        [Step] public partial record Tagged<T, TTag>(TTag Tag, T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? Value : n); }
-        [Step] public partial record Sized(int Size, IStep<long> Next) { private IStep<long> Execute() => Next.Map(n => n + Size); }
+        public static partial class S
+        {
+            [Step] public partial record Count(int Id) { private int Execute() => Id; }
+            [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
+            [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
+            [Step] public partial record FindNumber(int Id) { private int? Execute() => Id > 0 ? Id : null; }
+            [Step] public partial record GetLong(int Id) { private long Execute() => Id; }
+            [Step] public partial record FindLong(int Id) { private long? Execute() => Id > 0 ? Id : null; }
+            [Step] public partial record GetMoney(int Id) { private Money Execute() => new(Id); }
+            [Step] public partial record GetDog(int Id) { private Dog Execute() => new Dog("d" + Id); }
+            [Step] public partial record GetAnimal(int Id) { private Animal Execute() => new Animal("a" + Id); }
+            [Step] public partial record GetNamed(int Id) { private INamed Execute() => new Animal("i" + Id); }
+            [Step] public partial record GetObject(int Id) { private object Execute() => "o" + Id; }
+            [Step] public partial record Give<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
+            [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? Value : n); }
+            [Step] public partial record Trail<T>(IStep<T> Next, T Value) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? Value : n); }
+            [Step] public partial record LeadTwo<T>(T First, T Second, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? First : Second); }
+            [Step] public partial record Many<T>(IReadOnlyList<T> Values, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? Values[0] : n); }
+            [Step] public partial record Tagged<T, TTag>(TTag Tag, T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null or 5L ? Value : n); }
+            [Step] public partial record Sized(int Size, IStep<long> Next) { private IStep<long> Execute() => Next.Map(n => n + Size); }
+        }
         public static class Data
         {
             // The overload shows the static type. A reference that may be null gives a warning.
@@ -84,7 +87,7 @@ public sealed class WrapperValueTypeTests
     [InlineData("Lead(1, Id > 0 ? GetLong(Id) : GetLong(3))")]
     [InlineData("Count(Id).Then(c => Lead(1, GetLong(c)))")]
     [InlineData("from c in Count(Id) from l in Lead(1, GetLong(c)) select l")]
-    [InlineData("Lib.Steps.Lead(1, GetLong(Id))")]
+    [InlineData("Lib.S.Lead(1, GetLong(Id))")]
     public async Task Generate_Should_UseTheTypeOfTheChild_When_TheValueHasASmallerType(string source)
         => await AssertSameAsync($"({source}).Map(y => Data.Kind(y))");
 
@@ -238,7 +241,7 @@ public sealed class WrapperValueTypeTests
             using Foam;
             using Lib;
             using static Foam.Flow;
-            using static Lib.Steps;
+            using static Lib.SExtensions;
             namespace App;
             [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {{body}}; }
             """,

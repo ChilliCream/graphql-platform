@@ -16,12 +16,15 @@ public sealed class ReferencedPrivateConditionTests
         """;
 
     private const string Checked = """
-        [Step] public sealed partial record Checked(int Id)
+        public static partial class S
         {
-            private IStep<Client> Execute()
-                => from client in new Clients.Find(Id)
-                   where Clients.Check(client)
-                   select client;
+            [Step] public sealed partial record Checked(int Id)
+            {
+                private IStep<Client> Execute()
+                    => from client in new Clients.Find(Id)
+                       where Clients.Check(client)
+                       select client;
+            }
         }
 
         """;
@@ -204,7 +207,7 @@ public sealed class ReferencedPrivateConditionTests
         // arrange
         var reference = Reference(Library("private"), metadata);
         var checkedValue = new CompilationTest(Imports + Checked, reference: reference);
-        var forwarded = Caller(reference, "new Checked(Id).Then(client => Ops.Write(Clients.Change.Delete(client)))");
+        var forwarded = Caller(reference, "new S.Checked(Id).Then(client => Ops.Write(Clients.Change.Delete(client)))");
         forwarded.Add(Imports + Checked, "Checked.cs");
 
         // act
@@ -231,9 +234,12 @@ public sealed class ReferencedPrivateConditionTests
         var test = new CompilationTest(
             Imports
                 + """
-                [Step] public sealed partial record Run([Ensures<Visible>] Client Client)
+                public static partial class S
                 {
-                    private IStep<Unit> Execute() => Clients.CheckPublic(Client).Then(_ => Clients.Check(Client));
+                    [Step] public sealed partial record Run([Ensures<Visible>] Client Client)
+                    {
+                        private IStep<Unit> Execute() => Clients.CheckPublic(Client).Then(_ => Clients.Check(Client));
+                    }
                 }
                 """,
             reference: Reference(library, metadata));
@@ -451,7 +457,7 @@ public sealed class ReferencedPrivateConditionTests
 
     private static IEnumerable<string?> FactoryAttributes(RunResult run, string factory)
         => run
-            .Output.GetTypeByMetadataName("App.Steps")!
+            .Output.GetTypeByMetadataName("App.SExtensions")!
             .GetMembers(factory)
             .OfType<IMethodSymbol>()
             .Single()

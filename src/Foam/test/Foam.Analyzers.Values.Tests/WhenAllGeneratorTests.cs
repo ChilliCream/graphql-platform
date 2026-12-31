@@ -8,7 +8,6 @@ public sealed class WhenAllGeneratorTests
         using System.Threading;
         using Foam;
         using static Foam.Flow;
-        using static Orders.Steps;
         namespace Orders;
 
         """;
@@ -16,33 +15,36 @@ public sealed class WhenAllGeneratorTests
     private const string ScopedSteps = """
         public sealed record Transaction;
         public sealed record Lease;
-        [Step] public readonly partial record struct ReadTransaction
+        public static partial class S
         {
-            private int Execute([Scoped] Transaction transaction) => 1;
-        }
-        [Step] public readonly partial record struct ReadOptional
-        {
-            private int Execute([Scoped] Transaction? transaction) => transaction is null ? 0 : 1;
-        }
-        [Step] public readonly partial record struct ReadBoth
-        {
-            private int Execute([Scoped] Transaction transaction, [Scoped] Lease lease) => 2;
-        }
-        [Step] public readonly partial record struct ReadLease
-        {
-            private int Execute([Scoped] Lease lease) => 3;
-        }
-        [Step] public readonly partial record struct ReadToken
-        {
-            private bool Execute([Scoped] CancellationToken token) => token.IsCancellationRequested;
-        }
-        [Step] public readonly partial record struct ThroughTransaction
-        {
-            private IStep<int> Execute() => ReadTransaction();
-        }
-        [Step] public readonly partial record struct ThroughOptional
-        {
-            private IStep<int> Execute() => ReadOptional();
+            [Step] public readonly partial record struct ReadTransaction
+            {
+                private int Execute([Scoped] Transaction transaction) => 1;
+            }
+            [Step] public readonly partial record struct ReadOptional
+            {
+                private int Execute([Scoped] Transaction? transaction) => transaction is null ? 0 : 1;
+            }
+            [Step] public readonly partial record struct ReadBoth
+            {
+                private int Execute([Scoped] Transaction transaction, [Scoped] Lease lease) => 2;
+            }
+            [Step] public readonly partial record struct ReadLease
+            {
+                private int Execute([Scoped] Lease lease) => 3;
+            }
+            [Step] public readonly partial record struct ReadToken
+            {
+                private bool Execute([Scoped] CancellationToken token) => token.IsCancellationRequested;
+            }
+            [Step] public readonly partial record struct ThroughTransaction
+            {
+                private IStep<int> Execute() => ReadTransaction();
+            }
+            [Step] public readonly partial record struct ThroughOptional
+            {
+                private IStep<int> Execute() => ReadOptional();
+            }
         }
         """;
 
@@ -50,28 +52,31 @@ public sealed class WhenAllGeneratorTests
         public sealed record Amount(int Value);
         public sealed record NotPositive;
         public sealed class Positive;
-        [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
+        public static partial class S
         {
-            private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
+            [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
+            {
+                private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
 
-            private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NotPositive());
-        }
-        [Step] public readonly partial record struct Load(int Number)
-        {
-            [return: Proves<Positive>]
-            private Result<Amount> Execute() => Number > 0 ? Ok(new Amount(Number)) : Error(new NotPositive());
-        }
-        [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
-        {
-            private int Execute() => Amount.Value;
-        }
-        [Step] public readonly partial record struct Observe([Requires<Positive>] Amount Amount)
-        {
-            private Unit Execute() => default;
-        }
-        [Step] public readonly partial record struct ReadBoth([Requires<Positive>] Amount First, [Requires<Positive>] Amount Second)
-        {
-            private int Execute() => First.Value + Second.Value;
+                private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NotPositive());
+            }
+            [Step] public readonly partial record struct Load(int Number)
+            {
+                [return: Proves<Positive>]
+                private Result<Amount> Execute() => Number > 0 ? Ok(new Amount(Number)) : Error(new NotPositive());
+            }
+            [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
+            {
+                private int Execute() => Amount.Value;
+            }
+            [Step] public readonly partial record struct Observe([Requires<Positive>] Amount Amount)
+            {
+                private Unit Execute() => default;
+            }
+            [Step] public readonly partial record struct ReadBoth([Requires<Positive>] Amount First, [Requires<Positive>] Amount Second)
+            {
+                private int Execute() => First.Value + Second.Value;
+            }
         }
         """;
 
@@ -180,9 +185,12 @@ public sealed class WhenAllGeneratorTests
             using Foam;
             namespace Remote;
             public sealed record Transaction;
-            [Step] public readonly partial record struct RemoteRead
+            public static partial class S
             {
-                private int Execute([Scoped] Transaction{{nullable}} transaction) => 1;
+                [Step] public readonly partial record struct RemoteRead
+                {
+                    private int Execute([Scoped] Transaction{{nullable}} transaction) => 1;
+                }
             }
             """,
             "Producer").Run();
@@ -190,13 +198,18 @@ public sealed class WhenAllGeneratorTests
         var consumer = new CompilationTest(
             Imports
                 + """
-                [Step] public readonly partial record struct LocalRead
+                using Remote;
+                using static Orders.SExtensions;
+                public static partial class S
                 {
-                    private int Execute([Scoped] Remote.Transaction transaction) => 2;
+                    [Step] public readonly partial record struct LocalRead
+                    {
+                        private int Execute([Scoped] Remote.Transaction transaction) => 2;
+                    }
                 }
                 [Step] public readonly partial record struct Run
                 {
-                    private IStep<int> Execute() => Provide(WhenAll(LocalRead(), Remote.Steps.RemoteRead()),
+                    private IStep<int> Execute() => Provide(WhenAll(LocalRead(), Remote.S.RemoteRead()),
                         new Remote.Transaction()).Map((a, b) => a + b);
                 }
                 """,
@@ -250,9 +263,12 @@ public sealed class WhenAllGeneratorTests
         // arrange / act
         var run = Compile(
             """
-            [Step] public readonly partial record struct Observe(int A, string B, bool C)
+            public static partial class S
             {
-                private Unit Execute() => default;
+                [Step] public readonly partial record struct Observe(int A, string B, bool C)
+                {
+                    private Unit Execute() => default;
+                }
             }
             """,
             body);
@@ -275,11 +291,11 @@ public sealed class WhenAllGeneratorTests
     }
 
     [Theory]
-    [InlineData("Ok(1), Steps.Run()")]
-    [InlineData("Steps.Run(), Ok(1)")]
+    [InlineData("Ok(1), new Run()")]
+    [InlineData("new Run(), Ok(1)")]
     public void Generate_Should_RejectRecursion_When_OnlyOneWhenAllBranchCanSucceed(string branches)
     {
-        var run = Compile("", $"WhenAll({branches}).Map((a, b) => a + b)");
+        var run = Compile("", $"WhenAll({branches}).Map((a, b) => a + b)", importsGroup: false);
 
         var issue = Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("FOAM203", issue.Id);
@@ -289,7 +305,10 @@ public sealed class WhenAllGeneratorTests
     public async Task Generate_Should_EmitNodesAndCompiledSite_When_WhenAllIsMapped()
     {
         // arrange / act
-        var run = Compile("", "WhenAll(Ok(3), Ok(\"B\")).Map((number, text) => number + text.Length)");
+        var run = Compile(
+            "",
+            "WhenAll(Ok(3), Ok(\"B\")).Map((number, text) => number + text.Length)",
+            importsGroup: false);
 
         // assert
         run.AssertValid();
@@ -306,7 +325,8 @@ public sealed class WhenAllGeneratorTests
         var run = Compile(
             "file sealed record PrivateValue(int Value);",
             "WhenAll(Ok(1), Ok(2)).Map((a, b) => (object)new PrivateValue(a + b))",
-            type: "object");
+            type: "object",
+            importsGroup: false);
 
         // assert
         var issue = Assert.Single(run.GeneratorDiagnostics);
@@ -327,13 +347,16 @@ public sealed class WhenAllGeneratorTests
             public sealed record Missing;
             public sealed record Denied;
             public sealed record Omitted;
-            [Step] public readonly partial record struct Find(bool Exists)
+            public static partial class S
             {
-                private Result<int> Execute() => Exists ? Ok(1) : Error(new Missing());
-            }
-            [Step] public readonly partial record struct Read(bool Allowed)
-            {
-                private Result<int> Execute() => Allowed ? Ok(2) : Error(new Denied());
+                [Step] public readonly partial record struct Find(bool Exists)
+                {
+                    private Result<int> Execute() => Exists ? Ok(1) : Error(new Missing());
+                }
+                [Step] public readonly partial record struct Read(bool Allowed)
+                {
+                    private Result<int> Execute() => Allowed ? Ok(2) : Error(new Denied());
+                }
             }
             """,
             """
@@ -365,7 +388,7 @@ public sealed class WhenAllGeneratorTests
         "WhenAll(Now(1).Retry(Once()), Now(2).Retry(Once()), Now(2).Retry(Once())).Map((a, b, c) => a + b + c)")]
     [InlineData(
         "WhenAll(WhenAll(Now(1).Retry(Once()), Now(2).Retry(Once())), Now(2)).Map((pair, c) => pair.Item1 + pair.Item2 + c)")]
-    [InlineData("Steps.Both(Now(5))")]
+    [InlineData("S.Both(Now(5))")]
     public async Task Generate_Should_TypeTheBranchesFromTheirChildren_When_WhenAllCallsWrappers(string body)
     {
         // arrange
@@ -378,27 +401,30 @@ public sealed class WhenAllGeneratorTests
             using static Foam.Resilience.Schedule;
             using static Foam.Flow;
             using static Policy;
-            using static Steps;
+            using static SExtensions;
             public sealed record Busy;
             public static class Policy
             {
                 public static RetryOn<Busy> Once() => On<Busy>(Recurs(1));
             }
-            [Step] public partial record Now(int Value)
+            public static partial class S
             {
-                private Result<int> Execute() => Value > 0 ? Ok(Value) : Error(new Busy());
-            }
-            [Step] public partial record Later(int Value)
-            {
-                private async Task<Result<int>> Execute()
+                [Step] public partial record Now(int Value)
                 {
-                    await Task.Yield();
-                    return Value > 0 ? Ok(Value) : Error(new Busy());
+                    private Result<int> Execute() => Value > 0 ? Ok(Value) : Error(new Busy());
                 }
-            }
-            [Step] public partial record Both<T>(IStep<T> Child)
-            {
-                private IStep<T> Execute() => from pair in WhenAll(Child.Retry(Once()), Ok(0)) select pair.Item1;
+                [Step] public partial record Later(int Value)
+                {
+                    private async Task<Result<int>> Execute()
+                    {
+                        await Task.Yield();
+                        return Value > 0 ? Ok(Value) : Error(new Busy());
+                    }
+                }
+                [Step] public partial record Both<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => from pair in WhenAll(Child.Retry(Once()), Ok(0)) select pair.Item1;
+                }
             }
             [Step] public partial record Read { private IStep<int> Execute() => {{body}}; }
             """,
@@ -421,10 +447,13 @@ public sealed class WhenAllGeneratorTests
         string body,
         string inputs = "",
         string type = "int",
-        string? runDirectives = null)
+        string? runDirectives = null,
+        bool importsGroup = true)
         => new CompilationTest(
             $$"""
-            {{Imports}}
+            {{(importsGroup
+                ? Imports.Replace("namespace Orders;", "using static Orders.SExtensions;\nnamespace Orders;", StringComparison.Ordinal)
+                : Imports)}}
             {{declarations}}
             {{(runDirectives is null ? "" : runDirectives + "\n")}}[Step] public sealed partial record Run{{inputs}}
             {

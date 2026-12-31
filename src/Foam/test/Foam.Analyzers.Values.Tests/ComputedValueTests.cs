@@ -5,12 +5,15 @@ public class ComputedValueTests
     private const string Leaf = """
         using Foam;
 
-        [Step] public partial record A(int X) { private int Execute() => X; }
+        public static partial class S
+        {
+            [Step] public partial record A(int X) { private int Execute() => X; }
+        }
         """;
 
     [Theory]
-    [InlineData("from x in Steps.A(1) let y = x + 2 from z in Steps.A(y) select z")]
-    [InlineData("Steps.A(1).Map(x => x + 2).Then(y => Steps.A(y))")]
+    [InlineData("from x in S.A(1) let y = x + 2 from z in S.A(y) select z")]
+    [InlineData("S.A(1).Map(x => x + 2).Then(y => S.A(y))")]
     public void Generate_Should_PassTheComputedValue_When_AStepFollowsALetOrMap(string body)
     {
         // arrange
@@ -29,23 +32,26 @@ public class ComputedValueTests
 
     [Theory]
     [InlineData(
-        "from x in Steps.A(1) let y = x + Offset let t = (Value: y + 1, Other: x) from z in Steps.A(t.Value) select z")]
-    [InlineData("from x in Steps.A(1) where Flow.Ok() let y = x + Offset from z in Steps.A(y) select z")]
-    [InlineData("Steps.A(1).Map(x => x + Offset).Map(y => y * 2L).Then(z => Steps.A((int)z))")]
-    [InlineData("Steps.Echo<int>(Steps.A(1)).Map(x => x + Offset).Then(y => Steps.A(y))")]
-    [InlineData("Steps.Echo(Steps.A(1)).Map(x => x + Offset).Then(y => Steps.A(y))")]
-    [InlineData("Steps.A(1).Then(x => Steps.A(2).Map(y => x + y).Then(z => Steps.A(z)))")]
-    [InlineData("Steps.A(1).Map<int, object>(x => new { Offset }).Then(_ => Steps.A(Offset))")]
-    [InlineData("Steps.A(1).Do(x => Steps.A(x).Map(y => new { y }))")]
+        "from x in S.A(1) let y = x + Offset let t = (Value: y + 1, Other: x) from z in S.A(t.Value) select z")]
+    [InlineData("from x in S.A(1) where Flow.Ok() let y = x + Offset from z in S.A(y) select z")]
+    [InlineData("S.A(1).Map(x => x + Offset).Map(y => y * 2L).Then(z => S.A((int)z))")]
+    [InlineData("S.Echo<int>(S.A(1)).Map(x => x + Offset).Then(y => S.A(y))")]
+    [InlineData("S.Echo(S.A(1)).Map(x => x + Offset).Then(y => S.A(y))")]
+    [InlineData("S.A(1).Then(x => S.A(2).Map(y => x + y).Then(z => S.A(z)))")]
+    [InlineData("S.A(1).Map<int, object>(x => new { Offset }).Then(_ => S.A(Offset))")]
+    [InlineData("S.A(1).Do(x => S.A(x).Map(y => new { y }))")]
     [InlineData("Flow.Ok((Id: Offset, Flag: true)).Then(r => Flow.Provide(Flow.Ok(r.Id), r))")]
-    [InlineData("from x in Steps.A(1) let y = x + Offset select y")]
+    [InlineData("from x in S.A(1) let y = x + Offset select y")]
     public void Generate_Should_KeepTypesInScope_When_ComputationsAreChained(string body)
     {
         // arrange
         var test = new CompilationTest(
             $$"""
             {{Leaf}}
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            public static partial class S
+            {
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+            }
             [Step] public partial record Composition(int Offset) { private IStep<int> Execute() => {{body}}; }
             """);
 
@@ -67,7 +73,7 @@ public class ComputedValueTests
             {{Leaf}}
             [Step] public partial record Composition
             {
-                private IStep<int> Execute() => Steps.A(3).Map({{projection}}).Then(t => Steps.A(t.Result));
+                private IStep<int> Execute() => S.A(3).Map({{projection}}).Then(t => S.A(t.Result));
             }
             """);
 
@@ -89,10 +95,10 @@ public class ComputedValueTests
     }
 
     [Theory]
-    [InlineData("Steps.A(3).Map(x => H.Id(x)).Then(y => Steps.A(y))", "global::System.Int32", "y")]
-    [InlineData("Steps.A(3).Map<int, long>(x => H.Id(x)).Then(y => Steps.A((int)y))", "global::System.Int64", "y")]
-    [InlineData("Steps.A(3).Map(x => H.Of(x)).Then(b => Steps.A(b.Value))", "global::Box<global::System.Int32>", "b")]
-    [InlineData("from x in Steps.A(3) let b = Bx.Of(x) from z in Steps.A(b.Value) select z",
+    [InlineData("S.A(3).Map(x => H.Id(x)).Then(y => S.A(y))", "global::System.Int32", "y")]
+    [InlineData("S.A(3).Map<int, long>(x => H.Id(x)).Then(y => S.A((int)y))", "global::System.Int64", "y")]
+    [InlineData("S.A(3).Map(x => H.Of(x)).Then(b => S.A(b.Value))", "global::Box<global::System.Int32>", "b")]
+    [InlineData("from x in S.A(3) let b = Bx.Of(x) from z in S.A(b.Value) select z",
         "global::Box<global::System.Int32>", "b")]
     public void Generate_Should_InferTheClosedType_When_AProjectionCallsAGenericHelper(
         string body, string type, string local)
@@ -129,14 +135,14 @@ public class ComputedValueTests
             public record LBox<T>(T Value);
             public static class LH { public static LBox<int> OfInt(int value) => new(value); }
             """, name: "Library").Run().EmitReference().WithAliases(["Lib"]);
-        const string map = "Steps.A(3).Map(x => (x, Lib::LibNs.LH.OfInt(x)))";
+        const string map = "S.A(3).Map(x => (x, Lib::LibNs.LH.OfInt(x)))";
         var test = new CompilationTest(
             $$"""
             extern alias Lib;
             {{Leaf}}
             [Step] public partial record Composition
             {
-                private IStep<int> Execute() => {{map}}.Then(t => Steps.A(t.Item2.Value));
+                private IStep<int> Execute() => {{map}}.Then(t => S.A(t.Item2.Value));
             }
             """, reference: reference);
 
@@ -159,7 +165,7 @@ public class ComputedValueTests
             using Foam;
             [Step] public partial record Composition
             {
-                private IStep<int> Execute() => from x in Steps.A(1) let y = x + 2 from z in Steps.A(y) select z;
+                private IStep<int> Execute() => from x in S.A(1) let y = x + 2 from z in S.A(y) select z;
             }
             """);
         test.Add(Leaf, "A.cs");
@@ -195,7 +201,7 @@ public class ComputedValueTests
             {{Leaf}}
             [Step] public partial record Composition
             {
-                private IStep<int> Execute() => from x in Steps.A(1) let y = x + Helper.K select (int)y + x;
+                private IStep<int> Execute() => from x in S.A(1) let y = x + Helper.K select (int)y + x;
             }
             """);
         const string helper = "public static class Helper { public static int K => 2; }";

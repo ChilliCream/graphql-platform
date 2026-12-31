@@ -26,7 +26,10 @@ public sealed class StepListTests
             using Foam;
             namespace Shop.Remote;
             public sealed class Feed;
-            [Step] public sealed partial record ReadFeed { private int Execute(Feed feed) => 1; }
+            public static partial class S
+            {
+                [Step] public sealed partial record ReadFeed { private int Execute(Feed feed) => 1; }
+            }
             """,
             "Shop.Remote");
         var reference = library.Run().EmitReference();
@@ -34,7 +37,8 @@ public sealed class StepListTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Shop.Domain.Steps;
+            using Shop.Remote;
+            using static Shop.Domain.SExtensions;
             namespace Shop.Domain;
             public sealed class Catalog;
             public sealed class Clock;
@@ -43,9 +47,15 @@ public sealed class StepListTests
             {
                 private int Execute(Catalog catalog, Clock clock) => 1;
             }
-            [Step] public sealed partial record AddOne(int Value) { private int Execute() => Value + 1; }
+            public static partial class S
+            {
+                [Step] public sealed partial record AddOne(int Value) { private int Execute() => Value + 1; }
+            }
             [Step] internal sealed partial record ReadClock { private int Execute(Clock clock) => 1; }
-            [Step] public sealed partial record ReadStore<T> { private int Execute(IStore<T> store) => 1; }
+            public static partial class S
+            {
+                [Step] public sealed partial record ReadStore<T> { private int Execute(IStore<T> store) => 1; }
+            }
             [Step] public sealed partial record CountCatalog
             {
                 private IStep<int> Execute() => ReadStore<Catalog>();
@@ -53,7 +63,7 @@ public sealed class StepListTests
             [Step] public sealed partial record AddTwo { private IStep<int> Execute() => AddOne(1); }
             [Step] public sealed partial record ImportFeed
             {
-                private IStep<int> Execute() => Shop.Remote.Steps.ReadFeed();
+                private IStep<int> Execute() => Shop.Remote.S.ReadFeed();
             }
             """,
             "Shop.Domain",

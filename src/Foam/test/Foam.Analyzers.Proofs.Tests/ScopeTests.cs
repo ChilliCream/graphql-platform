@@ -9,7 +9,7 @@ public class ScopeTests
         """
         using Foam;
         using static Foam.Flow;
-        using static Sales.Steps;
+        using static Sales.SExtensions;
         namespace Sales;
 
         public record Item(int Id);
@@ -18,37 +18,40 @@ public class ScopeTests
         public record Writable;
         public record Connection;
 
-        [Step] public partial record Load
+        public static partial class S
         {
-            private Result<Item> Execute() => Ok(new Item(1));
-        }
+            [Step] public partial record Load
+            {
+                private Result<Item> Execute() => Ok(new Item(1));
+            }
 
-        [Step] public sealed partial record Check([Ensures<Writable>] Item Item)
-        {
-            private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 0;
+            [Step] public sealed partial record Check([Ensures<Writable>] Item Item)
+            {
+                private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 0;
 
-            private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Locked());
-        }
+                private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Locked());
+            }
 
-        [Step] public partial record Save([Requires<Writable>] Item Item)
-        {
-            private Result<Unit> Execute() => Ok();
-        }
+            [Step] public partial record Save([Requires<Writable>] Item Item)
+            {
+                private Result<Unit> Execute() => Ok();
+            }
 
-        [Step] public partial record Read
-        {
-            private Result<int> Execute([Scoped] Connection connection) => Ok(1);
-        }
+            [Step] public partial record Read
+            {
+                private Result<int> Execute([Scoped] Connection connection) => Ok(1);
+            }
 
-        [Step, Requires<Transaction>] public partial record Inside
-        {
-            private Result<int> Execute() => Ok(2);
-        }
+            [Step, Requires<Transaction>] public partial record Inside
+            {
+                private Result<int> Execute() => Ok(2);
+            }
 
-        [Step]
-        public partial record Transaction(IStep<int> Next)
-        {
-            private IStep<int> Execute() => Provide(Next, new Connection());
+            [Step]
+            public partial record Transaction(IStep<int> Next)
+            {
+                private IStep<int> Execute() => Provide(Next, new Connection());
+            }
         }
 
         """;
@@ -158,22 +161,25 @@ public class ScopeTests
         var test = new CompilationTest($$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
 
             public record Busy;
             public record Missing;
             public interface ILease : {{contract}};
 
-            [Step]
-            public partial record Open
+            public static partial class S
             {
-                private Result<ILease> Execute(ILease lease, bool busy) => busy ? Error(new Busy()) : Ok(lease);
-            }
+                [Step]
+                public partial record Open
+                {
+                    private Result<ILease> Execute(ILease lease, bool busy) => busy ? Error(new Busy()) : Ok(lease);
+                }
 
-            [Step]
-            public partial record Read
-            {
-                private Result<int> Execute([Scoped] ILease lease) => Error(new Missing());
+                [Step]
+                public partial record Read
+                {
+                    private Result<int> Execute([Scoped] ILease lease) => Error(new Missing());
+                }
             }
 
             [Step]
@@ -203,16 +209,19 @@ public class ScopeTests
             using Foam;
             using static Foam.Flow;
 
-            [Step]
-            public partial record Open
+            public static partial class S
             {
-                private Result<int> Execute() => Ok(1);
+                [Step]
+                public partial record Open
+                {
+                    private Result<int> Execute() => Ok(1);
+                }
             }
 
             [Step]
             public partial record Read
             {
-                private IStep<int> Execute() => Using(body: id => Ok(id), acquire: Steps.Open());
+                private IStep<int> Execute() => Using(body: id => Ok(id), acquire: S.Open());
             }
             """);
 
@@ -224,7 +233,7 @@ public class ScopeTests
         run.AssertValid();
         var issue = Assert.Single(issues);
         Assert.Equal("FOAM504", issue.Id);
-        Assert.Equal("Steps.Open()", issue.Location.SourceTree!.ToString().Substring(
+        Assert.Equal("S.Open()", issue.Location.SourceTree!.ToString().Substring(
             issue.Location.SourceSpan.Start, issue.Location.SourceSpan.Length));
         await run.GetSnapshot(diagnostics: issues).MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
@@ -247,7 +256,7 @@ public class ScopeTests
     public async Task Link_Should_FailClosed_When_AnInitializerReplacesTheCheckedValue()
     {
         // arrange
-        var test = Operation("Check(Item).Then(_ => new Save(Item) { Item = new Item(2) })", "Unit");
+        var test = Operation("Check(Item).Then(_ => new S.Save(Item) { Item = new Item(2) })", "Unit");
 
         // act
         var result = test.Run();
@@ -263,9 +272,12 @@ public class ScopeTests
         // arrange
         var test = new CompilationTest(Setup
             + """
-            [Step] public partial record Copy(Item TargetID, [Requires<Writable>] Item TargetId)
+            public static partial class S
             {
-                private Result<Unit> Execute() => Ok();
+                [Step] public partial record Copy(Item TargetID, [Requires<Writable>] Item TargetId)
+                {
+                    private Result<Unit> Execute() => Ok();
+                }
             }
             [Step] public partial record Edit(Item First, Item Second)
             {
@@ -292,9 +304,12 @@ public class ScopeTests
         // arrange
         var test = new CompilationTest(Setup
             + """
-            [Step] public partial record WithAudit<T>(IStep<T> Next, [Requires<Writable>] Item Item)
+            public static partial class S
             {
-                private IStep<T> Execute() => Save(Item).Then(Next);
+                [Step] public partial record WithAudit<T>(IStep<T> Next, [Requires<Writable>] Item Item)
+                {
+                    private IStep<T> Execute() => Save(Item).Then(Next);
+                }
             }
             [Step] public partial record Edit(Item Item)
             {
@@ -317,9 +332,12 @@ public class ScopeTests
         // arrange
         var test = new CompilationTest(Setup
             + """
-            [Step] public partial record Optional([Requires<Writable>] int Id = 0)
+            public static partial class S
             {
-                private Result<Unit> Execute() => Ok();
+                [Step] public partial record Optional([Requires<Writable>] int Id = 0)
+                {
+                    private Result<Unit> Execute() => Ok();
+                }
             }
             [Step] public partial record Delete { private IStep<Unit> Execute() => Optional(); }
             """);
@@ -338,16 +356,19 @@ public class ScopeTests
         // arrange
         var library = new CompilationTest(Setup
             + """
-            [Step] public partial record CheckForWrite(Item Item)
+            public static partial class S
             {
-                private IStep<Unit> Execute() => Check(Item);
+                [Step] public partial record CheckForWrite(Item Item)
+                {
+                    private IStep<Unit> Execute() => Check(Item);
+                }
             }
             """, "Library").Run();
         var test = new CompilationTest(
             """
             using Foam;
             using Sales;
-            using static Sales.Steps;
+            using static Sales.SExtensions;
             namespace App;
             [Step] public sealed partial record Edit(Item Item)
             {
@@ -373,16 +394,19 @@ public class ScopeTests
             using Foam;
             using Sales;
             using static Foam.Flow;
-            using static Sales.Steps;
-            using static App.Steps;
+            using static Sales.SExtensions;
+            using static App.SExtensions;
             namespace App;
-            [Step] public partial record First
+            public static partial class S
             {
-                private IStep<int> Execute() => Transaction(Second());
-            }
-            [Step] public partial record Second
-            {
-                private IStep<int> Execute() => Read().Then(x => x > 0 ? Ok(x) : Error(new Missing()));
+                [Step] public partial record First
+                {
+                    private IStep<int> Execute() => Transaction(Second());
+                }
+                [Step] public partial record Second
+                {
+                    private IStep<int> Execute() => Read().Then(x => x > 0 ? Ok(x) : Error(new Missing()));
+                }
             }
             [Step] public partial record Message { private IStep<int> Execute() => First(); }
             """, reference: library.EmitReference(true));
@@ -410,7 +434,7 @@ public class ScopeTests
             using Foam;
             using Sales;
             using static Foam.Flow;
-            using static Sales.Steps;
+            using static Sales.SExtensions;
 
             [Step] public partial record Run
             {
@@ -444,11 +468,14 @@ public class ScopeTests
 
     private const string AmountCheck = """
 
-        [Step] public sealed partial record CheckAmount([Ensures<Positive>] IAmount Amount)
+        public static partial class S
         {
-            private static bool IsPositive([Proves<Positive>] IAmount amount) => amount.Value > 0;
+            [Step] public sealed partial record CheckAmount([Ensures<Positive>] IAmount Amount)
+            {
+                private static bool IsPositive([Proves<Positive>] IAmount amount) => amount.Value > 0;
 
-            private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
+                private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
+            }
         }
         """;
 
@@ -499,16 +526,19 @@ public class ScopeTests
         // arrange
         var declarations = Prices + AmountCheck + """
 
-            [Step] public sealed partial record CheckNumber([Ensures<Positive>] int Amount)
+            public static partial class S
             {
-                private static bool IsPositive([Proves<Positive>] int amount) => amount > 0;
+                [Step] public sealed partial record CheckNumber([Ensures<Positive>] int Amount)
+                {
+                    private static bool IsPositive([Proves<Positive>] int amount) => amount > 0;
 
-                private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
-            }
+                    private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
+                }
 
-            [Step] public sealed partial record ReadNumber([Requires<Positive>] int Amount)
-            {
-                private Result<int> Execute() => Ok(Amount);
+                [Step] public sealed partial record ReadNumber([Requires<Positive>] int Amount)
+                {
+                    private Result<int> Execute() => Ok(Amount);
+                }
             }
             """;
         var source = Imports + """

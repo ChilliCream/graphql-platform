@@ -29,10 +29,13 @@ public class UnwritableSlotTests
                 public static T? Optional<T>(T value) where T : struct => value;
                 public static List<T> List<T>(T value) => new() { value };
             }
-            [Step] public partial record A(int X) { private int Execute() => X; }
+            public static partial class S
+            {
+                [Step] public partial record A(int X) { private int Execute() => X; }
+            }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.A(1).Then(y => Flow.Ok({{value}})).Map(a => {{projection}});
+                private IStep<int> Execute() => S.A(1).Then(y => Flow.Ok({{value}})).Map(a => {{projection}});
             }
             """, reference: reference);
 
@@ -53,10 +56,13 @@ public class UnwritableSlotTests
         var test = new CompilationTest($$"""
             using System.Collections.Generic;
             using Foam;
-            [Step] public partial record A(int X) { private int Execute() => X; }
+            public static partial class S
+            {
+                [Step] public partial record A(int X) { private int Execute() => X; }
+            }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.A(1)
+                private IStep<int> Execute() => S.A(1)
                     .Then((int y) => Flow.Ok({{value}})).Map(a => a[0].Item1);
             }
             """);
@@ -70,8 +76,8 @@ public class UnwritableSlotTests
 
     [Theory]
     [InlineData("Flow.Ok((v, 1))", "t.Item1", 2)]
-    [InlineData("Steps.Echo(Flow.Ok((v, 1)))", "t.Item1", 2)]
-    [InlineData("Steps.Echo(Flow.Ok(Helpers.Box((Value, new Payload::Library.Row(1)))))", "t.Value.Item1", 3)]
+    [InlineData("S.Echo(Flow.Ok((v, 1)))", "t.Item1", 2)]
+    [InlineData("S.Echo(Flow.Ok(Helpers.Box((Value, new Payload::Library.Row(1)))))", "t.Value.Item1", 3)]
     [InlineData("Flow.Ok(new[] { (v, new Payload::Library.Row(1)) })", "t[0].Item1", 2)]
     public async Task Generate_Should_RunTheClosedPlan_When_ACallUsesAnOpenGenericPlan(string child, string projection, int expected)
     {
@@ -86,15 +92,18 @@ public class UnwritableSlotTests
             using Foam;
             public sealed record Box<T>(T Value);
             public static class Helpers { public static Box<T> Box<T>(T value) => new(value); }
-            [Step] public partial record A(int X) { private int Execute() => X; }
-            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
-            [Step] public partial record Gen<T>(IStep<T> Child, T Value)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Then(v => {{child}}).Map(t => {{projection}});
+                [Step] public partial record A(int X) { private int Execute() => X; }
+                [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
+                [Step] public partial record Gen<T>(IStep<T> Child, T Value)
+                {
+                    private IStep<T> Execute() => Child.Then(v => {{child}}).Map(t => {{projection}});
+                }
             }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.Gen(Steps.A(1), 2).Map(x => x + 1);
+                private IStep<int> Execute() => S.Gen(S.A(1), 2).Map(x => x + 1);
             }
             """, reference: reference);
 

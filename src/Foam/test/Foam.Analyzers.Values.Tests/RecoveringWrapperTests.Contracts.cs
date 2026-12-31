@@ -90,11 +90,14 @@ public sealed partial class RecoveringWrapperTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
-            [Step] public sealed partial record OrSkipAll(IStep<Unit> Next)
+            public static partial class S
             {
-                private IStep<Unit> Execute() => Next.OrElse(_ => Ok());
+                [Step] public sealed partial record OrSkipAll(IStep<Unit> Next)
+                {
+                    private IStep<Unit> Execute() => Next.OrElse(_ => Ok());
+                }
             }
             [Step] public sealed partial record Wrap(bool Active, IStep<Unit> Next)
             {
@@ -133,7 +136,7 @@ public sealed partial class RecoveringWrapperTests
             using Foam;
             using Foam.Resilience;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
             [Step] public sealed partial record Wrap(IStep<Unit> Next)
             {
@@ -175,13 +178,16 @@ public sealed partial class RecoveringWrapperTests
         const string steps = """
             using Foam;
             namespace Shop;
-            [Step] public readonly partial record struct Open { private Session Execute() => new(); }
-            [Step] public readonly partial record struct Close { private void Execute() { } }
+            public static partial class S
+            {
+                [Step] public readonly partial record struct Open { private Session Execute() => new(); }
+                [Step] public readonly partial record struct Close { private void Execute() { } }
+            }
             """;
         var wrapper = $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace App;
             [Step] public sealed partial record Wrap(IStep<Unit> Next)
             {
@@ -220,7 +226,7 @@ public sealed partial class RecoveringWrapperTests
         var wrapper = $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace App;
             [Step] public sealed partial record Wrap(IStep<Unit> Next)
             {
@@ -412,7 +418,7 @@ public sealed partial class RecoveringWrapperTests
     [InlineData("OrNull(GetNumber(Id))", "GetNumber(Id)", "int")]
     [InlineData("GetNumber(Id).OrNull()", "GetNumber(Id)", "int")]
     [InlineData("OrNull<int>(GetNumber(Id))", "GetNumber(Id)", "int")]
-    [InlineData("new OrNull<int>(new GetNumber(Id))", "new GetNumber(Id)", "int")]
+    [InlineData("new S.OrNull<int>(new S.GetNumber(Id))", "new S.GetNumber(Id)", "int")]
     [InlineData("OrNull(from n in GetNumber(Id) select (long?)n)", "from n in GetNumber(Id) select (long?)n", "long?")]
     [InlineData("OrNull(Check(Id))", "Check(Id)", "Unit")]
     // A local factory hides the type of the value until it exists.
@@ -461,7 +467,7 @@ public sealed partial class RecoveringWrapperTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
             [Step] public sealed partial record Case(int Id)
             {
@@ -492,18 +498,21 @@ public sealed partial class RecoveringWrapperTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
             public interface IHidden;
             public record Problem;
             public record Hidden : Problem, IHidden;
-            [Step] public sealed partial record Read(int Id)
+            public static partial class S
             {
-                private Result<Unit> Execute() => Id == 1 ? Error(new Problem()) : Error(new Hidden());
-            }
-            [Step] public sealed partial record OrSkip(IStep<Unit> Next)
-            {
-                private IStep<Unit> Execute() => Next.OrElse(e => e switch { Hidden => Ok(), _ => e });
+                [Step] public sealed partial record Read(int Id)
+                {
+                    private Result<Unit> Execute() => Id == 1 ? Error(new Problem()) : Error(new Hidden());
+                }
+                [Step] public sealed partial record OrSkip(IStep<Unit> Next)
+                {
+                    private IStep<Unit> Execute() => Next.OrElse(e => e switch { Hidden => Ok(), _ => e });
+                }
             }
             [Step] public sealed partial record Case(int Id) { private IStep<Unit> Execute() => OrSkip(Read(Id)); }
             """);
@@ -583,11 +592,14 @@ public sealed partial class RecoveringWrapperTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
-            [Step] public sealed partial record Grant([Ensures<Writable>] Entry Entry, IStep<Unit> Next)
+            public static partial class S
             {
-                private IStep<Unit> Execute() => {{body}};
+                [Step] public sealed partial record Grant([Ensures<Writable>] Entry Entry, IStep<Unit> Next)
+                {
+                    private IStep<Unit> Execute() => {{body}};
+                }
             }
             """,
             "Grant.cs");
@@ -611,10 +623,13 @@ public sealed partial class RecoveringWrapperTests
             using Foam;
             using static Foam.Flow;
             namespace Shop;
-            [Step] public sealed partial record OrNullEntry(IStep<Entry> Next)
+            public static partial class S
             {
-                {{signature}}
-                    => Next.Map(x => (Entry?)x).OrElse(e => e switch { IHidden => Ok<Entry?>(null), _ => e });
+                [Step] public sealed partial record OrNullEntry(IStep<Entry> Next)
+                {
+                    {{signature}}
+                        => Next.Map(x => (Entry?)x).OrElse(e => e switch { IHidden => Ok<Entry?>(null), _ => e });
+                }
             }
             """,
             "Wrap.cs");
@@ -643,12 +658,15 @@ public sealed partial class RecoveringWrapperTests
                 #pragma warning disable FOAM304
                 using Foam;
                 using static Foam.Flow;
-                using static Shop.Steps;
+                using static Shop.SExtensions;
                 namespace Shop;
-                [Step] public sealed partial record OrSkipAll(IStep<Unit> Next)
+                public static partial class S
                 {
-                    private IStep<Unit> Execute()
-                        => Next.OrElse(e => e switch { ValidationFailed => Ok(), IHidden => Ok(), _ => e });
+                    [Step] public sealed partial record OrSkipAll(IStep<Unit> Next)
+                    {
+                        private IStep<Unit> Execute()
+                            => Next.OrElse(e => e switch { ValidationFailed => Ok(), IHidden => Ok(), _ => e });
+                    }
                 }
                 [Step] public sealed partial record Wrap(IStep<Unit> Next)
                 {
@@ -657,7 +675,7 @@ public sealed partial class RecoveringWrapperTests
                 """;
             const string step = """
                 using Foam;
-                using static Shop.Steps;
+                using static Shop.SExtensions;
                 namespace App;
                 [Step] public sealed partial record Case(int Id)
                 {
@@ -694,9 +712,9 @@ public sealed partial class RecoveringWrapperTests
 
     [Theory]
     // An endless call stays endless, because it has no failure to handle.
-    [InlineData("OrSkip(Case(Id + 1))", "FOAM203")]
-    [InlineData("Id > 9 ? Ok() : OrSkip(Case(Id + 1))")]
-    [InlineData("OrSkip(from e in GetEntry(Id) from c in Case(Id + 1) select c)")]
+    [InlineData("OrSkip(new Case(Id + 1))", "FOAM203")]
+    [InlineData("Id > 9 ? Ok() : OrSkip(new Case(Id + 1))")]
+    [InlineData("OrSkip(from e in GetEntry(Id) from c in new Case(Id + 1) select c)")]
     public void Link_Should_FollowTheRecoveredPath_When_TheChildCallsTheStepAgain(string body, params string[] expected)
     {
         // arrange
@@ -706,7 +724,7 @@ public sealed partial class RecoveringWrapperTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
             [Step] public sealed partial record Case(int Id) { private IStep<Unit> Execute() => {{body}}; }
             """,
@@ -731,7 +749,7 @@ public sealed partial class RecoveringWrapperTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
             [Step] public sealed partial record Case(int Id)
             {
@@ -739,7 +757,7 @@ public sealed partial class RecoveringWrapperTests
                     => Id > 5
                         ? Ok("end")
                         : from e in GetEntry(Id)
-                          where OrSkip(from c in CanWrite(e) from n in Case(Id + 1) select c)
+                          where OrSkip(from c in CanWrite(e) from n in new Case(Id + 1) select c)
                           from r in Rename(e)
                           select r;
             }
@@ -769,15 +787,18 @@ public sealed partial class RecoveringWrapperTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
-            [Step, Requires<Session>] public sealed partial record Read
+            public static partial class S
             {
-                private Result<string> Execute() => Error(new NotFound(1));
-            }
-            [Step] public sealed partial record InSession(IStep<string> Next)
-            {
-                private IStep<string> Execute() => Provide(Next, new Session());
+                [Step, Requires<Session>] public sealed partial record Read
+                {
+                    private Result<string> Execute() => Error(new NotFound(1));
+                }
+                [Step] public sealed partial record InSession(IStep<string> Next)
+                {
+                    private IStep<string> Execute() => Provide(Next, new Session());
+                }
             }
             [Step] public sealed partial record Case(int Id) { private IStep<string> Execute() => {{body}}; }
             """,
@@ -800,7 +821,7 @@ public sealed partial class RecoveringWrapperTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
             [Step] public sealed partial record ReadEntry(int Id) : Mocha.Mediator.IQuery<ReadEntry.Result>
             {
@@ -832,11 +853,14 @@ public sealed partial class RecoveringWrapperTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
-            [Step] public sealed partial record Wrap<T>(IStep<T> Next) where T : class
+            public static partial class S
             {
-                private IStep<T?> Execute() => {{body}};
+                [Step] public sealed partial record Wrap<T>(IStep<T> Next) where T : class
+                {
+                    private IStep<T?> Execute() => {{body}};
+                }
             }
             [Step] public sealed partial record Case(int Id)
             {
@@ -869,7 +893,7 @@ public sealed partial class RecoveringWrapperTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
             [Step] public sealed partial record Case(int Id)
             {
@@ -895,14 +919,17 @@ public sealed partial class RecoveringWrapperTests
             using Foam;
             using static Foam.Flow;
             namespace Shop;
-            [Step] public sealed partial record Skip(IStep<Unit> Next)
+            public static partial class S
             {
-                private IStep<Unit> Execute() => #;
+                [Step] public sealed partial record Skip(IStep<Unit> Next)
+                {
+                    private IStep<Unit> Execute() => #;
+                }
             }
             """;
         const string caller = """
             using Foam;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
             [Step] public sealed partial record Inner(int Id)
             {
@@ -912,7 +939,7 @@ public sealed partial class RecoveringWrapperTests
             """;
         const string writer = """
             using Foam;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
             [Step] public sealed partial record Write(int Id)
             {

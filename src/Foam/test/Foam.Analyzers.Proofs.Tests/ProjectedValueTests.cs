@@ -45,7 +45,7 @@ public sealed partial class ProjectedValueTests
             public Item Load<T>(long id) => this;
             public Alias Load<T>(int id) where T : IStep<Box> => new(Id);
             public Item Use(System.Delegate use) => this;
-            public Alias Use(System.Action<LoadBoxClass> use) => new(Id);
+            public Alias Use(System.Action<S.LoadBoxClass> use) => new(Id);
         }
         public static class ItemExtensions
         {
@@ -79,12 +79,15 @@ public sealed partial class ProjectedValueTests
         }
         public static class Shared
         {
-            public static LoadBox Loader = new(1);
+            public static S.LoadBox Loader = new(1);
             public static void Take(IStep<Box> step) { }
         }
-        [Step] public sealed partial record LoadBoxClass(int Id)
+        public static partial class S
         {
-            private Box Execute() => new(new(Id), new(Id + 10));
+            [Step] public sealed partial record LoadBoxClass(int Id)
+            {
+                private Box Execute() => new(new(Id), new(Id + 10));
+            }
         }
         // Each conversion makes a new item.
         public sealed record Alias(int Id)
@@ -115,8 +118,8 @@ public sealed partial class ProjectedValueTests
             public Item this[int index] => index == 0 ? First : Second;
             public Item Pick() => First;
             public int? Number => First.Id;
-            public LoadBox Loader => new(1);
-            public (LoadBox Step, Item Item)[] Loads => [(new(1), First)];
+            public S.LoadBox Loader => new(1);
+            public (S.LoadBox Step, Item Item)[] Loads => [(new(1), First)];
             public Item[] One => [First];
             public Alias[] Aliases => [new(First.Id)];
             // These return a new item each time.
@@ -126,13 +129,16 @@ public sealed partial class ProjectedValueTests
             public Item this[string name] => new(First.Id);
         }
 
-        [Step] public readonly partial record struct LoadBox(int Id)
+        public static partial class S
         {
-            private Box Execute() => new(new(Id), new(Id + 10));
-        }
-        [Step] public readonly partial record struct LoadReadableBox(int Id)
-        {
-            [return: Proves<Readable>] private Box Execute() => new(new(Id), new(Id + 10));
+            [Step] public readonly partial record struct LoadBox(int Id)
+            {
+                private Box Execute() => new(new(Id), new(Id + 10));
+            }
+            [Step] public readonly partial record struct LoadReadableBox(int Id)
+            {
+                [return: Proves<Readable>] private Box Execute() => new(new(Id), new(Id + 10));
+            }
         }
         public sealed class Readable;
         """;
@@ -157,87 +163,90 @@ public sealed partial class ProjectedValueTests
         }
         public sealed record Denied(int Id);
 
-        [Step] public sealed partial record CanRead([Ensures<Readable>] Item Item)
+        public static partial class S
         {
-            private static bool IsReadable([Proves<Readable>] Item item) => Ran.Check(item, item.Id == 1);
-
-            private IStep<Unit> Execute() => IsReadable(Item) ? Ok() : Error(new Denied(Item.Id));
-        }
-        [Step] public readonly partial record struct IsReadable([Proves<Readable>(When = true)] Item Item)
-        {
-            private bool Execute() => Ran.Check(Item, Item.Id == 1);
-        }
-        [Step] public sealed partial record CanReadAny([Ensures<Readable>] object Value)
-        {
-            private static bool IsReadable([Proves<Readable>] object value) => Ran.Check(value, value is not Item item || item.Id == 1);
-
-            private IStep<Unit> Execute()
-                => IsReadable(Value) ? Ok() : Error(new Denied(2));
-        }
-        [Step] public readonly partial record struct Can<T>([Proves(nameof(T))] Item Item)
-        {
-            private Result<Unit> Execute() => Ran.Check(Item, Item.Id == 1) ? Ok() : Error(new Denied(Item.Id));
-        }
-        [Step] public readonly partial record struct ReadAny([Requires<Readable>] object Value)
-        {
-            private string Execute()
+            [Step] public sealed partial record CanRead([Ensures<Readable>] Item Item)
             {
-                Ran.Steps += ReferenceEquals(Value, Ran.Checked) ? "Read" : "Read of an unchecked object";
-                return $"read {(Value as Item)?.Id}";
+                private static bool IsReadable([Proves<Readable>] Item item) => Ran.Check(item, item.Id == 1);
+
+                private IStep<Unit> Execute() => IsReadable(Item) ? Ok() : Error(new Denied(Item.Id));
             }
-        }
-        [Step] public sealed partial record CanCount([Ensures<Readable>] Counter Counter)
-        {
-            private static bool IsReadable([Proves<Readable>] Counter counter) => counter.Count == 1;
-
-            private IStep<Unit> Execute() => IsReadable(Counter) ? Ok() : Error(new Denied(Counter.Count));
-        }
-        [Step] public readonly partial record struct Pause
-        {
-            private async System.Threading.Tasks.ValueTask<Unit> Execute()
+            [Step] public readonly partial record struct IsReadable([Proves<Readable>(When = true)] Item Item)
             {
-                await System.Threading.Tasks.Task.Yield();
-                return default;
+                private bool Execute() => Ran.Check(Item, Item.Id == 1);
             }
-        }
-        [Step] public sealed partial record CanReadAll([Ensures<Readable>] Item[] Items)
-        {
-            private static bool IsReadable([Proves<Readable>] Item[] items) => items[0].Id == 1;
-
-            private IStep<Unit> Execute() => IsReadable(Items) ? Ok() : Error(new Denied(Items[0].Id));
-        }
-        [Step] public sealed partial record CanNumber([Ensures<Readable>] int? Number)
-        {
-            private static bool IsReadable([Proves<Readable>] int? number) => number == 1;
-
-            private IStep<Unit> Execute() => IsReadable(Number) ? Ok() : Error(new Denied(2));
-        }
-        [Step] public readonly partial record struct ReadNumber([Requires<Readable>] int? Number)
-        {
-            private string Execute() => $"read {Number}";
-        }
-        [Step] public readonly partial record struct Refuse(int Id)
-        {
-            private Result<string> Execute() => Error(new Denied(Id));
-        }
-        [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
-        {
-            private string Execute()
+            [Step] public sealed partial record CanReadAny([Ensures<Readable>] object Value)
             {
-                Ran.Steps += ReferenceEquals(Item, Ran.Checked) ? "Read" : "Read of an unchecked object";
-                return $"read {Item.Id}";
+                private static bool IsReadable([Proves<Readable>] object value) => Ran.Check(value, value is not Item item || item.Id == 1);
+
+                private IStep<Unit> Execute()
+                    => IsReadable(Value) ? Ok() : Error(new Denied(2));
             }
-        }
-        [Step] public readonly partial record struct ReadBox([Requires<Readable>] Box Box)
-        {
-            private string Execute() => $"read {Box.First.Id}";
-        }
-        [Step] public readonly partial record struct ReadCount([Requires<Readable>] Counter Counter)
-        {
-            private string Execute()
+            [Step] public readonly partial record struct Can<T>([Proves(nameof(T))] Item Item)
             {
-                Ran.Steps += "Read";
-                return $"read {Counter.Count}";
+                private Result<Unit> Execute() => Ran.Check(Item, Item.Id == 1) ? Ok() : Error(new Denied(Item.Id));
+            }
+            [Step] public readonly partial record struct ReadAny([Requires<Readable>] object Value)
+            {
+                private string Execute()
+                {
+                    Ran.Steps += ReferenceEquals(Value, Ran.Checked) ? "Read" : "Read of an unchecked object";
+                    return $"read {(Value as Item)?.Id}";
+                }
+            }
+            [Step] public sealed partial record CanCount([Ensures<Readable>] Counter Counter)
+            {
+                private static bool IsReadable([Proves<Readable>] Counter counter) => counter.Count == 1;
+
+                private IStep<Unit> Execute() => IsReadable(Counter) ? Ok() : Error(new Denied(Counter.Count));
+            }
+            [Step] public readonly partial record struct Pause
+            {
+                private async System.Threading.Tasks.ValueTask<Unit> Execute()
+                {
+                    await System.Threading.Tasks.Task.Yield();
+                    return default;
+                }
+            }
+            [Step] public sealed partial record CanReadAll([Ensures<Readable>] Item[] Items)
+            {
+                private static bool IsReadable([Proves<Readable>] Item[] items) => items[0].Id == 1;
+
+                private IStep<Unit> Execute() => IsReadable(Items) ? Ok() : Error(new Denied(Items[0].Id));
+            }
+            [Step] public sealed partial record CanNumber([Ensures<Readable>] int? Number)
+            {
+                private static bool IsReadable([Proves<Readable>] int? number) => number == 1;
+
+                private IStep<Unit> Execute() => IsReadable(Number) ? Ok() : Error(new Denied(2));
+            }
+            [Step] public readonly partial record struct ReadNumber([Requires<Readable>] int? Number)
+            {
+                private string Execute() => $"read {Number}";
+            }
+            [Step] public readonly partial record struct Refuse(int Id)
+            {
+                private Result<string> Execute() => Error(new Denied(Id));
+            }
+            [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
+            {
+                private string Execute()
+                {
+                    Ran.Steps += ReferenceEquals(Item, Ran.Checked) ? "Read" : "Read of an unchecked object";
+                    return $"read {Item.Id}";
+                }
+            }
+            [Step] public readonly partial record struct ReadBox([Requires<Readable>] Box Box)
+            {
+                private string Execute() => $"read {Box.First.Id}";
+            }
+            [Step] public readonly partial record struct ReadCount([Requires<Readable>] Counter Counter)
+            {
+                private string Execute()
+                {
+                    Ran.Steps += "Read";
+                    return $"read {Counter.Count}";
+                }
             }
         }
         """;
@@ -297,7 +306,7 @@ public sealed partial class ProjectedValueTests
     [InlineData(
         "LoadBox(Id).Map(b => b.First).Then(i => IsReadable(i).Then(a => a ? (IStep<string>)Read(i) : Refuse(2)))")]
     [InlineData(
-        "Id > 9 ? (IStep<string>)App.Steps.Run(Id - 1, Other) : "
+        "Id > 9 ? (IStep<string>)new App.Run(Id - 1, Other) : "
             + "from b in LoadBox(Id) let i = b.First " + CheckThenRead)]
     // The member makes a new item each time, so a second read would pass on an unchecked one.
     [InlineData("from b in LoadBox(Id) let i = b.New " + CheckThenRead)]
@@ -387,8 +396,8 @@ public sealed partial class ProjectedValueTests
             + "? (from u in Ok(1) let i = b.First.Choose(f) where CanRead(i) from s in Read(i) select s) : Refuse(2) "
             + "select r",
         "i")]
-    [InlineData("from b in LoadBox(Id) let i = b.First.Take(new LoadBox(1)) " + CheckThenRead, "i")]
-    [InlineData("LoadBox(Id).Map(b => b.First.Take(new Boxes.LoadBox(1)))" + ThenCheckThenRead, "i")]
+    [InlineData("from b in LoadBox(Id) let i = b.First.Take(new Boxes.S.LoadBox(1)) " + CheckThenRead, "i")]
+    [InlineData("LoadBox(Id).Map(b => b.First.Take(new Boxes.S.LoadBox(1)))" + ThenCheckThenRead, "i")]
     // Only a constant int converts to a byte, and a variable is not a constant.
     [InlineData(
         "from b in LoadBox(Id) let n = b.First.Id let i = b.First.Scale(n) " + CheckThenRead,
@@ -440,12 +449,12 @@ public sealed partial class ProjectedValueTests
         "i")]
     // A step in the expression gets its interface when the project is generated.
     [InlineData("from b in LoadBox(Id) let i = Other.Take(Shared.Loader) " + CheckThenRead, "i")]
-    [InlineData("from b in LoadBox(Id) let i = Other.With(() => new LoadBox(1)) " + CheckThenRead, "i")]
+    [InlineData("from b in LoadBox(Id) let i = Other.With(() => new Boxes.S.LoadBox(1)) " + CheckThenRead, "i")]
     [InlineData("from b in LoadBox(Id) let i = Shared.Loader.Get(b.First) " + CheckThenRead, "i")]
     [InlineData("from b in LoadBox(Id) let i = Shared.Loader.Peek(b.First) " + CheckThenRead, "i")]
     [InlineData("from b in LoadBox(Id) let i = Other.Use(Shared.Take) " + CheckThenRead, "i")]
-    [InlineData("from b in LoadBox(Id) let i = b.First.Load<LoadBox>(1) " + CheckThenRead, "i")]
-    [InlineData("Ok(Other.Load<LoadBox>(1))" + ThenCheckThenRead, "i")]
+    [InlineData("from b in LoadBox(Id) let i = b.First.Load<Boxes.S.LoadBox>(1) " + CheckThenRead, "i")]
+    [InlineData("Ok(Other.Load<Boxes.S.LoadBox>(1))" + ThenCheckThenRead, "i")]
     [InlineData("Ok(Other.Take(Shared.Loader))" + ThenCheckThenRead, "i")]
     [InlineData("Other.Take(Shared.Loader) is { } f ? CanRead(f).Then(_ => Read(f)) : Refuse(2)", "f")]
     // The loop has the type that C# guesses for the group.
@@ -513,7 +522,7 @@ public sealed partial class ProjectedValueTests
         {
             // act
             var outcome = await ExecuteAsync(
-                Promise(plan) + "\n" + Caller("App.Steps.Give(Id).Then(i => Read(i))"),
+                Promise(plan) + "\n" + Caller("App.S.Give(Id).Then(i => Read(i))"),
                 setup);
 
             // assert
@@ -533,23 +542,26 @@ public sealed partial class ProjectedValueTests
 
     [Theory]
     // A composition passes on what its call proves, also without a declared promise.
-    [InlineData("LoadBox(Id)", "App.Steps.Verify(i)", false)]
-    [InlineData("LoadBox(Id)", "App.Steps.Verify(i)", true)]
+    [InlineData("LoadBox(Id)", "App.S.Verify(i)", false)]
+    [InlineData("LoadBox(Id)", "App.S.Verify(i)", true)]
     // The loading step is always local here, also next to a referenced check.
-    [InlineData("App.Steps.LoadLocal(Id)", "CanRead(i)", false)]
-    [InlineData("App.Steps.LoadLocal(Id)", "CanRead(i)", true)]
-    [InlineData("App.Steps.LoadLocal(Id)", "App.Steps.Verify(i)", true)]
+    [InlineData("App.S.LoadLocal(Id)", "CanRead(i)", false)]
+    [InlineData("App.S.LoadLocal(Id)", "CanRead(i)", true)]
+    [InlineData("App.S.LoadLocal(Id)", "App.S.Verify(i)", true)]
     public async Task Link_Should_FollowTheCheck_When_OnlyOneOfTheStepsIsLocal(string load, string check, bool isCalled)
     {
         // arrange
         var source = $$"""
-            [Step] public readonly partial record struct LoadLocal(int Id)
+            public static partial class S
             {
-                private Box Execute() => new(new(Id), new(Id + 10));
-            }
-            [Step] public sealed partial record Verify(Item Item)
-            {
-                private IStep<Unit> Execute() => CanRead(Item);
+                [Step] public readonly partial record struct LoadLocal(int Id)
+                {
+                    private Box Execute() => new(new(Id), new(Id + 10));
+                }
+                [Step] public sealed partial record Verify(Item Item)
+                {
+                    private IStep<Unit> Execute() => CanRead(Item);
+                }
             }
             {{Caller($"from b in {load} let i = b.First where {check} from r in Read(i) select r")}}
             """;
@@ -559,7 +571,7 @@ public sealed partial class ProjectedValueTests
 
                 [Step] public sealed partial record Outer(int Id)
                 {
-                    private IStep<string> Execute() => App.Steps.Run(Id, new(Id));
+                    private IStep<string> Execute() => new App.Run(Id, new(Id));
                 }
                 """;
         }
@@ -583,13 +595,16 @@ public sealed partial class ProjectedValueTests
             using Foam;
             namespace Shared;
             public sealed record Crate(string First);
-            [Step] public readonly partial record struct LoadBox(object Id) { private Crate Execute() => new(""); }
+            public static partial class S
+            {
+                [Step] public readonly partial record struct LoadBox(object Id) { private Crate Execute() => new(""); }
+            }
             """,
             "Shared").Run();
 
         // act
         var outcome = await ExecuteAsync(
-            "using static Shared.Steps;",
+            "using static Shared.SExtensions;",
             Caller("from b in LoadBox(Id) let i = b.First " + CheckThenRead),
             Setup.SameProject,
             library);
@@ -605,7 +620,7 @@ public sealed partial class ProjectedValueTests
 
         [Step] public sealed partial record Outer(int Id)
         {
-            private IStep<string> Execute() => App.Steps.Run(Id, new(Id));
+            private IStep<string> Execute() => new App.Run(Id, new(Id));
         }
         """)]
     public void Link_Should_CheckTheValueAgain_When_OnlyTheTypeOfTheMemberChanges(string caller)
@@ -641,9 +656,12 @@ public sealed partial class ProjectedValueTests
 
     private static string Promise(string plan)
         => $$"""
-        [Step] public sealed partial record Give(int Id)
+        public static partial class S
         {
-            [return: Ensures<Readable>] private IStep<Item> Execute() => {{plan}};
+            [Step] public sealed partial record Give(int Id)
+            {
+                [return: Ensures<Readable>] private IStep<Item> Execute() => {{plan}};
+            }
         }
         """;
 
@@ -681,8 +699,8 @@ public sealed partial class ProjectedValueTests
             using Boxes;
             using Checks;
             using Foam;
-            using static Boxes.Steps;
-            using static Checks.Steps;
+            using static Boxes.SExtensions;
+            using static Checks.SExtensions;
             using static Foam.Flow;
             {imports}
 

@@ -14,7 +14,7 @@ public sealed class NullableStepValueTests
         using System.Collections.Generic;
         using Foam;
         using static Foam.Flow;
-        using static Lib.Steps;
+        using static Lib.SExtensions;
         namespace Lib;
         public static class Log
         {
@@ -23,38 +23,41 @@ public sealed class NullableStepValueTests
             public static string Take() { var text = string.Join(", ", s_entries); s_entries.Clear(); return text; }
         }
         public sealed record Entry(int Id, string? Note);
-        [Step] public readonly partial record struct FindName(int Id) { private string? Execute() => Id > 9 ? "n" + Id : null; }
-        [Step] public readonly partial record struct FindNumber(int Id) { private int? Execute() => Id > 9 ? Id : null; }
-        [Step] public readonly partial record struct FindEntry(int Id) { private Entry? Execute() => Id > 9 ? new(Id, "e" + Id) : null; }
-        [Step] public readonly partial record struct GetNames(int Id) { private List<string?> Execute() => [Id > 9 ? "n" + Id : null]; }
-        [Step] public readonly partial record struct Note(string Text) { private void Execute() => Log.Add(Text); }
-        [Step] public sealed partial record Labeled(string? Label, IStep<Unit> Next)
+        public static partial class S
         {
-            private IStep<Unit> Execute() => Note("label " + (Label ?? "null")).Then(Next);
-        }
-        [Step] public sealed partial record After(IStep<Unit> Next, string? Label)
-        {
-            private IStep<Unit> Execute() => Note("after " + (Label ?? "null")).Then(Next);
-        }
-        [Step] public sealed partial record Sized(int? Size, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Note("size " + (Size ?? -1)).Then(Next);
-        }
-        [Step] public sealed partial record Listed(List<string?> Names, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Note("first " + (Names[0] ?? "null")).Then(Next);
-        }
-        [Step] public sealed partial record Noted(Entry? Entry, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Note("entry " + (Entry?.Note ?? "null")).Then(Next);
-        }
-        [Step] public sealed partial record Titled(string Title, IStep<int> Next)
-        {
-            private IStep<int> Execute() => Note("title " + Title).Then(Next);
-        }
-        [Step] public sealed partial record Around<T>(string? Label, IStep<T> Next)
-        {
-            private IStep<T> Execute() => Note("around " + (Label ?? "null")).Then(Next);
+            [Step] public readonly partial record struct FindName(int Id) { private string? Execute() => Id > 9 ? "n" + Id : null; }
+            [Step] public readonly partial record struct FindNumber(int Id) { private int? Execute() => Id > 9 ? Id : null; }
+            [Step] public readonly partial record struct FindEntry(int Id) { private Entry? Execute() => Id > 9 ? new(Id, "e" + Id) : null; }
+            [Step] public readonly partial record struct GetNames(int Id) { private List<string?> Execute() => [Id > 9 ? "n" + Id : null]; }
+            [Step] public readonly partial record struct Note(string Text) { private void Execute() => Log.Add(Text); }
+            [Step] public sealed partial record Labeled(string? Label, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Note("label " + (Label ?? "null")).Then(Next);
+            }
+            [Step] public sealed partial record After(IStep<Unit> Next, string? Label)
+            {
+                private IStep<Unit> Execute() => Note("after " + (Label ?? "null")).Then(Next);
+            }
+            [Step] public sealed partial record Sized(int? Size, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Note("size " + (Size ?? -1)).Then(Next);
+            }
+            [Step] public sealed partial record Listed(List<string?> Names, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Note("first " + (Names[0] ?? "null")).Then(Next);
+            }
+            [Step] public sealed partial record Noted(Entry? Entry, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Note("entry " + (Entry?.Note ?? "null")).Then(Next);
+            }
+            [Step] public sealed partial record Titled(string Title, IStep<int> Next)
+            {
+                private IStep<int> Execute() => Note("title " + Title).Then(Next);
+            }
+            [Step] public sealed partial record Around<T>(string? Label, IStep<T> Next)
+            {
+                private IStep<T> Execute() => Note("around " + (Label ?? "null")).Then(Next);
+            }
         }
         """;
 
@@ -193,9 +196,9 @@ public sealed class NullableStepValueTests
             using System.Threading.Tasks;
             using Foam;
             using Lib;
-            using static App.Steps;
+            using static App.SExtensions;
             using static Foam.Flow;
-            using static Lib.Steps;
+            using static Lib.SExtensions;
             namespace App;
             public static class Host
             {
@@ -213,13 +216,16 @@ public sealed class NullableStepValueTests
                 }
                 private static string Show(object? value) => (value ?? "null") + ": " + Log.Take();
             }
-            [Step] public readonly partial record struct Check(int Id)
+            public static partial class S
             {
-                private Result<Unit> Execute() { Log.Add($"check {Id}"); return Ok(); }
-            }
-            [Step] public readonly partial record struct Count(int Id)
-            {
-                private int Execute() { Log.Add($"count {Id}"); return Id; }
+                [Step] public readonly partial record struct Check(int Id)
+                {
+                    private Result<Unit> Execute() { Log.Add($"check {Id}"); return Ok(); }
+                }
+                [Step] public readonly partial record struct Count(int Id)
+                {
+                    private int Execute() { Log.Add($"count {Id}"); return Id; }
+                }
             }
             [Step] public sealed partial record Report(int Id)
             {

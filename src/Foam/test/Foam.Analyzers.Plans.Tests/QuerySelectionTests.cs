@@ -21,8 +21,8 @@ public sealed class QuerySelectionTests
         public sealed record Denied(int Id);
         public sealed record Box(int Id)
         {
-            public Free Free => new(Id);
-            public Work Work => new(Id);
+            public S.Free Free => new(Id);
+            public S.Work Work => new(Id);
         }
 
         public static class Journal
@@ -38,42 +38,45 @@ public sealed class QuerySelectionTests
             }
         }
 
-        [Step] public sealed partial record Start(int Value)
+        public static partial class S
         {
-            private int Execute() => Journal.Add("start" + Value, Value);
-        }
-        [Step] public sealed partial record Check([Ensures<Ready>] int Value)
-        {
-            private static bool IsReady([Proves<Ready>] int value) => Journal.Add("check" + value, value > 0);
-            private IStep<Unit> Execute() => IsReady(Value) ? Ok() : Error(new Denied(Value));
-        }
-        [Step] public sealed partial record Work([Requires<Ready>] int Value)
-        {
-            private int Execute() => Journal.Add("work" + Value, Value);
-        }
-        [Step] public sealed partial record Free(int Value)
-        {
-            private int Execute() => Journal.Add("free" + Value, Value);
-        }
-        [Step] public sealed partial record GetBox(int Id)
-        {
-            private Box Execute() => Journal.Add("box" + Id, new Box(Id));
-        }
-        [Step] public sealed partial record Pass<T>(IStep<T> Child)
-        {
-            private IStep<T> Execute() => Child;
-        }
-        [Step] public sealed partial record Refuse(int Id)
-        {
-            private Result<int> Execute() => Error(Journal.Add("refuse" + Id, new Missing(Id)));
-        }
-        [Step] public sealed partial record RunObject(object Value)
-        {
-            private async ValueTask<int> Execute(StepContext context) => (await context.InvokeAsync((IStep<int>)Value)).Value;
-        }
-        [Step] public sealed partial record Call(System.Func<int, IStep<int>> Make)
-        {
-            private async ValueTask<int> Execute(StepContext context) => (await context.InvokeAsync(Make(7))).Value;
+            [Step] public sealed partial record Start(int Value)
+            {
+                private int Execute() => Journal.Add("start" + Value, Value);
+            }
+            [Step] public sealed partial record Check([Ensures<Ready>] int Value)
+            {
+                private static bool IsReady([Proves<Ready>] int value) => Journal.Add("check" + value, value > 0);
+                private IStep<Unit> Execute() => IsReady(Value) ? Ok() : Error(new Denied(Value));
+            }
+            [Step] public sealed partial record Work([Requires<Ready>] int Value)
+            {
+                private int Execute() => Journal.Add("work" + Value, Value);
+            }
+            [Step] public sealed partial record Free(int Value)
+            {
+                private int Execute() => Journal.Add("free" + Value, Value);
+            }
+            [Step] public sealed partial record GetBox(int Id)
+            {
+                private Box Execute() => Journal.Add("box" + Id, new Box(Id));
+            }
+            [Step] public sealed partial record Pass<T>(IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child;
+            }
+            [Step] public sealed partial record Refuse(int Id)
+            {
+                private Result<int> Execute() => Error(Journal.Add("refuse" + Id, new Missing(Id)));
+            }
+            [Step] public sealed partial record RunObject(object Value)
+            {
+                private async ValueTask<int> Execute(StepContext context) => (await context.InvokeAsync((IStep<int>)Value)).Value;
+            }
+            [Step] public sealed partial record Call(System.Func<int, IStep<int>> Make)
+            {
+                private async ValueTask<int> Execute(StepContext context) => (await context.InvokeAsync(Make(7))).Value;
+            }
         }
         """;
 
@@ -385,13 +388,16 @@ public sealed class QuerySelectionTests
         var test = new CompilationTest(
             $$"""
             using Foam;
-            using static Library.Steps;
+            using static Library.SExtensions;
 
             namespace App;
 
-            [Step] public sealed partial record Other
+            public static partial class S
             {
-                private int Execute() => 13;
+                [Step] public sealed partial record Other
+                {
+                    private int Execute() => 13;
+                }
             }
 
             [Step] public sealed partial record Job(bool Flag)
@@ -410,7 +416,7 @@ public sealed class QuerySelectionTests
 
         // assert
         Assert.Null(driver.GetRunResult().Results.Single().Exception);
-        Assert.Single(output.GetTypeByMetadataName("App.Steps")!.GetMembers("Other"));
+        Assert.Single(output.GetTypeByMetadataName("App.SExtensions")!.GetMembers("Other"));
         var clause = Assert.Single(
             tree.GetRoot(token).DescendantNodes().OfType<FromClauseSyntax>(),
             from => from.Type is not null);
@@ -502,9 +508,9 @@ public sealed class QuerySelectionTests
             using System.Linq;
             using Foam;
             using Library;
-            using static App.Steps;
+            using static App.SExtensions;
             using static Foam.Flow;
-            using static Library.Steps;
+            using static Library.SExtensions;
 
             namespace App;
 
@@ -513,21 +519,24 @@ public sealed class QuerySelectionTests
             public sealed class Left : List<int> { }
             public sealed partial class Right : List<int> { }
 
-            [Step] public sealed partial record Give<T>(T Value)
+            public static partial class S
             {
-                private T Execute() => Value;
-            }
-            [Step] public sealed partial record ReadNumber(int Value)
-            {
-                private int Execute() => Value;
-            }
-            [Step] public sealed partial record TryRead(int Id)
-            {
-                private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new Missing(Id));
-            }
-            [Step] public sealed partial record Other
-            {
-                private int Execute() => 13;
+                [Step] public sealed partial record Give<T>(T Value)
+                {
+                    private T Execute() => Value;
+                }
+                [Step] public sealed partial record ReadNumber(int Value)
+                {
+                    private int Execute() => Value;
+                }
+                [Step] public sealed partial record TryRead(int Id)
+                {
+                    private Result<int> Execute() => Id > 0 ? Ok(Id) : Error(new Missing(Id));
+                }
+                [Step] public sealed partial record Other
+                {
+                    private int Execute() => 13;
+                }
             }
             [Step] public sealed partial record Job(bool Flag)
             {
@@ -551,7 +560,7 @@ public sealed class QuerySelectionTests
 
         // assert
         Assert.All(driver.GetRunResult().Results, result => Assert.Null(result.Exception));
-        Assert.Single(output.GetTypeByMetadataName("App.Steps")!.GetMembers("Other"));
+        Assert.Single(output.GetTypeByMetadataName("App.SExtensions")!.GetMembers("Other"));
         Assert.DoesNotContain(issues, issue => issue.Id is "AD0001" or "AD0002");
         var foamIssues = generationIssues
             .Concat(issues)
@@ -667,18 +676,21 @@ public sealed class QuerySelectionTests
             using System.Linq;
             using Foam;
             using Library;
-            using static App.Steps;
+            using static App.SExtensions;
             using static Foam.Flow;
-            using static Library.Steps;
+            using static Library.SExtensions;
             namespace App;
             """;
         var test = new CompilationTest(
             imports
                 + "\n"
                 + $$"""
-                [Step] public sealed partial record Begin(int Value)
+                public static partial class S
                 {
-                    private int Execute() => Journal.Add("start" + Value, Value);
+                    [Step] public sealed partial record Begin(int Value)
+                    {
+                        private int Execute() => Journal.Add("start" + Value, Value);
+                    }
                 }
                 [Step] public sealed partial record Job(bool Flag)
                 {

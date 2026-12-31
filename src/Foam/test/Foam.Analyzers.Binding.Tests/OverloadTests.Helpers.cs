@@ -16,15 +16,17 @@ public sealed partial class OverloadTests
                 public static string It(Model.Entity value) => "entity";
                 public static string It(Model.Project value) => "project";
             }
-            [Foam.Step] public sealed partial record Note(string Text)
+            public static partial class S
             {
-                private Foam.Result<string> Execute() => Foam.Flow.Ok(Model.Ran.Add(Text, Text));
+                [Foam.Step] public sealed partial record Note(string Text)
+                {
+                    private Foam.Result<string> Execute() => Foam.Flow.Ok(Model.Ran.Add(Text, Text));
+                }
             }
         }
         """;
 
-    private const string HelperInQuery =
-        "from a in Load(Project) let c = a from b in Steps.Note(Describe.It(c)) select b";
+    private const string HelperInQuery = "from a in Load(Project) let c = a from b in S.Note(Describe.It(c)) select b";
 
     private const string HelperInWhenAll =
         "Flow.WhenAll(Load(Project), Load(Project)).Map((a, b) => Describe.It(a) + b.Id)";
@@ -32,7 +34,7 @@ public sealed partial class OverloadTests
     [Theory]
     [InlineData(HelperInQuery, "Load(Project)", 1)]
     [InlineData(HelperInWhenAll, "Load(Project)", 2)]
-    [InlineData("Flow.Ok(Project).Then(x => Load(x)).Then(a => Steps.Note(Describe.It(a)))", "Load(x)", 1)]
+    [InlineData("Flow.Ok(Project).Then(x => Load(x)).Then(a => S.Note(Describe.It(a)))", "Load(x)", 1)]
     public void Link_Should_AskForTheNamespace_When_AHelperHasTheNameOfTheSteps(string body, string call, int count)
     {
         // arrange
@@ -48,11 +50,11 @@ public sealed partial class OverloadTests
             issue =>
             {
                 Assert.StartsWith(
-                    $"'{call}' in 'App.Caller' matches the step 'N0.Load' and the helper method 'App.Helper.Load'. "
-                        + $"Name the intended factory explicitly: 'global::N0.Steps.{call}'.",
+                    $"'{call}' in 'App.Caller' matches the step 'N0.S.Load' and the helper method 'App.Helper.Load'. "
+                        + $"Name the intended factory explicitly: 'global::N0.S.{call}'.",
                     issue.GetMessage(),
                     StringComparison.Ordinal);
-                Assert.Equal("N0.Load", issue.Properties["foam.candidates"]);
+                Assert.Equal("N0.S.Load", issue.Properties["foam.candidates"]);
             });
         // Each call has its own diagnostic.
         Assert.Equal(count, issues.Select(static issue => issue.Location.SourceSpan).Distinct().Count());
@@ -60,13 +62,13 @@ public sealed partial class OverloadTests
 
     [Theory]
     [InlineData(HelperInQuery, "N0.Load, project")]
-    [InlineData(HelperInWhenAll + ".Then(text => Steps.Note(text))", "N0.Load, N0.Load, project11")]
+    [InlineData(HelperInWhenAll + ".Then(text => S.Note(text))", "N0.Load, N0.Load, project11")]
     public async Task Link_Should_KeepTheTypeOfTheStep_When_TheCallNamesTheNamespaceBesideAHelper(
         string body,
         string expected)
     {
         // arrange
-        var test = CreateWithHelper(body.Replace("Load(", "N0.Steps.Load(", StringComparison.Ordinal));
+        var test = CreateWithHelper(body.Replace("Load(", "N0.S.Load(", StringComparison.Ordinal));
 
         // act
         var observation = await OverloadObservation.ReadAsync(test, entry: Entry);
@@ -79,10 +81,14 @@ public sealed partial class OverloadTests
 
     private static CompilationTest CreateWithHelper(string body)
     {
-        string[] overloads = ["Project V -> Project", "Initiative V -> Initiative"];
         var test = new CompilationTest(
-            OverloadObservation.Model + Declare(overloads, Layout.Classes, static _ => true) + HelperWithTheStepName);
-        test.Add(DeclareCaller(body, "string", Import(2) + "using static App.Helper;\n"), "Caller.cs");
+            OverloadObservation.Model
+                + HelperWithTheStepName
+                + DeclareGroupedOverload(0, "Project V -> Project", Layout.Classes)
+                + DeclareGroupedOverload(1, "Initiative V -> Initiative", Layout.Classes));
+        const string imports =
+            "using N0;\nusing static N0.SExtensions;\nusing static N1.SExtensions;\nusing static App.Helper;\n";
+        test.Add(DeclareCaller(body, "string", imports), "Caller.cs");
         return test;
     }
 }

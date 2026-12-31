@@ -11,7 +11,7 @@ public sealed class ForEachDiagnosticTests
     public async Task Analyze_Should_WarnOnce_When_SelectReturnsSteps(string expression)
     {
         // arrange
-        var test = new CompilationTest(Source("IEnumerable<Reserve>", expression));
+        var test = new CompilationTest(Source("IEnumerable<S.Reserve>", expression));
 
         // act
         var run = test.Run();
@@ -32,7 +32,7 @@ public sealed class ForEachDiagnosticTests
     [InlineData("ImmutableArrayExtensions.Select(Lines, line => Reserve(line))")]
     public async Task Analyze_Should_Warn_When_ImmutableArraySelectReturnsSteps(string select)
     {
-        var run = new CompilationTest(Source("IEnumerable<Reserve>", $"Ok({select})", "ImmutableArray<int>")).Run();
+        var run = new CompilationTest(Source("IEnumerable<S.Reserve>", $"Ok({select})", "ImmutableArray<int>")).Run();
 
         run.AssertValid();
         var diagnostic = Assert.Single(await run.AnalyzeAsync());
@@ -44,7 +44,7 @@ public sealed class ForEachDiagnosticTests
     public async Task Analyze_Should_NameTheReceiver_When_SelectUsesConditionalAccess()
     {
         var run = new CompilationTest(
-            Source("IEnumerable<Reserve>?", "Ok(Lines?.Select(line => Reserve(line)))", "List<int>?")).Run();
+            Source("IEnumerable<S.Reserve>?", "Ok(Lines?.Select(line => Reserve(line)))", "List<int>?")).Run();
 
         run.AssertValid();
         var diagnostic = Assert.Single(await run.AnalyzeAsync());
@@ -56,7 +56,7 @@ public sealed class ForEachDiagnosticTests
     // Baseline guards: an ordinary projection and a non-LINQ Select are data.
     [Theory]
     [InlineData("IEnumerable<int>", "Load().Map(_ => Lines.Select(line => line + 1))")]
-    [InlineData("IEnumerable<Reserve>", "Ok(Other.Select(Lines, line => Reserve(line)))")]
+    [InlineData("IEnumerable<S.Reserve>", "Ok(Other.Select(Lines, line => Reserve(line)))")]
     public async Task Analyze_Should_IgnoreOtherProjections(string value, string expression)
     {
         var run = new CompilationTest(Source(value, expression)).Run();
@@ -153,24 +153,27 @@ public sealed class ForEachDiagnosticTests
             using System.Linq;
             using Foam;
             using static Foam.Flow;
-            using static Stock.Steps;
+            using static Stock.SExtensions;
             namespace Stock;
 
             public static class Other
             {
                 public static IEnumerable<T> Select<T>({{collection}} lines, Func<int, T> select) => [];
             }
-            [Step] public sealed partial record Load
+            public static partial class S
             {
-                private int Execute() => 0;
-            }
-            [Step] public sealed partial record ReadLines({{collection}} Lines)
-            {
-                private {{collection}} Execute() => Lines;
-            }
-            [Step] public readonly partial record struct Reserve(int Line)
-            {
-                private int Execute() => Line * 10;
+                [Step] public sealed partial record Load
+                {
+                    private int Execute() => 0;
+                }
+                [Step] public sealed partial record ReadLines({{collection}} Lines)
+                {
+                    private {{collection}} Execute() => Lines;
+                }
+                [Step] public readonly partial record struct Reserve(int Line)
+                {
+                    private int Execute() => Line * 10;
+                }
             }
             [Step] public sealed partial record Change({{collection}} Lines)
             {

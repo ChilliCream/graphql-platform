@@ -11,36 +11,39 @@ public sealed class ResultUseTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Steps;
+        using static SExtensions;
 
         public sealed record Project(int Id);
-        public sealed record Pair(Load Value, int Other);
+        public sealed record Pair(S.Load Value, int Other);
 
-        [Step] public sealed partial record Load(int Id) { private Project Execute() => new(Id); }
-        [Step] public readonly partial record struct Fast(int Id) { private Project Execute() => new(Id); }
-        [Step] public sealed partial record Touch(int Id) { private void Execute() { } }
+        public static partial class S
+        {
+            [Step] public sealed partial record Load(int Id) { private Project Execute() => new(Id); }
+            [Step] public readonly partial record struct Fast(int Id) { private Project Execute() => new(Id); }
+            [Step] public sealed partial record Touch(int Id) { private void Execute() { } }
+        }
 
         public sealed class Add
         {
-            public static Load operator +(Result<Project> result, Add other) => Load(1);
+            public static S.Load operator +(Result<Project> result, Add other) => Load(1);
         }
         """;
 
     [Theory]
     [InlineData("static object Run() => Load(1) ?? Ok(new Project(2));")]
-    [InlineData("static object Run(Fast? value) => value ?? Ok(new Project(2));")]
-    [InlineData("static Result<Project>? Run(Fast? value) => value;")]
+    [InlineData("static object Run(S.Fast? value) => value ?? Ok(new Project(2));")]
+    [InlineData("static Result<Project>? Run(S.Fast? value) => value;")]
     [InlineData("static object Run() { Result<Project>? r = null; r ??= Load(1); return r; }")]
     [InlineData("static object Run() { Result<Project> r = Ok(new Project(1)); r += new Add(); return r; }")]
     [InlineData("static object Run() { var r = Load(1); r += new Add(); return r; }")]
-    [InlineData("static object? Run((Load, int)? value) { (Result<Project>, int)? result = value; return result; }")]
-    [InlineData("static object? Run((Load, int)? value) => ((Result<Project>, int)?)value;")]
-    [InlineData("static object? Run(((Load, int), int)? value) => (((Result<Project>, int), int)?)value;")]
+    [InlineData("static object? Run((S.Load, int)? value) { (Result<Project>, int)? result = value; return result; }")]
+    [InlineData("static object? Run((S.Load, int)? value) => ((Result<Project>, int)?)value;")]
+    [InlineData("static object? Run(((S.Load, int), int)? value) => (((Result<Project>, int), int)?)value;")]
     [InlineData(
         "static object Run() { (Result<Project>, int)[] values = [.. new[] { (Load(1), 2) }]; return values; }")]
     [InlineData(
         """
-            static object Run((Load, int)?[] source)
+            static object Run((S.Load, int)?[] source)
             {
                 ReadOnlySpan<(Result<Project>, int)?> values = [.. source];
                 return values.Length;
@@ -48,7 +51,7 @@ public sealed class ResultUseTests
             """)]
     [InlineData(
         """
-            static object Run((Load, int)[] values)
+            static object Run((S.Load, int)[] values)
             {
                 foreach ((Result<Project>, int) value in values) { return value; }
                 return 0;
@@ -56,7 +59,7 @@ public sealed class ResultUseTests
             """)]
     [InlineData(
         """
-            static object Run((Load, int)[] values)
+            static object Run((S.Load, int)[] values)
             {
                 foreach ((Result<Project> value, int other) in values) { return value; }
                 return 0;
@@ -72,7 +75,7 @@ public sealed class ResultUseTests
             """)]
     [InlineData(
         """
-            static async Task<object> Run(IAsyncEnumerable<(Load, int)> values)
+            static async Task<object> Run(IAsyncEnumerable<(S.Load, int)> values)
             {
                 await foreach ((Result<Project>, int) value in values) { return value; }
                 return 0;
@@ -118,7 +121,7 @@ public sealed class ResultUseTests
             """
             internal static class Outside
             {
-                public static object Run(Load? first, Load? second) => first ?? second ?? Ok(new Project(2));
+                public static object Run(S.Load? first, S.Load? second) => first ?? second ?? Ok(new Project(2));
             }
             """);
 
@@ -215,7 +218,7 @@ public sealed class ResultUseTests
             using Foam;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             namespace App;
 

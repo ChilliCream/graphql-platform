@@ -23,40 +23,43 @@ public sealed partial class RecoveringWrapperTests
         public sealed class Writable;
         public sealed class Session;
 
-        [Step] public readonly partial record struct GetEntry(int Id)
+        public static partial class S
         {
-            private Result<Entry> Execute() => Id < 9 ? Ok(new Entry(Id)) : Error(new NotFound(Id));
-        }
-        [Step] public sealed partial record CanWrite([Ensures<Writable>] Entry Entry)
-        {
-            private static bool IsWritable([Proves<Writable>] Entry entry) => entry.Id == 1;
+            [Step] public readonly partial record struct GetEntry(int Id)
+            {
+                private Result<Entry> Execute() => Id < 9 ? Ok(new Entry(Id)) : Error(new NotFound(Id));
+            }
+            [Step] public sealed partial record CanWrite([Ensures<Writable>] Entry Entry)
+            {
+                private static bool IsWritable([Proves<Writable>] Entry entry) => entry.Id == 1;
 
-            private IStep<Unit> Execute() => IsWritable(Entry) ? Ok() : Error(new Denied(Entry.Id));
-        }
-        [Step] public readonly partial record struct Check(int Id)
-        {
-            private Result<Unit> Execute() => Id != 3 ? Ok() : Error(new Broken(Id));
-        }
-        [Step] public readonly partial record struct GetNumber(int Id)
-        {
-            private Result<int> Execute() => Id < 9 ? Ok(Id) : Error(new NotFound(Id));
-        }
-        [Step] public readonly partial record struct SignIn(int Id)
-        {
-            private Result<Unit> Execute() => Id > 0 ? Ok() : Error(new Denied(Id));
-        }
-        [Step] public readonly partial record struct GetWritable(int Id)
-        {
-            [return: Ensures<Writable>]
-            private IStep<Entry> Execute() => from e in Steps.GetEntry(Id) where Steps.CanWrite(e) select e;
-        }
-        [Step] public readonly partial record struct Rename([Requires<Writable>] Entry Entry)
-        {
-            private Result<string> Execute() => Ok("renamed " + Entry.Id);
-        }
-        [Step] public readonly partial record struct RenameAny([Requires<Writable>] Entry? Entry)
-        {
-            private Result<string> Execute() => Ok("renamed " + Entry?.Id);
+                private IStep<Unit> Execute() => IsWritable(Entry) ? Ok() : Error(new Denied(Entry.Id));
+            }
+            [Step] public readonly partial record struct Check(int Id)
+            {
+                private Result<Unit> Execute() => Id != 3 ? Ok() : Error(new Broken(Id));
+            }
+            [Step] public readonly partial record struct GetNumber(int Id)
+            {
+                private Result<int> Execute() => Id < 9 ? Ok(Id) : Error(new NotFound(Id));
+            }
+            [Step] public readonly partial record struct SignIn(int Id)
+            {
+                private Result<Unit> Execute() => Id > 0 ? Ok() : Error(new Denied(Id));
+            }
+            [Step] public readonly partial record struct GetWritable(int Id)
+            {
+                [return: Ensures<Writable>]
+                private IStep<Entry> Execute() => from e in S.GetEntry(Id) where S.CanWrite(e) select e;
+            }
+            [Step] public readonly partial record struct Rename([Requires<Writable>] Entry Entry)
+            {
+                private Result<string> Execute() => Ok("renamed " + Entry.Id);
+            }
+            [Step] public readonly partial record struct RenameAny([Requires<Writable>] Entry? Entry)
+            {
+                private Result<string> Execute() => Ok("renamed " + Entry?.Id);
+            }
         }
 
         // Foam cannot list the errors of a handwritten step.
@@ -76,68 +79,71 @@ public sealed partial class RecoveringWrapperTests
     private const string Wrappers = """
         using Foam;
         using static Foam.Flow;
-        using static Shop.Steps;
+        using static Shop.SExtensions;
         namespace Shop;
 
-        [Step] public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+        public static partial class S
         {
-            private IStep<T?> Execute()
-                => Next.Map(x => (T?)x).OrElse(error => error switch { IHidden => Ok<T?>(null), _ => error });
-        }
-        [Step] public sealed partial record OrGuest(IStep<Entry> Next)
-        {
-            private IStep<Entry> Execute()
-                => Next.OrElse(error => error switch { IHidden => Ok(new Entry(2)), _ => error });
-        }
-        [Step] public sealed partial record OrGiven<T>(IStep<T> Next, T Given)
-        {
-            private IStep<T> Execute() => Next.OrElse(error => error switch { IHidden => Ok(Given), _ => error });
-        }
-        [Step] public sealed partial record OrSkip(IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Next.OrElse(error => error switch { IHidden => Ok(), _ => error });
-        }
-        [Step] public sealed partial record Audit<T>(IStep<T> Next)
-        {
-            private IStep<T> Execute() => Next;
-        }
-        [Step] public sealed partial record Hide(IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => OrSkip(Next);
-        }
-        [Step] public sealed partial record HideWhen(bool Active, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute() => Active ? OrSkip(Next) : Next;
-        }
-        [Step] public sealed partial record Rewrite(IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute()
-                => Next.MapError(error => error switch { NotFound n => new Broken(n.Id), _ => error });
-        }
-        [Step] public sealed partial record TryCheck(Entry Entry)
-        {
-            private IStep<Unit> Execute() => OrSkip(CanWrite(Entry));
-        }
-        [Step] public sealed partial record WithTry(IStep<Unit> Next, Entry Entry)
-        {
-            private IStep<Unit> Execute() => OrSkip(CanWrite(Entry)).Then(_ => Next);
-        }
-        [Step] public sealed partial record SkipThenSignIn(int Id, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute()
-                => Next.OrElse(error => error switch { IHidden => Ok(), _ => error }).Then(_ => SignIn(Id));
-        }
-        [Step] public sealed partial record HideOneOf(bool Active, IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute()
-                => Active
-                    ? Next.OrElse(error => error switch { Denied => Ok(), _ => error })
-                    : Next.OrElse(error => error switch { NotFound => Ok(), _ => error });
-        }
-        [Step] public sealed partial record SkipInSession(IStep<Unit> Next)
-        {
-            private IStep<Unit> Execute()
-                => Provide(Next.OrElse(error => error switch { IHidden => Ok(), _ => error }), new Session());
+            [Step] public sealed partial record OrNull<T>(IStep<T> Next) where T : class
+            {
+                private IStep<T?> Execute()
+                    => Next.Map(x => (T?)x).OrElse(error => error switch { IHidden => Ok<T?>(null), _ => error });
+            }
+            [Step] public sealed partial record OrGuest(IStep<Entry> Next)
+            {
+                private IStep<Entry> Execute()
+                    => Next.OrElse(error => error switch { IHidden => Ok(new Entry(2)), _ => error });
+            }
+            [Step] public sealed partial record OrGiven<T>(IStep<T> Next, T Given)
+            {
+                private IStep<T> Execute() => Next.OrElse(error => error switch { IHidden => Ok(Given), _ => error });
+            }
+            [Step] public sealed partial record OrSkip(IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Next.OrElse(error => error switch { IHidden => Ok(), _ => error });
+            }
+            [Step] public sealed partial record Audit<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next;
+            }
+            [Step] public sealed partial record Hide(IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => OrSkip(Next);
+            }
+            [Step] public sealed partial record HideWhen(bool Active, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute() => Active ? OrSkip(Next) : Next;
+            }
+            [Step] public sealed partial record Rewrite(IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute()
+                    => Next.MapError(error => error switch { NotFound n => new Broken(n.Id), _ => error });
+            }
+            [Step] public sealed partial record TryCheck(Entry Entry)
+            {
+                private IStep<Unit> Execute() => OrSkip(CanWrite(Entry));
+            }
+            [Step] public sealed partial record WithTry(IStep<Unit> Next, Entry Entry)
+            {
+                private IStep<Unit> Execute() => OrSkip(CanWrite(Entry)).Then(_ => Next);
+            }
+            [Step] public sealed partial record SkipThenSignIn(int Id, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute()
+                    => Next.OrElse(error => error switch { IHidden => Ok(), _ => error }).Then(_ => SignIn(Id));
+            }
+            [Step] public sealed partial record HideOneOf(bool Active, IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute()
+                    => Active
+                        ? Next.OrElse(error => error switch { Denied => Ok(), _ => error })
+                        : Next.OrElse(error => error switch { NotFound => Ok(), _ => error });
+            }
+            [Step] public sealed partial record SkipInSession(IStep<Unit> Next)
+            {
+                private IStep<Unit> Execute()
+                    => Provide(Next.OrElse(error => error switch { IHidden => Ok(), _ => error }), new Session());
+            }
         }
 
         """;
@@ -151,7 +157,7 @@ public sealed partial class RecoveringWrapperTests
         "from e in GetEntry(Id) where OrSkip(CanWrite(e)) from r in Rename(e) select r",
         "from e in GetEntry(Id) where CanWrite(e).OrSkip() from r in Rename(e) select r",
         "from e in GetEntry(Id) where OrSkip(OrSkip(CanWrite(e))) from r in Rename(e) select r",
-        "from e in GetEntry(Id) where new OrSkip(new CanWrite(e)) from r in Rename(e) select r",
+        "from e in GetEntry(Id) where new S.OrSkip(new S.CanWrite(e)) from r in Rename(e) select r",
         "from e in GetEntry(Id) where TryCheck(e) from r in Rename(e) select r",
         "from e in GetEntry(Id) where WithTry(Check(Id), e) from r in Rename(e) select r",
         "GetEntry(Id).Then(e => e is { Id: > 0 } same ? OrSkip(CanWrite(same)).Then(_ => Rename(same)) : Ok(\"\"))",
@@ -253,7 +259,7 @@ public sealed partial class RecoveringWrapperTests
         var step = $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             using Shop;
             namespace App;
 

@@ -5,7 +5,7 @@
 ```csharp
 using Foam;
 using static Foam.Flow;
-using static Sales.Steps;
+using static Sales.SExtensions;
 namespace Sales;
 
 public record Item(int Id);
@@ -14,37 +14,40 @@ public record Locked;
 public record Writable;
 public record Connection;
 
-[Step] public partial record Load
+public static partial class S
 {
-    private Result<Item> Execute() => Ok(new Item(1));
-}
+    [Step] public partial record Load
+    {
+        private Result<Item> Execute() => Ok(new Item(1));
+    }
 
-[Step] public sealed partial record Check([Ensures<Writable>] Item Item)
-{
-    private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 0;
+    [Step] public sealed partial record Check([Ensures<Writable>] Item Item)
+    {
+        private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 0;
 
-    private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Locked());
-}
+        private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Locked());
+    }
 
-[Step] public partial record Save([Requires<Writable>] Item Item)
-{
-    private Result<Unit> Execute() => Ok();
-}
+    [Step] public partial record Save([Requires<Writable>] Item Item)
+    {
+        private Result<Unit> Execute() => Ok();
+    }
 
-[Step] public partial record Read
-{
-    private Result<int> Execute([Scoped] Connection connection) => Ok(1);
-}
+    [Step] public partial record Read
+    {
+        private Result<int> Execute([Scoped] Connection connection) => Ok(1);
+    }
 
-[Step, Requires<Transaction>] public partial record Inside
-{
-    private Result<int> Execute() => Ok(2);
-}
+    [Step, Requires<Transaction>] public partial record Inside
+    {
+        private Result<int> Execute() => Ok(2);
+    }
 
-[Step]
-public partial record Transaction(IStep<int> Next)
-{
-    private IStep<int> Execute() => Provide(Next, new Connection());
+    [Step]
+    public partial record Transaction(IStep<int> Next)
+    {
+        private IStep<int> Execute() => Provide(Next, new Connection());
+    }
 }
 
 ```
@@ -55,7 +58,7 @@ public partial record Transaction(IStep<int> Next)
 using Foam;
 using Sales;
 using static Foam.Flow;
-using static Sales.Steps;
+using static Sales.SExtensions;
 
 [Step] public partial record Run
 {
@@ -73,7 +76,7 @@ using static Sales.Steps;
 using Foam;
 using Sales;
 using static Foam.Flow;
-using static Sales.Steps;
+using static Sales.SExtensions;
 partial record Run
 {
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
@@ -92,7 +95,7 @@ partial record Run
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 8 "Steps.cs"
-        var transactionResult = await context.CallAsync<global::System.Int32, global::Sales.Transaction>(value2, typeof(Run), 1).ConfigureAwait(false);
+        var transactionResult = await context.CallAsync<global::System.Int32, global::Sales.S.Transaction>(value2, typeof(Run), 1).ConfigureAwait(false);
         #line hidden
         if (!transactionResult.IsOk)
         {
@@ -111,7 +114,7 @@ partial record Run
         context.CancellationToken.ThrowIfCancellationRequested();
     #line hidden
     #line 8 "Steps.cs"
-        var insideResult = await context.CallAsync<global::System.Int32, global::Sales.Inside>(site.capture0Value, typeof(Run), 1).ConfigureAwait(false);
+        var insideResult = await context.CallAsync<global::System.Int32, global::Sales.S.Inside>(site.capture0Value, typeof(Run), 1).ConfigureAwait(false);
     #line hidden
         if (!insideResult.IsOk)
         {
@@ -123,10 +126,10 @@ partial record Run
     #line default
     }
     [global::System.Diagnostics.StackTraceHidden]
-    private sealed class __FoamChild_node2(Run receiver, global::Sales.Inside capture0) : global::Foam.IStep<global::System.Int32>, global::Foam.IUnobservedStep
+    private sealed class __FoamChild_node2(Run receiver, global::Sales.S.Inside capture0) : global::Foam.IStep<global::System.Int32>, global::Foam.IUnobservedStep
     {
         internal readonly Run Receiver = receiver;
-        internal readonly global::Sales.Inside capture0Value = capture0;
+        internal readonly global::Sales.S.Inside capture0Value = capture0;
         private static readonly global::Foam.Plan<__FoamChild_node2, global::System.Int32> s_plan = new(
             global::Foam.PlanNode.LeafAsync<__FoamChild_node2, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref __FoamChild_node2 child, global::Foam.StepContext context) => __FoamChild_node2_Run(child, context),
                 global::Foam.CallContract.Empty, []));
@@ -136,26 +139,26 @@ partial record Run
     }
     private static class __FoamPlanHolder
     {
-        internal static readonly global::Foam.ParameterNode<global::Sales.Inside> Variable___prepared = global::Foam.PlanNode.Parameter<global::Sales.Inside>("__prepared", new global::Foam.SourceLocation("Steps.cs", 8, 49));
+        internal static readonly global::Foam.ParameterNode<global::Sales.S.Inside> Variable___prepared = global::Foam.PlanNode.Parameter<global::Sales.S.Inside>("__prepared", new global::Foam.SourceLocation("Steps.cs", 8, 49));
         internal static readonly global::Foam.ParameterNode<global::Foam.IStep<global::System.Int32>> Variable___child = global::Foam.PlanNode.Parameter<global::Foam.IStep<global::System.Int32>>("__child", new global::Foam.SourceLocation("Steps.cs", 8, 49));
-        internal static readonly global::Foam.ParameterNode<global::Sales.Transaction> Variable___prepared2 = global::Foam.PlanNode.Parameter<global::Sales.Transaction>("__prepared2", new global::Foam.SourceLocation("Steps.cs", 8, 37));
+        internal static readonly global::Foam.ParameterNode<global::Sales.S.Transaction> Variable___prepared2 = global::Foam.PlanNode.Parameter<global::Sales.S.Transaction>("__prepared2", new global::Foam.SourceLocation("Steps.cs", 8, 37));
         internal static readonly global::Foam.Plan<Run, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static global::Foam.PlanNode<Run, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Run, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.Ok<Run, global::Sales.Inside>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Inside(), new global::Foam.SourceLocation("Steps.cs", 8, 49));
-        var node1 = global::Foam.PlanNode.CallAsync<Run, global::Sales.Inside, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { LeafPlan = static () => global::Sales.Inside.Plan.Root, HasCompleteServices = false, RequiresScope = ["global::Sales.Transaction"] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 49), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.Ok<Run, global::Sales.S.Inside>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Inside(), new global::Foam.SourceLocation("Steps.cs", 8, 49));
+        var node1 = global::Foam.PlanNode.CallAsync<Run, global::Sales.S.Inside, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { LeafPlan = static () => global::Sales.S.Inside.Plan.Root, HasCompleteServices = false, RequiresScope = ["global::Sales.S.Transaction"] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 49), call: 1, isSynchronous: true);
         var node2 = global::Foam.PlanNode.Invoke(node1, new global::Foam.SourceLocation("Steps.cs", 8, 49));
-        var node3 = global::Foam.PlanNode.Ok<Run, global::Sales.Transaction>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Transaction(scope.Get(__FoamPlanHolder.Variable___child)), new global::Foam.SourceLocation("Steps.cs", 8, 37), parametersRead: [__FoamPlanHolder.Variable___child]);
-        var node4 = global::Foam.PlanNode.CallWithChildArgument<Run, global::Sales.Transaction, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), static () => global::Sales.Transaction.__FoamSharedPlan, 0, __FoamPlanHolder.Variable___child, node3, parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: new() { ProvidesResources = ["global::Sales.Connection"] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 37), call: 1);
+        var node3 = global::Foam.PlanNode.Ok<Run, global::Sales.S.Transaction>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Call_Transaction(scope.Get(__FoamPlanHolder.Variable___child)), new global::Foam.SourceLocation("Steps.cs", 8, 37), parametersRead: [__FoamPlanHolder.Variable___child]);
+        var node4 = global::Foam.PlanNode.CallWithChildArgument<Run, global::Sales.S.Transaction, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), static () => global::Sales.S.Transaction.__FoamSharedPlan, 0, __FoamPlanHolder.Variable___child, node3, parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: new() { ProvidesResources = ["global::Sales.Connection"] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 37), call: 1);
         var node5 = global::Foam.PlanNode.Then(node3, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared2, node4, new global::Foam.SourceLocation("Steps.cs", 8, 37)), new global::Foam.SourceLocation("Steps.cs", 8, 37));
         var node6 = global::Foam.PlanNode.Then(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___child, node5, new global::Foam.SourceLocation("Steps.cs", 8, 37)), new global::Foam.SourceLocation("Steps.cs", 8, 37));
         var node7 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node6, new global::Foam.SourceLocation("Steps.cs", 8, 49)), new global::Foam.SourceLocation("Steps.cs", 8, 49));
         return node7.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private global::Sales.Inside Execute_Call_Inside()
+    private global::Sales.S.Inside Execute_Call_Inside()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -165,7 +168,7 @@ return Inside();
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Sales.Transaction Execute_Call_Transaction(global::Foam.IStep<global::System.Int32> __child)
+    private global::Sales.S.Transaction Execute_Call_Transaction(global::Foam.IStep<global::System.Int32> __child)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings

@@ -23,11 +23,11 @@ public class NullFactNameTests
     {
         string[] branches =
         [
-            "Steps.Val(2).Then<int, int>(b => Steps.Val<int>(b + Items.Length))",
-            "Steps.Val(2).Then<int, int>(Size => Steps.Val<int>(Size + Items.Length))",
-            "Steps.Val(2).Then<int, int>(Limit => Steps.Val<int>(Limit + Items.Length))",
-            "from b in Steps.Val(2) from c in Steps.Val<int>(b) select b + c + Items.Length",
-            "Steps.Val(Items.Length)"
+            "S.Val(2).Then<int, int>(b => S.Val<int>(b + Items.Length))",
+            "S.Val(2).Then<int, int>(Size => S.Val<int>(Size + Items.Length))",
+            "S.Val(2).Then<int, int>(Limit => S.Val<int>(Limit + Items.Length))",
+            "from b in S.Val(2) from c in S.Val<int>(b) select b + c + Items.Length",
+            "S.Val(Items.Length)"
         ];
         foreach (var branch in branches)
         {
@@ -44,10 +44,10 @@ public class NullFactNameTests
     {
         AssertValid(
             $"{outer} ? b > 0 && Items.Length > 0 ? "
-                + "Steps.Val(2).Then<int, int>(b => Steps.Val<int>(b + Items.Length)) : Flow.Ok(0) : Flow.Ok(1)");
+                + "S.Val(2).Then<int, int>(b => S.Val<int>(b + Items.Length)) : Flow.Ok(0) : Flow.Ok(1)");
         AssertValid(
             $"!{outer} ? Flow.Ok(1) : (from a in Items from b in new[] {{ b }} where a == b select b).Any() ? "
-                + "Steps.Val(2).Then<int, int>(b => Steps.Val<int>(b + Items.Length)) : Flow.Ok(0)");
+                + "S.Val(2).Then<int, int>(b => S.Val<int>(b + Items.Length)) : Flow.Ok(0)");
     }
 
     [Theory]
@@ -57,7 +57,7 @@ public class NullFactNameTests
     public void Generate_Should_LeaveTheMemberUnqualified_When_OnlyAnOuterQueryDeclaresItsName(string outer)
     {
         // arrange
-        var body = $"{outer} ? b > 0 && Items.Length > 0 ? Steps.Val(Items.Length) : Flow.Ok(1) : Flow.Ok(0)";
+        var body = $"{outer} ? b > 0 && Items.Length > 0 ? S.Val(Items.Length) : Flow.Ok(1) : Flow.Ok(0)";
         AssertValid(body);
 
         // act
@@ -68,14 +68,14 @@ public class NullFactNameTests
     }
 
     [Theory]
-    [InlineData("Steps.Val(3).Then<int, int>(s => BODY)")]
+    [InlineData("S.Val(3).Then<int, int>(s => BODY)")]
     [InlineData("Limit is var s ? BODY : Flow.Ok(0)")]
     public void Generate_Should_DeclareAVariableOnce_When_SeveralConditionsReadIt(string composition)
     {
         // arrange
         var body = composition.Replace(
             "BODY",
-            "s > 0 && s < 9 && Items.Length > 0 ? s > 1 && Items.Length > 1 ? Steps.Val(Items.Length) : Flow.Ok(2) : Flow.Ok(1)");
+            "s > 0 && s < 9 && Items.Length > 0 ? s > 1 && Items.Length > 1 ? S.Val(Items.Length) : Flow.Ok(2) : Flow.Ok(1)");
         AssertValid(body);
 
         // act
@@ -94,22 +94,21 @@ public class NullFactNameTests
     [InlineData("Items.Any(a => a is var s && s > 0) && s > 1")]
     public void Generate_Should_KeepTheOuterVariable_When_AQueryOfTheConditionDeclaresItsName(string condition)
     {
-        foreach (var branch in new[] { "Steps.Val<int>(s)", "Steps.Val<int>(Items.Length)" })
+        foreach (var branch in new[] { "S.Val<int>(s)", "S.Val<int>(Items.Length)" })
         {
-            AssertValid($"Steps.Val(3).Then<int, int>(s => {condition} ? {branch} : Flow.Ok(0))");
-            AssertValid($"Steps.Val(3).Then<int, int>(s => !({condition}) ? Flow.Ok(0) : {branch})");
+            AssertValid($"S.Val(3).Then<int, int>(s => {condition} ? {branch} : Flow.Ok(0))");
+            AssertValid($"S.Val(3).Then<int, int>(s => !({condition}) ? Flow.Ok(0) : {branch})");
             AssertValid($"Limit is var s ? {condition} ? {branch} : Flow.Ok(1) : Flow.Ok(0)");
         }
     }
 
     [Theory]
-    [InlineData("s > 1 && Items.Length > 0 ? Steps.Val<int>(Items.Length) : Flow.Ok(1)")]
-    [InlineData("s > 1 && Items.Length > 0 ? Steps.Val<int>(s + Items.Length) : Flow.Ok(1)")]
-    [InlineData(
-        "Steps.Val(2).Then<int, int>(n => s > n && Items.Length > 0 ? Steps.Val<int>(Items.Length) : Flow.Ok(1))")]
+    [InlineData("s > 1 && Items.Length > 0 ? S.Val<int>(Items.Length) : Flow.Ok(1)")]
+    [InlineData("s > 1 && Items.Length > 0 ? S.Val<int>(s + Items.Length) : Flow.Ok(1)")]
+    [InlineData("S.Val(2).Then<int, int>(n => s > n && Items.Length > 0 ? S.Val<int>(Items.Length) : Flow.Ok(1))")]
     public void Generate_Should_KeepTheOuterVariable_When_AQueryOfAnOuterConditionDeclaresItsName(string branch)
         => AssertValid(
-            "Steps.Val(3).Then<int, int>(s => "
+            "S.Val(3).Then<int, int>(s => "
                 + $"(from a in Items where a is var s && s > 0 select a).Any() ? {branch} : Flow.Ok(0))");
 
     private static void AssertValid(string body)
@@ -130,7 +129,10 @@ public class NullFactNameTests
             #nullable enable
             using System.Linq;
             using Foam;
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            public static partial class S
+            {
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+            }
             [Step] public partial record Report(int[] Items)
             {
                 private const int Limit = 3;

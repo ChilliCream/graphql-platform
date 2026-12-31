@@ -14,9 +14,12 @@ public partial class FactoryBindingTests
             {
                 private int? Execute() => Id;
             }
-            [Step] public sealed partial record Hold<T>(T Value)
+            public static partial class S
             {
-                private T Execute() => Value;
+                [Step] public sealed partial record Hold<T>(T Value)
+                {
+                    private T Execute() => Value;
+                }
             }
             """,
             "PublicSteps",
@@ -25,18 +28,22 @@ public partial class FactoryBindingTests
             """
             namespace Shop;
             internal sealed record Load(string Id);
-            internal sealed record Hold<T>(string Value);
+            internal static class S
+            {
+                internal sealed record Hold<T>(string Value);
+            }
             """,
             "InternalTypes").Run().EmitReference();
         var test = new CompilationTest("", reference: producer.EmitReference(), withImplementationOutput: true);
         test.Add(
             """
             using Foam;
+            using Shop;
             namespace App;
             [Step] public sealed partial record Read(int Id)
             {
                 private IStep<int> Execute() => new Shop.Load(Id)
-                    .Then(value => Shop.Steps.Hold(value))
+                    .Then(value => S.Hold(value))
                     .Map(value => value ?? -1);
             }
             """,
@@ -50,7 +57,7 @@ public partial class FactoryBindingTests
 
         // assert
         Assert.Equal(2, run.Input.GetTypesByMetadataName("Shop.Load").Length);
-        Assert.Equal(2, run.Input.GetTypesByMetadataName("Shop.Hold`1").Length);
+        Assert.Equal(2, run.Input.GetTypesByMetadataName("Shop.S+Hold`1").Length);
         Assert.Equal("PublicSteps", GetBoundConstructor(run).Constructor.ContainingAssembly.Name);
         Assert.Equal("PublicSteps", GetBoundMethod(run, "Hold").ContainingAssembly.Name);
         withoutShadows.AssertValid();

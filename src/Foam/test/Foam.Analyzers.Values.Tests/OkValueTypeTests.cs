@@ -15,7 +15,7 @@ public sealed class OkValueTypeTests
         using System.Linq;
         using Foam;
         using static Foam.Flow;
-        using static Steps;
+        using static SExtensions;
 
         public class Animal { public string Sound => "none"; }
         public sealed class Dog : Animal { public string Bark => "wuff"; }
@@ -63,11 +63,14 @@ public sealed class OkValueTypeTests
             public static string Name<T>(T value) => typeof(T).Name + "/" + (value is Array items ? items.Length : value);
         }
 
-        [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
-        [Step] public partial record GetInt(int Id) { private int Execute() => Id; }
-        [Step] public partial record GetName(int Id) { private string? Execute() => Id > 0 ? "name" : null; }
-        [Step] public partial record Show(string Text) { private string Execute() => Text; }
-        [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
+        public static partial class S
+        {
+            [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
+            [Step] public partial record GetInt(int Id) { private int Execute() => Id; }
+            [Step] public partial record GetName(int Id) { private string? Execute() => Id > 0 ? "name" : null; }
+            [Step] public partial record Show(string Text) { private string Execute() => Text; }
+            [Step] public partial record Echo<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
+        }
         [Step] public partial record Caller(int Id)
         {
             private static int[] Own { get; } = { 1, 2 };
@@ -282,8 +285,11 @@ public sealed class OkValueTypeTests
             """
             using Foam;
             namespace Shared;
-            [Step] public partial record Load(int Id) { private Item Execute() => new(Id); }
-            [Step] public partial record Pass<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
+            public static partial class S
+            {
+                [Step] public partial record Load(int Id) { private Item Execute() => new(Id); }
+                [Step] public partial record Pass<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
+            }
             public sealed record Item(int Size) { public int[] Sizes => new[] { Size }; }
             """,
             "Shared").Run();
@@ -292,7 +298,7 @@ public sealed class OkValueTypeTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Shared.Steps;
+            using static Shared.SExtensions;
             [Step] public partial record Read { private IStep<int> Execute() => {{body}}; }
             """,
             reference: MetadataReference.CreateFromImage(image.ToArray()));

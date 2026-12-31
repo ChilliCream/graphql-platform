@@ -16,47 +16,50 @@ public sealed class OkStepTests
         public sealed record Missing;
         public sealed class Writable;
 
-        [Step]
-        public sealed partial record Load(int Id)
+        public static partial class S
         {
-            private Project Execute() => new(Id);
-        }
+            [Step]
+            public sealed partial record Load(int Id)
+            {
+                private Project Execute() => new(Id);
+            }
 
-        [Step]
-        public sealed partial record Deny(int Id)
-        {
-            private Result<Project> Execute() => Error(new Denied());
-        }
+            [Step]
+            public sealed partial record Deny(int Id)
+            {
+                private Result<Project> Execute() => Error(new Denied());
+            }
 
-        [Step]
-        public sealed partial record Forward(IStep<Project> Next)
-        {
-            private IStep<Project> Execute() => Next;
-        }
+            [Step]
+            public sealed partial record Forward(IStep<Project> Next)
+            {
+                private IStep<Project> Execute() => Next;
+            }
 
-        [Step]
-        public sealed partial record ObjectInput(object Value)
-        {
-            private object Execute() => Value;
-        }
+            [Step]
+            public sealed partial record ObjectInput(object Value)
+            {
+                private object Execute() => Value;
+            }
 
-        [Step]
-        public sealed partial record ResultInput(Result<Project> Value)
-        {
-            private int Execute() => 1;
-        }
+            [Step]
+            public sealed partial record ResultInput(Result<Project> Value)
+            {
+                private int Execute() => 1;
+            }
 
-        [Step]
-        public sealed partial record CanWrite([Ensures<Writable>] Project Project)
-        {
-            private static bool Check([Proves<Writable>] Project project) => project.Id > 0;
-            private IStep<Unit> Execute() => Check(Project) ? Ok() : Error(new Denied());
-        }
+            [Step]
+            public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+            {
+                private static bool Check([Proves<Writable>] Project project) => project.Id > 0;
+                private IStep<Unit> Execute() => Check(Project) ? Ok() : Error(new Denied());
+            }
 
-        [Step]
-        public sealed partial record Write([Requires<Writable>] Project Project)
-        {
-            private Project Execute() => Project;
+            [Step]
+            public sealed partial record Write([Requires<Writable>] Project Project)
+            {
+                private Project Execute() => Project;
+            }
         }
         """;
 
@@ -186,14 +189,17 @@ public sealed class OkStepTests
         // arrange
         const string source = """
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
 
             namespace App;
 
-            [Step]
-            internal sealed partial record Load(int Id)
+            public static partial class S
             {
-                private int Execute() => Id;
+                [Step]
+                public sealed partial record Load(int Id)
+                {
+                    private int Execute() => Id;
+                }
             }
 
             internal static class Handler
@@ -232,21 +238,23 @@ public sealed class OkStepTests
     [InlineData("static System.Func<Result<Project>> Run = () => Load(1);", "Load(1)")]
     [InlineData("static object Run() => Ok(Load(1));", "Ok(Load(1))")]
     [InlineData("static Result<Project>[] Run() => [Load(1)];", "Load(1)")]
-    [InlineData("static Result<Project>[] Run(Load[] steps) => [.. steps];", ".. steps")]
-    [InlineData("static (Result<Project>, int) Run((Load, int) pair) => pair;", "pair")]
+    [InlineData("static Result<Project>[] Run(S.Load[] steps) => [.. steps];", ".. steps")]
+    [InlineData("static (Result<Project>, int) Run((S.Load, int) pair) => pair;", "pair")]
     [InlineData(
-        "static void Run(Load[] steps) { foreach (Result<Project> result in steps) { } }",
+        "static void Run(S.Load[] steps) { foreach (Result<Project> result in steps) { } }",
         "foreach (Result<Project> result in steps) { }")]
     [InlineData(
         "static System.Func<IRunnable<Project, Never>, Result<Project>> Run = Ok<Project, Never>;",
         "Ok<Project, Never>")]
-    [InlineData("static ObjectInput Run() => ObjectInput(Ok(Load(1)));", "Ok(Load(1))")]
-    [InlineData("static ResultInput Run() => ResultInput(Load(1));", "Load(1)")]
+    [InlineData("static S.ObjectInput Run() => ObjectInput(Ok(Load(1)));", "Ok(Load(1))")]
+    [InlineData("static S.ResultInput Run() => ResultInput(Load(1));", "Load(1)")]
     [InlineData("static bool Run() => ((Result<Project>)Load(1)) is { };", "(Result<Project>)Load(1)")]
     [InlineData("static int Run() => ((Result<Project>)Load(1)) switch { _ => 0 };", "(Result<Project>)Load(1)")]
     [InlineData("static Result<Project> Run() { Result<Project> Local() => Load(1); return Local(); }", "Load(1)")]
     [InlineData("static string Run() => $\"{(Result<Project>)Load(1)}\";", "(Result<Project>)Load(1)")]
-    [InlineData("static Result<Project> Run() => (Result<Project>)default(Load)!;", "(Result<Project>)default(Load)!")]
+    [InlineData(
+        "static Result<Project> Run() => (Result<Project>)default(S.Load)!;",
+        "(Result<Project>)default(S.Load)!")]
     public async Task Analyze_Should_ReportUnexecutedStep_When_NoPlanRunsTheConversion(string member, string expected)
     {
         // arrange
@@ -255,7 +263,7 @@ public sealed class OkStepTests
             using Foam;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             internal static class Handler
             {
@@ -289,7 +297,7 @@ public sealed class OkStepTests
             using Foam;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             namespace Example;
 
@@ -426,7 +434,7 @@ public sealed class OkStepTests
             using System.Threading.Tasks;
             using Foam;
             using Projects;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             namespace Example;
 
@@ -464,7 +472,7 @@ public sealed class OkStepTests
             using Foam;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             namespace App;
 

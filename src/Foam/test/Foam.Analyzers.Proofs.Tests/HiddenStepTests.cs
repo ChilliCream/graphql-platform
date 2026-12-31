@@ -26,22 +26,25 @@ public sealed class HiddenStepTests
         public sealed record NameTaken(string Name);
         public sealed class Writable;
 
-        [Step] public readonly partial record struct GetProjectById(int Id)
+        public static partial class S
         {
-            private Project Execute() => new(Id, "Draft", Id == 1);
-        }
+            [Step] public readonly partial record struct GetProjectById(int Id)
+            {
+                private Project Execute() => new(Id, "Draft", Id == 1);
+            }
 
-        [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
-        {
-            private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
+            [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+            {
+                private static bool IsWritable([Proves<Writable>] Project project) => project.IsWritable;
 
-            private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
-        }
+                private IStep<Unit> Execute() => IsWritable(Project) ? Ok() : Error(new AccessDenied(Project.Id));
+            }
 
-        [Step] public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
-        {
-            private Result<Project> Execute()
-                => Name == "Taken" ? Error(new NameTaken(Name)) : Ok(Project with { Name = Name });
+            [Step] public readonly partial record struct Rename([Requires<Writable>] Project Project, string Name)
+            {
+                private Result<Project> Execute()
+                    => Name == "Taken" ? Error(new NameTaken(Name)) : Ok(Project with { Name = Name });
+            }
         }
         """;
 
@@ -58,8 +61,8 @@ public sealed class HiddenStepTests
                 "((IStep<Project>?)Rename(project, Name) ?? Stored.Field)!",
                 "new IStep<Project>[] { Id == 1 ? Rename(project, Name) : Stored.Field }[0]",
                 "new IStep<Project>[] { Id switch { 1 => Rename(project, Name), _ => Stored.Field } }[0]",
-                "new IStep<Project>[] { new Rename(project, Name) }[0]",
-                "((IStep<Project>)new Rename[] { new(project, Name) }[0])!",
+                "new IStep<Project>[] { new S.Rename(project, Name) }[0]",
+                "((IStep<Project>)new S.Rename[] { new(project, Name) }[0])!",
                 "new IStep<Project>[] { Stored.Template with { Project = project, Name = Name } }[0]",
                 "new Forwarded(Rename(project, Name))",
                 ArrayElement + ".Map(value => value)"
@@ -267,7 +270,7 @@ public sealed class HiddenStepTests
             using Foam;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
 
             namespace App;
 
@@ -297,7 +300,7 @@ public sealed class HiddenStepTests
                 public static readonly IStep<Project> Field = Ok(new Project(9, "field", false));
                 public static readonly IStep<Project>[] Items = [Ok(new Project(9, "array", false))];
                 public static IStep<Project>? Maybe => Ok(new Project(9, "property", false));
-                public static Rename Template => new(new Project(9, "placeholder", false), "placeholder");
+                public static S.Rename Template => new(new Project(9, "placeholder", false), "placeholder");
             }
 
             public static class Probe

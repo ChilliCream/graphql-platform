@@ -22,40 +22,43 @@ public sealed class DeclaredWrapperValueTests
             public string? Label => Size > 0 ? "label" : null;
             public override string ToString() => Name;
         }
-        [Step] public partial record Load(int Id) { private int Execute() => Id; }
-        [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
-        [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Timed(IStep<int> Next) { private IStep<int> Execute() => Next; }
-        [Step] public partial record Named(IStep<string?> Next) { private IStep<string?> Execute() => Next; }
-        [Step] public partial record Paired(IStep<(int A, string B)> Next)
+        public static partial class S
         {
-            private IStep<(int A, string B)> Execute() => Next;
-        }
-        [Step] public partial record Boxed(IStep<Crate> Next) { private IStep<Crate> Execute() => Next; }
-        [Step] public partial record Both(IStep<(Crate First, Crate Second)> Next)
-        {
-            private IStep<(Crate First, Crate Second)> Execute() => Next;
-        }
-        // The names stand in the other order, the values do not.
-        [Step] public partial record Renamed(IStep<(Crate Second, Crate First)> Next)
-        {
-            private IStep<(Crate Second, Crate First)> Execute() => Steps.Both(Next);
-        }
-        [Step] public partial record Swapped(IStep<(Crate First, Crate Second)> Next)
-        {
-            private IStep<(Crate First, Crate Second)> Execute() => Next.Map((a, b) => (b, a));
-        }
-        [Step] public partial record Nested(IStep<((Crate A, Crate B) Pair, Crate Last)> Next)
-        {
-            private IStep<((Crate A, Crate B) Pair, Crate Last)> Execute() => Next;
-        }
-        [Step] public sealed partial record Allow([Ensures<Writable>] Crate Value)
-        {
-            private static bool IsWritable([Proves<Writable>] Crate value) => value.Size > 0;
+            [Step] public partial record Load(int Id) { private int Execute() => Id; }
+            [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
+            [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Timed(IStep<int> Next) { private IStep<int> Execute() => Next; }
+            [Step] public partial record Named(IStep<string?> Next) { private IStep<string?> Execute() => Next; }
+            [Step] public partial record Paired(IStep<(int A, string B)> Next)
+            {
+                private IStep<(int A, string B)> Execute() => Next;
+            }
+            [Step] public partial record Boxed(IStep<Crate> Next) { private IStep<Crate> Execute() => Next; }
+            [Step] public partial record Both(IStep<(Crate First, Crate Second)> Next)
+            {
+                private IStep<(Crate First, Crate Second)> Execute() => Next;
+            }
+            // The names stand in the other order, the values do not.
+            [Step] public partial record Renamed(IStep<(Crate Second, Crate First)> Next)
+            {
+                private IStep<(Crate Second, Crate First)> Execute() => S.Both(Next);
+            }
+            [Step] public partial record Swapped(IStep<(Crate First, Crate Second)> Next)
+            {
+                private IStep<(Crate First, Crate Second)> Execute() => Next.Map((a, b) => (b, a));
+            }
+            [Step] public partial record Nested(IStep<((Crate A, Crate B) Pair, Crate Last)> Next)
+            {
+                private IStep<((Crate A, Crate B) Pair, Crate Last)> Execute() => Next;
+            }
+            [Step] public sealed partial record Allow([Ensures<Writable>] Crate Value)
+            {
+                private static bool IsWritable([Proves<Writable>] Crate value) => value.Size > 0;
 
-            private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error(new Denied());
+                private IStep<Unit> Execute() => IsWritable(Value) ? Ok() : Error(new Denied());
+            }
+            [Step] public partial record Write([Requires<Writable>] Crate Value) { private string Execute() => Value.Name; }
         }
-        [Step] public partial record Write([Requires<Writable>] Crate Value) { private string Execute() => Value.Name; }
         public sealed record Denied;
         """;
 
@@ -82,8 +85,8 @@ public sealed class DeclaredWrapperValueTests
     [InlineData("Nested(WhenAll(WhenAll(GetCrate(Id), GetCrate(1)), GetCrate(2))).Then((p, c) => Allow(c).Then(_ => Write(c)))")]
     [InlineData("from c in GetCrate(Id) where Allow(c) from y in Nested(WhenAll(WhenAll(Ok(c), GetCrate(1)), GetCrate(2))).Then((p, l) => Ok(p).Then((a, b) => Write(a))) select y")]
     // The wrapper is referenced, and the leaf stands next to the composition.
-    [InlineData("Both(WhenAll(App.Steps.GetOwn(Id), GetCrate(1))).Then((a, b) => Allow(a).Then(_ => Write(a)))")]
-    [InlineData("Renamed(WhenAll(App.Steps.GetOwn(Id), App.Steps.GetOwn(1))).Then((a, b) => Allow(b).Then(_ => Write(b)))")]
+    [InlineData("Both(WhenAll(App.S.GetOwn(Id), GetCrate(1))).Then((a, b) => Allow(a).Then(_ => Write(a)))")]
+    [InlineData("Renamed(WhenAll(App.S.GetOwn(Id), App.S.GetOwn(1))).Then((a, b) => Allow(b).Then(_ => Write(b)))")]
     public async Task Generate_Should_UseTheDeclaredValue_When_AWrapperKeepsTheValueOfItsChild(string body)
     {
         foreach (var isReferenced in new[] { false, true })
@@ -103,7 +106,7 @@ public sealed class DeclaredWrapperValueTests
     [InlineData("from c in GetCrate(Id) where Allow(c) from y in Swapped(WhenAll(Ok(c), GetCrate(1))).Then((a, b) => Write(a)) select y")]
     [InlineData("from c in GetCrate(Id) where Allow(c) from y in Nested(WhenAll(WhenAll(Ok(c), GetCrate(1)), GetCrate(2))).Then((p, l) => Write(l)) select y")]
     [InlineData("from c in GetCrate(Id) where Allow(c) from y in Nested(WhenAll(WhenAll(Ok(c), GetCrate(1)), GetCrate(2))).Then((p, l) => Ok(p).Then((a, b) => Write(b))) select y")]
-    [InlineData("Both(WhenAll(App.Steps.GetOwn(Id), App.Steps.GetOwn(1))).Then((a, b) => Allow(a).Then(_ => Write(b)))")]
+    [InlineData("Both(WhenAll(App.S.GetOwn(Id), App.S.GetOwn(1))).Then((a, b) => Allow(a).Then(_ => Write(b)))")]
     public async Task Generate_Should_RequireTheCheck_When_TheValueOfTheWrapperIsUnchecked(string body)
     {
         foreach (var isReferenced in new[] { false, true })
@@ -125,11 +128,14 @@ public sealed class DeclaredWrapperValueTests
             using Foam;
             using Lib;
             using static Foam.Flow;
-            using static Lib.Steps;
+            using static Lib.SExtensions;
 
             namespace App;
 
-            [Step] public partial record GetOwn(int Id) { private Crate Execute() => new(Id); }
+            public static partial class S
+            {
+                [Step] public partial record GetOwn(int Id) { private Crate Execute() => new(Id); }
+            }
             [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {{body}}; }
             """;
 }

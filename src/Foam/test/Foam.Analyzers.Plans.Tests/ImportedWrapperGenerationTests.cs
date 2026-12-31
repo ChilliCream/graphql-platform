@@ -9,15 +9,18 @@ namespace Foam.Analyzers.Tests;
 public class ImportedWrapperGenerationTests
 {
     [Theory]
-    [InlineData("Steps.Echo(Steps.Echo(Flow.Ok<string?>(\"s\" + x)))")]
-    [InlineData("Library.Steps.Echo(Flow.Ok<string?>(\"s\" + x))")]
+    [InlineData("S.Echo(S.Echo(Flow.Ok<string?>(\"s\" + x)))")]
+    [InlineData("Library.S.Echo(Flow.Ok<string?>(\"s\" + x))")]
     public void Generate_Should_PreserveTheForwardedType_When_AWrapperConsumesANullableChild(string child)
     {
         // arrange
         const string wrapper = """
-            [Step] public sealed partial record Echo<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child;
+                [Step] public sealed partial record Echo<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child;
+                }
             }
             """;
         var reference = new CompilationTest("using Foam; namespace Library; " + wrapper, "Library")
@@ -26,11 +29,12 @@ public class ImportedWrapperGenerationTests
         var test = new CompilationTest(
             $$"""
             using Foam;
+            using Library;
             {{wrapper}}
             [Step] public sealed partial record Number(int Value) { private int Execute() => Value; }
             [Step] public sealed partial record Report
             {
-                private IStep<int> Execute() => Steps.Number(3).Then(x => {{child}}).Map(s => s?.Length ?? 0);
+                private IStep<int> Execute() => new Number(3).Then(x => {{child}}).Map(s => s?.Length ?? 0);
             }
             """,
             reference: reference);
@@ -59,7 +63,7 @@ public class ImportedWrapperGenerationTests
     [InlineData("NestedGeneric", false, "Wrappers.Steps.Guarded(new Read())", false, true)]
     [InlineData("Guarded", false, "Steps.Echo(42)", false, true)]
     [InlineData("Guarded", false, "new DoWork()", false, true, "Unit")]
-    [InlineData("Timeout", false, "Steps.Echo(42)", false, true, "int", true)]
+    [InlineData("Timeout", false, "new Echo<int>(42)", false, true, "int", true)]
     [InlineData("Timeout", false, "new DoWork()", false, true, "Unit", true)]
     public async Task Generate_Should_CompileTheOutput_When_AnImportedWrapperIsGenericOrNested(
         string factory,
@@ -143,23 +147,27 @@ public class ImportedWrapperGenerationTests
             """
             using Foam;
             namespace Library;
-            [Step] public sealed partial record Echo<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child;
+                [Step] public sealed partial record Echo<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child;
+                }
             }
             """,
             "Library").Run().EmitReference();
         var test = new CompilationTest(
             $$"""
             using Foam;
+            using Library;
             [Step] public sealed partial record Number(int Value)
             {
                 private int Execute() => Value;
             }
             [Step] public sealed partial record Report
             {
-                private IStep<int> Execute() => Steps.Number(1).Map(x => {{projection}})
-                    .Then(y => Library.Steps.Echo(Flow.Ok(y)));
+                private IStep<int> Execute() => new Number(1).Map(x => {{projection}})
+                    .Then(y => Library.S.Echo(Flow.Ok(y)));
                 private static T Identity<T>(T value) => value;
             }
             """,
@@ -169,7 +177,7 @@ public class ImportedWrapperGenerationTests
 
         run.AssertValid();
         Assert.Empty(await run.AnalyzeAsync());
-        Assert.Contains("global::Library.Echo<global::System.Int32>", run.GetSource("Foam.PlanNodes.Report.0"));
+        Assert.Contains("global::Library.S.Echo<global::System.Int32>", run.GetSource("Foam.PlanNodes.Report.0"));
         run.EmitReference();
     }
 
@@ -592,19 +600,23 @@ public class ImportedWrapperGenerationTests
             """
             using Foam;
             namespace Library;
-            [Step] public sealed partial record Inspect<TValue, TData>(IStep<TValue> Child, TData Data)
+            public static partial class S
             {
-                private IStep<TValue> Execute() => Child;
+                [Step] public sealed partial record Inspect<TValue, TData>(IStep<TValue> Child, TData Data)
+                {
+                    private IStep<TValue> Execute() => Child;
+                }
             }
             """,
             "FactoryLibrary").Run().EmitReference(metadataOnly: true);
         var consumer = new CompilationTest(
             """
             using Foam;
+            using Library;
             [Step] public sealed partial record Report
             {
                 private IStep<int> Execute() => Flow.Ok(3)
-                    .Then(x => Library.Steps.Inspect<string?, int>(Flow.Ok<string?>("v" + x), x))
+                    .Then(x => Library.S.Inspect<string?, int>(Flow.Ok<string?>("v" + x), x))
                     .Map(s => s?.Length ?? 0);
             }
             """,
@@ -616,7 +628,7 @@ public class ImportedWrapperGenerationTests
         // assert
         run.AssertValid();
         var factory = Assert.Single(
-            run.Input.GetTypeByMetadataName("Library.Steps")!.GetMembers("Inspect").OfType<IMethodSymbol>());
+            run.Input.GetTypeByMetadataName("Library.SExtensions")!.GetMembers("Inspect").OfType<IMethodSymbol>());
         var result = Assert.IsType<INamedTypeSymbol>(factory.ReturnType, exactMatch: false);
         Assert.Equal(
             factory.TypeParameters.ToArray(),
@@ -814,23 +826,27 @@ public class ImportedWrapperGenerationTests
             using Foam;
             namespace Wrappers;
 
-            [Step] public sealed partial record Guarded<T>(IStep<T> Body)
+            public static partial class S
             {
-                private IStep<T> Execute() => Body;
-            }
-            [Step] public sealed partial record Pair<T>(IStep<T> Body, int Label)
-            {
-                private IStep<T> Execute() => Body;
-            }
-            [Step] public sealed partial record FixedPair(IStep<int> Body, int Label)
-            {
-                private IStep<int> Execute() => Body;
+                [Step] public sealed partial record Guarded<T>(IStep<T> Body)
+                {
+                    private IStep<T> Execute() => Body;
+                }
+                [Step] public sealed partial record Pair<T>(IStep<T> Body, int Label)
+                {
+                    private IStep<T> Execute() => Body;
+                }
+                [Step] public sealed partial record FixedPair(IStep<int> Body, int Label)
+                {
+                    private IStep<int> Execute() => Body;
+                }
             }
             """;
         var reference = imported ? CreateProducer().EmitReference(metadataOnly: true) : null;
-        var composition = plan.Replace("WRAPPERS", "Wrappers.Steps", StringComparison.Ordinal)
+        var factory = imported ? "Wrappers.Steps" : "Wrappers.S";
+        var composition = plan.Replace("WRAPPERS", factory, StringComparison.Ordinal)
             .Replace("OTHER", imported ? "new Read()" : "1", StringComparison.Ordinal);
-        const string call = "Wrappers.Steps.Guarded(new Read())";
+        var call = $"{factory}.Guarded(new Read())";
 
         // act
         var plain = Compile(composition.Replace("CALL", call, StringComparison.Ordinal));
@@ -860,6 +876,7 @@ public class ImportedWrapperGenerationTests
             var test = new CompilationTest(
                 $$"""
                 using Foam;
+                {{(imported ? "" : "using Wrappers;")}}
                 namespace Application;
 
                 public sealed record Lost;
@@ -899,29 +916,32 @@ public class ImportedWrapperGenerationTests
 
                 private IStep<Unit> Execute() => IsWritable(Project) ? Flow.Ok() : Flow.Error("unchecked");
             }
-            [Step] public sealed partial record ReadAs<T>([Requires<Writable>] Project Project)
+            public static partial class S
             {
-                private T Execute() => default!;
-            }
-            [Step] public sealed partial record Pair<T>(IStep<T> Body, int Label)
-            {
-                private IStep<T> Execute() => Body;
-            }
-            [Step] public sealed partial record FixedPair(IStep<int> Body, int Label)
-            {
-                private IStep<int> Execute() => Body;
+                [Step] public sealed partial record ReadAs<T>([Requires<Writable>] Project Project)
+                {
+                    private T Execute() => default!;
+                }
+                [Step] public sealed partial record Pair<T>(IStep<T> Body, int Label)
+                {
+                    private IStep<T> Execute() => Body;
+                }
+                [Step] public sealed partial record FixedPair(IStep<int> Body, int Label)
+                {
+                    private IStep<int> Execute() => Body;
+                }
             }
             """;
         var reference = imported ? new CompilationTest(library, "Wrappers").Run().EmitReference() : null;
-        var composition = plan.Replace("WRAPPERS", "Wrappers.Steps", StringComparison.Ordinal)
+        var composition = plan.Replace("WRAPPERS", "Wrappers.S", StringComparison.Ordinal)
             .Replace("OTHER", "1", StringComparison.Ordinal);
-        const string call = "Wrappers.Steps.ReadAs(Project)";
+        const string call = "Wrappers.S.ReadAs(Project)";
 
         // act
         var plain = Compile(composition.Replace("CALL", call, StringComparison.Ordinal));
         var suppressed = Compile(composition.Replace("CALL", call + "!", StringComparison.Ordinal));
         var repaired = Compile(
-            composition.Replace("CALL", "Wrappers.Steps.ReadAs<int>(Project)!", StringComparison.Ordinal));
+            composition.Replace("CALL", "Wrappers.S.ReadAs<int>(Project)!", StringComparison.Ordinal));
 
         // assert
         Assert.Equal(["CS0411", "FOAM206", "FOAM401"], plain);
@@ -1120,7 +1140,7 @@ public class ImportedWrapperGenerationTests
         42,
         false,
         true)]
-    [InlineData("Steps.Echo(42).Timeout(System.TimeSpan.FromSeconds(5))", 42, false, true)]
+    [InlineData("new Echo<int>(42).Timeout(System.TimeSpan.FromSeconds(5))", 42, false, true)]
     [InlineData("Wrappers.Steps.NestedGeneric(Wrappers.Steps.Guarded(new Read()))", 42)]
     [InlineData("Wrappers.Steps.Guarded(Steps.Echo(42))", 42)]
     [InlineData("Wrappers.Steps.Guarded(Wrappers.Steps.Pair(new Read(), new Read()))", 42)]

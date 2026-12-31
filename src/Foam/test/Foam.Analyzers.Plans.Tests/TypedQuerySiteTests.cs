@@ -9,16 +9,19 @@ public class TypedQuerySiteTests
         using Number = System.Int32;
         using static Foam.Flow;
 
-        [Step]
-        internal readonly partial record struct Read(int Value)
+        public static partial class S
         {
-            private Result<int> Execute() => Ok(Value);
-        }
+            [Step]
+            internal readonly partial record struct Read(int Value)
+            {
+                private Result<int> Execute() => Ok(Value);
+            }
 
-        [Step]
-        internal readonly partial record struct Check(int Value)
-        {
-            private Result<Unit> Execute() => Ok();
+            [Step]
+            internal readonly partial record struct Check(int Value)
+            {
+                private Result<Unit> Execute() => Ok();
+            }
         }
 
         internal static class QueryExtensions
@@ -32,11 +35,11 @@ public class TypedQuerySiteTests
         {
             private IStep<int> Execute()
                 => ChooseFirst
-                    ? (from Number value in Steps.Read(11)
-                       where Steps.Check(value)
+                    ? (from Number value in S.Read(11)
+                       where S.Check(value)
                        select value)
-                    : (from value in Steps.Read(22).Map(static value => value)
-                       where Steps.Check(value)
+                    : (from value in S.Read(22).Map(static value => value)
+                       where S.Check(value)
                        select value);
         }
 
@@ -45,13 +48,13 @@ public class TypedQuerySiteTests
         {
             private IStep<int> Execute()
                 => ChooseFirst
-                    ? (from start in Steps.Read(10)
-                       from Number value in Steps.Read(start + 1)
-                       where Steps.Check(value)
+                    ? (from start in S.Read(10)
+                       from Number value in S.Read(start + 1)
+                       where S.Check(value)
                        select value)
-                    : (from start in Steps.Read(20)
-                       from value in Steps.Read(start + 2).Map(static value => value)
-                       where Steps.Check(value)
+                    : (from start in S.Read(20)
+                       from value in S.Read(start + 2).Map(static value => value)
+                       where S.Check(value)
                        select value);
         }
         """;
@@ -75,8 +78,10 @@ public class TypedQuerySiteTests
             return issue.Properties["foam.composition"];
         }));
         Assert.Equal(
-            [("FOAM206", "? (from Number value in Steps.Read(11)", "from"),
-                ("FOAM206", "from Number value in Steps.Read(start + 1)", "from")],
+            [
+                ("FOAM206", "? (from Number value in S.Read(11)", "from"),
+                ("FOAM206", "from Number value in S.Read(start + 1)", "from")
+            ],
             issues.Except(run.GeneratorDiagnostics).Select(issue =>
             {
                 var text = issue.Location.SourceTree!.GetText(TestContext.Current.CancellationToken);

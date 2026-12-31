@@ -8,16 +8,19 @@ public partial class FactoryBindingTests
 
         [Step] public partial record Wrap(IStep<int> Child)
         {
-            private IStep<int> Execute() => Child.Then(Steps.Load);
+            private IStep<int> Execute() => Child.Then(id => S.Load(id));
         }
         """;
 
     private const string Reader = """
         using Foam;
         namespace App;
-        [Step] public partial record Start(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Flow.Ok(Id);
+            [Step] public partial record Start(int Id)
+            {
+                private Result<int> Execute() => Flow.Ok(Id);
+            }
         }
         [Step] public partial record Read(int Id)
         {
@@ -26,9 +29,13 @@ public partial class FactoryBindingTests
         """;
 
     [Theory]
-    [InlineData("Generated", "Steps.Start(Id)", false, "new Missing()", "Alpha.Missing")]
+    [InlineData("Generated", "S.Start(Id)", false, "new Missing()", "Alpha.Missing")]
     [InlineData("Bound", "Flow.Ok(Id)", false, "new Missing()", "Alpha.Missing")]
-    [InlineData("GeneratedNameable", "Steps.Start(Id)", false, "new System.InvalidOperationException()",
+    [InlineData(
+        "GeneratedNameable",
+        "S.Start(Id)",
+        false,
+        "new System.InvalidOperationException()",
         "System.InvalidOperationException")]
     [InlineData("BoundGlobal", "Flow.Ok(Id)", true, "new Missing()", "Alpha.Missing")]
     public async Task Link_Should_FollowTheVisibleExtension_When_ANearerWrapperAppearsAndDisappears(
@@ -39,12 +46,14 @@ public partial class FactoryBindingTests
         string? importedError)
     {
         // arrange
-        var producer = new CompilationTest(Alpha.Replace("new Missing()", failure) + Wrap, "Producer").Run();
-        var test = new CompilationTest(Beta + Wrap,
+        var producer = new CompilationTest(
+            GroupSteps(Alpha.Replace("new Missing()", failure) + Wrap),
+            "Producer").Run();
+        var test = new CompilationTest(
+            GroupSteps(Beta + Wrap),
             reference: WithRemoteAlias(producer.EmitReference(metadataOnly: true), global));
         var source = "extern alias Remote;\nusing Remote::Alpha;\n" + Reader.Replace("RECEIVER", receiver);
-        var nearer = (Beta + Wrap).Replace("namespace Beta;", "namespace App;")
-            .Replace("Deleted", "Removed");
+        var nearer = GroupSteps(Beta + Wrap).Replace("namespace Beta;", "namespace App;").Replace("Deleted", "Removed");
         test.Add(source, "Read.cs");
         var original = test.Run();
 
@@ -74,9 +83,11 @@ public partial class FactoryBindingTests
     public async Task Link_Should_UseTheVisibleExtension_When_AGlobalNamespaceImportChanges()
     {
         // arrange
-        var test = new CompilationTest(Beta + Wrap);
-        test.Add(Alpha + Wrap.Replace("IStep<int> Child", "IStep<int> Child, int Optional = 0"), "Alpha.cs");
-        test.Add(Reader.Replace("RECEIVER", "Steps.Start(Id)"), "Read.cs");
+        var test = new CompilationTest(GroupSteps(Beta + Wrap));
+        test.Add(
+            GroupSteps(Alpha + Wrap.Replace("IStep<int> Child", "IStep<int> Child, int Optional = 0")),
+            "Alpha.cs");
+        test.Add(Reader.Replace("RECEIVER", "S.Start(Id)"), "Read.cs");
         test.Add("global using Alpha;", "Imports.cs");
         var original = test.Run();
 
@@ -104,21 +115,21 @@ public partial class FactoryBindingTests
     }
 
     [Theory]
-    [InlineData("FirstInput", "int Id, IStep<int> Child", "Child.Then(_ => Steps.Load(Id))")]
+    [InlineData("FirstInput", "int Id, IStep<int> Child", "Child.Then(_ => S.Load(Id))")]
     public async Task Link_Should_KeepTheImportedExtension_When_TheNearerWrapperCannotApply(
         string caseName,
         string inputs,
         string body)
     {
         // arrange
-        var producer = new CompilationTest(Alpha + Wrap, "Producer").Run();
-        var local = (Beta + Wrap).Replace("namespace Beta;", "namespace App;")
+        var producer = new CompilationTest(GroupSteps(Alpha + Wrap), "Producer").Run();
+        var local = GroupSteps(Beta + Wrap)
+            .Replace("namespace Beta;", "namespace App;")
             .Replace("IStep<int> Child", inputs)
-            .Replace("Child.Then(Steps.Load)", body);
+            .Replace("Child.Then(id => S.Load(id))", body);
         var test = new CompilationTest(local,
             reference: WithRemoteAlias(producer.EmitReference(metadataOnly: true), global: true));
-        test.Add("extern alias Remote;\nusing Remote::Alpha;\n" + Reader.Replace("RECEIVER", "Steps.Start(Id)"),
-            "Read.cs");
+        test.Add("extern alias Remote;\nusing Remote::Alpha;\n" + Reader.Replace("RECEIVER", "S.Start(Id)"), "Read.cs");
 
         // act
         var run = test.Run();
@@ -133,11 +144,13 @@ public partial class FactoryBindingTests
     public async Task Link_Should_ReportAnOpaqueCall_When_ExtensionsCompeteInOneUsingGroup()
     {
         // arrange
-        var producer = new CompilationTest(Alpha + Wrap, "Producer").Run();
-        var test = new CompilationTest(Beta + Wrap,
+        var producer = new CompilationTest(GroupSteps(Alpha + Wrap), "Producer").Run();
+        var test = new CompilationTest(
+            GroupSteps(Beta + Wrap),
             reference: WithRemoteAlias(producer.EmitReference(metadataOnly: true), global: true));
-        test.Add("extern alias Remote;\nusing Remote::Alpha;\nusing Beta;\n"
-            + Reader.Replace("RECEIVER", "Steps.Start(Id)"), "Read.cs");
+        test.Add(
+            "extern alias Remote;\nusing Remote::Alpha;\nusing Beta;\n" + Reader.Replace("RECEIVER", "S.Start(Id)"),
+            "Read.cs");
 
         // act
         var run = test.Run();
@@ -155,7 +168,7 @@ public partial class FactoryBindingTests
 
     [Theory]
     [InlineData("Instance", "public IStep<int> Wrap() => Flow.Ok(Id);", "")]
-    [InlineData("Concrete", "", "Start")]
+    [InlineData("Concrete", "", "S.Start")]
     [InlineData("Typed", "", "IStep<int, Never>")]
     public async Task Link_Should_ReportAnOpaqueCall_When_AnAuthoredMethodWins(
         string caseName,
@@ -163,10 +176,11 @@ public partial class FactoryBindingTests
         string authoredReceiver)
     {
         // arrange
-        var producer = new CompilationTest(Alpha + Wrap, "Producer").Run();
-        var test = new CompilationTest(Beta + Wrap,
+        var producer = new CompilationTest(GroupSteps(Alpha + Wrap), "Producer").Run();
+        var test = new CompilationTest(
+            GroupSteps(Beta + Wrap),
             reference: WithRemoteAlias(producer.EmitReference(metadataOnly: true), global: true));
-        var source = Reader.Replace("RECEIVER", "Steps.Start(Id)");
+        var source = Reader.Replace("RECEIVER", "S.Start(Id)");
         if (instance.Length > 0)
         {
             source = source.Replace("private Result<int> Execute()", instance + "\n    private Result<int> Execute()");

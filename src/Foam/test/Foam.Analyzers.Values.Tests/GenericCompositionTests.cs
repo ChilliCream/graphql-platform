@@ -20,9 +20,12 @@ public sealed class GenericCompositionTests
         // arrange
         var test = new CompilationTest($$"""
             using Foam;
-            [Step] public partial record A(int X) { private int Execute() => X; }
-            [Step] public partial record Gen<T>(IStep<T> Child) { private IStep<T> Execute() => {{body}}; }
-            [Step] public partial record Read { private IStep<int> Execute() => Steps.Gen(Steps.A(5)).Map(x => x + 1); }
+            public static partial class S
+            {
+                [Step] public partial record A(int X) { private int Execute() => X; }
+                [Step] public partial record Gen<T>(IStep<T> Child) { private IStep<T> Execute() => {{body}}; }
+            }
+            [Step] public partial record Read { private IStep<int> Execute() => S.Gen(S.A(5)).Map(x => x + 1); }
             """);
 
         // act
@@ -38,19 +41,22 @@ public sealed class GenericCompositionTests
         // arrange
         var test = new CompilationTest("""
             using Foam;
-            [Step] public partial record Gen<A, B>(IStep<A> Child, B Second)
+            public static partial class S
             {
-                private IStep<A> Execute() => Child.Map(value => (value, Second)).Map(pair => pair.value);
-            }
-            [Step] public partial record Swap<A, B>(IStep<A> Child, B Second)
-            {
-                private IStep<A> Execute() => Child.Then(first =>
-                    Steps.Gen<B, A>(Flow.Ok<B>(Second), first).Map(second =>
-                        System.Collections.Generic.EqualityComparer<B>.Default.Equals(second, Second) ? first : default!));
+                [Step] public partial record Gen<A, B>(IStep<A> Child, B Second)
+                {
+                    private IStep<A> Execute() => Child.Map(value => (value, Second)).Map(pair => pair.value);
+                }
+                [Step] public partial record Swap<A, B>(IStep<A> Child, B Second)
+                {
+                    private IStep<A> Execute() => Child.Then(first =>
+                        S.Gen<B, A>(Flow.Ok<B>(Second), first).Map(second =>
+                            System.Collections.Generic.EqualityComparer<B>.Default.Equals(second, Second) ? first : default!));
+                }
             }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.Swap<int, string>(Flow.Ok(5), "abc").Map(x => x + 1);
+                private IStep<int> Execute() => S.Swap<int, string>(Flow.Ok(5), "abc").Map(x => x + 1);
             }
             """);
 
@@ -77,13 +83,16 @@ public sealed class GenericCompositionTests
             using Foam;
             public record T(int Value);
             public sealed class Outer<T> { public record Inner<U>(U Value); }
-            [Step] public partial record Gen<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Map(value => (value, 1)).Map(pair => pair.value);
+                [Step] public partial record Gen<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(value => (value, 1)).Map(pair => pair.value);
+                }
             }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.Gen<{{type}}>(Flow.Ok<{{type}}>({{value}})).Map(x => {{project}});
+                private IStep<int> Execute() => S.Gen<{{type}}>(Flow.Ok<{{type}}>({{value}})).Map(x => {{project}});
             }
             """);
 
@@ -114,8 +123,11 @@ public sealed class GenericCompositionTests
             $$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Same<T>(T Value) { private T Execute() => Value; }
+            using static SExtensions;
+            public static partial class S
+            {
+                [Step] public partial record Same<T>(T Value) { private T Execute() => Value; }
+            }
             [Step] public partial record Read { private IStep<int> Execute() => {{body}}; }
             """);
 
@@ -142,8 +154,11 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            using static SExtensions;
+            public static partial class S
+            {
+                [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            }
             [Step] public partial record Read
             {
                 private IStep<int> Execute() => ForEach(new[] { 2, 3 }, l => Same(l)).Map(x => {{project}});
@@ -174,13 +189,16 @@ public sealed class GenericCompositionTests
             using System.Collections.Generic;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Max<T>(T Left, T Right)
+            using static SExtensions;
+            public static partial class S
             {
-                private T Execute() => Comparer<T>.Default.Compare(Left, Right) < 0 ? Right : Left;
+                [Step] public partial record Max<T>(T Left, T Right)
+                {
+                    private T Execute() => Comparer<T>.Default.Compare(Left, Right) < 0 ? Right : Left;
+                }
+                [Step] public partial record Both<T>(T Left, T Right) { private List<T> Execute() => [Left, Right]; }
+                [Step] public partial record Last<T>(T First, T Second, T Third) { private T Execute() => Third; }
             }
-            [Step] public partial record Both<T>(T Left, T Right) { private List<T> Execute() => [Left, Right]; }
-            [Step] public partial record Last<T>(T First, T Second, T Third) { private T Execute() => Third; }
             [Step] public partial record Read { private IStep<int> Execute() => {{body}}; }
             """);
 
@@ -199,8 +217,11 @@ public sealed class GenericCompositionTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Both<T>(T Left, T Right) { private T Execute() => Left; }
+            using static SExtensions;
+            public static partial class S
+            {
+                [Step] public partial record Both<T>(T Left, T Right) { private T Execute() => Left; }
+            }
             [Step] public partial record Read
             {
                 private IStep<object> Execute() => ForEach(new[] { 1 }, l => Both(l, "a")).Map(x => (object)x);
@@ -229,13 +250,16 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Same<T>(T Value) { private ValueTask<T> Execute() => new(Value); }
-            [Step] public partial record Gen<T>(IStep<T> Child)
+            using static SExtensions;
+            public static partial class S
             {
-                private IStep<T> Execute() => Child
-                    .Then(value => ForEach(new[] { value }, l => Same(l)))
-                    .Map(x => x[0]);
+                [Step] public partial record Same<T>(T Value) { private ValueTask<T> Execute() => new(Value); }
+                [Step] public partial record Gen<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child
+                        .Then(value => ForEach(new[] { value }, l => Same(l)))
+                        .Map(x => x[0]);
+                }
             }
             [Step] public partial record Read { private IStep<int> Execute() => Gen(Flow.Ok(5)).Map(x => x); }
             """);
@@ -262,8 +286,11 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            using static SExtensions;
+            public static partial class S
+            {
+                [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            }
             [Step] public partial record Read { private IStep<object> Execute() => {{body}}.Map(x => (object)x!); }
             """);
 
@@ -292,8 +319,11 @@ public sealed class GenericCompositionTests
             $$"""
             using System.Threading.Tasks;
             using Foam;
-            using static Steps;
-            [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            using static SExtensions;
+            public static partial class S
+            {
+                [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            }
             [Step] public partial record Read
             {
                 private IStep<int> Execute() => Same(new[] { 5 }[0]).Then(l => Same(l)).Map(x => x);
@@ -310,27 +340,46 @@ public sealed class GenericCompositionTests
     // Validate reports FOAM312 unless one of its steps can fail.
     private const string CheckStep = """
         public record Refused;
-        [Step] public partial record Check(int Value) { private Result<int> Execute() => Value >= 0 ? Ok(Value) : Error(new Refused()); }
+        public static partial class S
+        {
+            [Step] public partial record Check(int Value) { private Result<int> Execute() => Value >= 0 ? Ok(Value) : Error(new Refused()); }
+        }
         """;
 
     [Theory]
     [InlineData("ValueTask<T>", "new(Value)", "ForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))")]
     [InlineData("ValueTask<T>", "new(Value)", "ParallelForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))")]
-    public void Generate_Should_ReportAtTheCall_When_TheOwnerDeclaresTheSameTypeParameterName(
+    [InlineData("ValueTask<T>", "new(Value)", "ForEach(new[] { 1 }, l => Same(Same(l)))", "Same(Same(l))", true)]
+    [InlineData(
+        "ValueTask<T>",
+        "new(Value)",
+        "ParallelForEach(new[] { 1 }, l => Same(Same(l)))",
+        "Same(Same(l))",
+        true)]
+    public async Task Analyze_Should_ReportAtTheCall_When_TheOwnerDeclaresTheSameTypeParameterName(
         string result,
         string value,
         string body,
-        string call)
+        string call,
+        bool grouped = false)
     {
         // arrange
+        var same = $"[Step] public partial record Same<T>(T Value) {{ private {result} Execute() => {value}; }}";
+        var leaves = grouped
+            ? "public static partial class S {\n" + same + "\n}\n" + CheckStep
+            : same
+                + """
+
+                    public record Refused;
+                    [Step] public partial record Check(int Value) { private Result<int> Execute() => Value >= 0 ? Ok(Value) : Error(new Refused()); }
+                    """;
         var test = new CompilationTest(
             $$"""
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
-            {{CheckStep}}
+            using static {{(grouped ? "SExtensions" : "Steps")}};
+            {{leaves}}
             [Step] public partial record Gen<T>(IStep<T> Child)
             {
                 private IStep<T> Execute() => Child.Then(kept => {{body}}.Map(_ => kept));
@@ -341,13 +390,22 @@ public sealed class GenericCompositionTests
         var run = test.Run();
 
         // assert
-        var diagnostic = Assert.Single(run.GeneratorDiagnostics);
+        if (grouped)
+        {
+            Assert.Empty(run.GeneratorDiagnostics);
+        }
+
+        var diagnostic = grouped ? Assert.Single(await run.AnalyzeAsync()) : Assert.Single(run.GeneratorDiagnostics);
         Assert.Equal("FOAM206", diagnostic.Id);
         Assert.Equal(
-            call,
+            grouped ? "Same" : call,
             diagnostic
                 .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
                 .ToString(diagnostic.Location.SourceSpan));
+        if (grouped)
+        {
+            Assert.Contains($"'{call}'", diagnostic.GetMessage(), StringComparison.Ordinal);
+        }
     }
 
     [Theory]
@@ -373,10 +431,16 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            using static SExtensions;
+            public static partial class S
+            {
+                [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            }
             {{CheckStep}}
-            [Step] public partial record Gen<T>(IStep<T> Child) { private IStep<T> Execute() => {{body}}; }
+            public static partial class S
+            {
+                [Step] public partial record Gen<T>(IStep<T> Child) { private IStep<T> Execute() => {{body}}; }
+            }
             [Step] public partial record Read { private IStep<int> Execute() => Gen(Flow.Ok(5)).Map(x => x); }
             """);
 
@@ -406,12 +470,18 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
-            [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
-            {{CheckStep}}
-            [Step] public partial record Gen<T>(IStep<T> Child)
+            using static SExtensions;
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Then(kept => {{body}}.Map(same => same ? kept : default!));
+                [Step] public partial record Same<T>(T Value) { private {{result}} Execute() => {{value}}; }
+            }
+            {{CheckStep}}
+            public static partial class S
+            {
+                [Step] public partial record Gen<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Then(kept => {{body}}.Map(same => same ? kept : default!));
+                }
             }
             [Step] public partial record Read { private IStep<int> Execute() => Gen(Flow.Ok(5)).Map(x => x); }
             """);
@@ -427,11 +497,14 @@ public sealed class GenericCompositionTests
         CheckStep
         + "\n"
         + """
-            [Step] public partial record Same<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Pick<T>(T Left, T Right) { private T Execute() => Right; }
-            [Step] public partial record Later<T>(T Left, T Right) { private ValueTask<T> Execute() => new(Right); }
-            [Step] public partial record Both<T>(T Left, T Right) { private List<T> Execute() => [Left, Right]; }
-            [Step] public partial record Among<T>(T Left, T Right, List<T> Others) { private T Execute() => Left; }
+            public static partial class S
+            {
+                [Step] public partial record Same<T>(T Value) { private T Execute() => Value; }
+                [Step] public partial record Pick<T>(T Left, T Right) { private T Execute() => Right; }
+                [Step] public partial record Later<T>(T Left, T Right) { private ValueTask<T> Execute() => new(Right); }
+                [Step] public partial record Both<T>(T Left, T Right) { private List<T> Execute() => [Left, Right]; }
+                [Step] public partial record Among<T>(T Left, T Right, List<T> Others) { private T Execute() => Left; }
+            }
             """;
 
     [Theory]
@@ -459,7 +532,7 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
             {{PairSteps}}
             [Step] public partial record Read { private IStep<object> Execute() => {{body}}.Map(x => (object)x); }
             """);
@@ -490,7 +563,7 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
             {{PairSteps}}
             [Step] public partial record Read { private IStep<object> Execute() => {{body}}.Map(x => (object)x); }
             """);
@@ -527,7 +600,7 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
             {{PairSteps}}
             [Step] public partial record Read { private IStep<int> Execute() => {{body}}; }
             """);
@@ -563,7 +636,7 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
             {{PairSteps}}
             [Step] public partial record Read
             {
@@ -592,9 +665,12 @@ public sealed class GenericCompositionTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
             {{PairSteps}}
-            [Step] public partial record Gen<T>(IStep<T> Child, T[] Items) { private IStep<T> Execute() => {{body}}; }
+            public static partial class S
+            {
+                [Step] public partial record Gen<T>(IStep<T> Child, T[] Items) { private IStep<T> Execute() => {{body}}; }
+            }
             [Step] public partial record Read { private IStep<int> Execute() => Gen(Flow.Ok(5), new[] { 1 }).Map(x => x); }
             """);
 
@@ -611,14 +687,17 @@ public sealed class GenericCompositionTests
         // arrange
         var test = new CompilationTest("""
             using Foam;
-            [Step] public partial record A(int Value) { private int Execute() => Value; }
-            [Step] public partial record Gen<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Map(value => (value, 1)).Map(pair => pair.value);
+                [Step] public partial record A(int Value) { private int Execute() => Value; }
+                [Step] public partial record Gen<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(value => (value, 1)).Map(pair => pair.value);
+                }
             }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.Gen(Steps.A(5).Map(v => v.ToString())).Map(x => x.Length + 5);
+                private IStep<int> Execute() => S.Gen(S.A(5).Map(v => v.ToString())).Map(x => x.Length + 5);
             }
             """);
 
@@ -635,15 +714,18 @@ public sealed class GenericCompositionTests
         // arrange
         var test = new CompilationTest("""
             using Foam;
-            [Step] public partial record A(int X) { private int Execute() => X; }
-            [Step] public partial record Gen<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Map(value => (value, 1)).Map(pair => pair.value);
+                [Step] public partial record A(int X) { private int Execute() => X; }
+                [Step] public partial record Gen<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(value => (value, 1)).Map(pair => pair.value);
+                }
+                [Step] public partial record W<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
             }
-            [Step] public partial record W<T>(IStep<T> Child) { private IStep<T> Execute() => Child; }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.W(Steps.Gen(Steps.A(5))).Map(x => x + 1);
+                private IStep<int> Execute() => S.W(S.Gen(S.A(5))).Map(x => x + 1);
             }
             """);
 
@@ -660,13 +742,16 @@ public sealed class GenericCompositionTests
         // arrange
         var test = new CompilationTest("""
             using Foam;
-            [Step] public partial record Gen<T>(IStep<T> Child)
+            public static partial class S
             {
-                private IStep<T> Execute() => Child.Map(value => (value, 1)).Map(pair => pair.value);
+                [Step] public partial record Gen<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(value => (value, 1)).Map(pair => pair.value);
+                }
             }
             [Step] public partial record Read
             {
-                private IStep<int> Execute() => Steps.Gen<string?>(Flow.Ok<string?>(null)).Map(text => text?.Length ?? 1);
+                private IStep<int> Execute() => S.Gen<string?>(Flow.Ok<string?>(null)).Map(text => text?.Length ?? 1);
             }
             """);
 
@@ -725,23 +810,26 @@ public sealed class GenericCompositionTests
             using Foam.Resilience;
             using static Foam.Flow;
             using static Foam.Resilience.Schedule;
-            using static Steps;
+            using static SExtensions;
             public sealed record Busy;
-            [Step] public partial record Later(int Value)
+            public static partial class S
             {
-                private async Task<Result<int>> Execute()
+                [Step] public partial record Later(int Value)
                 {
-                    await Task.Yield();
-                    return Value > 0 ? Ok(Value) : Error(new Busy());
+                    private async Task<Result<int>> Execute()
+                    {
+                        await Task.Yield();
+                        return Value > 0 ? Ok(Value) : Error(new Busy());
+                    }
                 }
-            }
-            [Step] public partial record Boxed<T>(IStep<T> Child)
-            {
-                private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
-            }
-            [Step] public partial record Keep<T, U>(IStep<T> Child, U Other)
-            {
-                private IStep<T> Execute() => Child.Map(v => v);
+                [Step] public partial record Boxed<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
+                }
+                [Step] public partial record Keep<T, U>(IStep<T> Child, U Other)
+                {
+                    private IStep<T> Execute() => Child.Map(v => v);
+                }
             }
             [Step] public partial record Read
             {

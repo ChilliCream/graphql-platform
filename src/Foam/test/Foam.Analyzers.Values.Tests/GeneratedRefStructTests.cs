@@ -17,9 +17,12 @@ public sealed class GeneratedRefStructTests
         namespace Stock;
 
         public sealed record Gone(int Id);
-        [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
-        [Step] public partial record Load(int Id) { private int Execute() => Id; }
-        [Step] public partial record Lose(int Id) { private Result<string> Execute() => Error(new Gone(Id)); }
+        public static partial class S
+        {
+            [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
+            [Step] public partial record Load(int Id) { private int Execute() => Id; }
+            [Step] public partial record Lose(int Id) { private Result<string> Execute() => Error(new Gone(Id)); }
+        }
         """;
 
     private const string Generated = """
@@ -128,7 +131,7 @@ public sealed class GeneratedRefStructTests
             using Foam;
             using Stock;
             using static Foam.Flow;
-            using static Stock.Steps;
+            using static Stock.SExtensions;
 
             namespace App;
 

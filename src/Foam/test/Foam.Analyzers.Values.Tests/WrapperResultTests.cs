@@ -12,41 +12,44 @@ public sealed class WrapperResultTests
     private const string Library = """
         using Foam;
         using static Foam.Flow;
-        using static Lib.Steps;
+        using static Lib.SExtensions;
 
         namespace Lib;
 
         public sealed record Blank;
         public sealed record Tenant(string Name);
 
-        [Step]
-        public readonly partial record struct CheckName(string Name)
+        public static partial class S
         {
-            private Result<Unit> Execute() => Name.Length != 0 ? Ok() : Error(new Blank());
-        }
+            [Step]
+            public readonly partial record struct CheckName(string Name)
+            {
+                private Result<Unit> Execute() => Name.Length != 0 ? Ok() : Error(new Blank());
+            }
 
-        [Step]
-        public sealed partial record Audited<T>(IStep<T> Next, string Name)
-        {
-            private IStep<T> Execute() => Provide(Next, new Tenant(Name));
-        }
+            [Step]
+            public sealed partial record Audited<T>(IStep<T> Next, string Name)
+            {
+                private IStep<T> Execute() => Provide(Next, new Tenant(Name));
+            }
 
-        [Step]
-        public sealed partial record AuditedByName<T>(IStep<T> Next, string Name)
-        {
-            private IStep<T> Execute() => CheckName(Name).Then(Next);
-        }
+            [Step]
+            public sealed partial record AuditedByName<T>(IStep<T> Next, string Name)
+            {
+                private IStep<T> Execute() => CheckName(Name).Then(Next);
+            }
 
-        [Step]
-        public sealed partial record InTenant(IStep<string> Next, string Name)
-        {
-            private IStep<string> Execute() => Provide(Next, new Tenant(Name));
-        }
+            [Step]
+            public sealed partial record InTenant(IStep<string> Next, string Name)
+            {
+                private IStep<string> Execute() => Provide(Next, new Tenant(Name));
+            }
 
-        [Step]
-        public sealed partial record InNamedTenant(IStep<string> Next, string Name)
-        {
-            private IStep<string> Execute() => CheckName(Name).Then(Provide(Next, new Tenant(Name)));
+            [Step]
+            public sealed partial record InNamedTenant(IStep<string> Next, string Name)
+            {
+                private IStep<string> Execute() => CheckName(Name).Then(Provide(Next, new Tenant(Name)));
+            }
         }
         """;
 
@@ -55,17 +58,20 @@ public sealed class WrapperResultTests
         using Foam;
         using Lib;
         using static Foam.Flow;
-        using static App.Steps;
-        using static Lib.Steps;
+        using static App.SExtensions;
+        using static Lib.SExtensions;
 
         namespace App;
 
         public sealed record Missing(int Id);
 
-        [Step]
-        public readonly partial record struct FindName(int Id)
+        public static partial class S
         {
-            private Result<string> Execute() => Id == 1 ? Ok("Ada") : Error(new Missing(Id));
+            [Step]
+            public readonly partial record struct FindName(int Id)
+            {
+                private Result<string> Execute() => Id == 1 ? Ok("Ada") : Error(new Missing(Id));
+            }
         }
 
         [Step]
@@ -83,8 +89,8 @@ public sealed class WrapperResultTests
         """;
 
     [Theory]
-    [InlineData("Lib.Audited`1", new string[0])]
-    [InlineData("Lib.AuditedByName`1", new[] { "Lib.Blank" })]
+    [InlineData("Lib.S+Audited`1", new string[0])]
+    [InlineData("Lib.S+AuditedByName`1", new[] { "Lib.Blank" })]
     public void Generate_Should_LeaveOutTheTypedResult_When_TheWrapperIsGeneric(string wrapper, string[] errors)
     {
         // act
@@ -109,8 +115,8 @@ public sealed class WrapperResultTests
     }
 
     [Theory]
-    [InlineData("Lib.InTenant", new[] { "Foam.Failure" })]
-    [InlineData("Lib.InNamedTenant", new[] { "Lib.Blank", "Foam.Failure" })]
+    [InlineData("Lib.S+InTenant", new[] { "Foam.Failure" })]
+    [InlineData("Lib.S+InNamedTenant", new[] { "Lib.Blank", "Foam.Failure" })]
     public void Generate_Should_AddTheFailureCase_When_TheWrapperIsNotGeneric(string wrapper, string[] errors)
     {
         // act
@@ -145,7 +151,7 @@ public sealed class WrapperResultTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Lib.Steps;
+            using static Lib.SExtensions;
 
             namespace Lib;
 
@@ -160,13 +166,16 @@ public sealed class WrapperResultTests
                 IPlan<string> IStep<string>.Plan => s_plan;
             }
 
-            [Step]
-            public sealed partial record OrEmpty(IStep<string> Next)
+            public static partial class S
             {
-                // The name is free, because the step has no errors.
-                public string Error => "";
+                [Step]
+                public sealed partial record OrEmpty(IStep<string> Next)
+                {
+                    // The name is free, because the step has no errors.
+                    public string Error => "";
 
-                private IStep<string> Execute() => Next.OrElse(_ => Ok(""));
+                    private IStep<string> Execute() => Next.OrElse(_ => Ok(""));
+                }
             }
 
             [Step]
@@ -232,10 +241,10 @@ public sealed class WrapperResultTests
         // assert
         run.AssertValid();
         Assert.Empty(await run.AnalyzeAsync());
-        AssertClosed("Lib.Audited`1", []);
-        AssertClosed("Lib.AuditedByName`1", ["Lib.Blank"]);
-        AssertClosed("Lib.InTenant", []);
-        AssertClosed("Lib.InNamedTenant", ["Lib.Blank"]);
+        AssertClosed("Lib.S+Audited`1", []);
+        AssertClosed("Lib.S+AuditedByName`1", ["Lib.Blank"]);
+        AssertClosed("Lib.S+InTenant", []);
+        AssertClosed("Lib.S+InNamedTenant", ["Lib.Blank"]);
         AssertClosed("App.FindAudited", ["App.Missing"]);
         AssertClosed("App.FindInTenant", ["App.Missing", "Lib.Blank"]);
         Assert.Equal(["string", "App.Missing"], ReadCases(Read("App.FindAudited+Result")));
@@ -262,8 +271,8 @@ public sealed class WrapperResultTests
         "CS8509",
         "Foam.Failure")]
     [InlineData("Audited(FindName(1), \"find\")", "string name => name", "CS8121", "Result<string>")]
-    [InlineData("FindAudited(1)", "string name => name, Missing => \"\"", null, null)]
-    [InlineData("FindInTenant(1)", "string name => name, Missing => \"\", Blank => \"\"", null, null)]
+    [InlineData("new FindAudited(1)", "string name => name, Missing => \"\"", null, null)]
+    [InlineData("new FindInTenant(1)", "string name => name, Missing => \"\", Blank => \"\"", null, null)]
     public void Switch_Should_RequireAnArmForTheFailure_When_AWrapperIsExecuted(
         string step,
         string arms,
@@ -334,10 +343,10 @@ public sealed class WrapperResultTests
                         ];
                     }
 
-                    private static string Describe(InTenant.Result result)
+                    private static string Describe(Lib.S.InTenant.Result result)
                         => result switch { string name => name, Failure failure => $"failure {failure.Value}" };
 
-                    private static string Describe(InNamedTenant.Result result)
+                    private static string Describe(Lib.S.InNamedTenant.Result result)
                         => result switch
                         {
                             string name => name,

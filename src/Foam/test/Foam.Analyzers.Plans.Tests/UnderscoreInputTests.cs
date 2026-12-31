@@ -10,9 +10,12 @@ public sealed class UnderscoreInputTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Shop.Steps;
+        using static Shop.SExtensions;
         namespace Shop;
-        [Step] public sealed partial record Load(int Value) { private int Execute() => Value; }
+        public static partial class S
+        {
+            [Step] public sealed partial record Load(int Value) { private int Execute() => Value; }
+        }
         """;
 
     [Theory]

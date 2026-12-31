@@ -11,11 +11,13 @@ public sealed class ForEachResultTypeTests
     private const string Library = """
         using Foam;
         using static Foam.Flow;
-        using static Shared.Steps;
         namespace Shared;
-        [Step] public partial record Imported<T>(IStep<T> Child)
+        public static partial class S
         {
-            private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
+            [Step] public partial record Imported<T>(IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
+            }
         }
         """;
 
@@ -26,32 +28,35 @@ public sealed class ForEachResultTypeTests
         using Foam.Resilience;
         using static Foam.Flow;
         using static Foam.Resilience.Schedule;
-        using static Steps;
+        using static SExtensions;
         public sealed record Busy;
         public sealed record Resource;
-        [Step] public partial record Later(int Value)
+        public static partial class S
         {
-            private async Task<Result<int>> Execute()
+            [Step] public partial record Later(int Value)
             {
-                await Task.Yield();
-                return Value > 0 ? Ok(Value) : Error(new Busy());
+                private async Task<Result<int>> Execute()
+                {
+                    await Task.Yield();
+                    return Value > 0 ? Ok(Value) : Error(new Busy());
+                }
             }
-        }
-        [Step] public partial record Signal
-        {
-            private async Task<Result<Unit>> Execute()
+            [Step] public partial record Signal
             {
-                await Task.Yield();
-                return Ok();
+                private async Task<Result<Unit>> Execute()
+                {
+                    await Task.Yield();
+                    return Ok();
+                }
             }
-        }
-        [Step] public partial record Boxed<T>(IStep<T> Child)
-        {
-            private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
-        }
-        [Step] public partial record Keep<T, U>(IStep<T> Child, U Other)
-        {
-            private IStep<T> Execute() => Child.Map(v => v);
+            [Step] public partial record Boxed<T>(IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
+            }
+            [Step] public partial record Keep<T, U>(IStep<T> Child, U Other)
+            {
+                private IStep<T> Execute() => Child.Map(v => v);
+            }
         }
 
         """;
@@ -212,7 +217,7 @@ public sealed class ForEachResultTypeTests
 
     // The factory of a referenced wrapper exists, so C# already guesses its type argument. The plan has the right one.
     [Theory]
-    [InlineData("Shared.Steps.Imported(ForEach(new[] { a > 0 ? (a, b) : (a, 1) }, i => Ok(i)))")]
+    [InlineData("Shared.S.Imported(ForEach(new[] { a > 0 ? (a, b) : (a, 1) }, i => Ok(i)))")]
     [InlineData("ForEach(new[] { a > 0 ? (a, b) : (a, 1) }, i => Ok(i)).Imported()")]
     public async Task Generate_Should_UseTheTypeOfTheLoop_When_AReferencedWrapperTakesIt(string call)
     {
@@ -228,15 +233,15 @@ public sealed class ForEachResultTypeTests
     }
 
     [Theory]
-    [InlineData("Shared.Steps.Imported(Signal()).Then(u => {loop}).Map(l => string.Join(\",\", l))")]
-    [InlineData("{loop}.Then(l => Shared.Steps.Imported(Signal())).Map(u => \"(3, 4)\")")]
-    [InlineData("Shared.Steps.Imported({loop}.Then(l => Ok())).Map(u => \"(3, 4)\")")]
-    [InlineData("Shared.Steps.Imported(ForEach(new[] { 1, 2 }, i => Ok())).Map(u => \"(3, 4)\")")]
-    [InlineData("Shared.Steps.Imported(from l in {loop} from u in Ok() select u).Map(u => \"(3, 4)\")")]
-    [InlineData("Signal().Then(u => {loop}.Then(l => Shared.Steps.Imported(Ok(u)))).Map(u => \"(3, 4)\")")]
-    [InlineData("Using(Ok(), u => {loop}, u => Shared.Steps.Imported(Ok(u))).Map(l => string.Join(\",\", l))")]
+    [InlineData("Shared.S.Imported(Signal()).Then(u => {loop}).Map(l => string.Join(\",\", l))")]
+    [InlineData("{loop}.Then(l => Shared.S.Imported(Signal())).Map(u => \"(3, 4)\")")]
+    [InlineData("Shared.S.Imported({loop}.Then(l => Ok())).Map(u => \"(3, 4)\")")]
+    [InlineData("Shared.S.Imported(ForEach(new[] { 1, 2 }, i => Ok())).Map(u => \"(3, 4)\")")]
+    [InlineData("Shared.S.Imported(from l in {loop} from u in Ok() select u).Map(u => \"(3, 4)\")")]
+    [InlineData("Signal().Then(u => {loop}.Then(l => Shared.S.Imported(Ok(u)))).Map(u => \"(3, 4)\")")]
+    [InlineData("Using(Ok(), u => {loop}, u => Shared.S.Imported(Ok(u))).Map(l => string.Join(\",\", l))")]
     [InlineData(
-        "Shared.Steps.Imported<(System.Collections.Immutable.ImmutableArray<(int, int)>, Unit)>(WhenAll({loop}, Signal())).Map(p => string.Join(\",\", p.Item1))")]
+        "Shared.S.Imported<(System.Collections.Immutable.ImmutableArray<(int, int)>, Unit)>(WhenAll({loop}, Signal())).Map(p => string.Join(\",\", p.Item1))")]
     public async Task Generate_Should_KeepUnit_When_AReferencedWrapperDoesNotReadTheLoop(string body)
     {
         // arrange
@@ -258,7 +263,7 @@ public sealed class ForEachResultTypeTests
         var library = BuildLibrary();
         var loop = "ForEach(new[] { a > 0 ? (a, b) : (a, 1) }, i => Ok(i))";
         var query = $"from l in {loop} from u in Signal() select (l, u)";
-        var test = Read($"Shared.Steps.Imported({query}).Map(p => string.Join(\",\", p.l))", library);
+        var test = Read($"Shared.S.Imported({query}).Map(p => string.Join(\",\", p.l))", library);
 
         // act
         var run = test.Run();

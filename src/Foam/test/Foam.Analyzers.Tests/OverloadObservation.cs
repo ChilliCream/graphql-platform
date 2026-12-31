@@ -65,7 +65,7 @@ internal sealed partial record OverloadObservation(
         static string Write(string steps) => IndexedLoad().Replace(steps, "#$1");
     }
 
-    [GeneratedRegex(@"N(\d+)\.Load")]
+    [GeneratedRegex(@"N(\d+)(?:\.S)?\.Load")]
     private static partial Regex IndexedLoad();
 
     public static async Task<OverloadObservation> ReadAsync(
@@ -166,7 +166,10 @@ internal sealed partial record OverloadObservation(
                     .Any(static attribute => attribute.AttributeClass?.Name == nameof(StepFactoryAttribute)))
             {
                 var step = (INamedTypeSymbol)method.ReturnType.OriginalDefinition;
-                yield return Name(step.ContainingNamespace.ToDisplayString() + "." + step.Name, step.Arity);
+                var containingName =
+                    step.ContainingType?.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)
+                    ?? step.ContainingNamespace.ToDisplayString();
+                yield return Name(containingName + "." + step.Name, step.Arity);
             }
         }
     }

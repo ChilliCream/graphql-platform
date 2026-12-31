@@ -61,20 +61,23 @@ public sealed class ConditionTypeTests
         }
         public sealed record Missing(int Id);
 
-        [Step] public partial record Num(int Id) { private int Execute() => Id; }
-        [Step] public partial record Text(string Value) { private string Execute() => Value + Value.Length; }
-        [Step] public partial record Show(int Id) { private string Execute() => "s" + Id; }
-        [Step] public partial record Fail(int Id) { private Result<string> Execute() => Error(new Missing(Id)); }
-        [Step] public partial record GetPlain(int Id) { private Plain Execute() => new(Id); }
-        [Step] public partial record GetBoth(int Id) { private Both Execute() => new(Id > 1); }
-        [Step] public partial record GetBool(int Id) { private bool Execute() => Id > 1; }
+        public static partial class S
+        {
+            [Step] public partial record Num(int Id) { private int Execute() => Id; }
+            [Step] public partial record Text(string Value) { private string Execute() => Value + Value.Length; }
+            [Step] public partial record Show(int Id) { private string Execute() => "s" + Id; }
+            [Step] public partial record Fail(int Id) { private Result<string> Execute() => Error(new Missing(Id)); }
+            [Step] public partial record GetPlain(int Id) { private Plain Execute() => new(Id); }
+            [Step] public partial record GetBoth(int Id) { private Both Execute() => new(Id > 1); }
+            [Step] public partial record GetBool(int Id) { private bool Execute() => Id > 1; }
+        }
         """;
 
     private const string Composition = """
         using Foam;
         using Stock;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
 
         namespace App;
 
@@ -99,13 +102,13 @@ public sealed class ConditionTypeTests
                 "(new Plain(Id) ? Num(1) : Num(2)).Then(x => Show(x))",
                 "new Plain(Id) ? new Plain(Id - 1) ? Show(1) : Show(2) : Show(3)",
                 // The step selects the overload.
-                "Pick.Kind(new Num(Id)) ? Show(1) : Show(2)",
+                "Pick.Kind(new S.Num(Id)) ? Show(1) : Show(2)",
                 "Pick.Kind(Num(Id)) ? Show(1) : Show(2)",
-                "GetBool(Id).Then(a => a && Pick.Kind(new Num(Id)) ? Show(1) : Show(2))",
+                "GetBool(Id).Then(a => a && Pick.Kind(new S.Num(Id)) ? Show(1) : Show(2))",
                 "GetBool(Id).Then(a => a && Pick.Kind(Num(Id)) ? Show(1) : Show(2))",
-                "GetBool(Id).Then(a => Pick.Kind(new Num(Id)) || a ? Show(1) : Show(2))",
-                "new Num(Id).Judge() ? Show(1) : Show(2)",
-                "GetBool(Id).Then(a => new Num(Id).Judge() ? Show(a ? 1 : 3) : Show(2))"
+                "GetBool(Id).Then(a => Pick.Kind(new S.Num(Id)) || a ? Show(1) : Show(2))",
+                "new S.Num(Id).Judge() ? Show(1) : Show(2)",
+                "GetBool(Id).Then(a => new S.Num(Id).Judge() ? Show(a ? 1 : 3) : Show(2))"
             ],
             [false, true]);
 
@@ -130,7 +133,7 @@ public sealed class ConditionTypeTests
         => new(
             [
                 "Pick.Find(Id, out var text) ? Text(text) : Show(2)",
-                "Name != null && new Num(Id) == new Num(2) ? Text(Name) : Show(2)",
+                "Name != null && new S.Num(Id) == new S.Num(2) ? Text(Name) : Show(2)",
                 "Name switch { { } name when new Plain(Id) => Text(name), _ => Show(2) }"
             ],
             [false, true]);
@@ -150,7 +153,7 @@ public sealed class ConditionTypeTests
                 "GetPlain(Id).Then(p => p.Value.Equals(2) ? Show(1) : Show(2))",
                 "GetBoth(Id).Then(q => q ? Show(1) : Show(2))",
                 "new Both(Id > 1) ? Show(1) : Show(2)",
-                "Pick.IsStep(new Num(Id)) ? Show(1) : Show(2)"
+                "Pick.IsStep(new S.Num(Id)) ? Show(1) : Show(2)"
             ],
             [false, true]);
 

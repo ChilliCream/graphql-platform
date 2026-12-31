@@ -16,7 +16,7 @@ public sealed class SpanConversionTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Probe.Steps;
+        using static Probe.SExtensions;
 
         namespace Probe;
 
@@ -126,16 +126,19 @@ public sealed class SpanConversionTests
             public static int Tell(Handler text) => 1;
         }
 
-        [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
-        [Step] public partial record GetTrio(int Id) { private Trio Execute() => new(); }
-        [Step] public partial record Show(object? Value) { private string Execute() => "" + Value; }
-        [Step] public partial record ShowTrio(Trio Value) { private string Execute() => "" + Value[0]; }
-        [Step] public partial record ShowBag(int Id, Bag Value) { private string Execute() => "" + Value.Sum; }
-        [Step] public partial record ShowSly(Sly Value) { private string Execute() => "" + Value.Sum; }
-        [Step] public partial record ShowSlyPair((Sly, int) Value) { private string Execute() => "" + Value.Item2; }
-        [Step] public partial record ShowSlyMaybe(Sly? Value) { private string Execute() => "" + Value?.Sum; }
-        [Step] public partial record ShowMade(Func<Bag> Value) { private string Execute() => "" + Value().Sum; }
-        [Step] public partial record ShowAny<T>(T Value) { private string Execute() => "" + Value; }
+        public static partial class S
+        {
+            [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
+            [Step] public partial record GetTrio(int Id) { private Trio Execute() => new(); }
+            [Step] public partial record Show(object? Value) { private string Execute() => "" + Value; }
+            [Step] public partial record ShowTrio(Trio Value) { private string Execute() => "" + Value[0]; }
+            [Step] public partial record ShowBag(int Id, Bag Value) { private string Execute() => "" + Value.Sum; }
+            [Step] public partial record ShowSly(Sly Value) { private string Execute() => "" + Value.Sum; }
+            [Step] public partial record ShowSlyPair((Sly, int) Value) { private string Execute() => "" + Value.Item2; }
+            [Step] public partial record ShowSlyMaybe(Sly? Value) { private string Execute() => "" + Value?.Sum; }
+            [Step] public partial record ShowMade(Func<Bag> Value) { private string Execute() => "" + Value().Sum; }
+            [Step] public partial record ShowAny<T>(T Value) { private string Execute() => "" + Value; }
+        }
         [Step] public partial record Caller(int Id) { private IStep<string> Execute() => {BODY}; }
         """;
 
@@ -212,17 +215,17 @@ public sealed class SpanConversionTests
 
     [Theory]
     [InlineData("ShowBag(1, s)")]
-    [InlineData("Steps.ShowBag(1, s)")]
-    [InlineData("Steps.ShowBag(value: s, id: 1)")]
-    [InlineData("Probe.Steps.ShowBag(1, c.Flag() ? s : new Bag())")]
-    [InlineData("Steps.ShowMade(() => s)")]
-    [InlineData("Steps.ShowAny<Bag>(s)")]
-    [InlineData("new ShowBag(1, s)")]
+    [InlineData("S.ShowBag(1, s)")]
+    [InlineData("S.ShowBag(value: s, id: 1)")]
+    [InlineData("Probe.S.ShowBag(1, c.Flag() ? s : new Bag())")]
+    [InlineData("S.ShowMade(() => s)")]
+    [InlineData("S.ShowAny<Bag>(s)")]
+    [InlineData("new S.ShowBag(1, s)")]
     // The call cannot use the explicit operator, which would take a copy.
     [InlineData("ShowSly(s)")]
-    [InlineData("Steps.ShowSly(s)")]
-    [InlineData("Steps.ShowSlyPair((s, 1))")]
-    [InlineData("Steps.ShowSlyMaybe(s)")]
+    [InlineData("S.ShowSly(s)")]
+    [InlineData("S.ShowSlyPair((s, 1))")]
+    [InlineData("S.ShowSlyMaybe(s)")]
     [InlineData("Show(1).Map<string, Bag>(x => s)")]
     public void Generate_Should_ReportTheWrite_When_AnInputOfAStepConvertsFromASpan(string step)
         => AssertWrite(step, isStep: true);
@@ -299,7 +302,7 @@ public sealed class SpanConversionTests
     // The other branch makes the conditional a span of the variable, and an index into a span can also write it.
     [InlineData("(c.Flag() ? s : c.Items())[0]")]
     // The call makes a step that is not a part of the plan, so the plan does not know the type of its input.
-    [InlineData("new[] { 1 }.Select(i => Steps.ShowTrio(s)).Count()")]
+    [InlineData("new[] { 1 }.Select(i => S.ShowTrio(s)).Count()")]
     public void Generate_Should_ReportAWrite_When_ItCannotTellThatTheCodeOnlyReads(string value) => AssertWrite(value);
 
     [Theory]
@@ -339,7 +342,7 @@ public sealed class SpanConversionTests
     public async Task Generate_Should_GiveTheValueOfCSharp_When_NothingTakesASpan(string value)
     {
         await AssertReadAsync($"Show({value})");
-        await AssertReadAsync($"Steps.Show({value})");
+        await AssertReadAsync($"S.Show({value})");
     }
 
     [Theory]
@@ -353,10 +356,10 @@ public sealed class SpanConversionTests
     [InlineData("Ok(1).Then(x => Show(x)).Map(x => s).Map(t => t[0])")]
     [InlineData("Ok<Trio>(c.Flag() ? s : default).Map(t => t[0])")]
     [InlineData("ShowTrio(s)")]
-    [InlineData("Steps.ShowTrio(c.Flag() ? s : c.Three())")]
-    [InlineData("Steps.ShowTrio(value: s)")]
-    [InlineData("Steps.ShowAny<Trio>(s)")]
-    [InlineData("new ShowTrio(s)")]
+    [InlineData("S.ShowTrio(c.Flag() ? s : c.Three())")]
+    [InlineData("S.ShowTrio(value: s)")]
+    [InlineData("S.ShowAny<Trio>(s)")]
+    [InlineData("new S.ShowTrio(s)")]
     public Task Generate_Should_GiveTheValueOfCSharp_When_AStepReadsTheValue(string step) => AssertReadAsync(step);
 
     [Fact]

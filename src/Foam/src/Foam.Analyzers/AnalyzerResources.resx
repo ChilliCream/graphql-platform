@@ -1269,6 +1269,9 @@
   <data name="PlanInspector_ReadOtherTarget_Guide" xml:space="preserve">
     <value>Write '{0}' for the step, or rename the other member.</value>
   </data>
+  <data name="PlanInspector_ReadOtherTarget_GuideRename" xml:space="preserve">
+    <value>Rename the other member.</value>
+  </data>
   <data name="PlanInspector_ReadOtherTarget_What" xml:space="preserve">
     <value>'{0}' cannot compose '{1}'.</value>
   </data>

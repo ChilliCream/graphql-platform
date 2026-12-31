@@ -9,7 +9,7 @@ public sealed class HiddenOperationNameTests
         using System.IO;
         using Foam;
         using static Foam.Flow;
-        using static Shop.Steps;
+        using static Shop.SExtensions;
         IMPORT
         namespace Shop;
 
@@ -18,17 +18,20 @@ public sealed class HiddenOperationNameTests
         {
             INHERITED
         }
-        [Step] public sealed partial record ParseEmail(string Value)
+        public static partial class S
         {
-            private Result<string> Execute() => Value != "" ? Flow.Ok(Value) : Flow.Error(new Empty("email"));
-        }
-        [Step] public sealed partial record ParsePassword(string Value)
-        {
-            private Result<string> Execute() => Value != "" ? Flow.Ok(Value) : Flow.Error(new Empty("password"));
-        }
-        [Step] public sealed partial record Open(string Value)
-        {
-            private MemoryStream Execute() => new();
+            [Step] public sealed partial record ParseEmail(string Value)
+            {
+                private Result<string> Execute() => Value != "" ? Flow.Ok(Value) : Flow.Error(new Empty("email"));
+            }
+            [Step] public sealed partial record ParsePassword(string Value)
+            {
+                private Result<string> Execute() => Value != "" ? Flow.Ok(Value) : Flow.Error(new Empty("password"));
+            }
+            [Step] public sealed partial record Open(string Value)
+            {
+                private MemoryStream Execute() => new();
+            }
         }
         DECLARATIONS
         """;
@@ -36,30 +39,42 @@ public sealed class HiddenOperationNameTests
     private const string Call = "OPERATION(ParseEmail(E), ParsePassword(P))";
 
     private const string UserStep = """
-        [Step] public sealed partial record OPERATION(string Order)
+        public static partial class S
         {
-            private string Execute() => Order;
+            [Step] public sealed partial record OPERATION(string Order)
+            {
+                private string Execute() => Order;
+            }
         }
         """;
 
     private const string OneInputStep = """
-        [Step] public sealed partial record OPERATION(int Order)
+        public static partial class S
         {
-            private int Execute() => Order;
+            [Step] public sealed partial record OPERATION(int Order)
+            {
+                private int Execute() => Order;
+            }
         }
         """;
 
     private const string TwoInputStep = """
-        [Step] public sealed partial record OPERATION(int First, int Second)
+        public static partial class S
         {
-            private int Execute() => First + Second;
+            [Step] public sealed partial record OPERATION(int First, int Second)
+            {
+                private int Execute() => First + Second;
+            }
         }
         """;
 
     private const string OkStep = """
-        [Step] public sealed partial record Ok(string Value)
+        public static partial class S
         {
-            private int Execute() => 1;
+            [Step] public sealed partial record Ok(string Value)
+            {
+                private int Execute() => 1;
+            }
         }
         """;
 
@@ -75,9 +90,12 @@ public sealed class HiddenOperationNameTests
         """;
 
     private const string IfNullMember = """
-        public sealed partial record ParseEmail
+        public static partial class S
         {
-            public IStep<int> IfNull(int n) => Flow.Ok(n);
+            public sealed partial record ParseEmail
+            {
+                public IStep<int> IfNull(int n) => Flow.Ok(n);
+            }
         }
         """;
 
@@ -277,8 +295,8 @@ public sealed class HiddenOperationNameTests
     [InlineData("Validate", "object First, object Second", "Validate(ParseEmail(E), P)")]
     [InlineData("Validate", "IStep<string> Child, string Other", "Validate(ParseEmail(E), P)")]
     [InlineData("Validate", "IStep<string> Child, string Other", "Validate(ParseEmail(E).Map(x => x), P)")]
-    [InlineData("Validate", "ParseEmail First, string Second", "Validate(ParseEmail(E), P)")]
-    [InlineData("Validate", "ParseEmail First, string Second", "Validate(new ParseEmail(E), P)")]
+    [InlineData("Validate", "S.ParseEmail First, string Second", "Validate(ParseEmail(E), P)")]
+    [InlineData("Validate", "S.ParseEmail First, string Second", "Validate(new S.ParseEmail(E), P)")]
     [InlineData("Validate", "string[] First, ImmutableArray<int> Second", "Validate([E, P], [1])")]
     [InlineData(
         "Validate",
@@ -389,7 +407,7 @@ public sealed class HiddenOperationNameTests
                 ("string", "ParseEmail(E).ToString().Trim()"),
                 ("int", "ParseEmail(E).GetHashCode()"),
                 ("string", "Own(E).Text()"),
-                ("string", "Steps.Own(E).Text()"),
+                ("string", "S.Own(E).Text()"),
                 ("string", "Own(E).Map(P)"),
                 ("string", "Own(E).Then(x => x)"),
                 ("string", "Own(E).Do(P)"),
@@ -416,13 +434,16 @@ public sealed class HiddenOperationNameTests
             {
                 public string OrElse(string value) => value;
             }
-            [Step] public sealed partial record Own(string Value) : Named
+            public static partial class S
             {
-                public System.Func<string, string> Do => value => value;
-                public string Text() => Value;
-                public string Map(string value) => value;
-                public string Then(System.Func<string, string> map) => map(Value);
-                private int Execute() => 1;
+                [Step] public sealed partial record Own(string Value) : Named
+                {
+                    public System.Func<string, string> Do => value => value;
+                    public string Text() => Value;
+                    public string Map(string value) => value;
+                    public string Then(System.Func<string, string> map) => map(Value);
+                    private int Execute() => 1;
+                }
             }
             """;
         const string extensions = """
@@ -495,9 +516,12 @@ public sealed class HiddenOperationNameTests
     {
         // arrange
         const string declarations = """
-            [Step] public sealed partial record Format(string Value)
+            public static partial class S
             {
-                private System.Func<string, string> Execute() => text => text + Value;
+                [Step] public sealed partial record Format(string Value)
+                {
+                    private System.Func<string, string> Execute() => text => text + Value;
+                }
             }
             """;
         const string methods = """
@@ -595,8 +619,8 @@ public sealed class HiddenOperationNameTests
         => new(
             s_conversionOperations,
             [
-                ("ParseEmail[]", "IStep<string>[]"),
-                ("ImmutableArray<ParseEmail>", "System.Collections.Generic.IEnumerable<IStep<string>>"),
+                ("S.ParseEmail[]", "IStep<string>[]"),
+                ("ImmutableArray<S.ParseEmail>", "System.Collections.Generic.IEnumerable<IStep<string>>"),
                 ("Bag", "System.Collections.Generic.IEnumerable<IStep<string>>")
             ]);
 
@@ -612,7 +636,7 @@ public sealed class HiddenOperationNameTests
             operation,
             $"{row.Input} First, string Second",
             "OPERATION(Prior, P)",
-            "public sealed class Bag : System.Collections.Generic.List<ParseEmail>;",
+            "public sealed class Bag : System.Collections.Generic.List<S.ParseEmail>;",
             $", {row.Prior} Prior");
 
         // act
@@ -628,13 +652,13 @@ public sealed class HiddenOperationNameTests
         => new(
             s_operationNames,
             [
-                ("OTHER", "OPERATION(OTHER(E), P)"),
+                ("S.OTHER", "OPERATION(OTHER(E), P)"),
                 ("int", "from a in OTHER(E) from r in OPERATION(a, P) select r"),
                 ("int", "OTHER(E).Then(a => OPERATION(a, P))"),
                 ("int", "OTHER(E).Map(a => a).Then(b => OPERATION(b, P))"),
                 ("int", "from a in OTHER(E) from r in OPERATION(a + 1, P) select r"),
-                ("OTHER[]", "OPERATION(new[] { OTHER(E) }, P)"),
-                ("OTHER", "OPERATION(E == \"\" ? OTHER(E) : OTHER(P), P)")
+                ("S.OTHER[]", "OPERATION(new[] { OTHER(E) }, P)"),
+                ("S.OTHER", "OPERATION(E == \"\" ? OTHER(E) : OTHER(P), P)")
             ]);
 
     // Until the factory of the other step exists, C# gives a call of it to 'Flow', so the types that follow from it
@@ -728,7 +752,7 @@ public sealed class HiddenOperationNameTests
     public void Generate_Should_Build_When_TheFactoryOfTheStepIsQualifiedNextToTheMember(string operation)
     {
         // arrange
-        var call = Fit(operation, $"Steps.{operation}(E, P)");
+        var call = Fit(operation, $"S.{operation}(E, P)");
         var step = Step(Fit(operation, "string First, string Second"));
         var local = Compile(
             operation,
@@ -760,7 +784,7 @@ public sealed class HiddenOperationNameTests
         var test = new CompilationTest(
             $$"""
             using Foam;
-            using static Shop.Steps;
+            using static Shop.SExtensions;
             namespace Shop;
 
             public abstract record Rules
@@ -795,7 +819,7 @@ public sealed class HiddenOperationNameTests
                 }
                 [Step] public sealed partial record Caller(string E)
                 {
-                    private IStep<string> Execute() => Place(E, E, 1);
+                    private IStep<string> Execute() => new Place(E, E, 1);
                 }
                 """);
 
@@ -820,11 +844,11 @@ public sealed class HiddenOperationNameTests
                 [Step] public sealed partial record Place(string E, string P, int N)
                 {
                     private IStep<string> Execute()
-                        => N == 0 ? Flow.Ok(E) : {{Call}}.Then((a, b) => Other(a, b, N - 1));
+                        => N == 0 ? Flow.Ok(E) : {{Call}}.Then((a, b) => new Other(a, b, N - 1));
                 }
                 [Step] public sealed partial record Other(string E, string P, int N)
                 {
-                    private IStep<string> Execute() => N == 0 ? Flow.Ok(E) : Place(E, P, N - 1);
+                    private IStep<string> Execute() => N == 0 ? Flow.Ok(E) : new Place(E, P, N - 1);
                 }
                 """);
 
@@ -884,8 +908,8 @@ public sealed class HiddenOperationNameTests
             operation,
             "int First, string Second",
             $"ParseEmail(E).Then(x => {call})");
-        local.Add("global using static Shop.Steps;", "Usings.cs");
-        referenced.Add("global using static Lib.Steps;", "Usings.cs");
+        local.Add("global using static Shop.SExtensions;", "Usings.cs");
+        referenced.Add("global using static Lib.SExtensions;", "Usings.cs");
 
         // act
         var localRun = local.Run(allowAuthoredErrors: true);
@@ -935,9 +959,12 @@ public sealed class HiddenOperationNameTests
     {
         // arrange
         const string echo = """
-            [Step] public sealed partial record Echo<T>(T Value)
+            public static partial class S
             {
-                private T Execute() => Value;
+                [Step] public sealed partial record Echo<T>(T Value)
+                {
+                    private T Execute() => Value;
+                }
             }
             """;
         var test = Compile(
@@ -966,9 +993,12 @@ public sealed class HiddenOperationNameTests
             Step("int First, string Second")
                 + """
 
-                [Step] public sealed partial record OPERATION<T>(T First, string Second)
+                public static partial class S
                 {
-                    private int Execute() => 2;
+                    [Step] public sealed partial record OPERATION<T>(T First, string Second)
+                    {
+                        private int Execute() => 2;
+                    }
                 }
                 """
                 + "\n"
@@ -1050,9 +1080,12 @@ public sealed class HiddenOperationNameTests
             "System.IO.MemoryStream First, string Second",
             Fit(operation, "Flow.Using(body: stream => OPERATION(stream, P), acquire: OTHER(E))"),
             """
-            [Step] public sealed partial record OTHER(string Value)
+            public static partial class S
             {
-                private MemoryStream Execute() => new();
+                [Step] public sealed partial record OTHER(string Value)
+                {
+                    private MemoryStream Execute() => new();
+                }
             }
             """);
 
@@ -1114,8 +1147,8 @@ public sealed class HiddenOperationNameTests
                 ("System.Collections.Generic.List<long>", "Count", "Helper.List(x, 1)"),
                 ("long[]", "Count", "Helper.Array(x, 1)"),
                 ("System.Collections.Generic.List<object>", "Box", "Helper.List(x, E)"),
-                ("System.Collections.Generic.List<long>", "Count", "Helper.Child(new Count(E + x), 1)"),
-                ("string", "Count", "Helper.Overloaded(new Count(E + x))"),
+                ("System.Collections.Generic.List<long>", "Count", "Helper.Child(new S.Count(E + x), 1)"),
+                ("string", "Count", "Helper.Overloaded(new S.Count(E + x))"),
                 ("System.Collections.Generic.List<long>", "Count", "Helper.Children(new Bag(E + x), 1)"),
                 ("System.Collections.Generic.List<long>", "Count", "Helper.Children(new Bag[] { new(E + x) }[0], 1)"),
                 (
@@ -1149,17 +1182,20 @@ public sealed class HiddenOperationNameTests
     {
         // arrange
         const string declarations = """
-            [Step] public sealed partial record Count(string Value)
+            public static partial class S
             {
-                private long Execute() => 1;
+                [Step] public sealed partial record Count(string Value)
+                {
+                    private long Execute() => 1;
+                }
+                [Step] public sealed partial record Box(string Value)
+                {
+                    private object Execute() => Value;
+                }
             }
-            [Step] public sealed partial record Box(string Value)
+            public sealed class Bag : System.Collections.Generic.List<S.Count>
             {
-                private object Execute() => Value;
-            }
-            public sealed class Bag : System.Collections.Generic.List<Count>
-            {
-                public Bag(string value) => Add(new Count(value));
+                public Bag(string value) => Add(new S.Count(value));
             }
             public static class Helper
             {
@@ -1194,14 +1230,14 @@ public sealed class HiddenOperationNameTests
         referencedRun.AssertValid();
     }
 
-    // The type of 'new ParseEmail(E)' is known, although the record has no step interface yet.
+    // The type of 'new S.ParseEmail(E)' is known, although the record has no step interface yet.
     // 'Ok' and 'Error' also report FOAM205, because they would return the step as a value.
     [Theory]
     [MemberData(nameof(OperationNames))]
     public async Task Generate_Should_ReportTheQualifiedCall_When_TheStepCannotTakeANewStepRecord(string operation)
     {
         // arrange
-        var call = Fit(operation, $"{operation}(new ParseEmail(E), P)");
+        var call = Fit(operation, $"{operation}(new S.ParseEmail(E), P)");
         var (local, referenced) = CompileBoth(operation, "int First, string Second", call);
 
         // act
@@ -1264,6 +1300,7 @@ public sealed class HiddenOperationNameTests
                 private IStep<(string, string)> Execute() => {{Call}};
             }
             """);
+        test.Add("global using static Shop.Steps;", "SelfFactory.cs");
 
         // act
         var run = test.Run(allowAuthoredErrors: true);
@@ -1287,9 +1324,12 @@ public sealed class HiddenOperationNameTests
         var test = Compile(
             "Validate",
             """
-            [Step] public sealed partial record OPERATION<T>(T First, T Second)
+            public static partial class S
             {
-                private int Execute() => 1;
+                [Step] public sealed partial record OPERATION<T>(T First, T Second)
+                {
+                    private int Execute() => 1;
+                }
             }
             """
                 + "\n"
@@ -1383,7 +1423,7 @@ public sealed class HiddenOperationNameTests
         // assert
         Assert.Equal(
             [
-                "FOAM204: 'Read(E, 5)' cannot bind argument '5'. 'Shop.Read' accepts 'Order'. "
+                "FOAM204: 'Read(E, 5)' cannot bind argument '5'. 'Shop.S.Read' accepts 'Order'. "
                     + "Match that argument to the declared input list."
                     + DiagnosticMessages.Docs("FOAM204")
             ],
@@ -1445,9 +1485,12 @@ public sealed class HiddenOperationNameTests
     {
         // arrange
         const string step = """
-            [Step] public sealed partial record OPERATION<T, TKind>(IRunnable<T, TKind> Next)
+            public static partial class S
             {
-                private T Execute() => default!;
+                [Step] public sealed partial record OPERATION<T, TKind>(IRunnable<T, TKind> Next)
+                {
+                    private T Execute() => default!;
+                }
             }
             """;
         var place = Place("(E == P ? Ok<string, Never>(ParseEmail(E)) : ParsePassword(P)).Map(value => value.Length)");
@@ -1463,22 +1506,25 @@ public sealed class HiddenOperationNameTests
     [Theory]
     [InlineData("Flow.Ok<string?>(E).IfNull(1)", IfNullExtension, true)]
     [InlineData("ParseEmail(E).IfNull(1)", IfNullExtension)]
-    [InlineData("new ParseEmail(E).IfNull(1)", IfNullMember, true)]
+    [InlineData("new S.ParseEmail(E).IfNull(1)", IfNullMember, true)]
     [InlineData("ParseEmail(E).IfNull(1)", IfNullMember)]
     [InlineData(
         "ParseEmail(E).IfNull(1)",
         """
             public static class UserExtensions
             {
-                public static IStep<int> IfNull(this ParseEmail source, int n) => Flow.Ok(n);
+                public static IStep<int> IfNull(this S.ParseEmail source, int n) => Flow.Ok(n);
             }
             """)]
     [InlineData(
         "ParseEmail(E).IfNull(1).Map(value => value.Length)",
         """
-            [Step] public sealed partial record IfNull<T>(IStep<T> Next, int Count)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
+                [Step] public sealed partial record IfNull<T>(IStep<T> Next, int Count)
+                {
+                    private IStep<T> Execute() => Next;
+                }
             }
             """)]
     public async Task Generate_Should_NotReportTheFrameworkDiagnostic_When_IfNullBindsToAUserMethod(
@@ -1506,7 +1552,7 @@ public sealed class HiddenOperationNameTests
         string inherited = "")
         => new(
             Source
-                .Replace("IMPORT", reference is null ? "" : "using static Lib.Steps;")
+                .Replace("IMPORT", reference is null ? "" : "using static Lib.SExtensions;")
                 .Replace("INHERITED", inherited)
                 .Replace("DECLARATIONS", declarations)
                 .Replace("OPERATION", operation)
@@ -1556,7 +1602,7 @@ public sealed class HiddenOperationNameTests
     // The call that the step with two inputs cannot take, and a body that also calls 'Place' again.
     private static (string Call, string Body) RecursiveCall(string operation)
     {
-        const string next = "Place(E, P, N - 1)";
+        const string next = "new Place(E, P, N - 1)";
         var call = Operations.Single(row => row.Data.Item1 == operation).Data.Item2;
         return operation switch
         {
@@ -1584,21 +1630,24 @@ public sealed class HiddenOperationNameTests
             ? "private IStep<int> Execute() => Child.Map(value => value.Length);"
             : "private int Execute() => 1;";
         return $$"""
-            [Step] public sealed partial record OPERATION({{inputs}})
+            public static partial class S
             {
-                {{execute}}
+                [Step] public sealed partial record OPERATION({{inputs}})
+                {
+                    {{execute}}
+                }
             }
             """;
     }
 
     private static string RejectedByStep(string operation, string call, string ns)
         => $"FOAM201: 'Shop.Place' cannot compose '{call}'. "
-        + $"The step '{ns}.{operation}' hides 'Flow.{operation}' and cannot take these arguments. "
-        + $"Write 'Flow.{operation}(...)' for Foam's operation, or pass arguments that '{ns}.{operation}' accepts."
+        + $"The step '{ns}.S.{operation}' hides 'Flow.{operation}' and cannot take these arguments. "
+        + $"Write 'Flow.{operation}(...)' for Foam's operation, or pass arguments that '{ns}.S.{operation}' accepts."
         + DiagnosticMessages.Docs("FOAM201");
 
     private static string Unmatched(string operation, string call, string argument, string ns, string input)
-        => $"FOAM204: '{call}' cannot bind argument '{argument}'. '{ns}.{operation}' accepts '{input}'. "
+        => $"FOAM204: '{call}' cannot bind argument '{argument}'. '{ns}.S.{operation}' accepts '{input}'. "
         + $"Match that argument to the declared input list, or write 'Flow.{operation}(...)' for Foam's operation."
         + DiagnosticMessages.Docs("FOAM204");
 
@@ -1610,7 +1659,7 @@ public sealed class HiddenOperationNameTests
             ns is null
                 ? $"Write 'Flow.{operation}(...)'."
                 : $"Write 'Flow.{operation}(...)' for Foam's operation, "
-                    + $"or 'global::{ns}.Steps.{operation}(...)' for the step '{ns}.{operation}'.")
+                    + $"or 'global::{ns}.S.{operation}(...)' for the step '{ns}.S.{operation}'.")
         + DiagnosticMessages.Docs("FOAM201");
 
     private static string[] Messages(IEnumerable<Diagnostic> diagnostics)

@@ -8,22 +8,25 @@ public sealed class ValidateGeneratorTests
     private const string Signup = """
         using Foam;
         using static Foam.Flow;
-        using static Accounts.Steps;
+        using static Accounts.SExtensions;
         namespace Accounts;
 
         public sealed record Missing;
         public sealed record Denied;
-        [Step] public readonly partial record struct ParseName(string Name)
+        public static partial class S
         {
-            private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Missing());
-        }
-        [Step] public readonly partial record struct ParseAge(int Age)
-        {
-            private Result<int> Execute() => Age > 0 ? Ok(Age) : Error(new Denied());
-        }
-        [Step] public readonly partial record struct Register(string Name, int Age)
-        {
-            private string Execute() => Name + Age;
+            [Step] public readonly partial record struct ParseName(string Name)
+            {
+                private Result<string> Execute() => Name.Length > 0 ? Ok(Name) : Error(new Missing());
+            }
+            [Step] public readonly partial record struct ParseAge(int Age)
+            {
+                private Result<int> Execute() => Age > 0 ? Ok(Age) : Error(new Denied());
+            }
+            [Step] public readonly partial record struct Register(string Name, int Age)
+            {
+                private string Execute() => Name + Age;
+            }
         }
         [Step] public readonly partial record struct SignUp(string Name, int Age)
         {
@@ -41,25 +44,28 @@ public sealed class ValidateGeneratorTests
     private const string Amounts = """
         using Foam;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
         namespace Stock;
 
         public sealed record Amount(int Value);
         public sealed record Negative;
         public sealed class Positive;
-        [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
+        public static partial class S
         {
-            private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
+            [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
+            {
+                private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
 
-            private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new Negative());
-        }
-        [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
-        {
-            private int Execute() => Amount.Value;
-        }
-        [Step] public readonly partial record struct Load(string Name)
-        {
-            private string Execute() => Name;
+                private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new Negative());
+            }
+            [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
+            {
+                private int Execute() => Amount.Value;
+            }
+            [Step] public readonly partial record struct Load(string Name)
+            {
+                private string Execute() => Name;
+            }
         }
         [Step] public sealed partial record Collect(Amount Amount, string Name)
         {
@@ -70,7 +76,7 @@ public sealed class ValidateGeneratorTests
     private const string Handwritten = """
         using Foam;
         using static Foam.Flow;
-        using static Accounts.Steps;
+        using static Accounts.SExtensions;
         namespace Accounts;
 
         public sealed record Handwritten : IStep<int>
@@ -80,9 +86,12 @@ public sealed class ValidateGeneratorTests
 
             IPlan<int> IStep<int>.Plan => s_plan;
         }
-        [Step] public readonly partial record struct ParseAge(int Age)
+        public static partial class S
         {
-            private Result<int> Execute() => Ok(Age);
+            [Step] public readonly partial record struct ParseAge(int Age)
+            {
+                private Result<int> Execute() => Ok(Age);
+            }
         }
         """;
 
@@ -135,7 +144,7 @@ public sealed class ValidateGeneratorTests
                 public static class Caller
                 {
                     public static async System.Threading.Tasks.Task<string> Call(IStepExecutor executor)
-                        => await executor.ExecuteAsync(SignUp("a", 1)) switch
+                        => await executor.ExecuteAsync(new SignUp("a", 1)) switch
                         {
                             string value => value,
                             ValidationFailed => "invalid"{{extraArm}}
@@ -222,7 +231,7 @@ public sealed class ValidateGeneratorTests
                 public static class Caller
                 {
                     public static async System.Threading.Tasks.Task<int> Call(IStepExecutor executor)
-                        => await executor.ExecuteAsync(Total()) switch { int value => value, ValidationFailed => 0 };
+                        => await executor.ExecuteAsync(new Total()) switch { int value => value, ValidationFailed => 0 };
                 }
                 """);
 
@@ -327,9 +336,12 @@ public sealed class ValidateGeneratorTests
             Signup
                 + $$"""
 
-                [Step] public readonly partial record struct Note(string Name)
+                public static partial class S
                 {
-                    private Unit Execute() => default;
+                    [Step] public readonly partial record struct Note(string Name)
+                    {
+                        private Unit Execute() => default;
+                    }
                 }
                 [Step] public readonly partial record struct Eight
                 {
@@ -380,9 +392,12 @@ public sealed class ValidateGeneratorTests
             Signup
                 + $$"""
 
-                [Step] public readonly partial record struct Refuse
+                public static partial class S
                 {
-                    private Result<int> Execute() => Error(new Denied());
+                    [Step] public readonly partial record struct Refuse
+                    {
+                        private Result<int> Execute() => Error(new Denied());
+                    }
                 }
                 [Step] public readonly partial record struct Total
                 {
@@ -406,12 +421,15 @@ public sealed class ValidateGeneratorTests
             Signup
                 + """
 
-                [Step] public readonly partial record struct ParseLater(int Age)
+                public static partial class S
                 {
-                    private async System.Threading.Tasks.ValueTask<Result<int>> Execute()
+                    [Step] public readonly partial record struct ParseLater(int Age)
                     {
-                        await System.Threading.Tasks.Task.Yield();
-                        return Ok(Age);
+                        private async System.Threading.Tasks.ValueTask<Result<int>> Execute()
+                        {
+                            await System.Threading.Tasks.Task.Yield();
+                            return Ok(Age);
+                        }
                     }
                 }
                 [Step] public readonly partial record struct Total(int Age)
@@ -504,8 +522,8 @@ public sealed class ValidateGeneratorTests
 
     [Theory]
     // Every row declares Endless, whose own FOAM203 comes first.
-    [InlineData("Validate(Endless(1), Ok(1))", new[] { "FOAM203" })]
-    [InlineData("Validate(Ok(1), Steps.Typo())", new[] { "FOAM203", "FOAM210" })]
+    [InlineData("Validate(new Endless(1), Ok(1))", new[] { "FOAM203" })]
+    [InlineData("Validate(Ok(1), S.Typo())", new[] { "FOAM203", "FOAM210" })]
     [InlineData("Validate(Ok(1), Unsupported())", new[] { "FOAM203", "FOAM201", "FOAM206", "FOAM212" })]
     public async Task Generate_Should_ReportOnlyTheError_When_ABranchHasOne(string group, string[] ids)
     {
@@ -516,7 +534,7 @@ public sealed class ValidateGeneratorTests
 
                 [Step] public sealed partial record Endless(int Depth)
                 {
-                    private IStep<int> Execute() => Endless(Depth - 1);
+                    private IStep<int> Execute() => new Endless(Depth - 1);
                 }
                 [Step] public readonly partial record struct Total
                 {
@@ -535,9 +553,9 @@ public sealed class ValidateGeneratorTests
 
     // Only the base case fails, which the analysis of a recursive group does not know in its first round.
     [Theory]
-    [InlineData("Validate(Walk(Depth - 1), Ok(Depth))")]
-    [InlineData("Validate(Ok(Depth), Walk(Depth - 1))")]
-    [InlineData("Validate(Back(Depth - 1), Ok(Depth))")]
+    [InlineData("Validate(new Walk(Depth - 1), Ok(Depth))")]
+    [InlineData("Validate(Ok(Depth), new Walk(Depth - 1))")]
+    [InlineData("Validate(new Back(Depth - 1), Ok(Depth))")]
     public async Task Generate_Should_NotReportFOAM312_When_ARecursiveBranchCanFail(string group)
     {
         // arrange
@@ -551,7 +569,7 @@ public sealed class ValidateGeneratorTests
                 }
                 [Step] public sealed partial record Back(int Depth)
                 {
-                    private IStep<int> Execute() => Walk(Depth);
+                    private IStep<int> Execute() => new Walk(Depth);
                 }
                 """);
 
@@ -575,7 +593,7 @@ public sealed class ValidateGeneratorTests
                 [Step] public sealed partial record Count(int Depth)
                 {
                     private IStep<int> Execute()
-                        => Depth == 0 ? Ok(0) : Validate(Count(Depth - 1), Ok(Depth)).Map((a, b) => a + b);
+                        => Depth == 0 ? Ok(0) : Validate(new Count(Depth - 1), Ok(Depth)).Map((a, b) => a + b);
                 }
                 """);
 
@@ -636,7 +654,7 @@ public sealed class ValidateGeneratorTests
                 [Step] public sealed partial record Sum(int Depth)
                 {
                     private IStep<int> Execute()
-                        => Depth == 0 ? Ok(0) : Validate(Sum(Depth - 1), ParseAge(Depth)).Map((rest, age) => rest + age);
+                        => Depth == 0 ? Ok(0) : Validate(new Sum(Depth - 1), ParseAge(Depth)).Map((rest, age) => rest + age);
                 }
                 """);
 
@@ -691,15 +709,18 @@ public sealed class ValidateGeneratorTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Accounts.Steps;
+            using static Accounts.SExtensions;
             namespace Accounts;
 
             public sealed record Transaction;
             public sealed record Closed;
-            [Step] public readonly partial record struct ReadTransaction
+            public static partial class S
             {
-                private Result<int> Execute([Scoped] Transaction transaction)
-                    => transaction is null ? Error(new Closed()) : Ok(1);
+                [Step] public readonly partial record struct ReadTransaction
+                {
+                    private Result<int> Execute([Scoped] Transaction transaction)
+                        => transaction is null ? Error(new Closed()) : Ok(1);
+                }
             }
             [Step] public readonly partial record struct ReadTwice
             {
@@ -724,7 +745,7 @@ public sealed class ValidateGeneratorTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Jobs.Steps;
+            using static Jobs.SExtensions;
             namespace Accounts;
             [Step] public readonly partial record struct Total
             {
@@ -735,9 +756,12 @@ public sealed class ValidateGeneratorTests
             """
             using Foam;
             namespace Jobs;
-            [Step] public readonly partial record struct Validate(int Count, int Width)
+            public static partial class S
             {
-                private int Execute() => Count * Width;
+                [Step] public readonly partial record struct Validate(int Count, int Width)
+                {
+                    private int Execute() => Count * Width;
+                }
             }
             """,
             "Jobs.cs");
@@ -773,22 +797,25 @@ public sealed class ValidateGeneratorTests
             using static Foam.Resilience.Schedule;
             using static Foam.Flow;
             using static Policy;
-            using static Steps;
+            using static SExtensions;
             public sealed record Busy;
             public static class Policy
             {
                 public static RetryOn<Busy> Once() => On<Busy>(Recurs(1));
             }
-            [Step] public partial record Now(int Value)
+            public static partial class S
             {
-                private Result<int> Execute() => Value > 0 ? Ok(Value) : Error(new Busy());
-            }
-            [Step] public partial record Later(int Value)
-            {
-                private async Task<Result<int>> Execute()
+                [Step] public partial record Now(int Value)
                 {
-                    await Task.Yield();
-                    return Value > 0 ? Ok(Value) : Error(new Busy());
+                    private Result<int> Execute() => Value > 0 ? Ok(Value) : Error(new Busy());
+                }
+                [Step] public partial record Later(int Value)
+                {
+                    private async Task<Result<int>> Execute()
+                    {
+                        await Task.Yield();
+                        return Value > 0 ? Ok(Value) : Error(new Busy());
+                    }
                 }
             }
             [Step] public partial record Read { private IStep<int> Execute() => {{body}}; }

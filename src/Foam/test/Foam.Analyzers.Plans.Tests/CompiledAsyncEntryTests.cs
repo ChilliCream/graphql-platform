@@ -19,7 +19,6 @@ public sealed class CompiledAsyncEntryTests
             using System.Threading.Tasks;
             using Foam;
             using static Foam.Flow;
-            using static Consumer.Steps;
 
             namespace Consumer;
 
@@ -40,13 +39,13 @@ public sealed class CompiledAsyncEntryTests
             [Step]
             internal sealed partial record Inner(int Value)
             {
-                private IStep<int> Execute() => Reject(Value).OrElse(failure => failure switch { Missing error => Ok(error.Value + 1), _ => failure });
+                private IStep<int> Execute() => new Reject(Value).OrElse(failure => failure switch { Missing error => Ok(error.Value + 1), _ => failure });
             }
 
             [Step]
             internal sealed partial record Outer(Func<int> Read)
             {
-                private IStep<int> Execute() => Probe(Read).Then(value => Inner(value));
+                private IStep<int> Execute() => new Probe(Read).Then(value => new Inner(value));
 
                 public static async Task<(bool SyncRoot, int Entry, int Walked, bool RanCompiled)> Inspect(bool translateCancellation)
                 {

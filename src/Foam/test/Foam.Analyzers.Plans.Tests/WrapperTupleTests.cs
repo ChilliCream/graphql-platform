@@ -14,15 +14,18 @@ public sealed class WrapperTupleTests
         using Foam;
         using static Foam.Flow;
         namespace Lib;
-        [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Pick.Id < 0 ? Value : n); }
-        [Step] public partial record Trail<T>(IStep<T> Next, T Value) { private IStep<T> Execute() => Next.Map(n => Pick.Id < 0 ? Value : n); }
-        [Step] public partial record LeadTwo<T>(T First, T Second, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Pick.Id < 0 ? First : Second); }
-        [Step] public partial record Many<T>(List<T> Values, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Pick.Id < 0 ? Values[0] : n); }
-        [Step] public partial record Named((int Number, string Text) Value, IStep<(int Number, string Text)> Next)
+        public static partial class S
         {
-            private IStep<(int Number, string Text)> Execute() => Next.Map(n => (n.Number + Value.Number, n.Text + Value.Text));
+            [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Pick.Id < 0 ? Value : n); }
+            [Step] public partial record Trail<T>(IStep<T> Next, T Value) { private IStep<T> Execute() => Next.Map(n => Pick.Id < 0 ? Value : n); }
+            [Step] public partial record LeadTwo<T>(T First, T Second, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Pick.Id < 0 ? First : Second); }
+            [Step] public partial record Many<T>(List<T> Values, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => Pick.Id < 0 ? Values[0] : n); }
+            [Step] public partial record Named((int Number, string Text) Value, IStep<(int Number, string Text)> Next)
+            {
+                private IStep<(int Number, string Text)> Execute() => Next.Map(n => (n.Number + Value.Number, n.Text + Value.Text));
+            }
+            [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
         }
-        [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
         public static class Pick { public static int Id { get; set; } }
         """;
 
@@ -31,15 +34,18 @@ public sealed class WrapperTupleTests
         using Foam;
         using Lib;
         using static Foam.Flow;
-        using static Lib.Steps;
-        using static App.Steps;
+        using static Lib.SExtensions;
+        using static App.SExtensions;
         namespace App;
-        [Step] public partial record GetPair(int Id) { private (int Number, string Text) Execute() { Pick.Id = Id; return (Id, "p" + Id); } }
-        [Step] public partial record GetPlain(int Id) { private (int, string) Execute() { Pick.Id = Id; return (Id, "u" + Id); } }
-        [Step] public partial record GetWide(int Id) { private (long Number, string Text) Execute() { Pick.Id = Id; return (Id, "w" + Id); } }
-        [Step] public partial record GetNested(int Id) { private ((int A, int B) Point, string Text) Execute() { Pick.Id = Id; return ((Id, 2), "n" + Id); } }
-        [Step] public partial record GetPairs(int Id) { private List<(int Number, string Text)> Execute() { Pick.Id = Id; return [(Id, "l" + Id)]; } }
-        [Step] public partial record Write(int Number, string Text) { private string Execute() => Text + "=" + Number; }
+        public static partial class S
+        {
+            [Step] public partial record GetPair(int Id) { private (int Number, string Text) Execute() { Pick.Id = Id; return (Id, "p" + Id); } }
+            [Step] public partial record GetPlain(int Id) { private (int, string) Execute() { Pick.Id = Id; return (Id, "u" + Id); } }
+            [Step] public partial record GetWide(int Id) { private (long Number, string Text) Execute() { Pick.Id = Id; return (Id, "w" + Id); } }
+            [Step] public partial record GetNested(int Id) { private ((int A, int B) Point, string Text) Execute() { Pick.Id = Id; return ((Id, 2), "n" + Id); } }
+            [Step] public partial record GetPairs(int Id) { private List<(int Number, string Text)> Execute() { Pick.Id = Id; return [(Id, "l" + Id)]; } }
+            [Step] public partial record Write(int Number, string Text) { private string Execute() => Text + "=" + Number; }
+        }
         public static class Data
         {
             public static string Kind((int, string) value) => "int " + value;
@@ -48,14 +54,18 @@ public sealed class WrapperTupleTests
 
         """;
 
-    private static readonly Lazy<byte[]> s_library = new(static () =>
+    private static readonly Lazy<byte[]> s_library = new(static () => EmitLibrary(legacy: false));
+    private static readonly Lazy<byte[]> s_legacyLibrary = new(static () => EmitLibrary(legacy: true));
+
+    private static byte[] EmitLibrary(bool legacy)
     {
-        var run = new CompilationTest(Library, "Shared").Run();
+        var library = legacy ? LegacyFactoryFixture.Ungroup(Library) : Library;
+        var run = new CompilationTest(library, "Shared").Run();
         run.AssertValid();
         using var image = new MemoryStream();
         Assert.True(run.Output.Emit(image).Success);
         return image.ToArray();
-    });
+    }
 
     [Theory]
     [InlineData("Lead((1, \"q\"), GetPair(Id)).Map(y => Data.Kind(y) + y.Item1 + y.Item2)")]
@@ -89,7 +99,7 @@ public sealed class WrapperTupleTests
     [InlineData("Within(Lead((1, \"q\"), GetPair(Id))).Map(y => y.Item1 + y.Item2)")]
     [InlineData("Lead((1, \"q\"), GetPair(Id)).Then(y => Write(y.Item1, y.Item2))")]
     [InlineData("from y in Lead((1, \"q\"), GetPair(Id)) from w in Write(y.Item1, y.Item2) select w")]
-    [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Item1 + y.Item2)")]
+    [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Item1 + y.Item2)", true)]
     [InlineData("GetPair(Id).Then(p => Lead(p, GetPlain(Id))).Map(y => y.Item1 + y.Item2)")]
     [InlineData("GetPair(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Number + y.Text)")]
     [InlineData("Lead((1, \"q\"), Ok((Number: Id, Text: \"o\"))).Map(y => y.Item1 + y.Item2)")]
@@ -102,12 +112,15 @@ public sealed class WrapperTupleTests
     [InlineData("Ok((Number: Id, Text: \"o\")).Trail((1, Id > 0 ? \"q\" : null)).Map(y => y.Item1 + y.Item2)")]
     [InlineData("Lead(((1, 2), Id > 0 ? \"q\" : null), Ok((Point: (A: Id, B: 2), Text: \"o\"))).Map(y => y.Item1.Item1 + y.Item2)")]
     [InlineData("Lead((1, Id > 0 ? \"q\" : null), Id > 0 ? Ok((Number: Id, Text: \"o\")) : Ok((Number: 3, Text: \"e\"))).Map(y => y.Item1 + y.Item2)")]
-    public async Task Generate_Should_KeepTheNamesThatAgree_When_AWrapperTakesATuple(string body)
+    public async Task Generate_Should_KeepTheNamesThatAgree_When_AWrapperTakesATuple(
+        string body,
+        bool legacyWhenReferenced = false)
     {
         foreach (var isReferenced in new[] { false, true })
         {
             // act
-            var run = Create(body, isReferenced).Run();
+            var legacy = isReferenced && legacyWhenReferenced;
+            var run = Create(body, isReferenced, legacy).Run();
 
             // assert
             Assert.Empty(await run.AnalyzeAsync());
@@ -115,7 +128,7 @@ public sealed class WrapperTupleTests
             Assert.All(found[false], warning => Assert.Contains(warning, found[true]));
             // C# warns that it ignores a name of the value, or that the child has no null in its type.
             Assert.All(found[true], static warning => Assert.Contains(warning.Id, new[] { "CS8123", "CS8620" }));
-            var library = isReferenced ? s_library.Value : null;
+            var library = isReferenced ? LibraryImage(legacy) : null;
             await AuthoredResult.AssertSameAsync<string>(run.Output, library, "App.Caller", 5);
             await AuthoredResult.AssertSameAsync<string>(run.Output, library, "App.Caller", -5);
         }
@@ -127,22 +140,30 @@ public sealed class WrapperTupleTests
     [InlineData("Lead((Count: 1, Text: \"q\"), GetPair(Id)).Map(y => y.Count + \"\")", "CS1061")]
     [InlineData("Lead(((1, 2), \"q\"), GetNested(Id)).Map(y => y.Point + \"\")", "CS1061")]
     [InlineData("Lead(new List<(int, string)>(), GetPairs(Id)).Map(y => y[0].Number + \"\")", "CS1061")]
-    [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Number + \"\")", "CS1061")]
+    [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Number + \"\")", "CS1061", true)]
+    [InlineData("GetPlain(Id).Then(p => Lead(p, GetPair(Id))).Map(y => y.Number + \"\")", "CS1061", false, "FOAM206")]
     [InlineData("Lead((1L, \"q\"), GetPair(Id)).Map(y => \"z\")", "CS0411")]
     [InlineData("Lead((1, 2), GetPair(Id)).Map(y => \"z\")", "CS0411")]
-    public async Task Generate_Should_LeaveTheErrorToCSharp_When_TheNameOrTheTypeDoesNotFit(string body, string id)
+    public async Task Generate_Should_LeaveTheErrorToCSharp_When_TheNameOrTheTypeDoesNotFit(
+        string body,
+        string id,
+        bool legacy = false,
+        string? referencedDiagnostic = null)
     {
         foreach (var isReferenced in new[] { false, true })
         {
             // act
-            var run = Create(body, isReferenced).Run();
+            var run = Create(body, isReferenced, legacy).Run();
 
             // assert
             var errors = ReadDiagnostics(run, DiagnosticSeverity.Error);
             var authored = Assert.Single(errors[true]);
             Assert.Equal(id, authored.Id);
             Assert.All(errors[false], error => Assert.Equal(authored, error));
-            Assert.Empty(await run.AnalyzeAsync());
+            var reported = await run.AnalyzeAsync();
+            Assert.Equal(
+                isReferenced && referencedDiagnostic is not null ? [referencedDiagnostic] : [],
+                reported.Select(static issue => issue.Id));
         }
     }
 
@@ -155,14 +176,20 @@ public sealed class WrapperTupleTests
                 diagnostic => run.Input.ContainsSyntaxTree(diagnostic.Location.SourceTree),
                 static diagnostic => (diagnostic.Id, (object)diagnostic.Location.GetMappedLineSpan().Span.Start));
 
-    private static CompilationTest Create(string body, bool isReferenced)
+    private static byte[] LibraryImage(bool legacy) => legacy ? s_legacyLibrary.Value : s_library.Value;
+
+    private static CompilationTest Create(string body, bool isReferenced, bool legacy)
     {
+        var steps = legacy
+            ? LegacyFactoryFixture.Ungroup(Steps).Replace(".SExtensions;", ".Steps;", StringComparison.Ordinal)
+            : Steps;
         var test = new CompilationTest(
-            Steps + $$"""[Step] public partial record Caller(int Id) { private IStep<string> Execute() => {{body}}; }""",
-            reference: isReferenced ? MetadataReference.CreateFromImage(s_library.Value) : null);
+            steps
+                + $$"""[Step] public partial record Caller(int Id) { private IStep<string> Execute() => {{body}}; }""",
+            reference: isReferenced ? MetadataReference.CreateFromImage(LibraryImage(legacy)) : null);
         if (!isReferenced)
         {
-            test.Add(Library, "Library.cs");
+            test.Add(legacy ? LegacyFactoryFixture.Ungroup(Library) : Library, "Library.cs");
         }
         return test;
     }

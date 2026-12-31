@@ -60,22 +60,25 @@ public partial class ConditionValueTests
         var source = Imports + $$"""
             public struct Counter { public int Count; }
 
-            [Step] public sealed partial record CheckCount([Ensures<Positive>] Counter Value)
+            public static partial class S
             {
-                private static bool IsPositive([Proves<Positive>] Counter value) => value.Count > 0;
+                [Step] public sealed partial record CheckCount([Ensures<Positive>] Counter Value)
+                {
+                    private static bool IsPositive([Proves<Positive>] Counter value) => value.Count > 0;
 
-                private IStep<Unit> Execute() => IsPositive(Value) ? Ok() : Error(new NonPositive());
-            }
+                    private IStep<Unit> Execute() => IsPositive(Value) ? Ok() : Error(new NonPositive());
+                }
 
-            [Step] public sealed partial record ReadCount([Requires<Positive>] Counter Value)
-            {
-                private Result<int> Execute() => Ok(Value.Count);
+                [Step] public sealed partial record ReadCount([Requires<Positive>] Counter Value)
+                {
+                    private Result<int> Execute() => Ok(Value.Count);
+                }
             }
 
             [Step] public sealed partial record Pipeline(Counter Value)
             {
                 private IStep<int> Execute() => Ok(Value).Then((Counter current) =>
-                    Steps.CheckCount(current).Then(_ => Ok({{write}})).Then(_ => Steps.ReadCount(current)));
+                    S.CheckCount(current).Then(_ => Ok({{write}})).Then(_ => S.ReadCount(current)));
             }
             """;
         var (test, _) = CreateTest(source, useMetadata: false);
@@ -159,23 +162,26 @@ public partial class ConditionValueTests
             public sealed class Label { public int Number { get; set; } }
             public readonly record struct Counter(int Count, Label Label);
 
-            [Step] public sealed partial record CheckCount([Ensures<Positive>] Counter Value)
+            public static partial class S
             {
-                private static bool IsPositive([Proves<Positive>] Counter value) => value.Count > 0;
+                [Step] public sealed partial record CheckCount([Ensures<Positive>] Counter Value)
+                {
+                    private static bool IsPositive([Proves<Positive>] Counter value) => value.Count > 0;
 
-                private IStep<Unit> Execute() => IsPositive(Value) ? Ok() : Error(new NonPositive());
-            }
+                    private IStep<Unit> Execute() => IsPositive(Value) ? Ok() : Error(new NonPositive());
+                }
 
-            [Step] public sealed partial record ReadCount([Requires<Positive>] Counter Value)
-            {
-                private Result<int> Execute() => Ok(Value.Count);
+                [Step] public sealed partial record ReadCount([Requires<Positive>] Counter Value)
+                {
+                    private Result<int> Execute() => Ok(Value.Count);
+                }
             }
 
             [Step] public sealed partial record Pipeline(Counter Value)
             {
                 private IStep<int> Execute() => Ok(Value).Then((Counter current) =>
-                    Steps.CheckCount(current).Then(_ => Ok(current.Label.Number = 0))
-                        .Then(_ => Steps.ReadCount(current)));
+                    S.CheckCount(current).Then(_ => Ok(current.Label.Number = 0))
+                        .Then(_ => S.ReadCount(current)));
             }
             """;
         var (test, _) = CreateTest(source, useMetadata: false);
@@ -205,29 +211,32 @@ public partial class ConditionValueTests
                 public int Slice(int start, int length) => Count = start + length;
             }
 
-            [Step] public sealed partial record GetNames(int Id) { private Names Execute() => new(); }
-            [Step] public sealed partial record GetCounter(int Id)
+            public static partial class S
             {
-                private Counter Execute() => new() { Count = Id };
-            }
+                [Step] public sealed partial record GetNames(int Id) { private Names Execute() => new(); }
+                [Step] public sealed partial record GetCounter(int Id)
+                {
+                    private Counter Execute() => new() { Count = Id };
+                }
 
-            [Step] public sealed partial record CheckCount([Ensures<Positive>] Counter Value)
-            {
-                private static bool IsPositive([Proves<Positive>] Counter value) => value.Count > 0;
+                [Step] public sealed partial record CheckCount([Ensures<Positive>] Counter Value)
+                {
+                    private static bool IsPositive([Proves<Positive>] Counter value) => value.Count > 0;
 
-                private IStep<Unit> Execute() => IsPositive(Value) ? Ok() : Error(new NonPositive());
-            }
+                    private IStep<Unit> Execute() => IsPositive(Value) ? Ok() : Error(new NonPositive());
+                }
 
-            [Step] public sealed partial record ReadCount([Requires<Positive>] Counter Value)
-            {
-                private Result<int> Execute() => Ok(Value.Count);
+                [Step] public sealed partial record ReadCount([Requires<Positive>] Counter Value)
+                {
+                    private Result<int> Execute() => Ok(Value.Count);
+                }
             }
 
             [Step] public sealed partial record Pipeline(int Id)
             {
-                private IStep<int> Execute() => Steps.GetNames(Id).Then(names => Steps.GetCounter(Id).Then(current =>
-                    Steps.CheckCount(current).Then(_ => Steps.GetNames(current[names.First()]))
-                        .Then(_ => Steps.ReadCount(current))));
+                private IStep<int> Execute() => S.GetNames(Id).Then(names => S.GetCounter(Id).Then(current =>
+                    S.CheckCount(current).Then(_ => S.GetNames(current[names.First()]))
+                        .Then(_ => S.ReadCount(current))));
             }
             """;
         var (test, _) = CreateTest(source, useMetadata: false);

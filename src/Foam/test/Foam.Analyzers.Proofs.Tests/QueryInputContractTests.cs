@@ -11,37 +11,40 @@ public sealed class QueryInputContractTests
         public record Writable;
         public record Denied;
 
-        [Step]
-        public sealed partial record Check([Ensures<Writable>] int Item)
+        public static partial class S
         {
-            private static bool IsWritable([Proves<Writable>] int item) => item > 0;
+            [Step]
+            public sealed partial record Check([Ensures<Writable>] int Item)
+            {
+                private static bool IsWritable([Proves<Writable>] int item) => item > 0;
 
-            private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
-        }
+                private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
+            }
 
-        [Step]
-        public partial record Save([Requires<Writable>] int Item)
-        {
-            private Result<Unit> Execute() => Ok();
-        }
+            [Step]
+            public partial record Save([Requires<Writable>] int Item)
+            {
+                private Result<Unit> Execute() => Ok();
+            }
 
-        [Step]
-        public partial record Verify<T>(IStep<T> Next, int Item)
-        {
-            private IStep<T> Execute() => Steps.Check(Item).Then(_ => Next);
-        }
+            [Step]
+            public partial record Verify<T>(IStep<T> Next, int Item)
+            {
+                private IStep<T> Execute() => S.Check(Item).Then(_ => Next);
+            }
 
-        [Step]
-        public partial record Wrapped<T, TData>(IStep<T> Next, TData Data)
-        {
-            private IStep<T> Execute() => Next;
+            [Step]
+            public partial record Wrapped<T, TData>(IStep<T> Next, TData Data)
+            {
+                private IStep<T> Execute() => Next;
+            }
         }
         """;
 
     private const string Consumer = """
         using Contracts;
         using Foam;
-        using static Contracts.Steps;
+        using static Contracts.SExtensions;
         using static Foam.Flow;
 
         namespace Application;
@@ -66,8 +69,8 @@ public sealed class QueryInputContractTests
             {
                 private IStep<Unit> Execute() =>
                     from seed in Ok()
-                    where Wrapped<Unit, IStep<Unit>>(Ok(), new Verify<Unit>(Steps.Leaf(), Item))
-                    from result in new Wrapped<Unit, IStep<Unit>>(Ok(), new Verify<Unit>(Steps.Leaf(), Item))
+                    where Wrapped<Unit, IStep<Unit>>(Ok(), new S.Verify<Unit>(new Leaf(), Item))
+                    from result in new S.Wrapped<Unit, IStep<Unit>>(Ok(), new S.Verify<Unit>(new Leaf(), Item))
                     select result;
             }
             """;
@@ -91,7 +94,7 @@ public sealed class QueryInputContractTests
 
     [Theory]
     [InlineData("Factory", "Wrapped<Unit, IStep<Unit>>")]
-    [InlineData("Constructor", "new Wrapped<Unit, IStep<Unit>>")]
+    [InlineData("Constructor", "new S.Wrapped<Unit, IStep<Unit>>")]
     public async Task Link_Should_RejectBorrowedPostconditions_When_AnImportedWherePredicateCarriesGenericData(
         string caseName,
         string call)

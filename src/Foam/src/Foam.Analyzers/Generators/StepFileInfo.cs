@@ -279,8 +279,26 @@ internal sealed class StepFileInfo
     public string InvokeRunAsync(string receiver)
         => (_explicitEntry is null ? receiver : $"(({_explicitEntry}){receiver})") + ".RunAsync(context)";
 
-    public string FactorySignature(IEnumerable<string> parameters)
-        => $"{Visibility} static {FactoryType} {Type}({string.Join(", ", parameters)}){TypeParameterConstraints}";
+    public string FactorySignature(IEnumerable<string> parameters, bool isStaticExtension)
+    {
+        var type = Type;
+        var constraints = TypeParameterConstraints;
+        if (isStaticExtension && Type.IndexOf('<') is >= 0 and var open)
+        {
+            // The lowered static extension method loses the nullable annotations on generic declarations.
+            // Use an oblivious declaration without changing the annotations on input and result types.
+            type =
+                Type.Substring(0, open + 1)
+                + WithoutNullableAnnotations(Type.Substring(open + 1, Type.Length - open - 2))
+                + ">";
+            constraints = constraints.Replace(" : class?", " :" + WithoutNullableAnnotations("class"));
+        }
+
+        return $"{Visibility} static {FactoryType} {type}({string.Join(", ", parameters)}){constraints}";
+
+        static string WithoutNullableAnnotations(string declaration)
+            => $"\n#nullable disable annotations\n{declaration}\n#nullable enable annotations\n";
+    }
 
     private static bool IsReferenceError(StepContract contract, string name)
         => contract.ErrorTypes.Any(type =>

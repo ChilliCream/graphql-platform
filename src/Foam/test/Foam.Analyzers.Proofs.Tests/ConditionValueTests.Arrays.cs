@@ -12,22 +12,25 @@ public partial class ConditionValueTests
         // arrange
         var declarations = "using System.Collections.Generic;\n" + Prices + """
 
-            [Step] public sealed partial record CheckArray([Ensures<Positive>] Cents[] Items)
+            public static partial class S
             {
-                private static bool IsPositive([Proves<Positive>] Cents[] items) => items.Length > 0 && items[0].Value > 0;
+                [Step] public sealed partial record CheckArray([Ensures<Positive>] Cents[] Items)
+                {
+                    private static bool IsPositive([Proves<Positive>] Cents[] items) => items.Length > 0 && items[0].Value > 0;
 
-                private IStep<Unit> Execute()
-                    => IsPositive(Items) ? Ok() : Error(new NonPositive());
-            }
+                    private IStep<Unit> Execute()
+                        => IsPositive(Items) ? Ok() : Error(new NonPositive());
+                }
 
-            [Step] public sealed partial record ReadList([Requires<Positive>] IList<IAmount> Items)
-            {
-                private Result<int> Execute() => Ok(Items[0].Value);
-            }
+                [Step] public sealed partial record ReadList([Requires<Positive>] IList<IAmount> Items)
+                {
+                    private Result<int> Execute() => Ok(Items[0].Value);
+                }
 
-            [Step] public sealed partial record ReadCollection([Requires<Positive>] ICollection<IAmount> Items)
-            {
-                private Result<int> Execute() => Ok(((IList<IAmount>)Items)[0].Value);
+                [Step] public sealed partial record ReadCollection([Requires<Positive>] ICollection<IAmount> Items)
+                {
+                    private Result<int> Execute() => Ok(((IList<IAmount>)Items)[0].Value);
+                }
             }
             """;
         var source = Imports + """

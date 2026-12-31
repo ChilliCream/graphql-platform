@@ -15,7 +15,7 @@ public sealed class GuessedWriteTests
         using System.Runtime.CompilerServices;
         using Foam;
         using static Foam.Flow;
-        using static Probe.Steps;
+        using static Probe.SExtensions;
 
         namespace Probe;
 
@@ -163,15 +163,18 @@ public sealed class GuessedWriteTests
             extension(ref Trio trio) { public int this[string key] => ++trio[0]; }
         }
 
-        [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
-        [Step] public partial record GetBare(int Id) { private Bare Execute() => new(); }
-        [Step] public partial record GetWindow(int Id) { private Window Execute() => new(); }
-        [Step] public partial record GetCell(int Id) { private Cell Execute() => new(); }
-        [Step] public partial record GetOuter(int Id) { private Outer Execute() => new(); }
-        [Step] public partial record GetShelf(int Id) { private Shelf Execute() => new(); }
-        [Step] public partial record GetTrio(int Id) { private Trio Execute() => new(); }
-        [Step] public partial record GetNumber(int Id) { public int Total() => Id; private int Execute() => Id; }
-        [Step] public partial record Show(object? Value) { private string Execute() => "" + Value; }
+        public static partial class S
+        {
+            [Step] public partial record GetCrate(int Id) { private Crate Execute() => new(Id); }
+            [Step] public partial record GetBare(int Id) { private Bare Execute() => new(); }
+            [Step] public partial record GetWindow(int Id) { private Window Execute() => new(); }
+            [Step] public partial record GetCell(int Id) { private Cell Execute() => new(); }
+            [Step] public partial record GetOuter(int Id) { private Outer Execute() => new(); }
+            [Step] public partial record GetShelf(int Id) { private Shelf Execute() => new(); }
+            [Step] public partial record GetTrio(int Id) { private Trio Execute() => new(); }
+            [Step] public partial record GetNumber(int Id) { public int Total() => Id; private int Execute() => Id; }
+            [Step] public partial record Show(object? Value) { private string Execute() => "" + Value; }
+        }
         [Step] public partial record Caller(int Id)
         {
             // A property pattern can name a member with the name of this constant.

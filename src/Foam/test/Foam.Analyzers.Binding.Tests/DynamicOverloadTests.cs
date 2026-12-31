@@ -81,12 +81,15 @@ public sealed class DynamicOverloadTests
             }
             namespace A
             {
-                using static Foam.Flow; using static A.Steps; using static Source;
-                [Step] public partial record Take(int Value) { private int Execute() => Value; }
-                [Step] public partial record TakeO(object? Value) { private int Execute() => Kind(Value); }
-                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-                [Step] public partial record Obj(object? Value) { private object? Execute() => Value; }
-                [Step] public partial record ObjL(object? Value) { private List<object?> Execute() => new() { Value, 1 }; }
+                using static Foam.Flow; using static A.SExtensions; using static Source;
+                public static partial class S
+                {
+                    [Step] public partial record Take(int Value) { private int Execute() => Value; }
+                    [Step] public partial record TakeO(object? Value) { private int Execute() => Kind(Value); }
+                    [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+                    [Step] public partial record Obj(object? Value) { private object? Execute() => Value; }
+                    [Step] public partial record ObjL(object? Value) { private List<object?> Execute() => new() { Value, 1 }; }
+                }
                 [Step] public partial record Report(dynamic? In, string? Text, int Number)
                 {
                     private IStep<int> Execute() => {{body}};
@@ -145,7 +148,7 @@ public sealed class DynamicOverloadTests
         // arrange
         var test = new CompilationTest(
             $$"""
-            using System.Threading.Tasks; using Foam; using static Steps;
+            using System.Threading.Tasks; using Foam; using static SExtensions;
             public static class Host
             {
                 public static async Task<string[]> Run()
@@ -159,11 +162,14 @@ public sealed class DynamicOverloadTests
                     ];
                 }
             }
-            [Step] public partial record Take(int Value) { private int Execute() => Value; }
-            [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
-            [Step] public partial record Report<{{name}}>(IStep<{{name}}> Child, string? Text)
+            public static partial class S
             {
-                private IStep<{{name}}> Execute() => {{body}};
+                [Step] public partial record Take(int Value) { private int Execute() => Value; }
+                [Step] public partial record Val<T>(T Value) { private T Execute() => Value; }
+                [Step] public partial record Report<{{name}}>(IStep<{{name}}> Child, string? Text)
+                {
+                    private IStep<{{name}}> Execute() => {{body}};
+                }
             }
             [Step] public partial record Top(int Number) { private IStep<int> Execute() => Report(Take(Number), "four"); }
             """);

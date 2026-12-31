@@ -18,22 +18,25 @@ public class ComposedWrapperBindingTests
         public sealed record Missing;
         public sealed record Unnamed;
 
-        [Step]
-        public sealed partial record Read(int Id)
+        public static partial class S
         {
-            private Result<int> Execute() => Id < 0 ? Error(new Missing()) : Ok(Id + 1);
-        }
+            [Step]
+            public sealed partial record Read(int Id)
+            {
+                private Result<int> Execute() => Id < 0 ? Error(new Missing()) : Ok(Id + 1);
+            }
 
-        [Step]
-        public sealed partial record Name(int Id)
-        {
-            private Result<string> Execute() => Id == 1 ? Error(new Unnamed()) : Ok("n" + Id);
-        }
+            [Step]
+            public sealed partial record Name(int Id)
+            {
+                private Result<string> Execute() => Id == 1 ? Error(new Unnamed()) : Ok("n" + Id);
+            }
 
-        [Step]
-        public sealed partial record Check(int Id)
-        {
-            private Result<Unit> Execute() => Id == 1 ? Error(new Unnamed()) : Ok();
+            [Step]
+            public sealed partial record Check(int Id)
+            {
+                private Result<Unit> Execute() => Id == 1 ? Error(new Unnamed()) : Ok();
+            }
         }
         """;
 
@@ -51,10 +54,13 @@ public class ComposedWrapperBindingTests
             private Result<Unit> Execute() => IsBlocked ? Error(new Blocked()) : Ok();
         }
 
-        [Step]
-        public sealed partial record Through<T>(IStep<T> Next, bool IsBlocked)
+        public static partial class S
         {
-            private IStep<T> Execute() => Steps.Gate(IsBlocked).Then(Next);
+            [Step]
+            public sealed partial record Through<T>(IStep<T> Next, bool IsBlocked)
+            {
+                private IStep<T> Execute() => new Gate(IsBlocked).Then(Next);
+            }
         }
         """;
 
@@ -63,22 +69,25 @@ public class ComposedWrapperBindingTests
 
         namespace App;
 
-        [Step]
-        public sealed partial record Carry<T>(IStep<T> Next)
+        public static partial class S
         {
-            private IStep<T> Execute() => Next;
+            [Step]
+            public sealed partial record Carry<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Next;
+            }
         }
         """;
 
     [Theory]
     [InlineData("Read(Id).Then(Name(Id + 1))", true, false)]
     [InlineData("Read(Id).Then(value => Name(value))", true, true)]
-    [InlineData("Read(Id).Then(Store.Steps.Name)", true, false)]
+    [InlineData("Read(Id).Then(value => Store.S.Name(value))", true, false)]
     [InlineData("from value in Read(Id) from name in Name(value) select name", true, false)]
     [InlineData("from value in Read(Id) from name in Name(value) select value", false, false)]
     [InlineData("Read(Id).Do(value => Check(value))", false, true)]
     [InlineData("Read(Id).Do(value => Check(value))", false, false)]
-    [InlineData("App.Steps.Carry(Read(Id).Then(value => Name(value)))", true, false)]
+    [InlineData("App.S.Carry(Read(Id).Then(value => Name(value)))", true, false)]
     public async Task Link_Should_RunTheSelectedWrapper_When_TheReceiverIsAComposedStep(
         string expression, bool returnsName, bool isImported)
     {
@@ -86,7 +95,8 @@ public class ComposedWrapperBindingTests
         var source = $$"""
             using Foam;
             using App;
-            using static Store.Steps;
+            using Store;
+            using static Store.SExtensions;
 
             namespace Consumer;
 
@@ -103,7 +113,7 @@ public class ComposedWrapperBindingTests
         {
             test.Add(Wrapper, "Wrapper.cs");
         }
-        if (expression.StartsWith("App.Steps.Carry", StringComparison.Ordinal))
+        if (expression.StartsWith("App.S.Carry", StringComparison.Ordinal))
         {
             test.Add(Carry, "Carry.cs");
         }
@@ -144,10 +154,10 @@ public class ComposedWrapperBindingTests
     [InlineData("Read(Id).Then(value => Name(value).Through(false))", false, true)]
     [InlineData("from value in Read(Id).Through(false) from name in Name(value) select name", true, false)]
     [InlineData("Read(Id).Through(false).Then(value => Name(value))", true, true)]
-    [InlineData("App.Steps.Carry(Read(Id)).Then(Name(Id + 1))", false, false)]
-    [InlineData("App.Steps.Carry(Read(Id)).Then(value => Name(value))", false, true)]
-    [InlineData("Read(Id).Then(value => App.Steps.Carry(Name(value)))", true, false)]
-    [InlineData("from value in App.Steps.Carry(Read(Id)) from name in Name(value) select name", true, true)]
+    [InlineData("App.S.Carry(Read(Id)).Then(Name(Id + 1))", false, false)]
+    [InlineData("App.S.Carry(Read(Id)).Then(value => Name(value))", false, true)]
+    [InlineData("Read(Id).Then(value => App.S.Carry(Name(value)))", true, false)]
+    [InlineData("from value in App.S.Carry(Read(Id)) from name in Name(value) select name", true, true)]
     public async Task Link_Should_KeepNestedWrapperContracts_When_CompositionUsesTheirResults(
         string expression,
         bool importsOperands,
@@ -168,7 +178,8 @@ public class ComposedWrapperBindingTests
         var test = new CompilationTest($$"""
             using Foam;
             using App;
-            using static Store.Steps;
+            using Store;
+            using static Store.SExtensions;
 
             namespace Consumer;
 
@@ -210,7 +221,9 @@ public class ComposedWrapperBindingTests
             context.Unload();
         }
 
-        if (!importsOperands && importsWrapper && expression.StartsWith("App.Steps.Carry", StringComparison.Ordinal))
+        if (!importsOperands
+            && importsWrapper
+            && expression.StartsWith("App.S.Carry", StringComparison.Ordinal))
         {
             await run.GetSnapshot(reference: producer).MatchMarkdownAsync(TestContext.Current.CancellationToken);
         }
@@ -224,7 +237,8 @@ public class ComposedWrapperBindingTests
         var test = new CompilationTest($$"""
             using Foam;
             using App;
-            using static Store.Steps;
+            using Store;
+            using static Store.SExtensions;
 
             namespace Consumer;
 
@@ -232,7 +246,7 @@ public class ComposedWrapperBindingTests
             public sealed partial record Run(int Id, bool IsBlocked)
             {
                 private IStep<string> Execute() =>
-                    App.Steps.Carry({{child}}).Then(value => Name(value)).Through(IsBlocked);
+                    App.S.Carry({{child}}).Then(value => Name(value)).Through(IsBlocked);
             }
             """);
         test.Add(Operands, "Operands.cs");
@@ -266,7 +280,8 @@ public class ComposedWrapperBindingTests
         // arrange
         var test = new CompilationTest("""
             using Foam;
-            using static Store.Steps;
+            using Store;
+            using static Store.SExtensions;
 
             namespace Consumer;
 
@@ -310,7 +325,8 @@ public class ComposedWrapperBindingTests
         var test = new CompilationTest($$"""
             using Foam;
             using A;
-            using static Store.Steps;
+            using Store;
+            using static Store.SExtensions;
 
             namespace Consumer;
 
@@ -327,10 +343,13 @@ public class ComposedWrapperBindingTests
 
             namespace A;
 
-            [Step]
-            public sealed partial record Reject<T>(IStep<T> Next)
+            public static partial class Other
             {
-                private IStep<T> Execute() => Next;
+                [Step]
+                public sealed partial record Reject<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Next;
+                }
             }
             """, "Generic.cs");
 
@@ -368,10 +387,13 @@ public class ComposedWrapperBindingTests
             private Result<Unit> Execute() => Error(new Denied());
         }
 
-        [Step]
-        public sealed partial record Reject(IStep<{{type}}> Next)
+        public static partial class S
         {
-            private IStep<{{type}}> Execute() => Steps.Deny().Then(Next);
+            [Step]
+            public sealed partial record Reject(IStep<{{type}}> Next)
+            {
+                private IStep<{{type}}> Execute() => new Deny().Then(Next);
+            }
         }
         """;
 

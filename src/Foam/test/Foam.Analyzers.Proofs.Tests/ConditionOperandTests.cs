@@ -158,16 +158,19 @@ public sealed class ConditionOperandTests
         var test = new CompilationTest(
             $$"""
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             using static Foam.Flow;
 
             namespace App;
 
             public sealed record Gone(int Id);
-            [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
-            [Step] public partial record Text(string Value) { private string Execute() => "t" + Value; }
-            [Step] public partial record Load(int Id) { private int Execute() => Id; }
-            [Step] public partial record Lose(int Id) { private Result<string> Execute() => Error(new Gone(Id)); }
+            public static partial class S
+            {
+                [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
+                [Step] public partial record Text(string Value) { private string Execute() => "t" + Value; }
+                [Step] public partial record Load(int Id) { private int Execute() => Id; }
+                [Step] public partial record Lose(int Id) { private Result<string> Execute() => Error(new Gone(Id)); }
+            }
             public static class Get { public static dynamic Dynamic(int id) => id > 0; }
             public static partial class Flags
             {

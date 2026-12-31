@@ -8,13 +8,16 @@ public sealed class ParallelForEachGeneratorTests
         using System.Linq;
         using Foam;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
         namespace Stock;
 
         public sealed record UnknownSku(string Sku);
-        [Step] public readonly partial record struct GetPrice(string Sku)
+        public static partial class S
         {
-            private Result<int> Execute() => Sku.Length > 0 ? Ok(Sku.Length) : Error(new UnknownSku(Sku));
+            [Step] public readonly partial record struct GetPrice(string Sku)
+            {
+                private Result<int> Execute() => Sku.Length > 0 ? Ok(Sku.Length) : Error(new UnknownSku(Sku));
+            }
         }
         [Step] public readonly partial record struct PriceLines(string[] Skus, int Width)
         {
@@ -29,7 +32,7 @@ public sealed class ParallelForEachGeneratorTests
         using System.Collections.Immutable;
         using Foam;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
         namespace Stock;
 
         public sealed record Amount(int Value);
@@ -37,19 +40,22 @@ public sealed class ParallelForEachGeneratorTests
         public sealed record Order(List<Amount> Amounts, List<Group> Groups);
         public sealed record Rejected;
         public sealed class Positive;
-        [Step] public readonly partial record struct LoadOrder
+        public static partial class S
         {
-            private Order Execute() => new([new(3)], [new([new(4)])]);
-        }
-        [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
-        {
-            private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
+            [Step] public readonly partial record struct LoadOrder
+            {
+                private Order Execute() => new([new(3)], [new([new(4)])]);
+            }
+            [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
+            {
+                private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
 
-            private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new Rejected());
-        }
-        [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
-        {
-            private int Execute() => Amount.Value;
+                private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new Rejected());
+            }
+            [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
+            {
+                private int Execute() => Amount.Value;
+            }
         }
         [Step] public readonly partial record struct Collect
         {
@@ -57,11 +63,11 @@ public sealed class ParallelForEachGeneratorTests
         }
         [Step] public readonly partial record struct Caller
         {
-            private IStep<RESULT> Execute() => Collect().Then(items => Ok(items));
+            private IStep<RESULT> Execute() => new Collect().Then(items => Ok(items));
         }
         [Step] public readonly partial record struct Caller2
         {
-            private IStep<RESULT> Execute() => Caller().Then(items => Ok(items));
+            private IStep<RESULT> Execute() => new Caller().Then(items => Ok(items));
         }
         """;
 
@@ -90,12 +96,15 @@ public sealed class ParallelForEachGeneratorTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Stock.Steps;
+            using static Stock.SExtensions;
             namespace Stock;
 
-            [Step] public readonly partial record struct Ship(int Line)
+            public static partial class S
             {
-                private Unit Execute() => default;
+                [Step] public readonly partial record struct Ship(int Line)
+                {
+                    private Unit Execute() => default;
+                }
             }
             [Step] public readonly partial record struct ShipLines(int[] Lines)
             {
@@ -187,21 +196,24 @@ public sealed class ParallelForEachGeneratorTests
             using System.Collections.Immutable;
             using Foam;
             using static Foam.Flow;
-            using static Stock.Steps;
+            using static Stock.SExtensions;
             namespace Stock;
             public sealed class Checked;
             public sealed record Order<T>(List<T> Items);
-            [Step] public sealed partial record Load<T>(IStep<T> Next)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
-            }
-            [Step] public readonly partial record struct Check<T>([Proves<Checked>] T Item)
-            {
-                private Unit Execute() => default;
-            }
-            [Step] public readonly partial record struct Read<T>([Requires<Checked>] T Item)
-            {
-                private Unit Execute() => default;
+                [Step] public sealed partial record Load<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Next;
+                }
+                [Step] public readonly partial record struct Check<T>([Proves<Checked>] T Item)
+                {
+                    private Unit Execute() => default;
+                }
+                [Step] public readonly partial record struct Read<T>([Requires<Checked>] T Item)
+                {
+                    private Unit Execute() => default;
+                }
             }
             [Step] public sealed partial record Collect<TResult, T>(IStep<TResult> Next, Order<T> Order)
             {
@@ -360,7 +372,7 @@ public sealed class ParallelForEachGeneratorTests
             """
             using Foam;
             using static Foam.Flow;
-            using static Jobs.Steps;
+            using static Jobs.SExtensions;
             namespace Stock;
             [Step] public readonly partial record struct Total
             {
@@ -371,9 +383,12 @@ public sealed class ParallelForEachGeneratorTests
             """
             using Foam;
             namespace Jobs;
-            [Step] public readonly partial record struct ParallelForEach(int Count, int Width)
+            public static partial class S
             {
-                private int Execute() => Count * Width;
+                [Step] public readonly partial record struct ParallelForEach(int Count, int Width)
+                {
+                    private int Execute() => Count * Width;
+                }
             }
             """,
             "Jobs.cs");
@@ -391,19 +406,22 @@ public sealed class ParallelForEachGeneratorTests
             using System.Collections.Immutable;
             using Foam;
             using static Foam.Flow;
-            using static Stock.Steps;
+            using static Stock.SExtensions;
             namespace Stock;
             public sealed record Amount(int Value);
             public sealed class Positive;
-            [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
+            public static partial class S
             {
-                private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
+                [Step] public sealed partial record Check([Ensures<Positive>] Amount Amount)
+                {
+                    private static bool IsPositive([Proves<Positive>] Amount amount) => amount.Value > 0;
 
-                private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error("negative");
-            }
-            [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
-            {
-                private int Execute() => Amount.Value;
+                    private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error("negative");
+                }
+                [Step] public readonly partial record struct Read([Requires<Positive>] Amount Amount)
+                {
+                    private int Execute() => Amount.Value;
+                }
             }
             [Step] public sealed partial record Collect(Amount[] Amounts, Amount Other)
             {

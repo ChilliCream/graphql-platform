@@ -23,35 +23,38 @@ public sealed record Magnitude(int Value)
 public sealed record NonPositive;
 public sealed class Positive;
 
-[Step] public sealed partial record Check([Ensures<Positive>] Cents Amount)
+public static partial class S
 {
-    private static bool IsPositive([Proves<Positive>] Cents amount) => amount.Value > 0;
+    [Step] public sealed partial record Check([Ensures<Positive>] Cents Amount)
+    {
+        private static bool IsPositive([Proves<Positive>] Cents amount) => amount.Value > 0;
 
-    private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
-}
-[Step] public sealed partial record CheckWhole([Ensures<Positive>] Dollars Amount)
-{
-    private static bool IsPositive([Proves<Positive>] Dollars amount) => amount.Value > 0;
+        private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
+    }
+    [Step] public sealed partial record CheckWhole([Ensures<Positive>] Dollars Amount)
+    {
+        private static bool IsPositive([Proves<Positive>] Dollars amount) => amount.Value > 0;
 
-    private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
-}
-[Step] public sealed partial record CheckMagnitude([Ensures<Positive>] Magnitude Amount)
-{
-    private static bool IsPositive([Proves<Positive>] Magnitude amount) => amount.Value > 0;
+        private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
+    }
+    [Step] public sealed partial record CheckMagnitude([Ensures<Positive>] Magnitude Amount)
+    {
+        private static bool IsPositive([Proves<Positive>] Magnitude amount) => amount.Value > 0;
 
-    private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
-}
-[Step] public sealed partial record Read([Requires<Positive>] Cents Amount)
-{
-    private Result<int> Execute() => Ok(Amount.Value);
-}
-[Step] public sealed partial record ReadWhole([Requires<Positive>] Dollars Amount)
-{
-    private Result<int> Execute() => Ok(Amount.Value);
-}
-[Step] public sealed partial record ReadAmount([Requires<Positive>] IAmount Amount)
-{
-    private Result<int> Execute() => Ok(Amount.Value);
+        private IStep<Unit> Execute() => IsPositive(Amount) ? Ok() : Error(new NonPositive());
+    }
+    [Step] public sealed partial record Read([Requires<Positive>] Cents Amount)
+    {
+        private Result<int> Execute() => Ok(Amount.Value);
+    }
+    [Step] public sealed partial record ReadWhole([Requires<Positive>] Dollars Amount)
+    {
+        private Result<int> Execute() => Ok(Amount.Value);
+    }
+    [Step] public sealed partial record ReadAmount([Requires<Positive>] IAmount Amount)
+    {
+        private Result<int> Execute() => Ok(Amount.Value);
+    }
 }
 ```
 
@@ -61,7 +64,7 @@ public sealed class Positive;
 using Foam;
 using Prices;
 using static Foam.Flow;
-using static Prices.Steps;
+using static Prices.SExtensions;
 namespace Billing;
 [Step] public sealed partial record Factory(Cents Amount)
 {
@@ -70,7 +73,7 @@ namespace Billing;
 
 [Step] public sealed partial record Constructor(Cents Amount)
 {
-    private IStep<int> Execute() => new Check(Amount).Then(_ => new ReadWhole((Dollars)Amount));
+    private IStep<int> Execute() => new S.Check(Amount).Then(_ => new S.ReadWhole((Dollars)Amount));
 }
 
 [Step] public sealed partial record MapProjection(Cents Amount)
@@ -107,7 +110,7 @@ namespace Billing;
     "WarningLevel": 0,
     "Location": "Steps.cs: (7,70)-(7,77)",
     "MessageFormat": "{0}",
-    "Message": "'ReadWhole(Amount!)' requires 'Positive' on input 'amount' with value 'Amount!'. Check the same value before the call using 'CheckWhole': 'global::Foam.Flow.Ok<global::Prices.Dollars>(Amount!).Do(checkedValue => global::Prices.Steps.CheckWhole(checkedValue)).Then(checkedValue => ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
+    "Message": "'ReadWhole(Amount!)' requires 'Positive' on input 'amount' with value 'Amount!'. Check the same value before the call using 'Prices.S.CheckWhole': 'global::Foam.Flow.Ok<global::Prices.Dollars>(Amount!).Do(checkedValue => global::Prices.S.CheckWhole(checkedValue)).Then(checkedValue => ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -115,12 +118,12 @@ namespace Billing;
     ],
     "AdditionalLocations": [],
     "Properties": {
-      "foam.candidates": "Prices.CheckWhole",
+      "foam.candidates": "Prices.S.CheckWhole",
       "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Prices.Positive",
       "foam.fix": "",
       "foam.input": "amount",
-      "foam.step": "Prices.ReadWhole"
+      "foam.step": "Prices.S.ReadWhole"
     }
   },
   {
@@ -128,9 +131,9 @@ namespace Billing;
     "Title": "Missing input condition",
     "Severity": "Error",
     "WarningLevel": 0,
-    "Location": "Steps.cs: (12,78)-(12,93)",
+    "Location": "Steps.cs: (12,82)-(12,97)",
     "MessageFormat": "{0}",
-    "Message": "'new ReadWhole((Dollars)Amount)' requires 'Positive' on input 'amount' with value '(Dollars)Amount'. Check the same value before the call using 'CheckWhole': 'global::Foam.Flow.Ok((Dollars)Amount).Do(checkedValue => global::Prices.Steps.CheckWhole(checkedValue)).Then(checkedValue => new ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
+    "Message": "'new S.ReadWhole((Dollars)Amount)' requires 'Positive' on input 'amount' with value '(Dollars)Amount'. Check the same value before the call using 'Prices.S.CheckWhole': 'global::Foam.Flow.Ok((Dollars)Amount).Do(checkedValue => global::Prices.S.CheckWhole(checkedValue)).Then(checkedValue => new S.ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -138,12 +141,12 @@ namespace Billing;
     ],
     "AdditionalLocations": [],
     "Properties": {
-      "foam.candidates": "Prices.CheckWhole",
+      "foam.candidates": "Prices.S.CheckWhole",
       "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Prices.Positive",
       "foam.fix": "",
       "foam.input": "amount",
-      "foam.step": "Prices.ReadWhole"
+      "foam.step": "Prices.S.ReadWhole"
     }
   },
   {
@@ -153,7 +156,7 @@ namespace Billing;
     "WarningLevel": 0,
     "Location": "Steps.cs: (19,74)-(19,79)",
     "MessageFormat": "{0}",
-    "Message": "'ReadWhole(value)' requires 'Positive' on input 'amount' with value 'value'. Check the same value before the call using 'CheckWhole': 'global::Foam.Flow.Ok(value).Do(checkedValue => global::Prices.Steps.CheckWhole(checkedValue)).Then(checkedValue => ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
+    "Message": "'ReadWhole(value)' requires 'Positive' on input 'amount' with value 'value'. Check the same value before the call using 'Prices.S.CheckWhole': 'global::Foam.Flow.Ok(value).Do(checkedValue => global::Prices.S.CheckWhole(checkedValue)).Then(checkedValue => ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -161,12 +164,12 @@ namespace Billing;
     ],
     "AdditionalLocations": [],
     "Properties": {
-      "foam.candidates": "Prices.CheckWhole",
+      "foam.candidates": "Prices.S.CheckWhole",
       "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Prices.Positive",
       "foam.fix": "",
       "foam.input": "amount",
-      "foam.step": "Prices.ReadWhole"
+      "foam.step": "Prices.S.ReadWhole"
     }
   },
   {
@@ -176,7 +179,7 @@ namespace Billing;
     "WarningLevel": 0,
     "Location": "Steps.cs: (25,80)-(25,85)",
     "MessageFormat": "{0}",
-    "Message": "'ReadWhole(value)' requires 'Positive' on input 'amount' with value 'value'. Check the same value before the call using 'CheckWhole': 'global::Foam.Flow.Ok(value).Do(checkedValue => global::Prices.Steps.CheckWhole(checkedValue)).Then(checkedValue => ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
+    "Message": "'ReadWhole(value)' requires 'Positive' on input 'amount' with value 'value'. Check the same value before the call using 'Prices.S.CheckWhole': 'global::Foam.Flow.Ok(value).Do(checkedValue => global::Prices.S.CheckWhole(checkedValue)).Then(checkedValue => ReadWhole(checkedValue))'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -184,12 +187,12 @@ namespace Billing;
     ],
     "AdditionalLocations": [],
     "Properties": {
-      "foam.candidates": "Prices.CheckWhole",
+      "foam.candidates": "Prices.S.CheckWhole",
       "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Prices.Positive",
       "foam.fix": "",
       "foam.input": "amount",
-      "foam.step": "Prices.ReadWhole"
+      "foam.step": "Prices.S.ReadWhole"
     }
   },
   {
@@ -199,7 +202,7 @@ namespace Billing;
     "WarningLevel": 0,
     "Location": "Steps.cs: (33,31)-(33,36)",
     "MessageFormat": "{0}",
-    "Message": "'Read(value)' requires 'Positive' on input 'amount' with value 'value'. Check the same value before the call using 'Check': '(from checkedValue in global::Foam.Flow.Ok(value) where global::Prices.Steps.Check(checkedValue) from checkedResult in Read(checkedValue) select checkedResult)'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
+    "Message": "'Read(value)' requires 'Positive' on input 'amount' with value 'value'. Check the same value before the call using 'Prices.S.Check': '(from checkedValue in global::Foam.Flow.Ok(value) where global::Prices.S.Check(checkedValue) from checkedResult in Read(checkedValue) select checkedResult)'. Do not assign to the checked name in Execute. A written name carries no facts. See https://chillicream.com/docs/foam/diagnostics/foam401 or docs/diagnostics/foam401.md in the Foam package.",
     "Category": "Foam",
     "CustomTags": [
       "NotConfigurable",
@@ -207,12 +210,12 @@ namespace Billing;
     ],
     "AdditionalLocations": [],
     "Properties": {
-      "foam.candidates": "Prices.Check",
+      "foam.candidates": "Prices.S.Check",
       "foam.docs": "docs/diagnostics/foam401.md",
       "foam.fact": "global::Prices.Positive",
       "foam.fix": "",
       "foam.input": "amount",
-      "foam.step": "Prices.Read"
+      "foam.step": "Prices.S.Read"
     }
   }
 ]
@@ -228,7 +231,7 @@ namespace Billing;
 using Foam;
 using Prices;
 using static Foam.Flow;
-using static Prices.Steps;
+using static Prices.SExtensions;
 namespace Billing
 {
 partial record Constructor
@@ -243,7 +246,7 @@ partial record Constructor
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 13 "Steps.cs"
-        var checkResult = await context.CallAsync<global::Foam.Unit, global::Prices.Check>(value, typeof(Constructor), 1).ConfigureAwait(false);
+        var checkResult = await context.CallAsync<global::Foam.Unit, global::Prices.S.Check>(value, typeof(Constructor), 1).ConfigureAwait(false);
         #line hidden
         if (!checkResult.IsOk)
         {
@@ -252,7 +255,7 @@ partial record Constructor
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 13 "Steps.cs"
-        var readWholeResult = await context.CallAsync<global::System.Int32, global::Prices.ReadWhole>(Execute_Call_ReadWhole(), typeof(Constructor), 1).ConfigureAwait(false);
+        var readWholeResult = await context.CallAsync<global::System.Int32, global::Prices.S.ReadWhole>(Execute_Call_ReadWhole(), typeof(Constructor), 1).ConfigureAwait(false);
         #line hidden
         if (!readWholeResult.IsOk)
         {
@@ -265,7 +268,7 @@ partial record Constructor
     }
     private static class __FoamPlanHolder
     {
-        internal static readonly global::Foam.ParameterNode<global::Prices.Check> Variable___prepared = global::Foam.PlanNode.Parameter<global::Prices.Check>("__prepared", new global::Foam.SourceLocation("Steps.cs", 13, 37));
+        internal static readonly global::Foam.ParameterNode<global::Prices.S.Check> Variable___prepared = global::Foam.PlanNode.Parameter<global::Prices.S.Check>("__prepared", new global::Foam.SourceLocation("Steps.cs", 13, 37));
         internal static readonly global::Foam.ParameterNode<global::Foam.Unit> Variable__ = global::Foam.PlanNode.Parameter<global::Foam.Unit>("_", new global::Foam.SourceLocation("Steps.cs", 13, 37));
         internal static readonly global::Foam.Plan<Constructor, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
@@ -273,29 +276,29 @@ partial record Constructor
     public static global::Foam.PlanNode<Constructor, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Constructor, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.Ok<Constructor, global::Prices.Check>([global::System.Diagnostics.StackTraceHidden] static (ref Constructor self, global::Foam.Scope scope) => self.Execute_Call_Check(), new global::Foam.SourceLocation("Steps.cs", 13, 37));
-        var node1 = global::Foam.PlanNode.Call<Constructor, global::Prices.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Constructor self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Prices.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 13, 37), call: 1);
-        var node2 = global::Foam.PlanNode.CallAsync<Constructor, global::Prices.ReadWhole, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Constructor self, global::Foam.Scope scope) => self.Execute_Call_ReadWhole(), parametersRead: [], contract: new() { LeafPlan = static () => global::Prices.ReadWhole.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 13, 65), call: 1, isSynchronous: true);
-        var node3 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable__, node2, new global::Foam.SourceLocation("Steps.cs", 13, 65)), new global::Foam.SourceLocation("Steps.cs", 13, 37));
+        var node0 = global::Foam.PlanNode.Ok<Constructor, global::Prices.S.Check>([global::System.Diagnostics.StackTraceHidden] static (ref Constructor self, global::Foam.Scope scope) => self.Execute_Call_Check(), new global::Foam.SourceLocation("Steps.cs", 13, 37));
+        var node1 = global::Foam.PlanNode.Call<Constructor, global::Prices.S.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Constructor self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Prices.S.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 13, 37), call: 1);
+        var node2 = global::Foam.PlanNode.CallAsync<Constructor, global::Prices.S.ReadWhole, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Constructor self, global::Foam.Scope scope) => self.Execute_Call_ReadWhole(), parametersRead: [], contract: new() { LeafPlan = static () => global::Prices.S.ReadWhole.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 13, 67), call: 1, isSynchronous: true);
+        var node3 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable__, node2, new global::Foam.SourceLocation("Steps.cs", 13, 67)), new global::Foam.SourceLocation("Steps.cs", 13, 37));
         var node4 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node3, new global::Foam.SourceLocation("Steps.cs", 13, 37)), new global::Foam.SourceLocation("Steps.cs", 13, 37));
         return node4.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Constructor self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private global::Prices.Check Execute_Call_Check()
+    private global::Prices.S.Check Execute_Call_Check()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (13,37)-(13,53) 7 "Steps.cs"
-return new Check(Amount);
+#line (13,37)-(13,55) 7 "Steps.cs"
+return new S.Check(Amount);
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Prices.ReadWhole Execute_Call_ReadWhole()
+    private global::Prices.S.ReadWhole Execute_Call_ReadWhole()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (13,65)-(13,94) 7 "Steps.cs"
-return new ReadWhole((Dollars)Amount);
+#line (13,67)-(13,98) 7 "Steps.cs"
+return new S.ReadWhole((Dollars)Amount);
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
@@ -315,7 +318,7 @@ return new ReadWhole((Dollars)Amount);
 using Foam;
 using Prices;
 using static Foam.Flow;
-using static Prices.Steps;
+using static Prices.SExtensions;
 namespace Billing
 {
 partial record Factory
@@ -330,7 +333,7 @@ partial record Factory
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 8 "Steps.cs"
-        var checkResult = await context.CallAsync<global::Foam.Unit, global::Prices.Check>(value, typeof(Factory), 1).ConfigureAwait(false);
+        var checkResult = await context.CallAsync<global::Foam.Unit, global::Prices.S.Check>(value, typeof(Factory), 1).ConfigureAwait(false);
         #line hidden
         if (!checkResult.IsOk)
         {
@@ -339,7 +342,7 @@ partial record Factory
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 8 "Steps.cs"
-        var readWholeResult = await context.CallAsync<global::System.Int32, global::Prices.ReadWhole>(Execute_Call_ReadWhole(), typeof(Factory), 1).ConfigureAwait(false);
+        var readWholeResult = await context.CallAsync<global::System.Int32, global::Prices.S.ReadWhole>(Execute_Call_ReadWhole(), typeof(Factory), 1).ConfigureAwait(false);
         #line hidden
         if (!readWholeResult.IsOk)
         {
@@ -352,7 +355,7 @@ partial record Factory
     }
     private static class __FoamPlanHolder
     {
-        internal static readonly global::Foam.ParameterNode<global::Prices.Check> Variable___prepared = global::Foam.PlanNode.Parameter<global::Prices.Check>("__prepared", new global::Foam.SourceLocation("Steps.cs", 8, 37));
+        internal static readonly global::Foam.ParameterNode<global::Prices.S.Check> Variable___prepared = global::Foam.PlanNode.Parameter<global::Prices.S.Check>("__prepared", new global::Foam.SourceLocation("Steps.cs", 8, 37));
         internal static readonly global::Foam.ParameterNode<global::Foam.Unit> Variable__ = global::Foam.PlanNode.Parameter<global::Foam.Unit>("_", new global::Foam.SourceLocation("Steps.cs", 8, 37));
         internal static readonly global::Foam.Plan<Factory, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
@@ -360,14 +363,14 @@ partial record Factory
     public static global::Foam.PlanNode<Factory, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Factory, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.Ok<Factory, global::Prices.Check>([global::System.Diagnostics.StackTraceHidden] static (ref Factory self, global::Foam.Scope scope) => self.Execute_Call_Check(), new global::Foam.SourceLocation("Steps.cs", 8, 37));
-        var node1 = global::Foam.PlanNode.Call<Factory, global::Prices.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Factory self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Prices.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 8, 37), call: 1);
-        var node2 = global::Foam.PlanNode.CallAsync<Factory, global::Prices.ReadWhole, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Factory self, global::Foam.Scope scope) => self.Execute_Call_ReadWhole(), parametersRead: [], contract: new() { LeafPlan = static () => global::Prices.ReadWhole.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 61), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.Ok<Factory, global::Prices.S.Check>([global::System.Diagnostics.StackTraceHidden] static (ref Factory self, global::Foam.Scope scope) => self.Execute_Call_Check(), new global::Foam.SourceLocation("Steps.cs", 8, 37));
+        var node1 = global::Foam.PlanNode.Call<Factory, global::Prices.S.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref Factory self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Prices.S.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 8, 37), call: 1);
+        var node2 = global::Foam.PlanNode.CallAsync<Factory, global::Prices.S.ReadWhole, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Factory self, global::Foam.Scope scope) => self.Execute_Call_ReadWhole(), parametersRead: [], contract: new() { LeafPlan = static () => global::Prices.S.ReadWhole.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 8, 61), call: 1, isSynchronous: true);
         var node3 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable__, node2, new global::Foam.SourceLocation("Steps.cs", 8, 61)), new global::Foam.SourceLocation("Steps.cs", 8, 37));
         var node4 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node3, new global::Foam.SourceLocation("Steps.cs", 8, 37)), new global::Foam.SourceLocation("Steps.cs", 8, 37));
         return node4.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Factory self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private global::Prices.Check Execute_Call_Check()
+    private global::Prices.S.Check Execute_Call_Check()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -377,7 +380,7 @@ return Check(Amount);
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Prices.ReadWhole Execute_Call_ReadWhole()
+    private global::Prices.S.ReadWhole Execute_Call_ReadWhole()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -402,7 +405,7 @@ return ReadWhole(Amount!);
 using Foam;
 using Prices;
 using static Foam.Flow;
-using static Prices.Steps;
+using static Prices.SExtensions;
 namespace Billing
 {
 partial record MapProjection
@@ -417,7 +420,7 @@ partial record MapProjection
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 19 "Steps.cs"
-        var checkResult = await context.CallAsync<global::Foam.Unit, global::Prices.Check>(Execute_Call_Check(value), typeof(MapProjection), 1).ConfigureAwait(false);
+        var checkResult = await context.CallAsync<global::Foam.Unit, global::Prices.S.Check>(Execute_Call_Check(value), typeof(MapProjection), 1).ConfigureAwait(false);
         #line hidden
         if (!checkResult.IsOk)
         {
@@ -427,7 +430,7 @@ partial record MapProjection
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 20 "Steps.cs"
-        var readWholeResult = await context.CallAsync<global::System.Int32, global::Prices.ReadWhole>(Execute_Call_ReadWhole(value2), typeof(MapProjection), 1).ConfigureAwait(false);
+        var readWholeResult = await context.CallAsync<global::System.Int32, global::Prices.S.ReadWhole>(Execute_Call_ReadWhole(value2), typeof(MapProjection), 1).ConfigureAwait(false);
         #line hidden
         if (!readWholeResult.IsOk)
         {
@@ -452,11 +455,11 @@ partial record MapProjection
     {
         var node0 = global::Foam.PlanNode.Ok<MapProjection, global::Prices.Cents>([global::System.Diagnostics.StackTraceHidden] static (ref MapProjection self, global::Foam.Scope scope) => self.Execute_Ok_Cents(), new global::Foam.SourceLocation("Steps.cs", 19, 12));
         var node1 = global::Foam.PlanNode.Ok<MapProjection, global::Prices.Cents>([global::System.Diagnostics.StackTraceHidden] static (ref MapProjection self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), new global::Foam.SourceLocation("Steps.cs", 19, 12), parametersRead: [__FoamPlanHolder.Variable___prepared]);
-        var node2 = global::Foam.PlanNode.Call<MapProjection, global::Prices.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref MapProjection self, global::Foam.Scope scope) => self.Execute_Call_Check(scope.Get(__FoamPlanHolder.Variable_value)), static () => global::Prices.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 19, 35), call: 1);
+        var node2 = global::Foam.PlanNode.Call<MapProjection, global::Prices.S.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref MapProjection self, global::Foam.Scope scope) => self.Execute_Call_Check(scope.Get(__FoamPlanHolder.Variable_value)), static () => global::Prices.S.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 19, 35), call: 1);
         var node3 = global::Foam.PlanNode.Do(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_value, node2, new global::Foam.SourceLocation("Steps.cs", 19, 35)), new global::Foam.SourceLocation("Steps.cs", 19, 12));
         var node4 = global::Foam.PlanNode.Ok<MapProjection, global::Prices.Dollars>([global::System.Diagnostics.StackTraceHidden] static (ref MapProjection self, global::Foam.Scope scope) => self.Execute_Map_Dollars(scope.Get(__FoamPlanHolder.Variable_value_)), new global::Foam.SourceLocation("Steps.cs", 20, 43), parametersRead: [__FoamPlanHolder.Variable_value_]);
         var node5 = global::Foam.PlanNode.Map(node3, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_value_, node4, new global::Foam.SourceLocation("Steps.cs", 20, 43)), new global::Foam.SourceLocation("Steps.cs", 19, 12));
-        var node6 = global::Foam.PlanNode.CallAsync<MapProjection, global::Prices.ReadWhole, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MapProjection self, global::Foam.Scope scope) => self.Execute_Call_ReadWhole(scope.Get(__FoamPlanHolder.Variable_value__)), parametersRead: [__FoamPlanHolder.Variable_value__], contract: new() { LeafPlan = static () => global::Prices.ReadWhole.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 20, 65), call: 1, isSynchronous: true);
+        var node6 = global::Foam.PlanNode.CallAsync<MapProjection, global::Prices.S.ReadWhole, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MapProjection self, global::Foam.Scope scope) => self.Execute_Call_ReadWhole(scope.Get(__FoamPlanHolder.Variable_value__)), parametersRead: [__FoamPlanHolder.Variable_value__], contract: new() { LeafPlan = static () => global::Prices.S.ReadWhole.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 20, 65), call: 1, isSynchronous: true);
         var node7 = global::Foam.PlanNode.Then(node5, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_value__, node6, new global::Foam.SourceLocation("Steps.cs", 20, 65)), new global::Foam.SourceLocation("Steps.cs", 19, 12));
         var node8 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node7, new global::Foam.SourceLocation("Steps.cs", 19, 12)), new global::Foam.SourceLocation("Steps.cs", 19, 12));
         return node8.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref MapProjection self, global::Foam.StepContext context) => self.RunAsync(context));
@@ -471,7 +474,7 @@ return ((Amount))!;
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Prices.Check Execute_Call_Check(global::Prices.Cents value)
+    private global::Prices.S.Check Execute_Call_Check(global::Prices.Cents value)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -491,7 +494,7 @@ return value!;
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Prices.ReadWhole Execute_Call_ReadWhole(global::Prices.Dollars value)
+    private global::Prices.S.ReadWhole Execute_Call_ReadWhole(global::Prices.Dollars value)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -516,7 +519,7 @@ return ReadWhole(value);
 using Foam;
 using Prices;
 using static Foam.Flow;
-using static Prices.Steps;
+using static Prices.SExtensions;
 namespace Billing
 {
 partial record OkPayload
@@ -531,7 +534,7 @@ partial record OkPayload
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 26 "Steps.cs"
-        var checkResult = await context.CallAsync<global::Foam.Unit, global::Prices.Check>(value, typeof(OkPayload), 1).ConfigureAwait(false);
+        var checkResult = await context.CallAsync<global::Foam.Unit, global::Prices.S.Check>(value, typeof(OkPayload), 1).ConfigureAwait(false);
         #line hidden
         if (!checkResult.IsOk)
         {
@@ -543,7 +546,7 @@ partial record OkPayload
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 26 "Steps.cs"
-        var readWholeResult = await context.CallAsync<global::System.Int32, global::Prices.ReadWhole>(Execute_Call_ReadWhole(value2), typeof(OkPayload), 1).ConfigureAwait(false);
+        var readWholeResult = await context.CallAsync<global::System.Int32, global::Prices.S.ReadWhole>(Execute_Call_ReadWhole(value2), typeof(OkPayload), 1).ConfigureAwait(false);
         #line hidden
         if (!readWholeResult.IsOk)
         {
@@ -556,7 +559,7 @@ partial record OkPayload
     }
     private static class __FoamPlanHolder
     {
-        internal static readonly global::Foam.ParameterNode<global::Prices.Check> Variable___prepared = global::Foam.PlanNode.Parameter<global::Prices.Check>("__prepared", new global::Foam.SourceLocation("Steps.cs", 26, 12));
+        internal static readonly global::Foam.ParameterNode<global::Prices.S.Check> Variable___prepared = global::Foam.PlanNode.Parameter<global::Prices.S.Check>("__prepared", new global::Foam.SourceLocation("Steps.cs", 26, 12));
         internal static readonly global::Foam.ParameterNode<global::Foam.Unit> Variable__ = global::Foam.PlanNode.Parameter<global::Foam.Unit>("_", new global::Foam.SourceLocation("Steps.cs", 26, 12));
         internal static readonly global::Foam.ParameterNode<global::Prices.Dollars> Variable_value = global::Foam.PlanNode.Parameter<global::Prices.Dollars>("value", new global::Foam.SourceLocation("Steps.cs", 26, 12));
         internal static readonly global::Foam.Plan<OkPayload, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
@@ -565,16 +568,16 @@ partial record OkPayload
     public static global::Foam.PlanNode<OkPayload, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<OkPayload, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.Ok<OkPayload, global::Prices.Check>([global::System.Diagnostics.StackTraceHidden] static (ref OkPayload self, global::Foam.Scope scope) => self.Execute_Call_Check(), new global::Foam.SourceLocation("Steps.cs", 26, 12));
-        var node1 = global::Foam.PlanNode.Call<OkPayload, global::Prices.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref OkPayload self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Prices.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 26, 12), call: 1);
+        var node0 = global::Foam.PlanNode.Ok<OkPayload, global::Prices.S.Check>([global::System.Diagnostics.StackTraceHidden] static (ref OkPayload self, global::Foam.Scope scope) => self.Execute_Call_Check(), new global::Foam.SourceLocation("Steps.cs", 26, 12));
+        var node1 = global::Foam.PlanNode.Call<OkPayload, global::Prices.S.Check, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref OkPayload self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), static () => global::Prices.S.Check.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable___prepared], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 26, 12), call: 1);
         var node2 = global::Foam.PlanNode.Ok<OkPayload, global::Prices.Dollars>([global::System.Diagnostics.StackTraceHidden] static (ref OkPayload self, global::Foam.Scope scope) => self.Execute_Ok_Dollars(), new global::Foam.SourceLocation("Steps.cs", 26, 36));
         var node3 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable__, node2, new global::Foam.SourceLocation("Steps.cs", 26, 36)), new global::Foam.SourceLocation("Steps.cs", 26, 12));
-        var node4 = global::Foam.PlanNode.CallAsync<OkPayload, global::Prices.ReadWhole, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref OkPayload self, global::Foam.Scope scope) => self.Execute_Call_ReadWhole(scope.Get(__FoamPlanHolder.Variable_value)), parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { LeafPlan = static () => global::Prices.ReadWhole.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 26, 71), call: 1, isSynchronous: true);
+        var node4 = global::Foam.PlanNode.CallAsync<OkPayload, global::Prices.S.ReadWhole, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref OkPayload self, global::Foam.Scope scope) => self.Execute_Call_ReadWhole(scope.Get(__FoamPlanHolder.Variable_value)), parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { LeafPlan = static () => global::Prices.S.ReadWhole.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 26, 71), call: 1, isSynchronous: true);
         var node5 = global::Foam.PlanNode.Then(node3, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_value, node4, new global::Foam.SourceLocation("Steps.cs", 26, 71)), new global::Foam.SourceLocation("Steps.cs", 26, 12));
         var node6 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node5, new global::Foam.SourceLocation("Steps.cs", 26, 12)), new global::Foam.SourceLocation("Steps.cs", 26, 12));
         return node6.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref OkPayload self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private global::Prices.Check Execute_Call_Check()
+    private global::Prices.S.Check Execute_Call_Check()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -594,7 +597,7 @@ return ((Amount))!;
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Prices.ReadWhole Execute_Call_ReadWhole(global::Prices.Dollars value)
+    private global::Prices.S.ReadWhole Execute_Call_ReadWhole(global::Prices.Dollars value)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -619,7 +622,7 @@ return ReadWhole(value);
 using Foam;
 using Prices;
 using static Foam.Flow;
-using static Prices.Steps;
+using static Prices.SExtensions;
 namespace Billing
 {
 partial record QueryPredicate
@@ -634,7 +637,7 @@ partial record QueryPredicate
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 33 "Steps.cs"
-        var checkMagnitudeResult = await context.CallAsync<global::Foam.Unit, global::Prices.CheckMagnitude>(Execute_Call_CheckMagnitude(value), typeof(QueryPredicate), 1).ConfigureAwait(false);
+        var checkMagnitudeResult = await context.CallAsync<global::Foam.Unit, global::Prices.S.CheckMagnitude>(Execute_Call_CheckMagnitude(value), typeof(QueryPredicate), 1).ConfigureAwait(false);
         #line hidden
         if (!checkMagnitudeResult.IsOk)
         {
@@ -643,7 +646,7 @@ partial record QueryPredicate
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 34 "Steps.cs"
-        var resultResult = await context.CallAsync<global::System.Int32, global::Prices.Read>(Execute_Call_Read(value), typeof(QueryPredicate), 1).ConfigureAwait(false);
+        var resultResult = await context.CallAsync<global::System.Int32, global::Prices.S.Read>(Execute_Call_Read(value), typeof(QueryPredicate), 1).ConfigureAwait(false);
         #line hidden
         if (!resultResult.IsOk)
         {
@@ -665,9 +668,9 @@ partial record QueryPredicate
     private static global::Foam.PlanNode<QueryPredicate, global::System.Int32> __FoamBuildNodes()
     {
         var node0 = global::Foam.PlanNode.Ok<QueryPredicate, global::Prices.Cents>([global::System.Diagnostics.StackTraceHidden] static (ref QueryPredicate self, global::Foam.Scope scope) => self.Execute_Ok_Cents(), new global::Foam.SourceLocation("Steps.cs", 32, 26));
-        var node1 = global::Foam.PlanNode.Call<QueryPredicate, global::Prices.CheckMagnitude, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref QueryPredicate self, global::Foam.Scope scope) => self.Execute_Call_CheckMagnitude(scope.Get(__FoamPlanHolder.Variable_value)), static () => global::Prices.CheckMagnitude.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 33, 18), call: 1);
+        var node1 = global::Foam.PlanNode.Call<QueryPredicate, global::Prices.S.CheckMagnitude, global::Foam.Unit>([global::System.Diagnostics.StackTraceHidden] static (ref QueryPredicate self, global::Foam.Scope scope) => self.Execute_Call_CheckMagnitude(scope.Get(__FoamPlanHolder.Variable_value)), static () => global::Prices.S.CheckMagnitude.__FoamSharedPlan, parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { InputConditions = [new("amount", [], ["global::Prices.Positive"])] }, declaredErrors: [typeof(global::Prices.NonPositive)], location: new global::Foam.SourceLocation("Steps.cs", 33, 18), call: 1);
         var node2 = global::Foam.PlanNode.Do(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_value, node1, new global::Foam.SourceLocation("Steps.cs", 33, 12)), new global::Foam.SourceLocation("Steps.cs", 33, 12));
-        var node3 = global::Foam.PlanNode.CallAsync<QueryPredicate, global::Prices.Read, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref QueryPredicate self, global::Foam.Scope scope) => self.Execute_Call_Read(scope.Get(__FoamPlanHolder.Variable_value)), parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { LeafPlan = static () => global::Prices.Read.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 34, 27), call: 1, isSynchronous: true);
+        var node3 = global::Foam.PlanNode.CallAsync<QueryPredicate, global::Prices.S.Read, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref QueryPredicate self, global::Foam.Scope scope) => self.Execute_Call_Read(scope.Get(__FoamPlanHolder.Variable_value)), parametersRead: [__FoamPlanHolder.Variable_value], contract: new() { LeafPlan = static () => global::Prices.S.Read.Plan.Root, HasCompleteServices = false, InputConditions = [new("amount", ["global::Prices.Positive"], [])] }, declaredErrors: [], location: new global::Foam.SourceLocation("Steps.cs", 34, 27), call: 1, isSynchronous: true);
         var node4 = global::Foam.PlanNode.Ok<QueryPredicate, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref QueryPredicate self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable_result), new global::Foam.SourceLocation("Steps.cs", 35, 12), parametersRead: [__FoamPlanHolder.Variable_result]);
         var node5 = global::Foam.PlanNode.Map(node3, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_result, node4, new global::Foam.SourceLocation("Steps.cs", 35, 12)), new global::Foam.SourceLocation("Steps.cs", 32, 12));
         var node6 = global::Foam.PlanNode.Then(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_value, node5, new global::Foam.SourceLocation("Steps.cs", 34, 12)), new global::Foam.SourceLocation("Steps.cs", 34, 12));
@@ -683,7 +686,7 @@ return ((Amount))!;
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Prices.CheckMagnitude Execute_Call_CheckMagnitude(global::Prices.Cents value)
+    private global::Prices.S.CheckMagnitude Execute_Call_CheckMagnitude(global::Prices.Cents value)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
@@ -693,7 +696,7 @@ return CheckMagnitude(value);
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private global::Prices.Read Execute_Call_Read(global::Prices.Cents value)
+    private global::Prices.S.Read Execute_Call_Read(global::Prices.Cents value)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings

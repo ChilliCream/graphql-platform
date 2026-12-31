@@ -16,7 +16,7 @@ public sealed class GuessedTypeTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Probe.Steps;
+        using static Probe.SExtensions;
 
         namespace Probe;
 
@@ -76,38 +76,41 @@ public sealed class GuessedTypeTests
             public static T Same<T>(T value) => value;
             public static bool Out<T>(T value, out T result) { result = value; return true; }
         }
-        [Step] public partial record GetBox(int Id) { private Box Execute() => new(Id); }
-        [Step] public partial record GetName(int Id) { private string Execute() => "a" + Id; }
-        [Step] public partial record GetSign(int Id) { private Sign Execute() => new(Id - 3); }
-        [Step] public partial record GetBoth(int Id) { private Both Execute() => new(Id > 1); }
-        [Step] public partial record GetJudge(int Id) { private StrictJudge Execute() => new(Id); }
-        [Step] public partial record Num(int Id) { private int Execute() => Id; }
-        [Step] public partial record Show(object? Value) { private string Execute() => Value + ":" + Value?.GetType().Name; }
-        [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
-        [Step] public partial record Two<T>(T A, T B) { private string Execute() => A + "/" + B + ":" + typeof(T).Name; }
-        [Step] public partial record Maybe<T>(T A, T? B) where T : struct
+        public static partial class S
         {
-            private string Execute() => A + "/" + B + ":" + typeof(T).Name;
-        }
-        [Step] public partial record First<T>(T[] A, T B) { private string Execute() => A[0] + "/" + B + ":" + typeof(T).Name; }
-        [Step] public partial record Call<T>(Func<int, T> A, T B)
-        {
-            private string Execute() => A(1) + "/" + B + ":" + typeof(T).Name;
-        }
-        [Step] public partial record Note<T>(IStep<T> Inner, object? Data) { private IStep<T> Execute() => Inner; }
-        [Step] public partial record Mark<T, U>(IStep<T> Inner, U Data) { private IStep<T> Execute() => Inner; }
-        [Step] public partial record Tag<T, U>(IStep<T> Inner, U A, U B) { private IStep<T> Execute() => Inner; }
-        [Step] public partial record NumD(int Id) { private double Execute() => Id; }
-        [Step] public partial record Repl<T>(IStep<T> Next, T Value) { private IStep<T> Execute() => Next.Map(_ => Value); }
-        [Step] public partial record Swap<T, U>(IStep<T> Next, T Value, U Data)
-        {
-            private IStep<T> Execute() => Next.Map(_ => Value);
-        }
-        [Step] public partial record Pick<T, U>(IStep<T> Next, Func<T, U> Read, U Data) { private IStep<T> Execute() => Next; }
-        [Step] public partial record Check(int Id) { private Result<int> Execute() => Id > 9 ? Ok(Id) : Error(new Other(Id)); }
-        [Step] public partial record ShowLater(object? Value)
-        {
-            private async ValueTask<string> Execute() { await Task.Yield(); return Value + ":" + Value?.GetType().Name; }
+            [Step] public partial record GetBox(int Id) { private Box Execute() => new(Id); }
+            [Step] public partial record GetName(int Id) { private string Execute() => "a" + Id; }
+            [Step] public partial record GetSign(int Id) { private Sign Execute() => new(Id - 3); }
+            [Step] public partial record GetBoth(int Id) { private Both Execute() => new(Id > 1); }
+            [Step] public partial record GetJudge(int Id) { private StrictJudge Execute() => new(Id); }
+            [Step] public partial record Num(int Id) { private int Execute() => Id; }
+            [Step] public partial record Show(object? Value) { private string Execute() => Value + ":" + Value?.GetType().Name; }
+            [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
+            [Step] public partial record Two<T>(T A, T B) { private string Execute() => A + "/" + B + ":" + typeof(T).Name; }
+            [Step] public partial record Maybe<T>(T A, T? B) where T : struct
+            {
+                private string Execute() => A + "/" + B + ":" + typeof(T).Name;
+            }
+            [Step] public partial record First<T>(T[] A, T B) { private string Execute() => A[0] + "/" + B + ":" + typeof(T).Name; }
+            [Step] public partial record Call<T>(Func<int, T> A, T B)
+            {
+                private string Execute() => A(1) + "/" + B + ":" + typeof(T).Name;
+            }
+            [Step] public partial record Note<T>(IStep<T> Inner, object? Data) { private IStep<T> Execute() => Inner; }
+            [Step] public partial record Mark<T, U>(IStep<T> Inner, U Data) { private IStep<T> Execute() => Inner; }
+            [Step] public partial record Tag<T, U>(IStep<T> Inner, U A, U B) { private IStep<T> Execute() => Inner; }
+            [Step] public partial record NumD(int Id) { private double Execute() => Id; }
+            [Step] public partial record Repl<T>(IStep<T> Next, T Value) { private IStep<T> Execute() => Next.Map(_ => Value); }
+            [Step] public partial record Swap<T, U>(IStep<T> Next, T Value, U Data)
+            {
+                private IStep<T> Execute() => Next.Map(_ => Value);
+            }
+            [Step] public partial record Pick<T, U>(IStep<T> Next, Func<T, U> Read, U Data) { private IStep<T> Execute() => Next; }
+            [Step] public partial record Check(int Id) { private Result<int> Execute() => Id > 9 ? Ok(Id) : Error(new Other(Id)); }
+            [Step] public partial record ShowLater(object? Value)
+            {
+                private async ValueTask<string> Execute() { await Task.Yield(); return Value + ":" + Value?.GetType().Name; }
+            }
         }
         [Step] public partial record Caller(int Id) { private IStep<{TYPE}> Execute() => {BODY}; }
         """;
@@ -242,14 +245,17 @@ public sealed class GuessedTypeTests
 
             namespace Library;
 
-            [Step] public partial record Apply<T>(Func<int, T> A, T B) { private string Execute() => A(1) + "/" + B; }
+            public static partial class S
+            {
+                [Step] public partial record Apply<T>(Func<int, T> A, T B) { private string Execute() => A(1) + "/" + B; }
+            }
             """,
             "Library").Run();
         library.AssertValid();
 
         // act
         var run = new CompilationTest(
-            CreateSource("string", "GetBox(Id).Then(b => Library.Steps.Apply(x => 1.5, b.Real()))"),
+            "using Library;\n" + CreateSource("string", "GetBox(Id).Then(b => Library.S.Apply(x => 1.5, b.Real()))"),
             reference: library.EmitReference()).Run();
 
         // assert

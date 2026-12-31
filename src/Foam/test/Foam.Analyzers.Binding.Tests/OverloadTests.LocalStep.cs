@@ -34,14 +34,17 @@ public sealed partial class OverloadTests
                 public static string It(Model.Project value) => "project";
                 public static string Name<T>(T value) => typeof(T).Name;
             }
-            [Foam.Step] public sealed partial record Note(string Text)
+            public static partial class S
             {
-                private Foam.Result<string> Execute() => Foam.Flow.Ok(Model.Ran.Add(Text, Text));
-            }
-            [Foam.Step] public sealed partial record Owned
-            {
-                private Foam.Result<string> Execute([Foam.Scoped] Model.Project owner)
-                    => Foam.Flow.Ok(Model.Ran.Add("Project", ""));
+                [Foam.Step] public sealed partial record Note(string Text)
+                {
+                    private Foam.Result<string> Execute() => Foam.Flow.Ok(Model.Ran.Add(Text, Text));
+                }
+                [Foam.Step] public sealed partial record Owned
+                {
+                    private Foam.Result<string> Execute([Foam.Scoped] Model.Project owner)
+                        => Foam.Flow.Ok(Model.Ran.Add("Project", ""));
+                }
             }
         }
         """;
@@ -50,17 +53,20 @@ public sealed partial class OverloadTests
 
         namespace Library
         {
-            [Foam.Step] public sealed partial record Show<T>(T Value)
+            public static partial class S
             {
-                private T Execute() => Model.Ran.Add("Show " + typeof(T).Name, Value);
-            }
-            [Foam.Step] public sealed partial record Tagged<T, U>(Foam.IStep<T> Next, U Tag)
-            {
-                private Foam.IStep<T> Execute() => Next;
-            }
-            [Foam.Step] public sealed partial record Keyed<T>(Model.Entity Key, Foam.IStep<T> Next)
-            {
-                private Foam.IStep<T> Execute() => Next;
+                [Foam.Step] public sealed partial record Show<T>(T Value)
+                {
+                    private T Execute() => Model.Ran.Add("Show " + typeof(T).Name, Value);
+                }
+                [Foam.Step] public sealed partial record Tagged<T, U>(Foam.IStep<T> Next, U Tag)
+                {
+                    private Foam.IStep<T> Execute() => Next;
+                }
+                [Foam.Step] public sealed partial record Keyed<T>(Model.Entity Key, Foam.IStep<T> Next)
+                {
+                    private Foam.IStep<T> Execute() => Next;
+                }
             }
         }
         """;
@@ -82,29 +88,25 @@ public sealed partial class OverloadTests
         new()
         {
             // The values convert to each other, have the same type or have nothing in common.
+            { "from a in Load0(Project) from b in S.Note(Describe.Name(a)) select b", "N0.Load, Project", s_specific },
+            { "from a in Load0(Project) from b in S.Note(Describe.Name(a)) select b", "N0.Load, Project", s_same },
             {
-                "from a in Load0(Project) from b in Steps.Note(Describe.Name(a)) select b",
-                "N0.Load, Project",
-                s_specific
-            },
-            { "from a in Load0(Project) from b in Steps.Note(Describe.Name(a)) select b", "N0.Load, Project", s_same },
-            {
-                "from a in Load0(Project) from b in Steps.Note(Describe.Name(a)) select b",
+                "from a in Load0(Project) from b in S.Note(Describe.Name(a)) select b",
                 "N0.Load, Initiative",
                 s_unrelated
             },
             // Only the local step takes the argument.
             {
-                "from a in Load0(Project) from b in Load1(Initiative) from c in Steps.Note(Describe.Name((a, b))) select c",
+                "from a in Load0(Project) from b in Load1(Initiative) from c in S.Note(Describe.Name((a, b))) select c",
                 "N0.Load, N1.Load, ValueTuple`2",
                 s_separate
             },
             // The local step is the less specific one.
-            { "Load0(Entity).Then(a => Steps.Note(Describe.Name(a)))", "N0.Load, Entity", s_general },
-            { "Load1(Project).Then(a => Steps.Note(Describe.Name(a)))", "N1.Load, Project", s_general },
+            { "Load0(Entity).Then(a => S.Note(Describe.Name(a)))", "N0.Load, Entity", s_general },
+            { "Load1(Project).Then(a => S.Note(Describe.Name(a)))", "N1.Load, Project", s_general },
             // An argument from an earlier call, a let, a lambda parameter or a pattern.
             {
-                "from a in Load0(Project) from b in Load0(a) from c in Steps.Note(Describe.Name(b)) select c",
+                "from a in Load0(Project) from b in Load0(a) from c in S.Note(Describe.Name(b)) select c",
                 "N0.Load, N0.Load, Project",
                 s_specific
             },
@@ -122,81 +124,77 @@ public sealed partial class OverloadTests
             // The type of an earlier value decides between two referenced steps.
             { "from a in Load0(Project) from b in Load2(a) select b", "N0.Load, N2.Load", s_threeNamespaces },
             {
-                "from a in Load0(Project) let e = (Entity)a from b in Load1(e) from c in Steps.Note(Describe.Name(b)) select c",
+                "from a in Load0(Project) let e = (Entity)a from b in Load1(e) from c in S.Note(Describe.Name(b)) select c",
                 "N0.Load, N1.Load, Entity",
                 s_threeNamespaces
             },
             // Operations around the call.
             {
-                "Flow.WhenAll(Load0(Project), Load1(Entity)).Then((a, b) => Steps.Note(Describe.Name(a) + Describe.Name(b)))",
+                "Flow.WhenAll(Load0(Project), Load1(Entity)).Then((a, b) => S.Note(Describe.Name(a) + Describe.Name(b)))",
                 "N0.Load, N1.Load, ProjectEntity",
                 s_specific
             },
             {
-                "(Number > 3 ? Load0(Project) : Load0(Sub)).Then(a => Steps.Note(Describe.It(a)))",
+                "(Number > 3 ? Load0(Project) : Load0(Sub)).Then(a => S.Note(Describe.It(a)))",
                 "N0.Load, project",
                 s_specific
             },
             {
-                "Flow.ForEach(new[] { Project }, p => Load0(p)).Then(all => Steps.Note(Describe.Name(all[0])))",
+                "Flow.ForEach(new[] { Project }, p => Load0(p)).Then(all => S.Note(Describe.Name(all[0])))",
                 "N0.Load, Project",
                 s_specific
             },
             {
-                "from a in Load0(Project) from b in Flow.ForEach(a, i => Steps.Note(Describe.Name(i))) select b[0]",
+                "from a in Load0(Project) from b in Flow.ForEach(a, i => S.Note(Describe.Name(i))) select b[0]",
                 "N0.Load, Project",
                 ["Project V -> Project[]", "Entity V -> Entity[]"]
             },
             {
-                "Flow.Using(Load0(Project), a => Steps.Note(Describe.Name(a)))",
+                "Flow.Using(Load0(Project), a => S.Note(Describe.Name(a)))",
                 "N0.Load, Lease",
                 ["Project V -> Lease", "Entity V -> Entity"]
             },
             {
-                "Steps.Deny().Then(x => Load0(Project)).OrElse(error => Load0(Sub)).Then(a => Steps.Note(Describe.Name(a)))",
+                "S.Deny().Then(x => Load0(Project)).OrElse(error => Load0(Sub)).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Project",
                 s_specific
             },
             // Wrappers of the project and of the referenced project, as a factory and as an extension.
-            { "Steps.Keep(Load0(Project)).Then(a => Steps.Note(Describe.Name(a)))", "N0.Load, Project", s_specific },
-            { "Load0(Project).Keep().Then(a => Steps.Note(Describe.Name(a)))", "N0.Load, Project", s_specific },
+            { "S.Keep(Load0(Project)).Then(a => S.Note(Describe.Name(a)))", "N0.Load, Project", s_specific },
+            { "Load0(Project).Keep().Then(a => S.Note(Describe.Name(a)))", "N0.Load, Project", s_specific },
+            { "Library.S.Around(Load0(Project)).Then(a => S.Note(Describe.Name(a)))", "N0.Load, Project", s_specific },
+            { "Load0(Project).Around().Then(a => S.Note(Describe.Name(a)))", "N0.Load, Project", s_specific },
             {
-                "Library.Steps.Around(Load0(Project)).Then(a => Steps.Note(Describe.Name(a)))",
-                "N0.Load, Project",
-                s_specific
-            },
-            { "Load0(Project).Around().Then(a => Steps.Note(Describe.Name(a)))", "N0.Load, Project", s_specific },
-            {
-                "Library.Steps.Around(Load0(Project).Map(a => (a, 1))).Then((a, n) => Steps.Note(Describe.Name(a)))",
+                "Library.S.Around(Load0(Project).Map(a => (a, 1))).Then((a, n) => S.Note(Describe.Name(a)))",
                 "N0.Load, Project",
                 s_specific
             },
             // Method groups.
-            { "Flow.Ok(Project).Then(Load0).Then(a => Steps.Note(Describe.Name(a)))", "N0.Load, Project", s_specific },
+            { "Flow.Ok(Project).Then(Load0).Then(a => S.Note(Describe.Name(a)))", "N0.Load, Project", s_specific },
             { "Load0(Project).Then(Load0).Around().Map(a => Describe.Name(a))", "N0.Load, N0.Load", s_specific },
             // Generic steps.
             {
-                "Load0(Text).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Text).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load`1, String",
                 ["<T>T V -> T", "Entity V -> Entity"]
             },
             {
-                "Load0(Project).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load`1, Project",
                 ["<T>T V -> T", "Entity V -> Entity"]
             },
             {
-                "Load0<Entity>(Project).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0<Entity>(Project).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load`1, Entity",
                 ["<T>T V -> T", "Entity V -> int"]
             },
             {
-                "Load0(Project).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Initiative",
                 ["Project V -> Initiative", "<T>T V -> T"]
             },
             {
-                "Load1(Entity).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load1(Entity).Then(a => S.Note(Describe.Name(a)))",
                 "N1.Load`1, Entity",
                 ["Project V -> Initiative", "<T>T V -> T"]
             },
@@ -207,127 +205,127 @@ public sealed partial class OverloadTests
                 ["Project V -> Unit", "Entity V -> Entity"]
             },
             {
-                "Load0(Project).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Project",
                 ["Project V -> Project", "Entity V -> Unit"]
             },
             {
-                "Load0(Project).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Project",
                 ["Project V -> Project", "Entity V -> object"]
             },
             {
-                "Load0(Project).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Object",
                 ["Project V -> object", "Entity V -> Entity"]
             },
             {
-                "Load0(Project).Map(a => a?.Id ?? 0).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Map(a => a?.Id ?? 0).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Int32",
                 ["Project V -> Project?", "Entity V -> Entity"]
             },
             {
-                "Load0(Project).Map(a => a.Item1).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Map(a => a.Item1).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Project",
                 ["Project V -> (Project, int)", "Entity V -> (Entity, int)"]
             },
             // The value is a resource.
-            { "Load0(Project).Then(a => Flow.Provide(Steps.Owned(), a))", "N0.Load, Project", s_specific },
+            { "Load0(Project).Then(a => Flow.Provide(S.Owned(), a))", "N0.Load, Project", s_specific },
             {
-                "from a in Load0(Project) let c = a from b in Flow.Provide(Steps.Owned(), c) select b",
+                "from a in Load0(Project) let c = a from b in Flow.Provide(S.Owned(), c) select b",
                 "N0.Load, Project",
                 s_specific
             },
             // An Ok around the value, inside a wrapper and a branch.
             {
-                "Load0(Project).Then(a => Library.Steps.Around(Flow.Ok(a))).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => Library.S.Around(Flow.Ok(a))).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Project",
                 s_specific
             },
             {
-                "Load0(Project).Then(a => Steps.Keep(Number > 3 ? Flow.Ok(a) : Flow.Ok(a))).Map(a => Describe.Name(a)).Then(a => Steps.Note(a))",
+                "Load0(Project).Then(a => S.Keep(Number > 3 ? Flow.Ok(a) : Flow.Ok(a))).Map(a => Describe.Name(a)).Then(a => S.Note(a))",
                 "N0.Load, Project",
                 s_specific
             },
             {
-                "Load0(Project).Then(a => Flow.Ok((a, 1))).Then((a, n) => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => Flow.Ok((a, 1))).Then((a, n) => S.Note(Describe.Name(a)))",
                 "N0.Load, Project",
                 s_specific
             },
             {
-                "Load0(Project).Then(a => Library.Steps.Around(Load0(a).Map(b => (b, a)))).Then(t => Steps.Note(Describe.Name(t.Item2)))",
+                "Load0(Project).Then(a => Library.S.Around(Load0(a).Map(b => (b, a)))).Then(t => S.Note(Describe.Name(t.Item2)))",
                 "N0.Load, N0.Load, Project",
                 s_specific
             },
             {
-                "Load0(Project).Then(a => Steps.Keep(Load0(a).Map(b => (b, a)))).Then(t => Steps.Note(Describe.Name(t.Item2)))",
+                "Load0(Project).Then(a => S.Keep(Load0(a).Map(b => (b, a)))).Then(t => S.Note(Describe.Name(t.Item2)))",
                 "N0.Load, N0.Load, Project",
                 s_specific
             },
             {
-                "Library.Steps.Around(Load0(Project).Then(a => Number > 3 ? Flow.Ok(a) : Flow.Ok(a))).Then(t => Steps.Note(Describe.Name(t)))",
+                "Library.S.Around(Load0(Project).Then(a => Number > 3 ? Flow.Ok(a) : Flow.Ok(a))).Then(t => S.Note(Describe.Name(t)))",
                 "N0.Load, Project",
                 s_specific
             },
             {
-                "Steps.Keep(Load0(Project).Then(a => Number > 3 ? Flow.Ok(a) : Flow.Ok(a))).Then(t => Steps.Note(Describe.Name(t)))",
+                "S.Keep(Load0(Project).Then(a => Number > 3 ? Flow.Ok(a) : Flow.Ok(a))).Then(t => S.Note(Describe.Name(t)))",
                 "N0.Load, Project",
                 s_specific
             },
             // An argument before the child of a wrapper.
             {
-                "Load0(Project).Then(a => Library.Steps.Keyed(a, Load0(a))).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => Library.S.Keyed(a, Load0(a))).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, N0.Load, Project",
                 s_specific
             },
             // The chosen step is referenced, but not the one that C# binds with the wrong argument type.
             {
-                "Load0(Project).Then(a => Library.Steps.Around(Load2(a))).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => Library.S.Around(Load2(a))).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, N2.Load, String",
                 s_threeNamespaces
             },
             {
-                "Load0(Project).Then(a => Load2(a).Around()).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => Load2(a).Around()).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, N2.Load, String",
                 s_threeNamespaces
             },
             {
-                "Load0(Project).Then(a => Flow.WhenAll(Load2(a), Load0(Project))).Map((a, b) => Describe.Name(a) + Describe.Name(b)).Then(a => Steps.Note(a))",
+                "Load0(Project).Then(a => Flow.WhenAll(Load2(a), Load0(Project))).Map((a, b) => Describe.Name(a) + Describe.Name(b)).Then(a => S.Note(a))",
                 "N0.Load, N2.Load, N0.Load, StringSubProject",
                 s_threeNamespaces
             },
             // Written types.
             {
-                "Load0(Project).Map((Project a) => a).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Map((Project a) => a).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Project",
                 s_specific
             },
             {
-                "Load0(Project).Map<Project, Entity>(a => a).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Map<Project, Entity>(a => a).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, Entity",
                 s_specific
             },
             {
-                "Load0(Project).Then(a => a switch { SubProject s => Steps.Note(\"sub\"), var p => Steps.Note(Describe.Name(p)) })",
+                "Load0(Project).Then(a => a switch { SubProject s => S.Note(\"sub\"), var p => S.Note(Describe.Name(p)) })",
                 "N0.Load, Project",
                 s_specific
             },
             {
-                "Load0(Project).Do(a => Load1((Entity)a)).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Do(a => Load1((Entity)a)).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, N1.Load, Project",
                 ["Project V -> Project", "Entity V -> Unit"]
             },
             {
-                "Load0(Project).Then(a => Load1(a)).Then(a => Steps.Note(Describe.Name(a)))",
+                "Load0(Project).Then(a => Load1(a)).Then(a => S.Note(Describe.Name(a)))",
                 "N0.Load, N1.Load, Entity",
                 ["Project V -> Initiative", "Entity V -> Entity"]
             },
             {
-                "from a in Load0(Project) let c = a.Next() from b in Steps.Note(\"\" + c) select b",
+                "from a in Load0(Project) let c = a.Next() from b in S.Note(\"\" + c) select b",
                 "N0.Load, 11",
                 ["Project V -> Project", "Entity V -> Counter"]
             },
-            { "Flow.Ok(Project).Then(Load0).Then(a => Steps.Note(Describe.Name(a)))", "N0.Load, Project", s_separate }
+            { "Flow.Ok(Project).Then(Load0).Then(a => S.Note(Describe.Name(a)))", "N0.Load, Project", s_separate }
         };
 
     // The namespace changes nothing about these.
@@ -336,22 +334,22 @@ public sealed partial class OverloadTests
         {
             { "Load0(Project).Then(a => Number > 3 ? Flow.Ok(\"\") : Flow.Error(a))", "FOAM302 / -", s_specific },
             {
-                "from a in Load0(Project) let t = new { V = a } from b in Steps.Note(Describe.Name(t.V)) select b",
+                "from a in Load0(Project) let t = new { V = a } from b in S.Note(Describe.Name(t.V)) select b",
                 "FOAM222 / -",
                 s_specific
             },
             {
-                "Load0(Project).Then(a => Steps.Note(a.Next().ToString()).Then(b => Steps.Note(a.Next().ToString())))",
+                "Load0(Project).Then(a => S.Note(a.Next().ToString()).Then(b => S.Note(a.Next().ToString())))",
                 "FOAM201 / -",
                 ["Project V -> Counter", "Entity V -> Entity"]
             },
             {
-                "from a in Load0(Project) let c = a.Next() from b in Steps.Note(\"\" + c) select b",
+                "from a in Load0(Project) let c = a.Next() from b in S.Note(\"\" + c) select b",
                 "FOAM201 / -",
                 ["Project V -> Counter", "Entity V -> Entity"]
             },
             {
-                "Load0(Project).Then(a => Flow.ForEach(a, i => Steps.Note(\"\")))",
+                "Load0(Project).Then(a => Flow.ForEach(a, i => S.Note(\"\")))",
                 "FOAM201 / CS0411",
                 ["Project V -> int", "Entity V -> Entity[]"]
             }
@@ -404,13 +402,13 @@ public sealed partial class OverloadTests
     // the namespace. The linked plan has the type of the local step in both cases.
     [Theory]
     [InlineData(
-        "Load0(Project).Then(a => Load0(a).Map(b => (b, a)).Around()).Then(t => Steps.Note(Describe.Name(t.Item2)))",
+        "Load0(Project).Then(a => Load0(a).Map(b => (b, a)).Around()).Then(t => S.Note(Describe.Name(t.Item2)))",
         "N0.Load, N0.Load, Project")]
     [InlineData(
-        "Load0(Project).Then(a => Library.Steps.Around(from b in Load0(a) let c = (a, b) select c)).Then(t => Steps.Note(Describe.Name(t.Item1)))",
+        "Load0(Project).Then(a => Library.S.Around(from b in Load0(a) let c = (a, b) select c)).Then(t => S.Note(Describe.Name(t.Item1)))",
         "N0.Load, N0.Load, Project")]
     [InlineData(
-        "Load0(Project).Then(a => Library.Steps.Around(Number > 3 ? Flow.Ok(a) : Flow.Ok(a))).Then(t => Steps.Note(Describe.Name(t)))",
+        "Load0(Project).Then(a => Library.S.Around(Number > 3 ? Flow.Ok(a) : Flow.Ok(a))).Then(t => S.Note(Describe.Name(t)))",
         "N0.Load, Project")]
     public async Task Link_Should_UseTheTypeOfTheLocalStep_When_AReferencedWrapperContainsTheValue(
         string body,
@@ -456,17 +454,17 @@ public sealed partial class OverloadTests
     // value has no type at all, and the referenced step takes the type of the linked plan.
     [Theory]
     [InlineData(
-        "Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a)).Then(t => Steps.Note(Describe.Name(t)))",
+        "Load0(Project).Then(a => Library.S.Tagged(Load0(a), a)).Then(t => S.Note(Describe.Name(t)))",
         "N0.Load, N0.Load, Project")]
     [InlineData(
-        "Load0(Project).Then(a => Load0(a).Tagged(a)).Then(t => Steps.Note(Describe.Name(t)))",
+        "Load0(Project).Then(a => Load0(a).Tagged(a)).Then(t => S.Note(Describe.Name(t)))",
         "N0.Load, N0.Load, Project")]
     [InlineData(
-        "Load0(Project).Then(a => Library.Steps.Show(a)).Map(a => Describe.Name(a))",
+        "Load0(Project).Then(a => Library.S.Show(a)).Map(a => Describe.Name(a))",
         "N0.Load, Show Project")]
     // The type of the member is right, but it comes from the value of the other step.
     [InlineData(
-        "Load0(Project).Then(a => Library.Steps.Tagged(Load0(a), a.Id)).Then(t => Steps.Note(Describe.Name(t)))",
+        "Load0(Project).Then(a => Library.S.Tagged(Load0(a), a.Id)).Then(t => S.Note(Describe.Name(t)))",
         "N0.Load, N0.Load, Project")]
     public async Task Link_Should_RejectOnlyTheGuessedType_When_TheValueDecidesATypeArgumentOfAReferencedStep(
         string body,
@@ -487,8 +485,8 @@ public sealed partial class OverloadTests
     }
 
     [Theory]
-    [InlineData("Library.Steps.Around(Load0(Project)).Map(a => \"\" + a?.Id)")]
-    [InlineData("Library.Steps.Around(Load0(Project).Map(a => (a, 1))).Map((a, n) => \"\" + a?.Id + n)")]
+    [InlineData("Library.S.Around(Load0(Project)).Map(a => \"\" + a?.Id)")]
+    [InlineData("Library.S.Around(Load0(Project).Map(a => (a, 1))).Map((a, n) => \"\" + a?.Id + n)")]
     public void Link_Should_KeepTheNullabilityOfTheValue_When_AReferencedWrapperContainsTheCall(string body)
     {
         // arrange
@@ -509,7 +507,7 @@ public sealed partial class OverloadTests
     {
         // arrange
         var (test, _, _) = CreateLocalCall(
-            "Library.Steps.Around(Load0(Project).Then(a => Load1(a))).Map(a => \"\")",
+            "Library.S.Around(Load0(Project).Then(a => Load1(a))).Map(a => \"\")",
             ["Project V -> Initiative", "<T>T V -> T"]);
 
         // act
@@ -582,18 +580,20 @@ public sealed partial class OverloadTests
                 private Result<VALUE> Execute(SCOPE)
                     => V is null ? Flow.Error(new NotFound()) : Flow.Ok(Ran.Add("NAMESPACE.Load", new VALUE(1)));
             }
-            [Step] public sealed partial record Rename([Requires<Lease>] VALUE V)
+            public static partial class S
             {
-                private Result<string> Execute() => Flow.Ok(Ran.Add("NAMESPACE.Rename", ""));
+                [Step] public sealed partial record Rename([Requires<Lease>] VALUE V)
+                {
+                    private Result<string> Execute() => Flow.Ok(Ran.Add("NAMESPACE.Rename", ""));
+                }
             }
         }
         """;
 
-    private const string LoadAndRename = "from a in Load(Project) let c = a from b in Local.Steps.Rename(c) select b";
+    private const string LoadAndRename = "from a in Load(Project) let c = a from b in Local.S.Rename(c) select b";
 
     // The pattern keeps the value, so what the local step establishes holds for the variable.
-    private const string LoadAndMatch =
-        "Load(Project).Then(a => a is VALUE v ? Local.Steps.Rename(v) : Local.Steps.Rename(a))";
+    private const string LoadAndMatch = "Load(Project).Then(a => a is VALUE v ? Local.S.Rename(v) : Local.S.Rename(a))";
 
     [Theory]
     // Only the referenced step needs a scoped value, which nothing provides.
@@ -622,7 +622,7 @@ public sealed partial class OverloadTests
         var test = new CompilationTest(
             "#nullable enable\n" + Declare("Local", "Project", localValue, "", isLocalChecked),
             reference: library.EmitReference());
-        const string usings = "using static Local.Steps;\nusing static Shared.Steps;";
+        const string usings = "using Local;\nusing static Local.Steps;\nusing static Shared.Steps;";
         test.Add(DeclareCaller(body, "string", usings), "Caller.cs");
         var qualified = test.Fork();
         qualified.Replace(
@@ -654,7 +654,7 @@ public sealed partial class OverloadTests
     [Fact]
     public async Task Link_Should_EqualAFreshBuild_When_TheLocalStepIsEdited()
     {
-        const string body = "from a in Load(Project) let c = a from b in Steps.Note(Describe.Name(c)) select b";
+        const string body = "from a in Load(Project) let c = a from b in S.Note(Describe.Name(c)) select b";
         var library = new CompilationTest(
             OverloadObservation.Model + Declare(["", "Entity V -> Entity"], Layout.Mixed, static i => i == 1),
             "Library").Run();

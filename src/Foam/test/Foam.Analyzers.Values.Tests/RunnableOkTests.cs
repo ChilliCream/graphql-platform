@@ -19,22 +19,25 @@ public sealed class RunnableOkTests
         public sealed class Writable;
         public sealed class Handle : System.IDisposable { public void Dispose() { } }
 
-        [Step] public sealed partial record Load(int Id) { private Project Execute() => new(Id); }
-        [Step] public sealed partial record Deny(int Id) { private Result<Project> Execute() => Error(new Denied()); }
-        [Step] public sealed partial record TryLoad(int Id)
+        public static partial class S
         {
-            private Result<Project> Execute() => Id > 0 ? Ok(new Project(Id)) : Error(new Missing());
-        }
-        [Step] public sealed partial record Open { private Handle Execute() => new(); }
-        [Step] public sealed partial record Forward(IStep<Project> Next) { private IStep<Project> Execute() => Next; }
-        [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
-        {
-            private static bool Check([Proves<Writable>] Project project) => project.Id > 0;
-            private IStep<Unit> Execute() => Check(Project) ? Ok() : Error(new Denied());
-        }
-        [Step] public sealed partial record Write([Requires<Writable>] Project Project)
-        {
-            private Project Execute() => new(Project.Id + 100);
+            [Step] public sealed partial record Load(int Id) { private Project Execute() => new(Id); }
+            [Step] public sealed partial record Deny(int Id) { private Result<Project> Execute() => Error(new Denied()); }
+            [Step] public sealed partial record TryLoad(int Id)
+            {
+                private Result<Project> Execute() => Id > 0 ? Ok(new Project(Id)) : Error(new Missing());
+            }
+            [Step] public sealed partial record Open { private Handle Execute() => new(); }
+            [Step] public sealed partial record Forward(IStep<Project> Next) { private IStep<Project> Execute() => Next; }
+            [Step] public sealed partial record CanWrite([Ensures<Writable>] Project Project)
+            {
+                private static bool Check([Proves<Writable>] Project project) => project.Id > 0;
+                private IStep<Unit> Execute() => Check(Project) ? Ok() : Error(new Denied());
+            }
+            [Step] public sealed partial record Write([Requires<Writable>] Project Project)
+            {
+                private Project Execute() => new(Project.Id + 100);
+            }
         }
         """;
 
@@ -48,7 +51,7 @@ public sealed class RunnableOkTests
                 ("Forward(Ok(Load(Id)))", "1"),
                 ("Load(Id).Do(p => CanWrite(p)).Then(p => Forward(Ok(Write(p))))", "101"),
                 ("Forward(Ok(Deny(1)))", "Denied"),
-                ("new Forward(Ok(Load(1)))", "1"),
+                ("new S.Forward(Ok(Load(1)))", "1"),
                 ("Ok(Load(1)).Forward()", "1"),
                 ("Forward(Id == 1 ? Ok(Load(1)) : Ok(new Project(2)))", "1"),
                 ("Forward(Id switch { 1 => Ok(Load(1)), _ => Error(new Missing()) })", "1"),
@@ -148,7 +151,7 @@ public sealed class RunnableOkTests
         var copy = SyntaxFactory
             .ParseExpression(
                 convert
-                    ? "(global::Foam.Result<global::Projects.Project>)new global::Projects.Load(1)"
+                    ? "(global::Foam.Result<global::Projects.Project>)new global::Projects.S.Load(1)"
                     : $"global::Foam.Flow.Ok({child})")
             .WithTriviaFrom(child);
         if (!mapped)
@@ -211,7 +214,7 @@ public sealed class RunnableOkTests
             using Foam.Testing;
             using Projects;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             namespace App;
 
             [Step] public sealed partial record Case(int Id)

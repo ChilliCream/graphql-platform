@@ -16,57 +16,63 @@ public sealed class PlanConversionTests
 
         public sealed record Missing;
 
-        [Step]
-        public sealed partial record Start(int Value)
+        public static partial class S
         {
-            private int Execute() => Value;
-        }
+            [Step]
+            public sealed partial record Start(int Value)
+            {
+                private int Execute() => Value;
+            }
 
-        [Step]
-        public sealed partial record WithResultConversion(int Value)
-        {
-            private int Execute() => -Value;
+            [Step]
+            public sealed partial record WithResultConversion(int Value)
+            {
+                private int Execute() => -Value;
 
-            public static implicit operator Result<int>(WithResultConversion step) => Ok(step.Value + 100);
-        }
+                public static implicit operator Result<int>(WithResultConversion step) => Ok(step.Value + 100);
+            }
 
-        [Step]
-        public sealed partial record Destination(int Value)
-        {
-            private int Execute() => Value;
-        }
+            [Step]
+            public sealed partial record Destination(int Value)
+            {
+                private int Execute() => Value;
+            }
 
-        [Step]
-        public sealed partial record WithStepConversion(int Value)
-        {
-            private int Execute() => -Value;
+            [Step]
+            public sealed partial record WithStepConversion(int Value)
+            {
+                private int Execute() => -Value;
 
-            public static implicit operator Destination(WithStepConversion step) => new(step.Value + 100);
-        }
+                public static implicit operator Destination(WithStepConversion step) => new(step.Value + 100);
+            }
 
-        [Step]
-        public sealed partial record Own(int Value)
-        {
-            private int Execute() => -Value;
-        }
+            [Step]
+            public sealed partial record Own(int Value)
+            {
+                private int Execute() => -Value;
+            }
 
-        [Step]
-        public sealed partial record Goal(int Value)
-        {
-            private int Execute() => Value;
+            [Step]
+            public sealed partial record Goal(int Value)
+            {
+                private int Execute() => Value;
 
-            public static implicit operator Goal(Own step) => new(step.Value + 100);
+                public static implicit operator Goal(Own step) => new(step.Value + 100);
+            }
         }
 
         public abstract record Root(int Value)
         {
-            public static implicit operator Destination(Root step) => new(step.Value + 100);
+            public static implicit operator S.Destination(Root step) => new(step.Value + 100);
         }
 
-        [Step]
-        public sealed partial record FromRoot(int Id) : Root(Id)
+        public static partial class S
         {
-            private int Execute() => -Id;
+            [Step]
+            public sealed partial record FromRoot(int Id) : Root(Id)
+            {
+                private int Execute() => -Id;
+            }
         }
 
         public abstract record ResultRoot(int Value)
@@ -74,44 +80,47 @@ public sealed class PlanConversionTests
             public static implicit operator Result<int>(ResultRoot step) => Ok(step.Value + 100);
         }
 
-        [Step]
-        public sealed partial record FromResultRoot(int Id) : ResultRoot(Id)
+        public static partial class S
         {
-            private int Execute() => -Id;
-        }
+            [Step]
+            public sealed partial record FromResultRoot(int Id) : ResultRoot(Id)
+            {
+                private int Execute() => -Id;
+            }
 
-        [Step]
-        public sealed partial record WithNullableConversion(int Value)
-        {
-            private int Execute() => -Value;
+            [Step]
+            public sealed partial record WithNullableConversion(int Value)
+            {
+                private int Execute() => -Value;
 
-            public static implicit operator Result<int>?(WithNullableConversion step) => Ok(step.Value + 100);
-        }
+                public static implicit operator Result<int>?(WithNullableConversion step) => Ok(step.Value + 100);
+            }
 
-        [Step]
-        public sealed partial record WithExplicitConversion(int Value)
-        {
-            private int Execute() => -Value;
+            [Step]
+            public sealed partial record WithExplicitConversion(int Value)
+            {
+                private int Execute() => -Value;
 
-            public static explicit operator Destination(WithExplicitConversion step) => new(step.Value + 100);
-        }
+                public static explicit operator Destination(WithExplicitConversion step) => new(step.Value + 100);
+            }
 
-        [Step]
-        public sealed partial record Reject
-        {
-            private Result<int> Execute() => Error(new Missing());
-        }
+            [Step]
+            public sealed partial record Reject
+            {
+                private Result<int> Execute() => Error(new Missing());
+            }
 
-        [Step]
-        public sealed partial record Pass(IStep<int> Child)
-        {
-            private IStep<int> Execute() => Child;
+            [Step]
+            public sealed partial record Pass(IStep<int> Child)
+            {
+                private IStep<int> Execute() => Child;
+            }
         }
         """;
 
     private const string Converted = "WithResultConversion(Id)";
     private const string Branch = "Flag ? " + Converted + " : Ok(Id)";
-    private const string Explicit = "(Destination)WithExplicitConversion(Id)";
+    private const string Explicit = "(S.Destination)WithExplicitConversion(Id)";
 
     public static MatrixTheoryData<(string Body, string Site), bool> PlanPositions
         => new(
@@ -125,7 +134,7 @@ public sealed class PlanConversionTests
                 ("ForEach(new[] { Id }, _ => " + Branch + ").Map(values => values[0])", Converted),
                 ("Using(Ok(new MemoryStream()), _ => " + Branch + ")", Converted),
                 ("Pass(" + Branch + ")", Converted),
-                ("new Pass(" + Branch + ")", Converted),
+                ("new S.Pass(" + Branch + ")", Converted),
                 (Branch, Converted),
                 ("Flag ? WithStepConversion(Id) : Destination(Id)", "WithStepConversion(Id)"),
                 ("Flag ? Own(Id) : Goal(Id)", "Own(Id)"),
@@ -163,7 +172,7 @@ public sealed class PlanConversionTests
     [Theory]
     [InlineData("from x in Start(Id) select Flag ? Ok(WithResultConversion(x)) : Ok(x)", -7)]
     [InlineData("Start(Id).Map(x => ((Result<int>)WithResultConversion(x)).Value)", 107)]
-    [InlineData("Start(Id).Map(x => ((Destination)WithExplicitConversion(x)).Value)", 107)]
+    [InlineData("Start(Id).Map(x => ((S.Destination)WithExplicitConversion(x)).Value)", 107)]
     public async Task Run_Should_KeepTheAuthoredOperator_When_ThePlanOnlyRunsUnconvertedSteps(string body, int expected)
     {
         // arrange
@@ -218,7 +227,7 @@ public sealed class PlanConversionTests
             using Foam;
             using Foam.Testing;
             using Conversions;
-            using static Conversions.Steps;
+            using static Conversions.SExtensions;
             using static Foam.Flow;
 
             namespace App;

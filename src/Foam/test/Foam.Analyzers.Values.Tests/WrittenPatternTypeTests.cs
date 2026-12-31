@@ -21,15 +21,18 @@ public sealed partial class WrittenPatternTypeTests
         public class Known;
         public class Shape { public int Size => 2; }
         public sealed class Circle : Shape { public int Radius => 4; }
-        [Step] public partial record GetShape(int Id) { private Shape Execute() => Id > 1 ? new Circle() : new(); }
-        [Step] public partial record Take(object? Input)
+        public static partial class S
         {
-            private string Execute() => Input + ":" + Input?.GetType().Name;
+            [Step] public partial record GetShape(int Id) { private Shape Execute() => Id > 1 ? new Circle() : new(); }
+            [Step] public partial record Take(object? Input)
+            {
+                private string Execute() => Input + ":" + Input?.GetType().Name;
+            }
+            [Step] public partial record Hide(int Id) { private object Execute() => "hidden" + Id; }
+            [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
+            [Step] public partial record Text(string Value) { private string Execute() => Value + Value.Length; }
+            [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
         }
-        [Step] public partial record Hide(int Id) { private object Execute() => "hidden" + Id; }
-        [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
-        [Step] public partial record Text(string Value) { private string Execute() => Value + Value.Length; }
-        [Step] public partial record Keep<T>(T Value) { private T Execute() => Value; }
         """;
 
     // Only the project of the composition knows the types of the other generator, which have 'Late' in their names.
@@ -37,9 +40,9 @@ public sealed partial class WrittenPatternTypeTests
         using System.Collections.Generic;
         using Foam;
         using Stock;
-        using static App.Steps;
+        using static App.SExtensions;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
 
         namespace App;
 
@@ -65,8 +68,11 @@ public sealed partial class WrittenPatternTypeTests
         public interface IHeir : ILateSized;
         public sealed class Heir : LateBase, IHeir { public int Own => 8; }
         public sealed record Lost(int Id) : ILate;
-        [Step] public partial record Lose(int Id) { private Result<string> Execute() => Error(new Lost(Id)); }
-        [Step] public partial record TakeLate(Late Input) { private string Execute() => "late" + Input; }
+        public static partial class S
+        {
+            [Step] public partial record Lose(int Id) { private Result<string> Execute() => Error(new Lost(Id)); }
+            [Step] public partial record TakeLate(Late Input) { private string Execute() => "late" + Input; }
+        }
         [Step] public partial record Caller(int Id)
         {
             private const int Limit = 3;

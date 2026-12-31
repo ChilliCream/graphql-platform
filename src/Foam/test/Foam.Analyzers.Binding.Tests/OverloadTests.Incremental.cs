@@ -1,3 +1,6 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
 namespace Foam.Analyzers.Tests;
 
 public sealed partial class OverloadTests
@@ -16,7 +19,7 @@ public sealed partial class OverloadTests
         test.Add(empty, "Empty.cs");
         test.Add(DeclareLoad("A", "Entity V"), "A.cs");
         test.Add(
-            DeclareCaller("from a in Load(Project) from b in M.Steps.Relay(Project) select a + b", "string", imports),
+            DeclareCaller("from a in Load(Project) from b in new M.Relay(Project) select a + b", "string", imports),
             "Caller.cs");
         test.Add($"{usings}{relay} {{ private IStep<string> Execute() => Load(V); }}", "Relay.cs");
         await CheckAsync("one step", "A.Load");
@@ -92,6 +95,22 @@ public sealed partial class OverloadTests
                 fresh.GeneratorDiagnostics.Select(static item => item.ToString()),
                 edited.GeneratorDiagnostics.Select(static item => item.ToString()));
             var caller = await OverloadObservation.ReadAsync(fork);
+            var token = TestContext.Current.CancellationToken;
+            var tree = edited.Output.SyntaxTrees.Single(static tree => tree.FilePath == "Caller.cs");
+            var creation = tree.GetRoot(token)
+                .DescendantNodes()
+                .OfType<ObjectCreationExpressionSyntax>()
+                .Single(static creation => creation.Type.ToString() == "M.Relay");
+            var constructor =
+                Assert.IsType<IMethodSymbol>(
+                    edited.Output.GetSemanticModel(tree).GetSymbolInfo(creation, token).Symbol,
+                    exactMatch: false);
+            caller = caller with
+            {
+                CSharp =
+                    (caller.CSharp == OverloadObservation.None ? "" : caller.CSharp + ", ")
+                    + constructor.ContainingType.ToDisplayString()
+            };
             var other = await OverloadObservation.ReadAsync(test.Fork(), "M.Relay");
             Assert.False(caller.HasSilentDifference || other.HasSilentDifference, $"{edit}: {caller} / {other}");
             return (caller, other);

@@ -15,15 +15,18 @@ public sealed class PatternWarningTests
 
         namespace Stock;
 
-        [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
-        [Step] public partial record Text(string Value) { private string Execute() => Value + Value.Length; }
+        public static partial class S
+        {
+            [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
+            [Step] public partial record Text(string Value) { private string Execute() => Value + Value.Length; }
+        }
         """;
 
     private const string Composition = """
         using Foam;
         using Stock;
         using static Foam.Flow;
-        using static Stock.Steps;
+        using static Stock.SExtensions;
 
         namespace App;
 

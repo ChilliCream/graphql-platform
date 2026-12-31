@@ -676,7 +676,7 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
                         context.CancellationToken)
                     is { } diagnostic)
             {
-                context.ReportDiagnostic(diagnostic);
+                context.ReportDiagnostic(diagnostic.BuildDiagnostic());
             }
             return true;
         }

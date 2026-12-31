@@ -11,7 +11,6 @@ public sealed class StepOperatorTests
         var test = new CompilationTest("""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
 
             [Step] public partial record First
             {
@@ -25,7 +24,7 @@ public sealed class StepOperatorTests
 
             [Step] public partial record Both
             {
-                private IStep<int> Execute() => First() >> Second();
+                private IStep<int> Execute() => new First() >> new Second();
             }
             """);
 

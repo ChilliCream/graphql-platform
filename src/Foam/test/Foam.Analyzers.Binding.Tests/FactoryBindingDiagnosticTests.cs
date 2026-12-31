@@ -93,7 +93,7 @@ public sealed class FactoryBindingDiagnosticTests
                 private ValueTask<Result<int>> Execute(StepContext context) => Body.RunAsync(context);
             }
 
-            public static class StepExtensions
+            public static class UserExtensions
             {
                 [StepFactory]
                 public static Wrapper {{name}}(this IStep<int> body, int tag) => new(body, tag);
@@ -128,10 +128,10 @@ public sealed class FactoryBindingDiagnosticTests
     }
 
     [Theory]
-    [InlineData("private static IStep<int> Load(int id) => Flow.Ok(id);", "Load(Id)", "Projects.Load")]
-    [InlineData("private static IStep<int> Load(int id) => Flow.Ok(id);", "Flow.Ok(Id).Then(Load)", "Projects.Load")]
-    [InlineData("private static IStep<int> Keep(int id) => Flow.Ok(id);", "Keep(Id)", "Projects.Keep<T>")]
-    [InlineData("", "Make(Id).Then(Load => Load(Id))", "Projects.Load")]
+    [InlineData("private static IStep<int> Load(int id) => Flow.Ok(id);", "Load(Id)", "Projects.S.Load")]
+    [InlineData("private static IStep<int> Load(int id) => Flow.Ok(id);", "Flow.Ok(Id).Then(Load)", "Projects.S.Load")]
+    [InlineData("private static IStep<int> Keep(int id) => Flow.Ok(id);", "Keep(Id)", "Projects.S.Keep<T>")]
+    [InlineData("", "Make(Id).Then(Load => Load(Id))", "Projects.S.Load")]
     [InlineData("private static IStep<int> Ok(int id) => Load(id);", "Ok(Id)", "Foam operation Ok")]
     public async Task Analyze_Should_NameTheIntendedTarget_When_TheCompositionHidesIt(
         string member,
@@ -144,22 +144,25 @@ public sealed class FactoryBindingDiagnosticTests
             using System;
             using Foam;
             using static Foam.Flow;
-            using static Projects.Steps;
+            using static Projects.SExtensions;
             namespace Projects;
 
-            [Step] public sealed partial record Load(int Id)
+            public static partial class S
             {
-                private int Execute() => Id;
-            }
+                [Step] public sealed partial record Load(int Id)
+                {
+                    private int Execute() => Id;
+                }
 
-            [Step] public sealed partial record Keep<T>(T Value)
-            {
-                private T Execute() => Value;
-            }
+                [Step] public sealed partial record Keep<T>(T Value)
+                {
+                    private T Execute() => Value;
+                }
 
-            [Step] public sealed partial record Make(int Id)
-            {
-                private Func<int, IStep<int>> Execute() => id => Flow.Ok(id);
+                [Step] public sealed partial record Make(int Id)
+                {
+                    private Func<int, IStep<int>> Execute() => id => Flow.Ok(id);
+                }
             }
 
             [Step] public sealed partial record Preview(int Id)

@@ -74,10 +74,10 @@ public sealed partial class OverloadTests
             { "Number > 3 ? Load(Project) : Load(Initiative)", "string", "#0, #1", s_two },
             { "Kind switch { Kind.First => Load(Project), _ => Load(Initiative) }", "string", "#0, #1", s_two },
             {
-                "Steps.Deny().Then(a => Load(Project))"
+                "S.Deny().Then(a => Load(Project))"
                     + ".OrElse(error => error switch { Missing => Load(Initiative), _ => error })",
                 "string",
-                "App.Deny, #0, #1",
+                "App.S.Deny, #0, #1",
                 s_two
             },
             { "Flow.WhenAll(Load(Project), Load(Initiative)).Map((a, b) => a + b)", "string", "#0, #1", s_two },
@@ -95,9 +95,9 @@ public sealed partial class OverloadTests
                 "FOAM222 / -",
                 s_chain
             },
-            { "Steps.Keep(Load(Project))", "string", "App.Keep`1, #0", s_two },
-            { "from a in Steps.Keep(Load(1)) from b in Load(a) select b", "string", "App.Keep`1, #0, #1", s_chain },
-            { "Load(1).Keep().Then(a => Load(a))", "string", "App.Keep`1, #0, #1", s_chain },
+            { "S.Keep(Load(Project))", "string", "App.S.Keep`1, #0", s_two },
+            { "from a in S.Keep(Load(1)) from b in Load(a) select b", "string", "App.S.Keep`1, #0, #1", s_chain },
+            { "Load(1).Keep().Then(a => Load(a))", "string", "App.S.Keep`1, #0, #1", s_chain },
             { "from a in Load(1) from b in Load(a.Id) select b.Id", "int", "#0, #0", s_chain },
             { "from a in Load(1) from b in Load(\"x\") from c in Load(b) select c", "string", "#0, #2, #3", s_chain },
             { "from a in Load(1) from b in (from c in Load(a) select c) select b", "string", "#0, #1", s_chain },
@@ -107,12 +107,12 @@ public sealed partial class OverloadTests
             { "from a in Load(Project) let c = a.Id select c", "int", "#0", s_values },
             { "Load(Project).Then(a => Load(a))", "string", "#0, #2", s_values },
             { "Load(Project).Then(Load)", "string", "#0, #2", s_values },
-            { "Steps.Keep(Load(Project)).Then(a => Load(a))", "string", "App.Keep`1, #0, #2", s_values },
-            { "Load(Project).Keep().Then(a => Load(a))", "string", "App.Keep`1, #0, #2", s_values },
+            { "S.Keep(Load(Project)).Then(a => Load(a))", "string", "App.S.Keep`1, #0, #2", s_values },
+            { "Load(Project).Keep().Then(a => Load(a))", "string", "App.S.Keep`1, #0, #2", s_values },
             {
-                "from a in Steps.Keep(Load(Project)) let c = a from b in Load(c) select b",
+                "from a in S.Keep(Load(Project)) let c = a from b in Load(c) select b",
                 "string",
-                "App.Keep`1, #0, #2",
+                "App.S.Keep`1, #0, #2",
                 s_values
             },
             { "Flow.WhenAll(Load(Project), Load(Entity)).Map((a, b) => a.Id + b)", "int", "#0, #1", s_values },
@@ -332,21 +332,25 @@ public sealed partial class OverloadTests
         string[] overloads,
         string other = "")
     {
-        var caller = DeclareCaller(body, result, Import(overloads.Length));
+        var grouped = overloads.Length == 1;
+        var caller = DeclareCaller(body, result, grouped ? "using static N0.SExtensions;" : Import(overloads.Length));
+        string Declarations(Func<int, bool> isIncluded)
+            => grouped && isIncluded(0)
+                ? DeclareGroupedOverload(0, overloads[0], layout)
+                : Declare(overloads, layout, isIncluded);
         if (layout is Layout.Classes or Layout.Structs)
         {
-            var test = new CompilationTest(
-                OverloadObservation.Model + Declare(overloads, layout, static _ => true) + other);
+            var test = new CompilationTest(OverloadObservation.Model + Declarations(static _ => true) + other);
             test.Add(caller, "Caller.cs");
             return (test, null);
         }
 
         var library = new CompilationTest(
-            OverloadObservation.Model + Declare(overloads, layout, i => layout == Layout.Referenced || i % 2 == 1),
+            OverloadObservation.Model + Declarations(i => layout == Layout.Referenced || i % 2 == 1),
             "Library").Run();
         library.AssertValid();
         var consumer = new CompilationTest(
-            "#nullable enable\n" + Declare(overloads, layout, i => layout == Layout.Mixed && i % 2 == 0) + other,
+            "#nullable enable\n" + Declarations(i => layout == Layout.Mixed && i % 2 == 0) + other,
             reference: library.EmitReference());
         consumer.Add(caller, "Caller.cs");
         return (consumer, library);
@@ -397,6 +401,23 @@ public sealed partial class OverloadTests
             """;
     }
 
+    private static string DeclareGroupedOverload(int index, string overload, Layout layout)
+    {
+        return WithGroup(DeclareOverload(index, overload, layout));
+    }
+
+    private static string WithGroup(string source)
+    {
+        var start = source.IndexOf("\n    [Step]", StringComparison.Ordinal) + 1;
+        var end = source.LastIndexOf('}');
+        var step = source[start..end].TrimEnd();
+        return source[..start]
+            + "    public static partial class S\n    {\n"
+            + string.Join('\n', step.Split('\n').Select(static line => "    " + line))
+            + "\n    }\n"
+            + source[end..];
+    }
+
     private static string Value(string type)
         => type switch
         {
@@ -423,13 +444,16 @@ public sealed partial class OverloadTests
             {
                 private IStep<{{result}}> Execute() => {{body}};
             }
-            [Step] public sealed partial record Keep<T>(IStep<T> Next)
+            public static partial class S
             {
-                private IStep<T> Execute() => Next;
-            }
-            [Step] public sealed partial record Deny
-            {
-                private Result<string> Execute() => Flow.Error(new Missing());
+                [Step] public sealed partial record Keep<T>(IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Next;
+                }
+                [Step] public sealed partial record Deny
+                {
+                    private Result<string> Execute() => Flow.Error(new Missing());
+                }
             }
             """;
 

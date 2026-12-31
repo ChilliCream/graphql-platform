@@ -10,6 +10,14 @@ public record Missing;
 {
     private Result<int> Execute() => Flow.Error(new Missing());
 }
+public static partial class S
+{
+    [Step] public partial record Load(int Id)
+    {
+        private Result<int> Execute() => Flow.Error(new Missing());
+    }
+}
+
 ```
 
 ## Input · Chained.cs
@@ -32,14 +40,14 @@ namespace App
 
 ```csharp
 extern alias Remote;
-
+using Remote::Alpha;
 using Foam;
 namespace App
 {
 
     [Step] public partial record Direct(int Id)
     {
-        private IStep<int> Execute() => Remote::Alpha.Steps.Load(Id);
+        private IStep<int> Execute() => Remote::Alpha.S.Load(Id);
     }
 }
 ```
@@ -64,14 +72,14 @@ namespace App
 
 ```csharp
 extern alias Remote;
-
+using Remote::Alpha;
 using Foam;
 namespace App
 {
 
     [Step] public partial record MethodGroup(int Id)
     {
-        private IStep<int> Execute() => Flow.Ok(Id).Then(Remote::Alpha.Steps.Load);
+        private IStep<int> Execute() => Flow.Ok(Id).Then(id => Remote::Alpha.S.Load(id));
     }
 }
 ```
@@ -80,14 +88,14 @@ namespace App
 
 ```csharp
 extern alias Remote;
-using Library = Remote::Alpha;
+using Remote::Alpha; using Library = Remote::Alpha;
 using Foam;
 namespace App
 {
 
     [Step] public partial record NamespaceAlias(int Id)
     {
-        private IStep<int> Execute() => Library.Steps.Load(Id);
+        private IStep<int> Execute() => Library.S.Load(Id);
     }
 }
 ```
@@ -96,7 +104,7 @@ namespace App
 
 ```csharp
 extern alias Remote;
-using static Remote::Alpha.Steps;
+using static Remote::Alpha.SExtensions;
 using Foam;
 namespace App
 {
@@ -364,6 +372,7 @@ namespace Alpha
 #nullable disable warnings
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 extern alias Remote;
+using Remote::Alpha;
 using Foam;
 namespace App
 {
@@ -376,7 +385,7 @@ partial record Direct
         #line hidden
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 9 "Direct.cs"
-        var loadResult = await context.CallAsync<global::System.Int32, Remote::Alpha.Load>(Execute_Call_Load(), typeof(Direct), 1).ConfigureAwait(false);
+        var loadResult = await context.CallAsync<global::System.Int32, Remote::Alpha.S.Load>(Execute_Call_Load(), typeof(Direct), 1).ConfigureAwait(false);
         #line hidden
         if (!loadResult.IsOk)
         {
@@ -395,15 +404,15 @@ partial record Direct
     public static global::Foam.PlanNode<Direct, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Direct, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<Direct, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Direct self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Direct.cs", 9, 41), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<Direct, Remote::Alpha.S.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Direct self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.S.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Direct.cs", 9, 41), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Direct self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private Remote::Alpha.Load Execute_Call_Load()
+    private Remote::Alpha.S.Load Execute_Call_Load()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (9,41)-(9,68) 7 "Direct.cs"
-return Remote::Alpha.Steps.Load(Id);
+#line (9,41)-(9,64) 7 "Direct.cs"
+return Remote::Alpha.S.Load(Id);
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
@@ -421,6 +430,7 @@ return Remote::Alpha.Steps.Load(Id);
 #nullable disable warnings
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 extern alias Remote;
+using Remote::Alpha;
 using Foam;
 namespace App
 {
@@ -436,7 +446,7 @@ partial record MethodGroup
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 9 "MethodGroup.cs"
-        var loadResult = await context.CallAsync<global::System.Int32, Remote::Alpha.Load>(Execute_Call_Load(value), typeof(MethodGroup), 1).ConfigureAwait(false);
+        var loadResult = await context.CallAsync<global::System.Int32, Remote::Alpha.S.Load>(Execute_Call_Load(value), typeof(MethodGroup), 1).ConfigureAwait(false);
         #line hidden
         if (!loadResult.IsOk)
         {
@@ -450,7 +460,7 @@ partial record MethodGroup
     private static class __FoamPlanHolder
     {
         internal static readonly global::Foam.ParameterNode<global::System.Int32> Variable___prepared = global::Foam.PlanNode.Parameter<global::System.Int32>("__prepared", new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
-        internal static readonly global::Foam.ParameterNode<global::System.Int32> Variable___argument = global::Foam.PlanNode.Parameter<global::System.Int32>("__argument", new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
+        internal static readonly global::Foam.ParameterNode<global::System.Int32> Variable_id = global::Foam.PlanNode.Parameter<global::System.Int32>("id", new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
         internal static readonly global::Foam.Plan<MethodGroup, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
@@ -459,8 +469,8 @@ partial record MethodGroup
     {
         var node0 = global::Foam.PlanNode.Ok<MethodGroup, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.Scope scope) => self.Execute_Ok_Int32(), new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
         var node1 = global::Foam.PlanNode.Ok<MethodGroup, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), new global::Foam.SourceLocation("MethodGroup.cs", 9, 41), parametersRead: [__FoamPlanHolder.Variable___prepared]);
-        var node2 = global::Foam.PlanNode.CallAsync<MethodGroup, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.Scope scope) => self.Execute_Call_Load(scope.Get(__FoamPlanHolder.Variable___argument)), parametersRead: [__FoamPlanHolder.Variable___argument], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("MethodGroup.cs", 9, 58), call: 1, isSynchronous: true);
-        var node3 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___argument, node2, new global::Foam.SourceLocation("MethodGroup.cs", 9, 58)), new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
+        var node2 = global::Foam.PlanNode.CallAsync<MethodGroup, Remote::Alpha.S.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.Scope scope) => self.Execute_Call_Load(scope.Get(__FoamPlanHolder.Variable_id)), parametersRead: [__FoamPlanHolder.Variable_id], contract: new() { LeafPlan = static () => Remote::Alpha.S.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("MethodGroup.cs", 9, 64), call: 1, isSynchronous: true);
+        var node3 = global::Foam.PlanNode.Then(node1, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable_id, node2, new global::Foam.SourceLocation("MethodGroup.cs", 9, 64)), new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
         var node4 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node3, new global::Foam.SourceLocation("MethodGroup.cs", 9, 41)), new global::Foam.SourceLocation("MethodGroup.cs", 9, 41));
         return node4.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref MethodGroup self, global::Foam.StepContext context) => self.RunAsync(context));
     }
@@ -474,12 +484,12 @@ return ((Id))!;
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private Remote::Alpha.Load Execute_Call_Load(global::System.Int32 __argument)
+    private Remote::Alpha.S.Load Execute_Call_Load(global::System.Int32 id)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (9,58)-(9,81) 71 "MethodGroup.cs"
-return ((global::System.Func<global::System.Int32, Remote::Alpha.Load>)Remote::Alpha.Steps.Load)(__argument);
+#line (9,64)-(9,87) 7 "MethodGroup.cs"
+return Remote::Alpha.S.Load(id);
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
@@ -497,6 +507,7 @@ return ((global::System.Func<global::System.Int32, Remote::Alpha.Load>)Remote::A
 #nullable disable warnings
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 extern alias Remote;
+using Remote::Alpha;
 using Library = Remote::Alpha;
 using Foam;
 namespace App
@@ -510,7 +521,7 @@ partial record NamespaceAlias
         #line hidden
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 9 "NamespaceAlias.cs"
-        var loadResult = await context.CallAsync<global::System.Int32, Remote::Alpha.Load>(Execute_Call_Load(), typeof(NamespaceAlias), 1).ConfigureAwait(false);
+        var loadResult = await context.CallAsync<global::System.Int32, Remote::Alpha.S.Load>(Execute_Call_Load(), typeof(NamespaceAlias), 1).ConfigureAwait(false);
         #line hidden
         if (!loadResult.IsOk)
         {
@@ -529,15 +540,15 @@ partial record NamespaceAlias
     public static global::Foam.PlanNode<NamespaceAlias, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<NamespaceAlias, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<NamespaceAlias, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref NamespaceAlias self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("NamespaceAlias.cs", 9, 41), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<NamespaceAlias, Remote::Alpha.S.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref NamespaceAlias self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.S.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("NamespaceAlias.cs", 9, 41), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref NamespaceAlias self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private Remote::Alpha.Load Execute_Call_Load()
+    private Remote::Alpha.S.Load Execute_Call_Load()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (9,41)-(9,62) 7 "NamespaceAlias.cs"
-return Library.Steps.Load(Id);
+#line (9,41)-(9,58) 7 "NamespaceAlias.cs"
+return Library.S.Load(Id);
 #line default
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
@@ -555,7 +566,7 @@ return Library.Steps.Load(Id);
 #nullable disable warnings
 #pragma warning disable CS1591, CS1998, CS8019, CS0612, CS0618
 extern alias Remote;
-using static Remote::Alpha.Steps;
+using static Remote::Alpha.SExtensions;
 using Foam;
 namespace App
 {
@@ -568,7 +579,7 @@ partial record Static
         #line hidden
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 9 "Static.cs"
-        var loadResult = await context.CallAsync<global::System.Int32, Remote::Alpha.Load>(Execute_Call_Load(), typeof(Static), 1).ConfigureAwait(false);
+        var loadResult = await context.CallAsync<global::System.Int32, Remote::Alpha.S.Load>(Execute_Call_Load(), typeof(Static), 1).ConfigureAwait(false);
         #line hidden
         if (!loadResult.IsOk)
         {
@@ -587,10 +598,10 @@ partial record Static
     public static global::Foam.PlanNode<Static, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Static, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.CallAsync<Static, Remote::Alpha.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Static self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Static.cs", 9, 41), call: 1, isSynchronous: true);
+        var node0 = global::Foam.PlanNode.CallAsync<Static, Remote::Alpha.S.Load, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Static self, global::Foam.Scope scope) => self.Execute_Call_Load(), parametersRead: [], contract: new() { LeafPlan = static () => Remote::Alpha.S.Load.Plan.Root, HasCompleteServices = false }, declaredErrors: [typeof(Remote::Alpha.Missing)], location: new global::Foam.SourceLocation("Static.cs", 9, 41), call: 1, isSynchronous: true);
         return node0.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Static self, global::Foam.StepContext context) => self.RunAsync(context));
     }
-    private Remote::Alpha.Load Execute_Call_Load()
+    private Remote::Alpha.S.Load Execute_Call_Load()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings

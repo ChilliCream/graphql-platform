@@ -51,7 +51,7 @@ public sealed partial class OverloadTests
     [InlineData("Wrap(Load(Project))", "W0.Wrap, #0", "IStep<string> V", "IStep<int> V")]
     [InlineData("Wrap(Load(Project), 1)", "W1.Wrap, #0", "IStep<string> V, string Tag", "IStep<string> V, int Tag")]
     [InlineData("Wrap(Load(Project), 1)", "W1.Wrap`1, #0", "<T>IStep<T> V, string Tag", "<T>IStep<T> V, int Tag")]
-    [InlineData("Load(Project).Wrap(1)", "W0.Wrap`1, #0", "<T>IStep<T> V, int Tag")]
+    [InlineData("Load(Project).Wrap(1)", "W0.S.Wrap`1, #0", "<T>IStep<T> V, int Tag")]
     // The extension form does not choose between overloads.
     [InlineData("Load(Project).Wrap()", "FOAM202 / -", "IStep<string> V", "IStep<int> V")]
     [InlineData("Load(Project).Wrap(1)", "FOAM202 / -", "IStep<string> V, string Tag", "IStep<string> V, int Tag")]
@@ -68,7 +68,7 @@ public sealed partial class OverloadTests
         {
             var generic = wrappers[i].StartsWith('<') ? "<T>" : "";
             var inputs = wrappers[i][generic.Length..];
-            source += $$"""
+            var wrapper = $$"""
 
                 namespace W{{i}}
                 {
@@ -79,7 +79,8 @@ public sealed partial class OverloadTests
                     }
                 }
                 """;
-            imports += $"using W{i};\nusing static W{i}.Steps;\n";
+            source += wrappers.Length == 1 ? WithGroup(wrapper) : wrapper;
+            imports += wrappers.Length == 1 ? $"using W{i};\n" : $"using W{i};\nusing static W{i}.Steps;\n";
         }
         var test = new CompilationTest(source);
         test.Add(DeclareCaller(body, "string", imports), "Caller.cs");

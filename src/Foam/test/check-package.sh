@@ -205,7 +205,7 @@ dotnet build --no-restore -m:4 -p:TreatWarningsAsErrors=true
 bash "$root/test/Foam.Analyzers.Tests/check-mapped-warnings.sh" "$work/feed"
 
 # The generator reports the catalog ID for a missing check.
-sed '/where CanWrite(project)/d' "$root/examples/Projects/Compositions/RenameProject.cs" > RenameProject.cs
+sed '/where Projects.CanWrite(project)/d' "$root/examples/Projects/Compositions/RenameProject.cs" > RenameProject.cs
 if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error FOAM401' build.log; then
     cat build.log
     exit 1
@@ -215,15 +215,14 @@ fi
 cp "$root/examples/Projects/Compositions/RenameProject.cs" .
 cat > Broken.cs <<'BROKEN'
 using Foam;
-using static Projects.Steps;
 
-namespace Projects;
+namespace ProjectTracker;
 
 [Step]
 public sealed partial record Broken(int Id)
 {
-    private IStep<GetProjectById> Execute()
-        => GetProjectById(Id).Map(project => GetProjectById(project.Id));
+    private IStep<Projects.GetById> Execute()
+        => Projects.GetById(Id).Map(project => Projects.GetById(project.Id));
 }
 BROKEN
 if dotnet build --no-restore -m:1 > build.log 2>&1 || ! grep -q 'error FOAM205' build.log; then

@@ -13,7 +13,7 @@ public sealed class AnswerProofTests
         using System.Threading.Tasks;
         using Foam;
         using static Foam.Flow;
-        using static Checks.Steps;
+        using static Checks.SExtensions;
 
         namespace Checks;
 
@@ -25,91 +25,94 @@ public sealed class AnswerProofTests
         public sealed class Readable : IPermissionProof { public static string Permission => "read"; }
         public sealed class Writable : IPermissionProof { public static string Permission => "write"; }
 
-        [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
-        [Step] public readonly partial record struct Log(object? Value) { private void Execute() { } }
-        [Step] public readonly partial record struct Refuse(int Id)
+        public static partial class S
         {
-            private Result<string> Execute() => Error(new NotFound(Id));
-        }
-        [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
-        {
-            private string Execute() => $"read {Item.Id}";
-        }
-        [Step] public readonly partial record struct Write([Requires<Writable>] Item Item)
-        {
-            private string Execute() => $"wrote {Item.Id}";
-        }
-        [Step] public readonly partial record struct Use<TProof>([Requires(nameof(TProof))] Item Item)
-        {
-            private string Execute() => $"used {Item.Id}";
-        }
-        [Step] public readonly partial record struct HasPermission<TProof>(
-            string User,
-            [Proves(nameof(TProof), When = true)] object Resource)
-            where TProof : IPermissionProof
-        {
-            private async Task<bool> Execute()
+            [Step] public readonly partial record struct Load(int Id) { private Item Execute() => new(Id); }
+            [Step] public readonly partial record struct Log(object? Value) { private void Execute() { } }
+            [Step] public readonly partial record struct Refuse(int Id)
             {
-                await Task.Yield();
-                return ((Item)Resource).Id == 1 && (User == "admin" || TProof.Permission == "read");
+                private Result<string> Execute() => Error(new NotFound(Id));
             }
-        }
-        [Step] public readonly partial record struct IsHidden([Proves<Readable>(When = false)] Item Item)
-        {
-            private bool Execute() => Item.Id != 1;
-        }
-        [Step] public readonly partial record struct Lacks<TProof>([Proves(nameof(TProof), When = false)] Item Item)
-        {
-            private bool Execute() => Item.Id != 1;
-        }
-        [Step] public readonly partial record struct TryRead([Proves<Readable>(When = true)] Item Item)
-        {
-            private Result<bool> Execute() => Item.Id == 3 ? Error(new Denied(3)) : Ok(Item.Id == 1);
-        }
-        [Step] public readonly partial record struct TryReadLater([Proves<Readable>(When = true)] Item Item)
-        {
-            private async ValueTask<Result<bool>> Execute()
+            [Step] public readonly partial record struct Read([Requires<Readable>] Item Item)
             {
-                await Task.Yield();
-                return Item.Id == 3 ? Error(new Denied(3)) : Ok(Item.Id == 1);
+                private string Execute() => $"read {Item.Id}";
             }
-        }
-        [Step] public sealed partial record CheckWrite([Ensures<Writable>] Item Item)
-        {
-            private static bool IsWritable([Proves<Writable>] Item item) => item.Id == 1;
+            [Step] public readonly partial record struct Write([Requires<Writable>] Item Item)
+            {
+                private string Execute() => $"wrote {Item.Id}";
+            }
+            [Step] public readonly partial record struct Use<TProof>([Requires(nameof(TProof))] Item Item)
+            {
+                private string Execute() => $"used {Item.Id}";
+            }
+            [Step] public readonly partial record struct HasPermission<TProof>(
+                string User,
+                [Proves(nameof(TProof), When = true)] object Resource)
+                where TProof : IPermissionProof
+            {
+                private async Task<bool> Execute()
+                {
+                    await Task.Yield();
+                    return ((Item)Resource).Id == 1 && (User == "admin" || TProof.Permission == "read");
+                }
+            }
+            [Step] public readonly partial record struct IsHidden([Proves<Readable>(When = false)] Item Item)
+            {
+                private bool Execute() => Item.Id != 1;
+            }
+            [Step] public readonly partial record struct Lacks<TProof>([Proves(nameof(TProof), When = false)] Item Item)
+            {
+                private bool Execute() => Item.Id != 1;
+            }
+            [Step] public readonly partial record struct TryRead([Proves<Readable>(When = true)] Item Item)
+            {
+                private Result<bool> Execute() => Item.Id == 3 ? Error(new Denied(3)) : Ok(Item.Id == 1);
+            }
+            [Step] public readonly partial record struct TryReadLater([Proves<Readable>(When = true)] Item Item)
+            {
+                private async ValueTask<Result<bool>> Execute()
+                {
+                    await Task.Yield();
+                    return Item.Id == 3 ? Error(new Denied(3)) : Ok(Item.Id == 1);
+                }
+            }
+            [Step] public sealed partial record CheckWrite([Ensures<Writable>] Item Item)
+            {
+                private static bool IsWritable([Proves<Writable>] Item item) => item.Id == 1;
 
-            private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id));
-        }
-        [Step] public sealed partial record CanReadItem(string User, [Ensures<Readable>] Item Item)
-        {
-            private IStep<Unit> Execute()
-                => HasPermission<Readable>(User, Item).Then(allowed => allowed ? Ok() : Error(new NotFound(Item.Id)));
-        }
-        [Step] public sealed partial record Ask(string User, Item Item)
-        {
-            private IStep<bool> Execute() => HasPermission<Readable>(User, Item);
-        }
-        [Step] public sealed partial record AskAgain(int Count, Item Item)
-        {
-            private IStep<bool> Execute()
-                => Count == 0 ? (IStep<bool>)HasPermission<Readable>("u", Item) : AskAgain(Count - 1, Item);
-        }
-        [Step] public sealed partial record InTransaction<T>(IStep<T> Next)
-        {
-            private IStep<T> Execute() => Provide(Next, new Transaction());
-        }
-        [Step] public sealed partial record AllowOnError(IStep<bool> Next)
-        {
-            private IStep<bool> Execute() => Next.OrElse(_ => Ok(true));
-        }
-        [Step] public sealed partial record ValueOnError<T>(IStep<T> Next, T Value)
-        {
-            private IStep<T> Execute() => Next.OrElse(_ => Ok(Value));
-        }
-        [Step] public readonly partial record struct Flip(bool Value) { private bool Execute() => !Value; }
-        [Step] public sealed partial record Negate(IStep<bool> Next)
-        {
-            private IStep<bool> Execute() => Next.Map(answer => !answer);
+                private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied(Item.Id));
+            }
+            [Step] public sealed partial record CanReadItem(string User, [Ensures<Readable>] Item Item)
+            {
+                private IStep<Unit> Execute()
+                    => HasPermission<Readable>(User, Item).Then(allowed => allowed ? Ok() : Error(new NotFound(Item.Id)));
+            }
+            [Step] public sealed partial record Ask(string User, Item Item)
+            {
+                private IStep<bool> Execute() => HasPermission<Readable>(User, Item);
+            }
+            [Step] public sealed partial record AskAgain(int Count, Item Item)
+            {
+                private IStep<bool> Execute()
+                    => Count == 0 ? (IStep<bool>)HasPermission<Readable>("u", Item) : AskAgain(Count - 1, Item);
+            }
+            [Step] public sealed partial record InTransaction<T>(IStep<T> Next)
+            {
+                private IStep<T> Execute() => Provide(Next, new Transaction());
+            }
+            [Step] public sealed partial record AllowOnError(IStep<bool> Next)
+            {
+                private IStep<bool> Execute() => Next.OrElse(_ => Ok(true));
+            }
+            [Step] public sealed partial record ValueOnError<T>(IStep<T> Next, T Value)
+            {
+                private IStep<T> Execute() => Next.OrElse(_ => Ok(Value));
+            }
+            [Step] public readonly partial record struct Flip(bool Value) { private bool Execute() => !Value; }
+            [Step] public sealed partial record Negate(IStep<bool> Next)
+            {
+                private IStep<bool> Execute() => Next.Map(answer => !answer);
+            }
         }
         """;
 
@@ -150,7 +153,7 @@ public sealed class AnswerProofTests
 
     [Theory]
     [InlineData(Check, Test)]
-    [InlineData("new " + Check, Test)]
+    [InlineData("new Checks.S." + Check, Test)]
     [InlineData("HasPermission<R>(resource: i, user: \"u\")", Test)]
     [InlineData(Check, "!a ? " + RefuseElseRead)]
     [InlineData(Check, "((a)) ? " + ReadElseRefuse)]
@@ -250,7 +253,7 @@ public sealed class AnswerProofTests
     [InlineData("from i in Load(Id) from a in IsHidden(i) from r in a || Strict ? (IStep<string>)Refuse(1) "
         + ": (Id > 9 ? (IStep<string>)Refuse(2) : Read(i)) select r")]
     [InlineData("Load(Id).Then(i => " + Check + ".Then(a => a && i.Id == 1 "
-        + "? (Id > 9 ? (IStep<string>)App.Steps.Run(Id - 1, Strict, Other, Items) : Read(i)) : Refuse(1)))")]
+        + "? (Id > 9 ? (IStep<string>)new App.Run(Id - 1, Strict, Other, Items) : Read(i)) : Refuse(1)))")]
     // Both answers hold in the true branch, and in the false branch of '||'.
     [InlineData("from i in Load(Id) from a in " + Check + " from b in " + CheckOther + " from r in a && b ? "
         + "Read(Other).Then(_ => Read(i)) : Refuse(1) select r")]
@@ -299,7 +302,7 @@ public sealed class AnswerProofTests
         => AssertFails(
             Promise(plan)
                 .Replace("IStep<Unit>", "IStep<bool>", StringComparison.Ordinal)
-                .Replace(" Run(i)", " App.Steps.Run(i)", StringComparison.Ordinal),
+                .Replace(" Run(i)", " new App.Run(i)", StringComparison.Ordinal),
             "FOAM402");
 
     [Theory]
@@ -456,14 +459,17 @@ public sealed class AnswerProofTests
         string expected)
         => AssertFails(
             $$"""
-            [Step] public readonly partial record struct Has<TProof>([Proves(nameof(TProof), When = true)] Item Item)
+            public static partial class S
             {
-                private bool Execute() => Item.Id == 1;
+                [Step] public readonly partial record struct Has<TProof>([Proves(nameof(TProof), When = true)] Item Item)
+                {
+                    private bool Execute() => Item.Id == 1;
+                }
             }
             [Step] public sealed partial record Guarded<T, {{parameter}}>(IStep<T> Next, Item Item)
             {
                 private IStep<T> Execute()
-                    => App.Steps.Has<{{argument}}>(Item)
+                    => App.S.Has<{{argument}}>(Item)
                         .Then(a => a ? (IStep<string>)Read(Item) : Refuse(1))
                         .Then(_ => Next);
             }
@@ -472,7 +478,7 @@ public sealed class AnswerProofTests
 
     [Theory]
     [InlineData("HasPermission<Missing>(\"u\", i)", "a ? Ok(\"\") : Refuse(1)", "")]
-    [InlineData("new HasPermission<Missing>(\"u\", i)", "a ? Ok(\"\") : Refuse(1)", "")]
+    [InlineData("new Checks.S.HasPermission<Missing>(\"u\", i)", "a ? Ok(\"\") : Refuse(1)", "")]
     // The answer proves nothing.
     [InlineData("HasPermission<Missing>(\"u\", i)", "a ? " + ReadElseRefuse, "FOAM401")]
     // The precondition would be lost without a sign if another generator adds the type.
@@ -508,19 +514,22 @@ public sealed class AnswerProofTests
         string expected)
         => AssertFails(
             Caller("from k in Ok(new Key(Id)) from a in HasPermission<Readable>(\"u\", k) "
-                + "from r in a ? (IStep<string>)App.Steps.ReadKey(k) : Refuse(1) select r")
+                + "from r in a ? (IStep<string>)App.S.ReadKey(k) : Refuse(1) select r")
                 + $$"""
 
             public {{kind}} Key(int Id);
-            [Step] public sealed partial record CheckKey([Ensures<Readable>] {{checkedByAnotherStep}} Key)
+            public static partial class S
             {
-                private static bool IsReadable([Proves<Readable>] {{checkedByAnotherStep}} key) => key.ToString() == "";
+                [Step] public sealed partial record CheckKey([Ensures<Readable>] {{checkedByAnotherStep}} Key)
+                {
+                    private static bool IsReadable([Proves<Readable>] {{checkedByAnotherStep}} key) => key.ToString() == "";
 
-                private IStep<Unit> Execute() => IsReadable(Key) ? Ok() : Error(new NotFound(1));
-            }
-            [Step] public readonly partial record struct ReadKey([Requires<Readable>] Key Key)
-            {
-                private string Execute() => "";
+                    private IStep<Unit> Execute() => IsReadable(Key) ? Ok() : Error(new NotFound(1));
+                }
+                [Step] public readonly partial record struct ReadKey([Requires<Readable>] Key Key)
+                {
+                    private string Execute() => "";
+                }
             }
             """,
             expected);
@@ -546,12 +555,12 @@ public sealed class AnswerProofTests
     [InlineData("Ok(new Truthy()).Then(v => a && v ? " + ReadElseRefuse + ")")]
     // The type comes from a step.
     [InlineData("Ok(new Inverted(Strict)).Then(v => a && v ? " + ReadElseRefuse + ")")]
-    [InlineData("App.Steps.Invert(Strict).Then(v => a && v ? " + ReadElseRefuse + ")")]
-    [InlineData("App.Steps.Box(Strict).Then(v => a && v.Value ? " + ReadElseRefuse + ")")]
-    [InlineData("App.Steps.Box(Strict).Then(v => a && v == 1 ? " + ReadElseRefuse + ")")]
-    [InlineData("App.Steps.Box(Strict).Then(v => v.Value switch { var x => a && x ? " + ReadElseRefuse + " })")]
+    [InlineData("App.S.Invert(Strict).Then(v => a && v ? " + ReadElseRefuse + ")")]
+    [InlineData("App.S.Box(Strict).Then(v => a && v.Value ? " + ReadElseRefuse + ")")]
+    [InlineData("App.S.Box(Strict).Then(v => a && v == 1 ? " + ReadElseRefuse + ")")]
+    [InlineData("App.S.Box(Strict).Then(v => v.Value switch { var x => a && x ? " + ReadElseRefuse + " })")]
     // The condition also declares a pattern variable.
-    [InlineData("App.Steps.Box(Strict).Then(v => a && v.Value && i is { } c ? " + ReadElseRefuse + ")")]
+    [InlineData("App.S.Box(Strict).Then(v => a && v.Value && i is { } c ? " + ReadElseRefuse + ")")]
     public void Link_Should_RequireTheCheck_When_AnOperandTakesOverTheOperator(string body)
         => AssertFails(
             Caller($"Load(Id).Then(i => {Check}.Then(a => {body}))") + Inverted + """
@@ -565,13 +574,16 @@ public sealed class AnswerProofTests
                 public override bool Equals(object? other) => ReferenceEquals(this, other);
                 public override int GetHashCode() => 0;
             }
-            [Step] public readonly partial record struct Invert(bool Value)
+            public static partial class S
             {
-                private Inverted Execute() => new(Value);
-            }
-            [Step] public readonly partial record struct Box(bool Value)
-            {
-                private Boxed Execute() => new(new(Value));
+                [Step] public readonly partial record struct Invert(bool Value)
+                {
+                    private Inverted Execute() => new(Value);
+                }
+                [Step] public readonly partial record struct Box(bool Value)
+                {
+                    private Boxed Execute() => new(new(Value));
+                }
             }
             public readonly struct Truthy { public static implicit operator bool(Truthy value) => true; }
             """,
@@ -579,15 +591,18 @@ public sealed class AnswerProofTests
 
     [Theory]
     [InlineData("a && (dynamic)Strict ? " + ReadElseRefuse)]
-    [InlineData("App.Steps.Guess(Strict).Then(v => a && v.Value ? " + ReadElseRefuse + ")")]
+    [InlineData("App.S.Guess(Strict).Then(v => a && v.Value ? " + ReadElseRefuse + ")")]
     public void Link_Should_RequireTheCheck_When_AnOperandIsDynamic(string body)
     {
         const string steps = """
 
             public sealed record Guessed(dynamic Value);
-            [Step] public readonly partial record struct Guess(bool Value)
+            public static partial class S
             {
-                private Guessed Execute() => new(Value);
+                [Step] public readonly partial record struct Guess(bool Value)
+                {
+                    private Guessed Execute() => new(Value);
+                }
             }
 
             """;
@@ -687,16 +702,19 @@ public sealed class AnswerProofTests
         var test = new CompilationTest(
             $$"""
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
 
             namespace App;
 
             public sealed record Item(int Id);
             public sealed class Archivable;
-            [Step] public readonly partial record struct CanArchive({{input}}) { private bool Execute() => true; }
-            [Step] public readonly partial record struct Archive([Requires<Archivable>] Item Item)
+            public static partial class S
             {
-                private void Execute() { }
+                [Step] public readonly partial record struct CanArchive({{input}}) { private bool Execute() => true; }
+                [Step] public readonly partial record struct Archive([Requires<Archivable>] Item Item)
+                {
+                    private void Execute() { }
+                }
             }
             [Step] public sealed partial record Run(Item Item) { private IStep<Unit> Execute() => Archive(Item); }
             """);
@@ -724,7 +742,7 @@ public sealed class AnswerProofTests
         {
             // assert
             Assert.Equal("FOAM401", issue.Id);
-            Assert.Equal("Checks.CanReadItem", issue.Properties["foam.candidates"]);
+            Assert.Equal("Checks.S.CanReadItem", issue.Properties["foam.candidates"]);
             Assert.DoesNotContain("HasPermission", issue.GetMessage());
             Assert.DoesNotContain("IsHidden", issue.GetMessage());
         }
@@ -736,12 +754,15 @@ public sealed class AnswerProofTests
     [InlineData("IsPositive().Then(_ => Ok(\"x\"))", "default: 1", "Value")]
     public void Link_Should_NameTheCondition_When_TheCheckedValueHasNoName(string plan, string found, string input)
     {
-        plan = plan.Replace("IsPositive", "App.Steps.IsPositive", StringComparison.Ordinal);
+        plan = plan.Replace("IsPositive", "App.S.IsPositive", StringComparison.Ordinal);
         var source = Caller(plan) + """
 
-            [Step] public readonly partial record struct IsPositive([Proves<Readable>(When = true)] int Value = 1)
+            public static partial class S
             {
-                private bool Execute() => Value > 0;
+                [Step] public readonly partial record struct IsPositive([Proves<Readable>(When = true)] int Value = 1)
+                {
+                    private bool Execute() => Value > 0;
+                }
             }
             """;
         foreach (var issue in RunAll(source))
@@ -838,18 +859,21 @@ public sealed class AnswerProofTests
         // The warning is about the first condition only.
         const string leaf = """
 
-            [Step] public readonly partial record struct Both(
-                [Proves<Writable>] [Proves<Readable>(When = true)] Item Item)
+            public static partial class S
             {
-                private bool Execute() => Item.Id == 1;
+                [Step] public readonly partial record struct Both(
+                    [Proves<Writable>] [Proves<Readable>(When = true)] Item Item)
+                {
+                    private bool Execute() => Item.Id == 1;
+                }
             }
             """;
         AssertFails(
-            Caller("from i in Load(Id) from a in App.Steps.Both(i) from w in Write(i) from r in " + Test + " select r")
+            Caller("from i in Load(Id) from a in App.S.Both(i) from w in Write(i) from r in " + Test + " select r")
                 + leaf,
             "FOAM409");
         AssertFails(
-            Caller("from i in Load(Id) from a in App.Steps.Both(i) from w in Write(i) from r in Read(i) select r")
+            Caller("from i in Load(Id) from a in App.S.Both(i) from w in Write(i) from r in Read(i) select r")
                 + leaf,
             "FOAM401, FOAM409");
     }
@@ -866,25 +890,25 @@ public sealed class AnswerProofTests
         + "{ private IStep<bool> Execute() => " + "Ok(true); }", "FOAM401, FOAM405")]
     public void Link_Should_RequireTheCheck_When_TheDeclarationIsRejected(string step, string expected)
     {
-        var declaration = "\n[Step] public " + step;
+        var declaration = "\npublic static partial class S { [Step] public " + step + " }";
         AssertFails(
-            Caller("from i in Load(Id) from _ in App.Steps.Wrong(i) from r in Read(i) select r") + declaration,
+            Caller("from i in Load(Id) from _ in App.S.Wrong(i) from r in Read(i) select r") + declaration,
             expected);
         if (step.Contains("IStep<bool>", StringComparison.Ordinal))
         {
-            AssertFails(Caller(Query("App.Steps.Wrong(i)", Test)) + declaration, expected);
+            AssertFails(Caller(Query("App.S.Wrong(i)", Test)) + declaration, expected);
         }
     }
 
     [Theory]
-    [InlineData("App.Steps.Create(Id)", "Create(int Id) { [return: Proves<Readable>(When = true)]")]
+    [InlineData("App.S.Create(Id)", "Create(int Id) { [return: Proves<Readable>(When = true)]")]
     [InlineData(
-        "App.Steps.Create<Readable>(Id)",
+        "App.S.Create<Readable>(Id)",
         "Create<TProof>(int Id) { [return: Proves(nameof(TProof), When = true)]")]
     public void Link_Should_RequireTheCheck_When_WhenIsOnAReturnValue(string call, string step)
         => AssertFails(
             Caller($"from i in {call} from r in Read(i) select r")
-                + $"\n[Step] public readonly partial record struct {step} private Item Execute() => new(Id); }}",
+                + $"\npublic static partial class S {{ [Step] public readonly partial record struct {step} private Item Execute() => new(Id); }} }}",
             "FOAM401, FOAM408");
 
     [Theory]
@@ -895,14 +919,17 @@ public sealed class AnswerProofTests
             ("FOAM408", "FOAM401"),
             RunWithLibrary(
                 """
-                [Step] public readonly partial record struct Bad<P>([Proves<Readable>(When = true)] Item Item, P Value)
+                public static partial class S
                 {
-                    private P Execute() => Value;
+                    [Step] public readonly partial record struct Bad<P>([Proves<Readable>(When = true)] Item Item, P Value)
+                    {
+                        private P Execute() => Value;
+                    }
                 }
                 """,
                 "FOAM408",
                 option,
-                Query("App.Steps.Bad<bool>(i, true)", Test)));
+                Query("App.S.Bad<bool>(i, true)", Test)));
 
     [Theory]
     [InlineData(ReportDiagnostic.Default, "FOAM409")]
@@ -912,15 +939,18 @@ public sealed class AnswerProofTests
         string reported)
     {
         const string step = """
-            [Step] public readonly partial record struct Seen([Proves<Readable>] Item Item)
+            public static partial class S
             {
-                private bool Execute() => true;
+                [Step] public readonly partial record struct Seen([Proves<Readable>] Item Item)
+                {
+                    private bool Execute() => true;
+                }
             }
             """;
         (string Plan, string Expected)[] cases =
         [
-            ("from i in Load(Id) from a in App.Steps.Seen(i) from r in Read(i) select r", ""),
-            ("from i in Load(Id) from a in App.Steps.Seen(i) from r in Write(i) select r", "FOAM401")
+            ("from i in Load(Id) from a in App.S.Seen(i) from r in Read(i) select r", ""),
+            ("from i in Load(Id) from a in App.S.Seen(i) from r in Write(i) select r", "FOAM401")
         ];
         foreach (var (plan, expected) in cases)
         {
@@ -997,12 +1027,14 @@ public sealed class AnswerProofTests
         Assert.Contains("CanReplace", Contract("Load"));
 
         IEnumerable<string> Attributes(string factory, int index)
-            => result.Output.GetTypeByMetadataName("Checks.Steps")!
+            => result.Output.GetTypeByMetadataName("Checks.SExtensions")!
                 .GetMembers(factory).OfType<IMethodSymbol>().Single().Parameters[index]
                 .GetAttributes().Select(static attribute => attribute.ToString()!);
 
         string Contract(string step)
-            => result.Output.GetTypeByMetadataName("Checks." + step)!.GetAttributes()
+            => result
+                .Output.GetTypeByMetadataName("Checks.S+" + step)!
+                .GetAttributes()
                 .Single(static attribute => attribute.AttributeClass!.Name == nameof(StepContractAttribute))
                 .ToString()!;
     }
@@ -1119,7 +1151,7 @@ public sealed class AnswerProofTests
             using Foam;
             using Checks;
             using static Foam.Flow;
-            using static Checks.Steps;
+            using static Checks.SExtensions;
             using R = Checks.Readable;
 
             namespace App;
@@ -1147,9 +1179,10 @@ public sealed class AnswerProofTests
         var caller = new CompilationTest(
             $$"""
             using Foam;
+            using App;
             using Checks;
             using static Foam.Flow;
-            using static Checks.Steps;
+            using static Checks.SExtensions;
 
             namespace Other;
 

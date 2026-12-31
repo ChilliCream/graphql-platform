@@ -8,7 +8,7 @@ public class PlanTests
         """
         using Foam;
         using static Foam.Flow;
-        using static Orders.Steps;
+        using static Orders.SExtensions;
 
         namespace Orders;
 
@@ -18,24 +18,27 @@ public class PlanTests
         public record Conflict;
         public record Writable;
 
-        [Step]
-        public readonly partial record struct Load(int Id)
+        public static partial class S
         {
-            private Result<Item> Execute() => Id > 0 ? Ok(new Item(Id)) : Error(new Missing(Id));
-        }
+            [Step]
+            public readonly partial record struct Load(int Id)
+            {
+                private Result<Item> Execute() => Id > 0 ? Ok(new Item(Id)) : Error(new Missing(Id));
+            }
 
-        [Step]
-        public sealed partial record Authorize([Ensures<Writable>] Item Item)
-        {
-            private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 5;
+            [Step]
+            public sealed partial record Authorize([Ensures<Writable>] Item Item)
+            {
+                private static bool IsWritable([Proves<Writable>] Item item) => item.Id > 5;
 
-            private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
-        }
+                private IStep<Unit> Execute() => IsWritable(Item) ? Ok() : Error(new Denied());
+            }
 
-        [Step]
-        public readonly partial record struct Save([Requires<Writable>] Item Item)
-        {
-            private Result<Item> Execute() => Ok(Item);
+            [Step]
+            public readonly partial record struct Save([Requires<Writable>] Item Item)
+            {
+                private Result<Item> Execute() => Ok(Item);
+            }
         }
 
         """;
@@ -82,28 +85,31 @@ public class PlanTests
         var test = new CompilationTest($$"""
             using Foam;
             using static Foam.Flow;
-            using static Steps;
+            using static SExtensions;
 
             public record Project(int Id);
             public record ProjectNotFound(int Id);
             public record AccessDenied;
             public record NameConflict;
 
-            [Step]
-            public readonly partial record struct GetProjectById(int Id)
+            public static partial class S
             {
-                private Result<Project> Execute() => Id switch
+                [Step]
+                public readonly partial record struct GetProjectById(int Id)
                 {
-                    < 0 => Error(new AccessDenied()),
-                    0 or 1 => Error(new ProjectNotFound(Id)),
-                    _ => Ok(new Project(Id))
-                };
-            }
+                    private Result<Project> Execute() => Id switch
+                    {
+                        < 0 => Error(new AccessDenied()),
+                        0 or 1 => Error(new ProjectNotFound(Id)),
+                        _ => Ok(new Project(Id))
+                    };
+                }
 
-            [Step]
-            public readonly partial record struct CreateProject(int Id)
-            {
-                private Result<Project> Execute() => Id == 0 ? Ok(new Project(Id)) : Error(new NameConflict());
+                [Step]
+                public readonly partial record struct CreateProject(int Id)
+                {
+                    private Result<Project> Execute() => Id == 0 ? Ok(new Project(Id)) : Error(new NameConflict());
+                }
             }
 
             [Step]
@@ -129,13 +135,17 @@ public class PlanTests
     [Theory]
     [InlineData("QueryWhere", "from item in Load(Id) where Authorize(item) from saved in Save(item) select saved")]
     [InlineData("FluentChecks", "Load(Id).Do(x => Authorize(x)).Then(x => Save(x))")]
-    [InlineData("FluentAndOperator", "Load(Id).Do(Steps.Authorize).Then(x => Save(x))")]
+    [InlineData("FluentAndOperator", "Load(Id).Do(Steps.Authorize).Then(x => Save(x))", true)]
+    [InlineData("FluentAndOperatorGrouped", "Load(Id).Do(item => S.Authorize(item)).Then(x => Save(x))")]
     [InlineData("QueryAlias", "from item in Load(Id) let copy = item where Authorize(copy) from saved in Save(item) select saved")]
     [InlineData("NestedThen", "Load(Id).Then(x => Authorize(x).Then(_ => Save(x)))")]
-    public async Task Generate_Should_PreserveFacts_When_StylesAreMixed(string caseName, string expression)
+    public async Task Generate_Should_PreserveFacts_When_StylesAreMixed(
+        string caseName,
+        string expression,
+        bool legacy = false)
     {
         // arrange
-        var test = Composition(expression);
+        var test = Composition(expression, legacy);
 
         // act
         var run = test.Run();
@@ -279,19 +289,19 @@ public class PlanTests
         // arrange
         const string source = Header
             + """
-            [Step]
-            public readonly partial record struct Checked(int Id)
-            {
-                private IStep<Item> Execute() => Load(Id).Do(p => Authorize(p));
-            }
+                [Step]
+                public readonly partial record struct Checked(int Id)
+                {
+                    private IStep<Item> Execute() => Load(Id).Do(p => Authorize(p));
+                }
 
-            [Step]
-            public sealed partial record Write(int Id)
-            {
-                private IStep<Item> Execute()
-                    => Checked(Id).OrElse(failure => failure switch { Missing e => Load(e.Id), _ => failure }).Then(x => Save(x));
-            }
-            """;
+                [Step]
+                public sealed partial record Write(int Id)
+                {
+                    private IStep<Item> Execute()
+                        => new Checked(Id).OrElse(failure => failure switch { Missing e => Load(e.Id), _ => failure }).Then(x => Save(x));
+                }
+                """;
 
         // act
         var run = new CompilationTest(source).Run();
@@ -352,18 +362,18 @@ public class PlanTests
         // arrange
         const string source = Header
             + """
-            [Step]
-            public readonly partial record struct Update(int Id)
-            {
-                private IStep<Item> Execute() => Load(Id).Do(x => Authorize(x)).Then(x => Save(x));
-            }
+                [Step]
+                public readonly partial record struct Update(int Id)
+                {
+                    private IStep<Item> Execute() => Load(Id).Do(x => Authorize(x)).Then(x => Save(x));
+                }
 
-            [Step]
-            public sealed partial record Read(int Id)
-            {
-                private IStep<Item> Execute() => Update(Id);
-            }
-            """;
+                [Step]
+                public sealed partial record Read(int Id)
+                {
+                    private IStep<Item> Execute() => new Update(Id);
+                }
+                """;
 
         // act
         var run = new CompilationTest(source).Run();
@@ -373,52 +383,61 @@ public class PlanTests
         await run.GetSnapshot().MatchMarkdownAsync(TestContext.Current.CancellationToken);
     }
 
-    private static CompilationTest Composition(string expression)
-        => new(Header
-        + $$"""
-            [Step]
-            public sealed partial record Write(int Id)
-            {
-                private IStep<Item> Execute() => {{expression}};
-            }
-            """);
+    private static CompilationTest Composition(string expression, bool legacy = false)
+        => new(
+            (
+                legacy
+                    ? LegacyFactoryFixture
+                        .Ungroup(Header)
+                        .Replace("Orders.SExtensions", "Orders.Steps", StringComparison.Ordinal)
+                    : Header)
+                + $$"""
+                [Step]
+                public sealed partial record Write(int Id)
+                {
+                    private IStep<Item> Execute() => {{expression}};
+                }
+                """);
 
     private static CompilationTest CopyingComposition(string imports, string expression)
         => new(imports + Header
         + $$"""
-            public record Money(int Id)
-            {
-                public static explicit operator Money(Item item) => new(item.Id);
-            }
+                public record Money(int Id)
+                {
+                    public static explicit operator Money(Item item) => new(item.Id);
+                }
 
-            public readonly record struct Point(int Id);
+                public readonly record struct Point(int Id);
 
-            [Step]
-            public readonly partial record struct LoadPoint(int Id)
-            {
-                private Result<Point> Execute() => Ok(new Point(Id));
-            }
+                public static partial class S
+                {
+                    [Step]
+                    public readonly partial record struct LoadPoint(int Id)
+                    {
+                        private Result<Point> Execute() => Ok(new Point(Id));
+                    }
 
-            [Step]
-            public sealed partial record AuthorizePoint([Ensures<Writable>] Point Point)
-            {
-                private static bool IsWritable([Proves<Writable>] Point point) => true;
+                    [Step]
+                    public sealed partial record AuthorizePoint([Ensures<Writable>] Point Point)
+                    {
+                        private static bool IsWritable([Proves<Writable>] Point point) => true;
 
-                private IStep<Unit> Execute() => IsWritable(Point) ? Ok() : Error("unchecked");
-            }
+                        private IStep<Unit> Execute() => IsWritable(Point) ? Ok() : Error("unchecked");
+                    }
 
-            [Step]
-            public readonly partial record struct SaveObject([Requires<Writable>] object Value)
-            {
-                private Result<Item> Execute() => Ok(new Item(0));
-            }
+                    [Step]
+                    public readonly partial record struct SaveObject([Requires<Writable>] object Value)
+                    {
+                        private Result<Item> Execute() => Ok(new Item(0));
+                    }
+                }
 
-            [Step]
-            public sealed partial record Write(int Id)
-            {
-                private IStep<Item> Execute() => {{expression}};
-            }
-            """);
+                [Step]
+                public sealed partial record Write(int Id)
+                {
+                    private IStep<Item> Execute() => {{expression}};
+                }
+                """);
 
     private static string[] ErrorCases(RunResult run)
         => run.Output.GetTypeByMetadataName("Orders.Write+Error")

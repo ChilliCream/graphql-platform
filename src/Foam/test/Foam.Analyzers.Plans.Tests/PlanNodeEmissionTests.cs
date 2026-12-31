@@ -21,12 +21,15 @@ public sealed class PlanNodeEmissionTests
         const string source = """
             using Foam;
             using static Foam.Flow;
-            using static App.Steps;
+            using static App.SExtensions;
             using Number = System.Int32;
             namespace App;
-            [Step] public readonly partial record struct Read(int Id)
+            public static partial class S
             {
-                private Result<int> Execute() => Ok(Id);
+                [Step] public readonly partial record struct Read(int Id)
+                {
+                    private Result<int> Execute() => Ok(Id);
+                }
             }
             [Step] public sealed partial record Pipeline(int Id)
             {
@@ -67,17 +70,20 @@ public sealed class PlanNodeEmissionTests
         var source = $$"""
             using Foam;
             using static Foam.Flow;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
             public sealed record Item(int Id);
             public sealed record Missing(int Id);
-            [Step] public readonly partial record struct Load(int Id)
+            public static partial class S
             {
-                private Result<Item> Execute() => Ok(new Item(Id + 1));
-            }
-            [Step] public readonly partial record struct Reject(int Id)
-            {
-                private Result<Item> Execute() => Error(new Missing(Id + 10));
+                [Step] public readonly partial record struct Load(int Id)
+                {
+                    private Result<Item> Execute() => Ok(new Item(Id + 1));
+                }
+                [Step] public readonly partial record struct Reject(int Id)
+                {
+                    private Result<Item> Execute() => Error(new Missing(Id + 10));
+                }
             }
             [Step] public readonly partial record struct Pipeline(int Id)
             {
@@ -166,7 +172,6 @@ public sealed class PlanNodeEmissionTests
         const string source = """
             using Foam;
             using static Foam.Flow;
-            using static App.Steps;
             namespace App;
             public sealed record Missing;
             [Step] public sealed partial record Load(int Id)
@@ -175,7 +180,7 @@ public sealed class PlanNodeEmissionTests
             }
             [Step] public sealed partial record Pipeline(int Id)
             {
-                private IStep<int> Execute() => Load(Id).OrElse(failure => failure switch { Missing => Ok(Id == 7 ? throw new System.InvalidOperationException("from the expression") : Id), _ => failure });
+                private IStep<int> Execute() => new Load(Id).OrElse(failure => failure switch { Missing => Ok(Id == 7 ? throw new System.InvalidOperationException("from the expression") : Id), _ => failure });
             }
             """;
         var compilation = new CompilationTest(source).Compilation;
@@ -188,7 +193,7 @@ public sealed class PlanNodeEmissionTests
         Assert.Contains("__FoamSharedPlan", plan, StringComparison.Ordinal);
         var first = new StackTrace(exception, fNeedFileInfo: true).GetFrame(0)!;
         Assert.EndsWith("Steps.cs", first.GetFileName(), StringComparison.Ordinal);
-        Assert.Equal(12, first.GetFileLineNumber());
+        Assert.Equal(11, first.GetFileLineNumber());
         Assert.Equal("Execute_Ok_Int32", first.GetMethod()!.Name);
         Assert.DoesNotContain("<>c", exception.StackTrace, StringComparison.Ordinal);
         Assert.DoesNotContain("StepRuntime", exception.StackTrace, StringComparison.Ordinal);
@@ -213,7 +218,7 @@ public sealed class PlanNodeEmissionTests
             #pragma warning disable
             [Step] public sealed partial record Pipeline(int Id)
             {
-                private IStep<int> Execute() => Steps.Load(Id).{{operation}}(error =>
+                private IStep<int> Execute() => new Load(Id).{{operation}}(error =>
                     error switch { Missing => {{arm}}, _ when Id < 0 => {{arm}} });
             }
             """;
@@ -328,12 +333,12 @@ public sealed class PlanNodeEmissionTests
     // warnings.
     [Theory]
     [InlineData("enable", "Same(value)", "((Same(value)))!")]
-    [InlineData("enable", "Steps.Same(value)", "((Steps.Same(value)))!")]
+    [InlineData("enable", "S.Same(value)", "((S.Same(value)))!")]
     [InlineData("disable", "Same(value)", "Same(value)")]
     [InlineData("disable warnings", "Same(value)", "Same(value)")]
     [InlineData("enable", "Same<int>(value)", "Same<int>(value)")]
-    [InlineData("enable", "Steps.Same<int>(value)", "Steps.Same<int>(value)")]
-    [InlineData("enable", "new Same<int>(value)", "new Same<int>(value)")]
+    [InlineData("enable", "S.Same<int>(value)", "S.Same<int>(value)")]
+    [InlineData("enable", "new S.Same<int>(value)", "new S.Same<int>(value)")]
     [InlineData("enable", "new Whole(value)", "new Whole(value)")]
     public void Emit_Should_SuppressTheWarningOfTheCopy_When_TheCallInfersItsTypeArgument(
         string nullable,
@@ -344,12 +349,15 @@ public sealed class PlanNodeEmissionTests
         var source = $$"""
             #nullable {{nullable}}
             using Foam;
-            using static App.Steps;
-            using Whole = App.Same<int>;
+            using static App.SExtensions;
+            using Whole = App.S.Same<int>;
             namespace App;
-            [Step] public sealed partial record Same<T>(T Value)
+            public static partial class S
             {
-                private T Execute() => Value;
+                [Step] public sealed partial record Same<T>(T Value)
+                {
+                    private T Execute() => Value;
+                }
             }
             [Step] public sealed partial record Pipeline(int[] Items)
             {
@@ -373,19 +381,22 @@ public sealed class PlanNodeEmissionTests
         // arrange
         var source = $$"""
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
-            [Step] public sealed partial record Same<T>(T Value)
+            public static partial class S
             {
-                private T Execute() => Value;
-            }
-            [Step] public sealed partial record Keep<T>(IStep<T> Child, T Other)
-            {
-                private IStep<T> Execute() => Child.Map(value => value);
-            }
-            [Step] public sealed partial record Owner<T>(IStep<T> Child)
-            {
-                private IStep<T> Execute() => Child.Then(kept => Same(1).Then(value => {{call}}).Map(_ => kept));
+                [Step] public sealed partial record Same<T>(T Value)
+                {
+                    private T Execute() => Value;
+                }
+                [Step] public sealed partial record Keep<T>(IStep<T> Child, T Other)
+                {
+                    private IStep<T> Execute() => Child.Map(value => value);
+                }
+                [Step] public sealed partial record Owner<T>(IStep<T> Child)
+                {
+                    private IStep<T> Execute() => Child.Then(kept => Same(1).Then(value => {{call}}).Map(_ => kept));
+                }
             }
             [Step] public sealed partial record Pipeline(int Id)
             {
@@ -538,17 +549,17 @@ public sealed class PlanNodeEmissionTests
     }
 
     [Theory]
-    [InlineData("Steps.Read(Id).Then(value => Steps.Read(value + 3))", "PlanNode.Then(", 10)]
-    [InlineData("Steps.Read(Id).Do(value => Steps.Check(value))", "PlanNode.Do(", 7)]
-    [InlineData("Id == 7 ? Steps.Read(Id) : Steps.Read(0)", "PlanNode.Conditional(", 7)]
-    [InlineData("Id switch { 7 => Steps.Read(10), _ => Steps.Read(0) }", "PlanNode.Switch(", 10)]
-    [InlineData("Using(Ok(Id), value => Ok(value + 3), value => Steps.Check(value))", "PlanNode.Using(", 10)]
+    [InlineData("S.Read(Id).Then(value => S.Read(value + 3))", "PlanNode.Then(", 10)]
+    [InlineData("S.Read(Id).Do(value => S.Check(value))", "PlanNode.Do(", 7)]
+    [InlineData("Id == 7 ? S.Read(Id) : S.Read(0)", "PlanNode.Conditional(", 7)]
+    [InlineData("Id switch { 7 => S.Read(10), _ => S.Read(0) }", "PlanNode.Switch(", 10)]
+    [InlineData("Using(Ok(Id), value => Ok(value + 3), value => S.Check(value))", "PlanNode.Using(", 10)]
     [InlineData("Using(Ok(new Lease(Id)), lease => Ok(lease.Id))", "PlanNode.Using(", 7)]
-    [InlineData("Provide(Steps.ReadLease(), new Lease(Id))", "PlanNode.Provide(", 7)]
-    [InlineData("Provide(resource: new Lease(Id), child: Steps.ReadLease())", "PlanNode.Provide(", 7)]
-    [InlineData("Flow.When(false, Steps.Check(Id)).Then(Steps.Read(Id))", "PlanNode.Conditional(", 7)]
-    [InlineData("from first in Steps.Read(Id) from second in Steps.Read(first + 3) select first", "PlanNode.Map(", 7)]
-    [InlineData("Steps.Inner(Id)", "static () => global::App.Inner.__FoamSharedPlan", 7)]
+    [InlineData("Provide(S.ReadLease(), new Lease(Id))", "PlanNode.Provide(", 7)]
+    [InlineData("Provide(resource: new Lease(Id), child: S.ReadLease())", "PlanNode.Provide(", 7)]
+    [InlineData("Flow.When(false, S.Check(Id)).Then(S.Read(Id))", "PlanNode.Conditional(", 7)]
+    [InlineData("from first in S.Read(Id) from second in S.Read(first + 3) select first", "PlanNode.Map(", 7)]
+    [InlineData("new Inner(Id)", "static () => global::App.Inner.__FoamSharedPlan", 7)]
     [InlineData("Provided", "PlanNode.CallAsync<", 7)]
     public async Task Emit_Should_UseTheMatchingNode_When_TheCompositionUsesAFunctionalConstruct(
         string expression,
@@ -562,21 +573,24 @@ public sealed class PlanNodeEmissionTests
             using static Foam.Flow;
             namespace App;
             public sealed record Lease(int Id) : IDisposable { public void Dispose() {} }
-            [Step] public readonly partial record struct Read(int Value)
+            public static partial class S
             {
-                private Result<int> Execute() => Ok(Value);
-            }
-            [Step] public readonly partial record struct ReadLease
-            {
-                private Result<int> Execute([Scoped] Lease lease) => Ok(lease.Id);
-            }
-            [Step] public readonly partial record struct Check(int Id)
-            {
-                private Result<Unit> Execute() => Ok();
+                [Step] public readonly partial record struct Read(int Value)
+                {
+                    private Result<int> Execute() => Ok(Value);
+                }
+                [Step] public readonly partial record struct ReadLease
+                {
+                    private Result<int> Execute([Scoped] Lease lease) => Ok(lease.Id);
+                }
+                [Step] public readonly partial record struct Check(int Id)
+                {
+                    private Result<Unit> Execute() => Ok();
+                }
             }
             [Step] public sealed partial record Inner(int Id)
             {
-                private IStep<int> Execute() => Steps.Read(Id);
+                private IStep<int> Execute() => S.Read(Id);
             }
             [Step] public sealed partial record Pipeline(int Id{{(
                 expression == "Provided" ? ", IStep<int> Provided" : "")}})
@@ -598,7 +612,7 @@ public sealed class PlanNodeEmissionTests
     [Theory]
     [InlineData("Read(Id).Then(Read(Id + 3))", "PlanNode.Then(", 10, "build 7,build 10,read 7,read 10")]
     [InlineData("Read(Id).Do(Read(Id + 3))", "PlanNode.Do(", 7, "build 7,build 10,read 7,read 10")]
-    [InlineData("Steps.Reject().OrElse(Read(Id + 3))", "PlanNode.OrElse(", 10, "build 10,read 10")]
+    [InlineData("S.Reject().OrElse(Read(Id + 3))", "PlanNode.OrElse(", 10, "build 10,read 10")]
     [InlineData("Read(Id).Finally(Check(Id + 3))", "PlanNode.Finally(", 7, "build 7,build 10,read 7,check 10")]
     public async Task Emit_Should_ConstructEagerOperandsBeforeEitherRuns_When_TheCompositionJoinsTwoSteps(
         string expression,
@@ -613,24 +627,27 @@ public sealed class PlanNodeEmissionTests
             using static Foam.Flow;
             namespace App;
             public sealed record Conflict;
-            [Step] public readonly partial record struct Fetch(List<string> Events, int Id)
+            public static partial class S
             {
-                private Result<int> Execute() { Events.Add($"read {Id}"); return Ok(Id); }
-            }
-            [Step] public readonly partial record struct Inspect(List<string> Events, int Id)
-            {
-                private Result<Unit> Execute() { Events.Add($"check {Id}"); return Ok(); }
-            }
-            [Step] public readonly partial record struct Reject
-            {
-                private Result<int> Execute() => Error(new Conflict());
+                [Step] public readonly partial record struct Fetch(List<string> Events, int Id)
+                {
+                    private Result<int> Execute() { Events.Add($"read {Id}"); return Ok(Id); }
+                }
+                [Step] public readonly partial record struct Inspect(List<string> Events, int Id)
+                {
+                    private Result<Unit> Execute() { Events.Add($"check {Id}"); return Ok(); }
+                }
+                [Step] public readonly partial record struct Reject
+                {
+                    private Result<int> Execute() => Error(new Conflict());
+                }
             }
             [Step] public sealed partial record Pipeline(int Id, List<string> Events)
             {
                 private int Build(int value) { Events.Add($"build {value}"); return value; }
-                private IStep<int> Execute() => {{expression.Replace("Read(Id)", "Steps.Fetch(Events, Build(Id))")
-                    .Replace("Read(Id + 3)", "Steps.Fetch(Events, Build(Id + 3))")
-                    .Replace("Check(Id + 3)", "Steps.Inspect(Events, Build(Id + 3))")}};
+                private IStep<int> Execute() => {{expression.Replace("Read(Id)", "S.Fetch(Events, Build(Id))")
+                    .Replace("Read(Id + 3)", "S.Fetch(Events, Build(Id + 3))")
+                    .Replace("Check(Id + 3)", "S.Inspect(Events, Build(Id + 3))")}};
             }
             """;
         var events = new List<string>();
@@ -667,7 +684,7 @@ public sealed class PlanNodeEmissionTests
             {
                 private int BuildChild() { Events.Add("build child"); return Id; }
                 private List<string> BuildWrapper() { Events.Add("build wrapper"); return Events; }
-                private IStep<int> Execute() => Steps.Twice(Steps.Read(Events, BuildChild()), BuildWrapper());
+                private IStep<int> Execute() => new Twice(new Read(Events, BuildChild()), BuildWrapper());
             }
             """;
         var events = new List<string>();
@@ -796,7 +813,7 @@ public sealed class PlanNodeEmissionTests
             namespace App;
             [Step] public sealed partial record Caller(int Id)
             {
-                private IStep<int> Execute() => Steps.Inner(Id);
+                private IStep<int> Execute() => new Inner(Id);
             }
             [Step] public sealed partial record Independent(int Id)
             {
@@ -865,7 +882,7 @@ public sealed class PlanNodeEmissionTests
             }
             [Step] public sealed partial record Caller
             {
-                private IStep<int> Execute() => Steps.Wrap(Flow.Ok(1));
+                private IStep<int> Execute() => new Wrap(Flow.Ok(1));
             }
             """);
 

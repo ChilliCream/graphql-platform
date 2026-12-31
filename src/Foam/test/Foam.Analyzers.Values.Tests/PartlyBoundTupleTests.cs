@@ -11,11 +11,13 @@ public sealed class PartlyBoundTupleTests
     private const string Library = """
         using Foam;
         using static Foam.Flow;
-        using static Shared.Steps;
         namespace Shared;
-        [Step] public partial record Imported<T>(IStep<T> Child)
+        public static partial class S
         {
-            private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
+            [Step] public partial record Imported<T>(IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
+            }
         }
         """;
 
@@ -28,28 +30,31 @@ public sealed class PartlyBoundTupleTests
         using Shared;
         using static Foam.Flow;
         using static Foam.Resilience.Schedule;
-        using static Steps;
+        using static SExtensions;
         public sealed record Busy;
         public sealed record Resource;
-        [Step] public partial record Later(int Value)
+        public static partial class S
         {
-            private async Task<Result<int>> Execute()
+            [Step] public partial record Later(int Value)
             {
-                await Task.Yield();
-                return Value > 0 ? Ok(Value) : Error(new Busy());
+                private async Task<Result<int>> Execute()
+                {
+                    await Task.Yield();
+                    return Value > 0 ? Ok(Value) : Error(new Busy());
+                }
             }
-        }
-        [Step] public partial record Boxed<T>(IStep<T> Child)
-        {
-            private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
-        }
-        [Step] public partial record Keep<T, U>(IStep<T> Child, U Other)
-        {
-            private IStep<T> Execute() => Child.Map(v => v);
-        }
-        [Step] public partial record Pair(IStep<(int, int)> Child)
-        {
-            private IStep<(int, int)> Execute() => Child;
+            [Step] public partial record Boxed<T>(IStep<T> Child)
+            {
+                private IStep<T> Execute() => Child.Map(v => (v, 1)).Map(p => p.v);
+            }
+            [Step] public partial record Keep<T, U>(IStep<T> Child, U Other)
+            {
+                private IStep<T> Execute() => Child.Map(v => v);
+            }
+            [Step] public partial record Pair(IStep<(int, int)> Child)
+            {
+                private IStep<(int, int)> Execute() => Child;
+            }
         }
 
         """;
@@ -72,7 +77,7 @@ public sealed class PartlyBoundTupleTests
     [InlineData("WhenAll({child}.Timeout(TimeSpan.FromMinutes(1)), Later(1)).Map((p, n) => p.v + p.Item2)")]
     [InlineData("Boxed({child}).Retry(On<Busy>(Recurs(1))).Map(p => p.v + p.Item2)")]
     [InlineData("Keep({child}, 1).Map(p => p.v + p.Item2)")]
-    [InlineData("Shared.Steps.Imported({child}).Map(p => p.v + p.Item2)")]
+    [InlineData("Shared.S.Imported({child}).Map(p => p.v + p.Item2)")]
     [InlineData("{child}.Imported().Map(p => p.v + p.Item2)")]
     [InlineData("Boxed(Later(1).Then(c => c == 1 ? {child} : {child})).Map(p => p.v + p.Item2)")]
     [InlineData("Boxed({child}.Map(p => p)).Map(p => p.v + p.Item2)")]
@@ -101,14 +106,14 @@ public sealed class PartlyBoundTupleTests
     [Theory]
     [InlineData("Later(2).Then(v => Boxed(Ok((v, 3)))).Map(p => p.v + p.Item2)")]
     [InlineData("Later(2).Then(v => Boxed(Ok((v, 3)))).Finally(Ok()).Map(p => p.v + p.Item2)")]
-    [InlineData("Later(2).Then(v => Shared.Steps.Imported(Ok((v, 3)))).Map(p => p.v + p.Item2)")]
+    [InlineData("Later(2).Then(v => Shared.S.Imported(Ok((v, 3)))).Map(p => p.v + p.Item2)")]
     public async Task Generate_Should_PassTheLinkedTypeOn_When_AWrapperTakesTheTupleFromOk(string body)
         => await AssertRunsAsync(body);
 
     [Theory]
-    // C# does not know the type Later.Error before the generator runs.
-    [InlineData("Boxed(Later(2).Then(v => Ok((v, new List<Later.Error>()))).Finally(Ok())).Map(p => p.v + 3)")]
-    [InlineData("Later(2).Then(v => Boxed(Ok((v, new List<Later.Error>())))).Map(p => p.v + 3)")]
+    // C# does not know the type S.Later.Error before the generator runs.
+    [InlineData("Boxed(Later(2).Then(v => Ok((v, new List<S.Later.Error>()))).Finally(Ok())).Map(p => p.v + 3)")]
+    [InlineData("Later(2).Then(v => Boxed(Ok((v, new List<S.Later.Error>())))).Map(p => p.v + 3)")]
     // The wrapper declares the type of its value.
     [InlineData("Pair(Later(2).Then(v => Ok((v, 3)))).Map(p => p.Item1 + p.Item2)")]
     public async Task Generate_Should_PassTheTupleOn_When_ItsTypeIsKnownOnlyAfterGeneration(string body)

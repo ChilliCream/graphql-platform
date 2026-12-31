@@ -6,14 +6,18 @@
 using Foam;
 namespace Alpha;
 public record Missing;
-[Step] public partial record Load(int Id)
+public static partial class S
 {
-    private Result<int> Execute() => Flow.Error(new System.Collections.Generic.List<Missing>());
+    [Step] public partial record Load(int Id)
+    {
+        private Result<int> Execute() => Flow.Error(new System.Collections.Generic.List<Missing>());
+    }
+    [Step] public partial record Wrap(IStep<int> Child)
+    {
+        private IStep<int> Execute() => Child.Then(id => S.Load(id));
+    }
 }
-[Step] public partial record Wrap(IStep<int> Child)
-{
-    private IStep<int> Execute() => Child.Then(Steps.Load);
-}
+
 ```
 
 ## Input · Read.cs
@@ -279,7 +283,7 @@ partial record Read
 
         context.CancellationToken.ThrowIfCancellationRequested();
         #line 9 "Read.cs"
-        var wrapResult = await context.CallAsync<global::System.Int32, Remote::Alpha.Wrap>(value2, typeof(Read), 1).ConfigureAwait(false);
+        var wrapResult = await context.CallAsync<global::System.Int32, Remote::Alpha.S.Wrap>(value2, typeof(Read), 1).ConfigureAwait(false);
         #line hidden
         if (!wrapResult.IsOk)
         {
@@ -315,7 +319,7 @@ partial record Read
     {
         internal static readonly global::Foam.ParameterNode<global::System.Int32> Variable___prepared = global::Foam.PlanNode.Parameter<global::System.Int32>("__prepared", new global::Foam.SourceLocation("Read.cs", 9, 41));
         internal static readonly global::Foam.ParameterNode<global::Foam.IStep<global::System.Int32>> Variable___child = global::Foam.PlanNode.Parameter<global::Foam.IStep<global::System.Int32>>("__child", new global::Foam.SourceLocation("Read.cs", 9, 41));
-        internal static readonly global::Foam.ParameterNode<Remote::Alpha.Wrap> Variable___prepared2 = global::Foam.PlanNode.Parameter<Remote::Alpha.Wrap>("__prepared2", new global::Foam.SourceLocation("Read.cs", 9, 41));
+        internal static readonly global::Foam.ParameterNode<Remote::Alpha.S.Wrap> Variable___prepared2 = global::Foam.PlanNode.Parameter<Remote::Alpha.S.Wrap>("__prepared2", new global::Foam.SourceLocation("Read.cs", 9, 41));
         internal static readonly global::Foam.Plan<Read, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
@@ -325,8 +329,8 @@ partial record Read
         var node0 = global::Foam.PlanNode.Ok<Read, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Ok_Int32(), new global::Foam.SourceLocation("Read.cs", 9, 41));
         var node1 = global::Foam.PlanNode.Ok<Read, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared), new global::Foam.SourceLocation("Read.cs", 9, 41), parametersRead: [__FoamPlanHolder.Variable___prepared]);
         var node2 = global::Foam.PlanNode.Invoke(node1, new global::Foam.SourceLocation("Read.cs", 9, 41));
-        var node3 = global::Foam.PlanNode.Ok<Read, Remote::Alpha.Wrap>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Wrap(scope.Get(__FoamPlanHolder.Variable___child)), new global::Foam.SourceLocation("Read.cs", 9, 41), parametersRead: [__FoamPlanHolder.Variable___child]);
-        var node4 = global::Foam.PlanNode.CallWithChildArgument<Read, Remote::Alpha.Wrap, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), static () => Remote::Alpha.Wrap.__FoamSharedPlan, 0, __FoamPlanHolder.Variable___child, node3, parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::System.Collections.Generic.List<global::Alpha.Missing>)], location: new global::Foam.SourceLocation("Read.cs", 9, 41), call: 1);
+        var node3 = global::Foam.PlanNode.Ok<Read, Remote::Alpha.S.Wrap>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => self.Execute_Call_Wrap(scope.Get(__FoamPlanHolder.Variable___child)), new global::Foam.SourceLocation("Read.cs", 9, 41), parametersRead: [__FoamPlanHolder.Variable___child]);
+        var node4 = global::Foam.PlanNode.CallWithChildArgument<Read, Remote::Alpha.S.Wrap, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Read self, global::Foam.Scope scope) => scope.Get(__FoamPlanHolder.Variable___prepared2), static () => Remote::Alpha.S.Wrap.__FoamSharedPlan, 0, __FoamPlanHolder.Variable___child, node3, parametersRead: [__FoamPlanHolder.Variable___prepared2], contract: global::Foam.CallContract.Empty, declaredErrors: [typeof(global::System.Collections.Generic.List<global::Alpha.Missing>)], location: new global::Foam.SourceLocation("Read.cs", 9, 41), call: 1);
         var node5 = global::Foam.PlanNode.Then(node3, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared2, node4, new global::Foam.SourceLocation("Read.cs", 9, 41)), new global::Foam.SourceLocation("Read.cs", 9, 41));
         var node6 = global::Foam.PlanNode.Then(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___child, node5, new global::Foam.SourceLocation("Read.cs", 9, 41)), new global::Foam.SourceLocation("Read.cs", 9, 41));
         var node7 = global::Foam.PlanNode.Then(node0, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___prepared, node6, new global::Foam.SourceLocation("Read.cs", 9, 41)), new global::Foam.SourceLocation("Read.cs", 9, 41));
@@ -342,7 +346,7 @@ return ((Id))!;
 #nullable disable warnings
 #pragma warning disable CS0612, CS0618
 }
-    private Remote::Alpha.Wrap Execute_Call_Wrap(global::Foam.IStep<global::System.Int32> __child)
+    private Remote::Alpha.S.Wrap Execute_Call_Wrap(global::Foam.IStep<global::System.Int32> __child)
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings

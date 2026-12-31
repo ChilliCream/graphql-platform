@@ -394,7 +394,8 @@ public sealed class GeneratedValueTypeTests
         var test = new CompilationTest(
             $$"""
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
+            using static App.TextStepsExtensions;
             using static Foam.Flow;
 
             namespace App;
@@ -409,31 +410,40 @@ public sealed class GeneratedValueTypeTests
                 public static string At(Cents value) => "cents";
             }
             public static class Get { public static dynamic Dynamic(int id) => id; }
-            [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
-            [Step] public partial record Text(string? Value) { private string Execute() => "t" + Value; }
-            [Step] public partial record Load(int Id) { private int Execute() => Id; }
-            [Step] public partial record LoseOne(int Id) { private Result<int> Execute() => Error(new Gone(Id)); }
-            [Step] public partial record LoseText(int Id) { private Result<string> Execute() => Error(new Gone(Id)); }
-            [Step] public partial record GetErrors
+            public static partial class S
             {
-                private System.Collections.Generic.List<LoseOne.Error> Execute() => [new Gone(1)];
-            }
-            [Step] public partial record Slow(int Id)
-            {
-                private async System.Threading.Tasks.ValueTask<string> Execute()
+                [Step] public partial record Num(int Id) { private string Execute() => "n" + Id; }
+                [Step] public partial record Text(string? Value) { private string Execute() => "t" + Value; }
+                [Step] public partial record Load(int Id) { private int Execute() => Id; }
+                [Step] public partial record LoseOne(int Id) { private Result<int> Execute() => Error(new Gone(Id)); }
+                [Step] public partial record LoseText(int Id) { private Result<string> Execute() => Error(new Gone(Id)); }
+                [Step] public partial record GetErrors
                 {
-                    await System.Threading.Tasks.Task.Yield();
-                    return "w" + Id;
+                    private System.Collections.Generic.List<S.LoseOne.Error> Execute() => [new Gone(1)];
                 }
+                [Step] public partial record Slow(int Id)
+                {
+                    private async System.Threading.Tasks.ValueTask<string> Execute()
+                    {
+                        await System.Threading.Tasks.Task.Yield();
+                        return "w" + Id;
+                    }
+                }
+                [Step] public partial record Wrap<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
+                [Step] public partial record Before<T>(long Size, IStep<T> Next) { private IStep<T> Execute() => Next; }
             }
-            [Step] public partial record Wrap<T>(IStep<T> Next) { private IStep<T> Execute() => Next; }
-            [Step] public partial record Before<T>(long Size, IStep<T> Next) { private IStep<T> Execute() => Next; }
-            [Step] public partial record Tag(int Size, IStep<string> Next) { private IStep<string> Execute() => Next; }
-            [Step] public partial record Tag<T>(int Size, IStep<T> Next) { private IStep<T> Execute() => Next; }
-            [Step] public partial record Sized<T>(IStep<T> Next, int Size) { private IStep<T> Execute() => Next; }
-            [Step] public partial record BeforeObject<T>(object Size, IStep<T> Next)
+            public static partial class TextSteps
             {
-                private IStep<T> Execute() => Next;
+                [Step] public partial record Tag(int Size, IStep<string> Next) { private IStep<string> Execute() => Next; }
+            }
+            public static partial class S
+            {
+                [Step] public partial record Tag<T>(int Size, IStep<T> Next) { private IStep<T> Execute() => Next; }
+                [Step] public partial record Sized<T>(IStep<T> Next, int Size) { private IStep<T> Execute() => Next; }
+                [Step] public partial record BeforeObject<T>(object Size, IStep<T> Next)
+                {
+                    private IStep<T> Execute() => Next;
+                }
             }
             public static partial class Late
             {

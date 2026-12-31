@@ -6,7 +6,6 @@
 using System.Threading;
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 namespace Orders;
 
 
@@ -26,7 +25,6 @@ namespace Orders;
 using System.Threading;
 using Foam;
 using static Foam.Flow;
-using static Orders.Steps;
 namespace Orders
 {
 partial record Run
@@ -38,7 +36,7 @@ partial record Run
         #line hidden
         context.CancellationToken.ThrowIfCancellationRequested();
         var operations = new __FoamSite_node2(this);
-        #line 10 "Steps.cs"
+        #line 9 "Steps.cs"
         var whenAllResult = await context.Runtime.RunWhenAllAsync<__FoamSite_node2, global::System.Int32, global::System.String>(operations, context).ConfigureAwait(false);
         #line hidden
         if (!whenAllResult.IsOk)
@@ -82,25 +80,25 @@ partial record Run
     }
     private static class __FoamPlanHolder
     {
-        internal static readonly global::Foam.ParameterNode<(global::System.Int32, global::System.String)> Variable___argument = global::Foam.PlanNode.Parameter<(global::System.Int32, global::System.String)>("__argument", new global::Foam.SourceLocation("Steps.cs", 10, 37));
+        internal static readonly global::Foam.ParameterNode<(global::System.Int32, global::System.String)> Variable___argument = global::Foam.PlanNode.Parameter<(global::System.Int32, global::System.String)>("__argument", new global::Foam.SourceLocation("Steps.cs", 9, 37));
         internal static readonly global::Foam.Plan<Run, global::System.Int32> Plan = new(__FoamBuildNodes()) { IsRunByStepEntry = true };
     }
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public static global::Foam.PlanNode<Run, global::System.Int32> __FoamSharedPlan => __FoamPlanHolder.Plan.Root;
     private static global::Foam.PlanNode<Run, global::System.Int32> __FoamBuildNodes()
     {
-        var node0 = global::Foam.PlanNode.Ok<Run, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Ok_Int32(), new global::Foam.SourceLocation("Steps.cs", 10, 45));
-        var node1 = global::Foam.PlanNode.Ok<Run, global::System.String>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Ok_String(), new global::Foam.SourceLocation("Steps.cs", 10, 52));
-        var node2 = global::Foam.PlanNode.WhenAll(node0, node1, new global::Foam.SourceLocation("Steps.cs", 10, 37));
-        var node3 = global::Foam.PlanNode.Ok<Run, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Map_Int32(scope.Get(__FoamPlanHolder.Variable___argument).Item1, scope.Get(__FoamPlanHolder.Variable___argument).Item2), new global::Foam.SourceLocation("Steps.cs", 10, 83), parametersRead: [__FoamPlanHolder.Variable___argument]);
-        var node4 = global::Foam.PlanNode.Map(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___argument, node3, new global::Foam.SourceLocation("Steps.cs", 10, 83)), new global::Foam.SourceLocation("Steps.cs", 10, 37));
+        var node0 = global::Foam.PlanNode.Ok<Run, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Ok_Int32(), new global::Foam.SourceLocation("Steps.cs", 9, 45));
+        var node1 = global::Foam.PlanNode.Ok<Run, global::System.String>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Ok_String(), new global::Foam.SourceLocation("Steps.cs", 9, 52));
+        var node2 = global::Foam.PlanNode.WhenAll(node0, node1, new global::Foam.SourceLocation("Steps.cs", 9, 37));
+        var node3 = global::Foam.PlanNode.Ok<Run, global::System.Int32>([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.Scope scope) => self.Execute_Map_Int32(scope.Get(__FoamPlanHolder.Variable___argument).Item1, scope.Get(__FoamPlanHolder.Variable___argument).Item2), new global::Foam.SourceLocation("Steps.cs", 9, 83), parametersRead: [__FoamPlanHolder.Variable___argument]);
+        var node4 = global::Foam.PlanNode.Map(node2, global::Foam.PlanNode.Lambda(__FoamPlanHolder.Variable___argument, node3, new global::Foam.SourceLocation("Steps.cs", 9, 83)), new global::Foam.SourceLocation("Steps.cs", 9, 37));
         return node4.WithCompiledAsync([global::System.Diagnostics.StackTraceHidden] static (ref Run self, global::Foam.StepContext context) => self.RunAsync(context));
     }
     private global::System.Int32 Execute_Ok_Int32()
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (10,48)-(10,48) 7 "Steps.cs"
+#line (9,48)-(9,48) 7 "Steps.cs"
 return 3;
 #line default
 #nullable disable warnings
@@ -110,7 +108,7 @@ return 3;
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (10,55)-(10,57) 7 "Steps.cs"
+#line (9,55)-(9,57) 7 "Steps.cs"
 return "B";
 #line default
 #nullable disable warnings
@@ -120,7 +118,7 @@ return "B";
 {
 #pragma warning restore CS0612, CS0618
 #nullable enable warnings
-#line (10,83)-(10,102) 7 "Steps.cs"
+#line (9,83)-(9,102) 7 "Steps.cs"
 return number + text.Length;
 #line default
 #nullable disable warnings

@@ -14,15 +14,18 @@ public sealed class HiddenFactoryTests
         using Foam;
         using static Foam.Flow;
         namespace Lib;
-        [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
-        [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
-        [Step] public partial record Count(int Id) { private int Execute() => Id; }
-        [Step] public partial record GetLong(int Id) { private long Execute() => Id; }
-        [Step] public partial record Show(string Text) { private string Execute() => Text; }
-        [Step] public partial record Read(object Id) { private string Execute() => "r" + Id; }
-        [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
-        [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null ? Value : n); }
-        [Step] public partial record Titled(string Title, IStep<int> Next) { private IStep<int> Execute() => Next.Map(n => n + Title.Length); }
+        public static partial class S
+        {
+            [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
+            [Step] public partial record FindName(int Id) { private string? Execute() => Id > 0 ? "n" + Id : null; }
+            [Step] public partial record Count(int Id) { private int Execute() => Id; }
+            [Step] public partial record GetLong(int Id) { private long Execute() => Id; }
+            [Step] public partial record Show(string Text) { private string Execute() => Text; }
+            [Step] public partial record Read(object Id) { private string Execute() => "r" + Id; }
+            [Step] public partial record Within<T>(IStep<T> Child) { private IStep<T> Execute() => Child.Map(v => v); }
+            [Step] public partial record Lead<T>(T Value, IStep<T> Next) { private IStep<T> Execute() => Next.Map(n => n is null ? Value : n); }
+            [Step] public partial record Titled(string Title, IStep<int> Next) { private IStep<int> Execute() => Next.Map(n => n + Title.Length); }
+        }
         """;
 
     private static readonly Lazy<byte[]> s_library = new(static () =>
@@ -57,12 +60,12 @@ public sealed class HiddenFactoryTests
         "Lead<string>(string, Foam.IStep<string>)")]
     // A method can return a generic step with the type argument of the plan or with another one.
     [InlineData(
-        "private static Lib.Lead<string> Lead(string value, IStep<string> next) => new(value, next);",
+        "private static Lib.S.Lead<string> Lead(string value, IStep<string> next) => new(value, next);",
         "{0}",
         "Lead(\"a\", GetName(Id))",
         "Lead(string, Foam.IStep<string>)")]
     [InlineData(
-        "private static Lib.Lead<long> Lead(int value, IStep<int> next) => new(value, GetLong(9));",
+        "private static Lib.S.Lead<long> Lead(int value, IStep<int> next) => new(value, GetLong(9));",
         "{0}",
         "Lead(1, Count(Id))",
         "Lead(int, Foam.IStep<int>)")]
@@ -102,14 +105,14 @@ public sealed class HiddenFactoryTests
         string call,
         string selected)
     {
-        var factory = call.Split('(')[0] + (call.Contains('(', StringComparison.Ordinal) ? "(...)" : "");
+        var repair = call == "Show" ? "text => global::Lib.S.Show(text)" : $"global::Lib.S.{call.Split('(')[0]}(...)";
         foreach (var isReferenced in new[] { false, true })
         {
             // act
             var run = Create(string.Format(CultureInfo.InvariantCulture, body, call), isReferenced, member).Run();
 
             // assert
-            AssertRejected(run, call, "App.Caller." + selected, factory);
+            AssertRejected(run, call, "App.Caller." + selected, repair);
         }
     }
 
@@ -150,8 +153,8 @@ public sealed class HiddenFactoryTests
     {
         var name = member[(member.IndexOf('>') + 2)..member.IndexOf('(')];
         var qualified = body.Contains(name + "(", StringComparison.Ordinal)
-            ? body.Replace(name + "(", $"Lib.Steps.{name}(", StringComparison.Ordinal)
-            : body.Replace(name, "Lib.Steps." + name, StringComparison.Ordinal);
+            ? body.Replace(name + "(", $"Lib.S.{name}(", StringComparison.Ordinal)
+            : body.Replace($"Then({name})", $"Then(value => Lib.S.{name}(value))", StringComparison.Ordinal);
         await AssertSameAsync(qualified, member);
     }
 
@@ -164,9 +167,9 @@ public sealed class HiddenFactoryTests
         => await AssertSameAsync(body, member);
 
     [Theory]
-    [InlineData("Read(Id)", "Read(Id)", "Read(...)")]
-    [InlineData("Count(Id).Then(Read)", "Read", "Read")]
-    public void Generate_Should_RejectTheCall_When_AnImportedHelperFitsBetter(string body, string call, string factory)
+    [InlineData("Read(Id)", "Read(Id)", "global::Lib.S.Read(...)")]
+    [InlineData("Count(Id).Then(Read)", "Read", "id => global::Lib.S.Read(id)")]
+    public void Generate_Should_RejectTheCall_When_AnImportedHelperFitsBetter(string body, string call, string repair)
     {
         foreach (var isReferenced in new[] { false, true })
         {
@@ -174,7 +177,7 @@ public sealed class HiddenFactoryTests
             var run = Create(body, isReferenced, helper: "IStep<string> Read(int id) => GetName(9)").Run();
 
             // assert
-            AssertRejected(run, call, "App.Helpers.Read(int)", factory);
+            AssertRejected(run, call, "App.Helpers.Read(int)", repair);
         }
     }
 
@@ -194,7 +197,7 @@ public sealed class HiddenFactoryTests
             var run = Create("GetName(Id)", isReferenced, isDerived: true).Run();
 
             // assert
-            AssertRejected(run, "GetName(Id)", "App.Base.GetName(int)", "GetName(...)");
+            AssertRejected(run, "GetName(Id)", "App.Base.GetName(int)", "global::Lib.S.GetName(...)");
         }
     }
 
@@ -206,9 +209,12 @@ public sealed class HiddenFactoryTests
         var test = new CompilationTest(
             """
             using Foam;
-            using static App.Steps;
+            using static App.SExtensions;
             namespace App;
-            [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
+            public static partial class S
+            {
+                [Step] public partial record GetName(int Id) { private string Execute() => "g" + Id; }
+            }
             [Step] public partial record Caller(int Id)
             {
                 private IStep<string> Execute()
@@ -229,7 +235,7 @@ public sealed class HiddenFactoryTests
                 .Where(static item => item.Severity == DiagnosticSeverity.Error));
     }
 
-    private static void AssertRejected(RunResult run, string call, string selected, string factory)
+    private static void AssertRejected(RunResult run, string call, string selected, string repair)
     {
         var token = TestContext.Current.CancellationToken;
         var issue = Assert.Single(run.GeneratorDiagnostics);
@@ -240,7 +246,7 @@ public sealed class HiddenFactoryTests
             issue.GetMessage(),
             StringComparison.Ordinal);
         Assert.Contains(
-            $"Write 'global::Lib.Steps.{factory}' for the step, or rename the other member.",
+            $"Write '{repair}' for the step, or rename the other member.",
             issue.GetMessage(),
             StringComparison.Ordinal);
         Assert.Empty(run.Output.GetDiagnostics(token).Where(static item => item.Severity == DiagnosticSeverity.Error));
@@ -274,7 +280,8 @@ public sealed class HiddenFactoryTests
             using Foam;
             using static App.Helpers;
             using static Foam.Flow;
-            using static Lib.Steps;
+            using Lib;
+            using static Lib.SExtensions;
             namespace App;
             [Step] public partial record Caller(int Id){{(isDerived ? " : Base" : "")}}
             {
@@ -283,7 +290,7 @@ public sealed class HiddenFactoryTests
             }
             public abstract record Base
             {
-                protected static IStep<string> GetName(int id) => Lib.Steps.Show("b" + id);
+                protected static IStep<string> GetName(int id) => Lib.S.Show("b" + id);
             }
             public static class Helpers
             {
