@@ -61,6 +61,7 @@ internal sealed class HarnessListener(HarnessRecorder recorder)
                 && context is not null
                     ? MessageOf(context, delivery.Envelope)
                     : null,
+            HasContext = context is not null,
             Call = context as IDispatchContext,
             MessageId = delivery.Envelope?.MessageId
                 ?? (context as IMessageContext)?.MessageId

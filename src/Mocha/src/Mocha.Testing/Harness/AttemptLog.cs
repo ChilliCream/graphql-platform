@@ -14,8 +14,8 @@ internal sealed class AttemptLog
     // serves another attempt later, so its key is removed when the attempt ends.
     private readonly Dictionary<object, HarnessEvent> _running = [];
 
-    // The end of the last attempt of each delivery, for a dead letter that names no consumer.
-    private readonly Dictionary<string, HarnessEvent> _ended = [];
+    // The end of each attempt, for a dead letter that names no consumer.
+    private readonly List<HarnessEvent> _ended = [];
 
     public void Observe(HarnessEvent item)
     {
@@ -47,10 +47,7 @@ internal sealed class AttemptLog
             return;
         }
 
-        if (end.DeliveryId is { } id)
-        {
-            _ended[id] = end;
-        }
+        _ended.Add(end);
 
         // The attempt of a batch has no envelope.
         if (end.Envelope is null)
@@ -82,11 +79,14 @@ internal sealed class AttemptLog
     private void AddDeadLetter(HarnessEvent item)
     {
         // A transport reports a dead letter without a consumer and without the message object.
-        var last = item.Consumer is null && item.DeliveryId is { } id
-            ? _ended.GetValueOrDefault(id)
+        // It can move the message with its delivery id, so that a handler of the error queue
+        // ends an attempt of that id before the report.
+        var last = item is { Consumer: null, DeliveryId: { } id }
+            ? _ended.FindLast(e => e.DeliveryId == id && e.Source != item.Address)
             : null;
         var handler = HandlerOf(item.Consumer ?? last?.Consumer);
-        var envelope = item.Envelope ?? last?.Envelope;
+        // Without a context the envelope can hold a message id only.
+        var envelope = item.HasContext ? item.Envelope : last?.Envelope ?? item.Envelope;
         var exception = item.Exception ?? last?.Exception;
         var kind = handler is null || envelope is null || exception is null
             ? AttemptKind.UnhandledDeadLetter

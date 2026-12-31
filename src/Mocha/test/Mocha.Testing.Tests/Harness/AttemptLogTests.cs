@@ -4,6 +4,10 @@ namespace Mocha.Testing.Tests.Harness;
 
 public sealed class AttemptLogTests
 {
+    private const string Queue = "memory:///q/orders";
+    private const string ErrorQueue = "memory:///q/orders_error";
+    private const string DeliveryId = "delivery-1";
+
     private static CancellationToken CT => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -69,6 +73,65 @@ public sealed class AttemptLogTests
     }
 
     [Fact]
+    public void DeadLettered_Should_TakeTheFailedHandler_When_TheErrorQueueAttemptEndsFirst()
+    {
+        // arrange
+        var recorder = new HarnessRecorder();
+        var envelope = new MessageEnvelope { MessageId = "m1" };
+        var failure = new InvalidOperationException("declined");
+        RecordFailedAttempt(recorder, envelope, failure);
+        RecordErrorQueueAttempt(recorder, envelope);
+
+        // act
+        recorder.Record(Moved(envelope, failure));
+
+        // assert
+        var dead = Assert.Single(
+            recorder.Attempts(AttemptKind.DeadLettered, "harness.DeadLettered"));
+        Assert.Equal(typeof(OrderConsumer), dead.Handler);
+        Assert.Empty(
+            recorder.Attempts(AttemptKind.UnhandledDeadLetter, "harness.DeadLettered"));
+    }
+
+    [Fact]
+    public void DeadLettered_Should_HaveNoEntry_When_OnlyTheErrorQueueAttemptIsKnown()
+    {
+        // arrange
+        var recorder = new HarnessRecorder();
+        var envelope = new MessageEnvelope { MessageId = "m1" };
+        RecordErrorQueueAttempt(recorder, envelope);
+
+        // act
+        recorder.Record(Moved(envelope, new InvalidOperationException("broken")));
+
+        // assert
+        var unhandled = Assert.Single(
+            recorder.Attempts(AttemptKind.UnhandledDeadLetter, "harness.DeadLettered"));
+        Assert.Null(unhandled.Handler);
+        Assert.Empty(recorder.Attempts(AttemptKind.DeadLettered, "harness.DeadLettered"));
+    }
+
+    [Fact]
+    public void DeadLettered_Should_TakeTheEnvelopeOfTheAttempt_When_ASweepReportsIt()
+    {
+        // arrange
+        var recorder = new HarnessRecorder();
+        var envelope = new MessageEnvelope { MessageId = "m1", MessageType = "order-placed" };
+        var failure = new InvalidOperationException("declined");
+        RecordFailedAttempt(recorder, envelope, failure);
+
+        // act
+        // The sweep knows the id of the message only and has no exception.
+        recorder.Record(Moved(new MessageEnvelope { MessageId = "m1" }, exception: null));
+
+        // assert
+        var dead = Assert.Single(
+            recorder.Attempts(AttemptKind.DeadLettered, "harness.DeadLettered"));
+        Assert.Same(envelope, dead.Envelope);
+        Assert.Same(failure, dead.Exception);
+    }
+
+    [Fact]
     public void Attempts_Should_DropTheKey_When_TheContextServesAnotherAttempt()
     {
         // arrange
@@ -85,6 +148,60 @@ public sealed class AttemptLogTests
         Assert.Single(recorder.Attempts(AttemptKind.Consumed, "harness.Consumed"));
     }
 
+    private static void RecordFailedAttempt(
+        HarnessRecorder recorder,
+        MessageEnvelope envelope,
+        Exception exception)
+    {
+        var context = new object();
+        recorder.Record(
+            Attempt(MessageDeliveryKind.AttemptFailed, context) with
+            {
+                Source = Queue,
+                DeliveryId = DeliveryId,
+                Envelope = envelope,
+                Exception = exception
+            });
+    }
+
+    /// <summary>
+    /// The attempt of a handler of the error queue, which got the message with its delivery id.
+    /// </summary>
+    private static void RecordErrorQueueAttempt(
+        HarnessRecorder recorder,
+        MessageEnvelope envelope)
+    {
+        var context = new object();
+
+        foreach (var kind in (MessageDeliveryKind[])
+            [MessageDeliveryKind.HandlerSucceeded, MessageDeliveryKind.AttemptSucceeded])
+        {
+            recorder.Record(
+                Attempt(kind, context) with
+                {
+                    Source = ErrorQueue,
+                    DeliveryId = DeliveryId,
+                    Envelope = envelope,
+                    Consumer = new ErrorConsumer()
+                });
+        }
+    }
+
+    /// <summary>
+    /// The report of a transport that moved a message to the error queue by itself.
+    /// </summary>
+    private static HarnessEvent Moved(MessageEnvelope envelope, Exception? exception)
+        => new()
+        {
+            Stage = HarnessStage.Delivery,
+            Delivery = MessageDeliveryKind.DeadLettered,
+            Address = ErrorQueue,
+            DeliveryId = DeliveryId,
+            MessageId = envelope.MessageId,
+            Envelope = envelope,
+            Exception = exception
+        };
+
     private static HarnessEvent Attempt(MessageDeliveryKind kind, object context)
         => new()
         {
@@ -97,6 +214,11 @@ public sealed class AttemptLogTests
         };
 
     private sealed class OrderConsumer : Consumer
+    {
+        protected override ValueTask ConsumeAsync(IConsumeContext context) => default;
+    }
+
+    private sealed class ErrorConsumer : Consumer
     {
         protected override ValueTask ConsumeAsync(IConsumeContext context) => default;
     }

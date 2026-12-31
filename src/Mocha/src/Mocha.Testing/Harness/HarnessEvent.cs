@@ -29,6 +29,12 @@ internal sealed record HarnessEvent
     public object? Work { get; init; }
 
     /// <summary>
+    /// Whether the bus reports the event from a context. A transport has none for what it does
+    /// to a queue by itself.
+    /// </summary>
+    public bool HasContext { get; init; }
+
+    /// <summary>
     /// The dispatch context of a bus call, on the events of that call.
     /// </summary>
     public object? Call { get; init; }
