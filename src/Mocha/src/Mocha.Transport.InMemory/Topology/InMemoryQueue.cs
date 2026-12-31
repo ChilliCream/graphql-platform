@@ -63,7 +63,11 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
         {
             item.EnqueuedReported = true;
             observers.Report(
-                new(MessageDeliveryKind.Enqueued, Envelope: item.Envelope, Address: Address));
+                new(MessageDeliveryKind.Enqueued, Envelope: item.Envelope, Address: Address)
+                {
+                    DeliveryId = item.DeliveryId,
+                    Broker = transport.Broker
+                });
         }
 
         return _channel.Writer.WriteAsync(item, CancellationToken.None);
@@ -87,7 +91,11 @@ public sealed class InMemoryQueue : TopologyResource<InMemoryQueueConfiguration>
                         new(
                             MessageDeliveryKind.SettlementSkipped,
                             Envelope: item.Envelope,
-                            Address: Address));
+                            Address: Address)
+                        {
+                            DeliveryId = item.DeliveryId,
+                            Broker = _transport?.Broker
+                        });
                 }
             }
         }
@@ -133,6 +141,8 @@ public class InMemoryQueueItem : IDisposable
     public MessageEnvelope Envelope => _envelope;
 
     internal bool EnqueuedReported { get; set; }
+
+    internal string DeliveryId { get; } = Guid.NewGuid().ToString("D");
 
     /// <summary>
     /// Returns the rented buffer to the shared array pool.

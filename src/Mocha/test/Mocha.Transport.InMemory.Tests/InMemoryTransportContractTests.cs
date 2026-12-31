@@ -71,6 +71,7 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
 
         // assert
         var messageId = recorder.Of(TransportSending).Single().MessageId!;
+        var copy = Assert.Single(recorder.Of(Enqueued));
         Assert.Equal(
             [
                 $"Enqueued /q/{OrdersQueue}",
@@ -78,6 +79,41 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
                 $"Acknowledged /q/{OrdersQueue}"
             ],
             OrderedQueueFacts(recorder, messageId));
+        Assert.NotNull(copy.DeliveryId);
+        Assert.Equal(
+            [
+                (Enqueued, copy.DeliveryId, copy.Broker),
+                (DeadLettered, copy.DeliveryId, copy.Broker),
+                (Acknowledged, copy.DeliveryId, copy.Broker)
+            ],
+            QueueReports(recorder));
+    }
+
+    [Fact]
+    public async Task Receive_Should_ReportSourceDeliveryId_When_CopyMovesToConsumedErrorQueue()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.ConsumedErrorQueue,
+            b => UsePoisonMiddleware(b)
+                .AddEventHandler<FailingOrderHandler>()
+                .AddConsumer<OrderErrorConsumer>());
+
+        // act
+        await PublishAsync(bus, Poison);
+        await recorder.WaitAsync(Acknowledged, 2, TestToken);
+
+        // assert
+        var copies = recorder.Of(Enqueued);
+        var source = copies[0].DeliveryId;
+        var moved = copies[1].DeliveryId;
+        Assert.NotEqual(source, moved);
+        Assert.Equal(source, Assert.Single(recorder.Of(DeadLettered)).DeliveryId);
+        Assert.Equal(
+            new[] { ($"/q/{OrdersQueue}", source), ($"/q/{OrdersErrorQueue}", moved) }.Order(),
+            recorder.Of(Acknowledged).Select(f => (f.Queue!, f.DeliveryId)).Order());
     }
 
     [Fact]
@@ -100,6 +136,11 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
             [$"Enqueued /q/{OrdersQueue}", $"Discarded /q/{OrdersQueue}"],
             OrderedQueueFacts(recorder, messageId));
         Assert.IsType<InvalidOperationException>(recorder.Of(Discarded).Single().Exception);
+        var copy = Assert.Single(recorder.Of(Enqueued));
+        Assert.NotNull(copy.DeliveryId);
+        Assert.Equal(
+            [(Enqueued, copy.DeliveryId, copy.Broker), (Discarded, copy.DeliveryId, copy.Broker)],
+            QueueReports(recorder));
     }
 
     [Fact]
@@ -132,6 +173,14 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
         Assert.IsAssignableFrom<OperationCanceledException>(
             recorder.Of(SettlementSkipped).Single().Exception);
         Assert.Single(recorder.Of(ReceiverStopped), f => f.Queue == queue);
+        var copy = Assert.Single(recorder.Of(Enqueued));
+        Assert.NotNull(copy.DeliveryId);
+        Assert.Equal(
+            [
+                (Enqueued, copy.DeliveryId, copy.Broker),
+                (SettlementSkipped, copy.DeliveryId, copy.Broker)
+            ],
+            QueueReports(recorder));
     }
 
     [Fact]
@@ -153,6 +202,14 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
         Assert.Equal(
             [$"Enqueued /q/{UnconsumedQueue}", $"SettlementSkipped /q/{UnconsumedQueue}"],
             OrderedQueueFacts(recorder, messageId));
+        var copy = Assert.Single(recorder.Of(Enqueued));
+        Assert.NotNull(copy.DeliveryId);
+        Assert.Equal(
+            [
+                (Enqueued, copy.DeliveryId, copy.Broker),
+                (SettlementSkipped, copy.DeliveryId, copy.Broker)
+            ],
+            QueueReports(recorder));
     }
 
     [Fact]
@@ -194,6 +251,128 @@ public sealed class InMemoryTransportContractTests : TransportContractTests
         Assert.IsAssignableFrom<OperationCanceledException>(error);
         Assert.Equal(["accepted"], recorder.Of(Enqueued).Select(f => f.MessageId));
     }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportOneDeliveryIdPerCopy_When_TwoQueuesSubscribe()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b => b.AddEventHandler<FirstOrderHandler>().AddEventHandler<SecondOrderHandler>());
+
+        // act
+        await PublishAsync(bus, "fan-out");
+        await recorder.WaitAsync(Acknowledged, 2, TestToken);
+
+        // assert
+        var enqueued = recorder.Of(Enqueued);
+        var copies = enqueued.Select(f => (f.Queue!, f.DeliveryId)).Order().ToArray();
+        Assert.All(enqueued, f => Assert.True(Guid.TryParseExact(f.DeliveryId, "D", out _)));
+        Assert.Equal(2, enqueued.Select(f => f.DeliveryId).Distinct().Count());
+        Assert.Equal(
+            copies,
+            recorder.Of(Acknowledged).Select(f => (f.Queue!, f.DeliveryId)).Order());
+        Assert.Equal(
+            enqueued.Select(f => f.DeliveryId).Order(),
+            recorder.Of(HandlerStarted).Select(f => f.DeliveryId).Order());
+    }
+
+    [Fact]
+    public async Task SendAsync_Should_ReportNewDeliveryId_When_SameEnvelopeIsEnqueuedTwice()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.UnconsumedQueue,
+            _ => { });
+        var topology = (InMemoryMessagingTopology)bus.Transport.Topology;
+        var queue = topology.Queues.Single(q => q.Name == UnconsumedQueue);
+        var envelope = new MessageEnvelope { MessageId = "twice", Body = "{}"u8.ToArray() };
+
+        // act
+        await queue.SendAsync(envelope, TestToken);
+        await queue.SendAsync(envelope, TestToken);
+
+        // assert
+        var copies = recorder.Of(Enqueued);
+        Assert.Equal(2, copies.Count);
+        Assert.NotEqual(copies[0].DeliveryId, copies[1].DeliveryId);
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_ReportNewDeliveryId_When_MessageIsRedelivered()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        await using var bus = await StartBusAsync(
+            recorder,
+            ContractTopology.Conventions,
+            b =>
+            {
+                b.Services.AddSingleton(new FailureBudget(1));
+                b.AddResilience(p => p.On<InvalidOperationException>().Redeliver([TimeSpan.Zero]))
+                    .AddEventHandler<FlakyOrderHandler>();
+            });
+
+        // act
+        await PublishAsync(bus, "redelivered");
+        await recorder.WaitAsync(Acknowledged, 2, TestToken);
+
+        // assert
+        var copies = recorder.Of(Enqueued).Select(f => f.DeliveryId).ToArray();
+        Assert.Equal(2, copies.Distinct().Count());
+        Assert.Equal(copies, recorder.Of(HandlerStarted).Select(f => f.DeliveryId));
+        Assert.Equal(copies.Order(), recorder.Of(Acknowledged).Select(f => f.DeliveryId).Order());
+    }
+
+    [Fact]
+    public async Task StartAsync_Should_ReportOwnBrokerPerHost_When_HostsShareServiceName()
+    {
+        // arrange
+        var first = new DeliveryRecorder();
+        var second = new DeliveryRecorder();
+        await using var firstBus =
+            await StartBusAsync(first, ContractTopology.Conventions, Configure);
+        await using var secondBus =
+            await StartBusAsync(second, ContractTopology.Conventions, Configure);
+
+        // act
+        await PublishAsync(firstBus, "first");
+        await PublishAsync(secondBus, "second");
+        await first.WaitAsync(Acknowledged, 1, TestToken);
+        await second.WaitAsync(Acknowledged, 1, TestToken);
+        await firstBus.Runtime.StopAsync(TestToken);
+        await secondBus.Runtime.StopAsync(TestToken);
+
+        // assert
+        Assert.Equal(
+            Assert.Single(first.Of(Enqueued)).Address,
+            Assert.Single(second.Of(Enqueued)).Address);
+        var firstBroker = Assert.Single(Brokers(first));
+        var secondBroker = Assert.Single(Brokers(second));
+        Assert.Matches("^in-memory:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", firstBroker);
+        Assert.NotEqual(firstBroker, secondBroker);
+
+        static void Configure(IMessageBusHostBuilder builder)
+            => builder
+                .Host(h => h.ServiceName("orders"))
+                .AddEventHandler<FirstOrderHandler>();
+
+        static IEnumerable<string?> Brokers(DeliveryRecorder recorder)
+            => recorder.Facts.Where(f => f.Address is not null).Select(f => f.Broker).Distinct();
+    }
+
+    private static (MessageDeliveryKind, string?, string?)[] QueueReports(DeliveryRecorder recorder)
+        =>
+        [
+            .. recorder.Facts
+                .Where(f => f.Address is not null)
+                .Where(f => f.Kind is not (ReceiverStarted or ReceiverStopped))
+                .Select(f => (f.Kind, f.DeliveryId, f.Broker))
+        ];
 
     private static string[] OrderedQueueFacts(DeliveryRecorder recorder, string messageId)
         =>

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Mocha.Middlewares;
+using static Mocha.MessageDeliveryKind;
 
 namespace Mocha.Transport.InMemory.Tests.Scheduling;
 
@@ -297,19 +298,7 @@ public class InMemorySchedulingTests
             b =>
             {
                 AddInvalidReplyDestination(b);
-                b.ConfigureMessageBus(bus =>
-                    bus.UseDispatch(
-                        new DispatchMiddlewareConfiguration(
-                            (_, next) => context =>
-                            {
-                                context.Headers.Set(
-                                    MessageHeaders.Traceparent.Key,
-                                    $"00-{traceId}-b7ad6b7169203331-01");
-
-                                return next(context);
-                            },
-                            "SetTraceparent"),
-                        before: "InvalidReplyDestination"));
+                AddTraceparent(b, traceId);
             });
         await PublishScheduledAsync(env.Provider, s_start.AddMinutes(5), "dropped");
 
@@ -320,6 +309,193 @@ public class InMemorySchedulingTests
         // assert
         Assert.Equal(ActivityStatusCode.Error, span.Status);
         Assert.Equal("exception", Assert.Single(span.Events).Name);
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_ReportDiscarded_When_DestinationCannotBeResolved()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(
+            new MessageRecorder(),
+            time,
+            b =>
+            {
+                b.AddDiagnosticEventListener(recorder);
+                AddUnresolvableDestination(b);
+            });
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(5), "dropped");
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(10), "delivered");
+
+        // act
+        // the worker takes the entries in order, so the second release follows the dropped entry.
+        time.Advance(TimeSpan.FromMinutes(11));
+        await recorder.WaitAsync(Acknowledged, 1, TestContext.Current.CancellationToken);
+
+        // assert
+        var scheduled = recorder.Of(Scheduled)[0];
+        var discarded = Assert.Single(recorder.Of(Discarded));
+        Assert.Equal(
+            (scheduled.MessageId, scheduled.Token),
+            (discarded.MessageId, discarded.Token));
+        Assert.Equal(
+            (null, null, null, null),
+            (discarded.Address, discarded.Broker, discarded.DeliveryId, discarded.Exception));
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_ReportDiscardedWithError_When_ReleaseThrows()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var time = new FakeTimeProvider(s_start);
+        var failure = new InvalidOperationException("The release failed.");
+        var traceId = ActivityTraceId.CreateRandom().ToHexString();
+        using var listener = ListenToSchedulerSend(traceId, () => throw failure);
+        await using var env = await CreateBusAsync(
+            new MessageRecorder(),
+            time,
+            b =>
+            {
+                b.AddDiagnosticEventListener(recorder);
+                AddTraceparent(b, traceId);
+            });
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(5));
+
+        // act
+        time.Advance(TimeSpan.FromMinutes(6));
+        await recorder.WaitAsync(Discarded, 1, TestContext.Current.CancellationToken);
+
+        // assert
+        var discarded = Assert.Single(recorder.Of(Discarded));
+        Assert.Equal(Assert.Single(recorder.Of(Scheduled)).Token, discarded.Token);
+        Assert.Same(failure, discarded.Exception);
+        Assert.Empty(recorder.Of(ScheduleReleased));
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_ReportDiscarded_When_WorkerStopsBeforeRelease()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var time = new FakeTimeProvider(s_start);
+        var traceId = ActivityTraceId.CreateRandom().ToHexString();
+        IMessagingHostedService? worker = null;
+        using var listener = ListenToSchedulerSend(
+            traceId,
+            () =>
+            {
+                // cancels the worker before the call returns, the stop itself completes later.
+                _ = worker!.StopAsync(CancellationToken.None);
+                throw new OperationCanceledException();
+            });
+        await using var env = await CreateBusAsync(
+            new MessageRecorder(),
+            time,
+            b =>
+            {
+                b.AddDiagnosticEventListener(recorder);
+                AddTraceparent(b, traceId);
+            });
+        worker = env.Provider.GetMessagingHostedServices(MessagingWorkers.Scheduler).Single();
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(5));
+
+        // act
+        time.Advance(TimeSpan.FromMinutes(6));
+        await recorder.WaitAsync(Discarded, 1, TestContext.Current.CancellationToken);
+
+        // assert
+        var discarded = Assert.Single(recorder.Of(Discarded));
+        Assert.Equal(Assert.Single(recorder.Of(Scheduled)).Token, discarded.Token);
+        Assert.IsType<OperationCanceledException>(discarded.Exception);
+        Assert.Empty(recorder.Of(ScheduleReleased));
+    }
+
+    [Fact]
+    public async Task ScheduledMessage_Should_NotReportDiscarded_When_DispatchFailsAfterRelease()
+    {
+        // arrange
+        var recorder = new DeliveryRecorder();
+        var time = new FakeTimeProvider(s_start);
+        await using var env = await CreateBusAsync(
+            new MessageRecorder(),
+            time,
+            b =>
+            {
+                b.AddDiagnosticEventListener(recorder);
+                AddInvalidReplyDestination(b);
+            });
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(5), "dropped");
+        await PublishScheduledAsync(env.Provider, s_start.AddMinutes(10), "delivered");
+
+        // act
+        // the worker takes the entries in order, so the second release follows the failed send.
+        time.Advance(TimeSpan.FromMinutes(11));
+        await recorder.WaitAsync(Acknowledged, 1, TestContext.Current.CancellationToken);
+
+        // assert
+        Assert.Single(recorder.Of(TransportFailed));
+        Assert.Equal(2, recorder.Of(ScheduleReleased).Count);
+        Assert.Empty(recorder.Of(Discarded));
+    }
+
+    private static ActivityListener ListenToSchedulerSend(string traceId, Action onStarted)
+    {
+        var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Mocha",
+            Sample = (ref ActivityCreationOptions<ActivityContext> _)
+                => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStarted = activity =>
+            {
+                if (activity.OperationName == "scheduler send"
+                    && activity.TraceId.ToHexString() == traceId)
+                {
+                    onStarted();
+                }
+            }
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        return listener;
+    }
+
+    private static void AddTraceparent(IMessageBusHostBuilder builder, string traceId)
+    {
+        builder.ConfigureMessageBus(bus =>
+            bus.UseDispatch(
+                new DispatchMiddlewareConfiguration(
+                    (_, next) => context =>
+                    {
+                        context.Headers.Set(
+                            MessageHeaders.Traceparent.Key,
+                            $"00-{traceId}-b7ad6b7169203331-01");
+
+                        return next(context);
+                    },
+                    "SetTraceparent"),
+                before: "Scheduling"));
+    }
+
+    private static void AddUnresolvableDestination(IMessageBusHostBuilder builder)
+    {
+        builder.ConfigureMessageBus(bus =>
+            bus.UseDispatch(
+                new DispatchMiddlewareConfiguration(
+                    (_, next) => context =>
+                    {
+                        if (context.Message is ScheduledPing { Text: "dropped" })
+                        {
+                            context.Envelope = new MessageEnvelope(context.Envelope!)
+                            {
+                                DestinationAddress = "unresolvable"
+                            };
+                        }
+
+                        return next(context);
+                    },
+                    "UnresolvableDestination")));
     }
 
     private static async Task PublishScheduledAsync(

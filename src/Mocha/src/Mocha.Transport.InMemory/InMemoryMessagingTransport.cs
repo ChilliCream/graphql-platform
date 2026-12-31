@@ -39,6 +39,8 @@ public sealed class InMemoryMessagingTransport : MessagingTransport
 
     internal MessageDeliveryObservers? Observers { get; private set; }
 
+    internal string Broker { get; } = $"in-memory:{Guid.NewGuid():D}";
+
     /// <summary>
     /// Builds the in-memory topology URI from the host's service name and creates the
     /// <see cref="InMemoryMessagingTopology"/> that holds all topics, queues, and bindings for

@@ -96,40 +96,45 @@ internal sealed class InMemoryScheduledMessageWorker(
     private async Task DispatchAsync(ScheduledEntry entry, CancellationToken cancellationToken)
     {
         var envelope = entry.Envelope;
-        var isReplyOrFault = envelope.Headers?.IsReplyOrFault() ?? false;
-        var endpoint = isReplyOrFault
-            ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
-            : GetDispatchEndpoint(envelope.DestinationAddress);
-
-        if (endpoint is null)
-        {
-            logger.CouldNotResolveScheduledMessage(entry.Id);
-
-            return;
-        }
-
+        var token = InMemoryTransportScheduledMessageStore.TokenPrefix + entry.Id.ToString("D");
+        var isReleased = false;
+        Exception? failure = null;
         Activity? activity = null;
-        var traceparent = envelope.Headers?.Get(MessageHeaders.Traceparent);
+        DispatchContext? context = null;
 
-        if (!string.IsNullOrEmpty(traceparent))
-        {
-            var tracestate = envelope.Headers?.Get(MessageHeaders.Tracestate);
-            if (ActivityContext.TryParse(traceparent, tracestate, out var parentContext))
-            {
-                activity = OpenTelemetry.Source.CreateActivity(
-                    "scheduler send",
-                    ActivityKind.Client,
-                    parentContext);
-
-                activity?.SetMessageId(envelope.MessageId);
-
-                activity?.Start();
-            }
-        }
-
-        var context = _contextPool.Get();
         try
         {
+            var isReplyOrFault = envelope.Headers?.IsReplyOrFault() ?? false;
+            var endpoint = isReplyOrFault
+                ? GetReplyDispatchEndpoint(envelope.DestinationAddress)
+                : GetDispatchEndpoint(envelope.DestinationAddress);
+
+            if (endpoint is null)
+            {
+                logger.CouldNotResolveScheduledMessage(entry.Id);
+
+                return;
+            }
+
+            var traceparent = envelope.Headers?.Get(MessageHeaders.Traceparent);
+
+            if (!string.IsNullOrEmpty(traceparent))
+            {
+                var tracestate = envelope.Headers?.Get(MessageHeaders.Tracestate);
+                if (ActivityContext.TryParse(traceparent, tracestate, out var parentContext))
+                {
+                    activity = OpenTelemetry.Source.CreateActivity(
+                        "scheduler send",
+                        ActivityKind.Client,
+                        parentContext);
+
+                    activity?.SetMessageId(envelope.MessageId);
+
+                    activity?.Start();
+                }
+            }
+
+            context = _contextPool.Get();
             var scope = services.CreateAsyncScope();
 
             try
@@ -147,7 +152,8 @@ internal sealed class InMemoryScheduledMessageWorker(
                     MessageDeliveryKind.ScheduleReleased,
                     context,
                     envelope,
-                    Token: InMemoryTransportScheduledMessageStore.TokenPrefix + entry.Id.ToString("D")));
+                    Token: token));
+                isReleased = true;
                 await endpoint.DispatchInternalAsync(context).ConfigureAwait(false);
             }
             finally
@@ -155,19 +161,35 @@ internal sealed class InMemoryScheduledMessageWorker(
                 await scope.DisposeAsync().ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
         {
             // The worker is shutting down; the in-flight message is lost (in-memory is non-durable).
+            failure = ex;
         }
         catch (Exception ex)
         {
+            failure = ex;
             activity?.AddException(ex);
             activity?.SetStatus(ActivityStatusCode.Error);
             logger.ScheduledMessageDispatchFailed(entry.Id, ex);
         }
         finally
         {
-            _contextPool.Return(context);
+            if (!isReleased)
+            {
+                runtime.GetDeliveryObservers()?.Report(
+                    new(
+                        MessageDeliveryKind.Discarded,
+                        Envelope: envelope,
+                        Exception: failure,
+                        Token: token));
+            }
+
+            if (context is not null)
+            {
+                _contextPool.Return(context);
+            }
+
             activity?.Dispose();
         }
     }

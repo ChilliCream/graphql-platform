@@ -76,7 +76,11 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
                 : null;
 
         Queue.AddReceiver();
-        _observers?.Report(new(MessageDeliveryKind.ReceiverStarted, Address: Queue.Address));
+        _observers?.Report(
+            new(MessageDeliveryKind.ReceiverStarted, Address: Queue.Address)
+            {
+                Broker = transport.Broker
+            });
 
         _processor = new ChannelProcessor<InMemoryQueueItem>(
             Queue.ConsumeAsync,
@@ -92,24 +96,20 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
         try
         {
             await ExecuteAsync(
-                    static (context, envelope) => context.SetEnvelope(envelope),
-                    item.Envelope,
+                    static (context, item) =>
+                    {
+                        context.SetEnvelope(item.Envelope);
+                        context.Features.GetOrSet<ReceiveDeliveryFeature>().DeliveryId =
+                            item.DeliveryId;
+                    },
+                    item,
                     cancellationToken)
                 .ConfigureAwait(false);
-            _observers?.Report(
-                new(
-                    MessageDeliveryKind.Acknowledged,
-                    Envelope: item.Envelope,
-                    Address: Queue.Address));
+            ReportSettlement(MessageDeliveryKind.Acknowledged, item);
         }
         catch (Exception ex) when (cancellationToken.IsCancellationRequested)
         {
-            _observers?.Report(
-                new(
-                    MessageDeliveryKind.SettlementSkipped,
-                    Envelope: item.Envelope,
-                    Exception: ex,
-                    Address: Queue.Address));
+            ReportSettlement(MessageDeliveryKind.SettlementSkipped, item, ex);
             // Message processing was cancelled during shutdown.
         }
         catch (Exception ex) when (_errorQueue is { } errorQueue)
@@ -121,25 +121,31 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
                     MessageDeliveryKind.DeadLettered,
                     Envelope: envelope,
                     Exception: ex,
-                    Address: errorQueue.Address));
-            _observers?.Report(
-                new(
-                    MessageDeliveryKind.Acknowledged,
-                    Envelope: item.Envelope,
-                    Address: Queue.Address));
+                    Address: errorQueue.Address)
+                {
+                    DeliveryId = item.DeliveryId,
+                    Broker = transport.Broker
+                });
+            ReportSettlement(MessageDeliveryKind.Acknowledged, item);
             logger.MessageMovedToErrorQueue(ex, item.Envelope.MessageId, Queue.Name, errorQueue.Name);
         }
         catch (Exception ex)
         {
-            _observers?.Report(
-                new(
-                    MessageDeliveryKind.Discarded,
-                    Envelope: item.Envelope,
-                    Exception: ex,
-                    Address: Queue.Address));
+            ReportSettlement(MessageDeliveryKind.Discarded, item, ex);
             logger.LogCritical(ex, "Error processing message");
         }
     }
+
+    private void ReportSettlement(
+        MessageDeliveryKind kind,
+        InMemoryQueueItem item,
+        Exception? exception = null)
+        => _observers?.Report(
+            new(kind, Envelope: item.Envelope, Exception: exception, Address: Queue.Address)
+            {
+                DeliveryId = item.DeliveryId,
+                Broker = transport.Broker
+            });
 
     private MessageEnvelope WithFault(MessageEnvelope envelope, Exception exception)
     {
@@ -159,7 +165,11 @@ public sealed class InMemoryReceiveEndpoint(InMemoryMessagingTransport transport
         }
 
         Queue.RemoveReceiver();
-        _observers?.Report(new(MessageDeliveryKind.ReceiverStopped, Address: Queue.Address));
+        _observers?.Report(
+            new(MessageDeliveryKind.ReceiverStopped, Address: Queue.Address)
+            {
+                Broker = transport.Broker
+            });
         _errorQueue = null;
     }
 }
