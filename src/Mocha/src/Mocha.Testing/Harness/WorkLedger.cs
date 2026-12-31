@@ -37,7 +37,7 @@ internal sealed class WorkLedger(TimeProvider clock)
 
             case HarnessStage.ReceiveEnded:
                 _scopes.Remove(item.Work!);
-                Unpark(item);
+                Resume(item);
                 break;
 
             case HarnessStage.Delivery:
@@ -261,7 +261,7 @@ internal sealed class WorkLedger(TimeProvider clock)
                 break;
 
             case MessageDeliveryKind.AttemptStarted:
-                Unpark(item);
+                Resume(item);
                 break;
         }
     }
@@ -283,7 +283,7 @@ internal sealed class WorkLedger(TimeProvider clock)
         }
     }
 
-    private void Unpark(HarnessEvent item)
+    private void Resume(HarnessEvent item)
     {
         if (item is { Source: { } source, DeliveryId: { } id })
         {

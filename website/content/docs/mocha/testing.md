@@ -120,15 +120,15 @@ var run = await host.RunAsync(
 Assert.Single(run.Failed);
 ```
 
-| `TestRunOptions` | Effect |
-| --- | --- |
-| `Timeout` | Overrides the 30 second deadline. |
-| `AllowFailures` | Waits through failures and returns them in `run.Failed`. |
-| `WaitForOutboxRelay` | When `false`, the run ends at the outbox commit. Use it only on a host whose relay does not run. A relay that sends the message later is work outside a run. |
-| `Attribution` | `Exclusive` (default) holds everything the tracker records while the run is open. `Causal` holds what the action caused and lets runs overlap. |
-| `ExternalQueues` | Names of queues that another system consumes. A message queued there is not waited for. A message on any other queue that no tracked host consumes fails the run at once, also with `AllowFailures`. |
-| `Include` | For a causal run, adds dispatches that did not start in the action. |
-| `TimeProvider` | Decides when a scheduled message is due. `InMemoryTestHost` uses the host's `TimeProvider`. |
+| `TestRunOptions`     | Effect                                                                                                                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Timeout`            | Overrides the 30 second deadline.                                                                                                                                                                    |
+| `AllowFailures`      | Waits through failures and returns them in `run.Failed`.                                                                                                                                             |
+| `WaitForOutboxRelay` | When `false`, the run ends at the outbox commit. Use it only on a host whose relay does not run. A relay that sends the message later is work outside a run.                                         |
+| `Attribution`        | `Exclusive` (default) holds everything the tracker records while the run is open. `Causal` holds what the action caused and lets runs overlap.                                                       |
+| `ExternalQueues`     | Names of queues that another system consumes. A message queued there is not waited for. A message on any other queue that no tracked host consumes fails the run at once, also with `AllowFailures`. |
+| `Include`            | For a causal run, adds dispatches that did not start in the action.                                                                                                                                  |
+| `TimeProvider`       | Decides when a scheduled message is due. `InMemoryTestHost` uses the host's `TimeProvider`.                                                                                                          |
 
 ## Isolation
 
@@ -202,13 +202,13 @@ RabbitMQ and Azure Service Bus do not report queue deliveries, so a run cannot t
 
 A session waits for a single observation without completion tracking. Open it with `tracker.BeginSession()` before the action. Each wait examines events since the session started and uses the deadline of a run by default: 30 seconds, unlimited while a debugger is attached.
 
-| Condition | Evidence |
-| --- | --- |
-| `WaitForPublishedAsync<T>` | A logical dispatch succeeded, possibly by staging an outbox entry. |
-| `WaitForDeliveryAsync(kind)` | The provider reported a decision such as `OutboxCommitted` or `TransportSent`. |
-| `WaitForHandledAsync<T, TConsumer>` | The terminal handler returned. |
+| Condition                            | Evidence                                                                                                                   |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `WaitForPublishedAsync<T>`           | A logical dispatch succeeded, possibly by staging an outbox entry.                                                         |
+| `WaitForDeliveryAsync(kind)`         | The provider reported a decision such as `OutboxCommitted` or `TransportSent`.                                             |
+| `WaitForHandledAsync<T, TConsumer>`  | The terminal handler returned.                                                                                             |
 | `WaitForConsumedAsync<T, TConsumer>` | The handler ran and the consumer pipeline finished successfully. The wait fails when the consumer gives up on the message. |
-| `WaitForFailedAsync<T>` | An attempt failed. A retry can still succeed. |
+| `WaitForFailedAsync<T>`              | An attempt failed. A retry can still succeed.                                                                              |
 
 Use `WaitForCountAsync` for multiple matches. `ShouldObserveNoneDuringAsync` fails when a matching event exists or arrives during a time window, and `WaitForQuietPeriodAsync` waits for an interval without events. Both are timed checks: a slow broker can still deliver later. A failed wait or assertion throws `MessageTrackingException`. `Snapshot()` freezes the observed timeline. Use `ForConversation(id)` to follow related messages. The tracker retains 8,192 events by default. Use `new MessageTracker(capacity: 16384)` to increase the limit. An expired checkpoint throws.
 
