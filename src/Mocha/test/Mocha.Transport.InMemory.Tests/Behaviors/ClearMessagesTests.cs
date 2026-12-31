@@ -192,15 +192,25 @@ public sealed class ClearMessagesTests
         var envelope = await bus.CreateOrderAsync("ignore-redelivered");
         var redelivery = bus.RedeliverAsync(envelope);
         await bus.Probe.WaitForHandledAsync(1);
+        // A clear that stops waiting leaves the handler running and nothing for a further clear
+        // to cancel, so the further one reaches its wait before it returns.
+        using var abandoned = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        var first = bus.Services
+            .GetRequiredService<IMessagingRuntime>()
+            .ClearMessagesAsync(abandoned.Token)
+            .AsTask();
+        await abandoned.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => first.WaitAsync(s_timeout, TestToken));
 
         // act
         var clear = bus.ClearAsync();
-        var waited = !clear.IsCompleted;
         bus.Probe.Released.TrySetResult();
         await clear;
 
         // assert
-        Assert.True(waited);
+        // The stores are cleared once no delivery runs.
+        Assert.Equal([true], bus.Store.HandlerReturnedBeforeClear);
         await Assert.ThrowsAsync<OperationCanceledException>(
             () => redelivery.WaitAsync(s_timeout, TestToken));
     }
@@ -242,7 +252,8 @@ public sealed class ClearMessagesTests
         Probe probe,
         ReleaseGate gate,
         DeliveryRecorder deliveries,
-        FakeTimeProvider time) : IAsyncDisposable
+        FakeTimeProvider time,
+        RecordingStore store) : IAsyncDisposable
     {
         public ServiceProvider Services => services;
 
@@ -253,6 +264,8 @@ public sealed class ClearMessagesTests
         public DeliveryRecorder Deliveries => deliveries;
 
         public FakeTimeProvider Time => time;
+
+        public RecordingStore Store => store;
 
         private InMemoryMessagingTransport Transport
             => services
@@ -266,8 +279,10 @@ public sealed class ClearMessagesTests
             var gate = new ReleaseGate();
             var deliveries = new DeliveryRecorder();
             var time = new FakeTimeProvider(s_start);
+            var store = new RecordingStore(probe);
             var collection = new ServiceCollection()
                 .AddSingleton(probe)
+                .AddSingleton<IPendingMessageStore>(store)
                 .AddSingleton<TimeProvider>(time)
                 .AddSingleton<IMessagingDiagnosticEventListener>(deliveries)
                 .AddSingleton<IMessagingDiagnosticEventListener>(gate);
@@ -290,7 +305,7 @@ public sealed class ClearMessagesTests
                 await worker.StartAsync(TestToken);
             }
 
-            return new TestBus(services, probe, gate, deliveries, time);
+            return new TestBus(services, probe, gate, deliveries, time, store);
         }
 
         public InMemoryQueue Queue(string name)
@@ -416,6 +431,8 @@ public sealed class ClearMessagesTests
             }
         }
 
+        public bool IgnoringHandlerReturned { get; set; }
+
         public async Task BlockAsync(CancellationToken cancellationToken)
         {
             await using var registration = cancellationToken.Register(() => Cancelled.TrySetResult());
@@ -437,6 +454,7 @@ public sealed class ClearMessagesTests
             if (message.OrderId.StartsWith("ignore", StringComparison.Ordinal))
             {
                 await probe.Released.Task.WaitAsync(s_timeout, TestToken);
+                probe.IgnoringHandlerReturned = true;
             }
 
             if (message.OrderId.StartsWith("fail", StringComparison.Ordinal))
@@ -460,6 +478,25 @@ public sealed class ClearMessagesTests
             }
 
             return new OrderStatusResponse { OrderId = request.OrderId, Status = "shipped" };
+        }
+    }
+
+    /// <summary>
+    /// Holds no messages. It notes for each clear whether the handler that ignores its token had
+    /// returned by then.
+    /// </summary>
+    private sealed class RecordingStore(Probe probe) : IPendingMessageStore
+    {
+        private readonly ConcurrentQueue<bool> _handlerReturned = new();
+
+        public IEnumerable<bool> HandlerReturnedBeforeClear => _handlerReturned;
+
+        public int Order => int.MinValue;
+
+        public ValueTask ClearAsync(CancellationToken cancellationToken)
+        {
+            _handlerReturned.Enqueue(probe.IgnoringHandlerReturned);
+            return ValueTask.CompletedTask;
         }
     }
 
