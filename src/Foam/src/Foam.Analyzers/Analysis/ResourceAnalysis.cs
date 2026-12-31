@@ -121,7 +121,7 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                             fact,
                             what,
                             found,
-                            callText)
+                            RawCall())
                     });
             }
         }
@@ -146,11 +146,16 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
                             operation.Location,
                             contract,
                             resource,
-                            new(string.Format(ResourceAnalysis_AroundCall, callText), DisplayTypes(active), callText)));
+                            new(
+                                string.Format(ResourceAnalysis_AroundCall, callText),
+                                DisplayTypes(active),
+                                RawCall())));
                 }
             }
         }
         return new(diagnostics);
+
+        string RawCall() => DiagnosticChoices.AuthoredText(analysis.Plan.Owner, operation.Location) ?? callText;
     }
 
     public static DiagnosticInfo MissingResource(
@@ -179,13 +184,21 @@ internal sealed class ResourceAnalysis(PlanAnalysisState analysis, PlanAnalysis 
         {
             builder.FixWithMessage(
                 exact.Length == 1 && work is not null ? exact[0] : "",
-                string.Format(ResourceAnalysis_MissingResource_Fix, owner.Name, DiagnosticChoices.List(exact)));
+                string.Format(
+                    ResourceAnalysis_MissingResource_Fix,
+                    owner.Name,
+                    DiagnosticChoices.List(exact.Select(DiagnosticSource.Quote))));
         }
         else
         {
             var example = new FixSuggestion.WrapInProvide(body, $"({resource})resource").Render(
                 CompositionStyle.Fluent);
-            builder.Guide(string.Format(ResourceAnalysis_MissingResource_Guide, resourceType, owner.Name, example));
+            builder.Guide(
+                string.Format(
+                    ResourceAnalysis_MissingResource_Guide,
+                    resourceType,
+                    owner.Name,
+                    DiagnosticSource.Quote(example)));
         }
         return builder.Build();
     }

@@ -41,7 +41,10 @@ public sealed class ContractDiagnosticTests
 
     [Theory]
     [InlineData("Ok(0).Finally(Steps.Release(Flag))", "Steps.Release(Flag)", "App.Busy, App.Missing")]
-    [InlineData("Using(Ok(Flag), value => Ok(value), value => Steps.Release(\n    value))", "Steps.Release( value)", "App.Busy, App.Missing")]
+    [InlineData(
+        "Using(Ok(Flag), value => Ok(value), value => Steps.Release(\n    value))",
+        "Steps.Release(value)",
+        "App.Busy, App.Missing")]
     [InlineData("Ok(0).Finally(new Opaque())", "new Opaque()", "unknown")]
     public void Report_Should_NameTheCleanupAndActualErrors_When_ReleaseCanFail(string expression, string cleanup, string errors)
     {

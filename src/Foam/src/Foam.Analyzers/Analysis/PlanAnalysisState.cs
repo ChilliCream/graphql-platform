@@ -120,7 +120,7 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
                 local += "_";
             }
         }
-        var text = AuthoredText(operation.Location);
+        var text = DiagnosticChoices.AuthoredText(Plan.Owner, operation.Location);
         if (operation.Arguments.Count != 1
             || operation.Extension is not null
             || operation.IsFactoryMethodGroup
@@ -153,5 +153,7 @@ internal class PlanAnalysisState(BoundPlan plan, CancellationToken cancellationT
             : CompositionStyleDetector.At(Location.Create(tree, new(start, location.Span.Length)));
     }
 
-    public string? AuthoredText(LocationInfo location) => DiagnosticChoices.AuthoredText(Plan.Owner, location);
+    // Diagnostic snippets can change layout; edit spans use the raw source above.
+    public string? AuthoredText(LocationInfo location)
+        => DiagnosticChoices.AuthoredText(Plan.Owner, location) is { } source ? DiagnosticSource.Quote(source) : null;
 }

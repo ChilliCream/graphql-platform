@@ -470,7 +470,7 @@ internal sealed class ConditionAnalysis(PlanAnalysisState analysis)
                 var (answer, combination) = proof.When ? ("true", "&&") : ("false", "||");
                 return string.Format(
                     ConditionAnalysis_AdviseAnswerTest_Guide,
-                    proof.Call,
+                    DiagnosticSource.Quote(proof.Call),
                     DisplayType(fact),
                     answer,
                     combination);

@@ -1428,7 +1428,7 @@ internal sealed partial class PlanInspector(
                     possiblePlan,
                     Value: _values.Read(arg.Expression, mode: TypeRead.OmitType))
                 {
-                    Source = FoamMessage.SingleLine(arg.Expression.ToString()),
+                    Source = Source(arg.Expression),
                     BoundType = boundType,
                     Operand = operands.Arguments[i]
                 });
@@ -1751,7 +1751,7 @@ internal sealed partial class PlanInspector(
         return FoamDiagnosticBuilder
             .Create(Errors.UnrecognizedPlanConstruct, call.GetLocation())
             .Step(owner)
-            .What(string.Format(PlanInspector_ReadOtherTarget_What, owner, FoamMessage.SingleLine(call.ToString())))
+            .What(string.Format(PlanInspector_ReadOtherTarget_What, owner, Source(call)))
             .Found(
                 string.Format(
                     PlanInspector_ReadOtherTarget_Found,
@@ -2221,7 +2221,7 @@ internal sealed partial class PlanInspector(
     private static UnknownOperationInfo Unsupported(SyntaxNode node, string descriptorId, params string[] arguments)
         => new(At(node), descriptorId, new(arguments));
 
-    private static string Source(SyntaxNode node) => FoamMessage.SingleLine(node.ToString());
+    private static string Source(SyntaxNode node) => DiagnosticSource.Quote(node);
 
     private readonly record struct CallTarget
     {

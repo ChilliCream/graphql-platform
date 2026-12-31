@@ -15,6 +15,7 @@ internal static class ErrorTypeDiagnostic
         string? actual,
         string? expected)
     {
+        expression = DiagnosticSource.Quote(expression);
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.UnknownErrorType, location)
             .Step(step)

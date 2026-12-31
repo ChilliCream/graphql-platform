@@ -46,7 +46,7 @@ internal sealed class FoamDiagnosticBuilder
     public FoamDiagnosticBuilder FixWithMessage(FixSuggestion suggestion, string format)
     {
         var code = suggestion.Render(CompositionStyleDetector.At(_location));
-        return FixWithMessage(code, string.Format(CultureInfo.InvariantCulture, format, code));
+        return FixWithMessage(code, string.Format(CultureInfo.InvariantCulture, format, DiagnosticSource.Quote(code)));
     }
 
     /// <summary>
@@ -109,7 +109,7 @@ internal sealed class FoamDiagnosticBuilder
             return this;
         }
 
-        var displayed = string.Join(" or ", choices.Select(static code => $"'{code}'"));
+        var displayed = string.Join(" or ", choices.Select(static code => $"'{DiagnosticSource.Quote(code)}'"));
         return FixWithMessage(
             choices.Length == 1 ? choices[0] : "",
             string.Format(CultureInfo.InvariantCulture, messageFormat, displayed));
@@ -202,7 +202,7 @@ internal sealed class FoamDiagnosticBuilder
                 ?? (
                     string.IsNullOrWhiteSpace(_fix)
                         ? null
-                        : string.Format(FoamDiagnosticBuilder_Build_DefaultFix, _fix)),
+                        : string.Format(FoamDiagnosticBuilder_Build_DefaultFix, DiagnosticSource.Quote(_fix!))),
             FormatCandidates(),
             _avoid,
             DiagnosticDocs.MessageTail(_descriptor.Id));
@@ -217,7 +217,7 @@ internal sealed class FoamDiagnosticBuilder
         var values = new string[arguments.Length + 1];
         for (var i = 0; i < arguments.Length; i++)
         {
-            values[i] = FoamMessage.SingleLine(arguments[i]);
+            values[i] = DiagnosticSource.Quote(arguments[i]).Trim();
         }
         values[arguments.Length] = _fixMessage is { } message ? " " + FoamMessage.SingleLine(message) : "";
         return CreateInfo(values);

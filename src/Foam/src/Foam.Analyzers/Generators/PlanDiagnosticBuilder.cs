@@ -19,7 +19,7 @@ internal static class PlanDiagnosticBuilder
         var tree = location.SourceTree;
         var root = tree?.GetRoot();
         var node = root?.FindNode(location.SourceSpan, getInnermostNodeForTie: true);
-        var expression = node?.ToString() ?? rejection.Reason;
+        var expression = node is null ? rejection.Reason : DiagnosticSource.Quote(node);
         var owner = step.DisplayName;
         var directive =
             root?.FindTrivia(location.SourceSpan.Start, findInsideTrivia: true).GetStructure()
@@ -63,7 +63,7 @@ internal static class PlanDiagnosticBuilder
                     string.Format(
                         PlanDiagnosticBuilder_Build_WhatStepHelper,
                         owner,
-                        (node is InvocationExpressionSyntax call ? call.Expression : expression)))
+                        node is InvocationExpressionSyntax call ? DiagnosticSource.Quote(call.Expression) : expression))
                 .Guide(PlanDiagnosticBuilder_Build_GuideStepHelper)
                 .Avoid(PlanDiagnosticBuilder_Build_AvoidStepHelper),
             ComputedPlanTypes.DynamicStepRejection => FoamDiagnosticBuilder
@@ -195,6 +195,7 @@ internal static class PlanDiagnosticBuilder
 
     private static FoamDiagnosticBuilder Statements(Location location, SyntaxNode? node, string step)
     {
+        var statement = node is null ? null : DiagnosticSource.Quote(node);
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.StatementsBeforeCompositionReturn, location)
             .What(string.Format(PlanDiagnosticBuilder_Statements_What, step))
@@ -202,11 +203,12 @@ internal static class PlanDiagnosticBuilder
         if (node?.FirstAncestorOrSelf<MethodDeclarationSyntax>()?.Body?.Statements.LastOrDefault()
             is ReturnStatementSyntax { Expression: { } returned })
         {
-            diagnostic.Found(string.Format(PlanDiagnosticBuilder_Statements_FoundWithReturn, node, returned));
+            var result = DiagnosticSource.Quote(returned);
+            diagnostic.Found(string.Format(PlanDiagnosticBuilder_Statements_FoundWithReturn, statement, result));
         }
         else if (node is not null)
         {
-            diagnostic.Found(string.Format(PlanDiagnosticBuilder_Statements_FoundWithoutReturn, node));
+            diagnostic.Found(string.Format(PlanDiagnosticBuilder_Statements_FoundWithoutReturn, statement));
         }
         return diagnostic;
     }

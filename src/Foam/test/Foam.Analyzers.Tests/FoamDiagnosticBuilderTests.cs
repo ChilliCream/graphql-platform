@@ -14,11 +14,13 @@ public sealed class FoamDiagnosticBuilderTests
     public void Build_Should_KeepPartOrderAndProperties_When_AllPartsArePresent()
     {
         // arrange
+        const string fix = "Steps.Save(\n    id)";
+        var call = DiagnosticSource.Quote("Unknown(\r\n    id)");
         var builder = FoamDiagnosticBuilder.Create(Errors.UnrecognizedPlanConstruct, Location.None)
             .Avoid("Do not cast it.")
             .Candidates(["App.Steps.Save", "App.Steps.Load"])
-            .Fix("Steps.Save(id)")
-            .Found("Found\r\n    'Unknown(id)'.")
+            .Fix(fix)
+            .Found($"Found '{call}'.")
             .What("'App.Job' cannot compose its body.")
             .Step("App.Job").Input("Id").Fact("App.Writable");
 
@@ -32,7 +34,7 @@ public sealed class FoamDiagnosticBuilderTests
         Assert.Equal("App.Job", properties["foam.step"]);
         Assert.Equal("Id", properties["foam.input"]);
         Assert.Equal("App.Writable", properties["foam.fact"]);
-        Assert.Equal("Steps.Save(id)", properties["foam.fix"]);
+        Assert.Equal(fix, properties["foam.fix"]);
         Assert.Equal("App.Steps.Load;App.Steps.Save", properties["foam.candidates"]);
         Assert.Equal("docs/diagnostics/foam201.md", properties["foam.docs"]);
     }
@@ -96,8 +98,10 @@ public sealed class FoamDiagnosticBuilderTests
         var diagnostic = Diagnostic.Create(descriptor, Location.None, info.Arguments.ToArray());
 
         // assert
-        Assert.Equal("'Read().Do( Save())' discards a success value in 'Job'. 'Save()' returns 'int'." + fixSentence
-            + " See https://chillicream.com/docs/foam/diagnostics/foam208 or docs/diagnostics/foam208.md in the Foam package.",
+        Assert.Equal(
+            "'Read().Do(Save())' discards a success value in 'Job'. 'Save()' returns 'int'."
+                + fixSentence
+                + " See https://chillicream.com/docs/foam/diagnostics/foam208 or docs/diagnostics/foam208.md in the Foam package.",
             diagnostic.GetMessage());
     }
 

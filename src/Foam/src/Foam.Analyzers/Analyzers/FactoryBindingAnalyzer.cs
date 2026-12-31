@@ -158,14 +158,17 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         string call,
         string found,
         string guide)
-        => context.ReportDiagnostic(
+    {
+        var quoted = DiagnosticSource.Quote(call);
+        context.ReportDiagnostic(
             FoamDiagnosticBuilder
                 .Create(Errors.UnexpectedOperation, location)
                 .Step(StepName(context))
-                .What(string.Format(FactoryBindingAnalyzer_ReportMismatch_What, call, StepName(context)))
+                .What(string.Format(FactoryBindingAnalyzer_ReportMismatch_What, quoted, StepName(context)))
                 .Found(found)
                 .Guide(guide)
                 .BuildDiagnostic());
+    }
 
     private static bool MatchesRuntimeErrors(HashSet<ITypeSymbol> errors, TypedConstant emittedErrors)
     {
@@ -349,7 +352,8 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
             FoamDiagnosticBuilder
                 .Create(Errors.IndirectStepValue, expression.GetLocation())
                 .Step(step)
-                .What(string.Format(FactoryBindingAnalyzer_CheckSelection_What, step, expression))
+                .What(
+                    string.Format(FactoryBindingAnalyzer_CheckSelection_What, step, DiagnosticSource.Quote(expression)))
                 .Found(FactoryBindingAnalyzer_CheckSelection_NotInPlan)
                 .Guide(FactoryBindingAnalyzer_CheckSelection_Guide)
                 .BuildDiagnostic());
@@ -831,16 +835,17 @@ public sealed class FactoryBindingAnalyzer : DiagnosticAnalyzer
         {
             if (CompositionOperations.IsAssumption(method, symbols, context.CancellationToken))
             {
+                var quoted = DiagnosticSource.Quote(call);
                 var suffix =
                     call.Expression is MemberAccessExpressionSyntax access
                     && (!method.IsStatic || method.ReducedFrom is not null)
-                        ? $".{access.Name}{call.ArgumentList}"
-                        : call.ToString();
+                        ? $".{access.Name}{DiagnosticSource.Quote(call.ArgumentList)}"
+                        : quoted;
                 context.ReportDiagnostic(
                     FoamDiagnosticBuilder
                         .Create(Errors.UnexpectedOperation, call.Expression.GetLocation())
                         .Step(StepName(context))
-                        .What(string.Format(FactoryBindingAnalyzer_CheckInvocation_What, call, StepName(context)))
+                        .What(string.Format(FactoryBindingAnalyzer_CheckInvocation_What, quoted, StepName(context)))
                         .Found(FactoryBindingAnalyzer_CheckInvocation_Found)
                         .Guide(string.Format(FactoryBindingAnalyzer_CheckInvocation_Guide, suffix))
                         .BuildDiagnostic());

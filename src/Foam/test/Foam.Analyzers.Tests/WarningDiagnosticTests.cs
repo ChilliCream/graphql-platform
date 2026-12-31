@@ -61,9 +61,12 @@ public sealed class WarningDiagnosticTests
         // assert
         run.AssertValid();
         Assert.Equal("FOAM208", warning.Id);
-        Assert.Equal("'Load(id).Do( value => Load(value + id))' discards a success value in 'App.Read'. "
-            + "'value => Load(value + id)' returns 'int'. "
-            + $"Pass that value to the rest of the composition: '{fix}'. " + Docs("FOAM208"), warning.GetMessage());
+        Assert.Equal(
+            "'Load(id).Do(value => Load(value + id))' discards a success value in 'App.Read'. "
+                + "'value => Load(value + id)' returns 'int'. "
+                + $"Pass that value to the rest of the composition: '{fix}'. "
+                + Docs("FOAM208"),
+            warning.GetMessage());
         var replacement = Assert.IsType<string>(warning.Properties["foam.fix"]);
         Assert.Equal(fix, replacement);
         Create($$"""
@@ -165,10 +168,12 @@ public sealed class WarningDiagnosticTests
 
         // assert
         Assert.Equal("FOAM304", warning.Id);
-        Assert.Equal("Fallback 'Load(2)' in 'App.Read' handles every declared error. "
-            + "'Find(Id) .Then(id => Find(id))' can produce 'App.Missing<System.Int32>'. "
-            + $"Select one intended error with a switch arm: '{fix}'. Do not recover unrelated errors by default. "
-            + Docs("FOAM304"), warning.GetMessage());
+        Assert.Equal(
+            "Fallback 'Load(2)' in 'App.Read' handles every declared error. "
+                + "'Find(Id).Then(id => Find(id))' can produce 'App.Missing<System.Int32>'. "
+                + $"Select one intended error with a switch arm: '{fix}'. Do not recover unrelated errors by default. "
+                + Docs("FOAM304"),
+            warning.GetMessage());
         Assert.Equal(fix, warning.Properties["foam.fix"]);
         Create(fix).Run().AssertValid();
     }

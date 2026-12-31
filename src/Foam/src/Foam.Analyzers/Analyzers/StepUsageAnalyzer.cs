@@ -375,7 +375,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             && !editedModel
                 .GetDiagnostics(span, cancellationToken)
                 .Any(static d => d.Severity == DiagnosticSeverity.Error)
-            ? string.Format(StepUsageAnalyzer_CheckResultUse_GuideCast, type, expression)
+            ? string.Format(StepUsageAnalyzer_CheckResultUse_GuideCast, type, DiagnosticSource.Quote(expression))
             : StepUsageAnalyzer_CheckResultUse_GuideExecute;
     }
 
@@ -564,7 +564,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         => FoamDiagnosticBuilder
             .Create(Errors.UnexecutedStep, site.GetLocation())
             .Step(owner?.TypeName() ?? "")
-            .What(string.Format(StepUsageAnalyzer_CheckProjection_What, site, owner))
+            .What(string.Format(StepUsageAnalyzer_CheckProjection_What, DiagnosticSource.Quote(site), owner))
             .Guide(advice ?? StepUsageAnalyzer_CheckResultUse_Fix)
             .BuildDiagnostic();
 
@@ -587,7 +587,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.HiddenStepExecution, call.Expression.GetLocation())
                 .Step(step.TypeName())
-                .What(string.Format(StepUsageAnalyzer_CheckInvocation_What, step, call))
+                .What(string.Format(StepUsageAnalyzer_CheckInvocation_What, step, DiagnosticSource.Quote(call)))
                 .Found(string.Format(StepUsageAnalyzer_CheckInvocation_Found, method.ToDisplayString()));
             if (call.Parent is ArrowExpressionClauseSyntax or ReturnStatementSyntax
                 && name == "RunAsync"
@@ -598,7 +598,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             {
                 diagnostic.FixWithMessage(
                     receiver.ToString(),
-                    string.Format(StepUsageAnalyzer_CheckInvocation_Fix, receiver));
+                    string.Format(StepUsageAnalyzer_CheckInvocation_Fix, DiagnosticSource.Quote(receiver)));
             }
             else
             {
@@ -668,7 +668,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        var source = SymbolExtensions.ArgumentFor(call.ArgumentList.Arguments, 0, "source");
+        var source = DiagnosticSource.Quote(SymbolExtensions.ArgumentFor(call.ArgumentList.Arguments, 0, "source"));
         var step = CompositionName(context);
         context.ReportDiagnostic(
             FoamDiagnosticBuilder
@@ -715,7 +715,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
         var diagnostic = FoamDiagnosticBuilder
             .Create(Errors.StepsThatNeverRun, call.GetLocation())
             .Step(step.TypeName())
-            .What(string.Format(StepUsageAnalyzer_CheckSelect_What, call, step))
+            .What(string.Format(StepUsageAnalyzer_CheckSelect_What, DiagnosticSource.Quote(call), step))
             .Found(StepUsageAnalyzer_CheckSelect_Found);
         // Task.WhenAll takes a sequence, so an author who writes this wants the steps to overlap.
         var overlaps =
@@ -727,7 +727,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
                 overlaps
                     ? StepUsageAnalyzer_CheckSelect_GuideParallelSource
                     : StepUsageAnalyzer_CheckSelect_GuideForEachSource,
-                source);
+                DiagnosticSource.Quote(source));
         if (source is not null
             && call.Expression is MemberAccessExpressionSyntax
             && method.ReducedFrom is not null
@@ -931,7 +931,7 @@ public sealed class StepUsageAnalyzer : DiagnosticAnalyzer
             var diagnostic = FoamDiagnosticBuilder
                 .Create(Errors.UnexecutedStep, expression.GetLocation())
                 .Step(step.TypeName())
-                .What(string.Format(StepUsageAnalyzer_CheckProjection_What, expression, step))
+                .What(string.Format(StepUsageAnalyzer_CheckProjection_What, DiagnosticSource.Quote(expression), step))
                 .Found(string.Format(StepUsageAnalyzer_CheckProjection_Found, kind, stepType));
             AddProjectionFix(
                 diagnostic,

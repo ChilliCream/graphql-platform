@@ -423,7 +423,7 @@ internal static class BranchTypeCheck
             || branch.Parent is ConditionalExpressionSyntax conditional && conditional.Condition != branch;
     }
 
-    private static string SingleLine(SyntaxNode node) => FoamMessage.SingleLine(node.ToString());
+    private static string SingleLine(SyntaxNode node) => DiagnosticSource.Quote(node);
 
     internal readonly record struct Hint(TextSpan Branch, TextSpan Arm, string Step, string Other, string Replacement);
 }

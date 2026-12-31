@@ -509,6 +509,7 @@ internal static partial class GuardedStepUse
         var name = step.Name;
         var diagnostic = CreateDiagnostic(step, site.GetLocation(), missing);
         var conditions = FormatConditions(missing);
+        var call = DiagnosticSource.Quote(site);
         if (hasAssumption)
         {
             var assumptions = string.Join(
@@ -530,7 +531,7 @@ internal static partial class GuardedStepUse
             };
             var input = inputs.Length == 1 ? inputs[0] : string.Join(", ", inputs.Select(static name => $"'{name}'"));
             diagnostic
-                .What(string.Format(template, site, conditions, name, input))
+                .What(string.Format(template, call, conditions, name, input))
                 .Guide(string.Format(GuardedStepUse_Report_Guide, name, assumptions));
         }
         else
@@ -538,13 +539,13 @@ internal static partial class GuardedStepUse
             if (missing.All(static item => item.Input is null))
             {
                 diagnostic
-                    .What(string.Format(GuardedStepUse_Report_What, site, conditions))
+                    .What(string.Format(GuardedStepUse_Report_What, call, conditions))
                     .Guide(string.Format(GuardedStepUse_Report_GuideScopeConditions, name));
             }
             else
             {
                 diagnostic
-                    .What(string.Format(GuardedStepUse_Report_WhatInputConditions, site, FormatRequirements(missing)))
+                    .What(string.Format(GuardedStepUse_Report_WhatInputConditions, call, FormatRequirements(missing)))
                     .Guide(string.Format(GuardedStepUse_Report_GuideInputConditions, name, conditions));
             }
             diagnostic.Found(GuardedStepUse_Report_Found).Avoid(string.Format(GuardedStepUse_Report_Avoid, name));

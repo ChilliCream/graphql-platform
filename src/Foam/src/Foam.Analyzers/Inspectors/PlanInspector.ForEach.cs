@@ -55,7 +55,7 @@ internal sealed partial class PlanInspector
             new([Read(body.Body)]),
             binding,
             itemType,
-            isUncertain ? null : FlowTypeInspector.Read(Model.Compilation, item),
+            isUncertain ? null : FlowTypeInspector.Read(Model.Compilation, item, Owner),
             output is null ? null : FormatType(Model.GetTypeInfo(output, CancellationToken).Type),
             Source(source),
             OperandInspector.ReadExpression(source, _methodStart))

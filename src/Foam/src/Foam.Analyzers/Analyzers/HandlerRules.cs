@@ -23,7 +23,8 @@ internal static class HandlerRules
         }
 
         var inPlan = IsPlanSite(call, model, symbols, cancellationToken);
-        var owner = context.ContainingSymbol?.ContainingType?.ToDisplayString() ?? handler.Source.ToString();
+        var owner =
+            context.ContainingSymbol?.ContainingType?.ToDisplayString() ?? DiagnosticSource.Quote(handler.Source);
         if (handler.Map || !inPlan)
         {
             foreach (var result in Results(handler.Lambda))
@@ -47,7 +48,7 @@ internal static class HandlerRules
                             FoamDiagnosticBuilder
                                 .Create(Errors.StepFromMapError, value.GetLocation())
                                 .Step(owner)
-                                .What(string.Format(HandlerRules_Analyze_What, value, owner))
+                                .What(string.Format(HandlerRules_Analyze_What, DiagnosticSource.Quote(value), owner))
                                 .Guide(HandlerRules_Analyze_Guide)
                                 .BuildDiagnostic());
                     }
@@ -55,7 +56,7 @@ internal static class HandlerRules
                     {
                         var rejection = InvalidOrElse(
                             value.GetLocation(),
-                            value.ToString(),
+                            DiagnosticSource.Quote(value),
                             owner,
                             handler.Value.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat));
                         if (NamesError(value, handler.Parameter, model, cancellationToken, out var assigned)
@@ -86,7 +87,7 @@ internal static class HandlerRules
                                 match.SwitchKeyword.GetLocation(),
                                 owner,
                                 handler.Name,
-                                handler.Source.ToString(),
+                                DiagnosticSource.Quote(handler.Source),
                                 error)
                             .BuildDiagnostic());
                 }

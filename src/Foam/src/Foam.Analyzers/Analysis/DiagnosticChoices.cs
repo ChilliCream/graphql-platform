@@ -120,7 +120,7 @@ internal static class DiagnosticChoices
             {
                 builder.FixWithMessage(
                     calls.Length == 1 ? calls[0] : "",
-                    string.Format(DiagnosticChoices_WithRepair_Fix, List(calls)));
+                    string.Format(DiagnosticChoices_WithRepair_Fix, List(calls.Select(DiagnosticSource.Quote))));
             }
         }
         else if (repair is ContractRepair.Condition condition)
